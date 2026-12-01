@@ -13,8 +13,10 @@ from core.ai_writer import (
     save_inline_image,
     replace_image_placeholders,
 )
+from core.auto_post_quality import ensure_auto_post_quality
 from core.models import (
     Post,
+    AIFallbackTopic,
     ExperienceVault,
     AIAutoWriterSetting,
     AIAutoKeywordQueue,
@@ -159,6 +161,63 @@ def build_experience_vault_text():
     return ""
 
 
+AUTO_POST_QUALITY_RULES = """
+글 품질 기준 (구글·애드센스의 '도움이 되는 콘텐츠' 기준, 위 지시와 충돌하면 이 기준을 따르세요):
+- 이 주제를 검색한 실무자가 이 글 하나로 실제 작업을 끝낼 수 있게 쓰세요. 절차는 순서대로, 판단 기준은 구체적인 조건으로, 예시는 실제 작업 장면으로 씁니다.
+- 어디에나 있는 정의·일반론은 짧게 줄이고, 실무에서 막히는 지점, 자주 하는 실수, 확인하는 방법에 분량을 쓰세요.
+- 주제에 맞는 순서 목록, 체크리스트, 비교 표 중 하나 이상을 넣으세요.
+- 숫자, 법령, 가격, 버전, 날짜는 확실한 것만 쓰고, 불확실하면 단정하지 말고 확인하는 방법을 쓰세요.
+- 운영자 메모나 경험창고에 없는 개인 경험("제가 현장에서", "직접 써보니", "저희 현장")은 지어내지 마세요.
+- 충격·논란 같은 낚시성 도입, 같은 말 반복, "알아보겠습니다/살펴보겠습니다" 같은 상투 표현으로 분량을 채우지 마세요.
+- 본문은 공백 포함 1,800~3,000자, h2 소제목 3개 이상으로 쓰세요.
+""".strip()
+
+
+def queue_item_topic(queue_item):
+    """대기열 항목이 승인 글감에서 왔으면 그 글감을 돌려줍니다."""
+    try:
+        topic_id = json.loads(getattr(queue_item, "news_context", "") or "{}").get("topic_id")
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if not topic_id:
+        return None
+    return AIFallbackTopic.objects.filter(pk=topic_id).first()
+
+
+def build_topic_extra_prompt(queue_item, topic):
+    """승인 글감(상시 주제)으로 쓰는 자동글 지시문."""
+    lines = [
+        "이 글은 ChickenBanana Lab의 건설·BIM·IT 실무 가이드입니다.",
+        "",
+        "주제:",
+        queue_item.keyword,
+        "",
+        f"글 형식: {topic.get_content_format_display()} / 난이도: {topic.get_difficulty_display()}",
+    ]
+    if topic.note:
+        lines += ["", "글감 설명:", topic.note]
+    lines += [
+        "",
+        AUTO_POST_QUALITY_RULES,
+        "- 본문에는 h2, h3, p, ul, ol, li, table 태그를 적절히 사용하고, 최상단에 h1 태그는 쓰지 마세요.",
+        "",
+        "카테고리를 반환하는 경우 아래 canonical 저장값 중 하나만 사용하세요.",
+        '표시명이나 legacy 값인 "테크", "tech", "기술 일반"은 반환하지 마세요.',
+        cbl_auto_category_prompt_guide(),
+    ]
+    if topic.owner_note.strip():
+        lines += [
+            "",
+            "아래는 운영자가 직접 겪거나 확인한 내용입니다. 이 글의 핵심 근거로 쓰고,",
+            "1인칭 경험은 이 메모에 있는 것만 쓰세요. 메모의 수치와 사례를 바꾸지 마세요.",
+            "",
+            "[운영자 메모]",
+            topic.owner_note.strip(),
+            "[/운영자 메모]",
+        ]
+    return "\n".join(lines).strip()
+
+
 def build_auto_extra_prompt(queue_item):
     """
     대기열 키워드와 추천 원문 정보를 자동글 생성 및
@@ -167,6 +226,21 @@ def build_auto_extra_prompt(queue_item):
     reason = (getattr(queue_item, "reason", "") or "").strip()
     news_context = (getattr(queue_item, "news_context", "") or "").strip()
     experience_vault_text = build_experience_vault_text()
+
+    topic = queue_item_topic(queue_item)
+    if topic is not None:
+        extra_prompt = build_topic_extra_prompt(queue_item, topic)
+        if experience_vault_text:
+            extra_prompt += f"""
+
+아래는 블로그 운영자가 직접 적어둔 경험창고 내용입니다.
+이번 글과 관련 있는 부분만 참고하고, 관련 없는 내용은 넣지 마세요.
+1인칭 경험은 여기에 실제로 적힌 것만 쓰고, 없는 경험은 지어내지 마세요.
+
+[경험창고]
+{experience_vault_text}
+"""
+        return extra_prompt
 
     source_context = "\n".join(
         value
@@ -203,7 +277,7 @@ def build_auto_extra_prompt(queue_item):
 - 기사 제목을 그대로 베끼지 말고, 블로그 운영자가 해석해 정리한 글처럼 작성
 - 확인되지 않은 사실은 단정하지 말고 "보도에 따르면", "업계에서는", "~로 보입니다"처럼 조심스럽게 표현
 - 첫 문단은 너무 뻔한 "최근 ~가 주목받고 있습니다"로 시작하지 말 것
-- 사람이 직접 정리한 개인 블로그 글처럼 자연스럽게 작성
+- 기사 요약에서 끝내지 말고, 이 소식이 건설·BIM·IT 실무자에게 무엇을 바꾸는지와 지금 확인할 일을 중심으로 작성
 - 검색자가 바로 이해할 수 있도록 핵심 요약, 체크포인트, 주의사항을 자연스럽게 포함
 - 같은 표현과 문장 구조를 반복하지 말 것
 - 본문에는 h2, h3, p, ul, li 태그를 적절히 사용
@@ -212,6 +286,8 @@ def build_auto_extra_prompt(queue_item):
 카테고리를 반환하는 경우 아래 canonical 저장값 중 하나만 사용하세요.
 표시명이나 legacy 값인 "테크", "tech", "기술 일반"은 반환하지 마세요.
 {cbl_auto_category_prompt_guide()}
+
+{AUTO_POST_QUALITY_RULES}
 """.strip()
 
     if experience_vault_text:
@@ -220,7 +296,7 @@ def build_auto_extra_prompt(queue_item):
 아래는 블로그 운영자가 직접 적어둔 경험창고 내용입니다.
 이번 글과 관련 있는 부분만 자연스럽게 참고하세요.
 관련 없는 내용은 억지로 넣지 마세요.
-내용을 그대로 복사하지 말고, 운영자의 관점이 묻어나게 재해석하세요.
+1인칭 경험은 여기에 실제로 적힌 것만 쓰고, 없는 경험은 지어내지 마세요.
 
 [경험창고]
 {experience_vault_text}
@@ -360,8 +436,63 @@ def _normalize_auto_keyword(value):
     return "".join(str(value or "").lower().split())
 
 
+def approved_topic_candidates(category, category_label, count, accepted):
+    """관리자가 승인한 상시 글감을 운영자 메모가 있는 것부터 고릅니다.
+
+    그날 뉴스를 다시 쓴 글보다 분야에 맞는 상시 실무 주제가 애드센스의
+    '가치 있는 콘텐츠' 기준에 맞으므로, 자동글은 승인 글감을 먼저 씁니다.
+    """
+    from django.db.models import Case, IntegerField, Value, When
+
+    topics = (
+        AIFallbackTopic.objects.filter(
+            category=category,
+            status=AIFallbackTopic.STATUS_APPROVED,
+        )
+        .annotate(
+            note_rank=Case(
+                When(owner_note="", then=Value(1)),
+                default=Value(0),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("note_rank", "last_recommended_at", "created_at", "id")
+    )
+
+    selected = []
+    for topic in topics:
+        if len(selected) >= count:
+            break
+        candidate = {
+            "keyword": topic.title,
+            "reason": "승인 글감" + (f" · {topic.note}" if topic.note else ""),
+            "source_url": "",
+            "source": "CBL 승인 글감",
+            "published_at": "",
+            "category_label": category_label,
+        }
+        if is_duplicate_candidate(candidate, accepted):
+            continue
+        context = json.loads(build_news_context(candidate))
+        context["topic_id"] = topic.pk
+        candidate["news_context"] = json.dumps(context, ensure_ascii=False)
+        candidate["topic_id"] = topic.pk
+        selected.append(candidate)
+        accepted.append(candidate)
+
+    if selected:
+        AIFallbackTopic.objects.filter(
+            pk__in=[item["topic_id"] for item in selected]
+        ).update(last_recommended_at=timezone.now())
+
+    return selected
+
+
 def refill_auto_queue_from_today_news(setting):
-    """기존 대기열·완료 글과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다."""
+    """승인 글감을 먼저 넣고, 모자란 자리만 오늘 뉴스 키워드로 채웁니다.
+
+    기존 대기열·완료 글과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
+    """
     keyword_count = safe_int(getattr(setting, "keyword_count_per_category", 5), default=5, min_value=1, max_value=5)
     enabled_categories = get_enabled_auto_news_categories(setting)
     if not enabled_categories:
@@ -380,12 +511,23 @@ def refill_auto_queue_from_today_news(setting):
 
     recommended_by_category = {}
     for category, category_label in enabled_categories:
-        category_items = []
+        category_items = approved_topic_candidates(
+            category, category_label, keyword_count, globally_accepted
+        )
+        if len(category_items) >= keyword_count:
+            recommended_by_category[category] = category_items
+            continue
         for raw_item in recommend_keywords_from_news(category) or []:
             candidate = unpack_recommendation(raw_item, category_label)
             if not candidate["keyword"] or is_duplicate_candidate(candidate, globally_accepted):
                 continue
             candidate["news_context"] = build_news_context(candidate)
+            # 뉴스가 모자라 추천기가 승인 글감을 대신 넣었으면 글감 지시문을 쓰게 연결한다.
+            fallback_topic_id = raw_item.get("fallback_topic_id") if isinstance(raw_item, dict) else None
+            if fallback_topic_id:
+                context = json.loads(candidate["news_context"])
+                context["topic_id"] = fallback_topic_id
+                candidate["news_context"] = json.dumps(context, ensure_ascii=False)
             category_items.append(candidate)
             globally_accepted.append(candidate)
             if len(category_items) >= keyword_count:
@@ -544,7 +686,7 @@ class Command(BaseCommand):
             if created_count:
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f"오늘자 네이버 추천키워드 {created_count}개를 "
+                        f"오늘 쓸 키워드 {created_count}개(승인 글감 먼저, 모자라면 뉴스)를 "
                         "시간별 자동작성 대기열에 자동 저장했습니다."
                     )
                 )
@@ -674,6 +816,15 @@ class Command(BaseCommand):
                     if factcheck_reason
                     else ""
                 )
+            )
+
+            topic = queue_item_topic(queue_item)
+            ensure_auto_post_quality(
+                ai_data,
+                allow_first_person=bool(
+                    (topic is not None and topic.owner_note.strip())
+                    or build_experience_vault_text()
+                ),
             )
 
             post = save_ai_data_to_post(

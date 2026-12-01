@@ -108,6 +108,23 @@ class GeminiUsageLogAdmin(admin.ModelAdmin):
 from .models import AIFallbackTopic
 
 
+class OwnerNoteFilter(admin.SimpleListFilter):
+    """운영자 메모를 아직 안 적은 승인 글감을 찾는다."""
+
+    title = "운영자 메모"
+    parameter_name = "owner_note"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "메모 있음"), ("no", "메모 없음"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.exclude(owner_note="")
+        if self.value() == "no":
+            return queryset.filter(owner_note="")
+        return queryset
+
+
 @admin.register(AIFallbackTopic)
 class AIFallbackTopicAdmin(admin.ModelAdmin):
     list_display = (
@@ -121,13 +138,14 @@ class AIFallbackTopicAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = (
+        OwnerNoteFilter,
         "category",
         "status",
         "content_format",
         "difficulty",
         "created_at",
     )
-    search_fields = ("title", "note", "source_model")
+    search_fields = ("title", "note", "owner_note", "source_model")
     readonly_fields = (
         "normalized_title",
         "source_model",
