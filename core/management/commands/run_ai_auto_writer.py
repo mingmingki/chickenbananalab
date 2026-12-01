@@ -440,26 +440,19 @@ def _normalize_auto_keyword(value):
 
 
 def approved_topic_candidates(category, category_label, count, accepted):
-    """관리자가 승인한 상시 글감을 운영자 메모가 있는 것부터 고릅니다.
+    """운영자 메모를 적어 둔 승인 글감을 고릅니다.
 
-    그날 뉴스를 다시 쓴 글보다 분야에 맞는 상시 실무 주제가 애드센스의
-    '가치 있는 콘텐츠' 기준에 맞으므로, 자동글은 승인 글감을 먼저 씁니다.
+    운영자가 직접 겪은 내용이 들어간 글감이 가장 가치 있는 글이 되므로
+    가장 먼저 씁니다. 메모가 없는 승인 글감은 오늘자 키워드 추천(웹 검색 이슈
+    → 네이버 뉴스 → 승인 글감 순서)이 남는 자리에 채웁니다.
     """
-    from django.db.models import Case, IntegerField, Value, When
-
     topics = (
         AIFallbackTopic.objects.filter(
             category=category,
             status=AIFallbackTopic.STATUS_APPROVED,
         )
-        .annotate(
-            note_rank=Case(
-                When(owner_note="", then=Value(1)),
-                default=Value(0),
-                output_field=IntegerField(),
-            )
-        )
-        .order_by("note_rank", "last_recommended_at", "created_at", "id")
+        .exclude(owner_note="")
+        .order_by("last_recommended_at", "created_at", "id")
     )
 
     selected = []
@@ -492,7 +485,7 @@ def approved_topic_candidates(category, category_label, count, accepted):
 
 
 def refill_auto_queue_from_today_news(setting):
-    """승인 글감을 먼저 넣고, 모자란 자리만 오늘 뉴스 키워드로 채웁니다.
+    """운영자 메모가 있는 승인 글감을 먼저 넣고, 남는 자리는 오늘자 키워드 추천으로 채웁니다.
 
     기존 대기열·완료 글과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
     """
@@ -689,7 +682,7 @@ class Command(BaseCommand):
             if created_count:
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f"오늘 쓸 키워드 {created_count}개(승인 글감 먼저, 모자라면 뉴스)를 "
+                        f"오늘 쓸 키워드 {created_count}개(메모 있는 승인 글감 먼저, 나머지는 오늘자 추천)를 "
                         "시간별 자동작성 대기열에 자동 저장했습니다."
                     )
                 )

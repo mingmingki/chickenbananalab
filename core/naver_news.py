@@ -3767,3 +3767,56 @@ def recommend_keywords_from_news(category):
     )
     return result[:limit]
 # CBL_AI_FALLBACK_TOPIC_POOL_V1_RECOMMEND_END
+
+
+# CBL_GEMINI_TRENDING_TOPICS_V30_START
+# 오늘자 키워드 추천의 맨 앞 단계. Gemini가 구글 검색으로 찾은 최근 이슈를
+# 실무 글 주제로 바꾼 것(core/trending_topics.py)을 먼저 놓고, 남는 자리를
+# 이전 추천(네이버 뉴스 → 해외·공식 자료 → 승인 글감 → 고정 글감)으로 채운다.
+# "건설실무 실무 핵심 주제 1"처럼 자리만 채우는 문구는 내놓지 않는다.
+_CBL_V30_PREVIOUS_RECOMMEND = recommend_keywords_from_news
+_CBL_V30_PLACEHOLDER_RE = re.compile(r"실무 핵심 주제\s*\d+\s*$")
+
+
+def recommend_keywords_from_news(category):
+    category = _cbl_today_normalize_category_v25(category)
+    limit = 5
+
+    try:
+        from .trending_topics import trending_topic_items
+
+        trending = trending_topic_items(category)
+    except Exception as error:
+        print("[TRENDING_V30_ERROR]", f"category={category}", f"error={type(error).__name__}: {error}")
+        trending = []
+
+    try:
+        previous = _CBL_V30_PREVIOUS_RECOMMEND(category) or []
+    except Exception as error:
+        print("[TRENDING_V30_PREVIOUS_ERROR]", f"category={category}", f"error={type(error).__name__}: {error}")
+        previous = []
+
+    result = []
+    seen = set()
+    for item in list(trending) + list(previous):
+        if not isinstance(item, dict):
+            continue
+        keyword = _cbl_v26_text(item.get("keyword") or "")
+        key = _cbl_ai_topic_normalize_title(keyword)
+        if not keyword or not key or key in seen:
+            continue
+        if _CBL_V30_PLACEHOLDER_RE.search(keyword):
+            continue
+        seen.add(key)
+        result.append(item)
+        if len(result) >= limit:
+            break
+
+    print(
+        "[TRENDING_V30_FINAL]",
+        f"category={category}",
+        f"trending={len(trending)}",
+        f"final={len(result)}",
+    )
+    return result
+# CBL_GEMINI_TRENDING_TOPICS_V30_END
