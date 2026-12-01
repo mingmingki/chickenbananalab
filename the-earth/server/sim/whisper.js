@@ -39,12 +39,14 @@ const TYPE = { talk: 'social', confess: 'social', makeup: 'social', family: 'fam
 /** 남은 속삭임 (시간이 지난 만큼 채운다) */
 export function whState(world, p) {
   const w = p.wh || (p.wh = { n: WH_MAX, at: Math.round(world.clock), bonus: 0, used: 0, ok: 0 });
+  // 첫날엔 두 배 빨리 찬다
+  const R = w.fastUntil > world.clock ? WH_REGEN / 2 : WH_REGEN;
   if (w.n >= WH_MAX) w.at = Math.round(world.clock);
   else {
-    const k = Math.floor((world.clock - w.at) / WH_REGEN);
-    if (k > 0) { w.n = Math.min(WH_MAX, w.n + k); w.at = w.n >= WH_MAX ? Math.round(world.clock) : w.at + k * WH_REGEN; }
+    const k = Math.floor((world.clock - w.at) / R);
+    if (k > 0) { w.n = Math.min(WH_MAX, w.n + k); w.at = w.n >= WH_MAX ? Math.round(world.clock) : w.at + k * R; }
   }
-  return { n: w.n, bonus: w.bonus || 0, max: WH_MAX, next: w.n >= WH_MAX ? null : Math.round(w.at + WH_REGEN), used: w.used || 0, ok: w.ok || 0 };
+  return { n: w.n, bonus: w.bonus || 0, max: WH_MAX, next: w.n >= WH_MAX ? null : Math.round(w.at + R), used: w.used || 0, ok: w.ok || 0, fast: w.fastUntil > world.clock };
 }
 function spend(world, p) {
   whState(world, p);
@@ -170,7 +172,7 @@ export function whisper(world, p, a, k, bid) {
     line = followLine(a, k, b, asleep);
     // 밤이 깊었으면 내일 아침에
     const h = localHour(now, world.settlements.get(a.sid)?.lon || 0);
-    if (!asleep && k !== 'rest' && (h >= 22 || h < 5)) { line += ' …오늘은 늦었으니 내일 아침에.'; a.wh.until += 300; }
+    if (!asleep && k !== 'rest' && (h >= 22 || h < 5) && !(a.fday && now - a.fday.at < 600)) { line += ' …오늘은 늦었으니 내일 아침에.'; a.wh.until += 300; }
     think(world, a, line);
     p.wh.ok = (p.wh.ok || 0) + 1;
     // 하던 한가한 일은 내려놓고 바로
@@ -259,7 +261,7 @@ export function whisperBias(world, a, opts, add, ctx) {
     if (!b?.alive || world.clock > w.until - 60) { a.wh = null; if (p) { refund(p); note(world, p, a, `속삭임 — ${w.t} · ${b?.alive ? `${neun(b.name)} 마을에 없었다` : '그럴 수 없게 되었다'} (돌려받았어요)`, 0, '⏳'); } }
     return;
   }
-  const BOOST = 55;
+  const BOOST = a.fday && world.clock - a.fday.at < 900 ? 80 : 55;   // 첫날엔 바로 해 본다
   let o = null;
   if (type === 'social' || type === 'family') {
     // 상대가 자거나 일·학교에 있으면 그 사람이 한가해질 때까지 기다린다

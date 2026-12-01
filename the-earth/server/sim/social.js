@@ -39,10 +39,38 @@ export function relKind(a, b, r) {
   return 'stranger';
 }
 
+// 다른 플레이어의 앤과의 사이가 바뀌면 내게 알린다 (처음 한 번씩)
+const MEET = {
+  friend: ['🫶', '친구가 되었다', 2], best: ['🤞', '가장 친한 친구가 되었다', 2], crush: ['💕', '에게 마음이 끌리기 시작했다', 2],
+  partner: ['💕', '연인이 되었다', 3], spouse: ['💍', '부부가 되었다', 3], rival: ['😠', '사이가 틀어졌다', 2], enemy: ['😠', '원수가 되었다', 2],
+};
+function notePlayerRel(world, a, b, k) {
+  const m = MEET[k], p = world.players?.[a.owner], q = world.players?.[b.owner];
+  if (!m || !p || !world.pushNote) return;
+  const r = a.rels[b.id];
+  r.pn = r.pn || {};
+  if (r.pn[k]) return;
+  r.pn[k] = 1;
+  const who = `${q?.name || '다른 플레이어'}님의 앤 ${b.name}`;
+  world.pushNote(p, { t: Math.round(world.clock), ann: a.id, name: a.name, text: k === 'crush' ? `${who}${m[1]}` : `${wa(who)} ${m[1]}`, icon: m[0], lvl: m[2], meet: b.id });
+}
+/** 다른 플레이어의 앤과 처음 이야기를 나눴을 때 (mind.js 대화) — 두 플레이어 모두에게 */
+export function playersMet(world, a, b) {
+  if (!a.owner || !b.owner || a.owner === b.owner || !world.pushNote) return;
+  const r = rel(a, b);
+  if (r.pm) return;
+  r.pm = 1; rel(b, a).pm = 1;
+  for (const [x, y] of [[a, b], [b, a]]) {
+    const p = world.players[x.owner], q = world.players[y.owner];
+    if (p) world.pushNote(p, { t: Math.round(world.clock), ann: x.id, name: x.name, text: `${q?.name || '다른 플레이어'}님의 앤 ${wa(y.name)} 처음 이야기를 나눴다`, icon: '👋', lvl: 2, meet: y.id });
+  }
+}
+
 export function updateKind(world, a, b) {
   const r = rel(a, b);
   const before = r.k;
   r.k = relKind(a, b, r);
+  if (before !== r.k && a.owner && b.owner && a.owner !== b.owner) notePlayerRel(world, a, b, r.k);
   if (before !== r.k) {
     r.fl = r.fl || {};
     if (r.fl[r.k]) return r;
@@ -100,6 +128,7 @@ function mutualAcquaintance(world, a, b) {
  * 반환: 대화를 묘사하는 문장
  */
 export function converse(world, a, b, kind = 'chat') {
+  if (a.owner && b.owner && a.owner !== b.owner) playersMet(world, a, b);
   const now = world.clock;
   const ra = rel(a, b), rb = rel(b, a);
   const first = ra.n === 0;

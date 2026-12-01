@@ -967,3 +967,29 @@ svg.gl.t-blue { color: #2f80ed; } svg.gl.t-violet { color: #8e4ec6; } svg.gl.t-m
 .fame-row .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1.5px solid var(--k); }
 .fame-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fame-row .v { flex: none; font-variant-numeric: tabular-nums; }
+/* 첫날 (ui/play.js) */
+.fd-card { padding: 10px 12px 11px; border-radius: 16px; background: linear-gradient(135deg, var(--m-l), var(--surface) 75%); border: var(--bw) solid var(--k); box-shadow: var(--hard-xs); }
+.fd-bar { display: inline-flex; gap: 3px; margin-left: auto; }
+.fd-bar i { width: 16px; height: 7px; border-radius: 99px; border: 1.5px solid var(--k); background: var(--surface); }
+.fd-bar i.on { background: var(--m); }
+.fd-s { font-size: 13px; line-height: 1.45; padding: 3px 0; }
+.fd-s.done b { color: var(--accent-2); }
+.fd-s .sub { margin: 0; }
+/* 가계도 (ui/play.js) */
+.tree { display: grid; gap: 4px; }
+.tree .tg { display: grid; grid-template-columns: 62px 1fr; gap: 8px; align-items: start; padding: 7px 0; border-bottom: 1.5px dashed color-mix(in srgb, var(--ink) 14%, transparent); }
+.tree .tg.me { background: var(--y-l); border-radius: 12px; padding: 7px 6px; border-bottom: 0; }
+.tree .tl { font-family: var(--display); font-size: 14px; padding-top: 10px; color: var(--ink-2); }
+.tree .tr { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px 4px 4px; border-radius: 14px; border: 2px solid var(--k); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; text-align: left; box-shadow: var(--hard-xs); max-width: 100%; }
+.tp img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--k); flex: none; }
+.tp.big img { width: 46px; height: 46px; }
+.tp .tn { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.tp .tn b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp .tn small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tp .tn small.sp { color: var(--love); }
+.tp.mine { border-color: var(--y); box-shadow: 2px 2px 0 var(--k), 0 0 0 2px var(--k); }
+.tp.gone { opacity: .62; }
+.tp:active { transform: translate(2px, 2px); box-shadow: none; }
+.tline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.tline .arr { color: var(--muted); }

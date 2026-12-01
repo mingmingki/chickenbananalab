@@ -2,6 +2,8 @@
 //  · '내 앤' 탭에 속삭임 카드(남은 횟수, 마음에 둔 말, 지난 결과)와 도전 카드(진행 막대, 별)를 그린다.
 //  · 속삭이기를 누르면 지금 건넬 수 있는 말 목록 — 앤이 얼마나 내켜 하는지(내켜 함 · 그럭저럭 · 내키지 않음)가 함께 보인다.
 //  · 명예의 전당: 플레이어끼리의 순위와 세계에서 가장 널리 퍼진 노래·이야기, 이름난 사람.
+import { avatarURL } from './avatar.js';
+
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const FEEL = { yes: ['내켜 함', 'yes'], meh: ['그럭저럭', 'meh'], no: ['내키지 않음', 'no'] };
 const KIND = { song: '노래', story: '이야기', game: '놀이', dish: '음식', tool: '도구', saying: '속담', dance: '춤' };
@@ -24,14 +26,20 @@ function dots(wh) {
 /** '내 앤' 탭의 속삭임 + 도전 카드 */
 export function playCardsHTML(play, { now, scale }) {
   if (!play) return '';
-  const { wh, ch } = play;
+  const { wh, ch, fd } = play;
   let h = '';
+  // 첫날: 무엇이 지나갔고 다음엔 무엇이 오는지
+  if (fd) {
+    h += `<div class="fd-card"><div class="wh-top"><b>🌱 첫날</b><span class="fd-bar">${Array.from({ length: fd.total }, (_, i) => `<i class="${i < fd.step ? 'on' : ''}"></i>`).join('')}</span></div>
+      ${fd.done.slice(-2).map(d => `<div class="fd-s done"><b>✓ ${esc(d.label)}</b>${d.text ? ` <span class="sub">${esc(d.text)}</span>` : ''}</div>`).join('')}
+      ${fd.next ? `<div class="fd-s next"><b>⏳ 다음: ${esc(fd.next.label)}</b> <span class="sub">${realLeft(fd.next.inMin, scale)}</span></div>` : ''}</div>`;
+  }
   if (wh) {
     const can = wh.n + wh.bonus > 0;
     const act = wh.active;
     h += `<div class="wh-card">
       <div class="wh-top"><b>💬 속삭임</b><span class="whdots" aria-label="남은 속삭임 ${wh.n + wh.bonus}개">${dots(wh)}</span>
-        ${wh.next != null && wh.n < wh.max ? `<span class="sub small wh-next">다음 ${realLeft(wh.next - now, scale)}</span>` : ''}</div>
+        ${wh.next != null && wh.n < wh.max ? `<span class="sub small wh-next">${wh.fast ? '첫날 ×2 · ' : ''}다음 ${realLeft(wh.next - now, scale)}</span>` : ''}</div>
       ${act ? `<div class="wh-active">${act.icon} <span><b>마음에 둔 말</b> · ${esc(act.t)}<br><small class="sub">${act.ph === 'doing' ? '지금 하고 있어요' : '틈이 나면 해 볼 거예요'}</small></span></div>`
         : wh.last ? `<div class="wh-last v${wh.last.v > 0 ? 'p' : wh.last.v < 0 ? 'n' : '0'}"><small class="sub">지난 속삭임 · ${esc(wh.last.t2)}</small><br>${esc(wh.last.text)}</div>`
           : `<p class="sub small" style="margin:2px 0 0">앤에게 먼저 한마디 건네 보세요. 듣고 따를지는 앤의 마음이에요.</p>`}
@@ -107,3 +115,32 @@ export function fameSheet(sheet, d, { onAnn } = {}) {
   return c;
 }
 
+
+/** 가계도 */
+export function treeSheet(sheet, t, { myId, onAnn } = {}) {
+  const person = (x, big = false) => {
+    if (!x) return '';
+    const mine = myId && x.o === myId;
+    const col = x.o ? (mine ? '#ffd23f' : '#b892ff') : (x.g === 'F' ? '#ffc9de' : '#bfe3ff');   // 캔버스라 CSS 변수는 못 쓴다
+    return `<button class="tp ${big ? 'big' : ''} ${x.al ? '' : 'gone'} ${mine ? 'mine' : ''}" data-m="ann:${x.id}">
+      <img src="${avatarURL({ id: x.id, g: x.g, lk: x.lk, age: x.age }, col, 64)}" alt="">
+      <span class="tn"><b>${esc(x.n)}</b><small>${x.al ? `${x.age}세` : `🕯️ ${x.age}세`}${x.on ? ` · ${esc(x.on)}` : ''}</small>${x.sp ? `<small class="sp">💍 ${esc(x.sp.n)}${x.sp.al ? '' : ' 🕯️'}</small>` : ''}</span></button>`;
+  };
+  const row = (label, list, more = 0) => (list?.length ? `<div class="tg"><div class="tl">${label}${more > list.length ? ` <small class="sub">${list.length}/${more}</small>` : ''}</div><div class="tr">${list.map(x => person(x)).join('')}</div></div>` : '');
+  const c = t.counts || {};
+  const html = `<h3>🌳 ${esc(t.me.n)}의 가계도</h3>
+    <p class="sub small" style="margin:0 0 6px">나와 살아 있는 후손 ${c.alive || 1}명 · 자녀 ${c.kids || 0} · 손주 ${c.grandkids || 0}${c.great ? ` · 증손주 ${c.great}` : ''}</p>
+    <div class="tree">
+      ${row('조부모', t.grand)}
+      ${row('부모', t.parents)}
+      <div class="tg me"><div class="tl">나</div><div class="tr">${person(t.me, true)}</div></div>
+      ${row('형제자매', t.sibs)}
+      ${row('자녀', t.kids, c.kids)}
+      ${row('손주', t.grandkids, c.grandkids)}
+      ${row('증손주', t.great, c.great)}
+    </div>
+    ${t.line?.length > 1 ? `<div class="sec">대를 이어 온 ${esc(t.owner?.name || '')}의 앤</div><div class="tline">${t.line.map((x, i) => `${i ? '<span class="arr">→</span>' : ''}<span class="linklike" data-m="ann:${x.id}">${i + 1}대 ${esc(x.n)}${x.al ? '' : ' 🕯️'}</span>`).join('')}</div>` : ''}
+    <p class="sub small" style="margin-top:10px">노란 테두리는 내 앤, 보라는 다른 플레이어의 앤이에요. 누르면 그 사람에게 날아가요.</p>
+    <div class="acts"><button class="btn ghost" data-m="close">닫기</button></div>`;
+  return sheet(html, (a, ctx) => { if (a.startsWith('ann:')) { ctx.close(); onAnn?.(+a.slice(4)); } }, { wide: true });
+}

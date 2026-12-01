@@ -21,6 +21,7 @@ import { verifyIdToken, nativeEnabled } from './lib/idtoken.js';
 import { recap, ACHIEVEMENTS } from './sim/achieve.js';
 import { whisper, whisperOut } from './sim/whisper.js';
 import { challengesOut, rerollChallenge, fameBoard } from './sim/challenge.js';
+import { firstDayOut } from './sim/firstday.js';
 import { resolveAsk, ASK_MODES, DILEMMA_COUNT } from './sim/dilemma.js';
 import { ERA_MONEY, perUnit, INS_RATE, WON, eraF } from './sim/budget.js';
 import { listedSalary } from './sim/economy.js';
@@ -433,7 +434,7 @@ app.post('/api/servers/:id/asks-mode', askLimit, (req, res) => {
   res.json(w.asksOut(p));
 });
 // 속삭임과 도전: 질문을 기다리지 않고 내가 먼저 건네는 한마디, 이번 생의 목표
-const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p) });
+const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)) });
 app.get('/api/servers/:id/play', (req, res) => {
   const w = getWorld(req, res); if (!w) return;
   const p = playerOf(w, req);
@@ -458,6 +459,13 @@ app.post('/api/servers/:id/challenge/reroll', whisperLimit, (req, res) => {
   const r = rerollChallenge(w, p, +req.body?.i || 0);
   if (r.error) return res.status(400).json({ error: r.error, ...playOut(w, p) });
   res.json(playOut(w, p));
+});
+// 가계도 (구경꾼도)
+app.get('/api/servers/:id/tree/:annId', (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  const t = w.familyTree(+req.params.annId);
+  if (!t) return res.status(404).json({ error: '없는 앤입니다' });
+  res.json(t);
 });
 // 명예의 전당 (구경꾼도 볼 수 있다)
 app.get('/api/servers/:id/fame', limiter(60, 60_000), (req, res) => {

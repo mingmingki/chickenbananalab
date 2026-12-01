@@ -9,7 +9,7 @@ import { Hud } from './ui/hud.js';
 import { AskPanel } from './ui/asks.js';
 import { sound } from './audio.js';
 import { account, accountModal, settingsModal, inboxModal, recapModal, reportModal, tutorial, tutorialDone, googleReturn, sheet } from './ui/extras.js';
-import { whisperSheet, whisperReply, fameSheet } from './ui/play.js';
+import { whisperSheet, whisperReply, fameSheet, treeSheet } from './ui/play.js';
 // 휴대폰 세로 화면: 아래쪽 시트에 가리지 않게 지구를 위로 올린다
 const phoneLift = v => (innerWidth <= 860 && innerHeight > innerWidth ? v : 0);
 
@@ -503,6 +503,11 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
     };
     hud.pollPlay(true);
   }
+  hud.onTree = async id => {
+    if (!id) return;
+    const t = await api(`/api/servers/${ctx.server.id}/tree/${id}`).catch(e => { hud.toast(e.message); return null; });
+    if (t) { sound.sfx('open'); treeSheet(sheet, t, { myId: ctx.session?.player?.id, onAnn: aid => hud.select(aid, true) }); }
+  };
   hud.onFame = async () => {
     const d = await api(`/api/servers/${ctx.server.id}/fame${ctx.session ? `?token=${encodeURIComponent(ctx.session.token)}` : ''}`).catch(e => { hud.toast(e.message); return null; });
     if (d) { sound.sfx('open'); fameSheet(sheet, d, { onAnn: id => hud.select(id, true) }); }

@@ -233,8 +233,11 @@ export function decide(world, a) {
   const mealWin = h >= 5.5 && h < 10 ? 'b' : h >= 11 && h < 14.5 ? 'l' : h >= 17 && h < 21.5 ? 'd' : '';
   const mealDue = mealWin && !(a.day.mw || '').includes(mealWin) && stage !== 'baby';
 
+  // 첫날 밤엔 설레서 잠이 늦게 든다 (firstday.js)
+  const fdNight = a.fday && now - a.fday.at < 600 && a.nd.energy > 25;
+  if (fdNight && inSleep && chance(0.05)) think(world, a, pick(['설레서 잠이 안 온다. 내일은 무슨 일이 있을까.', '오늘 하루가 너무 길고도 짧았다.']));
   // 잠
-  add('sleep', (100 - a.nd.energy) * 0.95 + (inSleep ? 48 : -45) + (a.nd.energy < 15 ? 40 : 0) - (now - (a.lastWake || -1e9) < 240 && a.nd.energy > 30 ? 90 : 0),
+  add('sleep', (fdNight ? -70 : 0) + (100 - a.nd.energy) * 0.95 + (inSleep ? 48 : -45) + (a.nd.energy < 15 ? 40 : 0) - (now - (a.lastWake || -1e9) < 240 && a.nd.energy > 30 ? 90 : 0),
     [`피로 ${Math.round(100 - a.nd.energy)}%`, inSleep ? `잘 시간 (${Math.floor(h)}시)` : null]);
   // 식사
   const foodLeft = s.food >= 1;
@@ -401,7 +404,7 @@ export function decide(world, a) {
   if (a.sick > 0) add('rest_sick', 40 + a.sick * 0.5, ['몸이 아프다']);
 
   // 속삭임: 마음에 둔 말이 있으면 그 일이 더 하고 싶다 (잘 시간·일할 시간·학교 갈 시간엔 그다음에)
-  if (a.wh && a.wh.ph !== 'done' && !(inSleep && a.wh.k !== 'rest') && (a.wh.k === 'work' || !opts.some(o => (o.type === 'work' || o.type === 'study') && o.score > 50))) whisperBias(world, a, opts, add, { inSleep, isAvailable });
+  if (a.wh && a.wh.ph !== 'done' && !(inSleep && !fdNight && a.wh.k !== 'rest') && (a.wh.k === 'work' || (a.fday && now - a.fday.at < 900) || !opts.some(o => (o.type === 'work' || o.type === 'study') && o.score > 50))) whisperBias(world, a, opts, add, { inSleep, isAvailable });
   // 날씨: 궂은 날엔 밖에 나가기 싫다
   if (weatherBad) for (const o of opts) {
     if (['wander', 'exercise', 'forage', 'play'].includes(o.type)) { o.score -= 14; o.reasons.push(`${wk}`); }

@@ -1,6 +1,7 @@
 // 세계: 시계(1년 1월 1일 0시에서 시작), 나라, 정착지, 건물, 회사, 앤, 플레이어
 import { onLifeEvent, dailyAchievements, award } from './achieve.js';
 import { challengeHourly } from './challenge.js';
+import { startFirstDay, firstDayTick } from './firstday.js';
 import { randomUUID } from 'node:crypto';
 import { clamp, rand, pick, chance, gauss, ageOf, dateOf, fmtDate, localHour, YEAR, DAY, ga, neun, reul, wa, ida, fixJosa } from './util.js';
 import { ERAS, DISCOVERIES, BUILDINGS, PUBLIC, JOBS, GOALS, HOME_BY_ERA, SETTLEMENT_LEVELS, INDUSTRIES, SCHOOLS, EDU_NAMES, SHIFTS } from './data.js';
@@ -731,6 +732,9 @@ export class World {
   pickFamily(code, exclude = [], prefer = null, minParentAge = 0) {
     const now = this.clock;
     const fams = [];
+    // 다른 플레이어의 앤이 사는 마을을 더 자주 고른다 (플레이어끼리 만나도록)
+    const social = new Set();
+    for (const q of Object.values(this.players)) if (q.id !== prefer) { const m = this.mainAnn(q); if (m && m.country === code) social.add(m.sid); }
     for (const a of this.anns.values()) {
       if (!a.alive || a.country !== code || a.travel) continue;
       const pid = a.spouse || a.partner;
@@ -740,13 +744,15 @@ export class World {
       const ages = [ageOf(a, now), ageOf(b, now)];
       if (Math.min(...ages) < Math.max(18, minParentAge) || Math.max(...ages) > (minParentAge ? 64 : 58)) continue;
       if (exclude.some(f => f.a === a)) continue;
+      // 열일곱으로 들어올 때 다른 플레이어의 앤과 쌍둥이가 되지 않게
+      if (minParentAge && [...a.kids, ...b.kids].some(id => { const k = this.anns.get(id); return k?.alive && k.owner && k.owner !== prefer && ageOf(k, now) > 13; })) continue;
       const mother = a.gender === 'F' ? a : b.gender === 'F' ? b : null;
       const father = a.gender === 'M' ? a : b.gender === 'M' ? b : null;
       const bio = !!(mother && father && ageOf(mother, now) <= 46 && !mother.preg);
       const recent = mother && now - (mother.lastBirth || -1e9) < YEAR * 0.8;
       // 내 앤이 꾸린 가정이면 훨씬 자주 고른다 (처음엔 마을 가정, 나중엔 내 앤들의 아이로)
       const mine = prefer && (a.owner === prefer || b.owner === prefer) ? 25 : 1;
-      const w = mine * (a.spouse ? 2 : 1) * (1 + (a.val.family + b.val.family) / 100) / (1 + a.kids.length * 0.5) * (recent ? 0.15 : 1);
+      const w = mine * (social.has(a.sid) ? 6 : 1) * (a.spouse ? 2 : 1) * (1 + (a.val.family + b.val.family) / 100) / (1 + a.kids.length * 0.5) * (recent ? 0.15 : 1);
       fams.push({ a, b, mother, father, bio, w });
     }
     if (!fams.length) return null;
@@ -860,6 +866,8 @@ export class World {
     for (const p of [a, b]) remember(this, p, `${child} ${ga(me.name)} 어느새 열일곱이 되었다`, 5, 0.6, [me.id], 'family');
     this.news('family', `🌱 ${parentsTxt}의 ${child} ${me.name}(${age}세) — ${this.players[player.id]?.name}의 앤이 자기 삶을 시작한다`, { anns: [me.id, a.id, b.id], country: c.code, sid: s.id }, 2);
     this.dirtyAnnMeta.add(me.id); this.dirtyAnnMeta.add(a.id); this.dirtyAnnMeta.add(b.id);
+    // 첫날: 처음 하루에 일이 몰려온다 (firstday.js)
+    startFirstDay(this, player, me);
     // 첫 갈림길: 어떤 사람으로 살까
     consult(this, me, 'first_path', {});
     return me;
@@ -1345,6 +1353,8 @@ export class World {
     for (const s of this.settlements.values()) if (s.bus?.open) busTick(this, s, dt);
     for (const s of this.settlements.values()) if (s.fireAt || s.fireOff) safetyTick(this, s);
     askTick(this);
+    const m5 = Math.floor(this.clock / 5);
+    if (m5 !== this.last5) { this.last5 = m5; firstDayTick(this); }
     const hr = Math.floor(this.clock / 60);
     if (hr !== this.lastHour) { this.lastHour = hr; challengeHourly(this); }
     const day = Math.floor(this.clock / DAY);
@@ -1410,6 +1420,41 @@ export class World {
       countries: Object.keys(this.countries).length, paused: !!this.paused,
     };
   }
+  /** 가계도: 조부모 · 부모 · 나(배우자·형제자매) · 자녀 · 손주 · 증손주, 그리고 대를 이어 온 내 앤들 */
+  familyTree(id) {
+    const a = this.anns.get(+id);
+    if (!a) return null;
+    const now = this.clock;
+    const node = x => {
+      if (!x) return null;
+      const sp = x.spouse != null ? this.anns.get(x.spouse) : null;
+      const age = Math.floor(((x.alive ? now : x.died ?? now) - x.born) / YEAR);
+      return {
+        id: x.id, n: x.name, g: x.gender, lk: x.look, age, al: x.alive, gen: x.gen || 1,
+        o: x.owner || null, on: x.owner ? this.players[x.owner]?.name || null : null, j: x.alive ? jobTitle(this, x) : null,
+        sp: sp ? { id: sp.id, n: sp.name, al: sp.alive, o: sp.owner || null } : null, kids: x.kids.length,
+      };
+    };
+    const get = ids => ids.map(i => this.anns.get(i)).filter(Boolean);
+    const parents = get(a.parents);
+    const grand = parents.flatMap(p => get(p.parents));
+    const sibs = get([...new Set(parents.flatMap(p => p.kids))].filter(i => i !== a.id));
+    const kids = get(a.kids).sort((p, q) => p.born - q.born);
+    const grandkids = kids.flatMap(k => get(k.kids)).sort((p, q) => p.born - q.born);
+    const great = grandkids.flatMap(k => get(k.kids)).sort((p, q) => p.born - q.born);
+    // 대를 이어 온 앤들 (이 앤을 가진 플레이어의 앤들, 들어온 차례대로)
+    const owner = a.owner ? this.players[a.owner] : Object.values(this.players).find(p => p.anns.includes(a.id));
+    const line = owner ? get(owner.anns).map(x => ({ id: x.id, n: x.name, al: x.alive, gen: x.gen || 1, age: Math.floor(((x.alive ? now : x.died ?? now) - x.born) / YEAR) })) : [];
+    let alive = 0;
+    for (const x of [a, ...kids, ...grandkids, ...great]) if (x.alive) alive++;
+    return {
+      me: node(a), grand: grand.map(node), parents: parents.map(node), sibs: sibs.slice(0, 12).map(node),
+      kids: kids.slice(0, 30).map(node), grandkids: grandkids.slice(0, 40).map(node), great: great.slice(0, 40).map(node),
+      line, owner: owner ? { id: owner.id, name: owner.name, color: owner.color } : null,
+      counts: { kids: kids.length, grandkids: grandkids.length, great: great.length, alive },
+    };
+  }
+
   annMeta(a) {
     const c = this.countries[a.country];
     return {

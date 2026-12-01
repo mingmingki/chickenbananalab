@@ -37,11 +37,21 @@ export const CH = {
   skill: { icon: '🛠️', stars: 2, w: 2, ok: x => x.age >= 8, goal: () => 8, delta: true, pickArg: x => { const e = Object.entries(x.a.sk || {}).filter(([, v]) => v < 85).sort((p, q) => q[1] - p[1]); return (e[0] || ['athletics'])[0]; }, cur: (x, arg) => x.a.sk?.[arg] || 0, t: (g, arg) => `${SKILLS[arg] || '솜씨'} 솜씨 +${g}`, hint: '그 일을 자주 하기' },
   whisper: { icon: '💬', stars: 1, w: 1.5, ok: () => true, goal: () => 3, delta: true, cur: x => x.p.wh?.ok || 0, t: g => `속삭임 ${g}번 들어주게 하기`, hint: '내켜 하는 말을 골라 봐' },
   explore: { icon: '🧭', stars: 1, w: 1.4, ok: x => x.age >= 6, goal: () => 2, delta: true, cur: x => x.a.finds || 0, t: g => `마을 밖에서 ${g}번 무언가 찾기`, hint: '속삭임: 마을 밖을 둘러봐' },
+  // 첫날의 쉬운 도전 (firstday.js) — 처음 몇 분 안에 '도전 성공'을 맛보게
+  f_whisper: { icon: '💬', stars: 1, w: 0, ok: () => false, goal: () => 1, delta: true, cur: x => x.p.wh?.ok || 0, t: () => '처음으로 속삭여 보기 (앤이 따르면 성공)', hint: '내 앤 탭의 속삭이기' },
+  f_friend: { icon: '🫶', stars: 1, w: 0, ok: () => false, goal: () => 2, delta: true, cur: x => sumAff(x.world, x.a), t: () => '마을 사람과 가까워지기', hint: '동무가 곧 찾아온다 · 말 걸어 봐' },
+  f_learn: { icon: '📜', stars: 1, w: 0, ok: () => false, goal: () => 1, delta: true, cur: x => x.a.lrn || 0, t: () => '옛이야기나 노래 하나 배우기', hint: '어르신이 곧 들려준다' },
   makeup: { icon: '🤝', stars: 2, w: 2, ok: x => !!rivalOf(x.world, x.a), pickArg: x => rivalOf(x.world, x.a), goal: () => 1, cur: (x, arg) => ((x.a.rels[arg]?.a ?? -100) > -5 ? 1 : 0), t: (g, arg, x) => `${wa(x.world.anns.get(arg)?.name || '그 사람')} 화해하기`, hint: '속삭임: 화해해 봐' },
   mood: { icon: '😊', stars: 1, w: 1, ok: x => x.a.mood < 30, goal: () => 1, cur: x => (x.a.mood >= 45 ? 1 : 0), t: () => '아주 기분 좋은 날 보내기', hint: '쉬기·놀기·좋아하는 사람 만나기' },
   rich: { icon: '💰', stars: 3, w: 1, ok: x => x.era >= 2 && x.age >= 20, goal: x => Math.round(Math.max(x.a.money, 0) + refMonth(x.era) * 3), cur: x => x.a.money, t: () => '석 달 치 벌이 모으기', hint: '일에 힘써 봐' },
   elder: { icon: '🎂', stars: 2, w: 1.5, ok: x => x.age >= 55, goal: x => (Math.floor(x.age / 10) + 1) * 10, cur: x => Math.floor(x.age), t: g => `${g}살 생일 맞기`, hint: '푹 쉬고 잘 먹기' },
 };
+// 가까운 사람들과의 정(情) 합계 (첫날 도전)
+function sumAff(world, a) {
+  let t = 0;
+  for (const id in a.rels) { const r = a.rels[id]; if (r.k !== 'parent' && r.k !== 'sibling' && r.k !== 'child' && r.a > 0) t += r.a; }
+  return Math.round(t / 10);
+}
 function rivalOf(world, a) {
   let best = null;
   for (const id in a.rels) { const r = a.rels[id]; const b = world.anns.get(+id); if (b?.alive && r.a <= -25 && (!best || r.a < a.rels[best].a)) best = +id; }
@@ -71,6 +81,8 @@ export function ensureChallenges(world, p) {
   const x = ctx(world, p, a);
   if (x.age < 3) return C;
   C.list = C.list.filter(ch => ch.ann === a.id && CH[ch.k]);
+  // 열일곱 살로 막 들어왔으면: 첫날의 쉬운 도전 셋
+  if (a.fday && !a.fday.ch && world.clock - a.fday.at < 120) { a.fday.ch = 1; C.list = ['f_whisper', 'f_friend', 'f_learn'].map(k => make(x, k)); }
   let guard = 0;
   while (C.list.length < ACTIVE && guard++ < 20) {
     const used = new Set([...C.list.map(c => c.k), ...C.hist.slice(-4)]);

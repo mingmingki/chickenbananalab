@@ -15,6 +15,7 @@ import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, ga, neun, reul, wa,
 import { remember, think, feel, lifeEvent, ageStage } from './ann.js';
 import { rel, updateKind, attraction, converse } from './social.js';
 import { seeDoctor } from './illness.js';
+import { addFood } from './food.js';
 import { JOBS, ERAS, INDUSTRIES, SCHOOLS, BUILDINGS } from './data.js';
 import { openings, apply, leaveJob, jobTitle } from './economy.js';
 import { book, refMonth, perUnit, ERA_MONEY } from './budget.js';
@@ -841,6 +842,82 @@ D('first_path', {
     }));
     out.push(O('look', '조금 더 둘러보며 부모님 일을 돕는다', x => x.a.tr.O * 0.3, x => { x.think('서두를 것 없다. 천천히 찾아보자.'); return '조금 더 둘러보기로 했다'; }));
     return out;
+  },
+});
+
+// 첫날: 족장의 부름, 뜻밖의 일 (firstday.js)
+D('first_task', {
+  cat: 'tribe', icon: '👑', big: true, wait: 6 * 60,
+  ok: () => true,
+  q: (x, d) => { const L = x.get(d.chief); return L ? `족장 ${ga(L.name)} 불렀다. "이제 너도 한몫해야지. 무엇을 맡겠느냐?"` : '마을 어른들이 불렀다. "이제 너도 한몫해야지. 무엇을 하겠니?"'; },
+  opts: (x, d) => {
+    const L = x.get(d.chief);
+    return [
+      O('hunt', x.era <= 1 ? '사냥에 따라나선다' : '힘든 일에 앞장선다', x => x.a.ab.ath * 0.5 + x.a.amb * 0.2, x => {
+        x.sk('athletics', 4); x.sk('farming', 2); x.rep(3); x.a.fame = clamp((x.a.fame || 0) + 3, 0, 100); if (L) x.bond(L, 6);
+        if (chance(0.12)) { x.health(-4); x.mem('사냥하다 넘어져 팔을 긁혔다', 3, -0.2); return { t: '사냥에 따라나섰다가 넘어져 다쳤지만, 어른들이 기특하다고 했다', v: 0 }; }
+        if (chance(0.55)) { if (x.s) addFood(x.s, 3, 'meat'); x.feel(12, '뿌듯함'); x.mem('처음으로 큰 사슴을 잡는 데 한몫했다', 6, 0.8); return { t: '처음 따라간 사냥에서 큰 사슴을 잡는 데 한몫했다! (마을 식량 +3)', v: 2 }; }
+        return { t: '사냥에 따라나서 몰이를 거들었다 — 운동 솜씨 +4', v: 1 };
+      }),
+      O('kids', '마을 아이들을 돌본다', x => x.a.tr.A * 0.5 + x.a.val.family * 0.2, x => {
+        x.sk('teaching', 3); x.rep(4);
+        for (const b of x.w.residents(x.a.sid).filter(b => ageOf(b, x.now) < 10).slice(0, 4)) x.bond(b, 8, 6);
+        return { t: '아이들과 놀아 주며 돌봤다 — 아이들이 졸졸 따라다닌다', v: 1 };
+      }),
+      O('gather', x.era <= 1 ? '열매와 나물을 넉넉히 모은다' : '살림을 돕는다', x => x.a.tr.C * 0.4 + 12, x => {
+        if (x.s) addFood(x.s, 3, { fruit: 0.5, veg: 0.5 }); x.sk('farming', 3); x.rep(3);
+        return { t: '바구니 가득 열매와 나물을 모아 왔다 (마을 식량 +3)', v: 1 };
+      }),
+      O('think', '혼자 궁리해 보겠다고 한다', x => x.a.tr.O * 0.4 + x.a.ab.int * 0.3 - 10, x => {
+        x.a.idea = Math.min(6, (x.a.idea || 0) + 2); if (L) x.bond(L, -3);
+        x.think('다들 하는 일 말고, 아무도 모르는 걸 알아내고 싶다.');
+        return { t: `${L ? '족장은 못마땅해했지만' : '어른들은 고개를 저었지만'}, 혼자 궁리하기로 했다 (궁리 +2 — '궁리해 봐' 속삭임이 더 잘 통한다)`, v: 0 };
+      }),
+    ];
+  },
+});
+D('first_trouble', {
+  cat: 'tribe', icon: '⚔️', big: true, wait: 4 * 60,
+  ok: () => true,
+  q: (x, d) => {
+    if (d.kind === 'tribe') { const f = TB(x, x.a.country, d.foe); return `${f ? tribeLabel(f) : '이웃 부족'} 사냥꾼들이 우리 사냥터에 들어왔다! 어떻게 할까?`; }
+    return `마을 근처에 ${ga(d.beast || '멧돼지')} 나타났다! 아이들이 놀고 있다. 어떻게 할까?`;
+  },
+  opts: (x, d) => {
+    const t = myTribe(x), f = d.kind === 'tribe' ? TB(x, x.a.country, d.foe) : null;
+    const trel = v => { if (t && f) { t.rel = t.rel || {}; f.rel = f.rel || {}; t.rel[f.id] = clamp((t.rel[f.id] ?? 0) + v, -100, 100); f.rel[t.id] = clamp((f.rel[t.id] ?? 0) + v, -100, 100); } };
+    const L = t ? chiefOfTribe(x.w, t) : null;
+    const brag = text => x.w.news('town', text, { anns: [x.a.id], country: x.a.country, sid: x.a.sid }, 1);
+    if (d.kind === 'tribe') return [
+      O('fight', '맞서서 쫓아낸다', x => x.a.ab.ath * 0.5 + x.a.amb * 0.3 - x.a.tr.A * 0.2, x => {
+        if (chance(0.35 + x.a.ab.ath / 200)) { x.a.fame = clamp((x.a.fame || 0) + 6, 0, 100); x.rep(5); trel(-8); brag(`🏹 ${ga(x.a.name)} 사냥터에 들어온 ${f ? tribeLabel(f) : '이웃 부족'} 사냥꾼들을 쫓아냈다`); x.feel(14, '자랑스러움'); return { t: '창을 들고 맞서 쫓아냈다! 마을에 소문이 났다 (명성 +6)', v: 2 }; }
+        x.health(-10); trel(-5); x.feel(-10, '분함'); x.mem('이웃 부족 사냥꾼들에게 맞서다 얻어맞았다', 5, -0.6);
+        return { t: '맞섰지만 상대가 많았다. 얻어맞고 돌아왔다', v: -1 };
+      }),
+      O('talk', '말로 타일러 돌려보낸다', x => x.a.tr.A * 0.5 + x.a.ab.cha * 0.3, x => {
+        if (chance(0.3 + x.a.ab.cha / 180)) { trel(6); x.rep(4); x.mem('이웃 부족 사냥꾼들을 말로 돌려보냈다', 5, 0.6); return { t: '차분히 타일러 돌려보냈다 — 두 부족 사이가 조금 나아졌다', v: 1 }; }
+        trel(-3); return { t: '타일렀지만 비웃음만 샀다', v: -1 };
+      }),
+      O('tell', '족장에게 알린다', x => x.a.tr.C * 0.4 + x.a.tr.N * 0.2, x => { if (L) x.bond(L, 6); x.rep(2); trel(-2); return { t: `${L ? `족장 ${ga(L.name)}` : '어른들이'} 고개를 끄덕였다. "잘 알렸다."`, v: 1 }; }),
+    ];
+    const beast = d.beast || '멧돼지';
+    return [
+      O('fight', '창을 들고 맞선다', x => x.a.ab.ath * 0.5 + x.a.amb * 0.3 - x.a.tr.N * 0.2, x => {
+        if (chance(0.35 + x.a.ab.ath / 180)) { x.a.fame = clamp((x.a.fame || 0) + 8, 0, 100); x.rep(6); if (x.s) addFood(x.s, 2, 'meat'); brag(`🐗 ${ga(x.a.name)} 마을에 나타난 ${reul(beast)} 홀로 물리쳤다`); x.feel(16, '자랑스러움'); x.mem(`마을에 나타난 ${reul(beast)} 물리쳤다`, 7, 0.9); return { t: `${reul(beast)} 물리쳤다! 온 마을이 칭찬한다 (명성 +8)`, v: 2 }; }
+        x.health(-12); x.feel(-12, '아픔'); x.mem(`${beast}에게 받혀 크게 다쳤다`, 6, -0.7);
+        return { t: `${beast}에게 받혀 다쳤다. 다행히 목숨은 건졌다`, v: -1 };
+      }),
+      O('call', '사람들을 불러 함께 쫓는다', x => x.a.ab.cha * 0.3 + x.a.tr.A * 0.3 + 10, x => {
+        x.rep(5);
+        for (const b of x.w.residents(x.a.sid).filter(b => ageOf(b, x.now) >= 16 && b.id !== x.a.id).slice(0, 3)) x.bond(b, 6, 5);
+        return { t: `소리쳐 사람들을 모았다. 다 같이 ${reul(beast)} 쫓아냈다`, v: 1 };
+      }),
+      O('hide', '아이들을 데리고 피한다', x => x.a.tr.N * 0.4 + x.a.val.family * 0.3, x => {
+        x.rep(3);
+        for (const b of x.w.residents(x.a.sid).filter(b => ageOf(b, x.now) < 10).slice(0, 3)) x.bond(b, 8, 5);
+        return { t: '아이들을 데리고 안전한 곳으로 피했다 — 아이 부모들이 고마워한다', v: 1 };
+      }),
+    ];
   },
 });
 

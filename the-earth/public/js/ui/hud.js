@@ -104,6 +104,7 @@ export class Hud {
       if (act === 'follow') return () => this.toggleFollow();
       if (act === 'report') return () => this.detail && this.onReport?.(this.detail);
       if (act === 'share') return () => this.shareAnn();
+      if (act === 'tree') return () => this.detail && this.onTree?.(this.detail.id);
       const sl = t.closest('[data-share-life]');
       if (sl) return () => this.shareAnn(+sl.dataset.shareLife);
       return null;
@@ -135,6 +136,7 @@ export class Hud {
       if (act === 'whisper') this.onWhisper?.();
       if (act === 'ch-reroll') this.onReroll?.(+t.closest('[data-act]').dataset.i);
       if (act === 'fame') this.onFame?.();
+      if (act === 'tree' && !e.target.closest('#right')) this.onTree?.(+(t.closest('[data-act]').dataset.id || this.mainId));
       if (act === 'settings') this.onSettings?.();
       if (act === 'report' && this.detail) this.onReport?.(this.detail);
       if (act === 'home') this.goHome();
@@ -280,6 +282,8 @@ export class Hud {
   onNotes(notes) {
     // 앤의 질문과 그 결과는 오른쪽 위 질문 카드가 보여 준다
     if (this.asks) this.asks.onNotes(notes);
+    // 속삭임 결과·도전 성공·첫날 소식이 오면 '내 앤' 카드를 바로 새로
+    if (notes.some(n => n.wh || n.ch || n.fd)) this.pollPlay(true);
     const rest = this.asks ? notes.filter(n => !this.asks.handles(n)) : notes;
     this.setUnread(this.unread + notes.length);
     const top = rest.slice().sort((a, b) => b.lvl - a.lvl)[0];
@@ -379,7 +383,7 @@ export class Hud {
   }
   setPlay(r) {
     if (!r?.wh) return;
-    this.play = { wh: r.wh, ch: r.ch };
+    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null };
     if (this.tab === 'mine') this.renderLeft(true);
   }
 
@@ -435,7 +439,7 @@ export class Hud {
         ${d.job ? `<div class="row"><span>일 만족도</span><b>${d.job.sat}</b></div>` : ''}
         ${d.rel ? `<div class="row"><span>믿음</span><b>${d.rel.icon} ${esc(d.rel.name)}${d.rel.dev != null ? ` · 신앙심 ${d.rel.dev}` : ''}</b></div>` : ''}
       </div>
-      <div class="ma-acts"><button class="btn primary" data-ann="${a.id}">자세히 보기 · 따라가기</button></div></div>`;
+      <div class="ma-acts"><button class="btn primary" data-ann="${a.id}">자세히 보기 · 따라가기</button><button class="btn" data-act="tree" data-id="${a.id}">🌳 가계도</button></div></div>`;
     return h;
   }
 
@@ -856,7 +860,7 @@ export class Hud {
         <div><h2>${esc(d.n)} <small style="font-size:13px;font-weight:600;opacity:.75">${d.g === 'M' ? '♂' : '♀'} ${d.age}세 · ${esc(d.stage)}</small>${d.ld ? `<span class="badge">${esc(d.ld)}</span>` : ''}</h2>
           <div class="meta">${d.school ? '🎒 ' + esc(d.school.name) : d.job ? esc(d.job.title) : d.retired ? '은퇴' : d.age < 4 ? '아기' : d.age < 19 ? '' : '무직'}${d.settlement ? ` · ${esc(d.country?.name)} <span class="linklike" data-town="${d.settlement.id}">${esc(d.settlement.name)}</span>` : ''}<br>
           ${d.owner ? `<span class="dot" style="background:${d.owner.color}"></span> ${esc(d.owner.name)}의 앤` : '🏡 마을 사람 (관리자의 앤)'}${d.gen > 1 ? ` · ${d.gen}세대` : ''}</div></div>
-        <div class="acts">${d.al ? `<button class="btn small ${follow ? 'primary' : ''}" data-act="follow">${icon('follow')}${follow ? '따라가는 중' : '따라가기'}</button>` : ''}<button class="btn small ghost icon-only" data-act="share" title="공유하기" aria-label="공유하기">📤</button>${this.me && d.owner?.id !== this.me.id ? `<button class="btn small ghost icon-only" data-act="report" title="신고" aria-label="신고">${icon('report')}</button>` : ''}<button class="btn small ghost" data-act="close-ann">${icon('close')}닫기</button></div>
+        <div class="acts">${d.al ? `<button class="btn small ${follow ? 'primary' : ''}" data-act="follow">${icon('follow')}${follow ? '따라가는 중' : '따라가기'}</button>` : ''}<button class="btn small ghost icon-only" data-act="share" title="공유하기" aria-label="공유하기">📤</button><button class="btn small ghost icon-only" data-act="tree" title="가계도" aria-label="가계도">🌳</button>${this.me && d.owner?.id !== this.me.id ? `<button class="btn small ghost icon-only" data-act="report" title="신고" aria-label="신고">${icon('report')}</button>` : ''}<button class="btn small ghost" data-act="close-ann">${icon('close')}닫기</button></div>
       </div>
       <div class="ap-body">${nowBox}
         <div class="inner-tabs">${[['chron', '연대기'], ['money', '돈'], ['mind', '생각'], ['self', '성격·능력'], ['rels', '관계'], ['mem', '기억'], ['dream', '꿈·작품']].map(([k, n]) => `<button data-itab="${k}" class="${tab === k ? 'on' : ''}">${icon(k)}${n}</button>`).join('')}</div>
