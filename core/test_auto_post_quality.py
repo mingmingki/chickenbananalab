@@ -90,21 +90,22 @@ class TopicFirstQueueTests(TestCase):
     def news(self, *_args):
         return [{"keyword": "BIM 의무화 확대 발표", "reason": "뉴스", "source_url": "https://news.example/1"}]
 
-    def test_approved_topics_come_first_with_noted_ones_leading(self):
+    def test_noted_topics_come_first_then_todays_recommendations(self):
         with mock.patch.object(writer, "recommend_keywords_from_news", side_effect=self.news):
             created = writer.refill_auto_queue_from_today_news(self.setting)
 
-        self.assertEqual(created, 3)
+        # 메모 없는 승인 글감은 여기서 먼저 쓰지 않고, 오늘자 추천이 남는 자리에 채운다.
+        self.assertEqual(created, 2)
         queue = list(AIAutoKeywordQueue.objects.order_by("order"))
         self.assertEqual(
             [item.keyword for item in queue],
-            ["Revit 공유 매개변수 파일 운영법", "Revit 뷰 템플릿 관리 기준", "BIM 의무화 확대 발표"],
+            ["Revit 공유 매개변수 파일 운영법", "BIM 의무화 확대 발표"],
         )
         self.assertEqual(json.loads(queue[0].news_context)["topic_id"], self.noted.pk)
-        self.assertNotIn("topic_id", json.loads(queue[2].news_context))
+        self.assertNotIn("topic_id", json.loads(queue[1].news_context))
 
-    def test_news_is_not_fetched_when_topics_fill_the_day(self):
-        self.setting.keyword_count_per_category = 2
+    def test_recommendations_are_not_fetched_when_noted_topics_fill_the_day(self):
+        self.setting.keyword_count_per_category = 1
         self.setting.save()
         with mock.patch.object(writer, "recommend_keywords_from_news") as news:
             writer.refill_auto_queue_from_today_news(self.setting)
