@@ -69,6 +69,8 @@ class Command(BaseCommand):
                     tags=draft.get("tags", ""),
                     meta_description=draft.get("meta_description", "")[:160],
                     is_published=False,
+                    ai_review_passed=True,
+                    ai_review_note="품질 검사 통과 · 가치 검토는 공개하기를 누를 때 합니다.",
                 )
             existing.append((title, draft["content"]))
             created += 1

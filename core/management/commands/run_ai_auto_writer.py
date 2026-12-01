@@ -13,7 +13,7 @@ from core.ai_writer import (
     save_inline_image,
     replace_image_placeholders,
 )
-from core.auto_post_quality import ensure_auto_post_quality
+from core.auto_post_quality import POST_QUALITY_RULES, ensure_auto_post_quality
 from core.models import (
     Post,
     AIFallbackTopic,
@@ -161,19 +161,8 @@ def build_experience_vault_text():
     return ""
 
 
-AUTO_POST_QUALITY_RULES = """
-글 품질 기준 (구글·애드센스의 '도움이 되는 콘텐츠' 기준, 위 지시와 충돌하면 이 기준을 따르세요):
-- 이 주제를 검색한 실무자가 이 글 하나로 실제 작업을 끝낼 수 있게 쓰세요. 절차는 순서대로, 판단 기준은 구체적인 조건으로, 예시는 실제 작업 장면으로 씁니다.
-- 어디에나 있는 정의·일반론은 짧게 줄이고, 실무에서 막히는 지점, 자주 하는 실수, 확인하는 방법에 분량을 쓰세요.
-- 주제에 맞는 순서 목록, 체크리스트, 비교 표 중 하나 이상을 넣으세요.
-- 숫자, 법령, 가격, 버전, 날짜는 확실한 것만 쓰고, 불확실하면 단정하지 말고 확인하는 방법을 쓰세요.
-- "2026년부터 의무화", "사망자 비중 증가"처럼 연도가 붙은 제도 변경이나 통계는 발표 기관과 시기를 함께 쓰고, 출처를 댈 수 없으면 쓰지 마세요.
-- "다음 글에서 ~를 살펴보겠습니다"처럼 아직 없는 글을 예고하지 마세요.
-- 형광펜·색 글씨 같은 강조는 글 전체에서 3곳 이하로만 쓰세요.
-- 운영자 메모나 경험창고에 없는 개인 경험("제가 현장에서", "직접 써보니", "저희 현장")은 지어내지 마세요.
-- 충격·논란 같은 낚시성 도입, 같은 말 반복, "알아보겠습니다/살펴보겠습니다" 같은 상투 표현으로 분량을 채우지 마세요.
-- 본문은 공백 포함 1,800~3,000자, h2 소제목 3개 이상으로 쓰세요.
-""".strip()
+# 글 품질 기준은 수동 AI 글 생성과 함께 쓰므로 core/auto_post_quality.py에 둔다.
+AUTO_POST_QUALITY_RULES = POST_QUALITY_RULES
 
 
 def queue_item_topic(queue_item):
@@ -815,12 +804,14 @@ class Command(BaseCommand):
             )
 
             topic = queue_item_topic(queue_item)
-            ensure_auto_post_quality(
+            review_note = ensure_auto_post_quality(
                 ai_data,
                 allow_first_person=bool(
                     (topic is not None and topic.owner_note.strip())
                     or build_experience_vault_text()
                 ),
+                keyword=queue_item.keyword,
+                reason=getattr(queue_item, "reason", "") or "",
             )
 
             post = save_ai_data_to_post(
@@ -828,6 +819,7 @@ class Command(BaseCommand):
                 queue_item=queue_item,
                 setting=setting,
             )
+            Post.objects.filter(pk=post.pk).update(ai_review_passed=True, ai_review_note=review_note)
 
             queue_item.status = "done"
             queue_item.error_message = ""

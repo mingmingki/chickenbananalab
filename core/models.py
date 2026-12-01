@@ -124,6 +124,20 @@ class Post(models.Model):
         verbose_name="공개 여부"
     )
 
+    # AI로 만든 글(자동글, 수동 AI 생성, 자동 번역)에만 값이 있다.
+    # False인 글은 공개로 저장되지 않고, "공개하기"를 누르면 지금 내용으로 다시 검토한다.
+    ai_review_passed = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name="AI 글 품질 검토 통과",
+    )
+    ai_review_note = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="AI 글 품질 검토 결과",
+    )
+
     views = models.PositiveIntegerField(
         default=0,
         verbose_name="조회수"
@@ -140,6 +154,10 @@ class Post(models.Model):
     )
 
     def save(self, *args, **kwargs):
+        # 품질 검토를 통과하지 못한 AI 글은 어느 화면에서 저장하든 공개되지 않는다.
+        if self.is_published and self.ai_review_passed is False:
+            self.is_published = False
+
         if not self.slug:
             base_slug = slugify(self.title, allow_unicode=True)[:180]
 
