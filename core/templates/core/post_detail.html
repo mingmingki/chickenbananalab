@@ -1,6 +1,10 @@
 {% extends "core/base.html" %}
 
-{% block title %}{{ post.title }} - ChickenBanana Lab
+{% block title %}{{ post.title }} - ChickenBanana Lab{% endblock %}
+{% comment %}
+  아래 위치카드 모바일 패치(스타일+스크립트)는 title 블록 안에 잘못 들어가
+  <title> 글자로만 출력됐고 CSS/스크립트로 적용된 적이 없다. 검색 결과 제목이
+  깨지지 않게 title에서 빼고, 화면을 지금과 같게 유지하려고 주석으로 둔다.
 <style>
     /* LOCATION_CARD_RUNTIME_FIX */
     @media (max-width: 768px) {
@@ -374,7 +378,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 </script>
 
-{% endblock %}
+{% endcomment %}
 
 {% block meta_description %}
 {{ post.meta_description|default:post.summary|default:post.content|striptags|cut:"&nbsp;"|cut:"&amp;nbsp;"|truncatechars:150 }}
@@ -391,6 +395,12 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block content %}
 
 <style>
+    .post-meta .post-byline {
+        color: inherit;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
     .post-content-notice {
         margin: 34px 0 24px;
         padding: 22px 24px;
@@ -601,11 +611,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
         <p class="post-meta">
             {% if is_english %}
-                Published {{ post.created_at|date:"Y.m.d H:i" }}
+                By <a class="post-byline" href="{% url 'about' %}">ChickenBanana Lab</a>
+                · Published {{ post.created_at|date:"Y.m.d H:i" }}
                 · Updated {{ post.updated_at|date:"Y.m.d H:i" }}
                 · Views {{ post.views|default:0 }}
             {% else %}
-                등록일 {{ post.created_at|date:"Y.m.d H:i" }}
+                작성 <a class="post-byline" href="{% url 'about' %}">ChickenBanana Lab</a>
+                · 등록일 {{ post.created_at|date:"Y.m.d H:i" }}
                 · 수정일 {{ post.updated_at|date:"Y.m.d H:i" }}
                 · 조회수 {{ post.views|default:0 }}
             {% endif %}

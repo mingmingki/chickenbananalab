@@ -4,6 +4,9 @@ from .models import Post
 
 
 class StaticViewSitemap(Sitemap):
+    # 예전 카테고리(부동산·금융·일상)는 어디에서도 링크되지 않고 category.html에서
+    # noindex 처리되므로 넣지 않는다. 건축(architecture)·테크(tech)는 홈에서
+    # 건설 실무/테크 허브로 연결되므로 남긴다.
     priority = 0.8
     changefreq = "weekly"
 
@@ -11,10 +14,15 @@ class StaticViewSitemap(Sitemap):
         return [
             "home",
             "architecture",
-            "realestate",
-            "finance",
+            "construction_work",
+            "construction_tech",
+            "construction_real",
+            "bim",
+            "dynamo_automation",
+            "four_d_five_d",
             "tech",
-            "life",
+            "program",
+            "tool_recommend",
             "about",
             "contact",
             "terms",

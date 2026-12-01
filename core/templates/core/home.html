@@ -4121,11 +4121,10 @@ body[data-cbl-url-name="home"] .cbl-home-calendar-add-btn {
       return;
     }
     add(botRow('어떤 역할로 오셨나요?'));
+    // 구인자 기능은 아직 없어 "준비 중"만 보여 주므로 버튼을 내놓지 않는다.
     chips('role-chips', [
-      { label: '👤 구직자 — 일 구하기', value: 'job' },
-      { label: '🏗️ 구인자 — 사람 찾기', value: 'hire', navy: true }
+      { label: '👤 구직자 — 일 구하기', value: 'job' }
     ], function (role) {
-      if (role === 'hire') { botSay('구인 기능은 준비 중이에요. 곧 채용 조건 정리 기능까지 연결할게요.'); return; }
       botSay('반갑습니다! 건설 분야 경력이 어떻게 되세요?');
       trackJobTimer(window.setTimeout(function () {
         chips('career-chips', [
@@ -10943,7 +10942,7 @@ body.cbl-modal-open {
     job: {
       icon: "🤖",
       title: "AI건설 구인구직 베타 안내",
-      text: "현재 구직자 면접 리포트와 구인자 채용 조건 정리 기능을 베타로 운영 중입니다.",
+      text: "현재 구직자 AI 면접 리포트 기능을 베타로 운영 중입니다.",
       note: "입력한 내용은 테스트 분석용 초안으로 제공되며, 실제 채용 결과를 보장하지 않습니다.",
       confirm: "시작하기"
     },
