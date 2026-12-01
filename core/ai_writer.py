@@ -2063,8 +2063,8 @@ meta_description 작성 조건:
 - 대신 "후기에서 많이 언급되는 포인트", "여행 동선상 보기 좋은 점", "메뉴를 고를 때 볼 부분"처럼 자연스럽게 써라.
 - 소제목은 딱딱한 질문형만 반복하지 말고 블로그식 문장으로 작성해라.
 - 표는 꼭 필요할 때만 1개 정도 사용해라.
-- 핵심 문장은 <mark class="yellow-highlight">강조문구</mark> 형태로 표시해라.
-- 중요한 장소, 메뉴, 금액, 시간, 키워드는 필요한 경우에만 <span class="blue-point">강조문구</span> 형태로 강조해라.
+- 글 전체에서 가장 중요한 문장 1~2개만 <mark class="yellow-highlight">강조문구</mark> 형태로 표시해라. 강조가 많으면 아무것도 강조되지 않는다.
+- 중요한 장소, 메뉴, 금액, 시간, 키워드는 꼭 필요한 곳에만, 글 전체에서 3곳 이하로 <span class="blue-point">강조문구</span> 형태로 강조해라.
 - 글 마지막은 딱딱한 결론이나 고정 요약 형식 없이, 주제에 맞는 현실적인 판단 기준으로 끝내라.
 
 FAQ 작성 조건:
@@ -4096,7 +4096,7 @@ try:
         if total <= 2:
             target_count = total
         else:
-            target_count = min(6, max(2, total // 2))
+            target_count = min(3, max(2, total // 2))
 
         chosen_indexes = set(rng.sample(range(total), target_count))
 
@@ -4115,37 +4115,45 @@ try:
         return content
 
     def _cbl_visual_find_sentences(inner_html):
-        # 태그를 건드리지 않기 위해, 태그가 섞이지 않은 짧은 문장 후보만 잡습니다.
+        # 태그를 건드리지 않고, 문단 맨 앞이나 앞 문장의 마침표 바로 뒤에서 시작해
+        # 마침표로 끝나는 온전한 문장만 고른다. 예전에는 "것보다", "중요"처럼
+        # 단어 안의 "다/요"에서 끊긴 조각이 골라져 강조가 쉼표부터 시작하기도 했다.
         candidates = []
+        parts = _cbl_visual_re.split(r"(<[^>]+>)", str(inner_html or ""))
 
-        sentence_pattern = _cbl_visual_re.compile(
-            r"([^<>]{18,120}?(?:다|요|죠|니다|습니다|합니다|됩니다|있습니다|없습니다|해요|예요|이에요|입니다)[.!?]?)"
-        )
-
-        for m in sentence_pattern.finditer(inner_html):
-            sentence = " ".join(str(m.group(1) or "").split())
-
-            if not sentence:
+        for part_index, part in enumerate(parts):
+            if part.startswith("<"):
                 continue
 
-            if "<" in sentence or ">" in sentence:
-                continue
+            for sentence_index, raw in enumerate(_cbl_visual_re.findall(r"[^.!?]*[.!?]", part)):
+                if part_index != 0 and sentence_index == 0:
+                    # 앞의 태그 바로 뒤에 이어지는 문장 조각이다.
+                    continue
 
-            if len(sentence) < 18 or len(sentence) > 120:
-                continue
+                sentence = raw.strip()
 
-            if "이미지" in sentence and "생성" in sentence:
-                continue
+                if not (18 <= len(sentence) <= 120):
+                    continue
 
-            if "cbl-" in sentence:
-                continue
+                if not _cbl_visual_re.search(r"(다|요|죠)[.!?]$", sentence):
+                    continue
 
-            candidates.append(sentence)
+                if "이미지" in sentence and "생성" in sentence:
+                    continue
+
+                if "cbl-" in sentence:
+                    continue
+
+                candidates.append(sentence)
 
         return candidates
 
     def _cbl_visual_add_highlights(content, rng, highlight_class):
         if "cbl-ai-highlight" in content:
+            return content
+
+        # 본문이 이미 형광펜(mark)으로 강조돼 있으면 더 얹지 않는다.
+        if "<mark" in content:
             return content
 
         p_matches = list(_cbl_visual_re.finditer(
@@ -4187,7 +4195,7 @@ try:
 
         rng.shuffle(candidates)
 
-        target_count = rng.randint(1, min(3, len(candidates)))
+        target_count = rng.randint(1, min(2, len(candidates)))
         selected = []
         used_p = set()
 
@@ -7249,3 +7257,38 @@ def cbl_today_keyword_category_profile(category=""):
 
     return profiles.get(cat, profiles["construction_work"])
 # CBL_TODAY_KEYWORD_NEW_PROFILE_END
+
+
+# CBL_REPLACED_WORD_PARTICLES_START
+# 다듬기 단계가 "체크포인트" → "확인할 부분", "판단 포인트" → "판단 기준"처럼
+# 받침 없는 말을 받침 있는 말로 바꾸면서 "확인할 부분를" 같은 조사 오류가 남았다.
+# 바뀐 말 뒤의 조사만 받침에 맞게 고친다(올바른 글에는 나올 수 없는 형태만 고친다).
+_CBL_BATCHIM_PARTICLE_FIX = {
+    "를": "을",
+    "가": "이",
+    "는": "은",
+    "와": "과",
+    "로": "으로",
+    "라는": "이라는",
+    "라고": "이라고",
+    "랑": "이랑",
+}
+
+_CBL_BATCHIM_PARTICLE_RE = re.compile(
+    r"(부분|기준)(라는|라고|를|가|는|와|로|랑)(?=[\s.,!?:;)\]<\"'”’]|$)"
+)
+
+
+def cbl_fix_replaced_word_particles(content):
+    return _CBL_BATCHIM_PARTICLE_RE.sub(
+        lambda m: m.group(1) + _CBL_BATCHIM_PARTICLE_FIX[m.group(2)],
+        str(content or ""),
+    )
+
+
+_cbl_prev_polish_before_particles = cbl_polish_article_after_generate
+
+
+def cbl_polish_article_after_generate(content):
+    return cbl_fix_replaced_word_particles(_cbl_prev_polish_before_particles(content))
+# CBL_REPLACED_WORD_PARTICLES_END
