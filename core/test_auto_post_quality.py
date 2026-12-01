@@ -213,3 +213,69 @@ class DraftPostImportTests(TestCase):
         response = self.client.get(post.get_absolute_url())
         self.assertEqual(response.status_code, 200)
         self.assertIn("Element.SetParameterByName", response.content.decode("utf-8"))
+
+
+class GeneratedTextPolishTests(TestCase):
+    """2026-12-01 미리보기 글에서 나온 후처리 오류."""
+
+    def test_particles_follow_the_replaced_word(self):
+        from core.ai_writer import cbl_fix_replaced_word_particles
+
+        self.assertEqual(
+            cbl_fix_replaced_word_particles("다음 확인할 부분를 활용하고, 판단 기준가 다르면 부분로 나눈다."),
+            "다음 확인할 부분을 활용하고, 판단 기준이 다르면 부분으로 나눈다.",
+        )
+        # 올바른 글과 다른 낱말은 건드리지 않는다.
+        for text in ("확인할 부분을 본다.", "부분가격과 기준가격", "확인할 부분들을 본다."):
+            self.assertEqual(cbl_fix_replaced_word_particles(text), text)
+
+    def test_replaced_checkpoint_word_reads_correctly_after_polish(self):
+        from core.ai_writer import cbl_polish_article_after_generate
+
+        html = cbl_polish_article_after_generate("<p>다음 체크포인트를 활용하여 점검합니다.</p>")
+        self.assertNotIn("부분를", html)
+        self.assertIn("확인할 부분을", html)
+
+    def test_highlight_candidates_are_whole_sentences(self):
+        from core.ai_writer import _cbl_visual_find_sentences
+
+        inner = (
+            "단순히 사고 후 수습하는 것보다, 사고 자체를 미연에 방지하는 것이 훨씬 중요합니다. "
+            "위험 요소를 사전에 파악하면 공사 지연과 비용 증가를 막을 수 있습니다."
+        )
+        self.assertEqual(
+            _cbl_visual_find_sentences(inner),
+            [
+                "단순히 사고 후 수습하는 것보다, 사고 자체를 미연에 방지하는 것이 훨씬 중요합니다.",
+                "위험 요소를 사전에 파악하면 공사 지연과 비용 증가를 막을 수 있습니다.",
+            ],
+        )
+        # 태그 바로 뒤에 이어지는 조각은 문장 시작이 아니라 고르지 않는다.
+        self.assertEqual(
+            _cbl_visual_find_sentences(
+                "<strong>작업 환경:</strong> 고소 작업과 협소 공간 같은 조건을 파악합니다. "
+                "굴착 현장은 토사 붕괴 위험을 먼저 확인해야 합니다."
+            ),
+            ["굴착 현장은 토사 붕괴 위험을 먼저 확인해야 합니다."],
+        )
+
+    def test_no_extra_highlights_on_top_of_the_models_marks(self):
+        import random
+
+        from core.ai_writer import _cbl_visual_add_highlights
+
+        paragraph = (
+            "<p>단순히 사고 후 수습하는 것보다 사고 자체를 미연에 방지하는 것이 훨씬 중요합니다. "
+            "위험 요소를 사전에 파악하면 공사 지연과 비용 증가를 막을 수 있습니다.</p>"
+        )
+        marked = paragraph + '<p><mark class="yellow-highlight">핵심</mark></p>'
+        self.assertEqual(_cbl_visual_add_highlights(marked, random.Random(1), "cbl-highlight-yellow"), marked)
+
+        highlighted = _cbl_visual_add_highlights(paragraph, random.Random(1), "cbl-highlight-yellow")
+        self.assertRegex(highlighted, r'<span class="cbl-ai-highlight cbl-highlight-yellow">[^<,][^<]*[.]</span>')
+
+    def test_next_post_teasers_count_as_filler(self):
+        html = guide_html(extra="<p>다음번에는 다른 사례를 살펴보겠습니다. 다음 글에서 이어서 알아보겠습니다.</p>" * 2)
+        problems = check_auto_post("예고", html)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("상투 표현이 8번", problems[0])
