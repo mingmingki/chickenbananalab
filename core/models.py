@@ -894,6 +894,15 @@ class AIFallbackTopic(models.Model):
         default="",
         verbose_name="AI 설명",
     )
+    owner_note = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="운영자 메모",
+        help_text=(
+            "직접 겪은 사례, 현장 수치, 쓰는 방법, 의견처럼 이 글감에 넣을 내용을 적습니다. "
+            "자동글은 메모가 있는 글감을 먼저 쓰고, 1인칭 경험은 이 메모에 있는 것만 씁니다."
+        ),
+    )
     source_model = models.CharField(
         max_length=160,
         blank=True,

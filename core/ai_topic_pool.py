@@ -314,6 +314,17 @@ def ai_fallback_topic_manage(request):
             messages.success(request, "글감 상태를 변경했습니다.")
             return redirect("ai_fallback_topic_manage")
 
+        if action == "save_note":
+            topic = get_object_or_404(
+                AIFallbackTopic,
+                pk=request.POST.get("topic_id"),
+            )
+            topic.owner_note = str(request.POST.get("owner_note") or "").strip()[:4000]
+            topic.save(update_fields=["owner_note", "updated_at"])
+            messages.success(request, "운영자 메모를 저장했습니다.")
+            # 메모는 여러 글감에 이어서 적으므로 보던 필터·페이지로 돌아간다.
+            return redirect(request.get_full_path())
+
         if action == "delete":
             topic = get_object_or_404(
                 AIFallbackTopic,

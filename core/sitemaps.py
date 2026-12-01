@@ -1,31 +1,60 @@
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 from .models import Post
+from .views import LIST_ONLY_CATEGORY_SLUGS
 
 
-class StaticViewSitemap(Sitemap):
+# Sites 프레임워크의 도메인은 DB 값(기본 example.com)이고 프록시 뒤에서는 요청이
+# http로 보이므로, 사이트맵 주소는 실제 서비스 주소로 고정한다.
+SITE_DOMAIN = "www.chickenbananalab.com"
+
+
+class SiteSitemap(Sitemap):
+    protocol = "https"
+
+    def get_domain(self, site=None):
+        return SITE_DOMAIN
+
+
+class StaticViewSitemap(SiteSitemap):
     priority = 0.8
     changefreq = "weekly"
 
+    # 예전 카테고리(부동산·금융·일상)는 어디에서도 링크되지 않고 noindex라 넣지 않는다.
+    # Dynamo·4D/5D·툴추천은 허브(bim·program) 안의 구역이라 따로 넣지 않는다.
+    # 건축(architecture)은 홈의 "건설 실무 보기"가 여는 건설 허브다.
+    PAGES = [
+        "home",
+        "architecture",
+        "construction_work",
+        "construction_tech",
+        "construction_real",
+        "bim",
+        "tech",
+        "program",
+        "about",
+        "contact",
+        "terms",
+        "privacy",
+    ]
+
     def items(self):
+        # 글 목록만 있는 카테고리는 글이 있을 때만 넣는다(없으면 noindex인 빈 페이지).
+        filled = set(
+            Post.objects.filter(
+                is_published=True, category__in=LIST_ONLY_CATEGORY_SLUGS
+            ).values_list("category", flat=True)
+        )
         return [
-            "home",
-            "architecture",
-            "realestate",
-            "finance",
-            "tech",
-            "life",
-            "about",
-            "contact",
-            "terms",
-            "privacy",
+            name for name in self.PAGES
+            if name not in LIST_ONLY_CATEGORY_SLUGS or name in filled
         ]
 
     def location(self, item):
         return reverse(item)
 
 
-class PostSitemap(Sitemap):
+class PostSitemap(SiteSitemap):
     changefreq = "daily"
     priority = 0.9
 

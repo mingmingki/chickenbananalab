@@ -1,12 +1,54 @@
 from django.contrib import admin
-from .models import Post, CalendarEvent
+from django.utils import timezone
+
+from .models import AIAutoKeywordQueue, Post, CalendarEvent
+
+
+class AutoWrittenPostFilter(admin.SimpleListFilter):
+    """시간별 AI 자동글(키워드 대기열이 만든 글)만 골라 본다."""
+
+    title = "AI 자동 생성"
+    parameter_name = "auto_written"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("yes", "자동 생성 글"),
+            ("no", "직접 작성 글"),
+        )
+
+    def queryset(self, request, queryset):
+        # 조인 대신 하위 쿼리로 골라야 같은 글이 겹치지 않고, 일괄 작업(update)도 된다.
+        auto_post_ids = AIAutoKeywordQueue.objects.filter(
+            generated_post__isnull=False
+        ).values("generated_post")
+        if self.value() == "yes":
+            return queryset.filter(pk__in=auto_post_ids)
+        if self.value() == "no":
+            return queryset.exclude(pk__in=auto_post_ids)
+        return queryset
 
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "created_at", "updated_at")
-    list_filter = ("category", "created_at")
+    list_display = ("title", "category", "is_published", "created_at", "updated_at")
+    list_filter = ("is_published", AutoWrittenPostFilter, "category", "created_at")
     search_fields = ("title", "content")
+    show_facets = admin.ShowFacets.ALWAYS
+    actions = ("unpublish_posts", "publish_posts")
+
+    @admin.action(description="선택한 글 비공개로 전환")
+    def unpublish_posts(self, request, queryset):
+        count = queryset.filter(is_published=True).update(
+            is_published=False, updated_at=timezone.now()
+        )
+        self.message_user(request, f"{count}개 글을 비공개로 바꿨습니다.")
+
+    @admin.action(description="선택한 글 공개로 전환")
+    def publish_posts(self, request, queryset):
+        count = queryset.filter(is_published=False).update(
+            is_published=True, updated_at=timezone.now()
+        )
+        self.message_user(request, f"{count}개 글을 공개로 바꿨습니다.")
 
 @admin.register(CalendarEvent)
 class CalendarEventAdmin(admin.ModelAdmin):
@@ -66,6 +108,23 @@ class GeminiUsageLogAdmin(admin.ModelAdmin):
 from .models import AIFallbackTopic
 
 
+class OwnerNoteFilter(admin.SimpleListFilter):
+    """운영자 메모를 아직 안 적은 승인 글감을 찾는다."""
+
+    title = "운영자 메모"
+    parameter_name = "owner_note"
+
+    def lookups(self, request, model_admin):
+        return (("yes", "메모 있음"), ("no", "메모 없음"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.exclude(owner_note="")
+        if self.value() == "no":
+            return queryset.filter(owner_note="")
+        return queryset
+
+
 @admin.register(AIFallbackTopic)
 class AIFallbackTopicAdmin(admin.ModelAdmin):
     list_display = (
@@ -79,13 +138,14 @@ class AIFallbackTopicAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = (
+        OwnerNoteFilter,
         "category",
         "status",
         "content_format",
         "difficulty",
         "created_at",
     )
-    search_fields = ("title", "note", "source_model")
+    search_fields = ("title", "note", "owner_note", "source_model")
     readonly_fields = (
         "normalized_title",
         "source_model",

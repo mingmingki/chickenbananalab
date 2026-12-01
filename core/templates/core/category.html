@@ -1,5 +1,12 @@
 {% extends "core/base.html" %}
 {% block title %}{{ page.title }} | ChickenBanana Lab{% endblock %}
+{% block robots %}
+    {% if category_noindex %}
+    <meta name="robots" content="noindex, follow">
+    {% else %}
+    <meta name="robots" content="index, follow">
+    {% endif %}
+{% endblock %}
 
 {% block content %}
 

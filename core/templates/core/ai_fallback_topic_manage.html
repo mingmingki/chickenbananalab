@@ -251,6 +251,34 @@
     font-size: 13px;
     line-height: 1.55;
   }
+  .ai-topic-owner-note {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0 0;
+  }
+  .ai-topic-owner-note label {
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ai-topic-owner-note label span {
+    color: #64748b;
+    font-weight: 400;
+  }
+  .ai-topic-owner-note textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border: 1px solid #dfe5ec;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.55;
+    resize: vertical;
+  }
+  .ai-topic-owner-note button {
+    justify-self: start;
+  }
   .ai-topic-meta {
     margin: 9px 0 0;
     color: #94a3b8;
@@ -431,6 +459,7 @@
               <span class="ai-topic-badge {{ topic.status }}">{{ topic.get_status_display }}</span>
               <span class="ai-topic-badge">{{ topic.get_content_format_display }}</span>
               <span class="ai-topic-badge">{{ topic.get_difficulty_display }}</span>
+              {% if topic.owner_note %}<span class="ai-topic-badge approved">메모 있음</span>{% endif %}
             </div>
             <h3>{{ topic.title }}</h3>
             {% if topic.note %}<p class="ai-topic-note">{{ topic.note }}</p>{% endif %}
@@ -438,6 +467,16 @@
               추천 {{ topic.recommendation_count }}회 · 생성 {{ topic.created_at|date:"Y.m.d H:i" }}
               {% if topic.last_recommended_at %}· 최근 노출 {{ topic.last_recommended_at|date:"Y.m.d H:i" }}{% endif %}
             </p>
+            <form method="post" class="ai-topic-owner-note">{% csrf_token %}
+              <input type="hidden" name="action" value="save_note">
+              <input type="hidden" name="topic_id" value="{{ topic.pk }}">
+              <label for="owner-note-{{ topic.pk }}">운영자 메모
+                <span>· 직접 겪은 사례, 실제 수치, 쓰는 방법을 적으면 이 글감이 먼저 쓰이고 글의 근거가 됩니다.</span>
+              </label>
+              <textarea id="owner-note-{{ topic.pk }}" name="owner_note" rows="3" maxlength="4000"
+                        placeholder="예: 현장에서 겪은 문제와 해결 순서, 실제 수치, 쓰는 프로그램과 설정, 주의할 점">{{ topic.owner_note }}</textarea>
+              <button class="ai-topic-btn" type="submit">메모 저장</button>
+            </form>
           </div>
           <div class="ai-topic-actions">
             {% if topic.status != "approved" %}

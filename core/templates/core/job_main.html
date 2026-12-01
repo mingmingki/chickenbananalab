@@ -278,7 +278,6 @@
     {% if interview_ready %}
     <div class="chips" id="role-chips">
       <div class="chip" onclick="selectRole(this,'job')">👤 구직자 — 일 구하기</div>
-      <div class="chip" onclick="selectRole(this,'hire')">🏗️ 구인자 — 사람 찾기</div>
     </div>
     {% endif %}
 
@@ -378,11 +377,6 @@ async function selectRole(el, role) {
   document.getElementById('role-chips').style.display = 'none';
   flow().insertAdjacentHTML('beforeend', userRow(el.textContent.trim()));
 
-  if (role === 'hire') {
-    await botSay('구인자 모드는 현재 베타 준비 중이에요. 우선 채용 조건 정리 흐름부터 붙일 수 있게 준비해둘게요.');
-    await botSay('지금은 구직자 AI 면접 기능부터 먼저 테스트해 주세요.');
-    return;
-  }
   await botSay('반갑습니다! 건설 분야 경력이 어떻게 되세요?');
   await addFlow(`<div class="chips" id="career-chips">
     <div class="chip" onclick="selectCareer(this,'신입')">신입 (0~2년)</div>

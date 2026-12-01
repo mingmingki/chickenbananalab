@@ -4,7 +4,10 @@
     <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
-{% block title %}글 목록 관리 | ChickenBanana Lab
+{% block title %}글 목록 관리 | ChickenBanana Lab{% endblock %}
+{% comment %}
+  아래 패치는 title 블록 안에 잘못 들어가 <title> 글자로만 출력됐고
+  CSS/스크립트로 적용된 적이 없다. 화면을 지금과 같게 유지하려고 주석으로 둔다.
 <!-- CBL_MULTILANG_AI_UI_PATCH_START -->
 <style>
     .cbl-multi-keyword-box {
@@ -437,7 +440,7 @@
 <!-- CBL_MULTILANG_AI_UI_PATCH_END -->
 
 
-{% endblock %}
+{% endcomment %}
 
 {% block content %}
 
