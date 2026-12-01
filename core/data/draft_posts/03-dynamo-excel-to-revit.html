@@ -1,0 +1,57 @@
+<!--{"category": "dynamo_automation", "title": "Dynamo로 엑셀 값을 Revit 매개변수에 일괄 입력하는 순서와 실패 원인", "tags": "Dynamo,Revit,엑셀 연동,매개변수,BIM 자동화,SetParameterByName", "meta_description": "엑셀로 정리한 실 이름·마감 코드 같은 값을 Dynamo로 Revit 요소에 한 번에 입력하는 노드 구성과, 값이 안 들어가거나 일부만 들어갈 때의 원인을 정리했습니다."}-->
+<p>실 이름, 마감 코드, 방화 구획처럼 엑셀로 정리해 둔 값을 수백 개 요소에 하나씩 입력하면 시간도 오래 걸리고 오타도 생깁니다. Dynamo를 쓰면 엑셀 표를 읽어 요소마다 맞는 값을 찾아 한 번에 입력할 수 있습니다. 노드 수는 많지 않지만, 표를 어떻게 만들었는지와 매개변수 이름을 정확히 맞췄는지에 따라 결과가 갈립니다.</p>
+
+<h2>엑셀 표부터 이렇게 만든다</h2>
+<ul>
+  <li><strong>첫 열은 요소를 찾는 열쇠:</strong> 실 번호, 마크(Mark), 요소 ID처럼 프로젝트 안에서 겹치지 않는 값을 둡니다.</li>
+  <li><strong>첫 행은 Revit 매개변수 이름과 똑같이:</strong> 띄어쓰기, 괄호, 대소문자까지 같아야 합니다.</li>
+  <li><strong>열쇠 열은 텍스트 서식:</strong> "0101"처럼 앞자리에 0이 있는 번호는 숫자 서식이면 101로 바뀌어 Revit 값과 맞지 않습니다.</li>
+  <li><strong>병합 셀과 빈 행은 없애기:</strong> 가져온 목록의 길이가 어긋나 엉뚱한 요소에 값이 들어가는 원인이 됩니다.</li>
+</ul>
+<table>
+  <thead>
+    <tr><th>번호</th><th>이름</th><th>바닥마감</th><th>방화구획</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>0101</td><td>사무실</td><td>FL-01</td><td>1구획</td></tr>
+    <tr><td>0102</td><td>회의실</td><td>FL-02</td><td>1구획</td></tr>
+    <tr><td>0103</td><td>계단실</td><td>FL-05</td><td>2구획</td></tr>
+  </tbody>
+</table>
+
+<h2>노드 구성 순서</h2>
+<ol>
+  <li><strong>엑셀 읽기:</strong> File Path, File From Path, Data.ImportExcel 순서로 연결하고 시트 이름을 넣습니다. readAsStrings를 true로 두면 모든 값을 문자열로 읽어 번호 서식 문제를 줄일 수 있습니다. Excel이 설치되지 않은 PC라면 쓰는 Dynamo 버전에 Data.OpenXMLImportExcel 노드가 있는지 확인합니다.</li>
+  <li><strong>머리글과 데이터 나누기:</strong> List.FirstItem으로 첫 행(매개변수 이름)을, List.RestOfItems로 나머지 행을 꺼냅니다. 열 단위로 다루려면 List.Transpose를 씁니다.</li>
+  <li><strong>요소 모으기:</strong> Categories와 All Elements of Category로 대상 요소를 모읍니다. 실이라면 Rooms 카테고리입니다.</li>
+  <li><strong>요소의 열쇠 값 읽기:</strong> Element.GetParameterValueByName으로 요소마다 번호나 마크를 읽습니다.</li>
+  <li><strong>엑셀 행 찾기:</strong> List.IndexOf로 엑셀 열쇠 목록에서 요소의 위치를 찾고, 그 위치의 행에서 값을 꺼냅니다. Dictionary.ByKeysValues로 열쇠와 행을 묶은 뒤 Dictionary.ValueAtKey로 찾는 방법도 같습니다.</li>
+  <li><strong>값 입력:</strong> Element.SetParameterByName에 요소, 매개변수 이름, 값을 넣습니다. 요소 목록과 값 목록의 길이와 순서가 같은지 Watch 노드로 먼저 봅니다.</li>
+  <li><strong>실행 방식:</strong> 실행 모드를 자동(Automatic)이 아니라 수동(Manual)으로 두고, 확인이 끝난 뒤 실행합니다.</li>
+</ol>
+<p>매개변수 이름은 Revit 언어 설정을 따릅니다. 영문판의 "Number"가 한글판에서는 "번호"이므로, 다른 언어판에서 만든 그래프를 받아 쓸 때 가장 먼저 바꿔야 하는 부분입니다.</p>
+
+<h2>값이 안 들어가거나 이상하게 들어갈 때</h2>
+<table>
+  <thead>
+    <tr><th>증상</th><th>흔한 원인</th><th>확인 방법</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>매개변수를 찾을 수 없다는 경고</td><td>이름 불일치, 언어판 차이</td><td>GetParameterValueByName으로 같은 이름을 먼저 읽어 본다</td></tr>
+    <tr><td>입력이 거부됨</td><td>면적, 부피 같은 계산 값(읽기 전용)</td><td>Revit 속성 창에서 값이 회색인지 본다</td></tr>
+    <tr><td>모든 요소 값이 한꺼번에 바뀜</td><td>유형 매개변수에 입력</td><td>Element.ElementType으로 유형을 꺼내 유형 단위로 입력한다</td></tr>
+    <tr><td>일부 요소만 입력됨</td><td>엑셀에 없는 열쇠(IndexOf 결과 -1), 열쇠 서식 차이</td><td>-1을 걸러 내고, 걸러진 요소 목록을 따로 확인한다</td></tr>
+    <tr><td>길이 값이 엉뚱한 크기로 들어감</td><td>단위 변환 차이</td><td>요소 하나에 먼저 입력해 속성 창 값과 비교한다</td></tr>
+    <tr><td>특정 요소만 실패</td><td>모델 그룹 안 요소, 다른 사람이 편집 중인 요소</td><td>그룹 편집 여부와 워크셰어링 소유권을 확인한다</td></tr>
+  </tbody>
+</table>
+<p>단위가 있는 값은 Dynamo와 Revit 버전에 따라 변환 방식이 다를 수 있습니다. 숫자를 대량으로 넣기 전에 요소 하나로 시험해 단위를 확인하는 것이 가장 확실합니다.</p>
+
+<h2>실행 전에 해 둘 안전장치</h2>
+<ul>
+  <li>프로젝트를 따로 저장하거나, 워크셰어링 프로젝트라면 로컬 사본에서 먼저 시험합니다.</li>
+  <li>한 층이나 한 구역처럼 작은 범위로 먼저 실행하고 결과를 일람표로 확인합니다.</li>
+  <li>입력하기 전의 값을 Data.ExportExcel로 내보내 두면 잘못 들어갔을 때 같은 그래프로 되돌릴 수 있습니다.</li>
+  <li>워크셰어링 프로젝트에서는 대상 요소를 편집할 수 있는 상태인지, 다른 사람이 소유하고 있지 않은지 확인합니다.</li>
+</ul>
+<p>한 번 만들어 둔 그래프는 열쇠 열과 매개변수 이름만 바꾸면 다른 카테고리에도 그대로 쓸 수 있습니다. 엑셀 양식을 팀 공용으로 정해 두면 입력 담당자가 Dynamo를 몰라도 같은 결과를 얻을 수 있습니다.</p>

@@ -175,3 +175,41 @@ class OwnerNotePageTests(TestCase):
         html = self.client.get("/dashboard/ai-fallback-topics/").content.decode("utf-8")
         self.assertIn("메모 있음", html)
         self.assertIn('name="owner_note"', html)
+
+
+class DraftPostImportTests(TestCase):
+    def test_every_bundled_draft_passes_the_quality_check(self):
+        from core.management.commands.import_draft_posts import DEFAULT_DIR, read_draft
+
+        files = sorted(DEFAULT_DIR.glob("*.html"))
+        self.assertEqual(len(files), 5)
+        for path in files:
+            draft = read_draft(path)
+            self.assertEqual(check_auto_post(draft["title"], draft["content"]), [], path.name)
+            self.assertLessEqual(len(draft["meta_description"]), 160, path.name)
+            self.assertNotIn("<h1", draft["content"], path.name)
+
+    def test_import_adds_unpublished_drafts_once(self):
+        out = StringIO()
+        call_command("import_draft_posts", stdout=out)
+        self.assertEqual(Post.objects.count(), 5)
+        self.assertFalse(Post.objects.filter(is_published=True).exists())
+        self.assertIn("넣은 초안 5개", out.getvalue())
+
+        out = StringIO()
+        call_command("import_draft_posts", stdout=out)
+        self.assertEqual(Post.objects.count(), 5)
+        self.assertIn("건너뜀 5개", out.getvalue())
+
+    def test_dry_run_adds_nothing(self):
+        call_command("import_draft_posts", "--dry-run", stdout=StringIO())
+        self.assertFalse(Post.objects.exists())
+
+    def test_imported_draft_renders_for_admin(self):
+        call_command("import_draft_posts", stdout=StringIO())
+        admin = get_user_model().objects.create_superuser("draft-admin", "", "pw")
+        self.client.force_login(admin)
+        post = Post.objects.get(category="dynamo_automation")
+        response = self.client.get(post.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Element.SetParameterByName", response.content.decode("utf-8"))
