@@ -12,18 +12,55 @@ def robots_meta(html):
 
 class SitemapAndRobotsTests(TestCase):
     def test_sitemap_lists_current_categories_and_drops_legacy_ones(self):
+        Post.objects.create(category="construction_work", title="공사일보", content="본문", is_published=True)
         response = self.client.get("/sitemap.xml")
         self.assertEqual(response.status_code, 200)
         xml = response.content.decode("utf-8")
         for path in ("/construction-work/", "/bim/", "/program/", "/about/", "/privacy/"):
-            self.assertIn(path, xml)
-        for path in ("/finance/", "/life/", "/realestate/"):
+            self.assertIn(f"<loc>https://www.chickenbananalab.com{path}</loc>", xml)
+        for path in (
+            "/finance/", "/life/", "/realestate/",
+            "/dynamo-automation/", "/four-d-five-d/", "/tool-recommend/",
+            "/construction-tech/",  # 글이 없는 목록 페이지
+        ):
             self.assertNotIn(path, xml)
+        self.assertNotIn("example.com", xml)
+        self.assertNotIn("http://", xml.split("?>", 1)[1].replace("http://www.sitemaps.org", "").replace("http://www.w3.org", ""))
+
+    def test_every_sitemap_page_answers_200(self):
+        Post.objects.create(category="construction_work", title="공사일보", content="본문", is_published=True)
+        xml = self.client.get("/sitemap.xml").content.decode("utf-8")
+        paths = re.findall(r"<loc>https://www\.chickenbananalab\.com([^<]+)</loc>", xml)
+        self.assertGreater(len(paths), 10)
+        for path in paths:
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
+    def test_section_pages_redirect_to_their_hub(self):
+        for path, hub in (
+            ("/dynamo-automation/", "/bim/"),
+            ("/four-d-five-d/", "/bim/"),
+            ("/tool-recommend/", "/program/"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 301, path)
+            self.assertEqual(response["Location"], hub)
 
     def test_legacy_category_pages_are_noindex(self):
         for path in ("/finance/", "/life/"):
             html = self.client.get(path).content.decode("utf-8")
             self.assertEqual(robots_meta(html), ["noindex, follow"], path)
+
+    def test_empty_list_only_category_is_noindex_until_it_has_posts(self):
+        html = self.client.get("/construction-tech/").content.decode("utf-8")
+        self.assertEqual(robots_meta(html), ["noindex, follow"])
+        Post.objects.create(category="construction_tech", title="드론 측량", content="본문", is_published=True)
+        html = self.client.get("/construction-tech/").content.decode("utf-8")
+        self.assertEqual(robots_meta(html), ["index, follow"])
+
+    def test_pages_name_their_canonical_address(self):
+        html = self.client.get("/bim/", {"utm_source": "x"}).content.decode("utf-8")
+        self.assertIn('<link rel="canonical" href="https://www.chickenbananalab.com/bim/">', html)
+        self.assertIn('<meta property="og:url" content="https://www.chickenbananalab.com/bim/">', html)
 
     def test_current_category_pages_stay_indexable(self):
         html = self.client.get("/bim/").content.decode("utf-8")
@@ -76,6 +113,29 @@ class PostDetailTests(TestCase):
     def test_byline_links_to_about_page(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
         self.assertIn('작성 <a class="post-byline" href="/about/">ChickenBanana Lab</a>', html)
+
+    def test_english_post_is_marked_english(self):
+        self.assertIn('<html lang="ko">', self.client.get(self.post.get_absolute_url()).content.decode("utf-8"))
+        english = Post.objects.create(
+            category="bim", title="Revit family cleanup", slug="en-revit-family-cleanup",
+            content="<p>body</p>", is_published=True,
+        )
+        html = self.client.get(english.get_absolute_url()).content.decode("utf-8")
+        self.assertIn('<html lang="en">', html)
+
+
+class AdminPageTitleTests(TestCase):
+    def test_admin_page_titles_hold_only_their_names(self):
+        admin = get_user_model().objects.create_superuser("title-admin", "", "pw")
+        self.client.force_login(admin)
+        for path, title in (
+            ("/dashboard/", "글 목록 관리 | ChickenBanana Lab"),
+            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | ChickenBanana Lab"),
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            titles = re.findall(r"<title>(.*?)</title>", response.content.decode("utf-8"), flags=re.S)
+            self.assertEqual(titles, [title], path)
 
 
 class PostAdminCleanupTests(TestCase):

@@ -641,7 +641,25 @@ def home(request):
     })
 
 
+# 이 카테고리 글은 허브 페이지의 한 구역으로 보여 주므로 따로 된 페이지가 없다.
+# 주소는 남아 있어 404가 나던 것을 허브로 보낸다.
+CATEGORY_SECTION_HUBS = {
+    "dynamo_automation": "bim",
+    "four_d_five_d": "bim",
+    "tool_recommend": "program",
+}
+
+# 어디에서도 링크되지 않는 예전 카테고리(부동산·금융·일상)
+LEGACY_CATEGORY_SLUGS = frozenset({"realestate", "finance", "life"})
+
+# 글 목록만 보여 주는 카테고리. 글이 없으면 빈 페이지라 검색에서 뺀다.
+LIST_ONLY_CATEGORY_SLUGS = frozenset({"construction_work", "construction_tech"})
+
+
 def category_page(request, slug):
+    if slug in CATEGORY_SECTION_HUBS:
+        return redirect(CATEGORY_SECTION_HUBS[slug], permanent=True)
+
     page = CATEGORY_PAGES.get(slug)
 
     if page is None:
@@ -668,6 +686,9 @@ def category_page(request, slug):
         "page": page,
         "slug": slug,
         "posts": posts,
+        "category_noindex": slug in LEGACY_CATEGORY_SLUGS or (
+            slug in LIST_ONLY_CATEGORY_SLUGS and not base_posts.exists()
+        ),
         "subscription_items": subscription_data["items"],
         "subscription_error": subscription_data["error"],
         "subscription_updated_at": subscription_data["updated_at"],
@@ -1931,7 +1952,7 @@ def _cbl_original_ai_post_generate(request):
 - 문장 길이를 일부러 다양하게 섞을 것
 - 짧은 문장, 긴 문장, 설명 문장을 자연스럽게 섞을 것
 - “중요합니다”, “필요합니다”, “가능합니다” 같은 문장 끝 반복을 줄일 것
-- 너무 완벽하게 정리된 느낌보다 사람이 직접 판단하고 설명하는 느낌을 줄 것
+- 결론만 나열하지 말고 판단 기준과 그 이유를 함께 설명할 것
 - 중간중간 “조금 더 현실적으로 보면”, “처음 보는 분들은”, “이 부분에서 헷갈리기 쉬운 점은” 같은 자연스러운 연결 문장을 사용할 것
 - 단, 과한 감탄사나 광고 문구는 사용하지 말 것
 

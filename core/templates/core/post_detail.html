@@ -1,5 +1,7 @@
 {% extends "core/base.html" %}
 
+{% block html_lang %}{% if is_english %}en{% else %}ko{% endif %}{% endblock %}
+
 {% block title %}{{ post.title }} - ChickenBanana Lab{% endblock %}
 {% comment %}
   아래 위치카드 모바일 패치(스타일+스크립트)는 title 블록 안에 잘못 들어가
