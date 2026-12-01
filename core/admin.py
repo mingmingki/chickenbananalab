@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils import timezone
 
 from .models import AIAutoKeywordQueue, Post, CalendarEvent
@@ -30,8 +30,8 @@ class AutoWrittenPostFilter(admin.SimpleListFilter):
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
-    list_display = ("title", "category", "is_published", "created_at", "updated_at")
-    list_filter = ("is_published", AutoWrittenPostFilter, "category", "created_at")
+    list_display = ("title", "category", "is_published", "ai_review_passed", "created_at", "updated_at")
+    list_filter = ("is_published", AutoWrittenPostFilter, "ai_review_passed", "category", "created_at")
     search_fields = ("title", "content")
     show_facets = admin.ShowFacets.ALWAYS
     actions = ("unpublish_posts", "publish_posts")
@@ -43,12 +43,26 @@ class PostAdmin(admin.ModelAdmin):
         )
         self.message_user(request, f"{count}개 글을 비공개로 바꿨습니다.")
 
-    @admin.action(description="선택한 글 공개로 전환")
+    @admin.action(description="선택한 글 공개로 전환 (AI 글은 품질 검토 후)")
     def publish_posts(self, request, queryset):
-        count = queryset.filter(is_published=False).update(
+        from .auto_post_quality import review_saved_post
+
+        drafts = queryset.filter(is_published=False)
+        blocked = []
+        for post in drafts.exclude(ai_review_passed=None):
+            passed, note = review_saved_post(post)
+            if not passed:
+                blocked.append(f"{post.title} ({note})")
+        count = drafts.exclude(ai_review_passed=False).update(
             is_published=True, updated_at=timezone.now()
         )
         self.message_user(request, f"{count}개 글을 공개로 바꿨습니다.")
+        if blocked:
+            self.message_user(
+                request,
+                f"품질 검토를 통과하지 못한 AI 글 {len(blocked)}개는 공개하지 않았습니다: " + " / ".join(blocked),
+                level=messages.WARNING,
+            )
 
 @admin.register(CalendarEvent)
 class CalendarEventAdmin(admin.ModelAdmin):

@@ -1,11 +1,23 @@
-"""시간별 AI 자동글을 초안으로 저장하기 전에 확인하는 품질 기준.
+"""AI로 만든 글이 저장·공개되기 전에 거치는 품질 기준.
 
 애드센스의 "가치가 별로 없는 콘텐츠" 거절은 문장이 사람 같은지가 아니라
-독자가 얻는 것이 있는지로 판단한다. 그래서 여기서는 분량, 구성, 실제 절차나
-기준의 유무, 반복 표현, 기존 글과의 중복, 지어낸 경험을 본다.
+독자가 얻는 것이 있는지로 판단한다. 두 단계로 본다.
+
+1. 기계 검사(check_auto_post): 분량, 구성, 따라 할 목록·표, 상투 표현,
+   지어낸 경험, 기존 글과의 중복.
+2. 가치 검토(review_post_value): Gemini가 애드센스 심사 관점에서 실무 가치,
+   독자성, 정확성에 점수를 매긴다. 10점 만점에 7점 미만이거나 치명 문제가
+   있으면 미달이다.
+
+시간별 자동글은 미달이면 저장하지 않고, 수동 AI 글·자동 번역은 미달이면
+공개할 수 없게 표시한다(Post.ai_review_passed). "공개하기"를 누르면 그때의
+내용으로 다시 검토한다.
 """
 
+import json
+import os
 import re
+import sys
 
 from django.utils.html import strip_tags
 
@@ -16,6 +28,21 @@ MIN_LIST_ITEMS = 3
 MAX_FILLER_PHRASES = 4
 DUPLICATE_SIMILARITY = 0.5
 COMPARE_RECENT_POSTS = 300
+
+# AI 글 생성 프롬프트에 붙이는 작성 기준(시간별 자동글, 수동 AI 글 생성).
+POST_QUALITY_RULES = """
+글 품질 기준 (구글·애드센스의 '도움이 되는 콘텐츠' 기준, 위 지시와 충돌하면 이 기준을 따르세요):
+- 이 주제를 검색한 실무자가 이 글 하나로 실제 작업을 끝낼 수 있게 쓰세요. 절차는 순서대로, 판단 기준은 구체적인 조건으로, 예시는 실제 작업 장면으로 씁니다.
+- 어디에나 있는 정의·일반론은 짧게 줄이고, 실무에서 막히는 지점, 자주 하는 실수, 확인하는 방법에 분량을 쓰세요.
+- 주제에 맞는 순서 목록, 체크리스트, 비교 표 중 하나 이상을 넣으세요.
+- 숫자, 법령, 가격, 버전, 날짜는 확실한 것만 쓰고, 불확실하면 단정하지 말고 확인하는 방법을 쓰세요.
+- "2026년부터 의무화", "사망자 비중 증가"처럼 연도가 붙은 제도 변경이나 통계는 발표 기관과 시기를 함께 쓰고, 출처를 댈 수 없으면 쓰지 마세요.
+- "다음 글에서 ~를 살펴보겠습니다"처럼 아직 없는 글을 예고하지 마세요.
+- 형광펜·색 글씨 같은 강조는 글 전체에서 3곳 이하로만 쓰세요.
+- 운영자 메모나 경험창고에 없는 개인 경험("제가 현장에서", "직접 써보니", "저희 현장")은 지어내지 마세요.
+- 충격·논란 같은 낚시성 도입, 같은 말 반복, "알아보겠습니다/살펴보겠습니다" 같은 상투 표현으로 분량을 채우지 마세요.
+- 본문은 공백 포함 1,800~3,000자, h2 소제목 3개 이상으로 쓰세요.
+""".strip()
 
 # 정보 없이 분량만 늘리는 상투 표현
 FILLER_PHRASES = (
@@ -121,21 +148,163 @@ def check_auto_post(title, content, existing_posts=(), allow_first_person=False)
     return problems
 
 
-def recent_posts_for_comparison():
+def recent_posts_for_comparison(exclude_pk=None):
     from .models import Post
 
-    return list(
-        Post.objects.order_by("-created_at").values_list("title", "content")[:COMPARE_RECENT_POSTS]
+    posts = Post.objects.order_by("-created_at")
+    if exclude_pk is not None:
+        posts = posts.exclude(pk=exclude_pk)
+    return list(posts.values_list("title", "content")[:COMPARE_RECENT_POSTS])
+
+
+# ---------------------------------------------------------------------------
+# 가치 검토 (Gemini)
+
+# 테스트 명령에서는 실제 Gemini를 부르지 않는다(맥북 .env에는 키가 있다).
+VALUE_REVIEW_ENABLED = not (len(sys.argv) > 1 and sys.argv[1] == "test")
+REVIEW_MODEL = os.getenv("GEMINI_REVIEW_MODEL", "").strip() or "gemini-2.5-flash"
+VALUE_PASS_SCORE = 7
+REVIEW_TIMEOUT_SECONDS = 60
+REVIEW_TEXT_LIMIT = 12000
+
+
+def build_value_review_prompt(title, content, keyword="", reason=""):
+    text = plain_text(content)[:REVIEW_TEXT_LIMIT]
+    return f"""
+너는 구글 애드센스 승인 심사 관점으로 블로그 글을 검토하는 편집자다.
+이 글을 사이트에 공개해도 되는지 엄격하게 판단한다.
+
+사이트: ChickenBanana Lab — 건설 실무, BIM, IT 자동화 블로그
+주제 키워드: {keyword or title}
+추천 이유: {reason or "없음"}
+제목: {title}
+
+본문:
+{text}
+
+평가 항목:
+1. practical(0~4): 독자가 이 글만 보고 바로 따라 하거나 판단할 수 있는 구체적 절차·기준·예시·수치가 있는가. 정의와 일반론뿐이면 0~1.
+2. original(0~3): 뉴스 기사 요약이나 어디에나 있는 일반론을 다시 엮은 글이 아니라, 이 주제를 실무 관점으로 정리한 고유한 내용이 있는가.
+3. accuracy(0~3): 출처 없이 단정한 연도·제도·통계·가격, 과장, 확인되지 않은 주장이 없는가. 하나라도 있으면 1 이하.
+
+critical(하나라도 있으면 공개 불가): 사실로 보기 어려운 단정, 지어낸 개인 경험, 낚시성 제목, 인명 사고·정치·투자 권유·의료 같은 민감 주제, 제목과 다른 내용.
+
+JSON만 반환한다:
+{{"practical": 0, "original": 0, "accuracy": 0, "critical": ["치명 문제"], "problems": ["고쳐야 할 점을 구체적으로, 최대 5개"]}}
+""".strip()
+
+
+def _parse_value_review(raw_text):
+    text = str(raw_text or "").strip()
+    match = re.search(r"\{.*\}", text, flags=re.S)
+    data = json.loads(match.group(0) if match else text)
+
+    def score(name, top):
+        try:
+            return max(0, min(top, int(data.get(name, 0))))
+        except (TypeError, ValueError):
+            return 0
+
+    def texts(name):
+        values = data.get(name) or []
+        if isinstance(values, str):
+            values = [values]
+        return [str(value).strip() for value in values if str(value).strip()][:5]
+
+    total = score("practical", 4) + score("original", 3) + score("accuracy", 3)
+    critical = texts("critical")
+    return {
+        "score": total,
+        "passed": total >= VALUE_PASS_SCORE and not critical,
+        "critical": critical,
+        "problems": texts("problems"),
+    }
+
+
+def review_post_value(title, content, keyword="", reason=""):
+    """Gemini 가치 검토. {"score", "passed", "critical", "problems"}를 돌려준다."""
+    from google.genai import types
+
+    from .ai_writer import get_gemini_client
+
+    response = get_gemini_client().models.generate_content(
+        model=REVIEW_MODEL,
+        contents=build_value_review_prompt(title, content, keyword, reason),
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.0,
+            max_output_tokens=2048,
+            http_options=types.HttpOptions(timeout=REVIEW_TIMEOUT_SECONDS * 1000),
+        ),
     )
+    return _parse_value_review(getattr(response, "text", "") or "")
 
 
-def ensure_auto_post_quality(ai_data, allow_first_person=False):
-    """기준에 못 미치면 저장하지 않도록 ValueError를 낸다."""
+def experience_vault_has_text():
+    try:
+        from .models import ExperienceVault
+
+        vault = ExperienceVault.objects.filter(pk=1, is_active=True).first()
+        return bool(vault and vault.content.strip())
+    except Exception:
+        return False
+
+
+def review_post(title, content, keyword="", reason="", exclude_pk=None, allow_first_person=None):
+    """기계 검사와 가치 검토를 차례로 한다. (통과 여부, 결과 메모)를 돌려준다."""
+    if allow_first_person is None:
+        allow_first_person = experience_vault_has_text()
+
     problems = check_auto_post(
-        ai_data.get("title", ""),
-        ai_data.get("content", ""),
-        existing_posts=recent_posts_for_comparison(),
+        title,
+        content,
+        existing_posts=recent_posts_for_comparison(exclude_pk),
         allow_first_person=allow_first_person,
     )
     if problems:
-        raise ValueError("품질 기준 미달로 저장하지 않았습니다: " + " / ".join(problems))
+        return False, "품질 검사 미달: " + " / ".join(problems)
+
+    if not VALUE_REVIEW_ENABLED:
+        return True, "품질 검사 통과(가치 검토는 하지 않음)"
+
+    try:
+        review = review_post_value(title, content, keyword, reason)
+    except Exception as error:
+        return False, (
+            f"가치 검토를 하지 못했습니다({type(error).__name__}). "
+            "잠시 뒤 공개하기를 누르면 다시 검토합니다."
+        )
+
+    note = f"가치 검토 {review['score']}/10"
+    if review["passed"]:
+        if review["problems"]:
+            note += " 통과 · 보완하면 좋은 점: " + " / ".join(review["problems"])
+        else:
+            note += " 통과"
+        return True, note
+    return False, note + " 미달: " + " / ".join(review["critical"] + review["problems"])
+
+
+def ensure_auto_post_quality(ai_data, allow_first_person=False, keyword="", reason=""):
+    """기준에 못 미치면 저장하지 않도록 ValueError를 내고, 통과하면 결과 메모를 돌려준다."""
+    passed, note = review_post(
+        ai_data.get("title", ""),
+        ai_data.get("content", ""),
+        keyword=keyword,
+        reason=reason,
+        allow_first_person=allow_first_person,
+    )
+    if not passed:
+        raise ValueError("품질 기준 미달로 저장하지 않았습니다: " + note)
+    return note
+
+
+def review_saved_post(post):
+    """저장된 글을 지금 내용으로 다시 검토하고 결과를 글에 적는다."""
+    from .models import Post
+
+    passed, note = review_post(post.title, post.content, keyword=post.title, exclude_pk=post.pk)
+    Post.objects.filter(pk=post.pk).update(ai_review_passed=passed, ai_review_note=note)
+    post.ai_review_passed = passed
+    post.ai_review_note = note
+    return passed, note

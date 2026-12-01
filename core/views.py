@@ -1423,6 +1423,15 @@ def post_publish(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == "POST":
+        # AI로 만든 글은 공개 직전에 지금 내용으로 다시 검토한다(고친 내용도 반영).
+        if post.ai_review_passed is not None:
+            from .auto_post_quality import review_saved_post
+
+            passed, note = review_saved_post(post)
+            if not passed:
+                messages.error(request, "품질 검토를 통과하지 못해 공개하지 않았습니다. " + note)
+                return redirect("post_detail", pk=post.pk)
+
         post.is_published = True
         post.save(update_fields=["is_published", "updated_at"])
         messages.success(request, "글이 공개되었습니다.")
@@ -1519,6 +1528,9 @@ def post_translate_english(request, pk):
                 content=english_content,
                 is_published=False,
                 tags=english_tags,
+                # 자동 번역도 AI 글이다. 공개하기를 누를 때 품질 검토를 거친다.
+                ai_review_passed=False,
+                ai_review_note="자동 번역 글입니다. 공개하기를 누르면 품질 검토를 거칩니다.",
             )
 
             # 썸네일 문구는 해외 독자용 영어 문구 사용
@@ -3581,7 +3593,7 @@ def ai_post_generate(request):
         experience_vault_text = ""
 
     default_human_prompt = """
-너무 AI처럼 딱딱하게 정리하지 말고, 사람이 개인 블로그에 직접 정리하듯이 자연스럽게 써줘.
+실무자가 이 글만 보고 바로 따라 할 수 있게 절차, 판단 기준, 예시를 구체적으로 써줘. 정의와 일반론은 짧게 줄여줘.
 확인되지 않은 수치, 순위, 비교, 완료율, 우위 표현은 단정하지 말고 조심스럽게 표현해줘.
 건축·부동산·건설 관련 주제는 실제 확인 기준과 주의할 점을 중심으로 풀어줘.
 금융·세금·건강·법률 관련 주제는 단정적인 조언을 피하고 참고용 정보라는 뉘앙스를 유지해줘.
@@ -3597,12 +3609,15 @@ def ai_post_generate(request):
 아래는 블로그 운영자가 직접 적어둔 경험창고 내용입니다.
 글 주제와 관련 있는 부분만 자연스럽게 참고하세요.
 관련 없는 내용은 억지로 넣지 마세요.
-내용을 그대로 복사하지 말고, 운영자의 경험과 관점이 묻어나게 재해석하세요.
+1인칭 경험은 여기에 실제로 적힌 것만 쓰고, 없는 경험은 지어내지 마세요.
 
 [경험창고]
 {experience_vault_text}
 """
 
+    from .auto_post_quality import POST_QUALITY_RULES as _cbl_post_quality_rules
+
+    default_human_prompt += "\n\n" + _cbl_post_quality_rules
     base_extra_prompt = f"{default_human_prompt}\n\n{extra_prompt_input}".strip()
 
     created_posts = []
@@ -3688,6 +3703,17 @@ def ai_post_generate(request):
 
                     if language_slug:
                         post_create_kwargs["slug"] = language_slug
+
+                # 수동 AI 글도 저장 전에 품질 검토를 거친다. 미달인 글은 공개할 수 없게 표시한다.
+                from .auto_post_quality import review_post as _cbl_review_post
+
+                _cbl_review_passed, _cbl_review_note = _cbl_review_post(
+                    post_create_kwargs["title"],
+                    content,
+                    keyword=keyword,
+                )
+                post_create_kwargs["ai_review_passed"] = _cbl_review_passed
+                post_create_kwargs["ai_review_note"] = _cbl_review_note
 
                 post = Post.objects.create(**post_create_kwargs)
                 set_post_optional_seo_fields(post, ai_data)

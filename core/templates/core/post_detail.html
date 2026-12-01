@@ -397,6 +397,27 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block content %}
 
 <style>
+    .post-ai-review {
+        margin-top: 18px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .post-ai-review.passed {
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+        color: #14532d;
+    }
+
+    .post-ai-review p {
+        margin: 6px 0 0;
+    }
+
     .post-meta .post-byline {
         color: inherit;
         font-weight: 700;
@@ -652,6 +673,17 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         {% endif %}
 
+        {% if user.is_staff or user.is_superuser %}
+            {% if post.ai_review_passed is not None %}
+                <div class="post-ai-review {% if post.ai_review_passed %}passed{% else %}failed{% endif %}">
+                    <strong>
+                        {% if post.ai_review_passed %}AI 글 품질 검토 통과{% else %}AI 글 품질 검토 미달 · 지금은 공개할 수 없습니다{% endif %}
+                    </strong>
+                    {% if post.ai_review_note %}<p>{{ post.ai_review_note }}</p>{% endif %}
+                    {% if not post.is_published %}<p>고친 뒤 공개하기를 누르면 지금 내용으로 다시 검토합니다.</p>{% endif %}
+                </div>
+            {% endif %}
+
             <div class="post-admin-publish-box">
                 {% if post.is_published %}
                     <span class="publish-status-badge published">
@@ -675,6 +707,7 @@ document.addEventListener("DOMContentLoaded", function () {
                             {% if is_english %}Publish{% else %}공개하기{% endif %}
                         </button>
                     </form>
+                {% endif %}
             </div>
         {% endif %}
 
