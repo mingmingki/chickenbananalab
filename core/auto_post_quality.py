@@ -15,9 +15,11 @@
 """
 
 import json
+import logging
 import os
 import re
 import sys
+import time
 
 from django.utils.html import strip_tags
 
@@ -161,10 +163,20 @@ def recent_posts_for_comparison(exclude_pk=None):
 # 가치 검토 (Gemini)
 
 # 테스트 명령에서는 실제 Gemini를 부르지 않는다(맥북 .env에는 키가 있다).
-VALUE_REVIEW_ENABLED = not (len(sys.argv) > 1 and sys.argv[1] == "test")
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
+VALUE_REVIEW_ENABLED = not RUNNING_TESTS
 REVIEW_MODEL = os.getenv("GEMINI_REVIEW_MODEL", "").strip() or "gemini-2.5-flash"
 VALUE_PASS_SCORE = 7
 REVIEW_TIMEOUT_SECONDS = 60
+# Gemini 2.5는 생각(thinking)에 쓰는 토큰도 출력 한도에 들어가서, 한도가 작으면 JSON이 잘린다.
+REVIEW_MAX_OUTPUT_TOKENS = 8192
+# 일시적인 오류(과부하, 시간 초과 등)는 한 번 더 시도한다.
+REVIEW_ATTEMPTS = 2
+REVIEW_RETRY_SECONDS = 0 if RUNNING_TESTS else 5
+# 가치 검토가 기술적인 이유로 안 됐을 때의 메모 머리말. 글이 나빠서 떨어진 것과 구분한다.
+REVIEW_ERROR_PREFIX = "가치 검토를 하지 못했습니다"
+
+logger = logging.getLogger(__name__)
 REVIEW_TEXT_LIMIT = 12000
 
 
@@ -197,7 +209,12 @@ JSON만 반환한다:
 def _parse_value_review(raw_text):
     text = str(raw_text or "").strip()
     match = re.search(r"\{.*\}", text, flags=re.S)
-    data = json.loads(match.group(0) if match else text)
+    try:
+        data = json.loads(match.group(0) if match else text)
+    except ValueError:
+        raise ValueError(f"검토 응답을 JSON으로 읽지 못했습니다: {text[:120]!r}") from None
+    if not isinstance(data, dict):
+        raise ValueError(f"검토 응답이 JSON 객체가 아닙니다: {text[:120]!r}")
 
     def score(name, top):
         try:
@@ -233,11 +250,18 @@ def review_post_value(title, content, keyword="", reason=""):
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             temperature=0.0,
-            max_output_tokens=2048,
+            max_output_tokens=REVIEW_MAX_OUTPUT_TOKENS,
             http_options=types.HttpOptions(timeout=REVIEW_TIMEOUT_SECONDS * 1000),
         ),
     )
-    return _parse_value_review(getattr(response, "text", "") or "")
+    text = getattr(response, "text", "") or ""
+    if not text.strip():
+        reasons = [
+            str(getattr(candidate, "finish_reason", "") or "")
+            for candidate in getattr(response, "candidates", None) or []
+        ]
+        raise ValueError("검토 응답이 비어 있습니다(finish_reason=" + (", ".join(reasons) or "없음") + ")")
+    return _parse_value_review(text)
 
 
 def experience_vault_has_text():
@@ -274,11 +298,21 @@ def review_post(
     if not VALUE_REVIEW_ENABLED:
         return True, "품질 검사 통과(가치 검토는 하지 않음)"
 
-    try:
-        review = review_post_value(title, content, keyword, reason)
-    except Exception as error:
+    review = None
+    last_error = None
+    for attempt in range(1, REVIEW_ATTEMPTS + 1):
+        try:
+            review = review_post_value(title, content, keyword, reason)
+            break
+        except Exception as error:
+            last_error = error
+            logger.warning("value review attempt %s/%s failed: %r", attempt, REVIEW_ATTEMPTS, error)
+            if attempt < REVIEW_ATTEMPTS and REVIEW_RETRY_SECONDS:
+                time.sleep(REVIEW_RETRY_SECONDS)
+    if review is None:
+        detail = re.sub(r"\s+", " ", str(last_error)).strip()[:200]
         return False, (
-            f"가치 검토를 하지 못했습니다({type(error).__name__}). "
+            f"{REVIEW_ERROR_PREFIX}({type(last_error).__name__}: {detail}). "
             "잠시 뒤 공개하기를 누르면 다시 검토합니다."
         )
 
@@ -293,7 +327,12 @@ def review_post(
 
 
 def ensure_auto_post_quality(ai_data, allow_first_person=False, keyword="", reason=""):
-    """기준에 못 미치면 저장하지 않도록 ValueError를 내고, 통과하면 결과 메모를 돌려준다."""
+    """자동글을 검토해 (통과 여부, 결과 메모)를 돌려준다.
+
+    - 기준에 못 미치면 저장하지 않도록 ValueError를 낸다.
+    - 가치 검토가 오류로 안 됐으면 (False, 메모)를 돌려준다. 글이 나빠서가 아니므로 초안은
+      저장하고, 공개하기를 누를 때 다시 검토한다.
+    """
     passed, note = review_post(
         ai_data.get("title", ""),
         ai_data.get("content", ""),
@@ -301,9 +340,11 @@ def ensure_auto_post_quality(ai_data, allow_first_person=False, keyword="", reas
         reason=reason,
         allow_first_person=allow_first_person,
     )
-    if not passed:
-        raise ValueError("품질 기준 미달로 저장하지 않았습니다: " + note)
-    return note
+    if passed:
+        return True, note
+    if note.startswith(REVIEW_ERROR_PREFIX):
+        return False, note
+    raise ValueError("품질 기준 미달로 저장하지 않았습니다: " + note)
 
 
 def review_saved_post(post):

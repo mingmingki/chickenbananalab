@@ -38,6 +38,11 @@ class ValueReviewParseTests(TestCase):
         self.assertFalse(review["passed"])
         self.assertEqual(review["critical"], ["지어낸 경험"])
 
+    def test_unreadable_answer_says_what_came_back(self):
+        for raw in ("", "검토할 수 없습니다", '{"practical": 3, "original"'):
+            with self.assertRaisesRegex(ValueError, "JSON"):
+                quality._parse_value_review(raw)
+
     def test_out_of_range_scores_are_clamped(self):
         review = quality._parse_value_review('{"practical": 9, "original": -2, "accuracy": "x"}')
         self.assertEqual(review["score"], 4)
@@ -68,11 +73,18 @@ class ReviewPostTests(TestCase):
         self.assertFalse(passed)
         self.assertEqual(note, "가치 검토 4/10 미달: 어디에나 있는 일반론이다 / 출처 없는 2026년 제도 단정")
 
-    def test_review_error_does_not_pass(self):
-        with value_review(RuntimeError("quota")):
+    def test_review_error_does_not_pass_and_names_the_error(self):
+        with value_review(RuntimeError("quota exceeded")):
             passed, note = quality.review_post("Revit 패밀리 정리 순서", guide_html())
+            self.assertEqual(quality.review_post_value.call_count, 2)
         self.assertFalse(passed)
-        self.assertIn("가치 검토를 하지 못했습니다(RuntimeError)", note)
+        self.assertIn("가치 검토를 하지 못했습니다(RuntimeError: quota exceeded)", note)
+
+    def test_a_passing_second_try_counts(self):
+        with value_review([RuntimeError("503 overloaded"), PASS]):
+            passed, note = quality.review_post("Revit 패밀리 정리 순서", guide_html())
+        self.assertTrue(passed)
+        self.assertIn("가치 검토 8/10 통과", note)
 
     def test_a_saved_post_is_not_compared_with_itself(self):
         post = Post.objects.create(category="bim", title="Revit 패밀리 정리 순서", content=guide_html(), is_published=False)
@@ -98,6 +110,16 @@ class AutoWriterValueGateTests(TestCase):
         self.assertEqual(self.item.status, "failed")
         self.assertIn("가치 검토 4/10 미달", self.item.error_message)
         self.assertFalse(Post.objects.exists())
+
+    def test_draft_is_kept_unreviewed_when_the_review_cannot_run(self):
+        with value_review(RuntimeError("timeout")):
+            self.run_writer()
+        self.assertEqual(self.item.status, "done")
+        self.assertIn("가치 검토를 하지 못했습니다", self.item.error_message)
+        post = Post.objects.get()
+        self.assertFalse(post.is_published)
+        self.assertFalse(post.ai_review_passed)
+        self.assertIn("RuntimeError: timeout", post.ai_review_note)
 
     def test_passing_draft_keeps_its_review(self):
         with value_review(PASS):
