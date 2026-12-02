@@ -29,7 +29,13 @@
     <meta property="og:site_name" content="{{ site_name }}">
 
     <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261015-layout">
-    <style>.cbl-header-v7-brand .cbl-brand-chicken{color:#FDB501}</style>
+    <style>
+      /* 헤더 로고: 닭과 ABCHICKEND 글자가 붙어 있는 원래 로고 이미지 한 장 */
+      .cbl-header-v7-brand img.cbl-brand-logo{width:auto!important;height:66px!important;min-width:0!important;max-width:100%!important;object-fit:contain!important;object-position:left center!important}
+      @media(max-width:1180px){.cbl-header-v7-brand img.cbl-brand-logo{height:58px!important}}
+      @media(max-width:820px){.cbl-header-v7-brand img.cbl-brand-logo{height:46px!important}}
+      @media(max-width:420px){.cbl-header-v7-brand img.cbl-brand-logo{height:40px!important}}
+    </style>
 
     <style>
         /* 계정 드롭다운 기본 */
@@ -2025,8 +2031,7 @@
 <header class="site-header cbl-header-v7">
   <div class="cbl-header-v7-shell">
     <a href="{% url 'home' %}" class="cbl-header-v7-brand" aria-label="ABCHICKEND 홈">
-      <img src="{% static 'core/images/abchickend_mark.png' %}" alt="">
-      <strong>AB<span class="cbl-brand-chicken">CHICKEN</span>D</strong>
+      <img class="cbl-brand-logo" src="{% static 'core/images/abchickend_logo.png' %}" alt="ABCHICKEND" width="1036" height="240">
     </a>
 
     <div class="cbl-header-v7-account">
