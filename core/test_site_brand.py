@@ -145,6 +145,14 @@ class SiteIdentityTests(TestCase):
             self.assertNotIn(old, html)
 
 
+class SearchVerificationTests(TestCase):
+    def test_naver_verification_for_both_sites(self):
+        html = self.client.get("/").content.decode("utf-8")
+        # 새 사이트(abchickend.com)와 옛 사이트(chickenbananalab.com) 소유 확인
+        for code in ("94204dea2f57080038744158d259906545efff64", "2f3a0f01feafb2f03232a3fb88f5ae87bd3a1fce"):
+            self.assertIn(f'<meta name="naver-site-verification" content="{code}" />', html)
+
+
 class SwitchSiteBrandCommandTests(TestCase):
     def test_posts_saved_with_the_interim_name_are_renamed_again(self):
         post = Post.objects.create(
