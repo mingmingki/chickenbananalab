@@ -1,4 +1,4 @@
-"""Gemini API usage tracking for ChickenBanana Lab.
+"""Gemini API usage tracking for AB Chicken D Lab.
 
 The tracker wraps ``google.genai.Client`` once during Django start-up. Every
 sync ``client.models.generate_content(...)`` call is recorded without storing

@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}AI건설 구인구직 | ChickenBanana Lab{% endblock %}
+{% block title %}AI건설 구인구직 | AB Chicken D Lab{% endblock %}
 
 {% block content %}
 <style>
@@ -237,12 +237,12 @@
   <!-- 헤더 -->
   <div class="job-header">
     <div class="job-logo">
-      <img src="{% static 'core/images/cbl_program_icon_logo_v3.png' %}" alt="CBL"
+      <img src="{% static 'core/images/abchickend_mark.png' %}" alt="CBL"
            onerror="this.style.display='none';this.parentNode.classList.add('missing')" />
     </div>
     <div class="job-header-info">
       <div class="job-header-title">AI건설 구인구직</div>
-      <div class="job-header-sub">ChickenBanana Lab · Construction</div>
+      <div class="job-header-sub">AB Chicken D Lab · Construction</div>
     </div>
     <div class="job-user-badge">
       <div class="job-user-dot"></div>
@@ -256,7 +256,7 @@
 
     <!-- 인사 -->
     <div class="msg-row left">
-      <div class="av bot"><img src="{% static 'core/images/cbl_program_icon_logo_v3.png' %}" alt=""
+      <div class="av bot"><img src="{% static 'core/images/abchickend_mark.png' %}" alt=""
            onerror="this.style.display='none'" /></div>
       <div class="bubble-wrap">
         <div class="sender-name">CBL 봇</div>
@@ -266,7 +266,7 @@
     </div>
 
     <div class="msg-row left">
-      <div class="av bot"><img src="{% static 'core/images/cbl_program_icon_logo_v3.png' %}" alt=""
+      <div class="av bot"><img src="{% static 'core/images/abchickend_mark.png' %}" alt=""
            onerror="this.style.display='none'" /></div>
       <div class="bubble-wrap">
         <div class="sender-name">CBL 봇</div>
@@ -297,7 +297,7 @@
 <script>
 const CSRF   = '{{ csrf_token }}';
 const USER   = '{% if user.is_authenticated %}{{ user.username }}{% else %}게스트{% endif %}';
-const LOGO   = "{% static 'core/images/cbl_program_icon_logo_v3.png' %}";
+const LOGO   = "{% static 'core/images/abchickend_mark.png' %}";
 
 /* ── 상태 ── */
 let state = {

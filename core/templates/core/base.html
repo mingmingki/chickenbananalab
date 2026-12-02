@@ -3,7 +3,7 @@
 <html lang="{% block html_lang %}ko{% endblock %}">
 <head>
     <meta charset="UTF-8">
-    <title>{% block title %}ChickenBanana Lab{% endblock %}</title>
+    <title>{% block title %}AB Chicken D Lab{% endblock %}</title>
 
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7026110887847114"
@@ -12,19 +12,23 @@
     <meta name="google-site-verification" content="FzAEL8HyKGF9vEqKeLLXLKLD9TtTXjh8sbQCjve7SUw" />
     <meta name="naver-site-verification" content="2f3a0f01feafb2f03232a3fb88f5ae87bd3a1fce" />
 
-    <meta name="description" content="{% block meta_description %}건설 실무, BIM, IT 자동화, 직접 만든 프로그램과 자료를 공유하는 ChickenBanana Lab입니다.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}건설 실무, BIM, IT 자동화, 직접 만든 프로그램과 자료를 공유하는 AB Chicken D Lab입니다.{% endblock %}">
     {% block robots %}
     <meta name="robots" content="index, follow">
 {% endblock %}
 
-    <meta property="og:title" content="{% block og_title %}ChickenBanana Lab{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}건설 실무, BIM, IT 자동화, 직접 만든 프로그램과 자료를 공유하는 ChickenBanana Lab입니다.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}AB Chicken D Lab{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}건설 실무, BIM, IT 자동화, 직접 만든 프로그램과 자료를 공유하는 AB Chicken D Lab입니다.{% endblock %}">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://www.chickenbananalab.com{{ request.path|iriencode }}">
-    {% block canonical %}<link rel="canonical" href="https://www.chickenbananalab.com{{ request.path|iriencode }}">{% endblock %}
+    <meta property="og:url" content="{{ site_origin }}{{ request.path|iriencode }}">
+    {% block canonical %}<link rel="canonical" href="{{ site_origin }}{{ request.path|iriencode }}">{% endblock %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
+    <link rel="apple-touch-icon" href="{% static 'core/images/apple-touch-icon.png' %}">
+    <meta property="og:site_name" content="{{ site_name }}">
 
     <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261015-layout">
+    <style>.cbl-header-v7-brand .cbl-brand-chicken{color:#FDB501}</style>
 
     <style>
         /* 계정 드롭다운 기본 */
@@ -668,7 +672,7 @@
     border: 1px solid rgba(203, 213, 225, 0.9);
     border-radius: 20px;
     background:
-      #ffffff url("{% static 'core/images/logo.png' %}") center / 52px 52px no-repeat;
+      #ffffff url("{% static 'core/images/abchickend_mark.png' %}") center / 52px 52px no-repeat;
     box-shadow:
       0 12px 28px rgba(15, 23, 42, 0.12),
       inset 0 1px 0 rgba(255,255,255,0.9);
@@ -2019,9 +2023,9 @@
 
 <header class="site-header cbl-header-v7">
   <div class="cbl-header-v7-shell">
-    <a href="{% url 'home' %}" class="cbl-header-v7-brand" aria-label="ChickenBananaLab 홈">
-      <img src="{% static 'core/images/cbl_logo_icon_only.svg' %}" alt="ChickenBananaLab">
-      <strong>CHICKENBANANALAB</strong>
+    <a href="{% url 'home' %}" class="cbl-header-v7-brand" aria-label="AB Chicken D Lab 홈">
+      <img src="{% static 'core/images/abchickend_mark.png' %}" alt="">
+      <strong>AB<span class="cbl-brand-chicken">CHICKEN</span>D LAB</strong>
     </a>
 
     <div class="cbl-header-v7-account">
@@ -2153,7 +2157,7 @@
     <div class="cbl-footer-divider"></div>
     <div><h3>문의</h3><p>Email. chickenbananalab@gmail.com</p></div>
   </div>
-  <div class="cbl-footer-copy">© 2026 ChickenBanana Lab. All rights reserved.</div>
+  <div class="cbl-footer-copy">© 2026 AB Chicken D Lab. All rights reserved.</div>
 </footer>
 
 {% if user.is_authenticated %}
@@ -7250,7 +7254,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     aria-haspopup="dialog"
   >
     <span class="cbl-tool-card-kicker">CBL PROGRAMS</span>
-    <span class="cbl-tool-card-title">치킨바나나랩 프로그램</span>
+    <span class="cbl-tool-card-title">AB치킨D랩 프로그램</span>
     <span class="cbl-tool-card-description">실용적 프로그램 모음</span>
     <span class="cbl-tool-card-action">프로그램 보기&nbsp; →</span>
 </button>
@@ -7377,10 +7381,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     <header class="cbl-tool-modal-header">
       <div>
         <h2 id="cblProgramDownloadTitle" class="cbl-tool-modal-title">
-          치킨바나나랩 프로그램 리스트
+          AB치킨D랩 프로그램 리스트
         </h2>
         <p class="cbl-tool-modal-description">
-          치킨바나나랩에서 제공하는 프로그램 목록입니다.
+          AB치킨D랩에서 제공하는 프로그램 목록입니다.
         </p>
       </div>
 
@@ -7396,7 +7400,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 <!-- CBL_PROGRAM_SECTION_HEADING_START -->
 <div class="cbl-program-section-heading">
-  <strong>ChickenBananaLab 제작 프로그램</strong>
+  <strong>AB Chicken D Lab 제작 프로그램</strong>
 </div>
 <!-- CBL_PROGRAM_SECTION_HEADING_END -->
       
@@ -7408,7 +7412,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   data-upload-template="/api/program-downloads/__SLUG__/__PLATFORM__/upload/"
   data-delete-template="/api/program-downloads/__SLUG__/__PLATFORM__/delete/"
   data-publish-template="/api/program-downloads/__SLUG__/__PLATFORM__/publish/"
-  data-logo-url="{% static 'core/images/cbl_program_icon_logo_v3.png' %}?v=3"
+  data-logo-url="{% static 'core/images/abchickend_mark.png' %}?v=3"
 >
   <div class="cbl-program-loading">
     프로그램 목록을 불러오는 중입니다.
@@ -8034,7 +8038,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
         data-public-modal-target="cblProgramDownloadModal"
       >
         <span class="cbl-public-service-kicker">CBL PROGRAMS</span>
-        <span class="cbl-public-service-title">치킨바나나랩 프로그램</span>
+        <span class="cbl-public-service-title">AB치킨D랩 프로그램</span>
         <span class="cbl-public-service-description">실용적 프로그램 모음</span>
         <span class="cbl-public-service-action">프로그램 보기&nbsp; →</span>
       </button>
@@ -9733,7 +9737,7 @@ html body[data-cbl-url-name="home"] .cblx-categories.cbl-cat-hard-reset em{
             <button type="button" class="cbl-video-choice" onclick="openShortsAutoCreateModal()">
                 <span class="cbl-video-choice-icon">🎬</span>
                 <strong>쇼츠 자동생성</strong>
-                <p>기존 치킨바나나컷으로 대본과 이미지를 만들고 쇼츠를 편집합니다.</p>
+                <p>기존 AB치킨D컷으로 대본과 이미지를 만들고 쇼츠를 편집합니다.</p>
             </button>
         </div>
 
@@ -10363,8 +10367,8 @@ html body[data-cbl-url-name="home"] .cblx-categories.cbl-cat-hard-reset em{
     <div class="site-modal-card cbc-modal-card">
         <div class="site-modal-header">
             <div>
-                <span>ChickenBananaCut</span>
-                <h2>치킨바나나컷</h2>
+                <span>AB Chicken D Cut</span>
+                <h2>AB치킨D컷</h2>
             </div>
 
             <button type="button" onclick="closeChickenBananaCutModal()">×</button>
@@ -10429,7 +10433,7 @@ html body[data-cbl-url-name="home"] .cblx-categories.cbl-cat-hard-reset em{
                 <div id="cbcScriptList" class="cbc-script-list"></div>
 
                 <p class="cbc-help">
-                    기본 대본은 10개입니다. 대본 1개가 치킨바나나컷 편집기의 자막/음성 클립 1개로 들어갑니다.
+                    기본 대본은 10개입니다. 대본 1개가 AB치킨D컷 편집기의 자막/음성 클립 1개로 들어갑니다.
                 </p>
             </div>
 
@@ -10441,7 +10445,7 @@ html body[data-cbl-url-name="home"] .cblx-categories.cbl-cat-hard-reset em{
 
                 <label>
                     <input type="checkbox" checked disabled>
-                    생성 후 치킨바나나컷 편집기 열기
+                    생성 후 AB치킨D컷 편집기 열기
                 </label>
             </div>
 
@@ -10529,7 +10533,7 @@ html body[data-cbl-url-name="home"] .cblx-categories.cbl-cat-hard-reset em{
         button.onclick = openChickenBananaCutModal;
         button.innerHTML = `
             <div>🎬</div>
-            <strong>치킨바나나컷</strong>
+            <strong>AB치킨D컷</strong>
             <p>카테고리와 대본으로 쇼츠 초안을 자동 생성합니다.</p>
         `;
 

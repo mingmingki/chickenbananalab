@@ -1519,7 +1519,7 @@ def post_translate_english(request, pk):
         # 영어 태그가 비어 있으면 한국어 태그를 그대로 쓰지 않고,
         # 해외 검색용 기본 영어 태그로 안전하게 저장합니다.
         if not english_tags:
-            english_tags = "English guide,ChickenBanana Lab"
+            english_tags = "English guide,AB Chicken D Lab"
 
         with transaction.atomic():
             english_post = Post(
@@ -2687,12 +2687,12 @@ def member_delete(request, user_id):
 
 
 def robots_txt(request):
-    content = """User-agent: *
+    content = f"""User-agent: *
 Allow: /
 Disallow: /admin/
 Disallow: /accounts/
 
-Sitemap: https://www.chickenbananalab.com/sitemap.xml
+Sitemap: https://{settings.SITE_DOMAIN}/sitemap.xml
 
 DaumWebMasterTool:cd4a4e7da3d5aba2064ce10dd8a01c5bbac84b05c26920b56559c9c84f5c6c57:bQ6JPGlq9DdzxfuBfgOS7A==
 """
@@ -5329,7 +5329,7 @@ def calendar_ai_suggest_api(request):
     today = datetime.now().date()
 
     prompt = f"""
-너는 건설/BIM/실무 업무 사이트(ChickenBananaLab)의 캘린더 일정 후보를 만드는 어시스턴트다.
+너는 건설/BIM/실무 업무 사이트(AB Chicken D Lab)의 캘린더 일정 후보를 만드는 어시스턴트다.
 
 오늘 날짜: {today.isoformat()}
 관리자가 준 키워드: {json.dumps(keywords, ensure_ascii=False)}
@@ -6109,10 +6109,10 @@ except Exception:
 
 
 # CBL_CHICKENBANANA_CUT_GENERATE_VIEW_START
-# 치킨바나나컷 자동 초안 생성
+# AB치킨D컷 자동 초안 생성
 # - 카테고리별 비공개 글 생성
 # - 대본/이미지 컷 기반 MiniCapcutProject 생성
-# - 생성 후 치킨바나나컷 편집기로 이동
+# - 생성 후 AB치킨D컷 편집기로 이동
 
 try:
     _mini_capcut_admin_required
@@ -6175,7 +6175,7 @@ def _cbl_cut_svg_data_url(title, subtitle, scene_no):
         '<circle cx="920" cy="220" r="180" fill="#ffffff" opacity="0.10"/>',
         '<circle cx="140" cy="1640" r="260" fill="#ffffff" opacity="0.10"/>',
         f'<rect x="90" y="360" width="900" height="1050" rx="64" fill="{panel}" opacity="0.96" filter="url(#shadow)"/>',
-        f'<text x="120" y="470" font-size="42" font-family="Apple SD Gothic Neo, Pretendard, Arial" font-weight="800" fill="{accent}">CHICKENBANANACUT</text>',
+        f'<text x="120" y="470" font-size="42" font-family="Apple SD Gothic Neo, Pretendard, Arial" font-weight="800" fill="{accent}">ABCHICKEND CUT</text>',
         f'<text x="120" y="585" font-size="86" font-family="Apple SD Gothic Neo, Pretendard, Arial" font-weight="900" fill="#111827">SCENE {scene_no}</text>',
         '<foreignObject x="120" y="700" width="840" height="520">',
         f'<div xmlns="http://www.w3.org/1999/xhtml" style="font-family:Apple SD Gothic Neo,Pretendard,Arial;font-size:58px;font-weight:900;line-height:1.22;color:#111827;word-break:keep-all;">{title}</div>',
@@ -6236,7 +6236,7 @@ def _cbl_cut_build_project_state(title, category, scripts, image_count):
             "name": f"AI 이미지 컷 {scene_no}",
             "url": image_url,
             "type": "image",
-            "source": "ChickenBananaCut 자동 생성",
+            "source": "AB Chicken D Cut 자동 생성",
         })
 
         clips.append({
@@ -6372,7 +6372,7 @@ def chickenbanana_cut_generate(request):
     category_label = _cbl_cut_category_label(category)
 
     content_lines = [
-        "<h2>치킨바나나컷 쇼츠 대본</h2>",
+        "<h2>AB치킨D컷 쇼츠 대본</h2>",
         f"<p><strong>카테고리:</strong> {category_label}</p>",
         f"<p><strong>이미지 컷 수:</strong> {image_count}장</p>",
         "<hr>",
@@ -6385,7 +6385,7 @@ def chickenbanana_cut_generate(request):
 
     content_lines.extend([
         "</ol>",
-        "<p>이 글은 치킨바나나컷 자동 생성 초안입니다. 편집기에서 이미지 컷, 자막, 음성 클립을 조정한 뒤 영상으로 저장하세요.</p>",
+        "<p>이 글은 AB치킨D컷 자동 생성 초안입니다. 편집기에서 이미지 컷, 자막, 음성 클립을 조정한 뒤 영상으로 저장하세요.</p>",
     ])
 
     is_draft = bool(request.POST.get("save_draft", "on"))
@@ -6394,9 +6394,9 @@ def chickenbanana_cut_generate(request):
         category=category,
         title=title,
         content="\n".join(content_lines),
-        summary=f"{category_label} 치킨바나나컷 쇼츠 초안입니다.",
-        meta_description=f"{category_label} 주제로 생성한 치킨바나나컷 쇼츠 대본 및 편집 초안입니다.",
-        tags=f"치킨바나나컷,쇼츠,자동영상,{category_label},{keyword}",
+        summary=f"{category_label} AB치킨D컷 쇼츠 초안입니다.",
+        meta_description=f"{category_label} 주제로 생성한 AB치킨D컷 쇼츠 대본 및 편집 초안입니다.",
+        tags=f"AB치킨D컷,쇼츠,자동영상,{category_label},{keyword}",
         is_published=not is_draft,
     )
 
@@ -6409,7 +6409,7 @@ def chickenbanana_cut_generate(request):
 
     MiniCapcutProject.objects.create(
         post=post,
-        title=f"치킨바나나컷 - {title}",
+        title=f"AB치킨D컷 - {title}",
         data=state,
     )
 
@@ -6418,7 +6418,7 @@ def chickenbanana_cut_generate(request):
 
 
 # CBL_CHICKENBANANA_CUT_OPENAI_SCRIPT_START
-# 치킨바나나컷: 선택한 오늘자 키워드를 OpenAI로 정리해 쇼츠 제목/대본 10개 생성
+# AB치킨D컷: 선택한 오늘자 키워드를 OpenAI로 정리해 쇼츠 제목/대본 10개 생성
 
 def _cbc_ai_category_label(category):
     labels = {
@@ -7943,7 +7943,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ChickenBananaCAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ChickenBananaCAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">AB Chicken D CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 AB Chicken D CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
@@ -8372,7 +8372,7 @@ def _cbl_is_free_dwg_request(request):
 def cblcad_oda_removed_api(request, *args, **kwargs):
     """The routes that ran ODA File Converter.
 
-    ODA is not part of ChickenBananaCAD (license): DWG goes through the free
+    ODA is not part of AB Chicken D CAD (license): DWG goes through the free
     ACadSharp pipeline (?mode=free-dwg).  Nothing is read or started here.
     """
     return JsonResponse({
@@ -8425,10 +8425,10 @@ def _cbl_native_choose_path_v1(save_as=False, default_name="drawing.dwg"):
         raise RuntimeError("macOS 로컬 파일 선택은 macOS에서만 지원합니다.")
     if save_as:
         script = ('POSIX path of (choose file name with prompt '
-                  + _cbl_applescript_quote_v1("ChickenBananaCAD 저장")
+                  + _cbl_applescript_quote_v1("AB Chicken D CAD 저장")
                   + ' default name ' + _cbl_applescript_quote_v1(default_name) + ')')
     else:
-        script = 'POSIX path of (choose file with prompt "ChickenBananaCAD DWG/DXF 열기")'
+        script = 'POSIX path of (choose file with prompt "AB Chicken D CAD DWG/DXF 열기")'
     run = _cbl_subprocess.run(["osascript", "-e", script], stdout=_cbl_subprocess.PIPE,
                               stderr=_cbl_subprocess.PIPE, timeout=300, check=False)
     if run.returncode != 0:
@@ -9397,14 +9397,14 @@ def cblcad_free_dwg_download_api(request, token):
     try:
         if not path.is_file() or path.stat().st_size < 6 or path.read_bytes()[:6] != b"AC1018":
             return _cbl_JsonResponse({"ok": False, "error": "다운로드 파일을 찾을 수 없습니다."}, status=404)
-        filename = str(data.get("name") or "ChickenBananaCAD.dwg")
+        filename = str(data.get("name") or "ABChickenDCAD.dwg")
         filename = _cbl_os.path.basename(filename)
-        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ChickenBananaCAD.dwg"
+        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ABChickenDCAD.dwg"
         if not filename.lower().endswith(".dwg"):
             filename += ".dwg"
         filename = _cbl_re.sub(r"(\.dwg)+$", ".dwg", filename, flags=_cbl_re.IGNORECASE)
         from urllib.parse import quote
-        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ChickenBananaCAD.dwg"
+        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ABChickenDCAD.dwg"
         response = _cbl_FileResponse(path.open("rb"), content_type="application/acad", as_attachment=True, filename=ascii_name)
         response["Content-Disposition"] = (
             f'attachment; filename="{ascii_name.replace(chr(34), "")}"; '

@@ -337,7 +337,7 @@ def _build_review_scenes(post):
         {"kind": "good", "label": "좋았던 점", "title": good, "subtitle": "구매 전 체크 포인트", "duration": 3.2},
         {"kind": "bad", "label": "아쉬운 점", "title": bad, "subtitle": "무조건 추천은 아닙니다", "duration": 3.2},
         {"kind": "target", "label": "추천 대상", "title": target, "subtitle": "이런 사람에게 잘 맞습니다", "duration": 3.2},
-        {"kind": "conclusion", "label": "한줄평", "title": conclusion, "subtitle": "자세한 내용은 ChickenBanana Lab", "duration": 3.5},
+        {"kind": "conclusion", "label": "한줄평", "title": conclusion, "subtitle": "자세한 내용은 AB Chicken D Lab", "duration": 3.5},
     ]
 
 
@@ -358,7 +358,7 @@ def _build_place_scenes(post):
         {"kind": "good", "label": "메뉴/분위기", "title": menu, "subtitle": "방문 만족도 체크", "duration": 3.2},
         {"kind": "target", "label": "방문 전 체크", "title": point, "subtitle": "주차·대기·동선 확인", "duration": 3.2},
         {"kind": "target", "label": "추천 대상", "title": target, "subtitle": "이런 분께 잘 맞습니다", "duration": 3.2},
-        {"kind": "conclusion", "label": "한줄 결론", "title": conclusion, "subtitle": "자세한 내용은 ChickenBanana Lab", "duration": 3.5},
+        {"kind": "conclusion", "label": "한줄 결론", "title": conclusion, "subtitle": "자세한 내용은 AB Chicken D Lab", "duration": 3.5},
     ]
 
 
@@ -384,7 +384,7 @@ def _build_info_scenes(post):
         {"kind": "point", "label": "포인트 1", "title": reason1, "subtitle": "왜 중요한지 봐야 합니다", "duration": 3.2},
         {"kind": "point", "label": "포인트 2", "title": reason2, "subtitle": "흐름이 바뀌는 지점", "duration": 3.2},
         {"kind": "target", "label": "앞으로 볼 것", "title": watch, "subtitle": "다음 지표를 확인하세요", "duration": 3.2},
-        {"kind": "conclusion", "label": "결론", "title": conclusion, "subtitle": "자세한 내용은 ChickenBanana Lab", "duration": 3.5},
+        {"kind": "conclusion", "label": "결론", "title": conclusion, "subtitle": "자세한 내용은 AB Chicken D Lab", "duration": 3.5},
     ]
 
 
@@ -475,7 +475,7 @@ def _draw_brand(draw):
         width=2,
     )
 
-    draw.text((84, 76), "CHICKENBANANALAB", font=brand_font, fill=(255, 255, 255, 245))
+    draw.text((84, 76), "ABCHICKEND LAB", font=brand_font, fill=(255, 255, 255, 245))
 
     _draw_round_rect(
         draw,
@@ -621,7 +621,7 @@ def _draw_overlay(scene, transparent=False):
     _draw_progress(draw, idx, total)
 
     site_font = _font(32)
-    site = "chickenbananalab.com"
+    site = settings.SITE_DOMAIN.removeprefix("www.")
     sx = int((WIDTH - _text_len(draw, site, site_font)) / 2)
     draw.text((sx, 1820), site, font=site_font, fill=(255, 255, 255, 226))
 

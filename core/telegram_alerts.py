@@ -113,7 +113,7 @@ def notify_site_visit(request):
     now = timezone.localtime().strftime("%Y-%m-%d %H:%M:%S")
 
     message = (
-        "🟢 <b>치킨바나나랩 방문 알림</b>\n\n"
+        "🟢 <b>AB치킨D랩 방문 알림</b>\n\n"
         f"시간: {html.escape(now)}\n"
         f"페이지: {html.escape(path)}\n"
         f"IP: {html.escape(ip)}\n"
@@ -156,7 +156,7 @@ def notify_post_view(request, post):
         category = getattr(post, "category", "")
 
     message = (
-        "📖 <b>치킨바나나랩 글 조회 알림</b>\n\n"
+        "📖 <b>AB치킨D랩 글 조회 알림</b>\n\n"
         f"시간: {html.escape(now)}\n"
         f"제목: {html.escape(title)}\n"
         f"카테고리: {html.escape(str(category))}\n"
@@ -180,7 +180,7 @@ def notify_signup(request, user):
     email = getattr(user, "email", "")
 
     message = (
-        "👤 <b>치킨바나나랩 회원가입 알림</b>\n\n"
+        "👤 <b>AB치킨D랩 회원가입 알림</b>\n\n"
         f"시간: {html.escape(now)}\n"
         f"아이디: {html.escape(username)}\n"
         f"이메일: {html.escape(email or '-')}\n"

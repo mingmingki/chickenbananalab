@@ -2,7 +2,7 @@
 
 {% block html_lang %}{% if is_english %}en{% else %}ko{% endif %}{% endblock %}
 
-{% block title %}{{ post.title }} - ChickenBanana Lab{% endblock %}
+{% block title %}{{ post.title }} - AB Chicken D Lab{% endblock %}
 {% comment %}
   아래 위치카드 모바일 패치(스타일+스크립트)는 title 블록 안에 잘못 들어가
   <title> 글자로만 출력됐고 CSS/스크립트로 적용된 적이 없다. 검색 결과 제목이
@@ -387,7 +387,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% endblock %}
 
 {% block og_title %}
-{{ post.title }} - ChickenBanana Lab
+{{ post.title }} - AB Chicken D Lab
 {% endblock %}
 
 {% block og_description %}
@@ -634,12 +634,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
         <p class="post-meta">
             {% if is_english %}
-                By <a class="post-byline" href="{% url 'about' %}">ChickenBanana Lab</a>
+                By <a class="post-byline" href="{% url 'about' %}">AB Chicken D Lab</a>
                 · Published {{ post.created_at|date:"Y.m.d H:i" }}
                 · Updated {{ post.updated_at|date:"Y.m.d H:i" }}
                 · Views {{ post.views|default:0 }}
             {% else %}
-                작성 <a class="post-byline" href="{% url 'about' %}">ChickenBanana Lab</a>
+                작성 <a class="post-byline" href="{% url 'about' %}">AB Chicken D Lab</a>
                 · 등록일 {{ post.created_at|date:"Y.m.d H:i" }}
                 · 수정일 {{ post.updated_at|date:"Y.m.d H:i" }}
                 · 조회수 {{ post.views|default:0 }}
@@ -1950,7 +1950,7 @@ document.addEventListener("DOMContentLoaded", function () {
       'STRUCTURE TAKEOFF',
       'CBL PROGRAMS',
       '수량산출 자동화',
-      '치킨바나나랩 프로그램'
+      'AB치킨D랩 프로그램'
     ];
 
     var candidates = Array.prototype.slice.call(
@@ -1961,7 +1961,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       var hasLauncherText =
         (text.includes('STRUCTURE TAKEOFF') || text.includes('수량산출 자동화')) &&
-        (text.includes('CBL PROGRAMS') || text.includes('치킨바나나랩 프로그램'));
+        (text.includes('CBL PROGRAMS') || text.includes('AB치킨D랩 프로그램'));
 
       if (!hasLauncherText) return false;
 

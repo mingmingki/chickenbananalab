@@ -2369,7 +2369,7 @@ def api_quantity_floor_takeoff(request):
 
 
 # ─────────────────────────────────────────────
-#  DWG: 치킨바나나캐드와 같은 무료 변환기(ACadSharp)로 DXF로 바꿔 읽는다.
+#  DWG: AB치킨D캐드와 같은 무료 변환기(ACadSharp)로 DXF로 바꿔 읽는다.
 #  ODA File Converter는 라이선스 때문에 쓰지 않는다.
 #  ZIP 하나의 DWG 변환 시간에 상한을 둔다: 요청 안에서 바로 도는 api_check_zip은
 #  예전 ODA 일괄 변환처럼 90초(nginx 제한 안), 백그라운드 작업은 600초.
@@ -2682,7 +2682,7 @@ def parse_dwg_from_zip(zip_bytes, keywords=None, time_budget=None, background=Fa
     keywords가 None이면 ZIP 안의 모든 .dwg/.dxf 파일이 대상(최대 DWG_ZIP_PARSE_MAX_FILES개).
     keywords가 주어지면 파일명(공백 무시, 대소문자 무시)에 그 중 하나라도 포함된 파일만
     대상으로 한다.
-    DWG(바이너리 AutoCAD 포맷)는 ezdxf가 직접 읽지 못하므로 치킨바나나캐드의 무료
+    DWG(바이너리 AutoCAD 포맷)는 ezdxf가 직접 읽지 못하므로 AB치킨D캐드의 무료
     변환기로 DXF로 바꿔 파싱한다(ZIP당 time_budget초 안에서, ODA는 쓰지 않는다).
     background=True는 백그라운드 작업용: 예산이 길고 변환기 첫 슬롯만 쓴다.
     Returns: { filename: { layers, layer_geometry, block_counts, texts, dimensions, ... } | {"error": ...} }

@@ -179,7 +179,7 @@ def queue_item_topic(queue_item):
 def build_topic_extra_prompt(queue_item, topic):
     """승인 글감(상시 주제)으로 쓰는 자동글 지시문."""
     lines = [
-        "이 글은 ChickenBanana Lab의 건설·BIM·IT 실무 가이드입니다.",
+        "이 글은 AB Chicken D Lab의 건설·BIM·IT 실무 가이드입니다.",
         "",
         "주제:",
         queue_item.keyword,
@@ -250,7 +250,7 @@ def build_auto_extra_prompt(queue_item):
     }, ensure_ascii=False)
 
     extra_prompt = f"""
-이 글은 ChickenBanana Lab의 시간별 AI 자동글 생성 시스템에서 작성하는 글입니다.
+이 글은 AB Chicken D Lab의 시간별 AI 자동글 생성 시스템에서 작성하는 글입니다.
 
 이번 글의 핵심 키워드:
 {queue_item.keyword}

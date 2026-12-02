@@ -16,7 +16,7 @@ from .test_cad_dwg_text_validation import EXECUTABLE, _run_writer
 
 FIXTURES = Path(settings.BASE_DIR) / "core" / "test_fixtures" / "cad"
 # plan_ansi949_r2004.dxf plus a TEXT "900×400", written as AC1018 with the
-# Korean code page in the header but UTF-8 string bytes, as an older ChickenBananaCAD pipeline saved
+# Korean code page in the header but UTF-8 string bytes, as an older AB Chicken D CAD pipeline saved
 # S-501 (2차보완)-29..32.  Made with a throwaway fork copy whose writer
 # encoding was forced to UTF-8 (~/chickenbanana-work/_build/utf8fix).
 UTF8_BYTES = FIXTURES / "korean_utf8_bytes_ac1018.dwg"

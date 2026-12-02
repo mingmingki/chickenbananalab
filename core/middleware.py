@@ -1,7 +1,7 @@
 import hashlib
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponsePermanentRedirect, JsonResponse
 
 from .models import VisitLog
 
@@ -141,7 +141,7 @@ CAD_API_PREFIX = "/api/cblcad/"
 
 
 class CadLoginRequiredMiddleware:
-    """ChickenBananaCAD is members-only: reject anonymous calls to every CAD API.
+    """AB Chicken D CAD is members-only: reject anonymous calls to every CAD API.
 
     Enforced by URL prefix rather than per view because the CAD views are
     redefined and re-wrapped many times in views.py and routed from both
@@ -158,4 +158,25 @@ class CadLoginRequiredMiddleware:
                 status=401,
                 json_dumps_params={"ensure_ascii": False},
             )
+        return self.get_response(request)
+
+
+class CanonicalDomainMiddleware:
+    """옛 도메인과 www 없는 주소로 들어온 요청을 SITE_DOMAIN 으로 301 이동한다.
+
+    - 설정에 적힌 우리 도메인만 이동한다(localhost, 서버 IP, 테스트 주소는 그대로).
+    - 폼 전송(POST 등)은 이동하면 내용이 사라지므로 GET/HEAD 만 이동한다.
+    - 인증서 발급 확인 경로(/.well-known/)는 이동하지 않는다.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        target = (getattr(settings, "SITE_DOMAIN", "") or "").lower()
+        hosts = {h.lower() for h in getattr(settings, "SITE_REDIRECT_DOMAINS", [])}
+        if target and request.method in ("GET", "HEAD") and not request.path.startswith("/.well-known/"):
+            host = (request.META.get("HTTP_HOST") or "").split(":", 1)[0].strip().lower().rstrip(".")
+            if host in hosts and host != target:
+                return HttpResponsePermanentRedirect("https://" + target + request.get_full_path())
         return self.get_response(request)

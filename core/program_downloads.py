@@ -12,31 +12,31 @@ from .models import ProgramDownload
 PROGRAM_DEFINITIONS = [
     {
         "slug": "chickenbananalab-cut",
-        "name": "ChickenBananaLabCut",
+        "name": "AB Chicken D Cut",
         "description": "영상 편집 프로그램",
         "order": 10,
     },
     {
         "slug": "chickenbananalab-pdf",
-        "name": "ChickenBananaLabPDF",
+        "name": "AB Chicken D PDF",
         "description": "PDF 뷰어 프로그램",
         "order": 20,
     },
     {
         "slug": "chickenbananalab-ss",
-        "name": "ChickenBananaLabSS",
+        "name": "AB Chicken D SS",
         "description": "화면 캡처·녹화 프로그램",
         "order": 30,
     },
     {
         "slug": "chickenbananalab-zip",
-        "name": "ChickenBananaLabZIP",
+        "name": "AB Chicken D ZIP",
         "description": "압축파일 생성·해제 프로그램",
         "order": 40,
     },
     {
         "slug": "chickenbananalab-viewer",
-        "name": "ChickenBananaLabViewer",
+        "name": "AB Chicken D Viewer",
         "description": "AutoCAD 파일 뷰어",
         "order": 50,
     },

@@ -75,7 +75,7 @@ class CadLoginRequiredTests(TestCase):
         response = self.client.get("/cblcad/", HTTP_HOST="www.chickenbananalab.com", follow=True)
         self.assertEqual(response.redirect_chain, [("/tools/cad/?mode=free-dwg", 302)])
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"ChickenBananaCAD", response.content)
+        self.assertIn(b"AB Chicken D CAD", response.content)
 
 
 class CadStaticExposureTests(SimpleTestCase):

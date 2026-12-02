@@ -27,7 +27,7 @@ def ip_lookup_api(request):
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "ChickenBananaLab-IP-Checker/1.0"},
+            headers={"User-Agent": "AB Chicken D Lab-IP-Checker/1.0"},
         )
 
         with urllib.request.urlopen(req, timeout=7) as response:

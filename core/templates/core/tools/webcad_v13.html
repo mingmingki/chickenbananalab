@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="UTF-8"><title>ChickenBananaCAD</title>
+<html lang="ko"><head><meta charset="UTF-8"><title>AB Chicken D CAD</title>
 <style>
 :root{--bg:#0b0d12;--surf:#12151f;--pan:#181c28;--bor:#232b3e;--acc:#3b82f6;--acc2:#06b6d4;--txt:#e2e8f0;--mut:#64748b;--war:#f59e0b;--dan:#ef4444;--ok:#22c55e;--mon:"Courier New",monospace}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -164,7 +164,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </style></head><body>
 <!-- TITLEBAR -->
 <div class="tbar">
-  <div class="logo">ChickenBananaCAD</div>
+  <div class="logo">AB Chicken D CAD</div>
   <div class="tbx"></div>
   <button class="tb" onclick="doUndo()" title="실행취소 Ctrl+Z">&#8617; 취소</button>
   <button class="tb" onclick="doRedo()" title="다시실행 Ctrl+Y">&#8618; 재실행</button>
@@ -552,7 +552,7 @@ const SNAP_META={
 };
 
 // ===== CBL CAD STATE BRIDGE V1 =====
-// 기존 ChickenBananaCAD의 shapes/layers를 DWG/DXF 변환용 표준 데이터로 연결한다.
+// 기존 AB Chicken D CAD의 shapes/layers를 DWG/DXF 변환용 표준 데이터로 연결한다.
 function cblGetLayerById(layId){
   return layers.find(l => l.id === (layId || actLay || 1)) || layers[0] || {
     id: 1,
@@ -577,7 +577,7 @@ function cblShapeToEntity(s, idx){
     lineweight: s.lineWidth || 1,
     opacity: s.opacity === undefined ? 1 : s.opacity,
     originalType: s.type,
-    source: 'ChickenBananaCAD.shapes'
+    source: 'AB Chicken D CAD.shapes'
   };
 
   if(s.type === 'line'){
@@ -688,7 +688,7 @@ function cblShapeToEntity(s, idx){
 function cblCadBuildState(){
   return {
     version: 'CBL-CAD-1.0',
-    app: 'ChickenBananaCAD',
+    app: 'AB Chicken D CAD',
     units: 'mm',
     currentLayerId: actLay || 1,
     currentLayer: cblSafeLayerName(cblGetLayerById(actLay || 1).name),
@@ -721,7 +721,7 @@ function cblCadDownloadState(){
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const base = (curFile || 'ChickenBananaCAD').replace(/\.[^.]+$/, '');
+  const base = (curFile || 'AB Chicken D CAD').replace(/\.[^.]+$/, '');
   a.href = url;
   a.download = base + '_cblCadState.json';
   a.click();
@@ -752,7 +752,7 @@ function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라
 function fileOpen(){const inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false}];blocks=d.blocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();render();}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
 function fileSave(){const d=JSON.stringify({shapes,layers,blocks,v:'3'},null,2);const b=new Blob([d],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);}
 function fileSaveAs(){const n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
-function filePrint(){const u=cvs.toDataURL('image/png');const w=window.open('','_blank');if(!w){alert('팝업을 허용하세요');return;}w.document.write('<html><head><title>ChickenBananaCAD<\/title><style>body{margin:0}img{max-width:100%;max-height:100%}<\/style><\/head><body><img src="'+u+'" onload="window.print()"\/><\/body><\/html>');w.document.close();}
+function filePrint(){const u=cvs.toDataURL('image/png');const w=window.open('','_blank');if(!w){alert('팝업을 허용하세요');return;}w.document.write('<html><head><title>AB Chicken D CAD<\/title><style>body{margin:0}img{max-width:100%;max-height:100%}<\/style><\/head><body><img src="'+u+'" onload="window.print()"\/><\/body><\/html>');w.document.close();}
 function filePrintFit(){
   const vis=shapes.filter(s=>{const l=layers.find(x=>x.id===(s.layId||1));return l&&l.visible;});
   if(!vis.length){filePrint();return;}
@@ -766,7 +766,7 @@ function filePrintFit(){
     else if(s.type==='circle'){ox.beginPath();ox.arc(s.cx,s.cy,s.r,0,Math.PI*2);ox.fill();ox.stroke();}
     else if(s.type==='polyline'&&s.pts.length>1){ox.beginPath();ox.moveTo(s.pts[0].x,s.pts[0].y);s.pts.slice(1).forEach(p=>ox.lineTo(p.x,p.y));ox.stroke();}
     ox.restore();});
-  ox.restore();ox.fillStyle='#999';ox.font='10px Arial';ox.fillText('ChickenBananaCAD v3  축척1:'+(1/sc).toFixed(2),mg,ph-mg/3);
+  ox.restore();ox.fillStyle='#999';ox.font='10px Arial';ox.fillText('AB Chicken D CAD v3  축척1:'+(1/sc).toFixed(2),mg,ph-mg/3);
   const pu=oc.toDataURL('image/png');const pw2=window.open('','_blank');if(!pw2){alert('팝업을 허용하세요');return;}
   pw2.document.write('<html><head><title>맞춤출력<\/title><style>@page{margin:0;size:A4}body{margin:0}img{width:100%;height:auto;display:block}<\/style><\/head><body><img src="'+pu+'" onload="setTimeout(()=>window.print(),300)"\/><\/body><\/html>');pw2.document.close();
 }
@@ -1041,7 +1041,7 @@ function updBlkList(){const ns=Object.keys(blocks),el=document.getElementById('b
 function calcArea(s){if(s.type==='rect')return Math.abs(s.w*s.h);if(s.type==='circle')return Math.PI*s.r*s.r;if(s.type==='polyline'&&s.pts.length>2){let a=0;for(let i=0;i<s.pts.length;i++){const j=(i+1)%s.pts.length;a+=s.pts[i].x*s.pts[j].y-s.pts[j].x*s.pts[i].y;}return Math.abs(a)/2;}if(s.type==='group')return s.ch.reduce((t,c)=>t+calcArea(c),0);return 0;}
 function calcPeri(s){if(s.type==='rect')return 2*(Math.abs(s.w)+Math.abs(s.h));if(s.type==='circle')return 2*Math.PI*s.r;if(s.type==='line')return dst({x:s.x1,y:s.y1},{x:s.x2,y:s.y2});if(s.type==='polyline'){let t=0;for(let i=0;i<s.pts.length-1;i++)t+=dst(s.pts[i],s.pts[i+1]);return t;}return 0;}
 function runCalc(){const h=parseFloat(document.getElementById('calcH').value)||1,u=parseFloat(document.getElementById('calcU').value)||1,tgt=sel.length?sel:shapes;document.getElementById('calcSel').textContent=tgt.length+'개';if(!tgt.length){document.getElementById('calcRes').textContent='객체를 선택하세요';document.getElementById('calcTot').textContent='-';return;}let html='',totA=0,totP=0,totV=0;const tn={line:'선',rect:'사각형',circle:'원',polyline:'폴리선',arc:'호',group:'그룹',dimlinear:'치수',text:'텍스트',blockref:'블록'};tgt.forEach((s,i)=>{const a=calcArea(s)*Math.pow(u,2),p=calcPeri(s)*u,v=a*h*u;totA+=a;totP+=p;totV+=v;html+='<div class="crow"><b>'+(i+1)+'. '+(tn[s.type]||s.type)+'</b></div>';if(a>0)html+='<div class="crow"><span style="color:var(--mut)"> 면적</span><span class="cval">'+a.toFixed(3)+'</span></div>';if(p>0)html+='<div class="crow"><span style="color:var(--mut)"> 둘레/길이</span><span class="cval">'+p.toFixed(3)+'</span></div>';if(v>0)html+='<div class="crow"><span style="color:var(--mut)"> 체적(h='+h+')</span><span class="cval">'+v.toFixed(3)+'</span></div>';if(i<tgt.length-1)html+='<hr style="border-color:var(--bor);margin:3px 0">';});document.getElementById('calcRes').innerHTML=html||'결과 없음';document.getElementById('calcTot').innerHTML='<div class="crow"><span>총 면적</span><span>'+totA.toFixed(3)+'</span></div><div class="crow"><span>총 길이</span><span>'+totP.toFixed(3)+'</span></div><div class="crow" style="color:var(--acc)"><b>총 체적</b><b>'+totV.toFixed(3)+'</b></div>';}
-function exportCalc(){const txt=document.getElementById('calcRes').innerText+'\n\n'+document.getElementById('calcTot').innerText;const b=new Blob([txt],{type:'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='chickenbananacad_calc.txt';a.click();URL.revokeObjectURL(u);}
+function exportCalc(){const txt=document.getElementById('calcRes').innerText+'\n\n'+document.getElementById('calcTot').innerText;const b=new Blob([txt],{type:'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='abchickendcad_calc.txt';a.click();URL.revokeObjectURL(u);}
 // CTX MENU
 function showCtx(x,y){const m=document.getElementById('ctx');m.style.display='block';m.style.left=Math.min(x,innerWidth-175)+'px';m.style.top=Math.min(y,innerHeight-400)+'px';}
 function hideCtx(){document.getElementById('ctx').style.display='none';}
@@ -1588,7 +1588,7 @@ setTimeout(() => {
         return;
       }
     } catch(e) {}
-    console.log('[ChickenBananaCAD]', msg);
+    console.log('[AB Chicken D CAD]', msg);
   }
 
   function cblGetShapes(){
@@ -1686,7 +1686,7 @@ setTimeout(() => {
       lineweight: Number(s.lineWidth || s.lineweight || 1),
       opacity: s.opacity === undefined ? 1 : s.opacity,
       originalType: s.type || 'unknown',
-      source: 'ChickenBananaCAD.shapes'
+      source: 'AB Chicken D CAD.shapes'
     };
 
     if (s.type === 'line' || s.type === 'LINE') {
@@ -1800,7 +1800,7 @@ setTimeout(() => {
 
     return {
       version:'CBL-CAD-1.0',
-      app:'ChickenBananaCAD',
+      app:'AB Chicken D CAD',
       units:'mm',
       currentLayerId:actLay,
       currentLayer:cblSafeLayerName(cblGetLayerById(actLay).name),
@@ -1839,7 +1839,7 @@ setTimeout(() => {
     var blob = new Blob([text], {type:'application/json;charset=utf-8'});
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    var base = String(state.fileName || 'ChickenBananaCAD').replace(/\.[^.]+$/, '');
+    var base = String(state.fileName || 'AB Chicken D CAD').replace(/\.[^.]+$/, '');
     a.href = url;
     a.download = base + '_cblCadState.json';
     document.body.appendChild(a);
@@ -1851,7 +1851,7 @@ setTimeout(() => {
 
   function cblCadDebug(){
     var state = cblCadSyncState();
-    console.log('===== ChickenBananaCAD cblCadState =====');
+    console.log('===== AB Chicken D CAD cblCadState =====');
     console.log(state);
     console.table(state.entities.map(function(e){
       return {
@@ -1921,7 +1921,7 @@ setTimeout(() => {
 
     var card = el.closest && el.closest("article, section, div, a");
     var cardText = card ? (card.innerText || card.textContent || "") : "";
-    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("ChickenBananaCAD") >= 0) return true;
+    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("AB Chicken D CAD") >= 0) return true;
 
     return false;
   }

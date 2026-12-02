@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load static %}
 
-{% block title %}AI 구조산출 자동화 | ChickenBanana Lab{% endblock %}
+{% block title %}AI 구조산출 자동화 | AB Chicken D Lab{% endblock %}
 
 {% block content %}
 <style>
@@ -259,12 +259,12 @@
     <!-- 헤더 -->
     <div class="qty-header">
       <div class="qty-logo">
-        <img src="{% static 'core/images/cbl_program_icon_logo_v3.png' %}" alt="CBL"
+        <img src="{% static 'core/images/abchickend_mark.png' %}" alt="CBL"
              onerror="this.style.display='none';this.parentNode.innerHTML='<span style=font-size:12px;font-weight:800;color:#073A5B>CB</span>'" />
       </div>
       <div class="qty-header-info">
         <div class="qty-header-title">AI 구조산출 자동화</div>
-        <div class="qty-header-sub">ChickenBanana Lab · 구조/건축 도면 수량산출</div>
+        <div class="qty-header-sub">AB Chicken D Lab · 구조/건축 도면 수량산출</div>
       </div>
       <div class="qty-user-badge">
         <div class="qty-user-dot"></div>
@@ -356,7 +356,7 @@
 <script>
 const CSRF = '{{ csrf_token }}';
 const USER = '{% if user.is_authenticated %}{{ user.username }}{% else %}게스트{% endif %}';
-const LOGO_SRC = "{% static 'core/images/cbl_program_icon_logo_v3.png' %}";
+const LOGO_SRC = "{% static 'core/images/abchickend_mark.png' %}";
 
 let files = { s_zip: null, s_pdf: null, a_zip: null, a_pdf: null };
 let analysisResults = {};
