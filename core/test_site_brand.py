@@ -129,7 +129,7 @@ class SiteAddressTests(TestCase):
 class SiteIdentityTests(TestCase):
     def test_header_title_and_icons_use_the_new_name(self):
         html = self.client.get("/about/").content.decode("utf-8")
-        self.assertIn("AB<span class=\"cbl-brand-chicken\">CHICKEN</span>D</strong>", html)
+        self.assertIn('<img class="cbl-brand-logo" src="/static/core/images/abchickend_logo.png" alt="ABCHICKEND"', html)
         self.assertIn("core/images/abchickend_mark.png", html)
         self.assertIn('rel="icon"', html)
         self.assertIn('rel="apple-touch-icon"', html)
