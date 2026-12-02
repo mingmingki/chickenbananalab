@@ -26,6 +26,17 @@ class RebrandTextTests(TestCase):
         self.assertEqual(rebrand_text("'ChickenBananaCAD.dwg'"), "'ABChickenDCAD.dwg'")
         self.assertEqual(rebrand_text("ChickenBananaLab/1.0"), "ABChickenDLab/1.0")
 
+    def test_hashtags_stay_one_word(self):
+        self.assertEqual(
+            rebrand_text("#Revit세팅 #치킨바나나랩 #ChickenBananaLab #자기계발"),
+            "#Revit세팅 #AB치킨D랩 #ABChickenDLab #자기계발",
+        )
+        self.assertEqual(rebrand_text("#ChickenBanana Lab"), "#ABChickenDLab")
+        self.assertEqual(rebrand_text("#AB Chicken D Lab #BIM"), "#ABChickenDLab #BIM")
+        self.assertEqual(rebrand_text("#ChickenBananaCAD"), "#ABChickenDCAD")
+        # 쉼표로 나눈 태그는 띄어 쓴 이름 그대로 둔다.
+        self.assertEqual(rebrand_text("English guide,ChickenBanana Lab"), "English guide,AB Chicken D Lab")
+
     def test_code_names_stay(self):
         for text in (
             "openChickenBananaCutModal()",
@@ -121,6 +132,7 @@ class SwitchSiteBrandCommandTests(TestCase):
             summary="치킨바나나랩 요약",
             content='<p>자세한 내용은 <a href="https://www.chickenbananalab.com/bim/">BIM</a></p>',
             tags="English guide,ChickenBanana Lab",
+            meta_description="#BIM #ChickenBananaLab",
             is_published=True,
         )
         self.untouched = Post.objects.create(category="bim", title="Revit", content="<p>본문</p>")
@@ -144,6 +156,7 @@ class SwitchSiteBrandCommandTests(TestCase):
         self.assertEqual(self.post.title, "AB Chicken D Lab 가이드")
         self.assertEqual(self.post.summary, "AB치킨D랩 요약")
         self.assertEqual(self.post.tags, "English guide,AB Chicken D Lab")
+        self.assertEqual(self.post.meta_description, "#BIM #ABChickenDLab")
         self.assertIn("https://www.chickenbananalab.com/bim/", self.post.content)
         self.assertTrue(self.post.is_published)
         site = Site.objects.get(pk=settings.SITE_ID)
