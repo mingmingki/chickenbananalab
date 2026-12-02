@@ -69,6 +69,43 @@ class ParseTopicsTests(SimpleTestCase):
         self.assertIn("construction_work: 건설실무", prompt)
 
 
+class SearchDemandTests(SimpleTestCase):
+    def test_fifth_column_is_the_search_phrase(self):
+        text = "bim\tRevit 패밀리 파라미터를 정리하는 순서\t꾸준한 검색 수요\t정리 기준과 순서\t레빗 패밀리 파라미터"
+        topics = trending_topics.parse_topics(fake_response(text), GROUP)
+        self.assertEqual(topics["bim"][0]["search_keyword"], "레빗 패밀리 파라미터")
+        # 4칸 답도 그대로 받고, 검색어는 주제문을 쓴다.
+        topics = trending_topics.parse_topics(fake_response(LINES), GROUP)
+        self.assertEqual(topics["bim"][0]["search_keyword"], topics["bim"][0]["keyword"])
+
+    def test_prompt_lists_popular_searches_only_when_given(self):
+        self.assertNotIn("월간 검색수", trending_topics.build_prompt(GROUP))
+        prompt = trending_topics.build_prompt(GROUP, popular={"bim": [{"keyword": "레빗 단축키", "monthly": 2400}]})
+        self.assertIn("- bim: 레빗 단축키(2,400)", prompt)
+        self.assertIn("꾸준한 검색 수요", prompt)
+        self.assertIn("탭 문자로 정확히 5칸", prompt)
+
+    def test_topics_are_ranked_by_monthly_searches(self):
+        items = [
+            {"keyword": "주제 A", "search_keyword": "검색어 A", "reason": "웹 검색 이슈 · A"},
+            {"keyword": "주제 B", "search_keyword": "검색어 B", "reason": "웹 검색 이슈 · B"},
+            {"keyword": "주제 C", "search_keyword": "검색어 C", "reason": "웹 검색 이슈 · C"},
+        ]
+        with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=True), \
+                mock.patch.object(trending_topics.naver_searchad, "monthly_searches",
+                                  return_value={"검색어 A": 40, "검색어 B": 3200}):
+            ranked = trending_topics.rank_by_searches([dict(item) for item in items])
+        self.assertEqual([item["keyword"] for item in ranked], ["주제 B", "주제 A", "주제 C"])
+        self.assertIn("네이버 월 검색 3,200회 (검색어 B)", ranked[0]["reason"])
+        self.assertNotIn("monthly_searches", ranked[2])
+
+    def test_without_searchad_keys_nothing_changes(self):
+        items = [{"keyword": "주제 A", "reason": "A"}, {"keyword": "주제 B", "reason": "B"}]
+        with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=False):
+            self.assertEqual(trending_topics.rank_by_searches(items), items)
+            self.assertEqual(trending_topics.popular_keywords_for(GROUP), {})
+
+
 class TrendingItemsTests(SimpleTestCase):
     def setUp(self):
         self.cache = LocMemCache("trending-test", {})

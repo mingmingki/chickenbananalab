@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from django.core.cache import caches
 from django.utils import timezone
 
+from . import naver_searchad
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
@@ -25,7 +26,7 @@ TOPICS_PER_CATEGORY = 5
 CACHE_SECONDS = 3 * 60 * 60
 FAILURE_CACHE_SECONDS = 10 * 60
 REQUEST_TIMEOUT_SECONDS = 25
-CACHE_VERSION = "v1"
+CACHE_VERSION = "v2"
 
 CATEGORY_GROUPS = [
     ["construction_work", "construction_tech", "construction_real", "bim"],
@@ -57,7 +58,8 @@ def _cache_key(category):
     return f"cbl:trending-topics:{CACHE_VERSION}:{timezone.localdate():%Y%m%d}:{category}"
 
 
-def build_prompt(group, now=None):
+def build_prompt(group, now=None, popular=None):
+    """popular: {카테고리: [{"keyword", "monthly"}, ...]} 네이버에서 많이 검색되는 관련 검색어."""
     now = now or timezone.localtime()
     lines = [
         "너는 ABCHICKEND(건설 실무·BIM·IT 자동화 블로그)의 주제 편집자다.",
@@ -83,9 +85,26 @@ def build_prompt(group, now=None):
         "5. 주제문은 18~45자, 검색창에 칠 법한 자연스러운 한국어 문장으로 쓴다. 쉼표로 명사를 나열하지 말고, 기사 제목을 그대로 쓰지 않는다.",
         "6. 같은 이슈를 두 카테고리에 넣지 않는다.",
         f"7. 카테고리마다 최대 {TOPICS_PER_CATEGORY}개. 최근 이슈를 찾지 못한 카테고리는 억지로 채우지 말고 찾은 만큼만 쓴다.",
+        "8. 검색어 칸에는 이 글을 찾을 사람이 네이버·구글 검색창에 실제로 칠 2~4단어를 쓴다(예: 공사일보 양식, 레빗 패밀리 만들기).",
+    ]
+    popular_lines = [
+        f"- {category}: " + ", ".join(f"{item['keyword']}({item['monthly']:,})" for item in (popular or {}).get(category, []))
+        for category in group
+        if (popular or {}).get(category)
+    ]
+    if popular_lines:
+        lines += [
+            "",
+            "참고: 네이버에서 최근 한 달 많이 검색된 관련 검색어(괄호는 월간 검색수):",
+            *popular_lines,
+            "9. 최근 이슈가 모자란 카테고리는 위 검색어 가운데 실무 글로 풀 수 있는 것을 골라 꾸준히 찾는 주제로 채운다.",
+            "   이때 근거 이슈 칸에는 '꾸준한 검색 수요'라고 쓰고, 최신 버전·기준은 Google 검색으로 확인해 반영한다.",
+            "10. 검색수가 많아도 위 3번에서 제외한 주제나 특정 상품 광고성 주제는 쓰지 않는다.",
+        ]
+    lines += [
         "",
-        "출력 형식: 설명이나 머리말 없이 한 줄에 하나, 탭 문자로 정확히 4칸.",
-        "category<TAB>주제문<TAB>근거 이슈(누가·언제·무엇, 60자 이내)<TAB>글 방향(독자가 얻을 것, 60자 이내)",
+        "출력 형식: 설명이나 머리말 없이 한 줄에 하나, 탭 문자로 정확히 5칸.",
+        "category<TAB>주제문<TAB>근거 이슈(누가·언제·무엇, 60자 이내)<TAB>글 방향(독자가 얻을 것, 60자 이내)<TAB>검색어",
         "category에는 위 영문 값만 쓴다.",
     ]
     return "\n".join(lines)
@@ -152,9 +171,10 @@ def parse_topics(response, group, now=None):
     seen = set()
     for raw_line in _response_text(response).splitlines():
         fields = [_clean(field) for field in raw_line.split("\t")]
-        if len(fields) != 4:
+        if len(fields) not in (4, 5):
             continue
-        category, keyword, issue, angle = fields
+        category, keyword, issue, angle = fields[:4]
+        search_keyword = fields[4] if len(fields) == 5 and fields[4] else keyword
         category = category.lower()
         if category not in result or len(result[category]) >= TOPICS_PER_CATEGORY:
             continue
@@ -185,8 +205,35 @@ def parse_topics(response, group, now=None):
             "published_at": now.isoformat(),
             "trend_issue": issue,
             "trend_angle": angle,
+            "search_keyword": search_keyword,
         })
     return result
+
+
+def rank_by_searches(items):
+    """네이버 월간 검색수를 붙이고 많이 검색되는 주제부터 놓는다. 검색광고 키가 없으면 그대로 둔다."""
+    if not items or not naver_searchad.is_configured():
+        return items
+    counts = naver_searchad.monthly_searches([item.get("search_keyword") or item["keyword"] for item in items])
+    if not counts:
+        return items
+    for item in items:
+        count = counts.get(item.get("search_keyword") or item["keyword"])
+        if count is None:
+            continue
+        item["monthly_searches"] = count
+        if count > 0:
+            item["reason"] += f" · 네이버 월 검색 {count:,}회 ({item.get('search_keyword') or item['keyword']})"
+    return sorted(items, key=lambda item: item.get("monthly_searches", -1), reverse=True)
+
+
+def popular_keywords_for(group):
+    if not naver_searchad.is_configured():
+        return {}
+    return {
+        category: naver_searchad.popular_keywords(category, exclude=BLOCKED_WORDS)
+        for category in group
+    }
 
 
 def _fetch_group(group):
@@ -196,7 +243,7 @@ def _fetch_group(group):
 
     response = get_gemini_client().models.generate_content(
         model=MODEL,
-        contents=build_prompt(group),
+        contents=build_prompt(group, popular=popular_keywords_for(group)),
         config=types.GenerateContentConfig(
             tools=[types.Tool(google_search=types.GoogleSearch())],
             temperature=0.3,
@@ -205,6 +252,7 @@ def _fetch_group(group):
         ),
     )
     topics = parse_topics(response, group)
+    topics = {category: rank_by_searches(items) for category, items in topics.items()}
     cache = _cache()
     for category in group:
         items = topics.get(category, [])

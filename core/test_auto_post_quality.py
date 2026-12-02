@@ -280,3 +280,31 @@ class GeneratedTextPolishTests(TestCase):
         problems = check_auto_post("예고", html)
         self.assertEqual(len(problems), 1)
         self.assertIn("상투 표현이 8번", problems[0])
+
+
+class AutoPromptSearchPhraseTests(TestCase):
+    def make_item(self, reason, search_keyword):
+        import json
+
+        return AIAutoKeywordQueue.objects.create(
+            category="bim",
+            keyword="Revit 패밀리 파라미터를 정리하는 순서",
+            reason=reason,
+            news_context=json.dumps({"keyword": "Revit 패밀리 파라미터를 정리하는 순서", "search_keyword": search_keyword}, ensure_ascii=False),
+            status="waiting",
+        )
+
+    def test_search_phrase_and_evergreen_direction_reach_the_writer(self):
+        from core.management.commands.run_ai_auto_writer import build_auto_extra_prompt
+
+        prompt = build_auto_extra_prompt(self.make_item("웹 검색 이슈 · 꾸준한 검색 수요 · 네이버 월 검색 1,500회", "레빗 패밀리 파라미터"))
+        self.assertIn("검색창에 치는 말:\n레빗 패밀리 파라미터", prompt)
+        self.assertIn("실무자의 질문에 바로 답하는 실무 가이드", prompt)
+        self.assertNotIn("오늘 이슈에서 출발한 글처럼", prompt)
+
+    def test_news_topics_keep_the_news_direction(self):
+        from core.management.commands.run_ai_auto_writer import build_auto_extra_prompt
+
+        prompt = build_auto_extra_prompt(self.make_item("웹 검색 이슈 · Autodesk 2027 출시", ""))
+        self.assertIn("오늘 이슈에서 출발한 글처럼", prompt)
+        self.assertNotIn("검색창에 치는 말", prompt)

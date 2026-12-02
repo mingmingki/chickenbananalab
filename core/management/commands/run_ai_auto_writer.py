@@ -243,6 +243,34 @@ def build_auto_extra_prompt(queue_item):
     if not source_context:
         source_context = "관련 뉴스 요약 없음"
 
+    try:
+        context_data = json.loads(news_context or "{}")
+    except (TypeError, ValueError):
+        context_data = {}
+    search_keyword = str((context_data or {}).get("search_keyword") or "").strip() if isinstance(context_data, dict) else ""
+    # 뉴스 이슈가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제
+    evergreen = "꾸준한 검색 수요" in reason
+
+    if evergreen:
+        direction_lines = (
+            "- 뉴스 해설이 아니라, 이 주제를 검색한 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
+            "- 프로그램 버전·법령·기준처럼 바뀌는 내용은 확인된 최신 정보만 쓰고, 확인되지 않으면 확인 방법을 안내"
+        )
+    else:
+        direction_lines = (
+            "- 위 키워드와 관련 뉴스 흐름을 중심으로 작성\n"
+            "- 단순 일반론이 아니라 오늘 이슈에서 출발한 글처럼 작성"
+        )
+
+    search_block = ""
+    if search_keyword:
+        search_block = f"""
+사람들이 이 주제를 찾을 때 검색창에 치는 말:
+{search_keyword}
+- 이 검색어로 들어온 사람이 처음 세 문단 안에 원하는 답의 핵심을 얻게 쓸 것
+- 제목과 첫 문단에 이 검색어를 자연스럽게 넣되, 같은 말을 억지로 반복하지 말 것
+"""
+
     fallback_source_json = json.dumps({
         "source_title": queue_item.keyword,
         "keyword": queue_item.keyword,
@@ -257,15 +285,14 @@ def build_auto_extra_prompt(queue_item):
 
 관련 뉴스 / 추천 이유:
 {source_context}
-
+{search_block}
 아래 내부 메타데이터는 팩트체크 전용이며 본문에 절대 출력하지 마세요.
 [CBL_FACTCHECK_SOURCE_CONTEXT]
 {news_context or fallback_source_json}
 [/CBL_FACTCHECK_SOURCE_CONTEXT]
 
 작성 방향:
-- 위 키워드와 관련 뉴스 흐름을 중심으로 작성
-- 단순 일반론이 아니라 오늘 이슈에서 출발한 글처럼 작성
+{direction_lines}
 - 기사 제목을 그대로 베끼지 말고, 블로그 운영자가 해석해 정리한 글처럼 작성
 - 확인되지 않은 사실은 단정하지 말고 "보도에 따르면", "업계에서는", "~로 보입니다"처럼 조심스럽게 표현
 - 첫 문단은 너무 뻔한 "최근 ~가 주목받고 있습니다"로 시작하지 말 것
