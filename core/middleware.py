@@ -141,7 +141,7 @@ CAD_API_PREFIX = "/api/cblcad/"
 
 
 class CadLoginRequiredMiddleware:
-    """AB Chicken D CAD is members-only: reject anonymous calls to every CAD API.
+    """ABCHICKEND CAD is members-only: reject anonymous calls to every CAD API.
 
     Enforced by URL prefix rather than per view because the CAD views are
     redefined and re-wrapped many times in views.py and routed from both

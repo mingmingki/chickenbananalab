@@ -105,7 +105,7 @@ class PostDetailTests(TestCase):
     def test_title_tag_holds_only_the_post_title(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
         titles = re.findall(r"<title>(.*?)</title>", html, flags=re.S)
-        self.assertEqual(titles, ["Revit 패밀리 정리 방법 - AB Chicken D Lab"])
+        self.assertEqual(titles, ["Revit 패밀리 정리 방법 - ABCHICKEND"])
 
     def test_stuck_location_patch_is_not_rendered(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
@@ -113,7 +113,7 @@ class PostDetailTests(TestCase):
 
     def test_byline_links_to_about_page(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
-        self.assertIn('작성 <a class="post-byline" href="/about/">AB Chicken D Lab</a>', html)
+        self.assertIn('작성 <a class="post-byline" href="/about/">ABCHICKEND</a>', html)
 
     def test_english_post_is_marked_english(self):
         self.assertIn('<html lang="ko">', self.client.get(self.post.get_absolute_url()).content.decode("utf-8"))
@@ -130,8 +130,8 @@ class AdminPageTitleTests(TestCase):
         admin = get_user_model().objects.create_superuser("title-admin", "", "pw")
         self.client.force_login(admin)
         for path, title in (
-            ("/dashboard/", "글 목록 관리 | AB Chicken D Lab"),
-            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | AB Chicken D Lab"),
+            ("/dashboard/", "글 목록 관리 | ABCHICKEND"),
+            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | ABCHICKEND"),
         ):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, path)

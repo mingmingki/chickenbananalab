@@ -60,7 +60,7 @@ def _cache_key(category):
 def build_prompt(group, now=None):
     now = now or timezone.localtime()
     lines = [
-        "너는 AB Chicken D Lab(건설 실무·BIM·IT 자동화 블로그)의 주제 편집자다.",
+        "너는 ABCHICKEND(건설 실무·BIM·IT 자동화 블로그)의 주제 편집자다.",
         f"현재 시각: {now:%Y-%m-%d %H:%M}",
         "",
         "Google 검색으로 최근 14일 안에 한국에서 실제로 발표·시행·출시·보도된 일 가운데,",

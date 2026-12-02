@@ -46,7 +46,7 @@ class CadEntityDisplayTests(SimpleTestCase):
     Multileaders and leaders were not drawn at all, fit-point splines were
     skipped and control-point splines were drawn as their control polygon.
     A drawing whose only object was a DIMENSION without its block (older
-    AB Chicken D CAD saves) did not open: "full DXF에서 편집 객체를 찾지 못했습니다".
+    ABCHICKEND CAD saves) did not open: "full DXF에서 편집 객체를 찾지 못했습니다".
     """
 
     def setUp(self):
