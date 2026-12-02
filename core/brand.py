@@ -13,6 +13,9 @@ CAD_NAME = "AB Chicken D CAD"
 
 # 위에서부터 차례로 적용한다. 더 긴 이름을 먼저 바꾼다.
 REPLACEMENTS = [
+    # 해시태그는 띄어 쓰면 #AB 에서 끊기므로 붙여 쓴다. 띄어 쓴 채로 저장된 것도 고친다.
+    (re.compile(r"#(?:ChickenBanana ?Lab|AB Chicken D Lab)(?![A-Za-z])"), "#ABChickenDLab"),
+    (re.compile(r"#ChickenBananaCAD(?![A-Za-z])"), "#ABChickenDCAD"),
     (re.compile(r"ChickenBananaLab/1\.0"), "ABChickenDLab/1.0"),
     (re.compile(r"ChickenBananaCAD\.dwg"), "ABChickenDCAD.dwg"),
     (re.compile(r"ChickenBananaCAD_"), "ABChickenDCAD_"),
