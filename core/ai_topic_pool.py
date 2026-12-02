@@ -143,7 +143,7 @@ def generate_ai_fallback_topics(category, count, user=None):
     ) or "- 없음"
 
     prompt = f"""
-AB Chicken D Lab의 '{label}' 카테고리에 사용할 고품질 상시형 글감 {count}개를 작성하세요.
+ABCHICKEND의 '{label}' 카테고리에 사용할 고품질 상시형 글감 {count}개를 작성하세요.
 
 카테고리 범위:
 {guide}

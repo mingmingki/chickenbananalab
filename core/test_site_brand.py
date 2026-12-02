@@ -12,30 +12,50 @@ NEW = "www.abchickend.com"
 VISIBLE_OLD_NAMES = (
     "ChickenBanana Lab", "ChickenBananaLab", "CHICKENBANANALAB", "CHICKENBANANA LAB",
     "ChickenBananaCAD", ">ChickenBananaCut<", "치킨바나나",
+    "AB Chicken D", "ABChickenD", "AB치킨D랩", "ABCHICKEND LAB",
 )
 
 
 class RebrandTextTests(TestCase):
     def test_visible_names_change(self):
-        self.assertEqual(rebrand_text("ChickenBanana Lab 운영자"), "AB Chicken D Lab 운영자")
-        self.assertEqual(rebrand_text("ChickenBananaLab은"), "AB Chicken D Lab은")
-        self.assertEqual(rebrand_text("치킨바나나랩입니다"), "AB치킨D랩입니다")
-        self.assertEqual(rebrand_text("<title>ChickenBananaCAD</title>"), "<title>AB Chicken D CAD</title>")
-        self.assertEqual(rebrand_text("CHICKENBANANALAB"), "ABCHICKEND LAB")
-        self.assertEqual(rebrand_text("ChickenBananaLabPDF"), "AB Chicken D PDF")
-        self.assertEqual(rebrand_text("'ChickenBananaCAD.dwg'"), "'ABChickenDCAD.dwg'")
-        self.assertEqual(rebrand_text("ChickenBananaLab/1.0"), "ABChickenDLab/1.0")
+        self.assertEqual(rebrand_text("ChickenBanana Lab 운영자"), "ABCHICKEND 운영자")
+        self.assertEqual(rebrand_text("치킨바나나랩입니다"), "AB치킨D입니다")
+        self.assertEqual(rebrand_text("<title>ChickenBananaCAD</title>"), "<title>ABCHICKEND CAD</title>")
+        self.assertEqual(rebrand_text("ChickenBananaProgram"), "ABCHICKEND PROGRAM")
+        self.assertEqual(rebrand_text("CHICKENBANANALAB"), "ABCHICKEND")
+        self.assertEqual(rebrand_text("ChickenBananaLabPDF"), "ABCHICKEND PDF")
+        self.assertEqual(rebrand_text("ChickenBananaLabViewer"), "ABCHICKEND VIEWER")
+        self.assertEqual(rebrand_text("'ChickenBananaCAD.dwg'"), "'ABCHICKEND_CAD.dwg'")
+        self.assertEqual(rebrand_text("ChickenBananaLab/1.0"), "ABCHICKEND/1.0")
+
+    def test_names_used_for_a_while_also_change(self):
+        self.assertEqual(rebrand_text("AB Chicken D Lab 운영자"), "ABCHICKEND 운영자")
+        self.assertEqual(rebrand_text("AB Chicken D CAD"), "ABCHICKEND CAD")
+        self.assertEqual(rebrand_text("AB Chicken D Program"), "ABCHICKEND PROGRAM")
+        self.assertEqual(rebrand_text("안녕하세요. AB치킨D랩입니다."), "안녕하세요. AB치킨D입니다.")
+        self.assertEqual(rebrand_text("ABCHICKEND LAB"), "ABCHICKEND")
+        self.assertEqual(rebrand_text("ABChickenDCAD.dwg"), "ABCHICKEND_CAD.dwg")
+
+    def test_particles_follow_the_new_ending(self):
+        # 새 이름은 모음(디)으로 끝나므로 은/이/과/을/으로 가 는/가/와/를/로 가 된다.
+        self.assertEqual(rebrand_text("ChickenBanana Lab은 책임을"), "ABCHICKEND는 책임을")
+        self.assertEqual(rebrand_text("AB Chicken D Lab이 제공하는"), "ABCHICKEND가 제공하는")
+        self.assertEqual(rebrand_text("AB Chicken D Lab과 이용자"), "ABCHICKEND와 이용자")
+        self.assertEqual(rebrand_text("ChickenBananaLab을 만들고"), "ABCHICKEND를 만들고")
+        self.assertEqual(rebrand_text("치킨바나나랩으로 오세요"), "AB치킨D로 오세요")
+        self.assertEqual(rebrand_text("ChickenBanana Lab의 글"), "ABCHICKEND의 글")
+        self.assertEqual(rebrand_text("ChickenBanana Lab입니다"), "ABCHICKEND입니다")
 
     def test_hashtags_stay_one_word(self):
         self.assertEqual(
             rebrand_text("#Revit세팅 #치킨바나나랩 #ChickenBananaLab #자기계발"),
-            "#Revit세팅 #AB치킨D랩 #ABChickenDLab #자기계발",
+            "#Revit세팅 #AB치킨D #ABCHICKEND #자기계발",
         )
-        self.assertEqual(rebrand_text("#ChickenBanana Lab"), "#ABChickenDLab")
-        self.assertEqual(rebrand_text("#AB Chicken D Lab #BIM"), "#ABChickenDLab #BIM")
-        self.assertEqual(rebrand_text("#ChickenBananaCAD"), "#ABChickenDCAD")
-        # 쉼표로 나눈 태그는 띄어 쓴 이름 그대로 둔다.
-        self.assertEqual(rebrand_text("English guide,ChickenBanana Lab"), "English guide,AB Chicken D Lab")
+        self.assertEqual(rebrand_text("#ChickenBanana Lab"), "#ABCHICKEND")
+        self.assertEqual(rebrand_text("#AB Chicken D Lab #BIM"), "#ABCHICKEND #BIM")
+        self.assertEqual(rebrand_text("#ABChickenDLab #AB치킨D랩"), "#ABCHICKEND #AB치킨D")
+        self.assertEqual(rebrand_text("#ChickenBananaCAD"), "#ABCHICKENDCAD")
+        self.assertEqual(rebrand_text("English guide,ChickenBanana Lab"), "English guide,ABCHICKEND")
 
     def test_code_names_stay(self):
         for text in (
@@ -109,11 +129,12 @@ class SiteAddressTests(TestCase):
 class SiteIdentityTests(TestCase):
     def test_header_title_and_icons_use_the_new_name(self):
         html = self.client.get("/about/").content.decode("utf-8")
-        self.assertIn("AB<span class=\"cbl-brand-chicken\">CHICKEN</span>D LAB", html)
+        self.assertIn("AB<span class=\"cbl-brand-chicken\">CHICKEN</span>D</strong>", html)
         self.assertIn("core/images/abchickend_mark.png", html)
         self.assertIn('rel="icon"', html)
         self.assertIn('rel="apple-touch-icon"', html)
-        self.assertIn('<meta property="og:site_name" content="AB Chicken D Lab">', html)
+        self.assertIn('<meta property="og:site_name" content="ABCHICKEND">', html)
+        self.assertIn("<title>소개 - ABCHICKEND</title>", html)
         # 함수 이름(openChickenBananaCutModal 등)은 코드라 남지만, 보이는 이름은 없어야 한다.
         for old in VISIBLE_OLD_NAMES:
             self.assertNotIn(old, html)
@@ -125,6 +146,17 @@ class SiteIdentityTests(TestCase):
 
 
 class SwitchSiteBrandCommandTests(TestCase):
+    def test_posts_saved_with_the_interim_name_are_renamed_again(self):
+        post = Post.objects.create(
+            category="bim", title="AB Chicken D Lab 소개",
+            content="<p>안녕하세요. AB치킨D랩입니다.</p>", tags="#ABChickenDLab #AB치킨D랩",
+        )
+        self.run_command("--apply")
+        post.refresh_from_db()
+        self.assertEqual(post.title, "ABCHICKEND 소개")
+        self.assertEqual(post.content, "<p>안녕하세요. AB치킨D입니다.</p>")
+        self.assertEqual(post.tags, "#ABCHICKEND #AB치킨D")
+
     def setUp(self):
         self.post = Post.objects.create(
             category="bim",
@@ -153,14 +185,14 @@ class SwitchSiteBrandCommandTests(TestCase):
     def test_apply_renames_and_keeps_links_until_domain_switch(self):
         self.run_command("--apply")
         self.post.refresh_from_db()
-        self.assertEqual(self.post.title, "AB Chicken D Lab 가이드")
-        self.assertEqual(self.post.summary, "AB치킨D랩 요약")
-        self.assertEqual(self.post.tags, "English guide,AB Chicken D Lab")
-        self.assertEqual(self.post.meta_description, "#BIM #ABChickenDLab")
+        self.assertEqual(self.post.title, "ABCHICKEND 가이드")
+        self.assertEqual(self.post.summary, "AB치킨D 요약")
+        self.assertEqual(self.post.tags, "English guide,ABCHICKEND")
+        self.assertEqual(self.post.meta_description, "#BIM #ABCHICKEND")
         self.assertIn("https://www.chickenbananalab.com/bim/", self.post.content)
         self.assertTrue(self.post.is_published)
         site = Site.objects.get(pk=settings.SITE_ID)
-        self.assertEqual((site.domain, site.name), ("www.chickenbananalab.com", "AB Chicken D Lab"))
+        self.assertEqual((site.domain, site.name), ("www.chickenbananalab.com", "ABCHICKEND"))
 
     @override_settings(SITE_DOMAIN=NEW)
     def test_apply_after_domain_switch_moves_links(self):

@@ -43,7 +43,7 @@ def _zip(members):
 
 @skipUnless(EXECUTABLE is not None and ezdxf is not None, "ACadSharp runtime and ezdxf are required")
 class QuantityFreeDwgTests(SimpleTestCase):
-    """The quantity tool reads DWG with AB Chicken D CAD's free converter, never ODA."""
+    """The quantity tool reads DWG with ABCHICKEND CAD's free converter, never ODA."""
 
     def parse(self, members, **kwargs):
         with patch.object(subprocess, "Popen", side_effect=_popen_without_oda):

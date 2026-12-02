@@ -33,7 +33,7 @@ ALLOWED_HOSTS = [
 # 새 도메인(www.abchickend.com)의 DNS와 SSL 인증서가 준비되면 .env에
 # SITE_DOMAIN=www.abchickend.com 을 넣고 서버를 다시 시작한다.
 SITE_DOMAIN = os.getenv("SITE_DOMAIN", "www.chickenbananalab.com").strip().lower() or "www.chickenbananalab.com"
-SITE_NAME = "AB Chicken D Lab"
+SITE_NAME = "ABCHICKEND"
 # 이 주소들로 들어온 GET 요청은 SITE_DOMAIN의 같은 경로로 301 이동한다.
 SITE_REDIRECT_DOMAINS = [
     "chickenbananalab.com",
@@ -103,7 +103,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 
-    # AB Chicken D CAD API는 로그인 사용자만 (/api/cblcad/*)
+    # ABCHICKEND CAD API는 로그인 사용자만 (/api/cblcad/*)
     "core.middleware.CadLoginRequiredMiddleware",
 
     "core.middleware.VisitLogMiddleware",

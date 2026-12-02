@@ -243,7 +243,7 @@ def get_latest_subscription_items(limit=8):
 
     headers = {
         "Accept": "application/json",
-        "User-Agent": "ABChickenDLab/1.0",
+        "User-Agent": "ABCHICKEND/1.0",
     }
 
     try:

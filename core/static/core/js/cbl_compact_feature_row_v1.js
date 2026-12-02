@@ -244,8 +244,8 @@
     if (document.querySelector('.cbl-compact-feature-row')) return;
 
     const takeoffCard = findTargetCard('수량산출 자동화', '자세히 보기');
-    const programCard = findTargetCard('AB Chicken D Lab 프로그램', '프로그램 보기')
-      || findTargetCard('AB Chicken D 프로그램', '프로그램 보기');
+    const programCard = findTargetCard('ABCHICKEND 프로그램', '프로그램 보기')
+      || findTargetCard('ABCHICKEND 프로그램', '프로그램 보기');
 
     if (!takeoffCard || !programCard || takeoffCard === programCard) {
       console.warn('CBL compact row: 기존 카드 2개를 찾지 못했습니다.');

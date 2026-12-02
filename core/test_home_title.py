@@ -10,7 +10,7 @@ class HomePageTitleTests(TestCase):
         html = response.content.decode("utf-8")
         titles = re.findall(r"<title>(.*?)</title>", html, flags=re.S)
         self.assertEqual(len(titles), 1)
-        self.assertEqual(titles[0].strip(), "AB Chicken D Lab | 건설·BIM·IT 자동화")
+        self.assertEqual(titles[0].strip(), "ABCHICKEND | 건설·BIM·IT 자동화")
 
     def test_patches_that_were_stuck_in_the_title_are_not_rendered(self):
         # They were never applied (inside <title> they were plain text); keep

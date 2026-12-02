@@ -27,7 +27,8 @@ def changed_preview(old, new, width=40):
 
 class Command(BaseCommand):
     help = (
-        "저장된 글 안의 옛 사이트 이름(ChickenBanana Lab, 치킨바나나랩)을 새 이름으로 바꾸고, "
+        "저장된 글 안의 옛 사이트 이름(ChickenBanana Lab, 치킨바나나랩, AB Chicken D Lab)을 "
+        "ABCHICKEND 로 바꾸고, "
         "SITE_DOMAIN 이 새 도메인이면 글 속 옛 도메인 링크도 바꿉니다. "
         "기본은 미리보기이며 --apply 를 붙여야 저장합니다."
     )

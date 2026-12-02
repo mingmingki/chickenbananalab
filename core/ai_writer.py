@@ -1956,7 +1956,7 @@ content_images는 빈 배열로 반환해라.
     )
 
     prompt = f"""
-너는 AB Chicken D Lab 블로그의 SEO 전문 콘텐츠 작성자다.
+너는 ABCHICKEND 블로그의 SEO 전문 콘텐츠 작성자다.
 목표는 네이버와 구글 검색엔진이 이해하기 쉬우면서도, 실제 사람이 읽었을 때 도움이 되는 글을 작성하는 것이다.
 
 카테고리: {category_name}
@@ -2022,7 +2022,7 @@ meta_description 작성 조건:
 - 결과는 반드시 JSON 형식만 반환
 - 영어 본문을 작성하지 마라. 반드시 한국어 본문을 작성해라.
 - Amazon, Walmart, Target, eBay, Best Buy, Wayfair 같은 일반 쇼핑몰 추천 문장을 넣지 마라.
-- 본문 첫머리에 "안녕하세요", "AB치킨D랩입니다" 같은 운영자 인사말을 직접 작성하지 마라. 필요한 인사말은 사용자가 수동으로 추가한다.
+- 본문 첫머리에 "안녕하세요", "AB치킨D입니다" 같은 운영자 인사말을 직접 작성하지 마라. 필요한 인사말은 사용자가 수동으로 추가한다.
 - 본문 어디에도 작성 주체, 자동 작성 여부, 시스템 생성 여부, 블로그 운영 시스템 출처를 드러내는 문구를 넣지 마라.
 - H2/H3 소제목에 고정 요약형, 목록 강제형, 마지막 정리형 문구를 반복해서 쓰지 마라.
 - 표나 목록이 꼭 필요한 글이 아니면 무리하게 항목 나열 형식으로 만들지 마라.
@@ -2248,7 +2248,7 @@ def generate_english_ai_post(
     )
 
     prompt = f"""
-You are a senior English-language SEO editor for AB Chicken D Lab.
+You are a senior English-language SEO editor for ABCHICKEND.
 Rewrite and localize the Korean source article for international English-speaking readers.
 
 Category: {category_name}
@@ -2338,7 +2338,7 @@ Return JSON only in this exact format:
             "meta_description": clean_text_for_meta(fallback_content, 120),
             "thumbnail_text": "English Guide",
             "content": fallback_content,
-            "tags": "English guide,AB Chicken D Lab",
+            "tags": "English guide,ABCHICKEND",
             "thumbnail_prompt": make_fallback_thumbnail_prompt(category, source_keywords or fallback_title, fallback_title),
             "content_images": [],
         }
@@ -2390,7 +2390,7 @@ Return JSON only in this exact format:
     tags = str(data.get("tags", "")).strip()
 
     if not tags:
-        tags = "English guide,AB Chicken D Lab"
+        tags = "English guide,ABCHICKEND"
 
     thumbnail_prompt = str(data.get("thumbnail_prompt", "")).strip()
 
@@ -2455,7 +2455,7 @@ def generate_post_topics(category, keywords, writing_style, extra_prompt="", cou
     existing_title_text = "\n".join([f"- {title}" for title in existing_titles[:20]])
 
     prompt = f"""
-너는 AB Chicken D Lab 블로그의 SEO 콘텐츠 기획자다.
+너는 ABCHICKEND 블로그의 SEO 콘텐츠 기획자다.
 
 사용자가 하나의 큰 키워드로 여러 개의 글을 생성하려고 한다.
 같은 내용이 반복되지 않도록 서로 다른 세부 주제 {count}개를 기획해라.
@@ -2574,7 +2574,7 @@ def recommend_today_keywords(category="", today="", count=7):
     category_name = category_map.get(category, "전체")
 
     prompt = f"""
-너는 AB Chicken D Lab 블로그의 콘텐츠 키워드 기획자다.
+너는 ABCHICKEND 블로그의 콘텐츠 키워드 기획자다.
 
 오늘 날짜: {today}
 추천 카테고리: {category_name}
@@ -2987,13 +2987,13 @@ def cbl_polish_article_after_generate(content):
         r"<p>\\s*.*?" + "자동" + "글" + r".*?</p>",
         r"<p>\\s*.*?" + "시스템에서 작성" + r".*?</p>",
         r".*?" + "AI" + r"\\s*" + "자동" + "글" + r".*?(?:\\.|다\\.)",
-        r"<p>\s*이 글은\s*(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab.*?자동.*?</p>",
-        r"<p>\s*(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab.*?자동글.*?</p>",
+        r"<p>\s*이 글은\s*(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND).*?자동.*?</p>",
+        r"<p>\s*(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND).*?자동글.*?</p>",
         r"<p>\s*.*?시간별\s*AI\s*자동글\s*생성\s*시스템.*?</p>",
         r"<p>\s*.*?AI\s*자동글.*?작성.*?</p>",
         r"<p>\s*.*?자동\s*생성\s*시스템.*?</p>",
-        r"이 글은\s*(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab.*?자동.*?(?:\.|다\.)",
-        r"(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab의\s*시간별\s*AI\s*자동글\s*생성\s*시스템에서\s*작성하는\s*글입니다\.?",
+        r"이 글은\s*(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND).*?자동.*?(?:\.|다\.)",
+        r"(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND)의\s*시간별\s*AI\s*자동글\s*생성\s*시스템에서\s*작성하는\s*글입니다\.?",
     ]
     for pattern in auto_disclosure_patterns:
         content = re.sub(pattern, "", content, flags=re.IGNORECASE | re.DOTALL).strip()
@@ -3006,7 +3006,7 @@ def cbl_polish_article_after_generate(content):
         "체크" + "리스트": "놓치기 쉬운 부분",
         "마지막 " + "체크리스트": "마지막에 볼 부분",
         "글 전체 흐름을 자연스럽게 연결": "글 전체 흐름을 자연스럽게 연결",
-        "AB Chicken D Lab의 " + "한 줄 요약": "짧게 정리하면",
+        "ABCHICKEND의 " + "한 줄 요약": "짧게 정리하면",
         "한 줄" + " 요약": "짧게 정리하면",
     }
     for old, new in heading_replacements.items():
@@ -3022,7 +3022,7 @@ def cbl_polish_article_after_generate(content):
         (r"지금\s*확인해야\s*할\s*체크\s*포인트.*?", "지금 눈여겨볼 부분"),
         (r"실용적인\s*정리.*?", "글 전체 흐름을 자연스럽게 연결"),
         (r"마지막\s*체크\s*리스트.*?", "마지막에 볼 부분"),
-        (r"(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab.*?요약.*?", "짧게 정리하면"),
+        (r"(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND).*?요약.*?", "짧게 정리하면"),
     ]
 
     for pattern, replacement in bad_heading_patterns:
@@ -3034,7 +3034,7 @@ def cbl_polish_article_after_generate(content):
         )
 
     # 본문 문장으로 새어 나온 작성 출처 표현도 제거
-    content = re.sub(r"(?:ChickenBanana|AB\s*Chicken\s*D)\s*Lab.*?(자동|시스템|작성).*?(?:\.|다\.)", "", content, flags=re.IGNORECASE | re.DOTALL)
+    content = re.sub(r"(?:ChickenBanana\s*Lab|AB\s*Chicken\s*D\s*Lab|ABCHICKEND).*?(자동|시스템|작성).*?(?:\.|다\.)", "", content, flags=re.IGNORECASE | re.DOTALL)
     content = re.sub(r".*?AI\s*자동\s*글.*?(?:\.|다\.)", "", content, flags=re.IGNORECASE | re.DOTALL)
     content = re.sub(r".*?자동\s*생성\s*시스템.*?(?:\.|다\.)", "", content, flags=re.IGNORECASE | re.DOTALL)
 
@@ -6168,7 +6168,7 @@ def _cblfc24_search(query):
     request = _cblfc24_Request(url, headers={
         "X-Naver-Client-Id": client_id,
         "X-Naver-Client-Secret": client_secret,
-        "User-Agent": "ABChickenDLab/1.0",
+        "User-Agent": "ABCHICKEND/1.0",
     })
     with _cblfc24_urlopen(request, timeout=12) as response:
         data = _cblfc24_json.loads(response.read().decode("utf-8", errors="replace"))

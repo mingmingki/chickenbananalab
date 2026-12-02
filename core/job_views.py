@@ -632,7 +632,7 @@ def api_download_report(request):
     # ── 제목 ──
     story.append(Paragraph("AI 면접 분석 보고서", s_title))
     story.append(Paragraph(
-        f"AB Chicken D Lab · 건설 AI 구인구직 · {datetime.now().strftime('%Y년 %m월 %d일')}",
+        f"ABCHICKEND · 건설 AI 구인구직 · {datetime.now().strftime('%Y년 %m월 %d일')}",
         s_subtitle
     ))
     story.append(HRFlowable(width="100%", thickness=1.5, color=CB_NAVY, spaceAfter=12))
@@ -766,7 +766,7 @@ def api_download_report(request):
     # ── 푸터 ──
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#dfe5e1"), spaceBefore=8))
     story.append(Paragraph(
-        "본 보고서는 AB Chicken D Lab AI건설 구인구직 시스템이 자동 생성한 참고 자료입니다.",
+        "본 보고서는 ABCHICKEND AI건설 구인구직 시스템이 자동 생성한 참고 자료입니다.",
         s_muted
     ))
 

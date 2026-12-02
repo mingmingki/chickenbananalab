@@ -1519,7 +1519,7 @@ def post_translate_english(request, pk):
         # 영어 태그가 비어 있으면 한국어 태그를 그대로 쓰지 않고,
         # 해외 검색용 기본 영어 태그로 안전하게 저장합니다.
         if not english_tags:
-            english_tags = "English guide,AB Chicken D Lab"
+            english_tags = "English guide,ABCHICKEND"
 
         with transaction.atomic():
             english_post = Post(
@@ -5329,7 +5329,7 @@ def calendar_ai_suggest_api(request):
     today = datetime.now().date()
 
     prompt = f"""
-너는 건설/BIM/실무 업무 사이트(AB Chicken D Lab)의 캘린더 일정 후보를 만드는 어시스턴트다.
+너는 건설/BIM/실무 업무 사이트(ABCHICKEND)의 캘린더 일정 후보를 만드는 어시스턴트다.
 
 오늘 날짜: {today.isoformat()}
 관리자가 준 키워드: {json.dumps(keywords, ensure_ascii=False)}
@@ -6236,7 +6236,7 @@ def _cbl_cut_build_project_state(title, category, scripts, image_count):
             "name": f"AI 이미지 컷 {scene_no}",
             "url": image_url,
             "type": "image",
-            "source": "AB Chicken D Cut 자동 생성",
+            "source": "ABCHICKEND CUT 자동 생성",
         })
 
         clips.append({
@@ -7943,7 +7943,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">AB Chicken D CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 AB Chicken D CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
@@ -8372,7 +8372,7 @@ def _cbl_is_free_dwg_request(request):
 def cblcad_oda_removed_api(request, *args, **kwargs):
     """The routes that ran ODA File Converter.
 
-    ODA is not part of AB Chicken D CAD (license): DWG goes through the free
+    ODA is not part of ABCHICKEND CAD (license): DWG goes through the free
     ACadSharp pipeline (?mode=free-dwg).  Nothing is read or started here.
     """
     return JsonResponse({
@@ -8425,10 +8425,10 @@ def _cbl_native_choose_path_v1(save_as=False, default_name="drawing.dwg"):
         raise RuntimeError("macOS 로컬 파일 선택은 macOS에서만 지원합니다.")
     if save_as:
         script = ('POSIX path of (choose file name with prompt '
-                  + _cbl_applescript_quote_v1("AB Chicken D CAD 저장")
+                  + _cbl_applescript_quote_v1("ABCHICKEND CAD 저장")
                   + ' default name ' + _cbl_applescript_quote_v1(default_name) + ')')
     else:
-        script = 'POSIX path of (choose file with prompt "AB Chicken D CAD DWG/DXF 열기")'
+        script = 'POSIX path of (choose file with prompt "ABCHICKEND CAD DWG/DXF 열기")'
     run = _cbl_subprocess.run(["osascript", "-e", script], stdout=_cbl_subprocess.PIPE,
                               stderr=_cbl_subprocess.PIPE, timeout=300, check=False)
     if run.returncode != 0:
@@ -9397,14 +9397,14 @@ def cblcad_free_dwg_download_api(request, token):
     try:
         if not path.is_file() or path.stat().st_size < 6 or path.read_bytes()[:6] != b"AC1018":
             return _cbl_JsonResponse({"ok": False, "error": "다운로드 파일을 찾을 수 없습니다."}, status=404)
-        filename = str(data.get("name") or "ABChickenDCAD.dwg")
+        filename = str(data.get("name") or "ABCHICKEND_CAD.dwg")
         filename = _cbl_os.path.basename(filename)
-        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ABChickenDCAD.dwg"
+        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ABCHICKEND_CAD.dwg"
         if not filename.lower().endswith(".dwg"):
             filename += ".dwg"
         filename = _cbl_re.sub(r"(\.dwg)+$", ".dwg", filename, flags=_cbl_re.IGNORECASE)
         from urllib.parse import quote
-        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ABChickenDCAD.dwg"
+        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ABCHICKEND_CAD.dwg"
         response = _cbl_FileResponse(path.open("rb"), content_type="application/acad", as_attachment=True, filename=ascii_name)
         response["Content-Disposition"] = (
             f'attachment; filename="{ascii_name.replace(chr(34), "")}"; '

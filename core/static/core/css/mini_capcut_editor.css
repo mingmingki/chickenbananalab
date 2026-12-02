@@ -532,7 +532,7 @@
 
 
 /* ============================================================
-   AB Chicken D Cut timeline drag/drop v2
+   ABCHICKEND CUT timeline drag/drop v2
    ============================================================ */
 
 .mc-timeline-controls {
@@ -780,7 +780,7 @@
 
 
 /* ============================================================
-   AB Chicken D Cut playback / zoom / full-width timeline
+   ABCHICKEND CUT playback / zoom / full-width timeline
    ============================================================ */
 
 .mc-center {
@@ -901,7 +901,7 @@
 
 
 /* ============================================================
-   AB Chicken D Cut professional timeline smooth patch
+   ABCHICKEND CUT professional timeline smooth patch
    ============================================================ */
 
 .mc-center {
@@ -1306,7 +1306,7 @@
 
 
 /* ============================================================
-   AB Chicken D Cut safe timeline toolbar
+   ABCHICKEND CUT safe timeline toolbar
    ============================================================ */
 
 .mc-toolbar.mc-toolbar-in-timeline {
@@ -1364,7 +1364,7 @@
     width: 100%;
 }
 
-/* AB Chicken D Cut timeline buttons one-row fix */
+/* ABCHICKEND CUT timeline buttons one-row fix */
 .mc-timeline-shell {
     display: flex !important;
     flex-wrap: wrap !important;
@@ -1450,7 +1450,7 @@
     flex: 0 0 100% !important;
 }
 
-/* AB Chicken D Cut timeline toolbar final layout
+/* ABCHICKEND CUT timeline toolbar final layout
    왼쪽: 버튼들 / 오른쪽: 재생 위치 */
    .mc-timeline-shell {
     display: flex !important;

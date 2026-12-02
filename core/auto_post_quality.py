@@ -174,7 +174,7 @@ def build_value_review_prompt(title, content, keyword="", reason=""):
 너는 구글 애드센스 승인 심사 관점으로 블로그 글을 검토하는 편집자다.
 이 글을 사이트에 공개해도 되는지 엄격하게 판단한다.
 
-사이트: AB Chicken D Lab — 건설 실무, BIM, IT 자동화 블로그
+사이트: ABCHICKEND — 건설 실무, BIM, IT 자동화 블로그
 주제 키워드: {keyword or title}
 추천 이유: {reason or "없음"}
 제목: {title}
