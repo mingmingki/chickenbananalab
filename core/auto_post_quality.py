@@ -250,15 +250,22 @@ def experience_vault_has_text():
         return False
 
 
-def review_post(title, content, keyword="", reason="", exclude_pk=None, allow_first_person=None):
-    """기계 검사와 가치 검토를 차례로 한다. (통과 여부, 결과 메모)를 돌려준다."""
+def review_post(
+    title, content, keyword="", reason="", exclude_pk=None, allow_first_person=None, existing_posts=None,
+):
+    """기계 검사와 가치 검토를 차례로 한다. (통과 여부, 결과 메모)를 돌려준다.
+
+    existing_posts를 주지 않으면 최근 글(exclude_pk 글 제외)과 중복을 비교한다.
+    """
     if allow_first_person is None:
         allow_first_person = experience_vault_has_text()
+    if existing_posts is None:
+        existing_posts = recent_posts_for_comparison(exclude_pk)
 
     problems = check_auto_post(
         title,
         content,
-        existing_posts=recent_posts_for_comparison(exclude_pk),
+        existing_posts=existing_posts,
         allow_first_person=allow_first_person,
     )
     if problems:
