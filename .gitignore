@@ -64,3 +64,6 @@ tools/cbl_acadsharp_poc/runtime/CblAcadSharpPoc.bin
 
 # Local execution ledger
 /.superpowers/
+
+# Runtime logs written by the app and the test run
+/logs/
