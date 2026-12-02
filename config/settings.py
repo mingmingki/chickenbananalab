@@ -27,6 +27,23 @@ ALLOWED_HOSTS = [
 
 
 # ================================
+# 사이트 주소 (도메인)
+# ================================
+# 사이트 주소 기준(canonical, 사이트맵, robots.txt)과 옛 주소 이동에 쓰는 도메인.
+# 새 도메인(www.abchickend.com)의 DNS와 SSL 인증서가 준비되면 .env에
+# SITE_DOMAIN=www.abchickend.com 을 넣고 서버를 다시 시작한다.
+SITE_DOMAIN = os.getenv("SITE_DOMAIN", "www.chickenbananalab.com").strip().lower() or "www.chickenbananalab.com"
+SITE_NAME = "AB Chicken D Lab"
+# 이 주소들로 들어온 GET 요청은 SITE_DOMAIN의 같은 경로로 301 이동한다.
+SITE_REDIRECT_DOMAINS = [
+    "chickenbananalab.com",
+    "www.chickenbananalab.com",
+    "abchickend.com",
+    "www.abchickend.com",
+]
+
+
+# ================================
 # 카카오 지도 API / 네이버 API
 # ================================
 
@@ -77,12 +94,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+
+    # 옛 도메인·www 없는 주소 → SITE_DOMAIN 으로 301
+    "core.middleware.CanonicalDomainMiddleware",
+
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 
-    # ChickenBananaCAD API는 로그인 사용자만 (/api/cblcad/*)
+    # AB Chicken D CAD API는 로그인 사용자만 (/api/cblcad/*)
     "core.middleware.CadLoginRequiredMiddleware",
 
     "core.middleware.VisitLogMiddleware",
@@ -116,6 +137,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.context_processors.site_identity",
             ],
         },
     },

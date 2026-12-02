@@ -578,7 +578,7 @@ def _cbl_v22_build_prompt(group, retry=False):
         )
 
     lines = [
-        "너는 치킨바나나랩 블로그의 최신 키워드 편집자다.",
+        "너는 AB치킨D랩 블로그의 최신 키워드 편집자다.",
         "",
         f"현재 시각: {now_text}",
         retry_rule,
@@ -1328,7 +1328,7 @@ def _cbl_v24_fetch_page(query, start=1, display=50):
         headers={
             "X-Naver-Client-Id": client_id,
             "X-Naver-Client-Secret": client_secret,
-            "User-Agent": "ChickenBananaLab/1.0",
+            "User-Agent": "ABChickenDLab/1.0",
         },
     )
 
@@ -2832,7 +2832,7 @@ def _cbl_v28_fetch_gdelt(category):
                 "format": "json",
             },
             headers={
-                "User-Agent": "ChickenBananaLab/1.0 keyword-recommendation",
+                "User-Agent": "ABChickenDLab/1.0 keyword-recommendation",
                 "Accept": "application/json",
             },
             timeout=_CBL_GLOBAL_HTTP_TIMEOUT_V28,
@@ -2931,7 +2931,7 @@ def _cbl_v28_parse_feed(source_name, feed_url, category):
     response = requests.get(
         feed_url,
         headers={
-            "User-Agent": "ChickenBananaLab/1.0 keyword-recommendation",
+            "User-Agent": "ABChickenDLab/1.0 keyword-recommendation",
             "Accept": (
                 "application/rss+xml, application/atom+xml, "
                 "application/xml, text/xml"

@@ -1,4 +1,4 @@
-# ChickenBananaLab content category policy
+# AB Chicken D Lab content category policy
 # 화면/글쓰기/자동글에서 사용할 신규 카테고리 기준
 
 CBL_PUBLIC_CATEGORY_CHOICES = [
@@ -78,7 +78,7 @@ CBL_AI_CATEGORY_GUIDE = {
     },
     "program": {
         "label": "업무용 프로그램",
-        "keywords": ["ChickenBananaLab", "프로그램", "PDF", "ZIP", "VIEW", "SS", "CUT", "설치법", "사용법", "업무용 프로그램"],
+        "keywords": ["AB Chicken D Lab", "프로그램", "PDF", "ZIP", "VIEW", "SS", "CUT", "설치법", "사용법", "업무용 프로그램"],
         "writing_focus": "업무용 프로그램 소개, 설치법, 사용법, 기능 설명, 실제 업무 적용 사례를 다룬다.",
     },
     "tool_recommend": {

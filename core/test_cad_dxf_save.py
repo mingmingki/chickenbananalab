@@ -74,7 +74,7 @@ class CadDxfSaveApiTests(SimpleTestCase):
 
     def test_a_new_drawing_saves_as_dxf(self):
         ops = [{"type": "add_line", "layer": "기본", "color": 7, "start": [0, 0, 0], "end": [1000, 0, 0], "clientShapeId": "a"}]
-        response = self.save(ops, original=None, name="ChickenBananaCAD.dwg")
+        response = self.save(ops, original=None, name="ABChickenDCAD.dwg")
         self.assertEqual(response.status_code, 200, response.content[:300])
         doc = _read_dxf(response.content)
         self.assertIn("기본", [layer.dxf.name for layer in doc.layers])

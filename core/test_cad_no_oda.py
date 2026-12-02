@@ -10,7 +10,7 @@ from django.urls import URLResolver, get_resolver
 from . import quantity_views
 from . import views as core_views
 
-# ODA File Converter must not be part of any ChickenBananaCAD feature (license).
+# ODA File Converter must not be part of any AB Chicken D CAD feature (license).
 # These routes ran it; they now answer 410 without starting anything.
 ODA_ROUTES = [
     "/api/cblcad/v29/open-session/",

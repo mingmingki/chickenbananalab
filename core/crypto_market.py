@@ -107,7 +107,7 @@ def _request_json(url):
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "ChickenBananaLab/1.0",
+            "User-Agent": "ABChickenDLab/1.0",
         },
     )
 

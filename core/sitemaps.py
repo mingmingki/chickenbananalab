@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 from .models import Post
@@ -5,15 +6,12 @@ from .views import LIST_ONLY_CATEGORY_SLUGS
 
 
 # Sites 프레임워크의 도메인은 DB 값(기본 example.com)이고 프록시 뒤에서는 요청이
-# http로 보이므로, 사이트맵 주소는 실제 서비스 주소로 고정한다.
-SITE_DOMAIN = "www.chickenbananalab.com"
-
-
+# http로 보이므로, 사이트맵 주소는 설정의 실제 서비스 주소(SITE_DOMAIN)로 고정한다.
 class SiteSitemap(Sitemap):
     protocol = "https"
 
     def get_domain(self, site=None):
-        return SITE_DOMAIN
+        return settings.SITE_DOMAIN
 
 
 class StaticViewSitemap(SiteSitemap):

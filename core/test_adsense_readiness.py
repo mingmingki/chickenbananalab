@@ -1,7 +1,7 @@
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from core.models import AIAutoKeywordQueue, Post
 
@@ -10,6 +10,7 @@ def robots_meta(html):
     return re.findall(r'<meta name="robots" content="([^"]+)">', html)
 
 
+@override_settings(SITE_DOMAIN="www.chickenbananalab.com")
 class SitemapAndRobotsTests(TestCase):
     def test_sitemap_lists_current_categories_and_drops_legacy_ones(self):
         Post.objects.create(category="construction_work", title="공사일보", content="본문", is_published=True)
@@ -104,7 +105,7 @@ class PostDetailTests(TestCase):
     def test_title_tag_holds_only_the_post_title(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
         titles = re.findall(r"<title>(.*?)</title>", html, flags=re.S)
-        self.assertEqual(titles, ["Revit 패밀리 정리 방법 - ChickenBanana Lab"])
+        self.assertEqual(titles, ["Revit 패밀리 정리 방법 - AB Chicken D Lab"])
 
     def test_stuck_location_patch_is_not_rendered(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
@@ -112,7 +113,7 @@ class PostDetailTests(TestCase):
 
     def test_byline_links_to_about_page(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
-        self.assertIn('작성 <a class="post-byline" href="/about/">ChickenBanana Lab</a>', html)
+        self.assertIn('작성 <a class="post-byline" href="/about/">AB Chicken D Lab</a>', html)
 
     def test_english_post_is_marked_english(self):
         self.assertIn('<html lang="ko">', self.client.get(self.post.get_absolute_url()).content.decode("utf-8"))
@@ -129,8 +130,8 @@ class AdminPageTitleTests(TestCase):
         admin = get_user_model().objects.create_superuser("title-admin", "", "pw")
         self.client.force_login(admin)
         for path, title in (
-            ("/dashboard/", "글 목록 관리 | ChickenBanana Lab"),
-            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | ChickenBanana Lab"),
+            ("/dashboard/", "글 목록 관리 | AB Chicken D Lab"),
+            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | AB Chicken D Lab"),
         ):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, path)

@@ -141,7 +141,7 @@ def fetch_bithumb_coin(symbol, name):
 
         headers = {
             "accept": "application/json",
-            "User-Agent": "ChickenBananaLab/1.0",
+            "User-Agent": "ABChickenDLab/1.0",
         }
 
         response = requests.get(url, headers=headers, timeout=8)
