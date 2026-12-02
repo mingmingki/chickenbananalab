@@ -244,6 +244,8 @@ def unpack_recommendation(item, fallback_category_label=""):
             "category_label": str(
                 item.get("category", "") or fallback_category_label
             ).strip(),
+            # 사람들이 검색창에 칠 말. 자동글이 제목과 첫 문단에 자연스럽게 넣는다.
+            "search_keyword": str(item.get("search_keyword", "") or "").strip(),
         }
 
     return {
@@ -253,6 +255,7 @@ def unpack_recommendation(item, fallback_category_label=""):
         "source": "",
         "published_at": "",
         "category_label": fallback_category_label,
+        "search_keyword": "",
     }
 
 
@@ -284,6 +287,7 @@ def build_news_context(candidate):
                 "source_url",
                 "source",
                 "published_at",
+                "search_keyword",
             )
         },
         ensure_ascii=False,
