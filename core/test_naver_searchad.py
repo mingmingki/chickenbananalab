@@ -98,3 +98,20 @@ class SearchAdLookupTests(SimpleTestCase):
             # 연관 키워드로 받은 검색수는 다음 조회에 그대로 쓴다.
             self.assertEqual(searchad.monthly_searches(["레빗 단축키"]), {"레빗 단축키": 1500})
             self.assertEqual(get.call_count, 1)
+
+
+class CategoryRelevanceTests(SearchAdLookupTests):
+    def test_only_keywords_about_the_category_are_kept(self):
+        # 실제 서버에서 BIM 출발 키워드로 받은 연관 검색어
+        rows = [
+            {"relKeyword": "내일배움카드", "monthlyPcQcCnt": 33900, "monthlyMobileQcCnt": 100000},
+            {"relKeyword": "국민취업지원제도", "monthlyPcQcCnt": 21000, "monthlyMobileQcCnt": 70000},
+            {"relKeyword": "오토데스크", "monthlyPcQcCnt": 9000, "monthlyMobileQcCnt": 2410},
+            {"relKeyword": "IFC", "monthlyPcQcCnt": 4000, "monthlyMobileQcCnt": 6320},
+            {"relKeyword": "국비지원", "monthlyPcQcCnt": 5000, "monthlyMobileQcCnt": 5050},
+            {"relKeyword": "캐드", "monthlyPcQcCnt": 6000, "monthlyMobileQcCnt": 3300},
+            {"relKeyword": "레빗국비지원", "monthlyPcQcCnt": 100, "monthlyMobileQcCnt": 200},
+        ]
+        with mock.patch.object(searchad.requests, "get", return_value=response(rows)):
+            picked = [item["keyword"] for item in searchad.popular_keywords("bim")]
+        self.assertEqual(picked, ["오토데스크", "IFC", "캐드", "레빗국비지원"])

@@ -46,6 +46,23 @@ CATEGORY_SEEDS = {
 }
 
 
+# 연관 검색어에는 카테고리와 상관없는 말(예: BIM → 내일배움카드, 국민취업지원제도)도 섞여 나온다.
+# 아래 단어 가운데 하나라도 들어간 검색어만 그 카테고리의 인기 검색어로 쓴다(띄어쓰기 없이, 소문자).
+CATEGORY_TERMS = {
+    "construction_work": ["공사", "공정", "시공", "물량", "안전", "품질", "원가", "견적", "감리", "현장", "도면", "건설", "적산"],
+    "construction_tech": ["스마트건설", "드론", "디지털트윈", "모듈러", "로봇", "건설기술", "3d프린팅", "측량", "건설ai"],
+    "construction_real": ["재건축", "재개발", "청약", "분양", "공사비", "주택", "아파트", "건축비", "리모델링"],
+    "bim": ["bim", "레빗", "revit", "ifc", "간섭", "오토데스크", "autodesk", "캐드", "cad", "모델링", "패밀리", "나비스웍스"],
+    "dynamo_automation": ["다이나모", "dynamo", "revitapi", "레빗", "revit", "파이썬", "python", "자동화", "엑셀", "매크로"],
+    "four_d_five_d": ["4d", "5d", "나비스웍스", "navisworks", "공정", "시뮬레이션", "원가", "bim"],
+    "tech_ai_development": ["gpt", "챗gpt", "chatgpt", "ai", "인공지능", "파이썬", "python", "장고", "django", "개발", "코딩", "에이전트", "제미나이", "gemini"],
+    "tech_data_security": ["보안", "랜섬웨어", "개인정보", "백업", "인증", "해킹", "유출", "비밀번호", "백신", "악성코드"],
+    "tech_server_software": ["서버", "클라우드", "리눅스", "linux", "dns", "ssl", "도메인", "호스팅", "네트워크", "aws", "윈도우"],
+    "program": ["pdf", "녹화", "압축", "캐드", "cad", "뷰어", "변환", "편집", "프로그램", "엑셀"],
+    "tool_recommend": ["ai", "툴", "도구", "앱", "자동화", "노코드", "협업", "생산성", "노션"],
+}
+
+
 def credentials():
     customer_id = os.getenv("NAVER_SEARCHAD_CUSTOMER_ID", "").strip()
     api_key = os.getenv("NAVER_SEARCHAD_API_KEY", "").strip()
@@ -184,6 +201,7 @@ def popular_keywords(category, limit=8, min_monthly=100, exclude=()):
                 cache.set(_stat_key(stat["keyword"]), stat, CACHE_SECONDS)
 
     blocked = [normalize(word) for word in exclude if normalize(word)]
+    terms = [normalize(term) for term in CATEGORY_TERMS.get(category, []) if normalize(term)]
     picked = []
     seen = set()
     for stat in sorted(rows, key=lambda item: item["monthly"], reverse=True):
@@ -191,6 +209,8 @@ def popular_keywords(category, limit=8, min_monthly=100, exclude=()):
         if not key or key in seen or stat["monthly"] < min_monthly:
             continue
         if any(word in key for word in blocked):
+            continue
+        if terms and not any(term in key for term in terms):
             continue
         seen.add(key)
         picked.append(stat)
