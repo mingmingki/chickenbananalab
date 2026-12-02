@@ -804,7 +804,7 @@ class Command(BaseCommand):
             )
 
             topic = queue_item_topic(queue_item)
-            review_note = ensure_auto_post_quality(
+            review_passed, review_note = ensure_auto_post_quality(
                 ai_data,
                 allow_first_person=bool(
                     (topic is not None and topic.owner_note.strip())
@@ -819,10 +819,11 @@ class Command(BaseCommand):
                 queue_item=queue_item,
                 setting=setting,
             )
-            Post.objects.filter(pk=post.pk).update(ai_review_passed=True, ai_review_note=review_note)
+            Post.objects.filter(pk=post.pk).update(ai_review_passed=review_passed, ai_review_note=review_note)
 
             queue_item.status = "done"
-            queue_item.error_message = ""
+            # 가치 검토가 오류로 안 된 초안은 관리 화면에서 보이도록 사유를 남긴다.
+            queue_item.error_message = "" if review_passed else review_note[:1000]
 
             queue_field_names = get_queue_field_names()
             queue_update_fields = ["status", "error_message"]
@@ -847,6 +848,8 @@ class Command(BaseCommand):
             setting.save(update_fields=setting_update_fields)
 
             publish_text = "공개" if publish_immediately else "비공개 초안"
+            if not review_passed:
+                publish_text += "(가치 검토 보류 · 공개 전에 다시 검토)"
 
             self.stdout.write(
                 self.style.SUCCESS(
