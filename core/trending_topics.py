@@ -26,7 +26,7 @@ TOPICS_PER_CATEGORY = 5
 CACHE_SECONDS = 3 * 60 * 60
 FAILURE_CACHE_SECONDS = 10 * 60
 REQUEST_TIMEOUT_SECONDS = 25
-CACHE_VERSION = "v2"
+CACHE_VERSION = "v3"
 
 CATEGORY_GROUPS = [
     ["construction_work", "construction_tech", "construction_real", "bim"],
