@@ -223,3 +223,81 @@ class EarlierAutoDraftMigrationTests(TestCase):
         self.assertIs(draft.ai_review_passed, False)
         self.assertIsNone(live.ai_review_passed)
         self.assertIsNone(human.ai_review_passed)
+
+
+class AutoWriterManagePageTests(TestCase):
+    def setUp(self):
+        from core.models import AIAutoWriterSetting, AIFallbackTopic
+
+        self.admin = get_user_model().objects.create_superuser("manage-admin", "", "pw")
+        self.client.force_login(self.admin)
+        setting = AIAutoWriterSetting.load()
+        for field in writer.AUTO_NAVER_SETTING_FIELDS.values():
+            setattr(setting, field, field == "use_bim")
+        setting.save()
+        AIFallbackTopic.objects.create(
+            category="bim", title="Revit 공유 매개변수 파일 운영법", normalized_title="revit공유매개변수파일운영법",
+            status=AIFallbackTopic.STATUS_APPROVED, owner_note="현장에서 파일을 하나로 합쳤다.",
+        )
+        self.stale = AIAutoKeywordQueue.objects.create(
+            category="bim", keyword="한신공영, 견본주택 개관", status="waiting", order=1,
+        )
+
+    def test_page_says_what_really_happens(self):
+        AIAutoKeywordQueue.objects.create(
+            category="bim", keyword="떨어진 키워드", status="failed",
+            error_message="품질 기준 미달로 저장하지 않았습니다: 가치 검토 4/10 미달: 일반론",
+        )
+        html = self.client.get("/dashboard/ai-auto-writer/").content.decode("utf-8")
+        self.assertNotIn("바로 공개합니다", html)
+        self.assertIn("비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다", html)
+        self.assertIn("생성된 글은 항상 비공개 초안으로 저장", html)
+        self.assertIn("검토에서 떨어진 키워드", html)
+        self.assertIn("가치 검토 4/10 미달: 일반론", html)
+
+    def test_todays_keywords_replace_the_old_queue_in_the_writers_order(self):
+        news = [{"keyword": "Revit 2027 업데이트 후 템플릿에서 확인할 것", "reason": "웹 검색 이슈", "source_url": ""}]
+        with mock.patch.object(writer, "recommend_keywords_from_news", return_value=news):
+            self.client.post("/dashboard/ai-auto-writer/", {
+                "ai_auto_action": "keywords", "use_bim": "on", "keyword_count_per_category": "5",
+            })
+        waiting = list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order"))
+        self.assertEqual(
+            [item.keyword for item in waiting],
+            ["Revit 공유 매개변수 파일 운영법", "Revit 2027 업데이트 후 템플릿에서 확인할 것"],
+        )
+        self.assertFalse(AIAutoKeywordQueue.objects.filter(pk=self.stale.pk).exists())
+
+
+class ReviewPublishedAutoPostsTests(TestCase):
+    def setUp(self):
+        self.old = Post.objects.create(category="bim", title="먼저 쓴 글", content=guide_html(), is_published=True)
+        self.copy = Post.objects.create(category="bim", title="나중에 베낀 글", content=guide_html(), is_published=True)
+        self.short = Post.objects.create(category="bim", title="짧은 자동글", content="<p>짧다</p>", is_published=True)
+        self.human = Post.objects.create(category="bim", title="직접 쓴 짧은 글", content="<p>짧다</p>", is_published=True)
+        for post in (self.old, self.copy, self.short):
+            AIAutoKeywordQueue.objects.create(category="bim", keyword=post.title, generated_post=post, status="done")
+
+    def run_review(self, *args):
+        out = StringIO()
+        with value_review(PASS):
+            call_command("review_auto_posts", *args, stdout=out)
+        for post in (self.old, self.copy, self.short, self.human):
+            post.refresh_from_db()
+        return out.getvalue()
+
+    def test_report_only_by_default(self):
+        output = self.run_review()
+        self.assertIn("검토 3개 · 미달 2개. 아무것도 바꾸지 않았습니다", output)
+        self.assertTrue(all(p.is_published for p in (self.old, self.copy, self.short)))
+
+    def test_unpublish_keeps_the_first_of_two_copies_and_leaves_human_posts(self):
+        output = self.run_review("--unpublish")
+        self.assertIn("미달 2개를 비공개로 돌렸습니다", output)
+        self.assertTrue(self.old.is_published)
+        self.assertTrue(self.old.ai_review_passed)
+        self.assertFalse(self.copy.is_published)
+        self.assertIn("겹칩니다", self.copy.ai_review_note)
+        self.assertFalse(self.short.is_published)
+        self.assertTrue(self.human.is_published)
+        self.assertIsNone(self.human.ai_review_passed)

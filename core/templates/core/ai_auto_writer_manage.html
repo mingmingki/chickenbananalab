@@ -675,6 +675,33 @@
         line-height: 1.7;
     }
 
+    .ai-keyword-failed-section {
+        margin-top: 18px;
+    }
+
+    .ai-keyword-failed-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 10px;
+    }
+
+    .ai-keyword-failed-list li {
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: 1px solid #fecaca;
+        background: #fef2f2;
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+        line-height: 1.6;
+    }
+
+    .ai-keyword-failed-list span {
+        color: #7f1d1d;
+    }
+
     @media (max-width: 900px) {
         .ai-auto-header {
             flex-direction: column;
@@ -738,8 +765,8 @@
                     <span class="ai-auto-label">AI AUTO WRITER</span>
                     <h1>AI 자동글 생성 관리</h1>
                     <p>
-                        오늘의 추천키워드를 카테고리별로 저장한 뒤,
-                        설정한 시간마다 글을 1개씩 순차 생성하고 바로 공개합니다.
+                        오늘의 추천키워드를 카테고리별로 저장한 뒤, 설정한 시간마다 글을 1개씩 순차 생성합니다.
+                        품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
                     </p>
                 </div>
 
@@ -974,12 +1001,10 @@
     </label>
 
     <label class="ai-auto-option">
-        <input
-            type="checkbox"
-            name="save_draft"
-            {% if ai_auto_setting and not ai_auto_setting.publish_immediately %}checked{% endif %}
-        >
-        생성된 글은 비공개 초안으로 저장
+        {# 시간별 자동글은 언제나 비공개 초안으로 저장된다(run_ai_auto_writer). #}
+        <input type="hidden" name="save_draft" value="on">
+        <input type="checkbox" checked disabled>
+        생성된 글은 항상 비공개 초안으로 저장
     </label>
 
     <label class="ai-auto-option">
@@ -1031,8 +1056,9 @@
                 </div>
 
                 <div class="ai-auto-help">
-                    오늘자 뉴스와 이슈를 반영한 추천키워드를 대기열에 저장한 뒤,
-                    설정한 간격에 따라 위 순서대로 글을 1개씩 자동 생성합니다.
+                    운영자 메모가 있는 승인 글감을 먼저, 나머지는 오늘의 추천키워드(Gemini 웹 검색 이슈 → 네이버 뉴스 → 승인 글감)로
+                    대기열을 채운 뒤, 설정한 간격에 따라 위 순서대로 글을 1개씩 만듭니다.
+                    가치 검토에서 떨어진 글은 저장하지 않고 아래 "검토에서 떨어진 키워드"에 이유를 남깁니다.
                 </div>
             </form>
 
@@ -1042,8 +1068,8 @@
                         <span class="ai-keyword-mini-label">KEYWORD QUEUE</span>
                         <h2>추천키워드 대기열</h2>
                         <p>
-                            오늘자 뉴스와 이슈를 반영해 저장된 키워드입니다.
-                            위 순서대로 설정한 시간마다 글이 1개씩 자동 생성됩니다.
+                            운영자 메모가 있는 승인 글감과 오늘의 이슈로 저장된 키워드입니다.
+                            위 순서대로 설정한 시간마다 글이 1개씩 만들어집니다.
                         </p>
                     </div>
 
@@ -1097,6 +1123,26 @@
                     </div>
                 {% endif %}
             </div>
+
+            {% if ai_auto_recent_failed %}
+                <div class="ai-keyword-queue-section ai-keyword-failed-section">
+                    <div class="ai-keyword-queue-head">
+                        <div>
+                            <span class="ai-keyword-mini-label">NOT SAVED</span>
+                            <h2>검토에서 떨어진 키워드</h2>
+                            <p>최근 실패한 키워드와 이유입니다. 품질·가치 검토에서 떨어진 글은 저장하지 않습니다.</p>
+                        </div>
+                    </div>
+                    <ul class="ai-keyword-failed-list">
+                        {% for item in ai_auto_recent_failed %}
+                            <li>
+                                <strong>{{ item.keyword }}</strong>
+                                <span>{{ item.error_message|truncatechars:300 }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
 
             <a href="{% url 'admin_dashboard' %}" class="ai-auto-back">
                 글 목록 관리로 돌아가기

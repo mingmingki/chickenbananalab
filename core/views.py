@@ -2810,44 +2810,21 @@ def get_enabled_ai_auto_categories(setting):
 
 
 def refill_ai_auto_keyword_queue(setting):
-    """오늘 뉴스 추천을 카테고리 전체 기준으로 중복 제거해 대기열에 저장합니다."""
-    try:
-        keyword_count = int(setting.keyword_count_per_category or 5)
-    except (TypeError, ValueError):
-        keyword_count = 5
-    keyword_count = max(1, min(keyword_count, 5))
-    enabled_categories = get_enabled_ai_auto_categories(setting)
-    if not enabled_categories:
-        raise ValueError("사용할 카테고리를 1개 이상 선택해주세요.")
+    """대기 중인 키워드를 지우고, 시간별 자동글과 같은 순서로 오늘 쓸 키워드를 채웁니다.
 
-    recommended_by_category = {}
-    globally_accepted = []
-    for category, category_label in enabled_categories:
-        category_items = []
-        for raw_item in recommend_keywords_from_news(category) or []:
-            candidate = unpack_recommendation(raw_item, category_label)
-            if not candidate["keyword"] or is_duplicate_candidate(candidate, globally_accepted):
-                continue
-            candidate["news_context"] = build_news_context(candidate)
-            category_items.append(candidate)
-            globally_accepted.append(candidate)
-            if len(category_items) >= keyword_count:
-                break
-        recommended_by_category[category] = category_items
+    운영자 메모가 있는 승인 글감을 먼저 넣고, 나머지는 오늘자 추천
+    (Gemini 웹 검색 이슈 → 네이버 뉴스 → 승인 글감)으로 채운다.
+    """
+    from .management.commands.run_ai_auto_writer import refill_auto_queue_from_today_news
+
+    if not get_enabled_ai_auto_categories(setting):
+        raise ValueError("사용할 카테고리를 1개 이상 선택해주세요.")
 
     with transaction.atomic():
         AIAutoKeywordQueue.objects.filter(status="waiting").delete()
-        created_count, order = 0, 1
-        for keyword_index in range(keyword_count):
-            for category, _label in enabled_categories:
-                items = recommended_by_category.get(category, [])
-                if keyword_index >= len(items):
-                    continue
-                item = items[keyword_index]
-                AIAutoKeywordQueue.objects.create(category=category, keyword=item["keyword"], reason=item.get("reason", ""), news_context=item.get("news_context", ""), status="waiting", order=order)
-                created_count += 1
-                order += 1
-    return created_count
+        return refill_auto_queue_from_today_news(setting)
+
+
 @user_passes_test(admin_required)
 def ai_auto_writer_manage(request):
     setting = AIAutoWriterSetting.load()
@@ -2969,6 +2946,7 @@ def ai_auto_writer_manage(request):
     "ai_auto_done_count": AIAutoKeywordQueue.objects.filter(status="done").count(),
     "ai_auto_failed_count": AIAutoKeywordQueue.objects.filter(status="failed").count(),
     "ai_auto_queue_items": AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order", "created_at")[:50],
+    "ai_auto_recent_failed": AIAutoKeywordQueue.objects.filter(status="failed").order_by("-id")[:10],
 }
 
     return render(request, "core/ai_auto_writer_manage.html", context)

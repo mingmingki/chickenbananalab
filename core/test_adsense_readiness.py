@@ -190,3 +190,14 @@ class PostAdminCleanupTests(TestCase):
         )
         self.manual.refresh_from_db()
         self.assertTrue(self.manual.is_published)
+
+
+class ManageMenuTextTests(TestCase):
+    def test_hourly_writer_card_does_not_promise_publishing(self):
+        from pathlib import Path
+
+        from django.conf import settings
+
+        base = (Path(settings.BASE_DIR) / "core/templates/core/base.html").read_text(encoding="utf-8")
+        self.assertNotIn("글을 1개씩 자동 공개합니다", base)
+        self.assertIn("가치 검토를 통과한 글을 1개씩 비공개 초안으로 만듭니다", base)
