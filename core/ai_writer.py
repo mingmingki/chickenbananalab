@@ -1682,6 +1682,32 @@ def cbl_enhance_article_prompt(prompt, writing_style=None, category=None, title=
 
 
 # CBL_RECENT_ISSUE_PRESEARCH_START
+def _gemini_grounded_recent_issues(prompt):
+    """실제 Google 검색 근거가 붙은 답만 돌려준다. 근거가 없으면 빈 문자열.
+
+    검색 도구를 줘도 모델이 검색을 건너뛰면 기억만으로 '최근 이슈'를 지어낼 수 있고,
+    그 내용이 본문에 사실처럼 들어간다. 2026-12-08 운영 점검에서 이 프롬프트는 검색했지만,
+    본문처럼 긴 프롬프트는 같은 도구를 줘도 검색하지 않았다.
+    """
+    if not GEMINI_USE_GOOGLE_SEARCH:
+        return ""
+
+    client = get_gemini_client()
+    response = client.models.generate_content(
+        model=RECENT_ISSUE_MODEL,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            tools=[types.Tool(google_search=types.GoogleSearch())],
+        ),
+    )
+    candidates = getattr(response, "candidates", None) or []
+    metadata = getattr(candidates[0], "grounding_metadata", None) if candidates else None
+    if not (getattr(metadata, "grounding_chunks", None) or []):
+        print("[RECENT_ISSUE] 검색 근거 없는 답이라 최근 이슈를 쓰지 않음")
+        return ""
+    return _extract_text_from_gemini_response(response)
+
+
 def build_recent_issue_context(category="", keywords="", planned_title="", language="ko"):
     """
     글 작성 전에 주제와 관련된 최근 이슈를 짧게 검색해서 본문 프롬프트에 넣기 위한 함수.
@@ -1740,7 +1766,7 @@ This is only background context for writing a blog post. Do not write the blog p
 """
 
     try:
-        result = _gemini_generate_text_once_with_model(prompt, RECENT_ISSUE_MODEL)
+        result = _gemini_grounded_recent_issues(prompt)
     except Exception as e:
         print("========== 최근 이슈 검색 실패 ==========")
         print(e)
