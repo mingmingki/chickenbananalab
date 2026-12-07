@@ -11,6 +11,7 @@ import json
 import re
 
 SOURCE_TREND = "trend"
+SOURCE_DEMAND = "demand"
 SOURCE_APPROVED = "approved"
 SOURCE_NEWS = "news"
 SOURCE_OVERSEAS = "overseas"
@@ -18,6 +19,7 @@ SOURCE_STATIC = "static"
 
 SOURCE_LABELS = {
     SOURCE_TREND: "최신 이슈",
+    SOURCE_DEMAND: "검색 수요",
     SOURCE_APPROVED: "승인 글감",
     SOURCE_NEWS: "국내 뉴스",
     SOURCE_OVERSEAS: "해외·공식 자료",
@@ -73,6 +75,8 @@ def source_kind(item):
     source = _text(item.get("source"))
     if reason.startswith("웹 검색 이슈"):
         return SOURCE_TREND
+    if reason.startswith("검색 수요"):
+        return SOURCE_DEMAND
     if item.get("fallback_topic_id") or item.get("topic_id") or "승인" in source or reason.startswith("승인 글감"):
         return SOURCE_APPROVED
     if reason.startswith("네이버 뉴스"):

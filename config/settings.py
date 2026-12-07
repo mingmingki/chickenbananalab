@@ -322,6 +322,18 @@ CACHES["external_api"] = {
 }
 # CBL_EXTERNAL_API_SHARED_CACHE_END
 
+# 오늘자 키워드의 웹 검색 결과(묶음마다 Gemini 검색 30초·토큰)를 3시간 둔다.
+# 자주 바뀌는 external_api 캐시와 나눠, 다른 기능이 캐시를 채워도 지워지지 않게 한다.
+CACHES["trending_topics"] = {
+    "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+    "LOCATION": str(BASE_DIR / ".django_cache" / "trending_topics"),
+    "TIMEOUT": 3 * 60 * 60,
+    "OPTIONS": {
+        "MAX_ENTRIES": 500,
+        "CULL_FREQUENCY": 3,
+    },
+}
+
 # CBL_QUANTITY_FILE_LOGGING_START
 # 사업개요 자동판독(quantity_overview_locator 등 core.quantity_views 로거)이 콘솔에만
 # 찍히고 파일로 남지 않아서, 실제 서버에서 실패한 원인을 나중에 재구성할 수 없었다

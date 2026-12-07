@@ -60,6 +60,7 @@ class KeywordQualityTests(SimpleTestCase):
 
     def test_source_kind_reads_items_and_saved_context(self):
         self.assertEqual(keyword_quality.source_kind({"reason": "웹 검색 이슈 · 국토부 발표"}), "trend")
+        self.assertEqual(keyword_quality.source_kind({"reason": "검색 수요 · 네이버에서 꾸준히 찾는 주제"}), "demand")
         self.assertEqual(keyword_quality.source_kind({"reason": "x", "fallback_topic_id": 3}), "approved")
         self.assertEqual(keyword_quality.source_kind(json.dumps({"reason": "승인 글감", "topic_id": 3})), "approved")
         self.assertEqual(keyword_quality.source_kind({"reason": "네이버 뉴스 · 오늘 기사"}), "news")

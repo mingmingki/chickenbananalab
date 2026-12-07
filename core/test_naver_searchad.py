@@ -100,6 +100,16 @@ class SearchAdLookupTests(SimpleTestCase):
             self.assertEqual(get.call_count, 1)
 
 
+    def test_hundreds_of_related_keywords_take_few_cache_entries(self):
+        # 2026-12-07 운영: 연관 키워드마다 캐시에 넣어 external_api 캐시가 몇 분마다
+        # 1000개를 넘겨 무작위로 지워졌다.
+        rows = [{"relKeyword": f"레빗연관{i}", "monthlyPcQcCnt": 200 + i, "monthlyMobileQcCnt": 0} for i in range(300)]
+        with mock.patch.object(searchad.requests, "get", return_value=response(rows)):
+            searchad.popular_keywords("bim")
+            searchad.monthly_searches(["공사일보 양식", "레빗 단축키"])
+        self.assertLessEqual(len(self.cache._cache), 12)
+
+
 class CategoryRelevanceTests(SearchAdLookupTests):
     def test_only_keywords_about_the_category_are_kept(self):
         # 실제 서버에서 BIM 출발 키워드로 받은 연관 검색어

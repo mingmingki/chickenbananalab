@@ -3020,7 +3020,7 @@ def ai_auto_writer_manage(request):
         item.source_url = context_data.get("source_url", "") if isinstance(context_data, dict) else ""
         # 출처 꼬리표가 따로 붙으므로 사유에서 "웹 검색 이슈 · " 같은 머리말은 뺀다.
         reason = " ".join(str(item.reason or "").split())
-        for prefix in ("웹 검색 이슈 · ", "승인 글감 · ", "승인 글감"):
+        for prefix in ("웹 검색 이슈 · ", "검색 수요 · ", "승인 글감 · ", "승인 글감"):
             if reason.startswith(prefix):
                 reason = reason[len(prefix):]
                 break
