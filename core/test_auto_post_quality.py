@@ -104,6 +104,29 @@ class TopicFirstQueueTests(TestCase):
         self.assertEqual(json.loads(queue[0].news_context)["topic_id"], self.noted.pk)
         self.assertNotIn("topic_id", json.loads(queue[1].news_context))
 
+    def test_waiting_keywords_are_replaced_only_when_the_new_ones_are_saved(self):
+        # 2026-12: 버튼이 대기열을 먼저 지우고 트랜잭션 안에서 웹 검색(최대 90초)을 기다려,
+        # 그동안 사이트의 다른 쓰기가 SQLite 잠금에 막혔다.
+        old = AIAutoKeywordQueue.objects.create(category="bim", keyword="BIM 의무화 확대 발표", status="waiting", order=1)
+        done = AIAutoKeywordQueue.objects.create(category="bim", keyword="이미 쓴 키워드", status="done", order=2)
+        seen_during_fetch = []
+
+        def news(*args):
+            seen_during_fetch.append(AIAutoKeywordQueue.objects.filter(pk=old.pk).exists())
+            return self.news(*args)
+
+        with mock.patch.object(writer, "recommend_keywords_from_news", side_effect=news):
+            writer.refill_auto_queue_from_today_news(self.setting, replace_waiting=True)
+
+        self.assertEqual(seen_during_fetch, [True])
+        self.assertFalse(AIAutoKeywordQueue.objects.filter(pk=old.pk).exists())
+        self.assertTrue(AIAutoKeywordQueue.objects.filter(pk=done.pk).exists())
+        # 바뀔 대기 키워드와 같은 추천은 중복으로 빠지지 않고 다시 들어간다.
+        self.assertEqual(
+            list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order").values_list("keyword", flat=True)),
+            ["Revit 공유 매개변수 파일 운영법", "BIM 의무화 확대 발표"],
+        )
+
     def test_recommendations_are_not_fetched_when_noted_topics_fill_the_day(self):
         self.setting.keyword_count_per_category = 1
         self.setting.save()

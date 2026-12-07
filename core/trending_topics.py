@@ -19,7 +19,8 @@
 import os
 import re
 import sys
-from concurrent.futures import ThreadPoolExecutor, wait
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from django.core.cache import caches
 from django.utils import timezone
@@ -36,9 +37,9 @@ FAILURE_CACHE_SECONDS = 10 * 60
 # 검색이 붙은 호출은 30초 안팎 걸린다.
 SEARCH_TIMEOUT_SECONDS = 60
 TOPIC_TIMEOUT_SECONDS = 40
-# 추천 버튼 요청은 nginx가 60초에 끊으므로 그 안에서만 기다린다.
-# 덜 끝난 묶음은 끝나는 대로 캐시에 들어간다.
-WAIT_SECONDS = 45
+# 검색을 시작한 뒤 이 시간까지만 결과를 기다린다(운영 nginx는 300초까지 기다린다).
+# 2026-12-07 운영에서 묶음마다 28~60초 걸렸다. 덜 끝난 묶음은 끝나는 대로 캐시에 들어간다.
+WAIT_SECONDS = 90
 IN_FLIGHT_SECONDS = SEARCH_TIMEOUT_SECONDS + TOPIC_TIMEOUT_SECONDS + 30
 CACHE_VERSION = "v4"
 
@@ -280,7 +281,7 @@ def parse_topics(response, group, issues=(), now=None):
         term = fields[4] if len(fields) == 5 else ""
         # 주제문에 없는 검색어의 검색수는 이 주제의 수요가 아니다.
         matched = bool(term) and mentions(keyword, term)
-        search_keyword = term if matched else keyword
+        search_keyword = term if matched else ""
         category = category.lower()
         if category not in result or len(result[category]) >= TOPICS_PER_CATEGORY:
             continue
@@ -327,19 +328,25 @@ def parse_topics(response, group, issues=(), now=None):
 
 
 def rank_by_searches(items):
-    """네이버 월간 검색수를 붙이고 많이 검색되는 주제부터 놓는다. 검색광고 키가 없으면 그대로 둔다."""
-    if not items or not naver_searchad.is_configured():
+    """네이버 월간 검색수를 붙이고 많이 검색되는 주제부터 놓는다. 검색광고 키가 없으면 그대로 둔다.
+
+    검색어가 있는 주제만 조회한다. 주제문 전체를 넣으면 검색광고 API가 400을 돌려주어
+    같은 묶음의 다른 검색어 수까지 잃었다(2026-12-07 운영).
+    """
+    terms = [item["search_keyword"] for item in items if item.get("search_keyword")]
+    if not terms or not naver_searchad.is_configured():
         return items
-    counts = naver_searchad.monthly_searches([item.get("search_keyword") or item["keyword"] for item in items])
+    counts = naver_searchad.monthly_searches(terms)
     if not counts:
         return items
     for item in items:
-        count = counts.get(item.get("search_keyword") or item["keyword"])
+        term = item.get("search_keyword")
+        count = counts.get(term) if term else None
         if count is None:
             continue
         item["monthly_searches"] = count
         if count > 0:
-            item["reason"] += f" · 네이버 월 검색 {count:,}회 ({item.get('search_keyword') or item['keyword']})"
+            item["reason"] += f" · 네이버 월 검색 {count:,}회 ({term})"
     return sorted(items, key=lambda item: item.get("monthly_searches", -1), reverse=True)
 
 
@@ -403,40 +410,73 @@ def _remember_failure(group, error):
         cache.set(_cache_key(category), [], FAILURE_CACHE_SECONDS)
 
 
-def refresh(groups=None):
-    """캐시가 빈 묶음만 동시에 검색한다. 제한 시간 안에 끝난 묶음만 기다린다."""
+def _started_key(group):
+    return f"trending_topics:{CACHE_VERSION}:started:{group[0]}"
+
+
+def _start(groups):
+    """캐시가 빈 묶음의 검색을 백그라운드에서 시작하고 바로 돌아온다."""
     cache = _cache()
-    pending = [
-        group for group in (groups or CATEGORY_GROUPS)
-        if any(cache.get(_cache_key(category)) is None for category in group)
-    ]
+    pending = []
+    for group in groups:
+        if all(cache.get(_cache_key(category)) is not None for category in group):
+            continue
+        # 시작 시각을 남겨 두면 다른 카테고리·다른 요청이 같은 검색을 또 시작하지 않고,
+        # 모두 같은 시각(시작 + WAIT_SECONDS)까지만 기다린다.
+        if not cache.add(_started_key(group), time.time(), IN_FLIGHT_SECONDS):
+            continue
+        # 검색 중에는 빈 결과로 표시해 둔다. 끝나면 결과(또는 실패 표시)로 덮어쓴다.
+        for category in group:
+            cache.set(_cache_key(category), [], IN_FLIGHT_SECONDS)
+        pending.append(group)
     if not pending:
         return
 
-    # 검색 중인 묶음은 빈 결과로 표시해 둔다. 검색이 30초 넘게 걸리므로, 그동안
-    # 다른 카테고리·다른 요청이 같은 검색을 또 시작하거나 기다리지 않고 기존
-    # 추천으로 넘어간다. 끝나면 결과(또는 실패 표시)로 덮어쓴다.
-    for group in pending:
-        for category in group:
-            cache.set(_cache_key(category), [], IN_FLIGHT_SECONDS)
-
     executor = ThreadPoolExecutor(max_workers=len(pending))
-    futures = []
     for group in pending:
-        future = executor.submit(_fetch_group, group)
-        future.add_done_callback(_failure_recorder(group))
-        futures.append(future)
-    wait(futures, timeout=WAIT_SECONDS)
-    # 끝나지 않은 묶음은 끝나는 대로 캐시에 들어가므로 기다리지 않는다.
+        executor.submit(_fetch_group, group).add_done_callback(_finish(group))
     executor.shutdown(wait=False)
 
 
-def _failure_recorder(group):
+def _finish(group):
     def record(future):
         error = future.exception()
         if error is not None:
             _remember_failure(group, error)
+        _cache().delete(_started_key(group))
     return record
+
+
+def _wait_for(groups):
+    """진행 중인 검색이 끝나거나 시작 후 WAIT_SECONDS가 지날 때까지 기다린다."""
+    cache = _cache()
+    while True:
+        now = time.time()
+        deadlines = [
+            started + WAIT_SECONDS
+            for started in (cache.get(_started_key(group)) for group in groups)
+            if started and now < started + WAIT_SECONDS
+        ]
+        if not deadlines:
+            return
+        time.sleep(max(0.01, min(0.2, max(deadlines) - now)))
+
+
+def refresh(groups=None):
+    """캐시가 빈 묶음을 동시에 검색하고, 진행 중인 검색을 제한 시간까지 기다린다."""
+    groups = groups or CATEGORY_GROUPS
+    _start(groups)
+    _wait_for(groups)
+
+
+def warm_up():
+    """자동글 관리 화면을 열 때 부른다. 버튼을 누르기 전에 검색을 미리 시작해 둔다."""
+    if not ENABLED:
+        return
+    try:
+        _start(CATEGORY_GROUPS)
+    except Exception as error:
+        print("[TRENDING_TOPICS_ERROR] warm_up", f"{type(error).__name__}: {error}")
 
 
 def trending_topic_items(category):
@@ -444,14 +484,13 @@ def trending_topic_items(category):
     if not ENABLED or category not in CATEGORY_LABELS:
         return []
     cache = _cache()
-    items = cache.get(_cache_key(category))
-    if items is None:
+    group = next((group for group in CATEGORY_GROUPS if category in group), [category])
+    if cache.get(_cache_key(category)) is None or cache.get(_started_key(group)):
         # 추천 화면은 카테고리를 차례로 부르므로, 처음 비었을 때 모든 묶음을
         # 한꺼번에 검색해 두어야 묶음마다 기다리지 않는다.
         try:
             refresh()
         except Exception as error:
-            group = next((group for group in CATEGORY_GROUPS if category in group), [category])
             _remember_failure(group, error)
-        items = cache.get(_cache_key(category))
+    items = cache.get(_cache_key(category))
     return [dict(item) for item in (items or [])]

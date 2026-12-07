@@ -1,4 +1,5 @@
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -109,11 +110,11 @@ class ParseTopicsTests(SimpleTestCase):
         self.assertEqual(topics["construction_work"], [])
         self.assertEqual(topics["bim"][0]["category"], "REVIT/BIM")
 
-    def test_four_columns_use_the_topic_as_search_phrase(self):
+    def test_four_columns_leave_the_search_term_empty(self):
         topics = trending_topics.parse_topics(
             fake_response("bim\t2\tRevit 2027 업데이트 후 템플릿에서 먼저 확인할 것\t확인 순서"), GROUP, self.issues,
         )
-        self.assertEqual(topics["bim"][0]["search_keyword"], "Revit 2027 업데이트 후 템플릿에서 먼저 확인할 것")
+        self.assertEqual(topics["bim"][0]["search_keyword"], "")
 
     def test_search_term_must_appear_in_the_topic(self):
         # 2026-12-07 운영: "위반건축물 양성화…" 주제에 "청약"(월 42,300회)이 붙어 순위가 올라갔다.
@@ -126,8 +127,8 @@ class ParseTopicsTests(SimpleTestCase):
         topics = trending_topics.parse_topics(fake_response(text), GROUP, self.issues)
 
         issue_topic, drone = topics["construction_work"]
-        # 이슈 주제는 남기되 엉뚱한 검색어 대신 주제문으로 검색수를 본다.
-        self.assertEqual(issue_topic["search_keyword"], "위험성평가 개정 고시로 바뀐 현장 점검표 정리")
+        # 이슈 주제는 남기되 엉뚱한 검색어의 검색수는 붙이지 않는다.
+        self.assertEqual(issue_topic["search_keyword"], "")
         # 검색 수요 주제는 그 검색어가 주제에 들어 있을 때만 남는다(띄어쓰기·어미 차이는 봐준다).
         self.assertEqual(drone["search_keyword"], "드론4종자격증")
         self.assertEqual(topics["bim"], [])
@@ -163,6 +164,20 @@ class SearchDemandTests(SimpleTestCase):
         self.assertEqual([item["keyword"] for item in ranked], ["주제 B", "주제 A", "주제 C"])
         self.assertIn("네이버 월 검색 3,200회 (검색어 B)", ranked[0]["reason"])
         self.assertNotIn("monthly_searches", ranked[2])
+
+    def test_topics_without_a_search_term_are_not_looked_up(self):
+        # 긴 주제문을 넣으면 검색광고 API가 400을 돌려주어 같은 묶음의 검색수까지 잃었다(2026-12-07 운영).
+        items = [
+            {"keyword": "주제 A", "search_keyword": "", "reason": "웹 검색 이슈 · A"},
+            {"keyword": "주제 B", "search_keyword": "검색어 B", "reason": "검색 수요 · B"},
+        ]
+        with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=True), \
+                mock.patch.object(trending_topics.naver_searchad, "monthly_searches",
+                                  return_value={"검색어 B": 900}) as lookup:
+            ranked = trending_topics.rank_by_searches([dict(item) for item in items])
+        lookup.assert_called_once_with(["검색어 B"])
+        self.assertEqual([item["keyword"] for item in ranked], ["주제 B", "주제 A"])
+        self.assertEqual(ranked[1]["reason"], "웹 검색 이슈 · A")
 
     def test_without_searchad_keys_nothing_changes(self):
         items = [{"keyword": "주제 A", "reason": "A"}, {"keyword": "주제 B", "reason": "B"}]
@@ -213,8 +228,8 @@ class TrendingItemsTests(SimpleTestCase):
 
 
     def test_a_search_still_running_is_not_started_again(self):
-        # 검색 한 번에 30초가 넘게 걸린다. 그동안 다음 카테고리 조회가 같은 검색을
-        # 또 시작하거나 다시 기다리면 추천 버튼이 nginx 60초 제한에 걸린다.
+        # 검색 한 번에 30~60초가 걸린다. 그동안 다음 카테고리 조회가 같은 검색을 또
+        # 시작하거나, 카테고리마다 처음부터 다시 기다리면 안 된다.
         release = threading.Event()
         calls = []
 
@@ -222,14 +237,32 @@ class TrendingItemsTests(SimpleTestCase):
             calls.append(tuple(group))
             release.wait(5)
 
-        with mock.patch.object(trending_topics, "WAIT_SECONDS", 0.05), \
+        with mock.patch.object(trending_topics, "WAIT_SECONDS", 0.2), \
                 mock.patch.object(trending_topics, "_fetch_group", side_effect=slow_fetch):
+            started = time.monotonic()
             self.assertEqual(trending_topics.trending_topic_items("bim"), [])
             self.assertEqual(trending_topics.trending_topic_items("construction_work"), [])
             self.assertEqual(trending_topics.trending_topic_items("program"), [])
+            elapsed = time.monotonic() - started
             release.set()
 
         self.assertEqual(len(calls), len(trending_topics.CATEGORY_GROUPS))
+        # 세 카테고리가 같은 마감(검색 시작 + WAIT_SECONDS)까지만 기다린다.
+        self.assertLess(elapsed, 0.6)
+
+    def test_the_button_waits_for_a_search_the_page_already_started(self):
+        # 관리 화면을 열 때 검색을 시작해 두면, 곧바로 버튼을 눌러도 그 결과를 기다려 쓴다.
+        def fetch(group):
+            time.sleep(0.1)
+            for category in group:
+                self.cache.set(trending_topics._cache_key(category), [{"keyword": f"{category} 주제"}], 60)
+
+        with mock.patch.object(trending_topics, "WAIT_SECONDS", 5), \
+                mock.patch.object(trending_topics, "_fetch_group", side_effect=fetch) as fetch_mock:
+            trending_topics.warm_up()
+            self.assertEqual(trending_topics.trending_topic_items("bim"), [{"keyword": "bim 주제"}])
+            self.assertEqual(trending_topics.trending_topic_items("program"), [{"keyword": "program 주제"}])
+        self.assertEqual(fetch_mock.call_count, len(trending_topics.CATEGORY_GROUPS))
 
 
 class FetchGroupTests(SimpleTestCase):
