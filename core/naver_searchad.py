@@ -169,12 +169,14 @@ def monthly_searches(keywords):
         except Exception as error:
             print("[SEARCHAD_ERROR]", f"{type(error).__name__}: {error}")
             break
+        # 키워드 도구는 연관 키워드를 수백 개 돌려준다. 그걸 모두 캐시에 넣으면
+        # external_api 캐시(최대 1000개)가 몇 분마다 가득 차 무작위로 지워져서,
+        # 다른 기능의 캐시까지 날아갔다(2026-12-07). 물어본 키워드만 넣는다.
         by_key = {}
         for row in rows:
             stat = _stat(row)
             if stat["keyword"]:
                 by_key[normalize(stat["keyword"])] = stat
-                cache.set(_stat_key(stat["keyword"]), stat, CACHE_SECONDS)
         for keyword in batch:
             stat = by_key.get(normalize(keyword)) or {"keyword": keyword, "monthly": 0, "competition": ""}
             cache.set(_stat_key(keyword), stat, CACHE_SECONDS)
@@ -195,10 +197,8 @@ def popular_keywords(category, limit=8, min_monthly=100, exclude=()):
         except Exception as error:
             print("[SEARCHAD_ERROR]", f"category={category}", f"{type(error).__name__}: {error}")
             return []
+        # 연관 키워드 목록은 한 항목으로 둔다(키워드마다 넣지 않는다).
         cache.set(_related_key(seeds), rows, CACHE_SECONDS)
-        for stat in rows:
-            if stat["keyword"]:
-                cache.set(_stat_key(stat["keyword"]), stat, CACHE_SECONDS)
 
     blocked = [normalize(word) for word in exclude if normalize(word)]
     terms = [normalize(term) for term in CATEGORY_TERMS.get(category, []) if normalize(term)]
@@ -216,4 +216,7 @@ def popular_keywords(category, limit=8, min_monthly=100, exclude=()):
         picked.append(stat)
         if len(picked) >= limit:
             break
+    # 고른 검색어는 주제의 검색어로 다시 물어보게 되므로 검색수를 따로 둔다.
+    for stat in picked:
+        cache.set(_stat_key(stat["keyword"]), stat, CACHE_SECONDS)
     return picked

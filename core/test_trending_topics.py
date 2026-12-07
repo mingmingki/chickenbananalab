@@ -1,3 +1,4 @@
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -24,66 +25,130 @@ def fake_response(text, chunks=(("https://example.go.kr/a", "molit.go.kr"),), su
 
 
 GROUP = ["construction_work", "bim"]
-LINES = "\n".join([
-    "construction_work\t건설현장 위험성평가 개정 고시에 맞춰 바꿀 점검 항목\t고용노동부 고시 개정(11월 말)\t바뀐 기준에 맞춘 점검표",
-    "bim\tRevit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것\tAutodesk 2027 버전 출시\t업그레이드 전 확인 순서",
-    "construction_work\t철거 현장 붕괴로 작업자 사망, 원인 조사 착수\t사고 보도\t사고 경위",
-    "bim\tBIM, 협업, 모델링, 템플릿 정리\t-\t-",
+
+# 1단계(검색) 답
+SEARCH_TEXT = "\n".join([
+    "construction_work: 고용노동부가 11월 28일 위험성평가 고시를 개정해 12월부터 시행한다.",
+    "- **bim**: Autodesk가 12월 2일 Revit 2027을 출시했다.",
+    "construction_work: 철거 현장 붕괴로 작업자 사망, 경찰이 원인 조사에 착수했다.",
+    "tech: 다른 묶음의 카테고리는 버린다고 적힌 줄이다.",
+    "찾은 이슈는 위와 같습니다.",
+])
+SEARCH_SOURCES = dict(
+    chunks=[("https://redirect/1", "moel.go.kr"), ("https://redirect/2", "autodesk.com")],
+    supports=[("Autodesk가 12월 2일 Revit 2027을 출시했다.", [1])],
+)
+
+# 2단계(주제) 답: 카테고리, 이슈 번호, 주제문, 글 방향, 검색어
+TOPIC_TEXT = "\n".join([
+    "construction_work\t1\t건설현장 위험성평가 개정 고시에 맞춰 바꿀 점검 항목\t바뀐 기준에 맞춘 점검표\t위험성평가 개정",
+    "bim\t2\tRevit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것\t업그레이드 전 확인 순서\t레빗 2027",
+    "bim\t2\t같은 이슈로 만든 두 번째 주제는 버리는 문장\t-\t-",
+    "bim\t7\t목록에 없는 번호로 만든 주제는 버리는 문장\t-\t-",
+    "bim\t0\tRevit 패밀리 파라미터를 정리하는 순서\t정리 기준과 순서\t레빗 패밀리 파라미터",
+    "bim\t\t번호 칸이 빈 줄의 주제도 버리는 문장\t-\t-",
+    "construction_work\t0\t철거 현장 붕괴로 작업자 사망, 원인 조사 착수\t사고 경위\t붕괴 사고",
     "설명 문장은 탭이 없어서 버려진다",
-    "tech\t다른 묶음의 카테고리는 버린다\t-\t-",
 ])
 
 
+class ParseIssuesTests(SimpleTestCase):
+    def test_grounded_answer_becomes_a_numbered_issue_list(self):
+        issues = trending_topics.parse_issues(fake_response(SEARCH_TEXT, **SEARCH_SOURCES), GROUP)
+
+        self.assertEqual([(issue["category"], issue["text"]) for issue in issues], [
+            ("construction_work", "고용노동부가 11월 28일 위험성평가 고시를 개정해 12월부터 시행한다."),
+            ("bim", "Autodesk가 12월 2일 Revit 2027을 출시했다."),
+        ])
+        self.assertEqual(issues[1]["source"], {"uri": "https://redirect/2", "title": "autodesk.com"})
+        self.assertIsNone(issues[0]["source"])
+
+    def test_answer_without_web_search_is_dropped(self):
+        # gemini-2.5-flash는 실제로 gemini-3.5-flash-lite가 답하며 검색하지 않았다(2026-12).
+        self.assertEqual(trending_topics.parse_issues(fake_response(SEARCH_TEXT, chunks=()), GROUP), [])
+
+    def test_search_prompt_is_short_and_asks_only_for_recent_issues(self):
+        prompt = trending_topics.build_search_prompt(GROUP)
+        self.assertIn("Google 검색으로 최근 14일", prompt)
+        self.assertIn("construction_work: 건설실무", prompt)
+        self.assertIn("인명 사고", prompt)
+        self.assertNotIn("TAB", prompt)
+        self.assertLess(len(prompt.splitlines()), 10)
+
+
 class ParseTopicsTests(SimpleTestCase):
-    def test_turns_grounded_lines_into_recommendations(self):
-        response = fake_response(
-            LINES,
-            chunks=[("https://redirect/1", "moel.go.kr"), ("https://redirect/2", "autodesk.com")],
-            supports=[("Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것", [1])],
-        )
-        topics = trending_topics.parse_topics(response, GROUP)
+    def setUp(self):
+        self.issues = trending_topics.parse_issues(fake_response(SEARCH_TEXT, **SEARCH_SOURCES), GROUP)
+
+    def test_topics_point_at_a_searched_issue_or_at_search_demand(self):
+        topics = trending_topics.parse_topics(fake_response(TOPIC_TEXT, chunks=()), GROUP, self.issues)
 
         self.assertEqual(
             [item["keyword"] for item in topics["construction_work"]],
             ["건설현장 위험성평가 개정 고시에 맞춰 바꿀 점검 항목"],
         )
-        bim = topics["bim"]
-        self.assertEqual([item["keyword"] for item in bim], ["Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것"])
-        self.assertEqual(bim[0]["source_url"], "https://redirect/2")
-        self.assertEqual(bim[0]["source"], "autodesk.com")
-        self.assertIn("웹 검색 이슈 · Autodesk 2027 버전 출시", bim[0]["reason"])
-        self.assertIn("글 방향: 업그레이드 전 확인 순서", bim[0]["reason"])
-        self.assertEqual(bim[0]["category"], "REVIT/BIM")
-        # 근거 조각이 없는 줄은 출처 칸을 비운다.
+        self.assertEqual([item["keyword"] for item in topics["bim"]], [
+            "Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것",
+            "Revit 패밀리 파라미터를 정리하는 순서",
+        ])
+        revit, family = topics["bim"]
+        self.assertEqual(revit["source_url"], "https://redirect/2")
+        self.assertEqual(revit["source"], "autodesk.com")
+        self.assertIn("웹 검색 이슈 · Autodesk가 12월 2일 Revit 2027을 출시했다.", revit["reason"])
+        self.assertIn("글 방향: 업그레이드 전 확인 순서", revit["reason"])
+        self.assertEqual(revit["category"], "REVIT/BIM")
+        self.assertEqual(revit["search_keyword"], "레빗 2027")
+        self.assertTrue(family["reason"].startswith("검색 수요"))
+        self.assertEqual(family["source_url"], "")
+        # 근거 조각이 없는 이슈는 출처 칸을 비운다.
         self.assertEqual(topics["construction_work"][0]["source_url"], "")
 
-    def test_answer_without_web_search_is_dropped(self):
-        self.assertEqual(trending_topics.parse_topics(fake_response(LINES, chunks=()), GROUP), {})
+    def test_topic_goes_to_the_category_its_issue_came_from(self):
+        text = "construction_work\t2\tRevit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것\t확인 순서\t레빗 2027"
+        topics = trending_topics.parse_topics(fake_response(text), GROUP, self.issues)
+        self.assertEqual(topics["construction_work"], [])
+        self.assertEqual(topics["bim"][0]["category"], "REVIT/BIM")
 
-    def test_prompt_asks_for_practical_angles_and_excludes_risky_topics(self):
-        prompt = trending_topics.build_prompt(GROUP)
-        self.assertIn("Google 검색", prompt)
-        self.assertIn("최근 14일", prompt)
+    def test_four_columns_use_the_topic_as_search_phrase(self):
+        topics = trending_topics.parse_topics(
+            fake_response("bim\t2\tRevit 2027 업데이트 후 템플릿에서 먼저 확인할 것\t확인 순서"), GROUP, self.issues,
+        )
+        self.assertEqual(topics["bim"][0]["search_keyword"], "Revit 2027 업데이트 후 템플릿에서 먼저 확인할 것")
+
+    def test_search_term_must_appear_in_the_topic(self):
+        # 2026-12-07 운영: "위반건축물 양성화…" 주제에 "청약"(월 42,300회)이 붙어 순위가 올라갔다.
+        text = "\n".join([
+            "construction_work\t1\t위험성평가 개정 고시로 바뀐 현장 점검표 정리\t점검표\t청약",
+            "construction_work\t0\t건설 현장 필수 법정 의무 교육 이수 방법\t교육 종류\t연구실안전교육",
+            "construction_work\t0\t건설 현장 드론 4종 자격 취득 가이드\t취득 순서\t드론4종자격증",
+            "bim\t0\t실무 도면 검토를 위한 캐드 뷰어 프로그램 활용법\t뷰어 비교\tDWG뷰어",
+        ])
+        topics = trending_topics.parse_topics(fake_response(text), GROUP, self.issues)
+
+        issue_topic, drone = topics["construction_work"]
+        # 이슈 주제는 남기되 엉뚱한 검색어 대신 주제문으로 검색수를 본다.
+        self.assertEqual(issue_topic["search_keyword"], "위험성평가 개정 고시로 바뀐 현장 점검표 정리")
+        # 검색 수요 주제는 그 검색어가 주제에 들어 있을 때만 남는다(띄어쓰기·어미 차이는 봐준다).
+        self.assertEqual(drone["search_keyword"], "드론4종자격증")
+        self.assertEqual(topics["bim"], [])
+
+    def test_topic_prompt_lists_the_issues_and_does_not_search(self):
+        prompt = trending_topics.build_prompt(GROUP, self.issues)
+        self.assertIn("2. [bim] Autodesk가 12월 2일 Revit 2027을 출시했다.", prompt)
+        self.assertIn("이 목록의 사실만 근거로", prompt)
         self.assertIn("실무에서 무엇을 확인·준비·바꿔야 하는지", prompt)
         self.assertIn("인명 사고", prompt)
-        self.assertIn("construction_work: 건설실무", prompt)
+        self.assertIn("탭 문자로 정확히 5칸", prompt)
+        self.assertNotIn("Google 검색으로 최근", prompt)
 
 
 class SearchDemandTests(SimpleTestCase):
-    def test_fifth_column_is_the_search_phrase(self):
-        text = "bim\tRevit 패밀리 파라미터를 정리하는 순서\t꾸준한 검색 수요\t정리 기준과 순서\t레빗 패밀리 파라미터"
-        topics = trending_topics.parse_topics(fake_response(text), GROUP)
-        self.assertEqual(topics["bim"][0]["search_keyword"], "레빗 패밀리 파라미터")
-        # 4칸 답도 그대로 받고, 검색어는 주제문을 쓴다.
-        topics = trending_topics.parse_topics(fake_response(LINES), GROUP)
-        self.assertEqual(topics["bim"][0]["search_keyword"], topics["bim"][0]["keyword"])
-
     def test_prompt_lists_popular_searches_only_when_given(self):
         self.assertNotIn("월간 검색수", trending_topics.build_prompt(GROUP))
         prompt = trending_topics.build_prompt(GROUP, popular={"bim": [{"keyword": "레빗 단축키", "monthly": 2400}]})
         self.assertIn("- bim: 레빗 단축키(2,400)", prompt)
         self.assertIn("꾸준한 검색 수요", prompt)
-        self.assertIn("탭 문자로 정확히 5칸", prompt)
+        self.assertIn("이슈 번호는 0", prompt)
 
     def test_topics_are_ranked_by_monthly_searches(self):
         items = [
@@ -145,6 +210,72 @@ class TrendingItemsTests(SimpleTestCase):
                 mock.patch.object(trending_topics, "_fetch_group") as fetch:
             self.assertEqual(trending_topics.trending_topic_items("bim"), [])
         fetch.assert_not_called()
+
+
+    def test_a_search_still_running_is_not_started_again(self):
+        # 검색 한 번에 30초가 넘게 걸린다. 그동안 다음 카테고리 조회가 같은 검색을
+        # 또 시작하거나 다시 기다리면 추천 버튼이 nginx 60초 제한에 걸린다.
+        release = threading.Event()
+        calls = []
+
+        def slow_fetch(group):
+            calls.append(tuple(group))
+            release.wait(5)
+
+        with mock.patch.object(trending_topics, "WAIT_SECONDS", 0.05), \
+                mock.patch.object(trending_topics, "_fetch_group", side_effect=slow_fetch):
+            self.assertEqual(trending_topics.trending_topic_items("bim"), [])
+            self.assertEqual(trending_topics.trending_topic_items("construction_work"), [])
+            self.assertEqual(trending_topics.trending_topic_items("program"), [])
+            release.set()
+
+        self.assertEqual(len(calls), len(trending_topics.CATEGORY_GROUPS))
+
+
+class FetchGroupTests(SimpleTestCase):
+    def setUp(self):
+        self.cache = LocMemCache("trending-fetch-test", {})
+        self.cache.clear()
+        patcher = mock.patch.object(trending_topics, "_cache", return_value=self.cache)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _client(self, *responses):
+        models = mock.Mock()
+        models.generate_content.side_effect = list(responses)
+        return mock.Mock(models=models), models.generate_content
+
+    def test_searches_first_then_writes_topics_without_search(self):
+        client, generate = self._client(
+            fake_response(SEARCH_TEXT, **SEARCH_SOURCES),
+            fake_response(TOPIC_TEXT, chunks=()),
+        )
+        with mock.patch("core.ai_writer.get_gemini_client", return_value=client), \
+                mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
+            topics = trending_topics._fetch_group(GROUP)
+
+        search_call, topic_call = generate.call_args_list
+        self.assertEqual(search_call.kwargs["model"], trending_topics.SEARCH_MODEL)
+        self.assertTrue(search_call.kwargs["config"].tools)
+        self.assertEqual(topic_call.kwargs["model"], trending_topics.TOPIC_MODEL)
+        self.assertFalse(topic_call.kwargs["config"].tools)
+        self.assertIn("2. [bim] Autodesk", topic_call.kwargs["contents"])
+        self.assertEqual(len(topics["bim"]), 2)
+        self.assertEqual(len(self.cache.get(trending_topics._cache_key("bim"))), 2)
+
+    def test_ungrounded_search_without_popular_keywords_stops_there(self):
+        client, generate = self._client(fake_response(SEARCH_TEXT, chunks=()))
+        with mock.patch("core.ai_writer.get_gemini_client", return_value=client), \
+                mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
+            topics = trending_topics._fetch_group(GROUP)
+
+        self.assertEqual(generate.call_count, 1)
+        self.assertEqual(topics, {})
+        self.assertEqual(self.cache.get(trending_topics._cache_key("bim")), [])
+
+    def test_search_uses_a_model_that_really_searches(self):
+        # gemini-2.5-flash로 부르면 검색하지 않는 gemini-3.5-flash-lite가 답했다(2026-12-07).
+        self.assertNotIn("2.5", trending_topics.SEARCH_MODEL)
 
 
 class RecommendOrderTests(SimpleTestCase):
