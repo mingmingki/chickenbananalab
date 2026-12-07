@@ -1,9 +1,9 @@
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.auth.signals import user_logged_in
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from .admin_access import is_verified_google_admin
 from .models import UserProfile
 
 
@@ -17,12 +17,9 @@ def create_user_profile(sender, instance, created, **kwargs):
 def prepare_user_after_login(sender, request, user, **kwargs):
     UserProfile.objects.get_or_create(user=user)
 
-    allowed_emails = getattr(settings, "ADMIN_GOOGLE_EMAILS", [])
-
-    user_email = (user.email or "").lower().strip()
-    allowed_emails = [email.lower().strip() for email in allowed_emails]
-
-    if user_email in allowed_emails:
+    # Not user.email: email sign-up is unverified, so anyone could type an
+    # admin address there. Only a Google-verified admin address counts.
+    if is_verified_google_admin(user):
         changed = False
 
         if not user.is_staff:
