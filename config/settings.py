@@ -250,6 +250,14 @@ ACCOUNT_EMAIL_VERIFICATION = "none"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
 
+# Email sign-up is unverified, so these forms refuse ADMIN_GOOGLE_EMAILS
+# addresses; the admin grant itself needs a Google-verified address
+# (core/admin_access.py).
+ACCOUNT_FORMS = {
+    "signup": "core.account_forms.CblSignupForm",
+    "add_email": "core.account_forms.CblAddEmailForm",
+}
+
 SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_LOGIN_ON_GET = True
 
