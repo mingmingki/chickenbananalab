@@ -199,3 +199,13 @@ class AdminNavTests(AdminPagesTestCase):
         for heading in ("<h3>글 쓰기</h3>", "<h3>글감·AI</h3>", "<h3>운영</h3>"):
             self.assertIn(heading, html)
         self.assertNotIn("<strong>홈페이지 보기</strong>", html)
+
+
+class GeminiUsagePageTests(AdminPagesTestCase):
+    def test_page_opens_when_every_call_in_the_period_failed(self):
+        # 2026-12-07 운영: 최근 30일 호출 4건이 모두 실패(토큰 0)라 0으로 나누어 500이 났다.
+        from core.models import GeminiUsageLog
+
+        GeminiUsageLog.objects.create(feature="other", model="gemini-2.5-flash", is_success=False, error_type="RuntimeError")
+        response = self.client.get("/dashboard/gemini-usage/")
+        self.assertEqual(response.status_code, 200)

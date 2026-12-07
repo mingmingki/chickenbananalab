@@ -89,7 +89,8 @@ def gemini_usage_dashboard(request):
         .order_by("-total", "feature")
     )
     feature_labels = dict(GeminiUsageLog.FEATURE_CHOICES)
-    feature_max = max([_number(row["total"]) for row in feature_rows] or [1])
+    # 실패한 호출만 있으면 토큰 합계가 모두 0이다. 막대 너비 계산이 0으로 나누지 않게 1부터.
+    feature_max = max([_number(row["total"]) for row in feature_rows] + [1])
     for row in feature_rows:
         row["label"] = feature_labels.get(row["feature"], row["feature"])
         row["total_fmt"] = _format_number(row["total"])
@@ -119,7 +120,7 @@ def gemini_usage_dashboard(request):
         .annotate(calls=Count("id"), total=Sum("total_tokens"))
         .order_by("day")
     )
-    daily_max = max([_number(row["total"]) for row in daily_rows] or [1])
+    daily_max = max([_number(row["total"]) for row in daily_rows] + [1])
     for row in daily_rows:
         row["total_fmt"] = _format_number(row["total"])
         row["calls_fmt"] = _format_number(row["calls"])
