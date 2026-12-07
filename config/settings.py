@@ -152,6 +152,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # The AI writer cron and web requests share this file; wait for a busy
+        # writer instead of failing with "database is locked" after 5 s.
+        "OPTIONS": {"timeout": 20},
     }
 }
 
