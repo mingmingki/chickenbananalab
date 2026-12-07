@@ -1415,7 +1415,19 @@ def post_delete(request, pk):
     post = get_object_or_404(Post, pk=pk)
     post.delete()
     messages.success(request, "글이 삭제되었습니다.")
-    return redirect("admin_dashboard")
+    return redirect(_admin_list_return(request) or "admin_dashboard")
+
+
+def _admin_list_return(request):
+    """글 목록에서 누른 버튼이면 그 목록(검색·필터 유지)으로 돌아간다."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    target = request.POST.get("next", "")
+    if target.startswith(reverse("admin_dashboard")) and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return target
+    return ""
 
 
 @user_passes_test(admin_required)
@@ -1430,13 +1442,13 @@ def post_publish(request, pk):
             passed, note = review_saved_post(post)
             if not passed:
                 messages.error(request, "품질 검토를 통과하지 못해 공개하지 않았습니다. " + note)
-                return redirect("post_detail", pk=post.pk)
+                return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
         post.is_published = True
         post.save(update_fields=["is_published", "updated_at"])
-        messages.success(request, "글이 공개되었습니다.")
+        messages.success(request, f"글이 공개되었습니다: {post.title}")
 
-    return redirect("post_detail", pk=post.pk)
+    return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
 
 @user_passes_test(admin_required)
@@ -1446,9 +1458,9 @@ def post_unpublish(request, pk):
     if request.method == "POST":
         post.is_published = False
         post.save(update_fields=["is_published", "updated_at"])
-        messages.success(request, "글이 비공개 초안으로 변경되었습니다.")
+        messages.success(request, f"글이 비공개 초안으로 변경되었습니다: {post.title}")
 
-    return redirect("post_detail", pk=post.pk)
+    return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
 def make_unique_english_slug(title, source_pk=None):
     """
@@ -1594,15 +1606,67 @@ def contact(request):
 
 @user_passes_test(admin_required)
 def admin_dashboard(request):
-    posts = Post.objects.all().order_by("-created_at")
+    """글 목록. 글이 수백 개라 검색·상태·카테고리로 좁히고 30개씩 나눠 보여 준다."""
+    from django.core.paginator import Paginator
 
-    published_count = Post.objects.filter(is_published=True).count()
-    draft_count = Post.objects.filter(is_published=False).count()
+    query = " ".join(str(request.GET.get("q", "")).split())[:100]
+    status = request.GET.get("status", "")
+    category = request.GET.get("category", "")
+    sort = request.GET.get("sort", "")
+
+    posts = Post.objects.all()
+    if query:
+        posts = posts.filter(Q(title__icontains=query) | Q(tags__icontains=query))
+    if status == "published":
+        posts = posts.filter(is_published=True)
+    elif status == "draft":
+        posts = posts.filter(is_published=False)
+    elif status == "review_passed":
+        posts = posts.filter(is_published=False, ai_review_passed=True)
+    else:
+        status = ""
+    category_labels = dict(Post.CATEGORY_CHOICES)
+    if category in category_labels:
+        posts = posts.filter(category=category)
+    else:
+        category = ""
+    if sort == "views":
+        posts = posts.order_by("-views", "-created_at")
+    elif sort == "updated":
+        posts = posts.order_by("-updated_at")
+    else:
+        sort = ""
+        posts = posts.order_by("-created_at")
+
+    page = Paginator(posts, 30).get_page(request.GET.get("page"))
+
+    filters = request.GET.copy()
+    filters.pop("page", None)
+    status_filters = filters.copy()
+    status_filters.pop("status", None)
+
+    category_counts = dict(
+        Post.objects.values_list("category").annotate(n=Count("id")).values_list("category", "n")
+    )
 
     return render(request, "core/admin_dashboard.html", {
-        "posts": posts,
-        "published_count": published_count,
-        "draft_count": draft_count,
+        "posts": page.object_list,
+        "page": page,
+        "filter_query": filters.urlencode(),
+        "status_query": status_filters.urlencode(),
+        "q": query,
+        "status": status,
+        "category": category,
+        "sort": sort,
+        "category_options": [
+            (code, label, category_counts.get(code, 0))
+            for code, label in Post.CATEGORY_CHOICES
+            if category_counts.get(code, 0)
+        ],
+        "total_count": Post.objects.count(),
+        "published_count": Post.objects.filter(is_published=True).count(),
+        "draft_count": Post.objects.filter(is_published=False).count(),
+        "review_passed_count": Post.objects.filter(is_published=False, ai_review_passed=True).count(),
     })
 
 
@@ -2813,7 +2877,7 @@ def refill_ai_auto_keyword_queue(setting):
     """대기 중인 키워드를 지우고, 시간별 자동글과 같은 순서로 오늘 쓸 키워드를 채웁니다.
 
     운영자 메모가 있는 승인 글감을 먼저 넣고, 나머지는 오늘자 추천
-    (Gemini 웹 검색 이슈 → 네이버 뉴스 → 승인 글감)으로 채운다.
+    (최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감)으로 채운다.
     """
     from .management.commands.run_ai_auto_writer import refill_auto_queue_from_today_news
 
@@ -2940,14 +3004,40 @@ def ai_auto_writer_manage(request):
         messages.success(request, "AI 자동글 생성 설정을 저장했습니다.")
         return redirect("ai_auto_writer_manage")
 
+    from .keyword_quality import friendly_failure, monthly_searches, source_kind, source_label
+
+    queue_items = list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order", "created_at")[:50])
+    for item in queue_items:
+        context_data = {}
+        try:
+            context_data = json.loads(item.news_context or "{}")
+        except (TypeError, ValueError):
+            pass
+        item.source_kind = source_kind(context_data or {"reason": item.reason})
+        item.source_label = source_label(context_data or {"reason": item.reason})
+        searches = monthly_searches(context_data or {"reason": item.reason})
+        item.monthly_searches = f"{searches:,}" if searches else ""
+        item.source_url = context_data.get("source_url", "") if isinstance(context_data, dict) else ""
+        # 출처 꼬리표가 따로 붙으므로 사유에서 "웹 검색 이슈 · " 같은 머리말은 뺀다.
+        reason = " ".join(str(item.reason or "").split())
+        for prefix in ("웹 검색 이슈 · ", "승인 글감 · ", "승인 글감"):
+            if reason.startswith(prefix):
+                reason = reason[len(prefix):]
+                break
+        item.reason_text = reason
+
+    recent_failed = list(AIAutoKeywordQueue.objects.filter(status="failed").order_by("-id")[:10])
+    for item in recent_failed:
+        item.failure_text = friendly_failure(item.error_message)
+
     context = {
-    "ai_auto_setting": setting,
-    "ai_auto_waiting_count": AIAutoKeywordQueue.objects.filter(status="waiting").count(),
-    "ai_auto_done_count": AIAutoKeywordQueue.objects.filter(status="done").count(),
-    "ai_auto_failed_count": AIAutoKeywordQueue.objects.filter(status="failed").count(),
-    "ai_auto_queue_items": AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order", "created_at")[:50],
-    "ai_auto_recent_failed": AIAutoKeywordQueue.objects.filter(status="failed").order_by("-id")[:10],
-}
+        "ai_auto_setting": setting,
+        "ai_auto_waiting_count": AIAutoKeywordQueue.objects.filter(status="waiting").count(),
+        "ai_auto_done_count": AIAutoKeywordQueue.objects.filter(status="done").count(),
+        "ai_auto_failed_count": AIAutoKeywordQueue.objects.filter(status="failed").count(),
+        "ai_auto_queue_items": queue_items,
+        "ai_auto_recent_failed": recent_failed,
+    }
 
     return render(request, "core/ai_auto_writer_manage.html", context)
 from .shorts_maker import make_shorts_for_post

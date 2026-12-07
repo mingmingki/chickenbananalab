@@ -3772,13 +3772,26 @@ def recommend_keywords_from_news(category):
 # CBL_GEMINI_TRENDING_TOPICS_V30_START
 # 오늘자 키워드 추천의 맨 앞 단계. Gemini가 구글 검색으로 찾은 최근 이슈를
 # 실무 글 주제로 바꾼 것(core/trending_topics.py)을 먼저 놓고, 남는 자리를
-# 이전 추천(네이버 뉴스 → 해외·공식 자료 → 승인 글감 → 고정 글감)으로 채운다.
+# 승인 글감 → 국내 뉴스(헤드라인·영어 제목 제외) → 고정 글감 순으로 채운다.
 # "건설실무 실무 핵심 주제 1"처럼 자리만 채우는 문구는 내놓지 않는다.
 _CBL_V30_PREVIOUS_RECOMMEND = recommend_keywords_from_news
 _CBL_V30_PLACEHOLDER_RE = re.compile(r"실무 핵심 주제\s*\d+\s*$")
 
 
 def recommend_keywords_from_news(category):
+    """오늘자 추천 키워드 5개. 순서: 최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감.
+
+    영어 기사 제목, "[속보]"·"…" 같은 헤드라인, 사건·정치 주제는 쓰지 않는다
+    (core/keyword_quality.py). 해외·공식 자료는 원문 제목이라 키워드로 쓰지 않는다.
+    """
+    from .keyword_quality import (
+        SOURCE_APPROVED,
+        SOURCE_NEWS,
+        SOURCE_STATIC,
+        is_usable_keyword,
+        source_kind,
+    )
+
     category = _cbl_today_normalize_category_v25(category)
     limit = 5
 
@@ -3795,22 +3808,31 @@ def recommend_keywords_from_news(category):
     except Exception as error:
         print("[TRENDING_V30_PREVIOUS_ERROR]", f"category={category}", f"error={type(error).__name__}: {error}")
         previous = []
+    previous = [item for item in previous if isinstance(item, dict)]
 
     result = []
     seen = set()
-    for item in list(trending) + list(previous):
-        if not isinstance(item, dict):
-            continue
-        keyword = _cbl_v26_text(item.get("keyword") or "")
-        key = _cbl_ai_topic_normalize_title(keyword)
-        if not keyword or not key or key in seen:
-            continue
-        if _CBL_V30_PLACEHOLDER_RE.search(keyword):
-            continue
-        seen.add(key)
-        result.append(item)
-        if len(result) >= limit:
-            break
+
+    def take(items):
+        for item in items:
+            keyword = _cbl_v26_text(item.get("keyword") or "")
+            key = _cbl_ai_topic_normalize_title(keyword)
+            if len(result) >= limit or not keyword or not key or key in seen:
+                continue
+            if _CBL_V30_PLACEHOLDER_RE.search(keyword):
+                continue
+            seen.add(key)
+            result.append(item)
+
+    take(trending)
+    take([item for item in previous if source_kind(item) == SOURCE_APPROVED])
+    if len(result) < limit:
+        take(_cbl_ai_topic_approved_items(category, seen, limit - len(result)))
+    take([
+        item for item in previous
+        if source_kind(item) == SOURCE_NEWS and is_usable_keyword(item.get("keyword"))
+    ])
+    take([item for item in previous if source_kind(item) == SOURCE_STATIC])
 
     print(
         "[TRENDING_V30_FINAL]",

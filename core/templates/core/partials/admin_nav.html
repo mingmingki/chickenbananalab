@@ -1,0 +1,94 @@
+{% comment %}
+관리 화면 공통 메뉴. 각 관리 화면 맨 위에서
+{% include "core/partials/admin_nav.html" with active="posts" %} 처럼 부른다.
+{% endcomment %}
+<nav class="adm-nav" aria-label="관리 메뉴">
+    <div class="adm-nav-inner">
+        <span class="adm-nav-title">관리</span>
+        <div class="adm-nav-group">
+            <a href="{% url 'admin_dashboard' %}" class="{% if active == 'posts' %}is-active{% endif %}">글 목록</a>
+            <a href="{% url 'post_create' %}" class="{% if active == 'write' %}is-active{% endif %}">새 글</a>
+            <a href="{% url 'ai_auto_writer_manage' %}" class="{% if active == 'auto_writer' %}is-active{% endif %}">시간별 자동글</a>
+            <a href="{% url 'ai_fallback_topic_manage' %}" class="{% if active == 'topics' %}is-active{% endif %}">AI 글감</a>
+            <a href="{% url 'experience_vault' %}" class="{% if active == 'vault' %}is-active{% endif %}">경험창고</a>
+        </div>
+        <div class="adm-nav-group">
+            <a href="{% url 'site_stats' %}" class="{% if active == 'stats' %}is-active{% endif %}">사이트 통계</a>
+            <a href="{% url 'gemini_usage_dashboard' %}" class="{% if active == 'gemini' %}is-active{% endif %}">Gemini 사용량</a>
+            <a href="{% url 'member_manage' %}" class="{% if active == 'members' %}is-active{% endif %}">회원</a>
+        </div>
+        <div class="adm-nav-group adm-nav-tools">
+            <a href="{% url 'mini_capcut_home' %}" onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;">AB치킨D컷 ↗</a>
+            <a href="/admin/">Django 관리자 ↗</a>
+        </div>
+    </div>
+</nav>
+<style>
+    .adm-nav {
+        border-bottom: 1px solid #e5e7eb;
+        background: #ffffff;
+    }
+    .adm-nav-inner {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 10px 20px;
+        display: flex;
+        align-items: center;
+        gap: 6px 14px;
+        flex-wrap: wrap;
+    }
+    .adm-nav-title {
+        color: #0f172a;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        margin-right: 2px;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+    .adm-nav-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding-left: 14px;
+        border-left: 1px solid #e5e7eb;
+    }
+    .adm-nav-group a {
+        padding: 7px 11px;
+        border-radius: 9px;
+        color: #475569;
+        font-size: 13px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .adm-nav-group a:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+    .adm-nav-group a.is-active {
+        background: #0f172a;
+        color: #ffffff;
+    }
+    .adm-nav-tools {
+        margin-left: auto;
+    }
+    .adm-nav-tools a {
+        color: #64748b;
+        font-weight: 700;
+    }
+    @media (max-width: 760px) {
+        .adm-nav-inner {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding: 8px 14px;
+        }
+        .adm-nav-group {
+            flex-wrap: nowrap;
+            flex-shrink: 0;
+        }
+        .adm-nav-tools {
+            margin-left: 0;
+        }
+    }
+</style>

@@ -241,7 +241,8 @@ def _fetch_group(group):
 
     from .ai_writer import get_gemini_client
 
-    response = get_gemini_client().models.generate_content(
+    client = get_gemini_client()
+    response = client.models.generate_content(
         model=MODEL,
         contents=build_prompt(group, popular=popular_keywords_for(group)),
         config=types.GenerateContentConfig(

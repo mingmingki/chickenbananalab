@@ -244,7 +244,8 @@ def review_post_value(title, content, keyword="", reason=""):
 
     from .ai_writer import get_gemini_client
 
-    response = get_gemini_client().models.generate_content(
+    client = get_gemini_client()
+    response = client.models.generate_content(
         model=REVIEW_MODEL,
         contents=build_value_review_prompt(title, content, keyword, reason),
         config=types.GenerateContentConfig(
