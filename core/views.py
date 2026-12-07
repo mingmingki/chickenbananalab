@@ -2884,9 +2884,9 @@ def refill_ai_auto_keyword_queue(setting):
     if not get_enabled_ai_auto_categories(setting):
         raise ValueError("사용할 카테고리를 1개 이상 선택해주세요.")
 
-    with transaction.atomic():
-        AIAutoKeywordQueue.objects.filter(status="waiting").delete()
-        return refill_auto_queue_from_today_news(setting)
+    # 대기 키워드는 새 키워드를 저장하는 순간에 바꾼다. 예전에는 지운 뒤 트랜잭션 안에서
+    # 웹 검색을 기다려, 그동안 사이트의 다른 쓰기(로그인·방문 기록)가 잠금에 막혔다.
+    return refill_auto_queue_from_today_news(setting, replace_waiting=True)
 
 
 @user_passes_test(admin_required)
@@ -3004,7 +3004,11 @@ def ai_auto_writer_manage(request):
         messages.success(request, "AI 자동글 생성 설정을 저장했습니다.")
         return redirect("ai_auto_writer_manage")
 
+    from . import trending_topics
     from .keyword_quality import friendly_failure, monthly_searches, source_kind, source_label
+
+    # 버튼을 누르기 전에 최신 이슈 검색(1분 안팎)을 미리 시작해 둔다. 캐시가 차 있으면 아무것도 안 한다.
+    trending_topics.warm_up()
 
     queue_items = list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order", "created_at")[:50])
     for item in queue_items:

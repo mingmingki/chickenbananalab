@@ -140,6 +140,12 @@ class AutoWriterQueueTests(AdminPagesTestCase):
         self.assertNotIn("sk-proj", html)
 
 
+    def test_opening_the_page_starts_the_keyword_search_in_advance(self):
+        with patch("core.trending_topics.warm_up") as warm_up:
+            self.client.get("/dashboard/ai-auto-writer/")
+        warm_up.assert_called_once_with()
+
+
 class PostListTests(AdminPagesTestCase):
     def setUp(self):
         super().setUp()

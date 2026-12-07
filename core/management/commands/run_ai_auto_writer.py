@@ -500,10 +500,12 @@ def approved_topic_candidates(category, category_label, count, accepted):
     return selected
 
 
-def refill_auto_queue_from_today_news(setting):
+def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     """운영자 메모가 있는 승인 글감을 먼저 넣고, 남는 자리는 오늘자 키워드 추천으로 채웁니다.
 
     기존 대기열·완료 글과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
+    replace_waiting이면 대기 중인 키워드를 새 키워드로 바꿉니다. 지우기는 저장 직전에
+    해서, 웹 검색·뉴스 수집(1분 안팎)을 하는 동안 SQLite 쓰기 잠금을 잡고 있지 않습니다.
     """
     keyword_count = safe_int(getattr(setting, "keyword_count_per_category", 5), default=5, min_value=1, max_value=5)
     enabled_categories = get_enabled_auto_news_categories(setting)
@@ -511,7 +513,10 @@ def refill_auto_queue_from_today_news(setting):
         raise ValueError("시간별 자동작성에 사용할 카테고리가 선택되지 않았습니다.")
 
     globally_accepted = []
-    for queue_item in AIAutoKeywordQueue.objects.all().only("keyword", "news_context"):
+    existing_items = AIAutoKeywordQueue.objects.all()
+    if replace_waiting:
+        existing_items = existing_items.exclude(status="waiting")
+    for queue_item in existing_items.only("keyword", "news_context"):
         source_url = ""
         try:
             source_url = json.loads(queue_item.news_context or "{}").get("source_url", "")
@@ -549,6 +554,8 @@ def refill_auto_queue_from_today_news(setting):
     next_order = int(AIAutoKeywordQueue.objects.order_by("-order").values_list("order", flat=True).first() or 0) + 1
     created_count = 0
     with transaction.atomic():
+        if replace_waiting:
+            AIAutoKeywordQueue.objects.filter(status="waiting").delete()
         for keyword_index in range(keyword_count):
             for category, _label in enabled_categories:
                 items = recommended_by_category.get(category, [])
