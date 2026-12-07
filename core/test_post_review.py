@@ -54,6 +54,23 @@ class ValueReviewParseTests(TestCase):
             self.assertIn(text, prompt)
 
 
+    def test_reviewer_sees_tables_and_lists_without_image_placeholders(self):
+        # 2026-12-08 운영: 한 줄로 붙인 본문을 받은 검토 모델이 "표 서식이 깨졌다",
+        # "[[IMAGE_1]]이 보인다"며 점수를 깎았다.
+        html = (
+            "<h2>점검 순서</h2><p>먼저 확인합니다.</p>[[IMAGE_1]]"
+            "<ul><li>작업 시작 시점</li><li>조치 담당자</li></ul>"
+            "<table class='info-table'><tr><th>항목</th><th>기준</th></tr>"
+            "<tr><td>평가 시점</td><td>작업 전&nbsp;완료</td></tr></table>"
+        )
+        prompt = quality.build_value_review_prompt("제목", html, keyword="키워드")
+        self.assertNotIn("[[IMAGE_1]]", prompt)
+        self.assertIn("## 점검 순서", prompt)
+        self.assertIn("- 작업 시작 시점", prompt)
+        self.assertIn("| 평가 시점 | 작업 전 완료 |", prompt)
+        self.assertIn("서식과 사진은 평가하지 않는다", prompt)
+
+
 class ReviewPostTests(TestCase):
     def test_mechanical_problems_fail_before_asking_gemini(self):
         with value_review(PASS):

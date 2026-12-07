@@ -1013,6 +1013,15 @@ def _gemini_generate_text_once(prompt):
 
 
 # CBL_AI_TEXT_RETRY_START
+def generate_post_body_text(prompt):
+    """자동글·글쓰기 본문 생성. OPENAI_BLOG_API_KEY가 있으면 GPT(기본 gpt-6-luna), 없으면 Gemini."""
+    from . import post_body_ai
+
+    if post_body_ai.is_configured():
+        return post_body_ai.generate_text(prompt)
+    return gemini_generate_text(prompt)
+
+
 def gemini_generate_text(*args, **kwargs):
     """
     Gemini 텍스트 생성 자동 재시도 래퍼.
@@ -2151,7 +2160,7 @@ FAQ 작성 조건:
 - 제목을 content 맨 앞에 다시 반복하지 마라.
 """
 
-    text = gemini_generate_text(prompt)
+    text = generate_post_body_text(prompt)
     data = extract_json(text)
 
     if not data:
