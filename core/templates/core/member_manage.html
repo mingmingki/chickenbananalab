@@ -7,6 +7,7 @@
 {% block title %}회원 관리 | ABCHICKEND{% endblock %}
 
 {% block content %}
+{% include "core/partials/admin_nav.html" with active="members" %}
 
 <section class="section">
     <div class="container">
@@ -16,7 +17,6 @@
                 <h2>회원 관리</h2>
             </div>
 
-            <a href="{% url 'home' %}" class="list-btn">홈으로</a>
         </div>
 
         <div style="overflow-x:auto;">

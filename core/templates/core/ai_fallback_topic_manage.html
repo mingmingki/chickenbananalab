@@ -3,6 +3,7 @@
 {% block title %}AI 기본글감 관리 | ABCHICKEND{% endblock %}
 
 {% block content %}
+{% include "core/partials/admin_nav.html" with active="topics" %}
 <style>
   .ai-topic-page {
     max-width: 1320px;
@@ -356,7 +357,6 @@
         AI가 만든 글감은 바로 노출되지 않고, 관리자가 승인한 항목만 추천됩니다.
       </p>
     </div>
-    <a class="ai-topic-back" href="{% url 'home' %}">홈으로</a>
   </div>
 
   <div class="ai-topic-alert">

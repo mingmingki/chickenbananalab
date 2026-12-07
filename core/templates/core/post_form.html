@@ -9,6 +9,7 @@
 {% endblock %}
 
 {% block content %}
+{% if user.is_staff %}{% if mode == "update" %}{% include "core/partials/admin_nav.html" with active="" %}{% else %}{% include "core/partials/admin_nav.html" with active="write" %}{% endif %}{% endif %}
 
 <section class="editor-page">
     <form

@@ -269,6 +269,7 @@
 {% endcomment %}
 
 {% block content %}
+{% include "core/partials/admin_nav.html" with active="auto_writer" %}
 
 <style>
     .ai-auto-page {
@@ -661,6 +662,40 @@
         color: #94a3b8;
         font-size: 12px;
         font-weight: 700;
+    }
+
+    .ai-keyword-source-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+
+    .ai-keyword-source {
+        display: inline-flex;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 900;
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .ai-keyword-source.is-trend { background: #e0f2fe; color: #0369a1; }
+    .ai-keyword-source.is-approved { background: #ede9fe; color: #6d28d9; }
+    .ai-keyword-source.is-news { background: #fef3c7; color: #a16207; }
+    .ai-keyword-source.is-overseas { background: #fee2e2; color: #b91c1c; }
+
+    .ai-keyword-volume {
+        color: #0f766e;
+        font-size: 11px;
+        font-weight: 900;
+    }
+
+    .ai-keyword-queue-card small a {
+        color: #2563eb;
+        text-decoration: underline;
     }
 
     .ai-keyword-queue-empty {
@@ -1056,7 +1091,7 @@
                 </div>
 
                 <div class="ai-auto-help">
-                    운영자 메모가 있는 승인 글감을 먼저, 나머지는 오늘의 추천키워드(Gemini 웹 검색 이슈 → 네이버 뉴스 → 승인 글감)로
+                    운영자 메모가 있는 승인 글감을 먼저, 나머지는 오늘의 추천키워드(최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감)로
                     대기열을 채운 뒤, 설정한 간격에 따라 위 순서대로 글을 1개씩 만듭니다.
                     가치 검토에서 떨어진 글은 저장하지 않고 아래 "검토에서 떨어진 키워드"에 이유를 남깁니다.
                 </div>
@@ -1092,26 +1127,24 @@
                                     </span>
                                 </div>
 
+                                <div class="ai-keyword-source-row">
+                                    <span class="ai-keyword-source is-{{ item.source_kind }}">{{ item.source_label }}</span>
+                                    {% if item.monthly_searches %}
+                                        <span class="ai-keyword-volume">네이버 월 {{ item.monthly_searches }}회 검색</span>
+                                    {% endif %}
+                                </div>
+
                                 <strong>
                                     {{ item.keyword }}
                                 </strong>
 
-                                {% if item.reason %}
-                                    <p>
-                                        관련 뉴스: {{ item.reason }}
-                                    </p>
-                                {% elif item.news_context %}
-                                    <p>
-                                        관련 뉴스: {{ item.news_context }}
-                                    </p>
-                                {% else %}
-                                    <p>
-                                        관련 뉴스 요약이 아직 없습니다.
-                                    </p>
+                                {% if item.reason_text %}
+                                    <p>{{ item.reason_text|truncatechars:160 }}</p>
                                 {% endif %}
 
                                 <small>
                                     등록일 {{ item.created_at|date:"Y.m.d H:i" }}
+                                    {% if item.source_url %}· <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">근거 자료</a>{% endif %}
                                 </small>
                             </div>
                         {% endfor %}
@@ -1137,16 +1170,13 @@
                         {% for item in ai_auto_recent_failed %}
                             <li>
                                 <strong>{{ item.keyword }}</strong>
-                                <span>{{ item.error_message|truncatechars:300 }}</span>
+                                <span>{{ item.failure_text }}</span>
                             </li>
                         {% endfor %}
                     </ul>
                 </div>
             {% endif %}
 
-            <a href="{% url 'admin_dashboard' %}" class="ai-auto-back">
-                글 목록 관리로 돌아가기
-            </a>
 
         </div>
 

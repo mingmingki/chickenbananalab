@@ -7,6 +7,7 @@
 {% block title %}사이트 통계 | ABCHICKEND{% endblock %}
 
 {% block content %}
+{% include "core/partials/admin_nav.html" with active="stats" %}
 
 <section class="stats-page-section">
     <div class="container">
@@ -18,9 +19,6 @@
                 <p>글 수, 조회수, 카테고리별 현황과 방문자 추이를 한눈에 확인합니다.</p>
             </div>
 
-            <a href="{% url 'admin_dashboard' %}" class="stats-back-btn">
-                글 목록 관리
-            </a>
         </div>
 
         <div class="stats-summary-grid">

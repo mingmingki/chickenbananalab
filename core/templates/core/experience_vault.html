@@ -7,6 +7,7 @@
 {% block title %}경험창고 | ABCHICKEND{% endblock %}
 
 {% block content %}
+{% include "core/partials/admin_nav.html" with active="vault" %}
 
 <section class="section">
     <div class="container">
@@ -21,9 +22,6 @@
                 </p>
             </div>
 
-            <a href="{% url 'home' %}" class="cancel-btn">
-                홈으로
-            </a>
         </div>
 
         <form method="post" style="

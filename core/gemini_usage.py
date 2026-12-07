@@ -51,6 +51,10 @@ _FEATURE_STACK_RULES = (
     ("generate_post_topics", "ai_topic_planning"),
     ("recommend_today_keywords", "ai_keyword_recommendation"),
     ("_cbl_v22_generate_group", "naver_keyword_search"),
+    # Today's keyword search (core/trending_topics.py) runs in a worker thread,
+    # so its own function is the only name on the stack.
+    ("_fetch_group", "naver_keyword_search"),
+    ("review_post_value", "ai_factcheck"),
     ("generate_ai_post", "ai_post_body"),
 )
 
@@ -189,8 +193,13 @@ def _save_usage_log(**values):
 
 
 class _TrackedModelsProxy:
-    def __init__(self, inner):
+    def __init__(self, inner, owner=None):
         self._inner = inner
+        # google-genai closes its HTTP connection when the Client object is
+        # garbage-collected. Code such as ``get_gemini_client().models.generate_content(...)``
+        # keeps only ``.models``, so hold the Client here or every such call fails
+        # with "Cannot send a request, as the client has been closed."
+        self._owner = owner
 
     def __getattr__(self, name):
         return getattr(self._inner, name)
@@ -274,7 +283,7 @@ class _TrackedModelsProxy:
 class _TrackedClientProxy:
     def __init__(self, inner):
         self._inner = inner
-        self.models = _TrackedModelsProxy(inner.models)
+        self.models = _TrackedModelsProxy(inner.models, owner=inner)
 
     def __getattr__(self, name):
         return getattr(self._inner, name)

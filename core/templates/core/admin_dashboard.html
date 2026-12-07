@@ -444,177 +444,241 @@
 
 {% block content %}
 
-<div style="margin:14px 0; display:flex; justify-content:flex-end;">
-    <a href="{% url 'mini_capcut_home' %}"
-       onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;"
-       style="display:inline-flex; align-items:center; gap:8px; padding:12px 16px; border-radius:14px; background:#111827; color:white; text-decoration:none; font-weight:900;">
-       🎬 AB치킨D컷 열기
-    </a>
-</div>
+{% include "core/partials/admin_nav.html" with active="posts" %}
 
+<section class="adm-posts">
+    <div class="adm-wrap">
 
-<section class="section">
-    <div class="container">
-
-        <div class="dashboard-header">
+        <header class="adm-head">
             <div>
-                <span class="dashboard-label">Management</span>
                 <h1>글 목록 관리</h1>
-                <p>등록된 글의 공개 상태를 확인하고 수정하거나 삭제할 수 있습니다.</p>
+                <p>검색하거나 상태·카테고리로 좁혀서 공개, 수정, 삭제합니다.</p>
             </div>
+            <a href="{% url 'post_create' %}" class="adm-btn adm-btn-primary">새 글 쓰기</a>
+        </header>
 
-            <a data-cbl-write-admin-only-v2="1" {% if not user.is_staff %}style="display:none !important;" aria-hidden="true" tabindex="-1"{% endif %} href="{% url 'post_create' %}" class="save-btn"> <!-- CBL_WRITE_LINK_ADMIN_ONLY_V2 -->
-                새 글 작성
-            </a>
-        </div>
+        <nav class="adm-tabs" aria-label="글 상태">
+            <a href="?{{ status_query }}" class="{% if not status %}is-active{% endif %}">전체 <b>{{ total_count }}</b></a>
+            <a href="?status=published{% if status_query %}&amp;{{ status_query }}{% endif %}" class="{% if status == 'published' %}is-active{% endif %}">공개 <b>{{ published_count }}</b></a>
+            <a href="?status=draft{% if status_query %}&amp;{{ status_query }}{% endif %}" class="{% if status == 'draft' %}is-active{% endif %}">초안 <b>{{ draft_count }}</b></a>
+            <a href="?status=review_passed{% if status_query %}&amp;{{ status_query }}{% endif %}" class="{% if status == 'review_passed' %}is-active{% endif %}" title="AI 가치 검토를 통과한 비공개 초안">검토 통과 초안 <b>{{ review_passed_count }}</b></a>
+        </nav>
 
-        <div class="dashboard-summary-grid">
-            <div class="dashboard-summary-card">
-                <span>전체 글</span>
-                <strong>{{ posts|length }}</strong>
-            </div>
+        <form method="get" class="adm-filter" role="search">
+            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+            <input type="search" name="q" value="{{ q }}" placeholder="제목이나 태그로 검색" aria-label="검색어">
+            <select name="category" aria-label="카테고리">
+                <option value="">전체 카테고리</option>
+                {% for code, label, count in category_options %}
+                    <option value="{{ code }}" {% if code == category %}selected{% endif %}>{{ label }} ({{ count }})</option>
+                {% endfor %}
+            </select>
+            <select name="sort" aria-label="정렬">
+                <option value="" {% if not sort %}selected{% endif %}>최근 등록순</option>
+                <option value="updated" {% if sort == 'updated' %}selected{% endif %}>최근 수정순</option>
+                <option value="views" {% if sort == 'views' %}selected{% endif %}>조회수순</option>
+            </select>
+            <button type="submit" class="adm-btn">검색</button>
+            {% if q or category or sort %}
+                <a href="?{% if status %}status={{ status }}{% endif %}" class="adm-link">조건 지우기</a>
+            {% endif %}
+        </form>
 
-            <div class="dashboard-summary-card">
-                <span>공개 글</span>
-                <strong>{{ published_count|default:0 }}</strong>
-            </div>
+        <p class="adm-result">
+            {{ page.paginator.count }}개
+            {% if page.paginator.num_pages > 1 %}· {{ page.number }} / {{ page.paginator.num_pages }}쪽{% endif %}
+        </p>
 
-            <div class="dashboard-summary-card">
-                <span>비공개 초안</span>
-                <strong>{{ draft_count|default:0 }}</strong>
-            </div>
-        </div>
-
-        <div class="dashboard-post-list">
+        <ul class="adm-post-list">
             {% for post in posts %}
-                <div class="dashboard-post-item">
+                <li class="adm-post">
+                    <a href="{{ post.get_absolute_url }}" class="adm-post-thumb" tabindex="-1" aria-hidden="true">
+                        {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" loading="lazy">{% endif %}
+                    </a>
 
-                    <div class="dashboard-post-main">
-                        <div class="dashboard-post-top">
+                    <div class="adm-post-body">
+                        <div class="adm-post-tags">
                             {% if post.is_published %}
-                                <span class="dashboard-status published">공개</span>
+                                <span class="adm-chip is-published">공개</span>
                             {% else %}
-                                <span class="dashboard-status draft">초안</span>
+                                <span class="adm-chip is-draft">초안</span>
+                                {% if post.ai_review_passed %}<span class="adm-chip is-passed">검토 통과</span>{% elif post.ai_review_passed is False %}<span class="adm-chip is-failed" title="{{ post.ai_review_note|truncatechars:200 }}">검토 미통과</span>{% endif %}
                             {% endif %}
-
-                            <span class="dashboard-category">
-                                {{ post.get_category_display }}
-                            </span>
+                            <span class="adm-chip">{{ post.get_category_display }}</span>
+                            {% if post.shorts_status == "processing" %}<span class="adm-chip is-draft">쇼츠 제작중</span>{% elif post.shorts_status == "failed" %}<span class="adm-chip is-failed">쇼츠 실패</span>{% elif post.shorts_video %}<span class="adm-chip">쇼츠 있음</span>{% endif %}
                         </div>
-
-                        <a href="{{ post.get_absolute_url }}" class="dashboard-post-title">
-                            {{ post.title }}
-                        </a>
-
-                        <p class="dashboard-post-meta">
-                            등록일 {{ post.created_at|date:"Y.m.d H:i" }}
-                            · 수정일 {{ post.updated_at|date:"Y.m.d H:i" }}
-                            · 조회수 {{ post.views|default:0 }}
+                        <a href="{{ post.get_absolute_url }}" class="adm-post-title">{{ post.title }}</a>
+                        <p class="adm-post-meta">
+                            등록 {{ post.created_at|date:"Y.m.d H:i" }}
+                            {% if post.updated_at|date:"YmdHi" != post.created_at|date:"YmdHi" %}· 수정 {{ post.updated_at|date:"Y.m.d H:i" }}{% endif %}
+                            · 조회 {{ post.views|default:0 }}
                         </p>
                     </div>
 
-                    <div class="dashboard-post-actions">
-                        <a href="{{ post.get_absolute_url }}" class="cancel-btn">
-                            보기
-                        </a>
+                    <div class="adm-post-actions">
+                        <a href="{% url 'post_update' post.pk %}" class="adm-btn">수정</a>
+                        {% if post.is_published %}
+                            <form method="post" action="{% url 'post_unpublish' post.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="adm-btn" onclick="return confirm('이 글을 비공개 초안으로 바꿀까요?');">비공개로</button>
+                            </form>
+                        {% else %}
+                            <form method="post" action="{% url 'post_publish' post.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="adm-btn adm-btn-primary" onclick="return confirm('이 글을 공개할까요?{% if post.ai_review_passed is not None %} AI 글은 공개 전에 품질 검토를 한 번 더 합니다.{% endif %}');">공개하기</button>
+                            </form>
+                        {% endif %}
 
-                        <a href="{% url 'post_update' post.pk %}" class="save-btn">
-                            수정
-                        </a>
-
-                        <form
-                            method="post"
-                            action="{% url 'post_delete' post.pk %}"
-                            onsubmit="return confirm('정말 이 글을 삭제하시겠습니까? 삭제 후 복구할 수 없습니다.');"
-                            style="display:inline;"
-                        >
-                            {% csrf_token %}
-                            <button
-                                type="submit"
-                                style="
-                                    padding: 10px 16px;
-                                    border: 0;
-                                    border-radius: 12px;
-                                    background: #dc2626;
-                                    color: #ffffff;
-                                    font-weight: 800;
-                                    cursor: pointer;
-                                    font-size: 14px;
-                                    line-height: 1;
-                                "
-                            >
-                                삭제
-                            </button>
-                        </form>
-
-<div class="shorts-action-box">
-    <form method="post" action="{% url 'post_generate_shorts' post.id %}" class="shorts-inline-form">
-        {% csrf_token %}
-        <button type="submit"
-            onclick="return confirm('이 글로 쇼츠 영상을 제작할까요? 제작 중에는 잠시 시간이 걸릴 수 있습니다.');"
-            class="dashboard-btn dashboard-btn-shorts"
-            style="min-width:118px;height:44px;padding:0 16px;border-radius:14px;border:0;background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff;font-size:13px;font-weight:800;line-height:44px;letter-spacing:-0.05em;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;cursor:pointer;">
-            쇼츠 영상 제작
-        </button>
-    </form>
-
-    {% if post.shorts_video %}
-        <a href="{{ post.shorts_video.url }}" class="manage-btn shorts-download-btn" download>
-            쇼츠 다운로드
-        </a>
-
-<a href="{% url 'mini_capcut_editor' post.id %}"
-   onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;"
-   style="display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:12px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:900;white-space:nowrap;">
-   쇼츠영상수정
-</a>
-    {% endif %}
-
-    {% if post.shorts_status == "processing" %}
-        <span class="shorts-status">제작중</span>
-    {% elif post.shorts_status == "failed" %}
-        <span class="shorts-status shorts-failed">실패</span>
-    {% elif post.shorts_status == "done" %}
-    {% endif %}
-</div>
-
-
-                        <form
-                            method="post"
-                            action="{% url 'post_translate_english' post.pk %}"
-                            onsubmit="return showEnglishTranslateLoading(this);"
-                            style="display:inline;"
-                        >
-                            {% csrf_token %}
-                            <button
-                                type="submit"
-                                style="
-                                    padding: 10px 16px;
-                                    border: 0;
-                                    border-radius: 12px;
-                                    background: #2563eb;
-                                    color: #ffffff;
-                                    font-weight: 800;
-                                    cursor: pointer;
-                                    font-size: 14px;
-                                    line-height: 1;
-                                "
-                            >
-                                영어자동번역
-                            </button>
-                        </form>
+                        <details class="adm-more">
+                            <summary class="adm-btn" aria-label="더 보기">⋯</summary>
+                            <div class="adm-more-menu">
+                                <form method="post" action="{% url 'post_generate_shorts' post.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" onclick="return confirm('이 글로 쇼츠 영상을 제작할까요? 제작 중에는 잠시 시간이 걸릴 수 있습니다.');">쇼츠 영상 제작</button>
+                                </form>
+                                {% if post.shorts_video %}
+                                    <a href="{{ post.shorts_video.url }}" download>쇼츠 다운로드</a>
+                                    <a href="{% url 'mini_capcut_editor' post.id %}" onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;">쇼츠 영상 수정</a>
+                                {% endif %}
+                                <form method="post" action="{% url 'post_translate_english' post.pk %}" onsubmit="return showEnglishTranslateLoading(this);">
+                                    {% csrf_token %}
+                                    <button type="submit">영어로 자동 번역</button>
+                                </form>
+                                <form method="post" action="{% url 'post_delete' post.pk %}" onsubmit="return confirm('정말 이 글을 삭제하시겠습니까? 삭제 후 복구할 수 없습니다.');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" class="is-danger">삭제</button>
+                                </form>
+                            </div>
+                        </details>
                     </div>
-
-                </div>
+                </li>
             {% empty %}
-                <div class="dashboard-empty">
-                    아직 등록된 글이 없습니다.
-                </div>
+                <li class="adm-empty">
+                    {% if q or category or status %}조건에 맞는 글이 없습니다.{% else %}아직 등록된 글이 없습니다.{% endif %}
+                </li>
             {% endfor %}
-        </div>
+        </ul>
+
+        {% if page.has_other_pages %}
+            <nav class="adm-pages" aria-label="쪽 이동">
+                {% if page.has_previous %}
+                    <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page.previous_page_number }}">이전</a>
+                {% endif %}
+                {% for number in page.paginator.page_range %}
+                    {% if number == page.number %}
+                        <span class="is-active" aria-current="page">{{ number }}</span>
+                    {% elif number == 1 or number == page.paginator.num_pages or number|add:"-3" < page.number and number|add:"3" > page.number %}
+                        <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ number }}">{{ number }}</a>
+                    {% elif number == 2 or number == page.paginator.num_pages|add:"-1" %}
+                        <span class="adm-gap">…</span>
+                    {% endif %}
+                {% endfor %}
+                {% if page.has_next %}
+                    <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page.next_page_number }}">다음</a>
+                {% endif %}
+            </nav>
+        {% endif %}
 
     </div>
 </section>
+
+<style>
+    .adm-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+    .adm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+    .adm-head h1 { margin: 0; font-size: 28px; font-weight: 900; color: #0f172a; letter-spacing: -0.03em; }
+    .adm-head p { margin: 6px 0 0; color: #64748b; font-size: 14px; }
+    .adm-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 36px; padding: 0 14px; border-radius: 10px;
+        border: 1px solid #d7dde5; background: #ffffff; color: #0f172a;
+        font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer; white-space: nowrap;
+        list-style: none;
+    }
+    .adm-btn:hover { border-color: #94a3b8; background: #f8fafc; }
+    .adm-btn-primary { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+    .adm-btn-primary:hover { background: #1e293b; border-color: #1e293b; }
+    .adm-link { color: #64748b; font-size: 13px; font-weight: 700; }
+    .adm-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #e5e7eb; margin-bottom: 14px; }
+    .adm-tabs a { padding: 10px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: #64748b; font-size: 14px; font-weight: 800; text-decoration: none; }
+    .adm-tabs a b { margin-left: 4px; color: #94a3b8; font-weight: 800; }
+    .adm-tabs a.is-active { color: #0f172a; border-bottom-color: #0f172a; }
+    .adm-tabs a.is-active b { color: #0f172a; }
+    .adm-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .adm-filter input[type=search], .adm-filter select {
+        height: 36px; padding: 0 12px; border: 1px solid #d7dde5; border-radius: 10px;
+        background: #ffffff; color: #0f172a; font-size: 14px;
+    }
+    .adm-filter input[type=search] { flex: 1 1 260px; min-width: 200px; }
+    .adm-result { margin: 14px 0 8px; color: #64748b; font-size: 13px; font-weight: 700; }
+    .adm-post-list { list-style: none; margin: 0; padding: 0; border: 1px solid #e5e7eb; border-radius: 14px; background: #ffffff; }
+    .adm-post { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 16px; border-top: 1px solid #eef1f4; }
+    .adm-post:first-child { border-top: 0; }
+    .adm-post:hover { background: #fafbfc; }
+    .adm-post-thumb { display: block; width: 88px; height: 58px; border-radius: 8px; overflow: hidden; background: #f1f5f9; }
+    .adm-post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .adm-post-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+    .adm-chip { display: inline-flex; padding: 2px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 800; }
+    .adm-chip.is-published { background: #dcfce7; color: #166534; }
+    .adm-chip.is-draft { background: #fef3c7; color: #92400e; }
+    .adm-chip.is-passed { background: #e0f2fe; color: #075985; }
+    .adm-chip.is-failed { background: #fee2e2; color: #991b1b; }
+    .adm-post-title { display: block; color: #0f172a; font-size: 15px; font-weight: 800; line-height: 1.45; text-decoration: none; word-break: keep-all; }
+    .adm-post-title:hover { text-decoration: underline; }
+    .adm-post-meta { margin: 4px 0 0; color: #94a3b8; font-size: 12px; }
+    .adm-post-actions { display: flex; align-items: center; gap: 6px; }
+    .adm-post-actions form { margin: 0; }
+    .adm-more { position: relative; }
+    .adm-more > summary::-webkit-details-marker { display: none; }
+    .adm-more > summary { width: 36px; padding: 0; }
+    .adm-more-menu {
+        position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 180px;
+        padding: 6px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    }
+    .adm-more-menu form { margin: 0; }
+    .adm-more-menu a, .adm-more-menu button {
+        display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: none;
+        color: #0f172a; font-size: 13px; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer;
+    }
+    .adm-more-menu a:hover, .adm-more-menu button:hover { background: #f1f5f9; }
+    /* style.css가 예전 목록용으로 쇼츠 버튼을 크게 칠한다(!important). 메뉴 안에서는 다른 항목과 같게. */
+    .adm-more-menu form[action*="generate-shorts"] { display: block !important; }
+    .adm-more-menu form[action*="generate-shorts"] button {
+        display: block !important; min-width: 0 !important; width: 100% !important; height: auto !important;
+        padding: 9px 10px !important; border-radius: 8px !important; background: none !important;
+        color: #0f172a !important; font-size: 13px !important; font-weight: 700 !important;
+        line-height: 1.4 !important; text-align: left !important; transform: none !important; filter: none !important;
+    }
+    .adm-more-menu form[action*="generate-shorts"] button:hover { background: #f1f5f9 !important; }
+    .adm-more-menu .is-danger { color: #b91c1c; }
+    .adm-more-menu .is-danger:hover { background: #fef2f2; }
+    .adm-empty { padding: 40px 20px; text-align: center; color: #64748b; font-weight: 700; }
+    .adm-pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 20px; }
+    .adm-pages a, .adm-pages span { min-width: 36px; height: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 13px; font-weight: 800; color: #475569; text-decoration: none; }
+    .adm-pages a:hover { background: #f1f5f9; }
+    .adm-pages .is-active { background: #0f172a; color: #ffffff; }
+    .adm-pages .adm-gap { min-width: 20px; padding: 0; color: #94a3b8; }
+    @media (max-width: 760px) {
+        .adm-head { flex-direction: column; align-items: stretch; }
+        .adm-post { grid-template-columns: 64px minmax(0, 1fr); }
+        .adm-post-thumb { width: 64px; height: 44px; }
+        .adm-post-actions { grid-column: 1 / -1; justify-content: flex-end; }
+    }
+</style>
+
+<script>
+    // 열린 "⋯" 메뉴는 바깥을 누르거나 다른 메뉴를 열면 닫는다.
+    document.addEventListener("click", function (event) {
+        document.querySelectorAll(".adm-more[open]").forEach(function (menu) {
+            if (!menu.contains(event.target)) {
+                menu.removeAttribute("open");
+            }
+        });
+    });
+</script>
 
 <div id="englishTranslateOverlay" style="
     display: none;
