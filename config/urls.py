@@ -4,6 +4,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
+from django.templatetags.static import static as static_url
+from django.views.generic.base import RedirectView
 
 from django.contrib.sitemaps.views import sitemap
 from core.sitemaps import StaticViewSitemap, PostSitemap
@@ -37,6 +39,9 @@ urlpatterns = [
 
     # AdSense ads.txt
     path("ads.txt", ads_txt, name="ads_txt"),
+
+    # Browsers and crawlers ask for /favicon.ico at the root.
+    path("favicon.ico", RedirectView.as_view(url=static_url("core/images/favicon.ico"), permanent=True)),
 
     # sitemap / robots
     path(

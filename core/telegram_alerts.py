@@ -1,4 +1,5 @@
 import html
+import threading
 import urllib.parse
 import urllib.request
 
@@ -80,6 +81,18 @@ def send_telegram_message(message):
         return False
 
 
+
+def _send_quietly(message):
+    try:
+        send_telegram_message(message)
+    except Exception:
+        pass
+
+
+def send_telegram_message_in_background(message):
+    """Send without making the visitor wait for the Telegram API (~0.35 s)."""
+    threading.Thread(target=_send_quietly, args=(message,), daemon=True, name="telegram-alert").start()
+
 def notify_site_visit(request):
     if not getattr(settings, "TELEGRAM_NOTIFY_VISIT", True):
         return
@@ -121,7 +134,7 @@ def notify_site_visit(request):
         f"User-Agent:\n{html.escape(user_agent[:300])}"
     )
 
-    send_telegram_message(message)
+    send_telegram_message_in_background(message)
 
 
 def notify_post_view(request, post):
@@ -166,7 +179,7 @@ def notify_post_view(request, post):
         f"User-Agent:\n{html.escape(user_agent[:300])}"
     )
 
-    send_telegram_message(message)
+    send_telegram_message_in_background(message)
 
 
 def notify_signup(request, user):
@@ -187,4 +200,4 @@ def notify_signup(request, user):
         f"IP: {html.escape(ip)}"
     )
 
-    send_telegram_message(message)
+    send_telegram_message_in_background(message)
