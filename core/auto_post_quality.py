@@ -14,6 +14,7 @@
 내용으로 다시 검토한다.
 """
 
+import html as html_lib
 import json
 import logging
 import os
@@ -87,6 +88,27 @@ def plain_text(html):
     text = strip_tags(str(html or ""))
     text = text.replace("&nbsp;", " ")
     return re.sub(r"\s+", " ", text).strip()
+
+
+_IMAGE_PLACEHOLDER_RE = re.compile(r"\[\[IMAGE_\d+\]\]")
+
+
+def review_text(html):
+    """가치 검토에 보낼 본문. 소제목·목록·표 칸을 줄과 기호로 남긴다.
+
+    plain_text는 글 전체를 한 줄로 붙여, 표 칸이 뒤섞이고 저장 때 사진으로 바뀌는 [[IMAGE_1]]이
+    그대로 남았다. 2026-12-08 운영에서 검토 모델이 이를 보고 "표 서식이 깨졌다", "이미지 자리 표시가
+    보인다"며 점수를 깎았다.
+    """
+    text = _IMAGE_PLACEHOLDER_RE.sub("", str(html or ""))
+    text = re.sub(r"(?i)<h[23][^>]*>", "\n## ", text)
+    text = re.sub(r"(?i)<li[^>]*>", "\n- ", text)
+    text = re.sub(r"(?i)<tr[^>]*>", "\n| ", text)
+    text = re.sub(r"(?i)</t[dh]>", " | ", text)
+    text = re.sub(r"(?i)<(p|br|div|table|ul|ol)[^>]*>", "\n", text)
+    text = html_lib.unescape(strip_tags(text)).replace("\xa0", " ")
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
+    return "\n".join(line for line in lines if line)
 
 
 def _normalize_title(value):
@@ -181,10 +203,12 @@ REVIEW_TEXT_LIMIT = 12000
 
 
 def build_value_review_prompt(title, content, keyword="", reason=""):
-    text = plain_text(content)[:REVIEW_TEXT_LIMIT]
+    text = review_text(content)[:REVIEW_TEXT_LIMIT]
     return f"""
 너는 구글 애드센스 승인 심사 관점으로 블로그 글을 검토하는 편집자다.
 이 글을 사이트에 공개해도 되는지 엄격하게 판단한다.
+본문은 HTML에서 글자만 옮긴 것이다. ##은 소제목, -는 목록, |는 표의 칸이다. 사진은 저장할 때
+따로 들어가므로 서식과 사진은 평가하지 않는다.
 
 사이트: ABCHICKEND — 건설 실무, BIM, IT 자동화 블로그
 주제 키워드: {keyword or title}

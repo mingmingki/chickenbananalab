@@ -111,6 +111,8 @@ def friendly_failure(message):
         if "prepayment" in message or "credits" in message:
             return "Gemini 선불 크레딧이 바닥나 생성하지 못했습니다(429)."
         return "Gemini 사용 한도를 넘어 생성하지 못했습니다(429)."
+    if "insufficient_quota" in message or ("429" in message and "quota" in message):
+        return "OpenAI 크레딧(사용 한도)이 부족해 생성하지 못했습니다(429)."
     if "401" in message and ("API key" in message or "api_key" in message):
         return "AI API 키가 맞지 않아 생성하지 못했습니다(401)."
     if "client has been closed" in message:
