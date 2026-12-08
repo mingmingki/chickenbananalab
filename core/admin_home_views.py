@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import site_stats as stats
+from .auto_queue_times import today_done_q
 from .gemini_usage_views import OPENAI_MODELS
 from .models import AIAutoKeywordQueue, AIAutoWriterSetting, GeminiUsageLog, Post
 
@@ -183,12 +184,11 @@ def auto_writer_stages(setting):
 
 def auto_writer_counts(now=None):
     now = now or timezone.now()
-    today_start = _day_start(timezone.localtime(now).date())
     data = AIAutoKeywordQueue.objects.aggregate(
         waiting=Count("id", filter=Q(status="waiting")),
         done=Count("id", filter=Q(status="done")),
         failed=Count("id", filter=Q(status="failed")),
-        done_today=Count("id", filter=Q(status="done", finished_at__gte=today_start)),
+        done_today=Count("id", filter=today_done_q(now)),
     )
     data = {key: int(value or 0) for key, value in data.items()}
     data["failed_recent"] = recent_auto_failures(now)
