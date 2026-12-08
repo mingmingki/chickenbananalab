@@ -25,7 +25,7 @@ from core.auto_post_quality import (
     owner_request,
     topic_angle,
 )
-from core import auto_writer_runs
+from core import auto_writer_runs, topic_overlap, trending_topics
 from core.post_sources import add_source_section
 from core.auto_queue_times import today_done_queryset
 from core.models import (
@@ -431,6 +431,7 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     """오늘자 추천 주제(뉴스 이슈·검색 수요)로 대기열을 채웁니다. 기본 글감은 쓰지 않습니다.
 
     기존 대기열·모든 글 제목과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
+    낱말이 겹치는 주제에 더해, 말만 바꾼 비슷한 주제도 이미 쓴 글과 비교해 뺍니다(topic_overlap).
     replace_waiting이면 대기 중인 키워드를 새 키워드로 바꿉니다. 지우기는 저장 직전에
     해서, 웹 검색·뉴스 수집(1분 안팎)을 하는 동안 SQLite 쓰기 잠금을 잡고 있지 않습니다.
     """
@@ -463,9 +464,20 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
             candidate["news_context"] = build_news_context(candidate)
             category_items.append(candidate)
             globally_accepted.append(candidate)
-            if len(category_items) >= keyword_count:
-                break
         recommended_by_category[category] = category_items
+
+    # 이미 쓴 글(과 남겨 둔 대기 키워드)과 뜻이 겹치는 주제를 뺀다.
+    flat = [(category, item) for category, _label in enabled_categories for item in recommended_by_category[category]]
+    compare_with = topic_overlap.written_titles()
+    kept_queue = AIAutoKeywordQueue.objects.filter(status__in=["processing"] if replace_waiting else ["processing", "waiting"])
+    compare_with += list(kept_queue.values_list("keyword", flat=True))
+    overlaps = topic_overlap.find_overlaps([item["keyword"] for _category, item in flat], compare_with)
+    for index, title in sorted(overlaps.items()):
+        print(f"[자동글 추천] 이미 쓴 글과 겹쳐 뺌: {flat[index][1]['keyword']} ≈ {title}")
+    recommended_by_category = {
+        category: [item for index, (item_category, item) in enumerate(flat) if item_category == category and index not in overlaps][:keyword_count]
+        for category, _label in enabled_categories
+    }
 
     next_order = int(AIAutoKeywordQueue.objects.order_by("-order").values_list("order", flat=True).first() or 0) + 1
     created_count = 0
@@ -506,11 +518,40 @@ def ensure_today_auto_keyword_queue(setting):
     elif waiting_qs.exists():
         return 0
 
+    # 대기열을 다 썼다. 오늘 받아 둔 추천으로 먼저 채우고, 새로 쓸 주제가 없으면
+    # "추천 새로 받기"처럼 웹 검색을 새로 해서 채운다(1시간에 한 번까지, 검색 1번 약 150원).
+    created = refill_auto_queue_from_today_news(setting)
+    if created or not trending_topics.claim_fresh_search():
+        return created
+    print("[자동글 추천] 받아 둔 추천을 다 써서 새로 검색합니다.")
+    trending_topics.forget_today()
+    return refill_auto_queue_from_today_news(setting)
+
+
+def refill_with_fresh_search(setting, replace_waiting=False):
+    """받아 둔 추천으로 채우고, 새로 쓸 주제가 하나도 없으면 웹 검색을 새로 해서 채운다."""
+    created = refill_auto_queue_from_today_news(setting, replace_waiting=replace_waiting)
+    if created:
+        return created
+    trending_topics.forget_today()
     return refill_auto_queue_from_today_news(setting)
 # CBL_AUTO_NAVER_QUEUE_V25_END
 
 
 STALE_PROCESSING_MINUTES = 60
+# 한 번 실행에서 이미 쓴 글과 겹쳐 건너뛸 수 있는 키워드 수
+MAX_OVERLAP_SKIPS = 5
+
+
+def skip_overlapping(queue_item, overlap_title):
+    """이미 쓴 글과 겹치는 대기 키워드를 쓰지 않고 실패로 남긴다(같은 키워드를 다시 추천받지 않게)."""
+    queue_item.status = "failed"
+    queue_item.error_message = (topic_overlap.SKIP_PREFIX + overlap_title)[:1000]
+    queue_item.finished_at = timezone.now()
+    update_fields = ["status", "error_message", "finished_at"]
+    if "updated_at" in get_queue_field_names():
+        update_fields.append("updated_at")
+    queue_item.save(update_fields=update_fields)
 # 자동글 생성 페이지에서 고른 글을 쓰기 전에, 시간별 실행이 쓰고 있는 글이 끝나기를 기다리는 시간
 SELECTED_WAIT_SECONDS = 15 * 60
 SELECTED_WAIT_STEP_SECONDS = 10
@@ -680,11 +721,29 @@ class Command(BaseCommand):
             )
             return
 
-        try:
-            created_count = ensure_today_auto_keyword_queue(
-                setting
-            )
+        self.fill_queue(setting)
 
+        for _attempt in range(MAX_OVERLAP_SKIPS + 1):
+            queue_item = self.pick_next(setting, setting_field_names, now, dry_run, make_thumbnail, include_tags, image_count, publish_immediately)
+            if queue_item is None:
+                return
+            overlap = topic_overlap.overlapping_title(queue_item.keyword)
+            if not overlap:
+                break
+            skip_overlapping(queue_item, overlap)
+            self.stdout.write(self.style.WARNING(f"이미 쓴 글과 겹쳐 건너뜁니다: {queue_item.keyword} ≈ {overlap}"))
+            if not AIAutoKeywordQueue.objects.filter(status="waiting").exists():
+                self.fill_queue(setting)
+        else:
+            # 겹치는 키워드만 연달아 나왔다. 남은 것은 다음 실행(5분 뒤)에서 이어서 본다.
+            return
+
+        self.write_item(queue_item, setting)
+
+    def fill_queue(self, setting):
+        """대기열이 비었으면 오늘의 추천 주제로 채운다(다 쓴 날은 새로 검색)."""
+        try:
+            created_count = ensure_today_auto_keyword_queue(setting)
             if created_count:
                 self.stdout.write(
                     self.style.SUCCESS(
@@ -701,6 +760,8 @@ class Command(BaseCommand):
                 )
             )
 
+    def pick_next(self, setting, setting_field_names, now, dry_run, make_thumbnail, include_tags, image_count, publish_immediately):
+        """다음 대기 키워드를 processing으로 바꿔 돌려준다. 쓸 것이 없거나 dry-run이면 None."""
         with transaction.atomic():
             queue_item = (
                 AIAutoKeywordQueue.objects
@@ -725,7 +786,7 @@ class Command(BaseCommand):
                         "오늘자 추천키워드를 자동으로 확인했지만 새로 사용할 키워드가 없습니다."
                     )
                 )
-                return
+                return None
 
             if dry_run:
                 publish_text = "공개" if publish_immediately else "비공개 초안"
@@ -740,17 +801,16 @@ class Command(BaseCommand):
                         f"태그 {'ON' if include_tags else 'OFF'}"
                     )
                 )
-                return
+                return None
 
             mark_processing(queue_item)
-
-        self.write_item(queue_item, setting)
+        return queue_item
 
     def refill_now(self):
         """자동글 생성 페이지의 '추천 새로 받기': 대기 키워드를 오늘자 추천 주제로 바꾼다."""
         ok, message = False, "추천을 받지 못했습니다."
         try:
-            created = refill_auto_queue_from_today_news(AIAutoWriterSetting.load(), replace_waiting=True)
+            created = refill_with_fresh_search(AIAutoWriterSetting.load(), replace_waiting=True)
             ok, message = True, f"오늘 추천 주제 {created}개를 받았습니다."
             self.stdout.write(self.style.SUCCESS(message))
         except Exception as error:

@@ -23,6 +23,8 @@ import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from datetime import timezone as dt_timezone
 
 from django.core.cache import caches
 from django.db import connections as db_connections
@@ -573,6 +575,40 @@ def _wait_for(groups):
         if not deadlines:
             return
         time.sleep(max(0.01, min(0.2, max(deadlines) - now)))
+
+
+FRESH_SEARCH_KEY = "cbl:auto-writer:fresh-search-at"
+# 대기열을 다 썼을 때 시간별 자동글이 새로 검색하는 최소 간격(검색 1번 약 150원)
+FRESH_SEARCH_GAP_SECONDS = 60 * 60
+
+
+def forget_today(groups=None):
+    """오늘 받아 둔 추천을 지워, 다음에 추천을 읽을 때 새로 검색하게 한다(검색 중인 묶음은 둔다)."""
+    cache = _cache()
+    for group in groups or CATEGORY_GROUPS:
+        if cache.get(_started_key(group)):
+            continue
+        for category in group:
+            cache.delete(_cache_key(category))
+
+
+def last_fresh_search():
+    """시간별 자동글이 마지막으로 추천을 새로 검색한 시각(없으면 None)."""
+    value = _cache().get(FRESH_SEARCH_KEY)
+    if not value:
+        return None
+    return datetime.fromtimestamp(value, tz=dt_timezone.utc)
+
+
+def claim_fresh_search(now=None):
+    """새 검색을 해도 되면 시각을 적고 True. 마지막 새 검색 뒤 1시간이 안 됐으면 False."""
+    now = now or time.time()
+    cache = _cache()
+    last = cache.get(FRESH_SEARCH_KEY)
+    if last and now - last < FRESH_SEARCH_GAP_SECONDS:
+        return False
+    cache.set(FRESH_SEARCH_KEY, now, 2 * 24 * 60 * 60)
+    return True
 
 
 def refresh(groups=None):
