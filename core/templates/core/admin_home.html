@@ -1,0 +1,223 @@
+{% extends "core/base.html" %}
+{% load admin_ui %}
+
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}관리 홈 | ABCHICKEND{% endblock %}
+
+{% block content %}
+{% include "core/partials/admin_nav.html" with active="home" %}
+
+<div class="ah-page">
+    <header class="ah-head">
+        <div>
+            <h1>관리 홈</h1>
+            <p>{{ today|date:"Y년 n월 j일" }} {{ now|date:"H:i" }} 기준 · 오늘 할 일과 사이트 상태를 한눈에 봅니다.</p>
+        </div>
+        <div class="ah-head-actions">
+            <a href="/" class="ah-btn">사이트 보기</a>
+            <a href="{% url 'post_create' %}" class="ah-btn ah-btn-primary">새 글 쓰기</a>
+        </div>
+    </header>
+
+    <section class="ah-kpis" aria-label="요약">
+        <a class="ah-kpi" href="{% url 'site_stats' %}?period=7">
+            <p class="ah-kpi-label">오늘 방문</p>
+            <p class="ah-kpi-value">{{ today_visits|comma }}<span>회</span></p>
+            <p class="ah-kpi-note">방문자 {{ today_visitors|comma }}명</p>
+        </a>
+        <a class="ah-kpi" href="{% url 'site_stats' %}?period=30">
+            <p class="ah-kpi-label">최근 7일 방문자</p>
+            <p class="ah-kpi-value">{{ week_visitors|comma }}<span>명</span></p>
+            <p class="ah-kpi-note">30일 {{ month_visitors|comma }}명</p>
+        </a>
+        <a class="ah-kpi" href="{% url 'admin_dashboard' %}?status=published">
+            <p class="ah-kpi-label">공개 글</p>
+            <p class="ah-kpi-value">{{ totals.published|comma }}<span>개</span></p>
+            <p class="ah-kpi-note">초안 {{ totals.drafts|comma }}개 · 조회 {{ totals.views|comma }}회</p>
+        </a>
+        <a class="ah-kpi" href="{% url 'gemini_usage_dashboard' %}">
+            <p class="ah-kpi-label">이번 달 AI 호출</p>
+            <p class="ah-kpi-value">{{ ai_month.calls|comma }}<span>회</span></p>
+            <p class="ah-kpi-note">Gemini {{ ai_month.gemini|comma }} · GPT {{ ai_month.gpt|comma }}{% if ai_month.failures %} · 실패 {{ ai_month.failures|comma }}{% endif %}</p>
+        </a>
+    </section>
+
+    <div class="ah-row">
+        <section class="ah-card" aria-labelledby="ah-todo-title">
+            <h2 id="ah-todo-title">확인할 일</h2>
+            {% if todo_items %}
+                <ul class="ah-todo">
+                    {% for item in todo_items %}
+                        <li class="ah-todo-item is-{{ item.tone }}">
+                            <span class="ah-dot" aria-hidden="true"></span>
+                            <div class="ah-todo-text">
+                                <p class="ah-todo-title">{{ item.title }}</p>
+                                <p class="ah-todo-detail">{{ item.detail }}</p>
+                            </div>
+                            <a href="{{ item.url }}" class="ah-btn ah-btn-sm">{{ item.action }}</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="ah-empty">지금 확인할 일이 없습니다.</p>
+            {% endif %}
+            <p class="ah-auto-line">
+                시간별 자동글 {% if auto_setting.is_enabled %}<b class="is-on">켜짐</b>{% else %}<b>꺼짐</b>{% endif %}
+                · 대기 {{ auto_waiting|comma }}개 · 오늘 만든 글 {{ auto_done_today }} / {{ auto_setting.daily_limit }}
+            </p>
+        </section>
+
+        <section class="ah-card" aria-labelledby="ah-week-title">
+            <div class="ah-card-head">
+                <h2 id="ah-week-title">최근 7일 방문</h2>
+                <a href="{% url 'site_stats' %}?period=7">사이트 통계</a>
+            </div>
+            <div class="ah-bars" role="img" aria-label="최근 7일 하루 방문 수: {% for row in week_rows %}{{ row.day|date:'n월 j일' }} {{ row.visits }}회{% if not forloop.last %}, {% endif %}{% endfor %}">
+                {% for row in week_rows %}
+                    <div class="ah-bar{% if row.is_today %} is-today{% endif %}" title="{{ row.day|date:'n월 j일' }} · 방문 {{ row.visits|comma }}회 · 방문자 {{ row.visitors|comma }}명">
+                        <span class="ah-bar-value">{{ row.visits|comma }}</span>
+                        <div class="ah-bar-track"><i style="height: {{ row.percent }}%"></i></div>
+                        <span class="ah-bar-day">{% if row.is_today %}오늘{% else %}{{ row.day|date:"n/j" }}{% endif %}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+
+    <div class="ah-row">
+        <section class="ah-card" aria-labelledby="ah-top-title">
+            <div class="ah-card-head">
+                <h2 id="ah-top-title">많이 본 글</h2>
+                <a href="{% url 'admin_dashboard' %}?status=published&amp;sort=views">전체 보기</a>
+            </div>
+            <ol class="ah-list">
+                {% for post in top_posts %}
+                    <li>
+                        <span class="ah-rank">{{ forloop.counter }}</span>
+                        <a href="{{ post.get_absolute_url }}" class="ah-list-title">{{ post.title }}</a>
+                        <span class="ah-list-meta">{{ post.views|comma }}회</span>
+                    </li>
+                {% empty %}
+                    <li class="ah-empty">공개 글이 없습니다.</li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <section class="ah-card" aria-labelledby="ah-recent-title">
+            <div class="ah-card-head">
+                <h2 id="ah-recent-title">최근 글</h2>
+                <a href="{% url 'admin_dashboard' %}">글 목록</a>
+            </div>
+            <ul class="ah-list">
+                {% for post in recent_posts %}
+                    <li>
+                        {% if post.is_published %}
+                            <span class="ah-pill is-published">공개</span>
+                        {% elif post.ai_review_passed %}
+                            <span class="ah-pill is-passed">검토 통과</span>
+                        {% else %}
+                            <span class="ah-pill is-draft">초안</span>
+                        {% endif %}
+                        <a href="{% url 'post_update' post.pk %}" class="ah-list-title">{{ post.title }}</a>
+                        <span class="ah-list-meta">{{ post.created_at|date:"n/j" }}</span>
+                    </li>
+                {% empty %}
+                    <li class="ah-empty">아직 등록된 글이 없습니다.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+</div>
+
+<style>
+    .ah-page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 36px 56px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        color: #15221e;
+    }
+    .ah-page p { margin: 0; }
+    .ah-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+    .ah-head h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.8px; color: #15221e; }
+    .ah-head p { margin-top: 6px; font-size: 14px; color: #5b6b64; }
+    .ah-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ah-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 0 16px; border-radius: 12px; box-sizing: border-box;
+        border: 1px solid #d5ddd9; background: #ffffff; color: #24352e;
+        font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
+    }
+    .ah-btn:hover { border-color: #9fb3aa; color: #15221e; }
+    .ah-btn-primary { background: #16785b; border-color: #16785b; color: #ffffff; }
+    .ah-btn-primary:hover { background: #0f6249; border-color: #0f6249; color: #ffffff; }
+    .ah-btn-sm { min-height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+    .ah-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .ah-kpi {
+        display: block; padding: 18px 20px; border: 1px solid #e1e7e4; border-radius: 16px;
+        background: #ffffff; color: inherit; text-decoration: none;
+    }
+    .ah-kpi:hover { border-color: #b9cdc4; }
+    .ah-kpi-label { font-size: 13px; color: #5b6b64; font-weight: 500; }
+    .ah-kpi-value { margin-top: 8px !important; font-size: 28px; font-weight: 900; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+    .ah-kpi-value span { margin-left: 4px; font-size: 14px; font-weight: 500; color: #5b6b64; }
+    .ah-kpi-note { margin-top: 4px !important; font-size: 13px; color: #5b6b64; }
+    .ah-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .ah-card { min-width: 0; padding: 20px 22px; border: 1px solid #e1e7e4; border-radius: 16px; background: #ffffff; }
+    .ah-card h2 { margin: 0 0 14px; font-size: 17px; font-weight: 900; color: #15221e; }
+    .ah-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .ah-card-head h2 { margin-bottom: 10px; }
+    .ah-card-head a { color: #0b5e43; font-size: 13px; font-weight: 700; text-decoration: none; }
+    .ah-card-head a:hover { text-decoration: underline; }
+    .ah-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .ah-todo-item { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 12px; background: #f4f6f5; }
+    .ah-todo-item.is-warn { background: #fff6ea; }
+    .ah-todo-item.is-info { background: #eaf5f0; }
+    .ah-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #5b6b64; }
+    .ah-todo-item.is-warn .ah-dot { background: #c2620a; }
+    .ah-todo-item.is-info .ah-dot { background: #16785b; }
+    .ah-todo-item.is-warn .ah-btn { border-color: #e8cfae; color: #8a4508; }
+    .ah-todo-text { flex: 1 1 auto; min-width: 0; }
+    .ah-todo-title { font-size: 14px; font-weight: 700; }
+    .ah-todo-detail { margin-top: 2px !important; font-size: 13px; color: #5b6b64; }
+    .ah-auto-line { margin-top: 14px !important; font-size: 13px; color: #5b6b64; }
+    .ah-auto-line b { color: #8a4508; }
+    .ah-auto-line b.is-on { color: #0b5e43; }
+    .ah-bars { display: flex; align-items: flex-end; gap: 10px; height: 210px; margin-top: 16px; }
+    .ah-bar { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .ah-bar-value { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ah-bar-track { flex: 1 1 auto; width: 100%; max-width: 40px; display: flex; align-items: flex-end; }
+    .ah-bar-track i { display: block; width: 100%; min-height: 2px; background: #9fd3bd; border-radius: 6px 6px 2px 2px; }
+    .ah-bar.is-today .ah-bar-track i { background: #ffffff; border: 2px dashed #16785b; box-sizing: border-box; }
+    .ah-bar-day { font-size: 12px; color: #5b6b64; }
+    .ah-list { list-style: none; margin: 0; padding: 0; }
+    .ah-list li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid #edf1ef; font-size: 14px; }
+    .ah-list li:last-child { border-bottom: 0; }
+    .ah-rank { flex: none; width: 22px; font-weight: 900; color: #16785b; }
+    .ah-list-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: #15221e; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+    .ah-list-title:hover { color: #0b5e43; text-decoration: underline; }
+    .ah-list-meta { flex: none; color: #5b6b64; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .ah-pill { flex: none; display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .ah-pill.is-published { background: #e3f2ec; color: #0b5e43; }
+    .ah-pill.is-passed { background: #e6f0fb; color: #1d4f91; }
+    .ah-pill.is-draft { background: #fff1dc; color: #8a4508; }
+    .ah-empty { padding: 18px 0; color: #5b6b64; font-size: 14px; }
+    @media (max-width: 1100px) {
+        .ah-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ah-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+        .ah-page { padding: 20px 14px 40px; }
+        .ah-kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+        .ah-kpi { padding: 14px; }
+        .ah-kpi-value { font-size: 22px; }
+        .ah-todo-item { flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; }
+        .ah-dot { margin-top: 5px; }
+        .ah-todo-text { flex: 1 1 calc(100% - 24px); }
+        .ah-todo-item .ah-btn { margin-left: 24px; }
+        .ah-bars { gap: 6px; height: 180px; }
+    }
+</style>
+{% endblock %}

@@ -1461,6 +1461,102 @@ def post_unpublish(request, pk):
 
     return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
+
+# AI 글은 공개 전에 하나씩 다시 검토(Gemini)한다. 한 번에 너무 많으면 응답이 1분을 넘어
+# 웹서버가 끊으므로 나눠서 처리한다.
+BULK_REVIEW_LIMIT = 5
+BULK_SELECT_LIMIT = 100
+
+
+@user_passes_test(admin_required)
+@require_POST
+def post_bulk_action(request):
+    """글 목록에서 고른 글을 한 번에 공개·비공개·카테고리 변경한다."""
+    back = _admin_list_return(request) or reverse("admin_dashboard")
+    ids = []
+    for value in request.POST.getlist("ids"):
+        if str(value).isdigit() and int(value) not in ids:
+            ids.append(int(value))
+    ids = ids[:BULK_SELECT_LIMIT]
+    action = request.POST.get("action", "")
+
+    if not ids:
+        messages.error(request, "먼저 글을 골라 주세요.")
+        return redirect(back)
+
+    posts = list(Post.objects.filter(pk__in=ids).order_by("-created_at"))
+
+    if action == "unpublish":
+        changed = 0
+        for post in posts:
+            if post.is_published:
+                post.is_published = False
+                post.save(update_fields=["is_published", "updated_at"])
+                changed += 1
+        messages.success(request, f"{changed}개 글을 비공개 초안으로 바꿨습니다.")
+        return redirect(back)
+
+    if action == "category":
+        from .cbl_category_policy import CBL_PUBLIC_CATEGORY_CHOICES
+
+        category = request.POST.get("category", "")
+        labels = dict(CBL_PUBLIC_CATEGORY_CHOICES)
+        if category not in labels:
+            messages.error(request, "바꿀 카테고리를 골라 주세요.")
+            return redirect(back)
+        changed = 0
+        for post in posts:
+            if post.category != category:
+                post.category = category
+                post.save(update_fields=["category", "updated_at"])
+                changed += 1
+        messages.success(request, f"{changed}개 글의 카테고리를 '{labels[category]}'(으)로 바꿨습니다.")
+        return redirect(back)
+
+    if action == "publish":
+        from .auto_post_quality import review_saved_post
+
+        published, failed, skipped = [], [], 0
+        reviewed = 0
+        for post in posts:
+            if post.is_published:
+                continue
+            if post.ai_review_passed is not None:
+                if reviewed >= BULK_REVIEW_LIMIT:
+                    skipped += 1
+                    continue
+                reviewed += 1
+                try:
+                    passed, _note = review_saved_post(post)
+                except Exception as error:
+                    print("[POST_BULK_PUBLISH_REVIEW_ERROR]", post.pk, f"{type(error).__name__}: {error}")
+                    passed = False
+                if not passed:
+                    failed.append(post.title)
+                    continue
+            post.is_published = True
+            post.save(update_fields=["is_published", "updated_at"])
+            published.append(post.title)
+
+        if published:
+            messages.success(request, f"{len(published)}개 글을 공개했습니다.")
+        if failed:
+            names = ", ".join(title[:30] for title in failed[:3])
+            more = f" 외 {len(failed) - 3}개" if len(failed) > 3 else ""
+            messages.error(request, f"품질 검토를 통과하지 못해 {len(failed)}개는 공개하지 않았습니다: {names}{more}")
+        if skipped:
+            messages.warning(
+                request,
+                f"AI 글은 공개 전에 한 번 더 검토해서 한 번에 {BULK_REVIEW_LIMIT}개까지만 처리합니다. "
+                f"남은 {skipped}개는 다시 골라 주세요.",
+            )
+        if not (published or failed or skipped):
+            messages.info(request, "고른 글은 이미 모두 공개되어 있습니다.")
+        return redirect(back)
+
+    messages.error(request, "알 수 없는 작업입니다.")
+    return redirect(back)
+
 def make_unique_english_slug(title, source_pk=None):
     """
     영어 제목을 검색 친화적인 slug 주소로 변환합니다.
@@ -1648,8 +1744,12 @@ def admin_dashboard(request):
         Post.objects.values_list("category").annotate(n=Count("id")).values_list("category", "n")
     )
 
+    from .cbl_category_policy import CBL_PUBLIC_CATEGORY_CHOICES
+
     return render(request, "core/admin_dashboard.html", {
         "posts": page.object_list,
+        "bulk_categories": CBL_PUBLIC_CATEGORY_CHOICES,
+        "bulk_review_limit": BULK_REVIEW_LIMIT,
         "page": page,
         "filter_query": filters.urlencode(),
         "status_query": status_filters.urlencode(),
@@ -2859,6 +2959,18 @@ def ai_auto_writer_manage(request):
     if request.method == "POST":
         action = request.POST.get("ai_auto_action", "save")
 
+        # 대기열에서 키워드 하나 빼기. 설정 칸이 함께 오지 않으므로 설정 저장보다 먼저 끝낸다.
+        if action == "remove_keyword":
+            item_id = str(request.POST.get("queue_id", ""))
+            removed = 0
+            if item_id.isdigit():
+                removed, _ = AIAutoKeywordQueue.objects.filter(pk=int(item_id), status="waiting").delete()
+            if removed:
+                messages.success(request, "대기열에서 키워드를 뺐습니다.")
+            else:
+                messages.error(request, "이미 처리됐거나 없는 키워드입니다.")
+            return redirect("ai_auto_writer_manage")
+
         try:
             interval_minutes = int(request.POST.get("interval_minutes", 30))
         except ValueError:
@@ -2997,11 +3109,18 @@ def ai_auto_writer_manage(request):
     for item in recent_failed:
         item.failure_text = friendly_failure(item.error_message)
 
+    from .admin_home_views import FAILURE_WINDOW_DAYS, auto_writer_counts, auto_writer_stages
+
+    counts = auto_writer_counts()
     context = {
         "ai_auto_setting": setting,
-        "ai_auto_waiting_count": AIAutoKeywordQueue.objects.filter(status="waiting").count(),
-        "ai_auto_done_count": AIAutoKeywordQueue.objects.filter(status="done").count(),
-        "ai_auto_failed_count": AIAutoKeywordQueue.objects.filter(status="failed").count(),
+        "ai_auto_waiting_count": counts["waiting"],
+        "ai_auto_done_count": counts["done"],
+        "ai_auto_failed_count": counts["failed"],
+        "ai_auto_done_today": counts["done_today"],
+        "ai_auto_failed_recent": counts["failed_recent"],
+        "ai_auto_failure_days": FAILURE_WINDOW_DAYS,
+        "ai_auto_stages": auto_writer_stages(setting),
         "ai_auto_queue_items": queue_items,
         "ai_auto_recent_failed": recent_failed,
     }

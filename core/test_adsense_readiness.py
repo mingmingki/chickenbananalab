@@ -131,7 +131,7 @@ class AdminPageTitleTests(TestCase):
         self.client.force_login(admin)
         for path, title in (
             ("/dashboard/", "글 목록 관리 | ABCHICKEND"),
-            ("/dashboard/ai-auto-writer/", "AI 자동글 생성 관리 | ABCHICKEND"),
+            ("/dashboard/ai-auto-writer/", "시간별 자동글 | ABCHICKEND"),
         ):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, path)

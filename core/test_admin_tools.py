@@ -187,19 +187,21 @@ class PostListTests(AdminPagesTestCase):
 class AdminNavTests(AdminPagesTestCase):
     def test_every_admin_page_has_the_shared_menu_with_its_tab_active(self):
         pages = {
+            "/dashboard/home/": "관리 홈",
             "/dashboard/": "글 목록",
             "/dashboard/stats/": "사이트 통계",
             "/dashboard/gemini-usage/": "AI 사용량",
             "/dashboard/ai-fallback-topics/": "AI 글감",
-            "/dashboard/members/": "회원",
+            "/dashboard/members/": "회원 관리",
             "/dashboard/ai-auto-writer/": "시간별 자동글",
             "/experience-vault/": "경험창고",
-            "/post/add/": "새 글",
+            "/post/add/": "새 글 쓰기",
         }
         for path, label in pages.items():
             html = self.client.get(path).content.decode()
-            self.assertIn('class="adm-nav"', html, path)
-            self.assertRegex(html, r'class="is-active">' + label + "</a>", path)
+            self.assertIn('class="adm-side"', html, path)
+            self.assertRegex(html, r'class="is-active" aria-current="page">' + label + "</a>", path)
+            self.assertEqual(html.count('aria-current="page"'), 1, path)
 
     def test_manage_popup_is_grouped(self):
         html = self.client.get("/about/").content.decode()

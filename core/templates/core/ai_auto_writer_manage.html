@@ -1,1456 +1,411 @@
 {% extends "core/base.html" %}
+{% load admin_ui %}
 
-{% block title %}AI 자동글 생성 관리 | ABCHICKEND{% endblock %}
-{% comment %}
-  아래 패치는 title 블록 안에 잘못 들어가 <title> 글자로만 출력됐고
-  CSS/스크립트로 적용된 적이 없다. 화면을 지금과 같게 유지하려고 주석으로 둔다.
-<!-- CBL_AI_AUTO_WRITER_MULTILANG_UI_PATCH_START -->
-<style>
-    .cbl-auto-lang-panel {
-        margin-top: 20px;
-        padding: 20px;
-        border: 1px solid #e5e7eb;
-        border-radius: 22px;
-        background: #ffffff;
-    }
-
-    .cbl-auto-lang-title {
-        font-size: 15px;
-        font-weight: 900;
-        color: #111827;
-        margin-bottom: 12px;
-    }
-
-    .cbl-auto-lang-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .cbl-auto-lang-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 46px;
-        padding: 12px 14px;
-        border: 1px solid #e5e7eb;
-        border-radius: 16px;
-        background: #f8fafc;
-        color: #111827;
-        font-weight: 850;
-        cursor: pointer;
-    }
-
-    .cbl-auto-lang-item input {
-        width: 18px;
-        height: 18px;
-    }
-
-    .cbl-auto-total-box {
-        margin-top: 14px;
-        padding: 15px 16px;
-        border-radius: 16px;
-        background: #0f172a;
-        color: #ffffff;
-        font-weight: 900;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-    }
-
-    .cbl-auto-total-box strong {
-        color: #86efac;
-        font-size: 20px;
-    }
-
-    .cbl-auto-note {
-        margin-top: 10px;
-        font-size: 13px;
-        line-height: 1.6;
-        color: #64748b;
-        font-weight: 700;
-    }
-
-    @media (max-width: 640px) {
-        .cbl-auto-lang-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .cbl-auto-total-box {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-    }
-</style>
-
-<script>
-(function () {
-    function ready(fn) {
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", fn);
-        } else {
-            fn();
-        }
-    }
-
-    ready(function () {
-        const forms = Array.from(document.querySelectorAll("form"));
-        const form = forms.find(function (f) {
-            return f.querySelector('[name="interval_minutes"]') ||
-                   f.querySelector('[name="keyword_count_per_category"]') ||
-                   f.querySelector('[name="ai_auto_action"]');
-        });
-
-        if (!form) {
-            return;
-        }
-
-        // 기존 생성 예시 박스 숨김
-        Array.from(document.querySelectorAll("div, section, article")).forEach(function (el) {
-            const text = (el.innerText || "").trim();
-
-            if (
-                text.includes("생성 예시") ||
-                (
-                    text.includes("영어버전 자동글도 같이 생성") &&
-                    text.length < 500
-                )
-            ) {
-                el.style.display = "none";
-            }
-        });
-
-        // 영어버전 자동글도 같이 생성 문구/체크박스 숨김
-        Array.from(document.querySelectorAll("label, div, p")).forEach(function (el) {
-            const text = (el.innerText || "").trim();
-
-            if (text.includes("영어버전 자동글도 같이 생성")) {
-                const root = el.closest("label") || el;
-                root.style.display = "none";
-            }
-        });
-
-        // 언어 패널 이미 있으면 중복 생성 방지
-        if (!document.getElementById("cblAutoLangPanel")) {
-            const panel = document.createElement("div");
-            panel.id = "cblAutoLangPanel";
-            panel.className = "cbl-auto-lang-panel";
-
-            panel.innerHTML = `
-                <div class="cbl-auto-lang-title">생성 언어</div>
-
-                <div class="cbl-auto-lang-grid">
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="ko" checked>
-                        한국어로 생성
-                    </label>
-
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="en">
-                        영어로 생성
-                    </label>
-
-
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="ar">
-                        아랍어로 생성
-                    </label>
-
-                </div>
-
-                <div class="cbl-auto-total-box">
-                    <span>오늘자 키워드 생성 시 총 대기열 예상</span>
-                    <strong id="cblAutoTotalCount">0개</strong>
-                </div>
-
-                <div class="cbl-auto-note">
-                    계산 방식: 선택 카테고리 수 × 카테고리별 추천키워드 수 × 선택 언어 수
-                </div>
-            `;
-
-            const submitArea = form.querySelector('button[type="submit"]');
-            const insertTarget = submitArea ? submitArea.closest("div") || submitArea : null;
-
-            if (insertTarget) {
-                insertTarget.insertAdjacentElement("beforebegin", panel);
-            } else {
-                form.appendChild(panel);
-            }
-        }
-
-        function getCategoryCount() {
-            const categoryNames = [
-                "use_construction_work",
-                "use_construction_tech",
-                "use_construction_real",
-                "use_bim",
-                "use_dynamo_automation",
-                "use_four_d_five_d",
-                "use_tech_ai_development",
-                "use_tech_data_security",
-                "use_tech_server_software",
-                "use_program",
-                "use_tool_recommend"
-            ];
-
-            let count = 0;
-
-            categoryNames.forEach(function (name) {
-                const input = form.querySelector('[name="' + name + '"]');
-                if (input && input.checked) {
-                    count += 1;
-                }
-            });
-
-            return count || 1;
-        }
-
-        function getKeywordCountPerCategory() {
-            const input = form.querySelector('[name="keyword_count_per_category"]');
-
-            if (!input) {
-                return 1;
-            }
-
-            const value = parseInt(input.value || "1", 10);
-
-            if (isNaN(value) || value < 1) {
-                return 1;
-            }
-
-            return value;
-        }
-
-        function getLanguageCount() {
-            return form.querySelectorAll('[name="target_languages"]:checked').length || 0;
-        }
-
-        function updateTotal() {
-            const totalEl = document.getElementById("cblAutoTotalCount");
-
-            if (!totalEl) {
-                return;
-            }
-
-            const total = getCategoryCount() * getKeywordCountPerCategory() * getLanguageCount();
-
-            totalEl.textContent = total + "개";
-        }
-
-        form.querySelectorAll("input, select").forEach(function (el) {
-            el.addEventListener("change", updateTotal);
-            el.addEventListener("input", updateTotal);
-        });
-
-        document.querySelectorAll('[name="target_languages"]').forEach(function (el) {
-            el.addEventListener("change", updateTotal);
-        });
-
-        form.addEventListener("submit", function (event) {
-            const langCount = getLanguageCount();
-
-            if (langCount < 1) {
-                event.preventDefault();
-                alert("생성 언어를 1개 이상 선택해주세요.");
-                return false;
-            }
-
-            return true;
-        });
-
-        updateTotal();
-    });
-})();
-</script>
-<!-- CBL_AI_AUTO_WRITER_MULTILANG_UI_PATCH_END -->
-
-
-{% endcomment %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}시간별 자동글 | ABCHICKEND{% endblock %}
 
 {% block content %}
 {% include "core/partials/admin_nav.html" with active="auto_writer" %}
 
-<style>
-    .ai-auto-page {
-        max-width: 1120px;
-        margin: 0 auto;
-    }
-
-    .ai-auto-panel {
-        margin-top: 28px;
-        padding: 26px;
-        border-radius: 24px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 16px 36px rgba(15, 23, 42, 0.08);
-    }
-
-    .ai-auto-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 16px;
-        margin-bottom: 22px;
-    }
-
-    .ai-auto-label {
-        display: inline-block;
-        margin-bottom: 8px;
-        font-size: 13px;
-        font-weight: 900;
-        color: #6366f1;
-        letter-spacing: 0.04em;
-    }
-
-    .ai-auto-header h1 {
-        margin: 0;
-        font-size: 30px;
-        font-weight: 900;
-        color: #111827;
-    }
-
-    .ai-auto-header p {
-        margin: 10px 0 0;
-        color: #64748b;
-        font-size: 15px;
-        line-height: 1.7;
-    }
-
-    .ai-auto-status {
-        flex-shrink: 0;
-        padding: 10px 15px;
-        border-radius: 999px;
-        font-size: 13px;
-        font-weight: 900;
-    }
-
-    .ai-auto-status.on {
-        background: #dcfce7;
-        color: #15803d;
-    }
-
-    .ai-auto-status.off {
-        background: #fee2e2;
-        color: #b91c1c;
-    }
-
-    .ai-auto-summary {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 14px;
-        margin-bottom: 24px;
-    }
-
-    .ai-auto-summary-card {
-        padding: 17px;
-        border-radius: 18px;
-        background: #f8fafc;
-        border: 1px solid #e5e7eb;
-    }
-
-    .ai-auto-summary-card span {
-        display: block;
-        margin-bottom: 8px;
-        color: #64748b;
-        font-size: 13px;
-        font-weight: 800;
-    }
-
-    .ai-auto-summary-card strong {
-        color: #111827;
-        font-size: 24px;
-        font-weight: 900;
-    }
-
-    .ai-auto-form-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px;
-    }
-
-    .ai-auto-field {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-
-    .ai-auto-field label {
-        color: #334155;
-        font-size: 14px;
-        font-weight: 900;
-    }
-
-    .ai-auto-field select,
-    .ai-auto-field input[type="number"],
-    .ai-auto-field input[type="text"] {
-        width: 100%;
-        padding: 13px 14px;
-        border-radius: 14px;
-        border: 1px solid #d1d5db;
-        background: #ffffff;
-        color: #111827;
-        font-size: 14px;
-        font-weight: 700;
-        outline: none;
-    }
-
-    .ai-auto-field select:focus,
-    .ai-auto-field input[type="number"]:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
-    }
-
-    .ai-auto-category-box {
-        margin-top: 20px;
-        padding: 18px;
-        border-radius: 18px;
-        background: #f8fafc;
-        border: 1px solid #e5e7eb;
-    }
-
-    .ai-auto-category-title {
-        margin-bottom: 12px;
-        color: #334155;
-        font-size: 14px;
-        font-weight: 900;
-    }
-
-    .ai-auto-check-grid {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .ai-auto-check {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px;
-        border-radius: 14px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        color: #111827;
-        font-size: 14px;
-        font-weight: 800;
-        cursor: pointer;
-    }
-
-    .ai-auto-check input {
-        width: 16px;
-        height: 16px;
-        accent-color: #6366f1;
-    }
-
-    .ai-auto-option-row {
-        margin-top: 16px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-
-    .ai-auto-option {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px 14px;
-        border-radius: 14px;
-        background: #f8fafc;
-        border: 1px solid #e5e7eb;
-        color: #111827;
-        font-size: 14px;
-        font-weight: 800;
-    }
-
-    .ai-auto-option input {
-        width: 16px;
-        height: 16px;
-        accent-color: #6366f1;
-    }
-
-    .ai-auto-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 22px;
-    }
-
-    .ai-auto-btn {
-        padding: 13px 18px;
-        border: 0;
-        border-radius: 14px;
-        color: #ffffff;
-        font-size: 14px;
-        font-weight: 900;
-        cursor: pointer;
-        line-height: 1;
-    }
-
-    .ai-auto-btn.save {
-        background: #2563eb;
-    }
-
-    .ai-auto-btn.keywords {
-        background: #0f172a;
-    }
-
-    .ai-auto-btn.start {
-        background: #16a34a;
-    }
-
-    .ai-auto-btn.stop {
-        background: #dc2626;
-    }
-
-    .ai-auto-help {
-        margin-top: 16px;
-        padding: 15px 16px;
-        border-radius: 16px;
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.7;
-    }
-
-    .ai-auto-back {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        margin-top: 18px;
-        padding: 12px 16px;
-        border-radius: 14px;
-        background: #f1f5f9;
-        color: #334155;
-        font-size: 14px;
-        font-weight: 900;
-        text-decoration: none;
-    }
-
-    /* ================================
-       AI Auto Keyword Queue Card UI
-       기존 오늘자 키워드 추천 카드형
-    ================================ */
-
-    .ai-keyword-queue-section {
-        margin-top: 28px;
-        padding: 22px;
-        border-radius: 22px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
-    }
-
-    .ai-keyword-queue-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 18px;
-        margin-bottom: 20px;
-    }
-
-    .ai-keyword-mini-label {
-        display: inline-block;
-        margin-bottom: 7px;
-        color: #6366f1;
-        font-size: 12px;
-        font-weight: 900;
-        letter-spacing: 0.04em;
-    }
-
-    .ai-keyword-queue-head h2 {
-        margin: 0;
-        color: #111827;
-        font-size: 23px;
-        font-weight: 900;
-    }
-
-    .ai-keyword-queue-head p {
-        margin: 8px 0 0;
-        color: #64748b;
-        font-size: 14px;
-        font-weight: 700;
-        line-height: 1.65;
-    }
-
-    .ai-keyword-count-badge {
-        flex-shrink: 0;
-        padding: 10px 15px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #4f46e5, #7c3aed);
-        color: #ffffff;
-        font-size: 13px;
-        font-weight: 900;
-        box-shadow: 0 10px 24px rgba(79, 70, 229, 0.22);
-    }
-
-    .ai-keyword-queue-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        max-height: 640px;
-        overflow-y: auto;
-        padding-right: 4px;
-    }
-
-    .ai-keyword-queue-card {
-        min-height: 138px;
-        padding: 18px;
-        border-radius: 18px;
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
-        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-    }
-
-    .ai-keyword-queue-card:hover {
-        transform: translateY(-2px);
-        border-color: #93c5fd;
-        box-shadow: 0 16px 32px rgba(37, 99, 235, 0.12);
-    }
-
-    .ai-keyword-card-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 12px;
-    }
-
-    .ai-keyword-category {
-        display: inline-flex;
-        align-items: center;
-        padding: 6px 11px;
-        border-radius: 999px;
-        background: #dcfce7;
-        color: #15803d;
-        font-size: 12px;
-        font-weight: 900;
-    }
-
-    .ai-keyword-order-text {
-        color: #475569;
-        font-size: 12px;
-        font-weight: 900;
-    }
-
-    .ai-keyword-queue-card strong {
-        display: block;
-        color: #111827;
-        font-size: 17px;
-        font-weight: 900;
-        line-height: 1.4;
-        word-break: keep-all;
-    }
-
-    .ai-keyword-queue-card p {
-        margin: 10px 0 0;
-        color: #64748b;
-        font-size: 13px;
-        font-weight: 700;
-        line-height: 1.6;
-
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-
-    .ai-keyword-queue-card small {
-        display: block;
-        margin-top: 8px;
-        color: #94a3b8;
-        font-size: 12px;
-        font-weight: 700;
-    }
-
-    .ai-keyword-source-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 8px;
-    }
-
-    .ai-keyword-source {
-        display: inline-flex;
-        padding: 3px 9px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 900;
-        background: #f1f5f9;
-        color: #475569;
-    }
-
-    .ai-keyword-source.is-trend { background: #e0f2fe; color: #0369a1; }
-    .ai-keyword-source.is-demand { background: #ccfbf1; color: #0f766e; }
-    .ai-keyword-source.is-approved { background: #ede9fe; color: #6d28d9; }
-    .ai-keyword-source.is-news { background: #fef3c7; color: #a16207; }
-    .ai-keyword-source.is-overseas { background: #fee2e2; color: #b91c1c; }
-
-    .ai-keyword-volume {
-        color: #0f766e;
-        font-size: 11px;
-        font-weight: 900;
-    }
-
-    .ai-keyword-queue-card small a {
-        color: #2563eb;
-        text-decoration: underline;
-    }
-
-    .ai-keyword-queue-empty {
-        padding: 30px 20px;
-        border-radius: 18px;
-        background: #f8fafc;
-        border: 1px dashed #cbd5e1;
-        color: #64748b;
-        text-align: center;
-        font-size: 14px;
-        font-weight: 800;
-        line-height: 1.7;
-    }
-
-    .ai-keyword-failed-section {
-        margin-top: 18px;
-    }
-
-    .ai-keyword-failed-list {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: 10px;
-    }
-
-    .ai-keyword-failed-list li {
-        padding: 12px 14px;
-        border-radius: 14px;
-        border: 1px solid #fecaca;
-        background: #fef2f2;
-        display: grid;
-        gap: 4px;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-
-    .ai-keyword-failed-list span {
-        color: #7f1d1d;
-    }
-
-    @media (max-width: 900px) {
-        .ai-auto-header {
-            flex-direction: column;
-        }
-
-        .ai-auto-summary {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .ai-auto-form-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .ai-auto-check-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .ai-keyword-queue-head {
-            flex-direction: column;
-        }
-
-        .ai-keyword-queue-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    @media (max-width: 520px) {
-        .ai-auto-panel {
-            padding: 18px;
-        }
-
-        .ai-auto-summary {
-            grid-template-columns: 1fr;
-        }
-
-        .ai-auto-check-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .ai-auto-actions {
-            flex-direction: column;
-        }
-
-        .ai-auto-btn {
-            width: 100%;
-        }
-
-        .ai-keyword-queue-section {
-            padding: 16px;
-        }
-    }
-</style>
-
-<section class="section">
-    <div class="container ai-auto-page">
-
-        <div class="ai-auto-panel">
-
-            <div class="ai-auto-header">
-                <div>
-                    <span class="ai-auto-label">AI AUTO WRITER</span>
-                    <h1>AI 자동글 생성 관리</h1>
-                    <p>
-                        오늘의 추천키워드를 카테고리별로 저장한 뒤, 설정한 시간마다 글을 1개씩 순차 생성합니다.
-                        품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
-                    </p>
-                </div>
-
-                {% if ai_auto_setting.is_enabled %}
-                    <div class="ai-auto-status on">자동 생성 실행 중</div>
-                {% else %}
-                    <div class="ai-auto-status off">자동 생성 중지</div>
-                {% endif %}
-            </div>
-
-            <div class="ai-auto-summary">
-                <div class="ai-auto-summary-card">
-                    <span>실행 간격</span>
-                    <strong>
-                        {% if ai_auto_setting.interval_minutes == 10 %}
-                            10분
-                        {% elif ai_auto_setting.interval_minutes == 30 %}
-                            30분
-                        {% elif ai_auto_setting.interval_minutes == 60 %}
-                            1시간
-                        {% elif ai_auto_setting.interval_minutes == 120 %}
-                            2시간
-                        {% else %}
-                            30분
-                        {% endif %}
-                    </strong>
-                </div>
-
-                <div class="ai-auto-summary-card">
-                    <span>대기 키워드</span>
-                    <strong>{{ ai_auto_waiting_count|default:0 }}</strong>
-                </div>
-
-                <div class="ai-auto-summary-card">
-                    <span>완료 키워드</span>
-                    <strong>{{ ai_auto_done_count|default:0 }}</strong>
-                </div>
-
-                <div class="ai-auto-summary-card">
-                    <span>하루 최대</span>
-                    <strong>{{ ai_auto_setting.daily_limit|default:30 }}</strong>
-                </div>
-            </div>
-
-            <form method="post">
-                {% csrf_token %}
-
-                <div class="ai-auto-form-grid">
-                    <div class="ai-auto-field">
-                        <label for="interval_minutes">자동 생성 간격</label>
-                        <select id="interval_minutes" name="interval_minutes">
-                            <option value="10" {% if ai_auto_setting.interval_minutes == 10 %}selected{% endif %}>
-                                10분마다 1개
-                            </option>
-                            <option value="30" {% if not ai_auto_setting or ai_auto_setting.interval_minutes == 30 %}selected{% endif %}>
-                                30분마다 1개
-                            </option>
-                            <option value="60" {% if ai_auto_setting.interval_minutes == 60 %}selected{% endif %}>
-                                1시간마다 1개
-                            </option>
-                            <option value="120" {% if ai_auto_setting.interval_minutes == 120 %}selected{% endif %}>
-                                2시간마다 1개
-                            </option>
-                        </select>
-                    </div>
-
-                    <div class="ai-auto-field">
-                        <label for="keyword_count_per_category">카테고리별 추천키워드 수</label>
-                        <input
-                            id="keyword_count_per_category"
-                            type="number"
-                            name="keyword_count_per_category"
-                            value="{{ ai_auto_setting.keyword_count_per_category|default:7 }}"
-                            min="1"
-                            max="7"
-                        >
-                    </div>
-
-                    <div class="ai-auto-field">
-                        <label for="daily_limit">하루 최대 생성 글 수</label>
-                        <input
-                            id="daily_limit"
-                            type="number"
-                            name="daily_limit"
-                            value="{{ ai_auto_setting.daily_limit|default:30 }}"
-                            min="1"
-                            max="144"
-                        >
-                    </div>
-
-                    <div class="ai-auto-field">
-                        <label>다음 실행 예정</label>
-                        <input
-                            type="text"
-                            value="{% if ai_auto_setting.next_run_at %}{{ ai_auto_setting.next_run_at|date:'Y.m.d H:i' }}{% else %}아직 없음{% endif %}"
-                            readonly
-                        >
-                    </div>
-                </div>
-
-                <div class="ai-auto-category-box">
-                    <div class="ai-auto-category-title">사용할 카테고리</div>
-
-                    <div class="ai-auto-check-grid">
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_construction_work"
-                                {% if not ai_auto_setting or ai_auto_setting.use_architecture %}checked{% endif %}
-                            >
-                            건설실무
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_construction_tech"
-                                {% if not ai_auto_setting or ai_auto_setting.use_construction_tech %}checked{% endif %}
-                            >
-                            건설기술
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_construction_real"
-                                {% if not ai_auto_setting or ai_auto_setting.use_realestate %}checked{% endif %}
-                            >
-                            건설부동산
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_bim"
-                                {% if not ai_auto_setting or ai_auto_setting.use_bim %}checked{% endif %}
-                            >
-                            REVIT/BIM
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_dynamo_automation"
-                                {% if not ai_auto_setting or ai_auto_setting.use_dynamo_automation %}checked{% endif %}
-                            >
-                            Dynamo/자동화
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_four_d_five_d"
-                                {% if not ai_auto_setting or ai_auto_setting.use_four_d_five_d %}checked{% endif %}
-                            >
-                            4D/5D
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_tech_ai_development"
-                                {% if not ai_auto_setting or ai_auto_setting.use_tech_ai_development %}checked{% endif %}
-                            >
-                            AI·개발
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_tech_data_security"
-                                {% if not ai_auto_setting or ai_auto_setting.use_tech_data_security %}checked{% endif %}
-                            >
-                            데이터·보안
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_tech_server_software"
-                                {% if not ai_auto_setting or ai_auto_setting.use_tech_server_software %}checked{% endif %}
-                            >
-                            인터넷·서버·소프트
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_program"
-                                {% if not ai_auto_setting or ai_auto_setting.use_program %}checked{% endif %}
-                            >
-                            업무용 프로그램
-                        </label>
-
-                        <label class="ai-auto-check">
-                            <input
-                                type="checkbox"
-                                name="use_tool_recommend"
-                                {% if not ai_auto_setting or ai_auto_setting.use_tool_recommend %}checked{% endif %}
-                            >
-                            툴소개/툴추천
-                        </label>
-                    </div>
-                </div>
-
-                <div class="ai-auto-option-row">
-    <label class="ai-auto-option">
-        <input
-            type="checkbox"
-            name="make_thumbnail"
-            {% if ai_auto_setting.make_thumbnail %}checked{% endif %}
-        >
-        대표 썸네일 이미지 자동 생성
-    </label>
-
-    <label class="ai-auto-option">
-        <span>본문 이미지</span>
-        <select name="image_count" style="
-            margin-left:8px;
-            padding:7px 10px;
-            border:1px solid #d1d5db;
-            border-radius:10px;
-            font-weight:800;
-        ">
-            <option value="0" {% if ai_auto_setting.image_count == 0 %}selected{% endif %}>0장</option>
-            <option value="1" {% if ai_auto_setting.image_count == 1 %}selected{% endif %}>1장</option>
-            <option value="2" {% if ai_auto_setting.image_count == 2 %}selected{% endif %}>2장</option>
-            <option value="3" {% if ai_auto_setting.image_count == 3 %}selected{% endif %}>3장</option>
-            <option value="4" {% if ai_auto_setting.image_count == 4 %}selected{% endif %}>4장</option>
-            <option value="5" {% if ai_auto_setting.image_count == 5 %}selected{% endif %}>5장</option>
-        </select>
-    </label>
-
-    <label class="ai-auto-option">
-        {# 시간별 자동글은 언제나 비공개 초안으로 저장된다(run_ai_auto_writer). #}
-        <input type="hidden" name="save_draft" value="on">
-        <input type="checkbox" checked disabled>
-        생성된 글은 항상 비공개 초안으로 저장
-    </label>
-
-    <label class="ai-auto-option">
-        <input
-            type="checkbox"
-            name="include_tags"
-            {% if not ai_auto_setting or ai_auto_setting.include_tags %}checked{% endif %}
-        >
-        태그 자동 생성
-    </label>
-</div>
-
-                <div class="ai-auto-actions">
-                    <button
-                        type="submit"
-                        name="ai_auto_action"
-                        value="save"
-                        class="ai-auto-btn save"
-                    >
-                        설정 저장
-                    </button>
-
-                    <button
-                        type="submit"
-                        name="ai_auto_action"
-                        value="keywords"
-                        class="ai-auto-btn keywords"
-                    >
-                        오늘의 추천키워드 가져오기
-                    </button>
-
-                    <button
-                        type="submit"
-                        name="ai_auto_action"
-                        value="start"
-                        class="ai-auto-btn start"
-                    >
-                        자동 생성 시작
-                    </button>
-
-                    <button
-                        type="submit"
-                        name="ai_auto_action"
-                        value="stop"
-                        class="ai-auto-btn stop"
-                    >
-                        자동 생성 중지
-                    </button>
-                </div>
-
-                <div class="ai-auto-help">
-                    운영자 메모가 있는 승인 글감을 먼저, 나머지는 오늘의 추천키워드(최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감)로
-                    대기열을 채운 뒤, 설정한 간격에 따라 위 순서대로 글을 1개씩 만듭니다.
-                    가치 검토에서 떨어진 글은 저장하지 않고 아래 "검토에서 떨어진 키워드"에 이유를 남깁니다.
-                </div>
-            </form>
-
-            <div class="ai-keyword-queue-section">
-                <div class="ai-keyword-queue-head">
-                    <div>
-                        <span class="ai-keyword-mini-label">KEYWORD QUEUE</span>
-                        <h2>추천키워드 대기열</h2>
-                        <p>
-                            운영자 메모가 있는 승인 글감과 오늘의 이슈로 저장된 키워드입니다.
-                            위 순서대로 설정한 시간마다 글이 1개씩 만들어집니다.
-                        </p>
-                    </div>
-
-                    <div class="ai-keyword-count-badge">
-                        {{ ai_auto_waiting_count|default:0 }}개 대기
-                    </div>
-                </div>
-
-                {% if ai_auto_queue_items %}
-                    <div class="ai-keyword-queue-grid">
-                        {% for item in ai_auto_queue_items %}
-                            <div class="ai-keyword-queue-card">
-                                <div class="ai-keyword-card-top">
-                                    <span class="ai-keyword-category">
-                                        {{ item.get_category_display }}
-                                    </span>
-
-                                    <span class="ai-keyword-order-text">
-                                        {{ item.order }}번
-                                    </span>
-                                </div>
-
-                                <div class="ai-keyword-source-row">
-                                    <span class="ai-keyword-source is-{{ item.source_kind }}">{{ item.source_label }}</span>
-                                    {% if item.monthly_searches %}
-                                        <span class="ai-keyword-volume">네이버 월 {{ item.monthly_searches }}회 검색</span>
-                                    {% endif %}
-                                </div>
-
-                                <strong>
-                                    {{ item.keyword }}
-                                </strong>
-
-                                {% if item.reason_text %}
-                                    <p>{{ item.reason_text|truncatechars:160 }}</p>
-                                {% endif %}
-
-                                <small>
-                                    등록일 {{ item.created_at|date:"Y.m.d H:i" }}
-                                    {% if item.source_url %}· <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">근거 자료</a>{% endif %}
-                                </small>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <div class="ai-keyword-queue-empty">
-                        아직 대기 중인 추천키워드가 없습니다.<br>
-                        먼저 <strong>오늘의 추천키워드 가져오기</strong> 버튼을 눌러주세요.
-                    </div>
-                {% endif %}
-            </div>
-
-            {% if ai_auto_recent_failed %}
-                <div class="ai-keyword-queue-section ai-keyword-failed-section">
-                    <div class="ai-keyword-queue-head">
-                        <div>
-                            <span class="ai-keyword-mini-label">NOT SAVED</span>
-                            <h2>검토에서 떨어진 키워드</h2>
-                            <p>최근 실패한 키워드와 이유입니다. 품질·가치 검토에서 떨어진 글은 저장하지 않습니다.</p>
-                        </div>
-                    </div>
-                    <ul class="ai-keyword-failed-list">
-                        {% for item in ai_auto_recent_failed %}
-                            <li>
-                                <strong>{{ item.keyword }}</strong>
-                                <span>{{ item.failure_text }}</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            {% endif %}
-
-
+<div class="aw-page">
+
+    <header class="aw-head">
+        <div>
+            <h1>시간별 자동글</h1>
+            <p>
+                대기열 키워드로 설정한 간격마다 글을 1개씩 씁니다.
+                품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
+            </p>
         </div>
 
+        <div class="aw-switch-box{% if ai_auto_setting.is_enabled %} is-on{% endif %}">
+            <div>
+                <p class="aw-switch-label">{% if ai_auto_setting.is_enabled %}자동 생성 켜짐{% else %}자동 생성 꺼짐{% endif %}</p>
+                <p class="aw-switch-sub">
+                    {% if ai_auto_setting.is_enabled and ai_auto_setting.next_run_at %}
+                        다음 실행 {{ ai_auto_setting.next_run_at|date:"n월 j일 H:i" }}
+                    {% elif ai_auto_setting.last_run_at %}
+                        마지막 실행 {{ ai_auto_setting.last_run_at|date:"Y년 n월 j일 H:i" }}
+                    {% else %}
+                        아직 실행 기록이 없습니다
+                    {% endif %}
+                </p>
+            </div>
+            {% if ai_auto_setting.is_enabled %}
+                <button type="button" value="stop" class="aw-switch" data-aw-switch
+                        role="switch" aria-checked="true" aria-label="자동 생성 끄기"
+                        data-confirm="자동 생성을 끌까요? 지금 화면의 설정도 함께 저장됩니다."><span></span></button>
+            {% else %}
+                <button type="button" value="start" class="aw-switch" data-aw-switch
+                        role="switch" aria-checked="false" aria-label="자동 생성 켜기"
+                        data-confirm="자동 생성을 켤까요? 지금 화면의 설정도 함께 저장되고, 설정한 간격마다 글을 1개씩 만듭니다."><span></span></button>
+            {% endif %}
+        </div>
+    </header>
+
+    <section class="aw-stats" aria-label="대기열 현황">
+        <article class="aw-stat">
+            <p class="aw-stat-label">대기 키워드</p>
+            <p class="aw-stat-value">{{ ai_auto_waiting_count|comma }}<span>개</span></p>
+        </article>
+        <article class="aw-stat">
+            <p class="aw-stat-label">오늘 만든 글</p>
+            <p class="aw-stat-value">{{ ai_auto_done_today|comma }}<span>/ 하루 최대 {{ ai_auto_setting.daily_limit }}편</span></p>
+        </article>
+        <article class="aw-stat">
+            <p class="aw-stat-label">지금까지 완료</p>
+            <p class="aw-stat-value">{{ ai_auto_done_count|comma }}<span>건</span></p>
+        </article>
+        <a class="aw-stat" href="#failed">
+            <p class="aw-stat-label">최근 {{ ai_auto_failure_days }}일 실패</p>
+            <p class="aw-stat-value">{{ ai_auto_failed_recent|comma }}<span>건</span></p>
+            <p class="aw-stat-note">전체 {{ ai_auto_failed_count|comma }}건 · 같은 키워드를 다시 쓰지 않는 데 씁니다</p>
+        </a>
+    </section>
+
+    <div class="aw-row">
+        <section class="aw-card" aria-labelledby="aw-settings-title">
+            <h2 id="aw-settings-title">생성 설정</h2>
+            <form method="post" id="aiAutoForm" class="aw-form" data-aw-form>
+                {% csrf_token %}
+
+                <div class="aw-fields">
+                    <div class="aw-field">
+                        <label for="interval_minutes">실행 간격</label>
+                        <select id="interval_minutes" name="interval_minutes">
+                            <option value="10" {% if ai_auto_setting.interval_minutes == 10 %}selected{% endif %}>10분마다 1개</option>
+                            <option value="30" {% if ai_auto_setting.interval_minutes == 30 %}selected{% endif %}>30분마다 1개</option>
+                            <option value="60" {% if ai_auto_setting.interval_minutes == 60 %}selected{% endif %}>1시간마다 1개</option>
+                            <option value="120" {% if ai_auto_setting.interval_minutes == 120 %}selected{% endif %}>2시간마다 1개</option>
+                        </select>
+                    </div>
+                    <div class="aw-field">
+                        <label for="daily_limit">하루 최대 글 수</label>
+                        <input id="daily_limit" type="number" name="daily_limit" value="{{ ai_auto_setting.daily_limit|default:30 }}" min="1" max="144">
+                    </div>
+                    <div class="aw-field">
+                        <label for="keyword_count_per_category">카테고리별 추천키워드 수</label>
+                        <input id="keyword_count_per_category" type="number" name="keyword_count_per_category" value="{{ ai_auto_setting.keyword_count_per_category|default:7 }}" min="1" max="7">
+                    </div>
+                    <div class="aw-field">
+                        <label for="image_count">본문 사진</label>
+                        <select id="image_count" name="image_count">
+                            {% for count in "012345" %}
+                                <option value="{{ count }}" {% if ai_auto_setting.image_count|stringformat:"s" == count %}selected{% endif %}>{% if count == "0" %}없음{% else %}{{ count }}장{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="aw-options">
+                    <label class="aw-option">
+                        <input type="checkbox" name="make_thumbnail" {% if ai_auto_setting.make_thumbnail %}checked{% endif %}>
+                        대표 썸네일 만들기
+                    </label>
+                    <label class="aw-option">
+                        <input type="checkbox" name="include_tags" {% if ai_auto_setting.include_tags %}checked{% endif %}>
+                        태그 자동 생성
+                    </label>
+                    <label class="aw-option is-fixed">
+                        {# 시간별 자동글은 언제나 비공개 초안으로 저장된다(run_ai_auto_writer). #}
+                        <input type="hidden" name="save_draft" value="on">
+                        <input type="checkbox" checked disabled>
+                        생성된 글은 항상 비공개 초안으로 저장
+                    </label>
+                </div>
+
+                <fieldset class="aw-cats">
+                    <legend>쓸 카테고리</legend>
+                    <div class="aw-chips">
+                        <label class="aw-chip"><input type="checkbox" name="use_construction_work" {% if ai_auto_setting.use_architecture %}checked{% endif %}>건설실무</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_construction_tech" {% if ai_auto_setting.use_construction_tech %}checked{% endif %}>건설기술</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_construction_real" {% if ai_auto_setting.use_realestate %}checked{% endif %}>건설부동산</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_bim" {% if ai_auto_setting.use_bim %}checked{% endif %}>REVIT/BIM</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_dynamo_automation" {% if ai_auto_setting.use_dynamo_automation %}checked{% endif %}>Dynamo/자동화</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_four_d_five_d" {% if ai_auto_setting.use_four_d_five_d %}checked{% endif %}>4D/5D</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_tech_ai_development" {% if ai_auto_setting.use_tech_ai_development %}checked{% endif %}>AI·개발</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_tech_data_security" {% if ai_auto_setting.use_tech_data_security %}checked{% endif %}>데이터·보안</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_tech_server_software" {% if ai_auto_setting.use_tech_server_software %}checked{% endif %}>인터넷·서버·소프트</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_program" {% if ai_auto_setting.use_program %}checked{% endif %}>업무용 프로그램</label>
+                        <label class="aw-chip"><input type="checkbox" name="use_tool_recommend" {% if ai_auto_setting.use_tool_recommend %}checked{% endif %}>툴소개/툴추천</label>
+                    </div>
+                </fieldset>
+
+                <div class="aw-form-foot">
+                    <button type="submit" name="ai_auto_action" value="save" class="aw-btn aw-btn-primary">설정 저장</button>
+                    <p>
+                        운영자 메모가 있는 승인 글감을 먼저, 나머지는 오늘의 추천키워드(최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감)로 대기열을 채웁니다.
+                    </p>
+                </div>
+            </form>
+        </section>
+
+        <section class="aw-card" aria-labelledby="aw-stages-title">
+            <h2 id="aw-stages-title">단계별 AI</h2>
+            <p class="aw-card-sub">글 한 편이 거치는 순서입니다. 모델은 서버 설정에서 바꿉니다.</p>
+            <ol class="aw-stages">
+                {% for stage in ai_auto_stages %}
+                    <li>
+                        <span class="aw-step">{{ stage.step }}</span>
+                        <div class="aw-stage-text">
+                            <p class="aw-stage-title">{{ stage.title }}</p>
+                            <p class="aw-stage-note">{{ stage.note }}</p>
+                        </div>
+                        <span class="aw-stage-model">
+                            <span class="aw-badge is-{{ stage.provider|lower }}">{{ stage.provider }}</span>
+                            <code>{{ stage.model }}</code>
+                        </span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
     </div>
-</section>
 
+    <section class="aw-card" aria-labelledby="aw-queue-title">
+        <div class="aw-card-head">
+            <div>
+                <h2 id="aw-queue-title">추천키워드 대기열 <span>{{ ai_auto_waiting_count|comma }}개 대기{% if ai_auto_waiting_count > ai_auto_queue_items|length %} · 앞의 {{ ai_auto_queue_items|length }}개 표시{% endif %}</span></h2>
+                <p class="aw-card-sub">위에서부터 설정한 간격마다 1개씩 글이 됩니다.</p>
+            </div>
+            <button type="submit" form="aiAutoForm" name="ai_auto_action" value="keywords" class="aw-btn"
+                    data-confirm="대기 중인 키워드를 오늘의 추천키워드로 바꿀까요? 검색에 1분 안팎 걸립니다."
+                    data-busy="추천키워드 가져오는 중… (1분 안팎)">오늘의 추천키워드 가져오기</button>
+        </div>
 
-<!-- CBL_AI_AUTO_WRITER_MULTILANG_UI_PATCH_START -->
+        {% if ai_auto_queue_items %}
+            <ol class="aw-queue">
+                {% for item in ai_auto_queue_items %}
+                    <li class="aw-queue-item">
+                        <span class="aw-queue-order">{{ forloop.counter }}</span>
+                        <div class="aw-queue-body">
+                            <div class="aw-queue-tags">
+                                <span class="aw-cat">{{ item.get_category_display }}</span>
+                                <span class="aw-source is-{{ item.source_kind }}">{{ item.source_label }}</span>
+                                {% if item.monthly_searches %}<span class="aw-volume">네이버 월 {{ item.monthly_searches }}회 검색</span>{% endif %}
+                            </div>
+                            <p class="aw-queue-keyword">{{ item.keyword }}</p>
+                            {% if item.reason_text %}<p class="aw-queue-reason">{{ item.reason_text|truncatechars:160 }}</p>{% endif %}
+                            <p class="aw-queue-meta">
+                                등록 {{ item.created_at|date:"Y.m.d H:i" }}
+                                {% if item.source_url %}· <a href="{{ item.source_url }}" target="_blank" rel="noopener noreferrer">근거 자료</a>{% endif %}
+                            </p>
+                        </div>
+                        <form method="post" class="aw-queue-remove">
+                            {% csrf_token %}
+                            <input type="hidden" name="ai_auto_action" value="remove_keyword">
+                            <input type="hidden" name="queue_id" value="{{ item.pk }}">
+                            <button type="submit" class="aw-btn aw-btn-sm" data-confirm="'{{ item.keyword|truncatechars:40 }}' 키워드를 대기열에서 뺄까요?" aria-label="{{ item.keyword }} 대기열에서 빼기">빼기</button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="aw-empty">
+                아직 대기 중인 추천키워드가 없습니다.<br>
+                <strong>오늘의 추천키워드 가져오기</strong>를 눌러 채워 주세요.
+            </p>
+        {% endif %}
+    </section>
+
+    <section class="aw-card" id="failed" aria-labelledby="aw-failed-title">
+        <h2 id="aw-failed-title">검토에서 떨어진 키워드</h2>
+        <p class="aw-card-sub">최근 실패한 키워드 10개와 이유입니다. 품질·가치 검토에서 떨어진 글은 저장하지 않습니다.</p>
+        {% if ai_auto_recent_failed %}
+            <ul class="aw-failed">
+                {% for item in ai_auto_recent_failed %}
+                    <li>
+                        <p class="aw-failed-keyword">{{ item.keyword }}</p>
+                        <p class="aw-failed-reason">{{ item.failure_text }}</p>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="aw-empty">떨어진 키워드가 없습니다.</p>
+        {% endif %}
+    </section>
+</div>
+
 <style>
-    .cbl-auto-lang-panel {
-        margin-top: 20px;
-        padding: 20px;
-        border: 1px solid #e5e7eb;
-        border-radius: 22px;
-        background: #ffffff;
-    }
-
-    .cbl-auto-lang-title {
-        font-size: 15px;
-        font-weight: 900;
-        color: #111827;
-        margin-bottom: 12px;
-    }
-
-    .cbl-auto-lang-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-
-    .cbl-auto-lang-item {
+    .aw-page {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 36px 56px;
         display: flex;
-        align-items: center;
-        gap: 10px;
-        min-height: 46px;
-        padding: 12px 14px;
-        border: 1px solid #e5e7eb;
-        border-radius: 16px;
-        background: #f8fafc;
-        color: #111827;
-        font-weight: 850;
-        cursor: pointer;
+        flex-direction: column;
+        gap: 20px;
+        color: #15221e;
     }
-
-    .cbl-auto-lang-item input {
-        width: 18px;
-        height: 18px;
+    .aw-page p { margin: 0; }
+    .aw-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 24px; }
+    .aw-head > div:first-child { flex: 1 1 420px; }
+    .aw-head h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.8px; color: #15221e; }
+    .aw-head p { margin-top: 6px; max-width: 720px; font-size: 14px; line-height: 1.6; color: #5b6b64; }
+    .aw-switch-box {
+        display: flex; align-items: center; gap: 16px; padding: 14px 18px;
+        border: 1px solid #e1e7e4; border-radius: 16px; background: #ffffff;
     }
-
-    .cbl-auto-total-box {
-        margin-top: 14px;
-        padding: 15px 16px;
-        border-radius: 16px;
-        background: #0f172a;
-        color: #ffffff;
-        font-weight: 900;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
+    .aw-switch-label { font-size: 15px; font-weight: 900; color: #8a4508; }
+    .aw-switch-box.is-on .aw-switch-label { color: #0b5e43; }
+    .aw-switch-sub { margin-top: 2px !important; font-size: 13px; color: #5b6b64; }
+    .aw-switch {
+        position: relative; flex: none; width: 60px; height: 34px; padding: 0; border: 0; border-radius: 999px;
+        background: #b7c2bd; cursor: pointer; transition: background 0.15s;
     }
-
-    .cbl-auto-total-box strong {
-        color: #86efac;
-        font-size: 20px;
+    .aw-switch span {
+        position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%;
+        background: #ffffff; box-shadow: 0 1px 3px rgba(21, 34, 30, 0.3); transition: left 0.15s;
     }
-
-    .cbl-auto-note {
-        margin-top: 10px;
-        font-size: 13px;
-        line-height: 1.6;
-        color: #64748b;
-        font-weight: 700;
+    .aw-switch[aria-checked="true"] { background: #16785b; }
+    .aw-switch[aria-checked="true"] span { left: 30px; }
+    .aw-switch:focus-visible { outline: 3px solid #9fd3bd; outline-offset: 2px; }
+    .aw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .aw-stat {
+        display: block; padding: 18px 20px; border: 1px solid #e1e7e4; border-radius: 16px;
+        background: #ffffff; color: inherit; text-decoration: none;
     }
-
+    a.aw-stat:hover { border-color: #b9cdc4; }
+    .aw-stat-label { font-size: 13px; color: #5b6b64; }
+    .aw-stat-value { margin-top: 8px !important; font-size: 28px; font-weight: 900; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+    .aw-stat-value span { margin-left: 4px; font-size: 14px; font-weight: 500; color: #5b6b64; letter-spacing: 0; }
+    .aw-stat-note { margin-top: 4px !important; font-size: 12px; color: #5b6b64; }
+    .aw-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .aw-card { min-width: 0; padding: 20px 22px; border: 1px solid #e1e7e4; border-radius: 16px; background: #ffffff; scroll-margin-top: 90px; }
+    .aw-card h2 { margin: 0 0 14px; font-size: 17px; font-weight: 900; color: #15221e; }
+    .aw-card h2 span { margin-left: 6px; font-size: 13px; font-weight: 500; color: #5b6b64; }
+    .aw-card-sub { margin: -8px 0 14px !important; font-size: 13px; color: #5b6b64; }
+    .aw-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+    .aw-btn {
+        display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+        min-height: 44px; padding: 0 16px; border: 1px solid #cfd8d3; border-radius: 12px;
+        background: #ffffff; color: #24352e; font-family: inherit; font-size: 14px; font-weight: 700;
+        cursor: pointer; white-space: nowrap;
+    }
+    .aw-btn:hover { border-color: #9fb3aa; color: #15221e; }
+    .aw-btn:disabled { opacity: 0.55; cursor: progress; }
+    .aw-btn-primary { background: #16785b; border-color: #16785b; color: #ffffff; }
+    .aw-btn-primary:hover { background: #0f6249; border-color: #0f6249; color: #ffffff; }
+    .aw-btn-sm { min-height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+    .aw-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+    .aw-field { display: flex; flex-direction: column; gap: 5px; }
+    .aw-field label { font-size: 12px; font-weight: 700; color: #4b5a54; }
+    .aw-field select, .aw-field input {
+        min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #cfd8d3; border-radius: 10px;
+        background: #ffffff; color: #15221e; font-family: inherit; font-size: 14px;
+    }
+    .aw-field select:focus, .aw-field input:focus { outline: 2px solid #9fd3bd; border-color: #16785b; }
+    .aw-options { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; }
+    .aw-option { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #24352e; cursor: pointer; }
+    .aw-option input { width: 18px; height: 18px; accent-color: #16785b; }
+    .aw-option.is-fixed { color: #5b6b64; cursor: default; }
+    .aw-cats { margin: 14px 0 0; padding: 0; border: 0; }
+    .aw-cats legend { margin-bottom: 8px; padding: 0; font-size: 12px; font-weight: 700; color: #4b5a54; }
+    .aw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .aw-chip {
+        display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px;
+        border: 1px solid #cfd8d3; border-radius: 999px; background: #ffffff; color: #4b5a54;
+        font-size: 13px; font-weight: 500; cursor: pointer; user-select: none;
+    }
+    .aw-chip input { width: 16px; height: 16px; margin: 0; accent-color: #16785b; }
+    .aw-chip:has(input:checked) { border-color: #9fd3bd; background: #e3f2ec; color: #0b5e43; font-weight: 700; }
+    .aw-chip:focus-within { outline: 2px solid #9fd3bd; outline-offset: 1px; }
+    .aw-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #edf1ef; }
+    .aw-form-foot p { flex: 1 1 240px; font-size: 12px; line-height: 1.6; color: #5b6b64; }
+    .aw-stages { list-style: none; margin: 0; padding: 0; }
+    .aw-stages li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf1ef; }
+    .aw-stages li:last-child { border-bottom: 0; }
+    .aw-step {
+        flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+        border-radius: 50%; background: #e3f2ec; color: #0b5e43; font-size: 13px; font-weight: 900;
+    }
+    .aw-stage-text { flex: 1 1 auto; min-width: 0; }
+    .aw-stage-title { font-size: 14px; font-weight: 700; }
+    .aw-stage-note { margin-top: 2px !important; font-size: 12px; color: #5b6b64; }
+    .aw-stage-model { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 46%; }
+    .aw-stage-model code { font-family: inherit; font-size: 12px; color: #24352e; word-break: break-all; text-align: right; }
+    .aw-badge { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 900; }
+    .aw-badge.is-gemini { background: #e8f0fe; color: #1a56c4; }
+    .aw-badge.is-gpt { background: #e3f5ec; color: #0b7a50; }
+    .aw-queue { list-style: none; margin: 0; padding: 0; }
+    .aw-queue-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-top: 1px solid #edf1ef; }
+    .aw-queue-item:first-child { border-top: 0; }
+    .aw-queue-order { flex: none; width: 26px; padding-top: 2px; font-weight: 900; color: #16785b; font-variant-numeric: tabular-nums; }
+    .aw-queue-body { flex: 1 1 auto; min-width: 0; }
+    .aw-queue-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .aw-cat, .aw-source, .aw-volume { display: inline-flex; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .aw-cat { background: #eef2f0; color: #33443d; }
+    .aw-source { background: #eef2f0; color: #4b5a54; }
+    .aw-source.is-trend { background: #e0f2fe; color: #0369a1; }
+    .aw-source.is-demand { background: #ccfbf1; color: #0f766e; }
+    .aw-source.is-approved { background: #ede9fe; color: #6d28d9; }
+    .aw-source.is-news { background: #fef3c7; color: #a16207; }
+    .aw-source.is-overseas { background: #fee2e2; color: #b91c1c; }
+    .aw-volume { background: #f4f6f5; color: #5b6b64; font-weight: 500; }
+    .aw-queue-keyword { font-size: 15px; font-weight: 700; line-height: 1.45; word-break: keep-all; }
+    .aw-queue-reason { margin-top: 4px !important; font-size: 13px; line-height: 1.55; color: #4b5a54; }
+    .aw-queue-meta { margin-top: 4px !important; font-size: 12px; color: #5b6b64; }
+    .aw-queue-meta a { color: #0b5e43; font-weight: 700; }
+    .aw-queue-remove { flex: none; margin: 0; }
+    .aw-failed { list-style: none; margin: 0; padding: 0; }
+    .aw-failed li { padding: 12px 0; border-top: 1px solid #edf1ef; }
+    .aw-failed li:first-child { border-top: 0; }
+    .aw-failed-keyword { font-size: 14px; font-weight: 700; }
+    .aw-failed-reason { margin-top: 3px !important; font-size: 13px; line-height: 1.55; color: #a12d2d; }
+    .aw-empty { padding: 22px 0; color: #5b6b64; font-size: 14px; line-height: 1.7; }
+    @media (max-width: 1100px) {
+        .aw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .aw-row { grid-template-columns: 1fr; }
+    }
     @media (max-width: 640px) {
-        .cbl-auto-lang-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .cbl-auto-total-box {
-            align-items: flex-start;
-            flex-direction: column;
-        }
+        .aw-page { padding: 20px 14px 40px; }
+        .aw-switch-box { width: 100%; justify-content: space-between; box-sizing: border-box; }
+        .aw-stats { gap: 10px; }
+        .aw-stat { padding: 14px; }
+        .aw-stat-value { font-size: 22px; }
+        .aw-fields { grid-template-columns: 1fr; }
+        .aw-stage-model { max-width: 40%; }
+        .aw-queue-item { flex-wrap: wrap; }
+        .aw-queue-remove { margin-left: 40px; }
     }
 </style>
 
 <script>
-(function () {
-    function ready(fn) {
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", fn);
-        } else {
-            fn();
-        }
-    }
-
-    ready(function () {
-        const forms = Array.from(document.querySelectorAll("form"));
-        const form = forms.find(function (f) {
-            return f.querySelector('[name="interval_minutes"]') ||
-                   f.querySelector('[name="keyword_count_per_category"]') ||
-                   f.querySelector('[name="ai_auto_action"]');
-        });
-
-        if (!form) {
-            return;
-        }
-
-        // 기존 생성 예시 박스 숨김
-        Array.from(document.querySelectorAll("div, section, article")).forEach(function (el) {
-            const text = (el.innerText || "").trim();
-
-            if (
-                text.includes("생성 예시") ||
-                (
-                    text.includes("영어버전 자동글도 같이 생성") &&
-                    text.length < 500
-                )
-            ) {
-                el.style.display = "none";
-            }
-        });
-
-        // 영어버전 자동글도 같이 생성 문구/체크박스 숨김
-        Array.from(document.querySelectorAll("label, div, p")).forEach(function (el) {
-            const text = (el.innerText || "").trim();
-
-            if (text.includes("영어버전 자동글도 같이 생성")) {
-                const root = el.closest("label") || el;
-                root.style.display = "none";
-            }
-        });
-
-        // 언어 패널 이미 있으면 중복 생성 방지
-        if (!document.getElementById("cblAutoLangPanel")) {
-            const panel = document.createElement("div");
-            panel.id = "cblAutoLangPanel";
-            panel.className = "cbl-auto-lang-panel";
-
-            panel.innerHTML = `
-                <div class="cbl-auto-lang-title">생성 언어</div>
-
-                <div class="cbl-auto-lang-grid">
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="ko" checked>
-                        한국어로 생성
-                    </label>
-
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="en">
-                        영어로 생성
-                    </label>
-
-
-                    <label class="cbl-auto-lang-item">
-                        <input type="checkbox" name="target_languages" value="ar">
-                        아랍어로 생성
-                    </label>
-
-                </div>
-
-                <div class="cbl-auto-total-box">
-                    <span>오늘자 키워드 생성 시 총 대기열 예상</span>
-                    <strong id="cblAutoTotalCount">0개</strong>
-                </div>
-
-                <div class="cbl-auto-note">
-                    계산 방식: 선택 카테고리 수 × 카테고리별 추천키워드 수 × 선택 언어 수
-                </div>
-            `;
-
-            const submitArea = form.querySelector('button[type="submit"]');
-            const insertTarget = submitArea ? submitArea.closest("div") || submitArea : null;
-
-            if (insertTarget) {
-                insertTarget.insertAdjacentElement("beforebegin", panel);
-            } else {
-                form.appendChild(panel);
-            }
-        }
-
-        function getCategoryCount() {
-            const categoryNames = [
-                "use_construction_work",
-                "use_construction_tech",
-                "use_construction_real",
-                "use_bim",
-                "use_dynamo_automation",
-                "use_four_d_five_d",
-                "use_tech_ai_development",
-                "use_tech_data_security",
-                "use_tech_server_software",
-                "use_program",
-                "use_tool_recommend"
-            ];
-
-            let count = 0;
-
-            categoryNames.forEach(function (name) {
-                const input = form.querySelector('[name="' + name + '"]');
-                if (input && input.checked) {
-                    count += 1;
-                }
-            });
-
-            return count || 1;
-        }
-
-        function getKeywordCountPerCategory() {
-            const input = form.querySelector('[name="keyword_count_per_category"]');
-
-            if (!input) {
-                return 1;
-            }
-
-            const value = parseInt(input.value || "1", 10);
-
-            if (isNaN(value) || value < 1) {
-                return 1;
-            }
-
-            return value;
-        }
-
-        function getLanguageCount() {
-            return form.querySelectorAll('[name="target_languages"]:checked').length || 0;
-        }
-
-        function updateTotal() {
-            const totalEl = document.getElementById("cblAutoTotalCount");
-
-            if (!totalEl) {
+    // 켜기·끄기 스위치는 설정 폼을 함께 보낸다. 폼 밖에 있어 엔터 키의 기본 버튼이 되지 않게 type="button"으로 두고 여기서 보낸다.
+    document.querySelectorAll("[data-aw-switch]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            var form = document.getElementById("aiAutoForm");
+            if (!form || !confirm(button.getAttribute("data-confirm"))) {
                 return;
             }
-
-            const total = getCategoryCount() * getKeywordCountPerCategory() * getLanguageCount();
-
-            totalEl.textContent = total + "개";
-        }
-
-        form.querySelectorAll("input, select").forEach(function (el) {
-            el.addEventListener("change", updateTotal);
-            el.addEventListener("input", updateTotal);
+            var input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "ai_auto_action";
+            input.value = button.value;
+            form.appendChild(input);
+            button.disabled = true;
+            form.submit();
         });
-
-        document.querySelectorAll('[name="target_languages"]').forEach(function (el) {
-            el.addEventListener("change", updateTotal);
-        });
-
-        form.addEventListener("submit", function (event) {
-            const langCount = getLanguageCount();
-
-            if (langCount < 1) {
-                event.preventDefault();
-                alert("생성 언어를 1개 이상 선택해주세요.");
-                return false;
-            }
-
-            return true;
-        });
-
-        updateTotal();
     });
-})();
+
+    // 확인 문구가 있는 버튼은 한 번 더 묻고, 오래 걸리는 버튼은 누른 뒤 글자를 바꿔 두 번 누르지 않게 한다.
+    document.querySelectorAll(".aw-page form").forEach(function (form) {
+        form.addEventListener("submit", function (event) {
+            var button = event.submitter;
+            if (!button) {
+                return;
+            }
+            var question = button.getAttribute("data-confirm");
+            if (question && !confirm(question)) {
+                event.preventDefault();
+                return;
+            }
+            var busy = button.getAttribute("data-busy");
+            setTimeout(function () {
+                document.querySelectorAll('.aw-page button[type="submit"]').forEach(function (el) { el.disabled = true; });
+                if (busy) {
+                    button.textContent = busy;
+                }
+            }, 0);
+        });
+    });
 </script>
-<!-- CBL_AI_AUTO_WRITER_MULTILANG_UI_PATCH_END -->
-
-
-
-
-
-
-
-
 {% endblock %}

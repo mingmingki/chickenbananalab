@@ -100,6 +100,15 @@ def gemini_usage_dashboard(request):
         {"key": key, "label": label, **_summary(_only_provider(month_qs, key))}
         for key, label in PROVIDER_LABELS.items()
     ]
+    # 카드에 "어디에 쓰였는지"를 이번 달 호출이 많은 기능 순으로 짧게 적는다.
+    month_features = list(
+        month_qs.values("feature")
+        .annotate(openai=Count("id", filter=OPENAI_MODELS), gemini=Count("id", filter=~OPENAI_MODELS))
+    )
+    short_labels = {code: label.replace("AI 글 · ", "").replace("오늘의 키워드 · ", "") for code, label in GeminiUsageLog.FEATURE_CHOICES}
+    for card in provider_cards:
+        used = sorted((row for row in month_features if row[card["key"]]), key=lambda row: -row[card["key"]])
+        card["uses"] = " · ".join(short_labels.get(row["feature"], row["feature"]) for row in used[:3])
 
     feature_rows = list(
         filtered_qs.values("feature")
@@ -130,6 +139,8 @@ def gemini_usage_dashboard(request):
         .annotate(
             calls=Count("id"),
             total=Sum("total_tokens"),
+            prompt=Sum("prompt_tokens"),
+            output=Sum("output_tokens"),
             failures=Count("id", filter=Q(is_success=False)),
         )
         .order_by("-total", "model")
@@ -140,6 +151,8 @@ def gemini_usage_dashboard(request):
         row["model"] = row["model"] or "모델명 확인 불가"
         row["total_fmt"] = _format_number(row["total"])
         row["calls_fmt"] = _format_number(row["calls"])
+        row["prompt_fmt"] = _format_number(row["prompt"])
+        row["output_fmt"] = _format_number(row["output"])
 
     daily_rows = list(
         filtered_qs.annotate(day=TruncDate("created_at"))
@@ -172,6 +185,7 @@ def gemini_usage_dashboard(request):
     )
 
     context = {
+        "month_label": f"{now.year}년 {now.month}월",
         "days": days,
         "selected_feature": feature,
         "selected_model": model_name,
