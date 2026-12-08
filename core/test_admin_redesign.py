@@ -103,15 +103,18 @@ class AdminHomeTests(AdminTestCase):
         self.client.logout()
         self.assertNotIn("data-prerender-on-open>", self.client.get("/about/").content.decode())
 
-    def test_ai_post_window_opens_from_the_admin_screens(self):
-        for url in ("/dashboard/home/", "/dashboard/"):
-            html = self.client.get(url).content.decode()
-            self.assertIn('id="aiPostModal"', html, url)
-            self.assertIn("function openAiPostModal", html, url)
+    def test_ai_post_page_opens_from_the_admin_screens(self):
+        # 2026-12-08: 자동글 생성은 팝업이 아니라 관리 화면 안 페이지다.
         home = self.client.get("/dashboard/home/").content.decode()
         # 왼쪽 메뉴 하나, 관리 홈 머리글 버튼 하나
-        self.assertEqual(home.count("data-ai-post-open"), 2)
-        self.assertEqual(self.client.get("/dashboard/").content.decode().count("data-ai-post-open"), 1)
+        self.assertEqual(home.count('href="/dashboard/ai-post/"'), 2)
+        self.assertEqual(self.client.get("/dashboard/").content.decode().count('href="/dashboard/ai-post/"'), 1)
+        for url in ("/dashboard/home/", "/dashboard/", "/about/"):
+            html = self.client.get(url).content.decode()
+            self.assertNotIn("aiPostModal", html, url)
+            self.assertNotIn("openAiPostModal", html, url)
+        for old_url in ("/ai-post/generate/", "/dashboard/ai-fallback-topics/"):
+            self.assertEqual(self.client.get(old_url).status_code, 404, old_url)
 
 
 class RecentFailureTests(TestCase):

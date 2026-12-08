@@ -5,7 +5,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.core.cache.backends.locmem import LocMemCache
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from core import gpt_ai, naver_news, trending_topics
 from core.test_gpt_ai import citation, search_response
@@ -278,6 +278,9 @@ class FetchGroupTests(SimpleTestCase):
         patcher = mock.patch.object(trending_topics, "_cache", return_value=self.cache)
         patcher.start()
         self.addCleanup(patcher.stop)
+        written = mock.patch.object(trending_topics, "written_titles_for", return_value={})
+        written.start()
+        self.addCleanup(written.stop)
 
     def test_searches_first_then_writes_topics_without_search(self):
         with mock.patch.object(gpt_ai, "search", return_value=search_result()) as search, \
@@ -308,33 +311,35 @@ class FetchGroupTests(SimpleTestCase):
 
 
 class RecommendOrderTests(SimpleTestCase):
-    def test_web_issues_lead_and_placeholders_are_dropped(self):
-        trending = [{"keyword": "Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것"}]
-        previous = [
-            {"keyword": "BIM 의무화 확대 발표"},
+    def test_only_todays_topics_without_placeholders_or_repeats(self):
+        trending = [
+            {"keyword": "Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것"},
             {"keyword": "REVIT/BIM 실무 핵심 주제 1"},
             {"keyword": "revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것"},
             {"keyword": "BIM 간섭검토에서 자주 놓치는 부분"},
         ]
         with mock.patch("core.trending_topics.trending_topic_items", return_value=trending), \
-                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=previous):
+                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND") as older:
             result = naver_news.recommend_keywords_from_news("bim")
 
         self.assertEqual(
             [item["keyword"] for item in result],
-            [
-                "Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것",
-                "BIM 의무화 확대 발표",
-                "BIM 간섭검토에서 자주 놓치는 부분",
-            ],
+            ["Revit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것", "BIM 간섭검토에서 자주 놓치는 부분"],
         )
+        # 2026-12-08: 기본 글감·고정 글감·기사 제목 단계는 부르지 않는다.
+        older.assert_not_called()
 
-    def test_search_failure_keeps_the_previous_recommendations(self):
-        previous = [{"keyword": "BIM 의무화 확대 발표"}]
+    def test_at_most_five_topics(self):
+        trending = [{"keyword": f"BIM 주제 {letter}"} for letter in "가나다라마바사"]
+        with mock.patch("core.trending_topics.trending_topic_items", return_value=trending):
+            self.assertEqual(len(naver_news.recommend_keywords_from_news("bim")), 5)
+
+    def test_search_failure_leaves_the_recommendations_empty(self):
         with mock.patch("core.trending_topics.trending_topic_items", side_effect=RuntimeError("down")), \
-                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=previous):
+                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND") as older:
             result = naver_news.recommend_keywords_from_news("bim")
-        self.assertEqual(result, previous)
+        self.assertEqual(result, [])
+        older.assert_not_called()
 
 
 class RecommendButtonTests(SimpleTestCase):
@@ -418,6 +423,9 @@ class FetchGroupNewsTests(SimpleTestCase):
         patcher = mock.patch.object(trending_topics, "_cache", return_value=self.cache)
         patcher.start()
         self.addCleanup(patcher.stop)
+        written = mock.patch.object(trending_topics, "written_titles_for", return_value={})
+        written.start()
+        self.addCleanup(written.stop)
 
     def test_news_articles_still_become_topics_when_web_search_fails(self):
         news = [news_issue("construction_work", "한수원, SC 구조 실증으로 원전 공기 40% 단축", 11)]
@@ -463,27 +471,44 @@ class LegacyNaverChainTests(SimpleTestCase):
             "construction_work", {"keyword": "신공법 도입 전에 시공성을 검토하는 기준", "source": "CBL 기본추천"},
         ))
 
-    def test_headline_of_an_article_already_turned_into_a_topic_is_skipped(self):
-        trending = [{
-            "keyword": "강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리",
-            "reason": "뉴스 이슈 · 언론 11곳 · 한수원",
-            "source_url": "https://news.example/3",
-        }]
-        previous = [
-            {"keyword": "한수원 강판콘크리트 구조 실증 완료 소식", "reason": "네이버 뉴스 · 오늘 기사", "source_url": "https://news.example/3"},
-            {"keyword": "조달청 공공 BIM 정보 입력 기준 표준화", "reason": "네이버 뉴스 · 오늘 기사", "source_url": "https://news.example/4"},
-        ]
-        with mock.patch("core.trending_topics.trending_topic_items", return_value=trending), \
-                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=previous), \
-                mock.patch.object(naver_news, "_cbl_ai_topic_approved_items", return_value=[]):
-            result = naver_news.recommend_keywords_from_news("construction_work")
-        self.assertEqual(
-            [item["keyword"] for item in result],
-            ["강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리", "조달청 공공 BIM 정보 입력 기준 표준화"],
-        )
-
     def test_fallback_topics_no_longer_lead_with_safety(self):
         fallback = naver_news.CBL_TODAY_FALLBACK_KEYWORDS_V25["construction_work"]
         self.assertNotIn("건설 안전관리 실무 체크포인트", fallback)
         self.assertFalse(any("안전" in keyword for keyword in fallback))
 
+
+
+class WrittenTitlesTests(TestCase):
+    """주제 단계가 이미 쓴 글을 보고 같은 주제를 다시 내지 않게 한다(2026-12-08)."""
+
+    def test_titles_are_listed_per_category_newest_first_without_tags(self):
+        from core.models import Post
+
+        Post.objects.create(title="BIM 간섭검토 기본", content="본문", category="bim", is_published=True)
+        Post.objects.create(title="<b>Revit 2027</b> 템플릿 점검", content="본문", category="bim", is_published=False)
+        Post.objects.create(title="공사일보 양식", content="본문", category="construction_work", is_published=True)
+        Post.objects.create(title="다른 카테고리 글", content="본문", category="program", is_published=True)
+
+        titles = trending_topics.written_titles_for(GROUP)
+
+        self.assertEqual(titles["bim"], ["Revit 2027 템플릿 점검", "BIM 간섭검토 기본"])
+        self.assertEqual(titles["construction_work"], ["공사일보 양식"])
+        self.assertNotIn("program", titles)
+
+    def test_prompt_shows_written_titles_and_forbids_repeats(self):
+        prompt = trending_topics.build_prompt(GROUP, written={"bim": ["Revit 2027 템플릿 점검", "BIM 간섭검토 기본"]})
+        self.assertIn("이 블로그에 이미 있는 글(카테고리별 최근 제목):", prompt)
+        self.assertIn("- bim: Revit 2027 템플릿 점검 / BIM 간섭검토 기본", prompt)
+        self.assertIn("표현만 바꾼 주제도 같은 주제다", prompt)
+        self.assertNotIn("이미 있는 글", trending_topics.build_prompt(GROUP))
+
+    def test_topic_stage_receives_the_written_titles(self):
+        cache = LocMemCache("trending-written-test", {})
+        with mock.patch.object(trending_topics, "_cache", return_value=cache), \
+                mock.patch.object(trending_topics, "written_titles_for", return_value={"bim": ["BIM 간섭검토 기본"]}), \
+                mock.patch.object(trending_topics, "news_issues_for", return_value=[]), \
+                mock.patch.object(gpt_ai, "search", return_value=search_result()), \
+                mock.patch.object(gpt_ai, "generate_text", return_value=TOPIC_TEXT) as write, \
+                mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
+            trending_topics._fetch_group(GROUP)
+        self.assertIn("- bim: BIM 간섭검토 기본", write.call_args.args[0])

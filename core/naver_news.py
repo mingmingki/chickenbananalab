@@ -3312,28 +3312,20 @@ def recommend_keywords_from_news(category):
 
 
 # CBL_GEMINI_TRENDING_TOPICS_V30_START
-# 오늘자 키워드 추천의 맨 앞 단계. GPT 웹 검색으로 찾은 최근 이슈를
-# 실무 글 주제로 바꾼 것(core/trending_topics.py)을 먼저 놓고, 남는 자리를
-# 승인 글감 → 국내 뉴스(헤드라인·영어 제목 제외) → 고정 글감 순으로 채운다.
-# "건설실무 실무 핵심 주제 1"처럼 자리만 채우는 문구는 내놓지 않는다.
+# 오늘자 키워드 추천은 GPT가 웹 검색·네이버 뉴스 이슈와 꾸준한 검색 수요로 만든 주제
+# (core/trending_topics.py)만 쓴다. 2026-12-08 사용자 결정("기본글감을 없앨까"): 승인 글감,
+# 고정 글감, 기사 제목 그대로는 이미 쓴 글과 겹치거나 건설과 먼 주제가 많아 더는 채우지 않는다.
+# 위 V24~V29 단계(_CBL_V30_PREVIOUS_RECOMMEND)는 부르지 않는다.
 _CBL_V30_PREVIOUS_RECOMMEND = recommend_keywords_from_news
 _CBL_V30_PLACEHOLDER_RE = re.compile(r"실무 핵심 주제\s*\d+\s*$")
 
 
 def recommend_keywords_from_news(category):
-    """오늘자 추천 키워드 5개. 순서: 최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감.
+    """오늘자 추천 주제 최대 5개. 뉴스 이슈(기술 해설)와 검색 수요(실무 가이드)만 낸다.
 
-    영어 기사 제목, "[속보]"·"…" 같은 헤드라인, 사건·정치 주제는 쓰지 않는다
-    (core/keyword_quality.py). 해외·공식 자료는 원문 제목이라 키워드로 쓰지 않는다.
+    주제가 모자라도 기본 글감으로 채우지 않는다. 검색이 실패하면 빈 목록이다.
+    "건설실무 실무 핵심 주제 1"처럼 자리만 채우는 문구는 내놓지 않는다.
     """
-    from .keyword_quality import (
-        SOURCE_APPROVED,
-        SOURCE_NEWS,
-        SOURCE_STATIC,
-        is_usable_keyword,
-        source_kind,
-    )
-
     category = _cbl_today_normalize_category_v25(category)
     limit = 5
 
@@ -3345,47 +3337,21 @@ def recommend_keywords_from_news(category):
         print("[TRENDING_V30_ERROR]", f"category={category}", f"error={type(error).__name__}: {error}")
         trending = []
 
-    try:
-        previous = _CBL_V30_PREVIOUS_RECOMMEND(category) or []
-    except Exception as error:
-        print("[TRENDING_V30_PREVIOUS_ERROR]", f"category={category}", f"error={type(error).__name__}: {error}")
-        previous = []
-    previous = [item for item in previous if isinstance(item, dict)]
-
     result = []
     seen = set()
+    for item in trending:
+        if not isinstance(item, dict):
+            continue
+        keyword = _cbl_v26_text(item.get("keyword") or "")
+        key = _cbl_ai_topic_normalize_title(keyword)
+        if len(result) >= limit or not keyword or not key or key in seen:
+            continue
+        if _CBL_V30_PLACEHOLDER_RE.search(keyword):
+            continue
+        seen.add(key)
+        result.append(item)
 
-    def take(items):
-        for item in items:
-            keyword = _cbl_v26_text(item.get("keyword") or "")
-            key = _cbl_ai_topic_normalize_title(keyword)
-            if len(result) >= limit or not keyword or not key or key in seen:
-                continue
-            if _CBL_V30_PLACEHOLDER_RE.search(keyword):
-                continue
-            seen.add(key)
-            result.append(item)
-
-    take(trending)
-    # 이미 주제로 바뀐 기사는 제목 그대로 다시 넣지 않는다.
-    used_urls = {item.get("source_url") for item in trending if item.get("source_url")}
-    take([item for item in previous if source_kind(item) == SOURCE_APPROVED])
-    if len(result) < limit:
-        take(_cbl_ai_topic_approved_items(category, seen, limit - len(result)))
-    take([
-        item for item in previous
-        if source_kind(item) == SOURCE_NEWS
-        and is_usable_keyword(item.get("keyword"))
-        and item.get("source_url") not in used_urls
-    ])
-    take([item for item in previous if source_kind(item) == SOURCE_STATIC])
-
-    print(
-        "[TRENDING_V30_FINAL]",
-        f"category={category}",
-        f"trending={len(trending)}",
-        f"final={len(result)}",
-    )
+    print("[TRENDING_V30_FINAL]", f"category={category}", f"trending={len(trending)}", f"final={len(result)}")
     return result
 # CBL_GEMINI_TRENDING_TOPICS_V30_END
 

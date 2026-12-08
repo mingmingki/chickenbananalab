@@ -1,0 +1,383 @@
+{% extends "core/base.html" %}
+
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}자동글 생성 | ABCHICKEND{% endblock %}
+
+{% block content %}
+{% include "core/partials/admin_nav.html" with active="ai_post" %}
+
+<div class="ap-page">
+    <header class="ap-head">
+        <p class="ap-eyebrow">Content Writing</p>
+        <h1>자동글 생성</h1>
+        <p class="ap-lead">시간별 자동글과 같은 기준으로 씁니다. 고른 주제마다 글 1편을 쓰고, 가치 검토 {{ pass_score }}점 이상인 글만 비공개 초안으로 저장해요.</p>
+        <ol class="ap-flow" aria-label="글 한 편이 거치는 단계">
+            {% for stage in stages %}
+                <li><span>{{ stage.step }}</span>{{ stage.title }}</li>
+            {% endfor %}
+        </ol>
+    </header>
+
+    {% if run %}
+        <section class="ap-card ap-run{% if run.running %} is-running{% endif %}" id="apRun" data-running="{{ run.running|yesno:'1,0' }}" data-status-url="{% url 'ai_post_status' %}" aria-live="polite">
+            <div class="ap-card-head">
+                <h2>
+                    {% if run.running %}<span class="ap-spinner" aria-hidden="true"></span>{% endif %}
+                    {% if run.kind == "refill" %}{% if run.running %}오늘 추천을 받는 중{% else %}추천 새로 받기 결과{% endif %}{% else %}{% if run.running %}글을 쓰는 중{% else %}지난 실행 결과{% endif %}{% endif %}
+                </h2>
+                <span class="ap-muted">{{ run.started|date:"n월 j일 H:i" }} 시작</span>
+            </div>
+            {% if run.kind == "refill" %}
+                <p class="ap-run-message">{% if run.running %}웹 검색과 뉴스로 오늘 추천 주제를 만들고 있어요. 1분쯤 걸려요. 이 페이지는 끝나면 저절로 새로 고쳐져요.{% else %}{{ run.message }}{% endif %}</p>
+            {% else %}
+                <ul class="ap-run-list" id="apRunList">
+                    {% for row in run.rows %}
+                        <li class="ap-run-row is-{{ row.status }}" data-id="{{ row.id }}">
+                            <span class="ap-run-state">{{ row.label }}</span>
+                            <div class="ap-run-text">
+                                <strong>{% if row.post_title %}{{ row.post_title }}{% else %}{{ row.keyword }}{% endif %}</strong>
+                                {% if row.note %}<small>{{ row.note }}</small>{% endif %}
+                            </div>
+                            {% if row.post_url %}<a class="ap-btn ap-btn-sm" href="{{ row.post_url }}">글 보기</a>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                {% if run.running %}<p class="ap-run-message">1편에 1분 안팎 걸려요. 이 페이지는 끝나면 저절로 새로 고쳐져요.</p>{% endif %}
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <form method="post" class="ap-form" id="apForm" data-max="{{ max_per_run }}">
+        {% csrf_token %}
+
+        <section class="ap-card" aria-labelledby="apTopicsTitle">
+            <div class="ap-card-head">
+                <div>
+                    <h2 id="apTopicsTitle"><span class="ap-step">1</span>오늘의 추천 주제</h2>
+                    <p class="ap-muted">
+                        {% if list_day %}{{ list_day|date:"n월 j일" }}에 받은 추천 {{ total }}개{% else %}받아 둔 추천이 없어요{% endif %}
+                        · 시간별 자동글과 같은 목록
+                    </p>
+                </div>
+                <button type="submit" name="action" value="refill" class="ap-btn" id="apRefill" formnovalidate{% if busy %} disabled{% endif %}>추천 새로 받기</button>
+            </div>
+
+            {% if stale or not total %}
+                <p class="ap-notice">
+                    {% if total %}오늘 받은 추천이 아니에요.{% else %}지금 고를 추천 주제가 없어요.{% endif %}
+                    '추천 새로 받기'를 누르면 웹 검색과 뉴스로 오늘 주제를 다시 만들어요. 1분쯤 걸리고 웹 검색 비용이 조금 들어요.
+                </p>
+            {% endif %}
+
+            {% if groups %}
+                <div class="ap-filters" id="apFilters" role="group" aria-label="카테고리로 거르기">
+                    <button type="button" class="ap-chip is-active" data-filter="">전체 <span>{{ total }}</span></button>
+                    {% for group in groups %}
+                        <button type="button" class="ap-chip" data-filter="{{ group.category }}">{{ group.label }} <span>{{ group.items|length }}</span></button>
+                    {% endfor %}
+                </div>
+
+                <div class="ap-topics">
+                    {% for group in groups %}
+                        {% for item in group.items %}
+                            <label class="ap-topic" data-category="{{ item.category }}">
+                                <input type="checkbox" name="queue_ids" value="{{ item.id }}" class="ap-topic-input">
+                                <span class="ap-check" aria-hidden="true"></span>
+                                <span class="ap-topic-body">
+                                    <span class="ap-topic-meta">
+                                        <span class="ap-tag is-{{ item.kind }}">{{ item.kind_label }}</span>
+                                        <span class="ap-topic-cat">{{ item.category_label }}</span>
+                                        {% if item.monthly %}<span class="ap-topic-search">월 검색 {{ item.monthly }}회</span>{% endif %}
+                                    </span>
+                                    <strong class="ap-topic-title">{{ item.keyword }}</strong>
+                                    {% if item.angle %}<span class="ap-topic-angle"><b>짚을 점</b>{{ item.angle }}</span>{% endif %}
+                                    {% if item.source_text %}<span class="ap-topic-source">{{ item.source_text }}</span>{% endif %}
+                                </span>
+                            </label>
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+
+        <section class="ap-card" aria-labelledby="apManualTitle">
+            <h2 id="apManualTitle"><span class="ap-step">2</span>직접 정한 주제 <small>선택</small></h2>
+            <p class="ap-muted">한 줄에 주제 하나를 적어요. 뉴스 해설이 아니라 이 주제를 찾는 실무자를 위한 실무 가이드로 써요.</p>
+            <div class="ap-manual">
+                <label class="ap-field ap-field-select">
+                    <span>카테고리</span>
+                    <select name="manual_category" id="apManualCategory">
+                        {% for value, label in categories %}
+                            <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label class="ap-field">
+                    <span>주제</span>
+                    <textarea name="manual_keywords" id="apManualKeywords" rows="3" placeholder="예: 거푸집 존치기간 판단 기준과 현장에서 확인하는 법"></textarea>
+                </label>
+            </div>
+        </section>
+
+        <section class="ap-card" aria-labelledby="apRequestTitle">
+            <h2 id="apRequestTitle"><span class="ap-step">3</span>추가 요청 <small>선택</small></h2>
+            <label class="ap-field">
+                <span class="ap-sr">이번에 쓰는 글 전체에 덧붙일 요청</span>
+                <textarea name="owner_request" rows="3" maxlength="1000" placeholder="예: 공공 발주처 기준을 먼저 다루고, 비교는 표로 정리해 주세요"></textarea>
+            </label>
+            <p class="ap-setting">
+                사진·태그는 시간별 자동글 설정을 따라요:
+                썸네일 <b>{% if setting.make_thumbnail %}켜짐{% else %}꺼짐{% endif %}</b>
+                · 본문 사진 <b>{{ setting.image_count|default:0 }}장</b>
+                · 태그 <b>{% if setting.include_tags %}켜짐{% else %}꺼짐{% endif %}</b>
+                <a href="{% url 'ai_auto_writer_manage' %}">설정 바꾸기</a>
+            </p>
+        </section>
+
+        <div class="ap-submit">
+            <p class="ap-submit-text"><strong id="apCount">0</strong>편 선택 <span id="apLimit">· 한 번에 {{ max_per_run }}편까지 · 1편에 1분 안팎</span></p>
+            <button type="submit" name="action" value="write" class="ap-btn ap-btn-primary" id="apSubmit" disabled>글 쓰기 시작</button>
+        </div>
+    </form>
+</div>
+
+<style>
+    .ap-page {
+        max-width: 960px; margin: 0 auto; padding: 32px 36px 32px;
+        display: flex; flex-direction: column; gap: 18px; color: #15221e;
+    }
+    .ap-page p { margin: 0; }
+    .ap-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #16785b; }
+    .ap-head h1 { margin: 6px 0 0; font-size: 30px; font-weight: 900; letter-spacing: -0.8px; }
+    .ap-lead { margin-top: 8px !important; font-size: 15px; line-height: 1.6; color: #44544d; max-width: 640px; }
+    .ap-flow { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; padding: 0; }
+    .ap-flow li {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px;
+        border-radius: 999px; background: #eef5f2; color: #24352e; font-size: 13px; font-weight: 700;
+    }
+    .ap-flow li span {
+        display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+        background: #16785b; color: #ffffff; font-size: 12px; font-weight: 800;
+    }
+
+    .ap-card { padding: 22px 24px; border: 1px solid #e1e7e4; border-radius: 18px; background: #ffffff; }
+    .ap-card h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 900; }
+    .ap-card h2 small { font-size: 13px; font-weight: 600; color: #7a8a83; }
+    .ap-card > .ap-muted, .ap-card-head .ap-muted { margin-top: 6px !important; }
+    .ap-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+    .ap-muted { font-size: 13px; color: #5b6b64; line-height: 1.5; }
+    .ap-step {
+        display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+        background: #15221e; color: #ffffff; font-size: 13px; font-weight: 800;
+    }
+    .ap-notice { margin: 0 0 14px !important; padding: 12px 14px; border-radius: 12px; background: #fff6ea; color: #7a3f08; font-size: 13px; line-height: 1.6; }
+
+    .ap-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        min-height: 44px; padding: 0 16px; border-radius: 12px; box-sizing: border-box;
+        border: 1px solid #d5ddd9; background: #ffffff; color: #24352e;
+        font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer;
+    }
+    .ap-btn:hover { border-color: #9fb3aa; color: #15221e; }
+    .ap-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .ap-btn-primary { background: #16785b; border-color: #16785b; color: #ffffff; }
+    .ap-btn-primary:hover { background: #0f6249; border-color: #0f6249; color: #ffffff; }
+    .ap-btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+
+    .ap-filters { display: flex; gap: 6px; overflow-x: auto; margin: 0 -4px 14px; padding: 2px 4px 4px; scrollbar-width: none; }
+    .ap-filters::-webkit-scrollbar { display: none; }
+    .ap-chip {
+        flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+        border: 1px solid #d5ddd9; border-radius: 999px; background: #ffffff; color: #44544d;
+        font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .ap-chip span { color: #7a8a83; font-weight: 600; }
+    .ap-chip.is-active { background: #15221e; border-color: #15221e; color: #ffffff; }
+    .ap-chip.is-active span { color: #b9cdc4; }
+
+    .ap-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .ap-topic {
+        position: relative; display: flex; gap: 12px; padding: 16px; min-width: 0;
+        border: 1.5px solid #e1e7e4; border-radius: 14px; background: #fbfcfb; cursor: pointer;
+        transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .ap-topic:hover { border-color: #9fd3bd; }
+    .ap-topic[hidden] { display: none; }
+    .ap-topic-input { position: absolute; opacity: 0; pointer-events: none; }
+    .ap-check {
+        flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px;
+        border: 1.5px solid #b9c7c1; background: #ffffff; box-sizing: border-box;
+    }
+    .ap-topic-input:checked ~ .ap-check {
+        border-color: #16785b; background: #16785b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+    }
+    .ap-topic:has(.ap-topic-input:checked) { border-color: #16785b; background: #f0f8f4; box-shadow: 0 0 0 3px rgba(22, 120, 91, 0.12); }
+    .ap-topic-input:focus-visible ~ .ap-check { outline: 3px solid rgba(22, 120, 91, 0.35); outline-offset: 2px; }
+    .ap-topic.is-locked { opacity: 0.5; cursor: not-allowed; }
+    .ap-topic-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .ap-topic-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: #5b6b64; }
+    .ap-tag { padding: 2px 8px; border-radius: 999px; font-weight: 800; }
+    .ap-tag.is-commentary { background: #e6f0fb; color: #1d4f91; }
+    .ap-tag.is-guide { background: #e3f2ec; color: #0b5e43; }
+    .ap-tag.is-manual { background: #f1ecfb; color: #5b3a99; }
+    .ap-tag.is-issue { background: #f1f3f2; color: #44544d; }
+    .ap-topic-search { color: #8a4508; font-weight: 700; }
+    .ap-topic-title { font-size: 15px; font-weight: 800; line-height: 1.45; color: #15221e; word-break: keep-all; overflow-wrap: anywhere; }
+    .ap-topic-angle { font-size: 13px; line-height: 1.55; color: #33443d; }
+    .ap-topic-angle b { margin-right: 6px; color: #16785b; font-weight: 800; }
+    .ap-topic-source {
+        font-size: 12px; color: #7a8a83; line-height: 1.45;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    .ap-manual { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; margin-top: 14px; }
+    .ap-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: #44544d; }
+    .ap-card > .ap-field { margin-top: 14px; }
+    .ap-field select, .ap-field textarea {
+        width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #d5ddd9; border-radius: 12px;
+        background: #ffffff; color: #15221e; font: inherit; font-size: 15px; font-weight: 500; line-height: 1.5;
+    }
+    .ap-field select { min-height: 48px; }
+    .ap-field textarea { resize: vertical; min-height: 84px; }
+    .ap-field select:focus, .ap-field textarea:focus { outline: none; border-color: #16785b; box-shadow: 0 0 0 3px rgba(22, 120, 91, 0.15); }
+    .ap-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .ap-setting { margin-top: 12px !important; font-size: 13px; color: #5b6b64; line-height: 1.6; }
+    .ap-setting b { color: #24352e; }
+    .ap-setting a { margin-left: 4px; color: #0b5e43; font-weight: 700; }
+
+    .ap-submit {
+        position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        margin-top: 4px; padding: 12px 12px 12px 20px; border-radius: 18px; background: #15221e; color: #ffffff;
+        box-shadow: 0 12px 32px rgba(21, 34, 30, 0.28);
+    }
+    .ap-submit-text { font-size: 14px; color: #c9d6d0; }
+    .ap-submit-text strong { font-size: 20px; color: #ffffff; font-variant-numeric: tabular-nums; }
+    .ap-submit-text.is-over span { color: #ffb4a8; font-weight: 700; }
+    .ap-submit .ap-btn-primary { min-width: 140px; background: #2fbf8a; border-color: #2fbf8a; color: #0b2a20; font-weight: 900; }
+    .ap-submit .ap-btn-primary:hover { background: #45d39e; border-color: #45d39e; color: #0b2a20; }
+    .ap-submit .ap-btn-primary:disabled { background: #44544d; border-color: #44544d; color: #9fb3aa; opacity: 1; }
+
+    .ap-run { border-color: #cfe5db; background: #f6fbf9; }
+    .ap-run h2 { font-size: 17px; }
+    .ap-run-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .ap-run-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: #ffffff; border: 1px solid #e1e7e4; }
+    .ap-run-state { flex: none; min-width: 92px; font-size: 12px; font-weight: 800; color: #5b6b64; }
+    .ap-run-row.is-processing .ap-run-state { color: #16785b; }
+    .ap-run-row.is-done .ap-run-state { color: #0b5e43; }
+    .ap-run-row.is-failed .ap-run-state { color: #b3261e; }
+    .ap-run-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .ap-run-text strong { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+    .ap-run-text small { font-size: 12px; color: #5b6b64; line-height: 1.45; }
+    .ap-run-message { margin-top: 12px !important; font-size: 13px; color: #44544d; }
+    .ap-spinner {
+        width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #cfe5db; border-top-color: #16785b;
+        animation: ap-spin 0.9s linear infinite;
+    }
+    @keyframes ap-spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 760px) {
+        .ap-page { padding: 20px 14px 24px; gap: 14px; }
+        .ap-head h1 { font-size: 26px; }
+        .ap-lead { font-size: 14px; }
+        .ap-flow li { font-size: 12px; }
+        .ap-card { padding: 18px 16px; border-radius: 16px; }
+        .ap-card-head { flex-direction: column; align-items: stretch; }
+        .ap-card-head .ap-btn { width: 100%; }
+        .ap-topics { grid-template-columns: 1fr; }
+        .ap-manual { grid-template-columns: 1fr; }
+        .ap-submit { bottom: 8px; padding: 10px 10px 10px 16px; border-radius: 16px; }
+        .ap-submit-text span { display: block; font-size: 12px; }
+        .ap-submit .ap-btn-primary { min-width: 0; flex: none; padding: 0 18px; }
+        .ap-run-row { flex-wrap: wrap; }
+        .ap-run-state { min-width: 0; width: 100%; }
+    }
+</style>
+
+<script>
+(function () {
+    var form = document.getElementById("apForm");
+    if (!form) return;
+    var max = parseInt(form.getAttribute("data-max"), 10) || 5;
+    var countEl = document.getElementById("apCount");
+    var limitEl = document.getElementById("apLimit");
+    var submit = document.getElementById("apSubmit");
+    var manual = document.getElementById("apManualKeywords");
+    var busy = {{ busy|yesno:"true,false" }};
+    var inputs = Array.prototype.slice.call(form.querySelectorAll(".ap-topic-input"));
+    var limitText = limitEl ? limitEl.textContent : "";
+
+    function typedCount() {
+        if (!manual) return 0;
+        return manual.value.split("\n").filter(function (line) { return line.trim(); }).length;
+    }
+
+    function update() {
+        var total = inputs.filter(function (input) { return input.checked; }).length + typedCount();
+        countEl.textContent = total;
+        var over = total > max;
+        countEl.parentNode.classList.toggle("is-over", over);
+        if (limitEl) limitEl.textContent = over ? "· 한 번에 " + max + "편까지예요" : limitText;
+        submit.disabled = busy || total === 0 || over;
+        // 다 고르면 나머지 카드는 잠가 더 고를 수 없음을 보인다.
+        var full = total >= max;
+        inputs.forEach(function (input) {
+            var locked = full && !input.checked;
+            input.disabled = locked;
+            input.closest(".ap-topic").classList.toggle("is-locked", locked);
+        });
+    }
+
+    inputs.forEach(function (input) { input.addEventListener("change", update); });
+    if (manual) manual.addEventListener("input", update);
+    update();
+
+    var refill = document.getElementById("apRefill");
+    if (refill) {
+        refill.addEventListener("click", function (event) {
+            if (!window.confirm("대기 중인 추천 주제를 오늘 이슈로 바꿀까요? 1분쯤 걸리고 웹 검색 비용이 조금 들어요.")) {
+                event.preventDefault();
+            }
+        });
+    }
+
+    var filters = document.getElementById("apFilters");
+    if (filters) {
+        filters.addEventListener("click", function (event) {
+            var chip = event.target.closest(".ap-chip");
+            if (!chip) return;
+            var value = chip.getAttribute("data-filter");
+            Array.prototype.forEach.call(filters.querySelectorAll(".ap-chip"), function (item) {
+                item.classList.toggle("is-active", item === chip);
+            });
+            Array.prototype.forEach.call(form.querySelectorAll(".ap-topic"), function (card) {
+                card.hidden = Boolean(value) && card.getAttribute("data-category") !== value;
+            });
+        });
+    }
+
+    // 백그라운드 작업이 도는 동안 5초마다 상태를 보고, 끝나면 페이지를 새로 고친다.
+    var run = document.getElementById("apRun");
+    if (run && run.getAttribute("data-running") === "1") {
+        var url = run.getAttribute("data-status-url");
+        var list = document.getElementById("apRunList");
+        var poll = function () {
+            fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+                .then(function (response) { return response.json(); })
+                .then(function (data) {
+                    if (!data.running) { window.location.reload(); return; }
+                    if (!list) return;
+                    (data.rows || []).forEach(function (row) {
+                        var item = list.querySelector('[data-id="' + row.id + '"]');
+                        if (!item) return;
+                        item.className = "ap-run-row is-" + row.status;
+                        item.querySelector(".ap-run-state").textContent = row.label;
+                    });
+                })
+                .catch(function () {})
+                .then(function () { window.setTimeout(poll, 5000); });
+        };
+        window.setTimeout(poll, 5000);
+    }
+})();
+</script>
+{% endblock %}

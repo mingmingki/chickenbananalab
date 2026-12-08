@@ -14,7 +14,8 @@
 
 - 카테고리를 묶어 한 번에 검색하고, 묶음은 동시에 돌린다.
 - 결과는 작업자 프로세스끼리 나눠 쓰는 캐시에 몇 시간 둔다.
-- 실패하거나 검색 근거가 없으면 이슈 주제는 비고, 기존 추천(승인 글감 등)이 이어받는다.
+- 실패하거나 검색 근거가 없으면 그 카테고리 추천은 빈다. 2026-12-08부터 기본 글감으로 채우지 않는다.
+- 주제 단계에는 카테고리마다 이미 쓴 글 제목을 보여 주어, 같은 주제를 처음부터 내지 않게 한다.
 """
 
 import os
@@ -24,6 +25,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from django.core.cache import caches
+from django.db import connections as db_connections
 from django.utils import timezone
 
 from . import gpt_ai, naver_searchad, news_search
@@ -48,7 +50,9 @@ TOPIC_TIMEOUT_SECONDS = 40
 # 2026-12-07 운영에서 묶음마다 28~60초 걸렸다. 덜 끝난 묶음은 끝나는 대로 캐시에 들어간다.
 WAIT_SECONDS = 90
 IN_FLIGHT_SECONDS = SEARCH_TIMEOUT_SECONDS + TOPIC_TIMEOUT_SECONDS + 30
-CACHE_VERSION = "v5"
+CACHE_VERSION = "v6"
+# 주제 단계에 보여 주는 카테고리별 기존 글 제목 수(최근 것부터)
+WRITTEN_TITLES_PER_CATEGORY = 25
 
 CATEGORY_GROUPS = [
     ["construction_work", "construction_tech", "construction_real", "bim"],
@@ -106,10 +110,33 @@ def build_search_prompt(group, now=None):
     return "\n".join(lines)
 
 
-def build_prompt(group, issues=(), now=None, popular=None):
+def written_titles_for(group):
+    """카테고리별로 이미 쓴 글 제목(최근 것부터, 비공개 초안 포함).
+
+    목록을 못 읽어도 추천은 이어 간다(제목 없이 주제를 만든다).
+    """
+    from .models import Post
+
+    titles = {category: [] for category in group}
+    try:
+        rows = list(
+            Post.objects.filter(category__in=group).order_by("-created_at").values_list("category", "title")
+        )
+    except Exception as error:
+        print("[TRENDING_WRITTEN_TITLES_ERROR]", ",".join(group), f"{type(error).__name__}: {error}")
+        return titles
+    for category, title in rows:
+        title = re.sub(r"<[^>]+>", "", str(title or "")).strip()[:80]
+        if title and len(titles[category]) < WRITTEN_TITLES_PER_CATEGORY:
+            titles[category].append(title)
+    return titles
+
+
+def build_prompt(group, issues=(), now=None, popular=None, written=None):
     """2단계: 검색으로 확인한 이슈(issues)와 인기 검색어(popular)로 글 주제를 만든다.
 
     popular: {카테고리: [{"keyword", "monthly"}, ...]} 네이버에서 많이 검색되는 관련 검색어.
+    written: {카테고리: [제목, ...]} 이미 쓴 글. 같은 주제를 다시 내지 않게 보여 준다.
     """
     now = now or timezone.localtime()
     lines = [
@@ -142,6 +169,19 @@ def build_prompt(group, issues=(), now=None, popular=None):
         f"6. 카테고리마다 최대 {TOPICS_PER_CATEGORY}개. 억지로 채우지 않는다.",
         "7. 검색어 칸에는 이 글을 찾을 사람이 네이버·구글 검색창에 실제로 칠 2~4단어 하나를 쓴다(예: 공사일보 양식, 레빗 패밀리 만들기). 주제와 직접 관계없는 인기 검색어를 붙이지 않는다.",
     ]
+    written_lines = [
+        f"- {category}: " + " / ".join((written or {}).get(category, []))
+        for category in group
+        if (written or {}).get(category)
+    ]
+    if written_lines:
+        lines += [
+            "",
+            "이 블로그에 이미 있는 글(카테고리별 최근 제목):",
+            *written_lines,
+            "- 위 글과 같은 질문에 답하거나 같은 내용을 다루는 주제는 만들지 않는다. 표현만 바꾼 주제도 같은 주제다.",
+            "- 같은 이슈를 다시 다룰 때는 위 글에 없는 새 사실(개정·발표·수치)이 있을 때만, 그 새 사실을 주제로 삼는다.",
+        ]
     popular_lines = [
         f"- {category}: " + ", ".join(f"{item['keyword']}({item['monthly']:,})" for item in (popular or {}).get(category, []))
         for category in group
@@ -444,7 +484,7 @@ def _fetch_group(group):
     topics = {}
     if issues or any(popular.values()):
         topic_text = gpt_ai.generate_text(
-            build_prompt(group, issues, popular=popular),
+            build_prompt(group, issues, popular=popular, written=written_titles_for(group)),
             model=TOPIC_MODEL,
             timeout=TOPIC_TIMEOUT_SECONDS,
             # 생각(reasoning)에 쓴 토큰도 이 한도에 들어간다.
@@ -498,8 +538,17 @@ def _start(groups):
 
     executor = ThreadPoolExecutor(max_workers=len(pending))
     for group in pending:
-        executor.submit(_fetch_group, group).add_done_callback(_finish(group))
+        executor.submit(_fetch_group_in_thread, group).add_done_callback(_finish(group))
     executor.shutdown(wait=False)
+
+
+def _fetch_group_in_thread(group):
+    # 작업 스레드는 기존 글 제목을 읽으며 DB 연결을 연다. 요청이 아니라 Django가 닫아 주지 않으므로
+    # 끝날 때 이 스레드의 연결을 직접 닫는다.
+    try:
+        return _fetch_group(group)
+    finally:
+        db_connections.close_all()
 
 
 def _finish(group):

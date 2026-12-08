@@ -66,43 +66,43 @@ class QualityCheckTests(TestCase):
         self.assertEqual(check_auto_post("새 제목", html, existing_posts=[("다른 주제", other[:300])]), [])
 
 
-class TopicFirstQueueTests(TestCase):
+class TodaysTopicQueueTests(TestCase):
+    """대기열은 오늘의 추천 주제로만 채운다. 기본 글감(승인 글감)은 2026-12-08부터 쓰지 않는다."""
+
     def setUp(self):
         self.setting = AIAutoWriterSetting.load()
         for field in writer.AUTO_NAVER_SETTING_FIELDS.values():
             setattr(self.setting, field, field == "use_bim")
         self.setting.keyword_count_per_category = 3
         self.setting.save()
-        self.plain = AIFallbackTopic.objects.create(
-            category="bim", title="Revit 뷰 템플릿 관리 기준",
-            normalized_title="revit뷰템플릿관리기준", status=AIFallbackTopic.STATUS_APPROVED,
-        )
-        self.noted = AIFallbackTopic.objects.create(
+        AIFallbackTopic.objects.create(
             category="bim", title="Revit 공유 매개변수 파일 운영법",
             normalized_title="revit공유매개변수파일운영법", status=AIFallbackTopic.STATUS_APPROVED,
             owner_note="현장에서 공유 매개변수 파일을 하나로 합쳤더니 일람표 오류가 줄었다.",
-        )
-        AIFallbackTopic.objects.create(
-            category="bim", title="검토 전 글감", normalized_title="검토전글감",
-            status=AIFallbackTopic.STATUS_PENDING,
         )
 
     def news(self, *_args):
         return [{"keyword": "BIM 의무화 확대 발표", "reason": "뉴스", "source_url": "https://news.example/1"}]
 
-    def test_noted_topics_come_first_then_todays_recommendations(self):
+    def test_only_todays_recommendations_fill_the_queue(self):
         with mock.patch.object(writer, "recommend_keywords_from_news", side_effect=self.news):
             created = writer.refill_auto_queue_from_today_news(self.setting)
 
-        # 메모 없는 승인 글감은 여기서 먼저 쓰지 않고, 오늘자 추천이 남는 자리에 채운다.
-        self.assertEqual(created, 2)
-        queue = list(AIAutoKeywordQueue.objects.order_by("order"))
+        self.assertEqual(created, 1)
+        self.assertEqual(list(AIAutoKeywordQueue.objects.values_list("keyword", flat=True)), ["BIM 의무화 확대 발표"])
+        self.assertNotIn("topic_id", json.loads(AIAutoKeywordQueue.objects.get().news_context))
+
+    def test_topics_already_written_are_skipped(self):
+        Post.objects.create(title="BIM 의무화 확대 발표", content="본문", category="bim", is_published=False)
+        recommendations = self.news() + [
+            {"keyword": "Revit 2027 템플릿에서 먼저 확인할 것", "reason": "뉴스", "source_url": "https://news.example/2"},
+        ]
+        with mock.patch.object(writer, "recommend_keywords_from_news", return_value=recommendations):
+            writer.refill_auto_queue_from_today_news(self.setting)
         self.assertEqual(
-            [item.keyword for item in queue],
-            ["Revit 공유 매개변수 파일 운영법", "BIM 의무화 확대 발표"],
+            list(AIAutoKeywordQueue.objects.values_list("keyword", flat=True)),
+            ["Revit 2027 템플릿에서 먼저 확인할 것"],
         )
-        self.assertEqual(json.loads(queue[0].news_context)["topic_id"], self.noted.pk)
-        self.assertNotIn("topic_id", json.loads(queue[1].news_context))
 
     def test_waiting_keywords_are_replaced_only_when_the_new_ones_are_saved(self):
         # 2026-12: 버튼이 대기열을 먼저 지우고 트랜잭션 안에서 웹 검색(최대 90초)을 기다려,
@@ -123,28 +123,31 @@ class TopicFirstQueueTests(TestCase):
         self.assertTrue(AIAutoKeywordQueue.objects.filter(pk=done.pk).exists())
         # 바뀔 대기 키워드와 같은 추천은 중복으로 빠지지 않고 다시 들어간다.
         self.assertEqual(
-            list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order").values_list("keyword", flat=True)),
-            ["Revit 공유 매개변수 파일 운영법", "BIM 의무화 확대 발표"],
+            list(AIAutoKeywordQueue.objects.filter(status="waiting").values_list("keyword", flat=True)),
+            ["BIM 의무화 확대 발표"],
         )
 
-    def test_recommendations_are_not_fetched_when_noted_topics_fill_the_day(self):
-        self.setting.keyword_count_per_category = 1
-        self.setting.save()
-        with mock.patch.object(writer, "recommend_keywords_from_news") as news:
-            writer.refill_auto_queue_from_today_news(self.setting)
-        news.assert_not_called()
-
-    def test_topic_prompt_carries_the_owner_note_and_quality_rules(self):
+    def test_owner_request_from_the_page_reaches_the_prompt(self):
         item = AIAutoKeywordQueue.objects.create(
-            category="bim", keyword=self.noted.title,
-            news_context=json.dumps({"keyword": self.noted.title, "topic_id": self.noted.pk}),
+            category="bim", keyword="BIM 의무화 확대 발표",
+            news_context=json.dumps({"keyword": "BIM 의무화 확대 발표", "owner_request": "발주처 입장도 한 문단 넣어 줘"}),
         )
         prompt = writer.build_auto_extra_prompt(item)
-        self.assertIn("[운영자 메모]", prompt)
-        self.assertIn("일람표 오류가 줄었다", prompt)
-        self.assertIn("1인칭 경험은 이 메모에 있는 것만", prompt)
+        self.assertIn("[운영자 추가 요청]", prompt)
+        self.assertIn("발주처 입장도 한 문단 넣어 줘", prompt)
         self.assertIn("1,800~3,000자", prompt)
-        self.assertNotIn("관련 뉴스", prompt)
+
+    def test_typed_topic_is_written_as_a_practical_guide(self):
+        from core.auto_post_quality import MANUAL_REASON
+
+        item = AIAutoKeywordQueue.objects.create(
+            category="bim", keyword="Revit 링크 모델 상대 경로 관리", reason=MANUAL_REASON,
+            news_context=json.dumps({"keyword": "Revit 링크 모델 상대 경로 관리", "reason": MANUAL_REASON}),
+        )
+        prompt = writer.build_auto_extra_prompt(item)
+        self.assertIn("운영자가 직접 정한 주제다", prompt)
+        self.assertIn("실무 가이드로 작성", prompt)
+        self.assertNotIn("[운영자 추가 요청]", prompt)
 
     def test_news_prompt_also_carries_the_quality_rules(self):
         item = AIAutoKeywordQueue.objects.create(category="bim", keyword="BIM 의무화 확대 발표", news_context="{}")
@@ -179,26 +182,6 @@ class AutoWriterQualityGateTests(TestCase):
         post = Post.objects.get()
         self.assertFalse(post.is_published)
         self.assertEqual(self.item.generated_post, post)
-
-
-class OwnerNotePageTests(TestCase):
-    def test_owner_note_is_saved_from_the_topic_page(self):
-        admin = get_user_model().objects.create_superuser("topic-admin", "", "pw")
-        self.client.force_login(admin)
-        topic = AIFallbackTopic.objects.create(
-            category="bim", title="Revit 링크 모델 관리", normalized_title="revit링크모델관리",
-        )
-        response = self.client.post(
-            "/dashboard/ai-fallback-topics/?page=2",
-            {"action": "save_note", "topic_id": topic.pk, "owner_note": "  링크는 상대 경로로 건다.  "},
-        )
-        self.assertRedirects(response, "/dashboard/ai-fallback-topics/?page=2", fetch_redirect_response=False)
-        topic.refresh_from_db()
-        self.assertEqual(topic.owner_note, "링크는 상대 경로로 건다.")
-
-        html = self.client.get("/dashboard/ai-fallback-topics/").content.decode("utf-8")
-        self.assertIn("메모 있음", html)
-        self.assertIn('name="owner_note"', html)
 
 
 class DraftPostImportTests(TestCase):

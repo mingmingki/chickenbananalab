@@ -2936,8 +2936,7 @@ def get_enabled_ai_auto_categories(setting):
 def refill_ai_auto_keyword_queue(setting):
     """대기 중인 키워드를 지우고, 시간별 자동글과 같은 순서로 오늘 쓸 키워드를 채웁니다.
 
-    운영자 메모가 있는 승인 글감을 먼저 넣고, 나머지는 오늘자 추천
-    (최신 이슈 → 승인 글감 → 국내 뉴스 → 기본 글감)으로 채운다.
+    오늘의 추천 주제(뉴스 이슈·검색 수요)만 쓴다. 기본 글감은 2026-12-08부터 쓰지 않는다.
     """
     from .management.commands.run_ai_auto_writer import refill_auto_queue_from_today_news
 

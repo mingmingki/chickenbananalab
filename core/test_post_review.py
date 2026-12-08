@@ -230,17 +230,43 @@ def varied_guide_html():
     return sections + "<ol><li>중앙 파일 백업</li><li>미사용 항목 목록 추출</li><li>이름 규칙 정리</li></ol>"
 
 
-class ManualGenerateReviewTests(TestCase):
-    def test_manual_ai_post_is_reviewed_and_kept_private_when_weak(self):
-        admin = get_user_model().objects.create_superuser("manual-admin", "", "pw")
-        self.client.force_login(admin)
+class SelectedWriteReviewTests(TestCase):
+    """자동글 생성 페이지에서 고른 주제도 시간별 자동글과 같은 가치 검토를 거친다(2026-12-08)."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path as _Path
+
+        from core import auto_writer_runs
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patcher = mock.patch.object(auto_writer_runs, "state_path", return_value=_Path(folder.name) / "run.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.item = AIAutoKeywordQueue.objects.create(
+            category="bim", keyword="Revit 패밀리 정리 순서", reason=quality.MANUAL_REASON,
+            news_context="{}", status="waiting",
+        )
+
+    def run_selected(self, review):
         ai_data = {"title": "Revit 패밀리 정리 순서", "content": varied_guide_html(), "tags": "", "category": "bim"}
-        with mock.patch("core.views.generate_ai_post", return_value=ai_data), value_review(FAIL):
-            self.client.post("/ai-post/generate/", {"keywords": "Revit 패밀리 정리 순서", "category": "bim"})
+        with mock.patch.object(writer, "generate_ai_post", return_value=ai_data), value_review(review):
+            call_command("run_ai_auto_writer", "--items", str(self.item.pk), stdout=StringIO())
+        self.item.refresh_from_db()
+
+    def test_weak_post_is_not_saved_like_the_hourly_writer(self):
+        self.run_selected(FAIL)
+        self.assertEqual(self.item.status, "failed")
+        self.assertIn("가치 검토 4/10 미달", self.item.error_message)
+        self.assertFalse(Post.objects.exists())
+
+    def test_passing_post_is_saved_private_with_its_review(self):
+        self.run_selected(PASS)
         post = Post.objects.get()
         self.assertFalse(post.is_published)
-        self.assertFalse(post.ai_review_passed)
-        self.assertIn("가치 검토 4/10 미달", post.ai_review_note)
+        self.assertTrue(post.ai_review_passed)
+        self.assertEqual(self.item.generated_post, post)
 
 
 class EarlierAutoDraftMigrationTests(TestCase):
@@ -266,7 +292,7 @@ class EarlierAutoDraftMigrationTests(TestCase):
 
 class AutoWriterManagePageTests(TestCase):
     def setUp(self):
-        from core.models import AIAutoWriterSetting, AIFallbackTopic
+        from core.models import AIAutoWriterSetting
 
         self.admin = get_user_model().objects.create_superuser("manage-admin", "", "pw")
         self.client.force_login(self.admin)
@@ -274,10 +300,6 @@ class AutoWriterManagePageTests(TestCase):
         for field in writer.AUTO_NAVER_SETTING_FIELDS.values():
             setattr(setting, field, field == "use_bim")
         setting.save()
-        AIFallbackTopic.objects.create(
-            category="bim", title="Revit 공유 매개변수 파일 운영법", normalized_title="revit공유매개변수파일운영법",
-            status=AIFallbackTopic.STATUS_APPROVED, owner_note="현장에서 파일을 하나로 합쳤다.",
-        )
         self.stale = AIAutoKeywordQueue.objects.create(
             category="bim", keyword="한신공영, 견본주택 개관", status="waiting", order=1,
         )
@@ -303,7 +325,7 @@ class AutoWriterManagePageTests(TestCase):
         waiting = list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order"))
         self.assertEqual(
             [item.keyword for item in waiting],
-            ["Revit 공유 매개변수 파일 운영법", "Revit 2027 업데이트 후 템플릿에서 확인할 것"],
+            ["Revit 2027 업데이트 후 템플릿에서 확인할 것"],
         )
         self.assertFalse(AIAutoKeywordQueue.objects.filter(pk=self.stale.pk).exists())
 
