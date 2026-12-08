@@ -85,13 +85,23 @@ class AdminHomeTests(AdminTestCase):
 
     def test_account_menu_goes_straight_to_the_admin_home(self):
         html = self.client.get("/about/").content.decode()
-        self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/">홈페이지 관리</a>', html)
+        self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/" data-prerender-on-open>홈페이지 관리</a>', html)
         self.assertNotIn('id="manageModal"', html)
         self.assertNotIn("홈페이지 관리 팝업은 없앴다", html)  # 템플릿 주석이 화면에 새지 않는다
         # 팝업에만 있던 '동영상/쇼츠 올리기'도 왼쪽 메뉴에서 연다.
         home = self.client.get("/dashboard/home/").content.decode()
         self.assertIn("data-video-upload-open", home)
         self.assertIn('id="videoUploadChoiceModal"', home)
+
+    def test_account_menu_prerenders_the_admin_home(self):
+        # 계정 메뉴에 손이 가면 관리 홈을 미리 그려 둔다(미국 서버라 열 때마다 1초 가까이 걸렸다).
+        html = self.client.get("/about/").content.decode()
+        self.assertIn('accountMenuButton.addEventListener("pointerenter", prerenderAccountMenuPage);', html)
+        self.assertIn('if (accountDropdown.classList.toggle("active")) prerenderAccountMenuPage();', html)
+        self.assertIn('rules.type = "speculationrules";', html)
+        self.assertEqual(html.count("data-prerender-on-open"), 2)  # 링크 하나 + 스크립트가 찾는 이름
+        self.client.logout()
+        self.assertNotIn("data-prerender-on-open>", self.client.get("/about/").content.decode())
 
     def test_ai_post_window_opens_from_the_admin_screens(self):
         for url in ("/dashboard/home/", "/dashboard/"):

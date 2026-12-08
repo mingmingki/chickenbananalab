@@ -2044,7 +2044,7 @@
           <div class="account-dropdown" id="accountDropdown">
             <div class="account-info"><strong>{{ user.username }}</strong><span>회원 계정</span></div>
             <button type="button" class="account-dropdown-link" onclick="openAccountModal()">계정관리</button>
-            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}">홈페이지 관리</a>{% endif %}
+            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}" data-prerender-on-open>홈페이지 관리</a>{% endif %}
             <form method="post" action="{% url 'logout' %}" class="account-logout-form">{% csrf_token %}<button type="submit">로그아웃</button></form>
           </div>
         </div>
@@ -2395,10 +2395,25 @@
     const accountMenuButton = document.getElementById("accountMenuButton");
     const accountDropdown = document.getElementById("accountDropdown");
 
+    // 2026-12-08 "홈페이지 관리를 누르면 왜 로딩이 있지": 관리 홈은 미국 서버(왕복 약 0.2초)에 있는
+    // 별도 페이지라 열리는 데 1초 가까이 걸렸다. 계정 메뉴에 손이 가면 관리 홈을 미리 그려 둬서
+    // (Chrome·Edge의 미리 렌더링) 누르면 바로 보이게 한다. 관리 홈은 열기만 해서는 아무것도 바꾸지 않는다.
+    function prerenderAccountMenuPage() {
+        const link = accountDropdown.querySelector("a[data-prerender-on-open]");
+        if (!link || link.dataset.prerendered || location.pathname === link.pathname) return;
+        if (!(HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules"))) return;
+        link.dataset.prerendered = "1";
+        const rules = document.createElement("script");
+        rules.type = "speculationrules";
+        rules.textContent = JSON.stringify({ prerender: [{ source: "list", urls: [link.pathname] }] });
+        document.head.appendChild(rules);
+    }
+
     if (accountMenuButton && accountDropdown) {
+        accountMenuButton.addEventListener("pointerenter", prerenderAccountMenuPage);
         accountMenuButton.addEventListener("click", function (event) {
             event.stopPropagation();
-            accountDropdown.classList.toggle("active");
+            if (accountDropdown.classList.toggle("active")) prerenderAccountMenuPage();
         });
 
         document.addEventListener("click", function () {
