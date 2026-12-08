@@ -26,6 +26,7 @@ from core.auto_post_quality import (
     topic_angle,
 )
 from core import auto_writer_runs
+from core.post_sources import add_source_section
 from core.auto_queue_times import today_done_queryset
 from core.models import (
     Post,
@@ -865,6 +866,12 @@ class Command(BaseCommand):
                     if factcheck_reason
                     else ""
                 )
+            )
+
+            # 기사·공고 주소를 본문 끝 '출처'로 붙인 뒤 검토한다(검토가 근거 링크를 보게).
+            ai_data["content"] = add_source_section(
+                ai_data.get("content") or "",
+                getattr(queue_item, "news_context", "") or "",
             )
 
             review_passed, review_note = ensure_auto_post_quality(
