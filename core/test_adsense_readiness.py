@@ -86,7 +86,7 @@ class SiteIdentityTests(TestCase):
             self.assertNotIn(old, html)
 
     def test_job_chat_offers_no_unfinished_recruiter_mode(self):
-        for path in ("/", "/job/"):
+        for path in ("/", "/job/", "/job/start/"):
             html = self.client.get(path).content.decode("utf-8")
             self.assertNotIn("구인자 — 사람 찾기", html, path)
             self.assertNotIn("구인 기능은 준비 중", html, path)

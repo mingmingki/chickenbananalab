@@ -12,21 +12,28 @@ class JobInterviewStatusTests(TestCase):
         with patch("core.job_views.interview_analysis_available", return_value=available):
             return self.client.get(path)
 
-    def test_page_says_preparing_when_analysis_is_unavailable(self):
-        response = self._get("/job/", False)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "AI 면접은 지금 준비 중")
-        self.assertNotContains(response, 'id="role-chips"')
+    def test_interview_page_follows_availability(self):
+        # 준비 중이면 면접 화면이 '준비 중' 안내만 하고 역할 선택을 내놓지 않는다(스크립트의 reset()).
+        self.assertContains(self._get("/job/start/", False), "var JOB_INTERVIEW_READY = false;")
+        self.assertContains(self._get("/job/start/", True), "var JOB_INTERVIEW_READY = true;")
 
-    def test_page_offers_the_interview_when_analysis_is_available(self):
-        response = self._get("/job/", True)
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "AI 면접은 지금 준비 중")
-        self.assertContains(response, 'id="role-chips"')
+    def test_intro_page_starts_the_interview_page_without_a_popup(self):
+        html = self.client.get("/job/").content.decode()
+        self.assertIn('data-qi-start-url="/job/start/"', html)
+        self.assertIn('data-qi-can-start="true"', html)
+        self.assertIn("core/css/quantity_intro.css", html)
+        self.assertNotIn("cblAiJobMessengerModal", html)
+        self.assertEqual(self.client.get("/ai-construction-jobs/").status_code, 200)
 
-    def test_home_entry_follows_availability(self):
-        self.assertContains(self._get("/", False), "var JOB_INTERVIEW_READY = false;")
-        self.assertContains(self._get("/", True), "var JOB_INTERVIEW_READY = true;")
+    def test_interview_runs_on_its_own_page_not_a_home_popup(self):
+        page = self._get("/job/start/", True).content.decode()
+        self.assertIn('<div id="cblAiJobMessengerModal" class="job-page">', page)
+        self.assertNotIn("cblOpenAiJobChat", page)
+        self.assertIn('href="/job/"', page)
+        home = self._get("/", True).content.decode()
+        self.assertNotIn('id="cblAiJobMessengerModal"', home)
+        self.assertNotIn("cblOpenAiJobChat", home)
+        self.assertNotIn("JOB_INTERVIEW_READY", home)
 
     def test_availability_needs_both_the_key_and_the_package(self):
         with patch("core.job_views._openai_api_key", return_value=""), patch("core.job_views.OpenAI", Mock()):
@@ -52,7 +59,7 @@ class JobInterviewStatusTests(TestCase):
 
 class JobInterviewReportSourceTests(TestCase):
     def test_report_script_keeps_no_made_up_values(self):
-        source = (Path(settings.BASE_DIR) / "core/templates/core/job_main.html").read_text(encoding="utf-8")
+        source = (Path(settings.BASE_DIR) / "core/templates/core/job_start.html").read_text(encoding="utf-8")
         for fallback in ("data.result || {}", "grade: 'B'", "r.grade || 'B'", "scores[key] || 3"):
             with self.subTest(fallback=fallback):
                 self.assertNotIn(fallback, source)
