@@ -14,7 +14,12 @@ from core.ai_writer import (
     save_inline_image,
     replace_image_placeholders,
 )
-from core.auto_post_quality import POST_QUALITY_RULES, ensure_auto_post_quality
+from core.auto_post_quality import (
+    COMMENTARY_QUALITY_RULES,
+    POST_QUALITY_RULES,
+    ensure_auto_post_quality,
+    opinion_direction,
+)
 from core.auto_queue_times import today_done_queryset
 from core.models import (
     Post,
@@ -241,8 +246,22 @@ def build_auto_extra_prompt(queue_item):
     search_keyword = str((context_data or {}).get("search_keyword") or "").strip() if isinstance(context_data, dict) else ""
     # 뉴스 이슈가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제
     evergreen = "꾸준한 검색 수요" in reason
+    # 중요한 기사에 기술 의견을 더하는 해설 글(오늘자 추천의 이슈 주제)
+    direction = opinion_direction(reason)
+    quality_rules = COMMENTARY_QUALITY_RULES if direction else AUTO_POST_QUALITY_RULES
+    if direction:
+        focus_line = "- 기사 요약에서 끝내지 말고, 기술적 해석과 의견을 중심에 두고 마지막에 실무자가 지금 확인할 일을 정리"
+    else:
+        focus_line = "- 기사 요약에서 끝내지 말고, 이 소식이 건설·BIM·IT 실무자에게 무엇을 바꾸는지와 지금 확인할 일을 중심으로 작성"
 
-    if evergreen:
+    if direction:
+        direction_lines = (
+            "- 이 글은 중요한 기사에 기술자 관점의 의견을 더하는 해설 글로 작성\n"
+            f"- 글에서 짚을 기술 의견: {direction}\n"
+            "- 기사 사실(누가·언제·무엇을, 수치)은 출처를 밝혀 짧게 정리하고, 분량의 절반 이상을 위 기술 의견의 해석과 근거에 쓸 것\n"
+            "- 의견은 근거를 붙여 '~로 본다', '~가 관건이다'처럼 의견임이 드러나게 쓰고, 운영자 개인 경험처럼 쓰지 말 것"
+        )
+    elif evergreen:
         direction_lines = (
             "- 뉴스 해설이 아니라, 이 주제를 검색한 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
             "- 프로그램 버전·법령·기준처럼 바뀌는 내용은 확인된 최신 정보만 쓰고, 확인되지 않으면 확인 방법을 안내"
@@ -287,7 +306,7 @@ def build_auto_extra_prompt(queue_item):
 - 기사 제목을 그대로 베끼지 말고, 블로그 운영자가 해석해 정리한 글처럼 작성
 - 확인되지 않은 사실은 단정하지 말고 "보도에 따르면", "업계에서는", "~로 보입니다"처럼 조심스럽게 표현
 - 첫 문단은 너무 뻔한 "최근 ~가 주목받고 있습니다"로 시작하지 말 것
-- 기사 요약에서 끝내지 말고, 이 소식이 건설·BIM·IT 실무자에게 무엇을 바꾸는지와 지금 확인할 일을 중심으로 작성
+{focus_line}
 - 검색자가 바로 이해할 수 있도록 핵심 요약, 체크포인트, 주의사항을 자연스럽게 포함
 - 같은 표현과 문장 구조를 반복하지 말 것
 - 본문에는 h2, h3, p, ul, li 태그를 적절히 사용
@@ -297,7 +316,7 @@ def build_auto_extra_prompt(queue_item):
 표시명이나 legacy 값인 "테크", "tech", "기술 일반"은 반환하지 마세요.
 {cbl_auto_category_prompt_guide()}
 
-{AUTO_POST_QUALITY_RULES}
+{quality_rules}
 """.strip()
 
     if experience_vault_text:
@@ -794,7 +813,11 @@ class Command(BaseCommand):
                     "대기열 카테고리를 현재 허용 목록으로 안전하게 분류하지 못했습니다."
                 )
 
-            auto_writing_style = cbl_auto_writing_style_by_category(generation_category)
+            # 기사에 기술 의견을 더하는 주제는 기술 해설형으로 쓴다.
+            if opinion_direction(getattr(queue_item, "reason", "")):
+                auto_writing_style = "commentary"
+            else:
+                auto_writing_style = cbl_auto_writing_style_by_category(generation_category)
 
             ai_data = generate_ai_post(
                 category=generation_category,

@@ -340,3 +340,89 @@ class ReviewPublishedAutoPostsTests(TestCase):
         self.assertFalse(self.short.is_published)
         self.assertTrue(self.human.is_published)
         self.assertIsNone(self.human.ai_review_passed)
+
+
+COMMENTARY_REASON = "뉴스 이슈 · 언론 23곳 · 기술 의견 방향: SC 구조가 공기를 줄이는 조건과 접합부 품질 관리 · 네이버 월 검색 1,200회"
+
+
+class CommentaryReviewTests(TestCase):
+    def test_opinion_direction_is_read_from_the_reason(self):
+        self.assertEqual(quality.opinion_direction(COMMENTARY_REASON), "SC 구조가 공기를 줄이는 조건과 접합부 품질 관리")
+        self.assertTrue(quality.is_commentary(COMMENTARY_REASON))
+        self.assertEqual(quality.opinion_direction("웹 검색 이슈 · Autodesk 2027 출시"), "")
+        self.assertFalse(quality.is_commentary(""))
+        self.assertFalse(quality.is_commentary(None))
+
+    def test_commentary_rules_ask_for_reasoned_opinions_not_a_how_to(self):
+        self.assertNotEqual(quality.COMMENTARY_QUALITY_RULES, quality.POST_QUALITY_RULES)
+        self.assertIn("기술적 해석과 의견", quality.COMMENTARY_QUALITY_RULES)
+        self.assertNotIn("실제 작업을 끝낼 수 있게", quality.COMMENTARY_QUALITY_RULES)
+        self.assertIn("지어내지 마세요", quality.COMMENTARY_QUALITY_RULES)
+
+    def test_reviewer_judges_commentary_as_commentary(self):
+        commentary = quality.build_value_review_prompt("SC 구조 공기 단축", guide_html(), "SC 구조", COMMENTARY_REASON)
+        guide = quality.build_value_review_prompt("Revit 패밀리 정리 순서", guide_html(), "Revit 패밀리", "웹 검색 이슈 · Autodesk 2027 출시")
+        self.assertIn("기술 의견을 더하는 해설 글", commentary)
+        self.assertNotIn("기술 의견을 더하는 해설 글", guide)
+
+    def test_saved_auto_post_is_reviewed_with_its_queue_reason(self):
+        post = Post.objects.create(category="construction_tech", title="SC 구조 공기 단축을 어떻게 볼까", content=guide_html(), is_published=False)
+        AIAutoKeywordQueue.objects.create(
+            category="construction_tech", keyword="SC 구조 공기 단축", reason=COMMENTARY_REASON,
+            news_context="{}", status="done", generated_post=post,
+        )
+        with value_review(PASS):
+            quality.review_saved_post(post)
+            args = quality.review_post_value.call_args.args
+        self.assertEqual(args[2], "SC 구조 공기 단축")
+        self.assertEqual(args[3], COMMENTARY_REASON)
+
+    def test_post_without_queue_item_is_reviewed_by_its_title(self):
+        post = Post.objects.create(category="bim", title="Revit 패밀리 정리 순서", content=guide_html(), is_published=False)
+        with value_review(PASS):
+            quality.review_saved_post(post)
+            args = quality.review_post_value.call_args.args
+        self.assertEqual(args[2:], ("Revit 패밀리 정리 순서", ""))
+
+
+class CommentaryWriterTests(TestCase):
+    def make_item(self, reason):
+        return AIAutoKeywordQueue.objects.create(
+            category="construction_tech", keyword="SC 구조 공기 단축", reason=reason, news_context="{}", status="waiting",
+        )
+
+    def test_commentary_topic_asks_for_the_technical_opinion(self):
+        prompt = writer.build_auto_extra_prompt(self.make_item(COMMENTARY_REASON))
+        self.assertIn("글에서 짚을 기술 의견: SC 구조가 공기를 줄이는 조건과 접합부 품질 관리", prompt)
+        self.assertIn("기술자 관점의 의견을 더하는 해설 글", prompt)
+        self.assertIn("기술적 해석과 의견", prompt)
+        self.assertNotIn("실제 작업을 끝낼 수 있게", prompt)
+        self.assertNotIn("오늘 이슈에서 출발한 글처럼", prompt)
+
+    def test_other_topics_keep_the_practical_guide_rules(self):
+        prompt = writer.build_auto_extra_prompt(self.make_item("웹 검색 이슈 · Autodesk 2027 출시"))
+        self.assertNotIn("글에서 짚을 기술 의견", prompt)
+        self.assertIn("실제 작업을 끝낼 수 있게", prompt)
+
+    def run_writer(self, reason):
+        self.make_item(reason)
+        ai_data = {"title": "SC 구조 공기 단축을 어떻게 볼까", "content": guide_html(), "category": "construction_tech", "tags": ""}
+        with value_review(PASS), mock.patch.object(writer, "generate_ai_post", return_value=ai_data) as generate:
+            call_command("run_ai_auto_writer", "--force", stdout=StringIO())
+        return generate.call_args.kwargs
+
+    def test_writer_uses_the_commentary_style_for_opinion_topics(self):
+        self.assertEqual(self.run_writer(COMMENTARY_REASON)["writing_style"], "commentary")
+
+    def test_writer_keeps_the_category_style_for_other_topics(self):
+        kwargs = self.run_writer("웹 검색 이슈 · Autodesk 2027 출시")
+        self.assertNotEqual(kwargs["writing_style"], "commentary")
+
+
+class CommentaryStyleTests(TestCase):
+    def test_commentary_style_is_known_to_the_writer(self):
+        from core import ai_writer
+
+        self.assertIn("commentary", ai_writer.STYLE_WRITING_RULES)
+        self.assertIn("기술적으로 무엇을 뜻하는지", ai_writer.COMMENTARY_STRUCTURE_PATTERN)
+        self.assertIn("확인할 것", ai_writer.COMMENTARY_STRUCTURE_PATTERN)
