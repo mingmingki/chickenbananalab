@@ -1723,7 +1723,7 @@ def site_stats(request):
         })
 
     # 목록에는 제목·조회수·날짜만 보이므로 큰 본문은 읽지 않는다.
-    list_fields = ("id", "slug", "title", "category", "views", "created_at")
+    list_fields = ("id", "slug", "title", "category", "views", "is_published", "created_at")
     top_posts = Post.objects.only(*list_fields).order_by("-views", "-created_at")[:10]
     recent_posts = Post.objects.only(*list_fields).order_by("-created_at")[:10]
 

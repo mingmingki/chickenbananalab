@@ -189,7 +189,7 @@ class AdminNavTests(AdminPagesTestCase):
         pages = {
             "/dashboard/": "글 목록",
             "/dashboard/stats/": "사이트 통계",
-            "/dashboard/gemini-usage/": "Gemini 사용량",
+            "/dashboard/gemini-usage/": "AI 사용량",
             "/dashboard/ai-fallback-topics/": "AI 글감",
             "/dashboard/members/": "회원",
             "/dashboard/ai-auto-writer/": "시간별 자동글",
@@ -216,3 +216,45 @@ class GeminiUsagePageTests(AdminPagesTestCase):
         GeminiUsageLog.objects.create(feature="other", model="gemini-2.5-flash", is_success=False, error_type="RuntimeError")
         response = self.client.get("/dashboard/gemini-usage/")
         self.assertEqual(response.status_code, 200)
+
+
+class AiUsagePageTests(AdminPagesTestCase):
+    """2026-12-08 자동글 본문을 GPT로 바꾼 뒤, 사용량 화면이 Gemini와 GPT를 함께 보여 준다."""
+
+    def setUp(self):
+        super().setUp()
+        from core.models import GeminiUsageLog
+
+        GeminiUsageLog.objects.create(feature="ai_post_body", model="gpt-6-luna", prompt_tokens=4800, output_tokens=2500, total_tokens=7300)
+        GeminiUsageLog.objects.create(feature="ai_factcheck", model="gemini-2.5-flash-lite", total_tokens=1200)
+        GeminiUsageLog.objects.create(feature="ai_headline", model="gemini-2.5-flash", total_tokens=800, is_success=False)
+
+    def test_models_are_split_by_service(self):
+        from core.gemini_usage_views import provider_of
+
+        self.assertEqual(provider_of("gpt-6-luna"), "openai")
+        self.assertEqual(provider_of("GPT-6.2-sol"), "openai")
+        self.assertEqual(provider_of("gemini-2.5-flash"), "gemini")
+        self.assertEqual(provider_of(""), "gemini")
+
+    def test_page_shows_this_month_for_each_service(self):
+        response = self.client.get("/dashboard/gemini-usage/")
+
+        self.assertContains(response, "<h1>AI 사용량</h1>", html=False)
+        cards = {card["key"]: card for card in response.context["provider_cards"]}
+        self.assertEqual((cards["openai"]["calls"], cards["openai"]["total"]), (1, 7300))
+        self.assertEqual((cards["gemini"]["calls"], cards["gemini"]["total"], cards["gemini"]["failures"]), (2, 2000, 1))
+        models = {row["model"]: row["provider"] for row in response.context["model_rows"]}
+        self.assertEqual(models, {"gpt-6-luna": "GPT", "gemini-2.5-flash-lite": "Gemini", "gemini-2.5-flash": "Gemini"})
+
+    def test_service_filter(self):
+        gpt = self.client.get("/dashboard/gemini-usage/?provider=openai").context
+        self.assertEqual([log.model for log in gpt["page_obj"].object_list], ["gpt-6-luna"])
+        self.assertEqual(gpt["filtered_summary"]["total"], 7300)
+
+        gemini = self.client.get("/dashboard/gemini-usage/?provider=gemini").context
+        self.assertEqual(sorted(log.model for log in gemini["page_obj"].object_list), ["gemini-2.5-flash", "gemini-2.5-flash-lite"])
+
+        unknown = self.client.get("/dashboard/gemini-usage/?provider=claude").context
+        self.assertEqual(unknown["selected_provider"], "")
+        self.assertEqual(len(unknown["page_obj"].object_list), 3)

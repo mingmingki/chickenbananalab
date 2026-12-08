@@ -778,7 +778,7 @@ class CommunityQuestion(models.Model):
         return f"[{self.get_category_display()}] {self.title}"
 
 class GeminiUsageLog(models.Model):
-    """One row per Gemini API attempt. Prompts and responses are not stored."""
+    """One row per AI API attempt (Gemini or OpenAI GPT). Prompts and responses are not stored."""
 
     FEATURE_CHOICES = [
         ("quantity_structural", "AI 수량산출 · 구조 부재"),
@@ -794,7 +794,7 @@ class GeminiUsageLog(models.Model):
         ("ai_fallback_topics", "AI 기본글감 생성"),
         ("ai_image", "AI 이미지 생성"),
         ("naver_keyword_search", "오늘의 키워드 · Gemini 검색"),
-        ("other", "기타 Gemini 호출"),
+        ("other", "기타 AI 호출"),
     ]
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name="호출 시각")
@@ -823,8 +823,8 @@ class GeminiUsageLog(models.Model):
             models.Index(fields=["feature", "created_at"], name="gem_usage_feat_time"),
             models.Index(fields=["model", "created_at"], name="gem_usage_model_time"),
         ]
-        verbose_name = "Gemini 사용량"
-        verbose_name_plural = "Gemini 사용량"
+        verbose_name = "AI 사용량"
+        verbose_name_plural = "AI 사용량"
 
     def __str__(self):
         return f"{self.get_feature_display()} · {self.model} · {self.total_tokens:,} tokens"

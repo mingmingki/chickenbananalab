@@ -4,7 +4,9 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core import site_stats
@@ -93,8 +95,15 @@ class SiteStatsPageTests(TestCase):
 
     def test_post_lists_do_not_load_the_post_body(self):
         Post.objects.create(category="bim", title="많이 본 글", content="긴 본문" * 1000, views=50)
+        for n in range(3):
+            Post.objects.create(category="bim", title=f"글 {n}", content="본문", is_published=n % 2 == 0)
 
-        response = self.client.get("/dashboard/stats/")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/dashboard/stats/")
+
+        # 목록에서 글마다 빠진 칸을 다시 읽지 않는다(2026-12-08 운영에서 글 20개가 20번 더 읽혔다).
+        per_post = [q["sql"] for q in queries.captured_queries if 'WHERE "core_post"."id" =' in q["sql"]]
+        self.assertEqual(per_post, [])
 
         top = list(response.context["top_posts"])
         self.assertEqual(top[0].title, "많이 본 글")

@@ -10,6 +10,23 @@ from django.utils import timezone
 from .models import GeminiUsageLog
 
 
+# 사용 기록 표 하나에 Gemini와 OpenAI GPT 호출이 함께 쌓인다. 모델 이름으로 나눈다.
+PROVIDER_LABELS = {"gemini": "Gemini", "openai": "GPT"}
+OPENAI_MODELS = Q(model__istartswith="gpt")
+
+
+def provider_of(model_name):
+    return "openai" if str(model_name or "").lower().startswith("gpt") else "gemini"
+
+
+def _only_provider(queryset, provider):
+    if provider == "openai":
+        return queryset.filter(OPENAI_MODELS)
+    if provider == "gemini":
+        return queryset.exclude(OPENAI_MODELS)
+    return queryset
+
+
 def _number(value):
     return int(value or 0)
 
@@ -58,10 +75,13 @@ def gemini_usage_dashboard(request):
     feature = str(request.GET.get("feature", "") or "").strip()
     model_name = str(request.GET.get("model", "") or "").strip()
     status = str(request.GET.get("status", "") or "").strip()
+    provider = str(request.GET.get("provider", "") or "").strip()
+    if provider not in PROVIDER_LABELS:
+        provider = ""
 
     period_start = today_start - timedelta(days=days - 1)
     period_qs = GeminiUsageLog.objects.filter(created_at__gte=period_start)
-    filtered_qs = period_qs
+    filtered_qs = _only_provider(period_qs, provider)
 
     if feature:
         filtered_qs = filtered_qs.filter(feature=feature)
@@ -75,6 +95,11 @@ def gemini_usage_dashboard(request):
     today_summary = _summary(GeminiUsageLog.objects.filter(created_at__gte=today_start))
     month_summary = _summary(GeminiUsageLog.objects.filter(created_at__gte=month_start))
     filtered_summary = _summary(filtered_qs)
+    month_qs = GeminiUsageLog.objects.filter(created_at__gte=month_start)
+    provider_cards = [
+        {"key": key, "label": label, **_summary(_only_provider(month_qs, key))}
+        for key, label in PROVIDER_LABELS.items()
+    ]
 
     feature_rows = list(
         filtered_qs.values("feature")
@@ -110,6 +135,8 @@ def gemini_usage_dashboard(request):
         .order_by("-total", "model")
     )
     for row in model_rows:
+        row["provider_key"] = provider_of(row["model"])
+        row["provider"] = PROVIDER_LABELS[row["provider_key"]]
         row["model"] = row["model"] or "모델명 확인 불가"
         row["total_fmt"] = _format_number(row["total"])
         row["calls_fmt"] = _format_number(row["calls"])
@@ -130,6 +157,8 @@ def gemini_usage_dashboard(request):
     paginator = Paginator(logs, 50)
     page_obj = paginator.get_page(request.GET.get("page", "1"))
     for log in page_obj.object_list:
+        log.provider_key = provider_of(log.model)
+        log.provider = PROVIDER_LABELS[log.provider_key]
         log.total_tokens_fmt = _format_number(log.total_tokens)
         log.prompt_tokens_fmt = _format_number(log.prompt_tokens)
         log.output_tokens_fmt = _format_number(log.output_tokens)
@@ -147,6 +176,9 @@ def gemini_usage_dashboard(request):
         "selected_feature": feature,
         "selected_model": model_name,
         "selected_status": status,
+        "selected_provider": provider,
+        "provider_choices": list(PROVIDER_LABELS.items()),
+        "provider_cards": provider_cards,
         "today_summary": today_summary,
         "month_summary": month_summary,
         "filtered_summary": filtered_summary,

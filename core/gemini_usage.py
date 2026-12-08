@@ -31,7 +31,7 @@ FEATURE_LABELS = {
     "ai_fallback_topics": "AI 기본글감 생성",
     "ai_image": "AI 이미지 생성",
     "naver_keyword_search": "오늘의 키워드 · Gemini 검색",
-    "other": "기타 Gemini 호출",
+    "other": "기타 AI 호출",
 }
 
 
