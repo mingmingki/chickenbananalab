@@ -2274,8 +2274,8 @@
     </div>
 
     {% if user.is_staff %}
-        {# 2026-12-08 홈페이지 관리 팝업은 없앴다. 계정 메뉴의 "홈페이지 관리"가 관리 홈으로 가고,
-           모든 관리 항목은 관리 화면 왼쪽 메뉴(partials/admin_nav.html)에 있다. #}
+        {% comment %}2026-12-08 홈페이지 관리 팝업은 없앴다. 계정 메뉴의 "홈페이지 관리"가 관리 홈으로 가고,
+           모든 관리 항목은 관리 화면 왼쪽 메뉴(partials/admin_nav.html)에 있다.{% endcomment %}
 
         <div class="site-modal" id="aiPostModal">
             <div class="site-modal-backdrop" onclick="closeAiPostModal()"></div>

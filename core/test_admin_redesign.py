@@ -87,6 +87,7 @@ class AdminHomeTests(AdminTestCase):
         html = self.client.get("/about/").content.decode()
         self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/">홈페이지 관리</a>', html)
         self.assertNotIn('id="manageModal"', html)
+        self.assertNotIn("홈페이지 관리 팝업은 없앴다", html)  # 템플릿 주석이 화면에 새지 않는다
         # 팝업에만 있던 '동영상/쇼츠 올리기'도 왼쪽 메뉴에서 연다.
         home = self.client.get("/dashboard/home/").content.decode()
         self.assertIn("data-video-upload-open", home)

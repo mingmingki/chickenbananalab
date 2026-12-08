@@ -1,0 +1,311 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}AI건설 구인구직 | ABCHICKEND{% endblock %}
+{% block meta_description %}경력과 직무를 고르면 건설 직무 맞춤 질문으로 영상 면접을 보고, AI가 답변을 분석해 항목별 점수와 강점·보완점을 담은 결과표를 만들어 드립니다.{% endblock %}
+{% block og_title %}AI건설 구인구직 | ABCHICKEND{% endblock %}
+{% block og_description %}프로필 입력부터 장비 확인, AI 영상 면접, 결과표 PDF까지 집에서 편하게 진행합니다.{% endblock %}
+
+{% block content %}
+{% comment %}
+AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantity_intro.html)와 같은 틀과
+스타일(quantity_intro.css·js)을 쓴다. 시작하기는 면접 화면(/job/start/)으로 간다.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'core/css/quantity_intro.css' %}">
+
+<div class="qi" id="qi"
+     data-qi-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
+     data-qi-can-start="true"
+     data-qi-start-url="{{ start_url }}">
+
+  <section class="qi-hero">
+    <div class="qi-wrap qi-hero-inner">
+      <div class="qi-hero-copy">
+        <p class="qi-kicker">AI건설 구인구직 <span class="qi-beta">BETA</span></p>
+        <h1 class="qi-hero-title">
+          <span class="qi-mint">건설 직무 면접</span>은<br>
+          AB치킨D <span class="qi-mint">AI</span>와 집에서!
+        </h1>
+        <p class="qi-hero-sub">경력과 직무에 맞춘 질문으로 영상 면접을 보고, <br>AI가 답변을 분석해 결과표로 정리해 드려요.</p>
+        <div class="qi-hero-actions">
+          <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+          <a class="qi-btn qi-btn-line" href="#qi-steps">진행 순서 보기</a>
+        </div>
+      </div>
+
+      <div class="qi-hero-art" aria-hidden="true">
+        <svg viewBox="0 0 560 440" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="jiScreen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="#e6f3f1"/>
+            </linearGradient>
+            <linearGradient id="jiMintCard" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5fd0bf"/>
+              <stop offset="1" stop-color="#139b8c"/>
+            </linearGradient>
+            <linearGradient id="jiYellowCard" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff3a6"/>
+              <stop offset="1" stop-color="#f3d95e"/>
+            </linearGradient>
+            <linearGradient id="jiOrbRing" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8be3d6"/>
+              <stop offset="1" stop-color="#6c7ff2"/>
+            </linearGradient>
+            <filter id="jiShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0f3d38" flood-opacity=".16"/>
+            </filter>
+          </defs>
+
+          <rect x="40" y="380" width="480" height="34" rx="17" fill="#dbe9e7"/>
+
+          <!-- 영상 면접 화면 -->
+          <g filter="url(#jiShadow)">
+            <rect x="92" y="56" width="330" height="300" rx="22" fill="url(#jiScreen)"/>
+            <rect x="92" y="56" width="330" height="40" rx="22" fill="#f1f7f6"/>
+            <circle cx="118" cy="76" r="6" fill="#8fd9cd"/>
+            <circle cx="138" cy="76" r="6" fill="#cfe9e5"/>
+            <circle cx="158" cy="76" r="6" fill="#f3d95e"/>
+          </g>
+          <rect x="120" y="112" width="274" height="176" rx="16" fill="#dff1ee"/>
+          <circle cx="257" cy="178" r="30" fill="#9ccfc8"/>
+          <path d="M197 288c8-40 32-62 60-62s52 22 60 62z" fill="#9ccfc8"/>
+          <path d="M231 238l26 22 26-22" fill="none" stroke="#139b8c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="136" y="126" width="58" height="22" rx="11" fill="#ffffff"/>
+          <circle cx="150" cy="137" r="5" fill="#ef4444"/>
+          <text x="162" y="142" font-family="sans-serif" font-size="11" font-weight="900" fill="#111827">REC</text>
+          <rect x="120" y="302" width="200" height="12" rx="6" fill="#cfe9e5"/>
+          <rect x="120" y="322" width="140" height="12" rx="6" fill="#e7f3f1"/>
+          <rect x="334" y="300" width="60" height="36" rx="18" fill="#098177"/>
+          <path d="M356 318h18M368 311l7 7-7 7" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <!-- 질문 카드 -->
+          <g class="qi-float-a" filter="url(#jiShadow)">
+            <rect x="350" y="18" width="160" height="112" rx="20" fill="url(#jiMintCard)"/>
+            <text x="370" y="48" font-family="sans-serif" font-size="12" font-weight="900" fill="#ffffff">질문 2 / 5</text>
+            <rect x="370" y="60" width="118" height="9" rx="4.5" fill="#ffffff" opacity=".85"/>
+            <rect x="370" y="76" width="96" height="9" rx="4.5" fill="#ffffff" opacity=".6"/>
+            <rect x="370" y="98" width="62" height="18" rx="9" fill="#ffffff" opacity=".35"/>
+          </g>
+
+          <!-- 결과표 카드 -->
+          <g class="qi-float-b" filter="url(#jiShadow)">
+            <rect x="20" y="214" width="150" height="124" rx="20" fill="url(#jiYellowCard)"/>
+            <text x="40" y="248" font-family="sans-serif" font-size="13" font-weight="900" fill="#5c4b00">AI 결과표</text>
+            <rect x="40" y="260" width="58" height="8" rx="4" fill="#ffffff" opacity=".8"/>
+            <rect x="104" y="260" width="44" height="8" rx="4" fill="#5c4b00" opacity=".55"/>
+            <rect x="40" y="276" width="58" height="8" rx="4" fill="#ffffff" opacity=".8"/>
+            <rect x="104" y="276" width="34" height="8" rx="4" fill="#5c4b00" opacity=".55"/>
+            <rect x="40" y="292" width="58" height="8" rx="4" fill="#ffffff" opacity=".8"/>
+            <rect x="104" y="292" width="40" height="8" rx="4" fill="#5c4b00" opacity=".55"/>
+            <text x="40" y="324" font-family="sans-serif" font-size="12" font-weight="800" fill="#5c4b00">PDF 다운로드</text>
+          </g>
+
+          <!-- 마이크 -->
+          <g class="qi-float-c" filter="url(#jiShadow)">
+            <circle cx="452" cy="300" r="62" fill="url(#jiOrbRing)"/>
+            <circle cx="452" cy="300" r="48" fill="#f8fbfb"/>
+            <rect x="440" y="270" width="24" height="40" rx="12" fill="#139b8c"/>
+            <path d="M430 300c0 14 10 24 22 24s22-10 22-24" fill="none" stroke="#139b8c" stroke-width="4" stroke-linecap="round"/>
+            <path d="M452 324v10" stroke="#139b8c" stroke-width="4" stroke-linecap="round"/>
+          </g>
+
+          <!-- AI 배지 -->
+          <g class="qi-float-a" filter="url(#jiShadow)">
+            <rect x="196" y="12" width="108" height="46" rx="23" fill="#ffffff"/>
+            <rect x="210" y="24" width="30" height="22" rx="6" fill="#098177"/>
+            <text x="225" y="40" font-family="sans-serif" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">AI</text>
+            <rect x="248" y="25" width="42" height="8" rx="4" fill="#cfe9e5"/>
+            <rect x="248" y="38" width="28" height="8" rx="4" fill="#e7f3f1"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <a class="qi-scroll" href="#qi-steps"><span aria-hidden="true"></span>SCROLL DOWN</a>
+  </section>
+
+  <section class="qi-steps" id="qi-steps">
+    <div class="qi-wrap">
+      <h2 class="qi-section-title qi-reveal"><span class="qi-highlight">AI 영상 면접</span> 진행 순서</h2>
+      <ol class="qi-step-cards">
+        <li class="qi-reveal">
+          <a href="#qi-step-1" class="qi-step-card">
+            <span class="qi-step-no">STEP 1</span>
+            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
+              <rect x="18" y="16" width="60" height="68" rx="12" fill="#e6f5f2"/>
+              <circle cx="48" cy="40" r="11" fill="#5fd0bf"/>
+              <path d="M30 70c3-11 10-17 18-17s15 6 18 17z" fill="#139b8c"/>
+              <rect x="56" y="10" width="26" height="14" rx="7" fill="#f3d95e"/>
+            </svg>
+            <strong>프로필 입력</strong>
+          </a>
+        </li>
+        <li class="qi-reveal">
+          <a href="#qi-step-2" class="qi-step-card">
+            <span class="qi-step-no">STEP 2</span>
+            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
+              <rect x="12" y="26" width="52" height="44" rx="10" fill="#e6f5f2"/>
+              <path d="M64 40l18-10v36L64 56z" fill="#5fd0bf"/>
+              <circle cx="38" cy="48" r="11" fill="#139b8c"/>
+              <circle cx="38" cy="48" r="5" fill="#e6f5f2"/>
+              <path d="M24 80l8 8 16-16" fill="none" stroke="#139b8c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <strong>장비 확인</strong>
+          </a>
+        </li>
+        <li class="qi-reveal">
+          <a href="#qi-step-3" class="qi-step-card">
+            <span class="qi-step-no">STEP 3</span>
+            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
+              <rect x="10" y="18" width="76" height="52" rx="12" fill="#e6f5f2"/>
+              <circle cx="48" cy="38" r="9" fill="#9ccfc8"/>
+              <path d="M32 62c3-9 9-13 16-13s13 4 16 13z" fill="#9ccfc8"/>
+              <circle cx="22" cy="30" r="4" fill="#ef4444"/>
+              <rect x="26" y="76" width="44" height="10" rx="5" fill="#139b8c"/>
+            </svg>
+            <strong>AI 영상 면접</strong>
+          </a>
+        </li>
+        <li class="qi-reveal">
+          <a href="#qi-step-4" class="qi-step-card">
+            <span class="qi-step-no">STEP 4</span>
+            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
+              <rect x="20" y="12" width="56" height="72" rx="10" fill="#e6f5f2"/>
+              <rect x="30" y="26" width="20" height="8" rx="4" fill="#9ccfc8"/>
+              <rect x="54" y="26" width="12" height="8" rx="4" fill="#139b8c"/>
+              <rect x="30" y="40" width="20" height="8" rx="4" fill="#9ccfc8"/>
+              <rect x="54" y="40" width="10" height="8" rx="4" fill="#139b8c"/>
+              <rect x="30" y="54" width="20" height="8" rx="4" fill="#9ccfc8"/>
+              <rect x="54" y="54" width="12" height="8" rx="4" fill="#139b8c"/>
+              <rect x="56" y="66" width="30" height="20" rx="6" fill="#f3d95e"/>
+              <text x="71" y="80" font-family="sans-serif" font-size="9" font-weight="900" fill="#5c4b00" text-anchor="middle">PDF</text>
+            </svg>
+            <strong>AI 결과표</strong>
+          </a>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="qi-detail" id="qi-step-1">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">프로필 입력</p>
+        <h3>경력과 직무를 고르면 <br><strong>나에게 맞는 <br>질문을 준비해요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
+        <ul class="qi-points">
+          <li>경력은 신입·중견·시니어 중에서 골라요.</li>
+          <li>직무는 공사, 공무, 견적/예산, 설계·BIM 중에서 골라요.</li>
+          <li>이름과 희망 지역을 적으면 프로필 카드로 보여드려요.</li>
+        </ul>
+        <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+      </div>
+      <div class="qi-preview qi-reveal" aria-hidden="true">
+        <div class="qi-preview-card">
+          <div class="qi-q-head"><span>프로필 입력</span><span class="qi-q-head-sub">경력 · 직무 · 희망 지역</span></div>
+          <p class="qi-q-text">주 직무 분야를 선택해 주세요.</p>
+          <div class="qi-q-options">
+            <span class="is-picked"><i></i>공사</span>
+            <span><i></i>공무</span>
+            <span><i></i>견적/예산</span>
+            <span><i></i>설계·BIM</span>
+          </div>
+          <div class="qi-q-progress"><span style="width:50%"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-detail qi-detail-alt" id="qi-step-2">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">장비 확인</p>
+        <h3>면접 전에 <br><strong>카메라와 마이크를 <br>5초 동안 확인해요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
+        <ul class="qi-points">
+          <li>촬영에 동의하면 영상과 음성을 함께 5초간 테스트해요.</li>
+          <li>녹화한 테스트 영상을 바로 미리보기로 확인할 수 있어요.</li>
+          <li>카메라와 마이크가 있는 기기에서 시작해 주세요.</li>
+        </ul>
+        <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+      </div>
+      <div class="qi-preview qi-reveal" aria-hidden="true">
+        <div class="qi-preview-card">
+          <div class="qi-drop"><b>🎥 영상+음성 5초 테스트</b><span>준비되면 버튼을 눌러 녹화를 확인하세요</span></div>
+          <div class="qi-file"><i class="ok"></i><span>촬영 동의</span><em>동의함</em></div>
+          <div class="qi-file"><i class="ok"></i><span>카메라</span><em>정상 확인</em></div>
+          <div class="qi-file"><i class="ok"></i><span>마이크</span><em>정상 확인</em></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-detail" id="qi-step-3">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">AI 영상 면접</p>
+        <h3>질문을 보고 <br><strong>카메라를 보며 <br>말로 답해요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 10분 안팎 (답변 길이에 따라 달라요)</span>
+        <ul class="qi-points">
+          <li>1분 자기소개와 직무 질문까지 모두 5문항이에요.</li>
+          <li>키보드 대신 영상으로 답하고, 끝나면 다음 질문으로 넘어가요.</li>
+          <li>답변 음성은 결과표를 만들기 위해 글로 옮겨져요.</li>
+        </ul>
+        <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+      </div>
+      <div class="qi-preview qi-reveal" aria-hidden="true">
+        <div class="qi-preview-card">
+          <div class="qi-q-head"><span>실전 질문 <b>2</b> / 5</span><span class="qi-q-head-sub">● REC · 공사</span></div>
+          <p class="qi-q-text">골조 공정이 지연될 때 원인을 인력, 자재, 장비, 선행공정, 도면 이슈로 나누어 어떻게 분석하겠습니까?</p>
+          <div class="qi-q-options">
+            <span class="is-picked"><i></i>다음 질문으로</span>
+            <span><i></i>면접 종료</span>
+          </div>
+          <div class="qi-q-progress"><span style="width:40%"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-detail qi-detail-alt" id="qi-step-4">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">AI 결과표</p>
+        <h3>AI가 답변을 분석해 <br><strong>항목별 점수와 <br>결과표를 만들어요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
+        <ul class="qi-points">
+          <li>전문 지식, 실무 대응력 등 5개 항목을 5점 만점으로 봐요.</li>
+          <li>등급과 함께 강점, 보완할 점, 채용 의견을 정리해요.</li>
+          <li>결과표는 PDF로 내려받을 수 있어요.</li>
+        </ul>
+        <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+      </div>
+      <div class="qi-preview qi-reveal" aria-hidden="true">
+        <div class="qi-preview-card">
+          <div class="qi-q-head"><span>AI 면접 분석 결과표</span><span class="qi-q-head-sub">예시 화면</span></div>
+          <table class="qi-table">
+            <thead><tr><th>항목</th><th>평가</th></tr></thead>
+            <tbody>
+              <tr><td>전문 지식</td><td>■■■■□</td></tr>
+              <tr><td>실무 대응력</td><td>■■■□□</td></tr>
+              <tr><td>문제 해결력</td><td>■■■■□</td></tr>
+              <tr><td>커뮤니케이션</td><td>■■■■■</td></tr>
+              <tr><td>성장 가능성</td><td>■■■■□</td></tr>
+            </tbody>
+          </table>
+          <div class="qi-excel">PDF 결과표 다운로드</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-notice">
+    <div class="qi-wrap">
+      <p><b>베타 안내</b> 현재 구직자 AI 면접 결과표 기능을 베타로 운영 중이에요. 결과는 테스트 분석용 초안이며 실제 채용 결과를 보장하지 않아요.</p>
+      <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
+    </div>
+  </section>
+</div>
+
+<script src="{% static 'core/js/quantity_intro.js' %}" defer></script>
+{% endblock %}

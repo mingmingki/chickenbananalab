@@ -13,6 +13,7 @@ from .crypto_market import crypto_market_api
 
 from .job_views import (
     job_main,
+    job_start,
     api_get_questions,
     api_save_answer,
     api_transcribe_answer,
@@ -65,6 +66,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path('api/quantity/floor-rebar/', quantity_views.api_quantity_floor_rebar, name='api_quantity_floor_rebar'),
 
     path("job/", job_main, name="job_main"),
+    path("job/start/", job_start, name="job_start"),
     path("ai-construction-jobs/", job_main, name="ai_construction_jobs"),
     path("api/job/questions/", api_get_questions, name="api_job_questions"),
     path("api/job/save-answer/", api_save_answer, name="api_job_save_answer"),

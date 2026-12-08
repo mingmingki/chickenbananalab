@@ -19,8 +19,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 try:
     from openai import OpenAI
@@ -290,19 +290,21 @@ def _score_grade(scores):
 # ─────────────────────────────────────────────
 #  뷰: 메인 페이지
 # ─────────────────────────────────────────────
-@xframe_options_sameorigin
 def job_main(request):
-    """AI건설 구인구직 메인 페이지"""
-    user_display = request.user.username if request.user.is_authenticated else "게스트"
+    """AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개와 같은 틀이다."""
+    return render(request, "core/job_intro.html", {
+        "start_url": reverse("job_start"),
+    })
+
+
+def job_start(request):
+    """AI 영상 면접 화면. 2026-12-08까지 홈 화면 팝업이던 것을 페이지로 옮겼다."""
     # 세션 기반 면접 ID 초기화
     if "job_session_id" not in request.session:
         request.session["job_session_id"] = str(uuid.uuid4())
 
-    return render(request, "core/job_main.html", {
-        "user_display": user_display,
-        "career_levels": CAREER_LEVELS,
-        "job_fields": JOB_FIELDS,
-        "interview_ready": interview_analysis_available(),
+    return render(request, "core/job_start.html", {
+        "job_interview_ready": interview_analysis_available(),
     })
 
 
