@@ -13,6 +13,9 @@
                 <a href="{% url 'admin_home' %}"{% if active == 'home' %} class="is-active" aria-current="page"{% endif %}>관리 홈</a>
                 <a href="{% url 'admin_dashboard' %}"{% if active == 'posts' %} class="is-active" aria-current="page"{% endif %}>글 목록</a>
                 <a href="{% url 'post_create' %}"{% if active == 'write' %} class="is-active" aria-current="page"{% endif %}>새 글 쓰기</a>
+                {# 키워드를 넣어 AI 초안을 바로 만드는 창(base.html의 aiPostModal, 관리자에게만 있다). #}
+                <a href="#ai-post" role="button" data-ai-post-open onclick="if (typeof openAiPostModal === 'function') { openAiPostModal(); return false; }">자동글 생성</a>
+                <a href="#video-upload" role="button" data-video-upload-open onclick="if (typeof openVideoUploadChoiceModal === 'function') { openVideoUploadChoiceModal(); return false; }">동영상/쇼츠 올리기</a>
             </div>
             <div class="adm-side-group">
                 <p class="adm-side-label">글감·AI</p>

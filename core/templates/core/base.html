@@ -2044,7 +2044,7 @@
           <div class="account-dropdown" id="accountDropdown">
             <div class="account-info"><strong>{{ user.username }}</strong><span>회원 계정</span></div>
             <button type="button" class="account-dropdown-link" onclick="openAccountModal()">계정관리</button>
-            {% if user.is_staff %}<button type="button" class="account-dropdown-link" onclick="openManageModal()">홈페이지 관리</button>{% endif %}
+            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}">홈페이지 관리</a>{% endif %}
             <form method="post" action="{% url 'logout' %}" class="account-logout-form">{% csrf_token %}<button type="submit">로그아웃</button></form>
           </div>
         </div>
@@ -2274,159 +2274,8 @@
     </div>
 
     {% if user.is_staff %}
-        <div class="site-modal" id="manageModal">
-            <div class="site-modal-backdrop" onclick="closeManageModal()"></div>
-
-            <div class="site-modal-card manage-modal-card">
-                <div class="site-modal-header">
-                    <div>
-                        <span>Management</span>
-                        <h2>홈페이지 관리</h2>
-                    </div>
-
-                    <button type="button" onclick="closeManageModal()">×</button>
-                </div>
-
-                <div class="manage-groups">
-                    <section class="manage-group">
-                        <h3>글 쓰기</h3>
-                        <div class="manage-menu-grid">
-                            <a data-cbl-write-admin-only-v2="1" href="{% url 'post_create' %}" class="manage-menu-item"> <!-- CBL_WRITE_LINK_ADMIN_ONLY_V2 -->
-                                <div>✍️</div>
-                                <strong>글 올리기</strong>
-                                <p>새 글을 직접 씁니다.</p>
-                            </a>
-
-                            <button type="button" class="manage-menu-item manage-menu-button" onclick="openAiPostModal()">
-                                <div>🤖</div>
-                                <strong>자동글 생성</strong>
-                                <p>키워드를 골라 AI 초안을 바로 만듭니다.</p>
-                            </button>
-
-                            <a href="{% url 'ai_auto_writer_manage' %}" class="manage-menu-item">
-                                <div>⏱️</div>
-                                <strong>시간별 자동글 생성</strong>
-                                <p>정한 간격마다 가치 검토를 통과한 글을 1개씩 비공개 초안으로 만듭니다.</p>
-                            </a>
-
-                            <button type="button" id="cblVideoUploadManageButton" class="manage-menu-item manage-menu-button" onclick="openVideoUploadChoiceModal()">
-                                <div>🎬</div>
-                                <strong>동영상/쇼츠 올리기</strong>
-                                <p>동영상을 올리거나 쇼츠를 자동으로 만듭니다.</p>
-                            </button>
-                        </div>
-                    </section>
-
-                    <section class="manage-group">
-                        <h3>글감·AI</h3>
-                        <div class="manage-menu-grid">
-                            <!-- CBL_AI_FALLBACK_TOPIC_POOL_V1_CARD -->
-                            <a href="{% url 'ai_fallback_topic_manage' %}" class="manage-menu-item">
-                                <div>🧠</div>
-                                <strong>AI 기본글감 관리</strong>
-                                <p>글감을 미리 만들고 승인해 추천에 씁니다.</p>
-                            </a>
-
-                            <a href="{% url 'experience_vault' %}" class="manage-menu-item">
-                                <div>📦</div>
-                                <strong>경험창고</strong>
-                                <p>직접 겪은 내용을 쌓아 자동글에 씁니다.</p>
-                            </a>
-
-                            <!-- CBL_GEMINI_USAGE_DASHBOARD_V1 -->
-                            <a href="{% url 'gemini_usage_dashboard' %}" class="manage-menu-item">
-                                <div>📈</div>
-                                <strong>AI 사용량</strong>
-                                <p>AI 호출을 기능·모델별로 확인합니다.</p>
-                            </a>
-                        </div>
-                    </section>
-
-                    <section class="manage-group">
-                        <h3>운영</h3>
-                        <div class="manage-menu-grid">
-                            <a href="{% url 'admin_home' %}" class="manage-menu-item">
-                                <div>🏠</div>
-                                <strong>관리 홈</strong>
-                                <p>확인할 일과 방문·글·AI 현황을 한 화면에 봅니다.</p>
-                            </a>
-
-                            <a href="{% url 'admin_dashboard' %}" class="manage-menu-item">
-                                <div>📋</div>
-                                <strong>글 목록 관리</strong>
-                                <p>검색·필터로 글을 찾아 공개하고 고칩니다.</p>
-                            </a>
-
-                            <a href="{% url 'site_stats' %}" class="manage-menu-item">
-                                <div>📊</div>
-                                <strong>사이트 통계</strong>
-                                <p>방문, 조회수, 카테고리별 현황을 봅니다.</p>
-                            </a>
-
-                            <a href="{% url 'member_manage' %}" class="manage-menu-item">
-                                <div>👥</div>
-                                <strong>회원 관리</strong>
-                                <p>가입 회원과 부관리자 권한을 관리합니다.</p>
-                            </a>
-
-                            <a href="/admin/" class="manage-menu-item">
-                                <div>⚙️</div>
-                                <strong>Django 관리자</strong>
-                                <p>DB를 직접 고칩니다.</p>
-                            </a>
-                        </div>
-                    </section>
-                </div>
-
-                <style>
-                    #manageModal .manage-modal-card { width: min(880px, 94vw); }
-                    #manageModal .manage-groups { display: grid; gap: 18px; }
-                    #manageModal .manage-group h3 {
-                        margin: 0 0 8px;
-                        color: #64748b;
-                        font-size: 12px;
-                        font-weight: 900;
-                        letter-spacing: 0.02em;
-                    }
-                    #manageModal .manage-menu-grid {
-                        grid-template-columns: repeat(4, minmax(0, 1fr));
-                        gap: 10px;
-                    }
-                    #manageModal .manage-menu-item {
-                        padding: 14px;
-                        border-radius: 16px;
-                        text-align: left;
-                        font: inherit;
-                        cursor: pointer;
-                    }
-                    #manageModal .manage-menu-item:hover { transform: translateY(-2px); }
-                    /* button 카드는 내용이 세로 가운데로 가므로 a 카드처럼 위에서부터 놓는다. */
-                    #manageModal .manage-menu-button {
-                        display: flex;
-                        flex-direction: column;
-                        align-items: flex-start;
-                        justify-content: flex-start;
-                        width: 100%;
-                    }
-                    #manageModal .manage-menu-item div {
-                        width: 36px;
-                        height: 36px;
-                        margin-bottom: 10px;
-                        border-radius: 12px;
-                        font-size: 18px;
-                    }
-                    #manageModal .manage-menu-item strong { font-size: 14px; }
-                    #manageModal .manage-menu-item p { margin: 4px 0 0; font-size: 12px; }
-                    @media (max-width: 760px) {
-                        #manageModal .manage-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                    }
-                </style>
-
-                <div class="site-modal-actions">
-                    <button type="button" class="modal-light-btn" onclick="closeManageModal()">닫기</button>
-                </div>
-            </div>
-        </div>
+        {# 2026-12-08 홈페이지 관리 팝업은 없앴다. 계정 메뉴의 "홈페이지 관리"가 관리 홈으로 가고,
+           모든 관리 항목은 관리 화면 왼쪽 메뉴(partials/admin_nav.html)에 있다. #}
 
         <div class="site-modal" id="aiPostModal">
             <div class="site-modal-backdrop" onclick="closeAiPostModal()"></div>
@@ -2601,16 +2450,7 @@
 
 {% if user.is_authenticated and user.is_staff %}
     function openManageModal() {
-        const modal = document.getElementById("manageModal");
-        if (modal) {
-            modal.classList.add("active");
-        }
-
-        if (accountDropdown) {
-            accountDropdown.classList.remove("active");
-        }
-
-        setModalBodyState();
+        window.location.href = "{% url 'admin_home' %}";
     }
 
     function closeManageModal() {

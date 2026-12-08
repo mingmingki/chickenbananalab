@@ -196,11 +196,10 @@ class AdminNavTests(AdminPagesTestCase):
             self.assertRegex(html, r'class="is-active" aria-current="page">' + label + "</a>", path)
             self.assertEqual(html.count('aria-current="page"'), 1, path)
 
-    def test_manage_popup_is_grouped(self):
-        html = self.client.get("/about/").content.decode()
-        for heading in ("<h3>글 쓰기</h3>", "<h3>글감·AI</h3>", "<h3>운영</h3>"):
-            self.assertIn(heading, html)
-        self.assertNotIn("<strong>홈페이지 보기</strong>", html)
+    def test_admin_menu_is_grouped(self):
+        html = self.client.get("/dashboard/home/").content.decode()
+        for label in ('<p class="adm-side-label">글</p>', '<p class="adm-side-label">글감·AI</p>', '<p class="adm-side-label">운영</p>'):
+            self.assertIn(label, html)
 
 
 class GeminiUsagePageTests(AdminPagesTestCase):
