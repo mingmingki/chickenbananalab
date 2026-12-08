@@ -1,0 +1,53 @@
+{% extends "core/base.html" %}
+{% block title %}{{ heading }} | ABCHICKEND{% endblock %}
+{% block meta_description %}ABCHICKEND의 건설 실무, BIM, 테크, 프로그램 {% if kind == "video" %}동영상과 쇼츠{% else %}최신 콘텐츠{% endif %}를 한곳에서 모아 봅니다.{% endblock %}
+{% block robots %}
+    <meta name="robots" content="noindex, follow">
+{% endblock %}
+
+{% block content %}
+{% include "core/_content_list_style.html" %}
+<section class="cbl-list-wrap" data-cbl-content-list>
+  <div class="cbl-list-head">
+    <div>
+      <h1>{{ heading }}</h1>
+      <p>{% if kind == "video" %}등록된 동영상과 쇼츠를 최신순으로 모았습니다.{% else %}새로 올라온 글을 최신순으로 모았습니다.{% endif %} 총 {{ page.paginator.count }}개</p>
+    </div>
+    <nav class="cbl-list-kind" aria-label="콘텐츠 종류">
+      <a href="{% url 'content_list' %}?cat={{ group }}"{% if kind == "post" %} class="active" aria-current="page"{% endif %}>글</a>
+      <a href="{% url 'content_list' %}?type=video&amp;cat={{ group }}"{% if kind == "video" %} class="active" aria-current="page"{% endif %}>동영상/쇼츠</a>
+    </nav>
+  </div>
+
+  <nav aria-label="분류">
+    <ul class="cbl-list-tabs">
+      {% for key, label in groups %}
+      <li><a href="{% url 'content_list' %}?{% if kind == 'video' %}type=video&amp;{% endif %}cat={{ key }}"{% if key == group %} class="active" aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <div class="cbl-list-grid">
+    {% for post in page.object_list %}
+      {% include "core/_content_card.html" %}
+    {% empty %}
+      <div class="cbl-list-empty">
+        <strong>아직 이 분류에 올라온 {% if kind == "video" %}동영상/쇼츠가{% else %}글이{% endif %} 없습니다.</strong>
+        다른 분류를 골라 보세요.
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if page_links %}
+  <nav class="cbl-list-pages" aria-label="페이지">
+    {% if page.has_previous %}<a href="?{% if kind == 'video' %}type=video&amp;{% endif %}cat={{ group }}&amp;page={{ page.previous_page_number }}" aria-label="이전 페이지">‹</a>{% endif %}
+    {% for number in page_links %}
+      {% if number == page.paginator.ELLIPSIS %}<span class="gap">…</span>
+      {% elif number == page.number %}<span class="current" aria-current="page">{{ number }}</span>
+      {% else %}<a href="?{% if kind == 'video' %}type=video&amp;{% endif %}cat={{ group }}&amp;page={{ number }}">{{ number }}</a>{% endif %}
+    {% endfor %}
+    {% if page.has_next %}<a href="?{% if kind == 'video' %}type=video&amp;{% endif %}cat={{ group }}&amp;page={{ page.next_page_number }}" aria-label="다음 페이지">›</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

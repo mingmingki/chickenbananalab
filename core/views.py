@@ -1139,67 +1139,6 @@ def category_page(request, slug):
     return render(request, "core/category.html", context)
 
 
-def search(request):
-    query = request.GET.get("q", "").strip()
-    results = Post.objects.none()
-
-    category_keywords = {
-        "건설": "architecture",
-        "BIM": "bim",
-        "비아이엠": "bim",
-        "프로그램": "program",
-        "툴": "program",
-        "BIM": "bim",
-        "bim": "bim",
-        "비아이엠": "bim",
-        "프로그램": "program",
-        "툴": "program",
-        "건축": "architecture",
-        "건설실무": "construction_work",
-        "시공": "construction_work",
-        "건설기술": "construction_tech",
-        "BIM": "construction_tech",
-        "건설부동산": "construction_real",
-        "건설 부동산": "construction_real",
-        "부동산": "construction_real",
-        "금융": "finance",
-        "테크": "tech",
-        "기술": "tech",
-        "일상": "life",
-    }
-
-    category_slug = category_keywords.get(query)
-
-    if query:
-        search_filter = (
-            Q(title__icontains=query) |
-            Q(content__icontains=query) |
-            Q(category__icontains=query) |
-            Q(tags__icontains=query)
-        )
-
-        if category_slug:
-            search_filter = search_filter | Q(category=category_slug)
-
-        post_field_names = get_post_field_names()
-
-        if "summary" in post_field_names:
-            search_filter = search_filter | Q(summary__icontains=query)
-
-        if "meta_description" in post_field_names:
-            search_filter = search_filter | Q(meta_description__icontains=query)
-
-        results = Post.objects.filter(
-            search_filter,
-            is_published=True,
-        ).order_by("-created_at")
-
-    return render(request, "core/search.html", {
-        "query": query,
-        "results": results,
-    })
-
-
 def post_detail(request, pk):
     post = get_object_or_404(Post, pk=pk)
 

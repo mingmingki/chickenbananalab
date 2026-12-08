@@ -9791,7 +9791,7 @@ body.cbl-modal-open {
           <button type="button" data-cbl-latest-tab="tech" onclick="window.cblSwitchLatest('tech', this)">테크</button>
           <button type="button" data-cbl-latest-tab="program" onclick="window.cblSwitchLatest('program', this)">프로그램</button>
         </nav>
-        <a href="{% url 'search' %}" class="cblx-latest-more-mobileclean" data-cbl-latest-more>더보기 <span>→</span></a>
+        <a href="{% url 'content_list' %}" class="cblx-latest-more-mobileclean" data-cbl-latest-more>더보기 <span>→</span></a>
       </div>
       <div class="cblx-latest-panel" data-cbl-latest-panel="all">
         <div class="cblx-post-grid">
@@ -10423,7 +10423,16 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
           <button type="button" data-cbl-video-filter="program">프로그램</button>
         </div>
       </div>
-      <button type="button" class="cbl-second-more cbl-video-more-button" onclick="openCblVideoLibrary('video')">더보기 <span>→</span></button>
+      <a class="cbl-second-more cbl-video-more-button" href="{% url 'content_list' %}?type=video&amp;cat=all" data-cbl-video-more>더보기 <span>→</span></a>
+      <script>
+      // 동영상 탭을 바꾸면 더보기도 같은 분류의 동영상/쇼츠 전체 목록으로 간다.
+      document.addEventListener('click',function(e){
+        var tab=e.target.closest('[data-cbl-video-filter]');
+        var more=document.querySelector('[data-cbl-video-more]');
+        if(!tab||!more) return;
+        more.href="{% url 'content_list' %}?type=video&cat="+encodeURIComponent(tab.getAttribute('data-cbl-video-filter')||'all');
+      });
+      </script>
     </div>
 
     <div class="cbl-second-video-grid cbl-landscape-video-grid" data-cbl-video-grid="all">
@@ -11502,14 +11511,9 @@ body[data-cbl-url-name="home"] .cblx-latest .cblx-latest-more-mobileclean:hover{
   function updateLatestMore(target){
     var more=document.querySelector('[data-cbl-latest-more]');
     if(!more) return;
-    var urls={
-      all:"{% url 'search' %}",
-      architecture:"{% url 'architecture' %}",
-      bim:"{% url 'bim' %}",
-      tech:"{% url 'tech' %}",
-      program:"{% url 'program' %}"
-    };
-    more.href=urls[target]||urls.all;
+    // 고른 탭 그대로 최신 콘텐츠 전체 목록(/latest/)을 연다.
+    var tabs={all:1,architecture:1,bim:1,tech:1,program:1};
+    more.href="{% url 'content_list' %}?cat="+(tabs[target]?target:'all');
   }
   function activeTarget(){
     var active=document.querySelector('.cblx-latest [data-cbl-latest-tab].active');

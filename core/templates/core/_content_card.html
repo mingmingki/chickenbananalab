@@ -1,0 +1,16 @@
+<a class="cbl-list-card" href="{{ post.get_absolute_url }}">
+  <div class="cbl-list-thumb{% if not post.thumbnail and not post.shorts_cover %} is-empty{% endif %}">
+    {% if post.shorts_cover %}
+      <img src="{{ post.shorts_cover.url }}" alt="" loading="lazy" decoding="async">
+    {% elif post.thumbnail %}
+      <img src="{{ post.thumbnail.url }}" alt="" loading="lazy" decoding="async">
+    {% endif %}
+    {% if post.display_category %}<span class="cbl-list-chip">{{ post.display_category }}</span>{% endif %}
+    {% if show_video_badge %}<em class="cbl-list-badge">{% if post.shorts_video %}SHORTS{% else %}VIDEO{% endif %}</em>{% endif %}
+  </div>
+  <div class="cbl-list-body">
+    <h3>{{ post.title|striptags }}</h3>
+    <p>{% if post.summary %}{{ post.summary|striptags|truncatechars:90 }}{% else %}{{ post.content|striptags|cut:"&nbsp;"|cut:"&amp;nbsp;"|truncatechars:90 }}{% endif %}</p>
+    <small><span>{{ post.created_at|date:"Y.m.d" }}</span><b>◉ {{ post.views }}</b></small>
+  </div>
+</a>
