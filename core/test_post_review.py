@@ -437,3 +437,41 @@ class ReaderVoiceRuleTests(TestCase):
             self.assertIn('"검색 결과"', rules)
             self.assertIn("보도에 따르면", rules)
         self.assertIn("Never mention the search results", inspect.getsource(ai_writer))
+
+
+EVERGREEN_REASON = "검색 수요 · 네이버에서 꾸준히 찾는 주제 · 기술 의견 방향: 병합 뒤 페이지 순서와 크기가 원본 의도대로 유지되는지 확인한다 · 네이버 월 검색 54,930회 (PDF합치기)"
+
+
+class EvergreenTopicTests(TestCase):
+    """검색 수요 주제에도 방향이 붙지만, 뉴스가 없으니 해설 글이 아니라 실무 가이드로 쓴다."""
+
+    def make_item(self):
+        return AIAutoKeywordQueue.objects.create(
+            category="program", keyword="현장 제출용 PDF 합치기에서 페이지 순서와 도면 크기를 검수하는 법",
+            reason=EVERGREEN_REASON, news_context="{}", status="waiting",
+        )
+
+    def test_search_demand_topics_are_not_commentary(self):
+        self.assertTrue(quality.is_evergreen(EVERGREEN_REASON))
+        self.assertFalse(quality.is_commentary(EVERGREEN_REASON))
+        self.assertEqual(quality.opinion_direction(EVERGREEN_REASON), "")
+        self.assertEqual(quality.topic_angle(EVERGREEN_REASON), "병합 뒤 페이지 순서와 크기가 원본 의도대로 유지되는지 확인한다")
+        self.assertFalse(quality.is_evergreen(COMMENTARY_REASON))
+
+    def test_search_demand_topic_is_written_as_a_practical_guide_with_its_focus(self):
+        prompt = writer.build_auto_extra_prompt(self.make_item())
+        self.assertIn("실무자의 질문에 바로 답하는 실무 가이드", prompt)
+        self.assertIn("글의 초점: 병합 뒤 페이지 순서와 크기가 원본 의도대로 유지되는지 확인한다", prompt)
+        self.assertNotIn("글에서 짚을 기술 의견", prompt)
+        self.assertIn("실제 작업을 끝낼 수 있게", prompt)
+
+    def test_writer_does_not_use_the_commentary_style_for_search_demand_topics(self):
+        self.make_item()
+        ai_data = {"title": "PDF 합치기 검수", "content": guide_html(), "category": "program", "tags": ""}
+        with value_review(PASS), mock.patch.object(writer, "generate_ai_post", return_value=ai_data) as generate:
+            call_command("run_ai_auto_writer", "--force", stdout=StringIO())
+        self.assertNotEqual(generate.call_args.kwargs["writing_style"], "commentary")
+
+    def test_reviewer_does_not_judge_search_demand_topics_as_commentary(self):
+        prompt = quality.build_value_review_prompt("PDF 합치기 검수", guide_html(), "PDF합치기", EVERGREEN_REASON)
+        self.assertNotIn("기술 의견을 더하는 해설 글", prompt)
