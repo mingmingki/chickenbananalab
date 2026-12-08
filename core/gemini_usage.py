@@ -1,19 +1,15 @@
-"""Gemini API usage tracking for ABCHICKEND.
+"""AI 사용량 기록(GeminiUsageLog). 이름은 Gemini를 쓰던 때 그대로다.
 
-The tracker wraps ``google.genai.Client`` once during Django start-up. Every
-sync ``client.models.generate_content(...)`` call is recorded without storing
-the prompt, response body, uploaded drawing bytes, or API key.
+2026-12-08부터 블로그 AI는 모두 GPT로 부르고(core/gpt_ai.py), 수량산출도 GPT다
+(core/quantity_ai.py). 두 곳 모두 여기 _save_usage_log로 토큰 수만 남긴다. 프롬프트, 답,
+도면, 키는 저장하지 않는다. 예전에는 Gemini 클라이언트를 감싸 호출을 기록했다.
 """
 
 from __future__ import annotations
 
 import inspect
-import threading
-import time
-from functools import wraps
 
 
-_install_lock = threading.Lock()
 _db_warning_printed = False
 
 
@@ -30,7 +26,7 @@ FEATURE_LABELS = {
     "ai_keyword_recommendation": "AI 글 · 키워드 추천",
     "ai_fallback_topics": "AI 기본글감 생성",
     "ai_image": "AI 이미지 생성",
-    "naver_keyword_search": "오늘의 키워드 · Gemini 검색",
+    "naver_keyword_search": "오늘의 키워드 · 웹 검색",
     "other": "기타 AI 호출",
 }
 
@@ -50,7 +46,6 @@ _FEATURE_STACK_RULES = (
     ("generate_english_ai_post", "ai_translation"),
     ("generate_post_topics", "ai_topic_planning"),
     ("recommend_today_keywords", "ai_keyword_recommendation"),
-    ("_cbl_v22_generate_group", "naver_keyword_search"),
     # Today's keyword search (core/trending_topics.py) runs in a worker thread,
     # so its own function is the only name on the stack.
     ("_fetch_group", "naver_keyword_search"),
@@ -64,66 +59,6 @@ def _safe_int(value):
         return max(0, int(value or 0))
     except (TypeError, ValueError):
         return 0
-
-
-def _usage_value(usage, *names):
-    if usage is None:
-        return 0
-    for name in names:
-        try:
-            if isinstance(usage, dict) and name in usage:
-                return _safe_int(usage.get(name))
-            value = getattr(usage, name, None)
-            if value is not None:
-                return _safe_int(value)
-        except Exception:
-            continue
-    return 0
-
-
-def _summarize_contents(value, depth=0):
-    """Return (text characters, image/file parts) without retaining content."""
-    if value is None or depth > 6:
-        return 0, 0
-    if isinstance(value, str):
-        return len(value), 0
-    if isinstance(value, (bytes, bytearray, memoryview)):
-        return 0, 1
-    if isinstance(value, (list, tuple)):
-        chars = parts = 0
-        for item in value:
-            item_chars, item_parts = _summarize_contents(item, depth + 1)
-            chars += item_chars
-            parts += item_parts
-        return chars, parts
-    if isinstance(value, dict):
-        chars = parts = 0
-        for key, item in value.items():
-            if str(key).lower() in {"data", "bytes", "blob"}:
-                if item:
-                    parts += 1
-                continue
-            item_chars, item_parts = _summarize_contents(item, depth + 1)
-            chars += item_chars
-            parts += item_parts
-        return chars, parts
-
-    chars = 0
-    parts = 0
-    try:
-        text_value = getattr(value, "text", None)
-        if isinstance(text_value, str):
-            chars += len(text_value)
-    except Exception:
-        pass
-    try:
-        inline_data = getattr(value, "inline_data", None)
-        file_data = getattr(value, "file_data", None)
-        if inline_data is not None or file_data is not None:
-            parts += 1
-    except Exception:
-        pass
-    return chars, parts
 
 
 def _infer_call_context(skip_modules=()):
@@ -182,7 +117,7 @@ def _save_usage_log(**values):
             return
         model.objects.create(**values)
     except Exception as error:
-        # Usage logging must never break a user-facing Gemini request. This is
+        # Usage logging must never break a user-facing AI request. This is
         # expected before migration 0030 has been applied.
         if not _db_warning_printed:
             _db_warning_printed = True
@@ -190,141 +125,3 @@ def _save_usage_log(**values):
                 "[GEMINI_USAGE_LOG_SKIPPED]",
                 f"{type(error).__name__}: {str(error)[:240]}",
             )
-
-
-class _TrackedModelsProxy:
-    def __init__(self, inner, owner=None):
-        self._inner = inner
-        # google-genai closes its HTTP connection when the Client object is
-        # garbage-collected. Code such as ``get_gemini_client().models.generate_content(...)``
-        # keeps only ``.models``, so hold the Client here or every such call fails
-        # with "Cannot send a request, as the client has been closed."
-        self._owner = owner
-
-    def __getattr__(self, name):
-        return getattr(self._inner, name)
-
-    def generate_content(self, *args, **kwargs):
-        started = time.perf_counter()
-        context = _infer_call_context()
-        model_name = str(kwargs.get("model") or (args[0] if args else "") or "")[:160]
-        contents = kwargs.get("contents")
-        if contents is None and len(args) > 1:
-            contents = args[1]
-        input_chars, image_inputs = _summarize_contents(contents)
-
-        try:
-            response = self._inner.generate_content(*args, **kwargs)
-        except Exception as error:
-            _save_usage_log(
-                feature=context["feature"],
-                model=model_name,
-                prompt_tokens=0,
-                output_tokens=0,
-                total_tokens=0,
-                cached_tokens=0,
-                thoughts_tokens=0,
-                tool_tokens=0,
-                input_characters=input_chars,
-                image_inputs=image_inputs,
-                duration_ms=max(0, int((time.perf_counter() - started) * 1000)),
-                is_success=False,
-                error_type=type(error).__name__[:120],
-                error_message=str(error)[:1000],
-                callsite=context["callsite"],
-                batch_index=context["batch_index"],
-                batch_total=context["batch_total"],
-                metadata={"drawing_type": context["drawing_type"]},
-            )
-            raise
-
-        usage = getattr(response, "usage_metadata", None)
-        prompt_tokens = _usage_value(usage, "prompt_token_count", "prompt_tokens")
-        output_tokens = _usage_value(
-            usage,
-            "candidates_token_count",
-            "output_token_count",
-            "output_tokens",
-        )
-        cached_tokens = _usage_value(
-            usage,
-            "cached_content_token_count",
-            "cached_token_count",
-        )
-        thoughts_tokens = _usage_value(usage, "thoughts_token_count", "thinking_token_count")
-        tool_tokens = _usage_value(usage, "tool_use_prompt_token_count", "tool_token_count")
-        total_tokens = _usage_value(usage, "total_token_count", "total_tokens")
-        if not total_tokens:
-            total_tokens = prompt_tokens + output_tokens + thoughts_tokens + tool_tokens
-
-        _save_usage_log(
-            feature=context["feature"],
-            model=model_name,
-            prompt_tokens=prompt_tokens,
-            output_tokens=output_tokens,
-            total_tokens=total_tokens,
-            cached_tokens=cached_tokens,
-            thoughts_tokens=thoughts_tokens,
-            tool_tokens=tool_tokens,
-            input_characters=input_chars,
-            image_inputs=image_inputs,
-            duration_ms=max(0, int((time.perf_counter() - started) * 1000)),
-            is_success=True,
-            error_type="",
-            error_message="",
-            callsite=context["callsite"],
-            batch_index=context["batch_index"],
-            batch_total=context["batch_total"],
-            metadata={"drawing_type": context["drawing_type"]},
-        )
-        return response
-
-
-class _TrackedClientProxy:
-    def __init__(self, inner):
-        self._inner = inner
-        self.models = _TrackedModelsProxy(inner.models, owner=inner)
-
-    def __getattr__(self, name):
-        return getattr(self._inner, name)
-
-    def __enter__(self):
-        enter = getattr(self._inner, "__enter__", None)
-        if enter:
-            enter()
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        exit_method = getattr(self._inner, "__exit__", None)
-        if exit_method:
-            return exit_method(exc_type, exc_value, traceback)
-        return False
-
-
-def install_gemini_usage_tracking():
-    """Install the process-wide google.genai.Client wrapper once."""
-    with _install_lock:
-        try:
-            from google import genai
-        except Exception as error:
-            print("[GEMINI_USAGE_TRACKER_UNAVAILABLE]", type(error).__name__)
-            return False
-
-        if getattr(genai, "_cbl_usage_tracking_installed", False):
-            return True
-
-        original_client = genai.Client
-
-        @wraps(original_client)
-        def tracked_client(*args, **kwargs):
-            client = original_client(*args, **kwargs)
-            if isinstance(client, _TrackedClientProxy):
-                return client
-            return _TrackedClientProxy(client)
-
-        genai.Client = tracked_client
-        genai._cbl_usage_tracking_installed = True
-        genai._cbl_original_client = original_client
-        print("[GEMINI_USAGE_TRACKER_READY]")
-        return True
-

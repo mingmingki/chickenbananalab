@@ -1,5 +1,4 @@
 import json
-import os
 import re
 
 from django.contrib import messages
@@ -9,9 +8,8 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from google.genai import types
 
-from .ai_writer import RECENT_ISSUE_MODEL, get_gemini_client
+from . import gpt_ai
 from .models import AIFallbackTopic, Post
 
 
@@ -60,10 +58,7 @@ DIFFICULTY_LABELS = {
     "advanced": "심화",
 }
 
-TOPIC_MODEL = (
-    os.getenv("GEMINI_FALLBACK_TOPIC_MODEL", "").strip()
-    or RECENT_ISSUE_MODEL
-)
+TOPIC_MODEL = gpt_ai.TEXT_MODEL
 
 
 def _admin_required(user):
@@ -78,21 +73,6 @@ def _admin_required(user):
 def _normalize_title(value):
     value = re.sub(r"\s+", " ", str(value or "")).strip()
     return re.sub(r"[^0-9a-z가-힣]+", "", value.lower())
-
-
-def _extract_response_text(response):
-    text = str(getattr(response, "text", "") or "").strip()
-    if text:
-        return text
-
-    chunks = []
-    for candidate in getattr(response, "candidates", []) or []:
-        content = getattr(candidate, "content", None)
-        for part in getattr(content, "parts", []) or []:
-            part_text = getattr(part, "text", None)
-            if part_text:
-                chunks.append(str(part_text))
-    return "\n".join(chunks).strip()
 
 
 def _parse_topic_payload(raw_text):
@@ -177,21 +157,13 @@ ABCHICKEND의 '{label}' 카테고리에 사용할 고품질 상시형 글감 {co
 }}
 """.strip()
 
-    client = get_gemini_client()
-    if client is None:
+    if not gpt_ai.is_configured():
         raise RuntimeError(
-            "GEMINI_API_KEY가 설정되지 않아 기본글감을 생성할 수 없습니다."
+            "OPENAI_BLOG_API_KEY가 설정되지 않아 기본글감을 생성할 수 없습니다."
         )
-    response = client.models.generate_content(
-        model=TOPIC_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.65,
-            max_output_tokens=8192,
-        ),
+    topics = _parse_topic_payload(
+        gpt_ai.generate_text(prompt, json_mode=True, model=TOPIC_MODEL)
     )
-    topics = _parse_topic_payload(_extract_response_text(response))
 
     known = {
         _normalize_title(title)

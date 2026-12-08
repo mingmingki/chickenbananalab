@@ -1,15 +1,15 @@
-"""Gemini가 구글 검색으로 찾은 최근 이슈를 애드센스에 맞는 실무 글 주제로 바꾼다.
+"""GPT 웹 검색으로 찾은 최근 이슈를 애드센스에 맞는 실무 글 주제로 바꾼다.
 
 오늘자 키워드 추천과 시간별 자동글이 함께 쓴다. 네이버 뉴스 제목을 그대로
 키워드로 쓰면 기사 한 건을 다시 쓰는 글이 되기 쉬워서, 여기서는 이슈를 근거로
 "실무자가 무엇을 확인·준비해야 하는지"를 다루는 주제문을 만든다.
 
 두 단계로 나눈다(2026-12).
-1. 검색: 짧은 질문으로 최근 이슈만 찾게 한다. 검색 근거(grounding)가 없는 답은 버린다.
+1. 검색: 짧은 질문으로 최근 이슈만 찾게 한다. 검색 출처가 없는 답은 버린다.
 2. 주제: 1단계 이슈 목록과 네이버 인기 검색어로 주제문을 만든다(검색 없음).
-한 번에 검색과 형식을 함께 시키면 모델이 검색을 건너뛰고 기억으로 답했다.
-또 gemini-2.5-flash로 부르면 실제로는 gemini-3.5-flash-lite가 답하는데, 이 모델은
-검색을 하지 않는다. 그래서 검색 단계는 기본으로 gemini-flash-latest를 쓴다.
+한 번에 검색과 형식을 함께 시키면 모델이 검색을 건너뛰고 기억으로 답했다(Gemini 때).
+2026-12-08부터 두 단계 모두 GPT(core/gpt_ai.py)로 한다. 검색은 1번에 $0.01이 붙어서
+묶음마다 2번까지만 검색하게 한다.
 
 - 카테고리를 묶어 한 번에 검색하고, 묶음은 동시에 돌린다.
 - 결과는 작업자 프로세스끼리 나눠 쓰는 캐시에 몇 시간 둔다.
@@ -25,12 +25,14 @@ from concurrent.futures import ThreadPoolExecutor
 from django.core.cache import caches
 from django.utils import timezone
 
-from . import naver_searchad
+from . import gpt_ai, naver_searchad
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
-SEARCH_MODEL = os.getenv("GEMINI_KEYWORD_SEARCH_MODEL", "").strip() or "gemini-flash-latest"
-TOPIC_MODEL = os.getenv("GEMINI_KEYWORD_TOPIC_MODEL", "").strip() or "gemini-flash-lite-latest"
+SEARCH_MODEL = gpt_ai.SEARCH_MODEL
+TOPIC_MODEL = gpt_ai.TEXT_MODEL
+# 묶음(카테고리 3~4개)마다 검색 횟수 상한
+SEARCH_CALLS_PER_GROUP = 2
 TOPICS_PER_CATEGORY = 5
 CACHE_SECONDS = 3 * 60 * 60
 FAILURE_CACHE_SECONDS = 10 * 60
@@ -58,7 +60,7 @@ BLOCKED_WORDS = (
     "열애", "이혼", "루머", "카지노", "도박",
 )
 
-# 테스트 명령에서는 실제 Gemini를 부르지 않는다(맥북 .env에는 키가 있다).
+# 테스트 명령에서는 실제 GPT를 부르지 않는다(맥북 .env에 키가 들어갈 수 있다).
 ENABLED = not (len(sys.argv) > 1 and sys.argv[1] == "test")
 
 
@@ -79,7 +81,7 @@ def build_search_prompt(group, now=None):
     now = now or timezone.localtime()
     lines = [
         f"오늘은 {now:%Y년 %m월 %d일}이다.",
-        "Google 검색으로 최근 14일 안에 한국에서 실제로 발표·시행·출시된 일을 찾아서 알려줘. 아래 분야마다 최대 5개씩.",
+        "웹 검색으로 최근 14일 안에 한국에서 실제로 발표·시행·출시된 일을 찾아서 알려줘. 아래 분야마다 최대 5개씩.",
         "",
     ]
     lines += [
@@ -107,7 +109,7 @@ def build_prompt(group, issues=(), now=None, popular=None):
     ]
     if issues:
         lines += [
-            "아래는 Google 검색으로 확인한 최근 14일 이슈다. 이 목록의 사실만 근거로 쓰고, 목록에 없는 사실을 보태지 않는다.",
+            "아래는 웹 검색으로 확인한 최근 14일 이슈다. 이 목록의 사실만 근거로 쓰고, 목록에 없는 사실을 보태지 않는다.",
             *[f"{number}. [{issue['category']}] {issue['text']}" for number, issue in enumerate(issues, start=1)],
             "",
             "이슈마다, 그 이슈를 계기로 이 카테고리의 독자(건설·BIM·IT 실무자)가 바로 써먹을 수 있는 블로그 글 주제를 하나씩 만든다.",
@@ -153,41 +155,31 @@ def build_prompt(group, issues=(), now=None, popular=None):
 
 
 def _response_text(response):
-    try:
-        text = response.text
-        if text:
-            return text
-    except Exception:
-        pass
-    parts = []
-    for candidate in getattr(response, "candidates", None) or []:
-        content = getattr(candidate, "content", None)
-        for part in getattr(content, "parts", None) or []:
-            if getattr(part, "text", None):
-                parts.append(part.text)
-    return "\n".join(parts)
+    if isinstance(response, str):
+        return response
+    return str(getattr(response, "text", "") or "")
 
 
-def _grounding(response):
-    """(검색 출처 목록, 문장 조각별 출처 번호 목록)을 돌려준다."""
-    candidates = getattr(response, "candidates", None) or []
-    metadata = getattr(candidates[0], "grounding_metadata", None) if candidates else None
-    chunks = []
-    for chunk in getattr(metadata, "grounding_chunks", None) or []:
-        web = getattr(chunk, "web", None)
-        if web is not None and getattr(web, "uri", None):
-            chunks.append({
-                "uri": web.uri,
-                "title": getattr(web, "title", "") or getattr(web, "domain", "") or "",
-            })
-    supports = []
-    for support in getattr(metadata, "grounding_supports", None) or []:
-        segment = getattr(support, "segment", None)
-        text = (getattr(segment, "text", "") or "").strip()
-        indexes = list(getattr(support, "grounding_chunk_indices", None) or [])
-        if text and indexes:
-            supports.append((text, indexes))
-    return chunks, supports
+def _line_spans(text):
+    """[(줄, 시작, 끝)] — 인용 위치를 줄에 맞추는 데 쓴다."""
+    spans = []
+    position = 0
+    for line in text.split("\n"):
+        spans.append((line, position, position + len(line)))
+        position += len(line) + 1
+    return spans
+
+
+def _sources_by_line(result):
+    """{줄 번호: [출처]} — 줄 안에 붙은 인용(url_citation)을 그 줄의 출처로 본다."""
+    by_line = {}
+    spans = _line_spans(_response_text(result))
+    for citation in getattr(result, "citations", None) or []:
+        for index, (_line, start, end) in enumerate(spans):
+            if start <= citation["start"] <= end:
+                by_line.setdefault(index, []).append({"uri": citation["url"], "title": citation["title"]})
+                break
+    return by_line
 
 
 def _clean(value):
@@ -205,25 +197,16 @@ def is_acceptable_topic(keyword):
 _ISSUE_LINE_RE = re.compile(r"^[\s\-*•·\d.)]*\**\s*\[?([a-z_]+)\]?\s*\**\s*[:：]\s*(.+)$")
 
 
-def _line_sources(line, chunks, supports):
-    line = line.strip()
-    sources = []
-    for text, indexes in supports:
-        if text in line or line in text:
-            sources += [chunks[i] for i in indexes if 0 <= i < len(chunks)]
-    return sources
-
-
-def parse_issues(response, group):
-    """1단계 답에서 [{"category", "text", "source"}]를 뽑는다. 검색 근거가 없으면 빈 목록."""
-    chunks, supports = _grounding(response)
-    if not chunks:
+def parse_issues(result, group):
+    """1단계 답에서 [{"category", "text", "source"}]를 뽑는다. 검색 출처가 없으면 빈 목록."""
+    if not getattr(result, "sources", None):
         return []
 
+    by_line = _sources_by_line(result)
     issues = []
     per_category = {}
-    for raw_line in _response_text(response).splitlines():
-        match = _ISSUE_LINE_RE.match(raw_line)
+    for index, raw_line in enumerate(_response_text(result).split("\n")):
+        match = _ISSUE_LINE_RE.match(gpt_ai.strip_citations(raw_line))
         if not match:
             continue
         category = match.group(1).lower()
@@ -233,7 +216,7 @@ def parse_issues(response, group):
         if per_category.get(category, 0) >= TOPICS_PER_CATEGORY:
             continue
         per_category[category] = per_category.get(category, 0) + 1
-        sources = _line_sources(raw_line, chunks, supports)
+        sources = by_line.get(index) or []
         issues.append({"category": category, "text": text[:200], "source": sources[0] if sources else None})
     return issues
 
@@ -319,7 +302,7 @@ def parse_topics(response, group, issues=(), now=None):
             "category_slug": category,
             "keyword": keyword,
             "reason": reason,
-            "source": (source or {}).get("title") or ("Google 검색" if source is not None else ""),
+            "source": (source or {}).get("title") or ("웹 검색" if source is not None else ""),
             "source_url": (source or {}).get("uri", ""),
             "published_at": now.isoformat(),
             "search_keyword": search_keyword,
@@ -360,35 +343,24 @@ def popular_keywords_for(group):
 
 
 def _fetch_group(group):
-    from google.genai import types
-
-    from .ai_writer import get_gemini_client
-
-    client = get_gemini_client()
-    search_response = client.models.generate_content(
-        model=SEARCH_MODEL,
-        contents=build_search_prompt(group),
-        config=types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-            http_options=types.HttpOptions(timeout=SEARCH_TIMEOUT_SECONDS * 1000),
-        ),
+    search_result = gpt_ai.search(
+        build_search_prompt(group),
+        timeout=SEARCH_TIMEOUT_SECONDS,
+        max_searches=SEARCH_CALLS_PER_GROUP,
     )
-    issues = parse_issues(search_response, group)
+    issues = parse_issues(search_result, group)
     popular = popular_keywords_for(group)
 
     topics = {}
     if issues or any(popular.values()):
-        topic_response = client.models.generate_content(
+        topic_text = gpt_ai.generate_text(
+            build_prompt(group, issues, popular=popular),
             model=TOPIC_MODEL,
-            contents=build_prompt(group, issues, popular=popular),
-            config=types.GenerateContentConfig(
-                temperature=0.3,
-                # 새 모델은 생각에 쓴 토큰도 이 한도에 넣는다(4096이면 답이 잘렸다).
-                max_output_tokens=8192,
-                http_options=types.HttpOptions(timeout=TOPIC_TIMEOUT_SECONDS * 1000),
-            ),
+            timeout=TOPIC_TIMEOUT_SECONDS,
+            # 생각(reasoning)에 쓴 토큰도 이 한도에 들어간다.
+            max_output_tokens=8192,
         )
-        topics = parse_topics(topic_response, group, issues)
+        topics = parse_topics(topic_text, group, issues)
         topics = {category: rank_by_searches(items) for category, items in topics.items()}
 
     cache = _cache()

@@ -6,7 +6,7 @@ from unittest import mock
 
 from django.test import TestCase
 
-from core import ai_writer, keyword_quality, post_body_ai
+from core import ai_writer, gpt_ai, keyword_quality, post_body_ai
 from core.models import GeminiUsageLog
 
 BODY_JSON = json.dumps({"title": "건설현장 위험성평가 점검 항목", "content": "<h2>시점</h2><p>본문</p>"}, ensure_ascii=False)
@@ -19,6 +19,7 @@ def fake_openai(output_text=BODY_JSON, error=None):
     else:
         client.responses.create.return_value = SimpleNamespace(
             output_text=output_text,
+            output=[],
             usage=SimpleNamespace(
                 input_tokens=4238, output_tokens=2275, total_tokens=6513,
                 input_tokens_details=SimpleNamespace(cached_tokens=0),
@@ -35,7 +36,7 @@ def generate_ai_post(prompt):
 
 class PostBodyModelTests(TestCase):
     def setUp(self):
-        patcher = mock.patch.object(post_body_ai, "ENABLED", True)
+        patcher = mock.patch.object(gpt_ai, "ENABLED", True)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -43,19 +44,17 @@ class PostBodyModelTests(TestCase):
         import importlib
 
         with mock.patch.dict("os.environ", {"OPENAI_BLOG_API_KEY": "real-key-on-a-dev-mac"}):
-            module = importlib.reload(post_body_ai)
-            self.assertFalse(module.is_configured())
-        importlib.reload(post_body_ai)
+            importlib.reload(gpt_ai)
+            self.assertFalse(post_body_ai.is_configured())
+        importlib.reload(gpt_ai)
 
     def test_blog_key_sends_the_body_prompt_to_gpt_and_logs_usage(self):
         client = fake_openai()
         with mock.patch.dict("os.environ", {"OPENAI_BLOG_API_KEY": "test-blog-key"}), \
-                mock.patch.object(post_body_ai.openai, "OpenAI", return_value=client) as sdk, \
-                mock.patch.object(ai_writer, "gemini_generate_text") as gemini:
+                mock.patch.object(gpt_ai.openai, "OpenAI", return_value=client) as sdk:
             text = generate_ai_post("본문 프롬프트, JSON으로만 답해라")
 
         self.assertEqual(text, BODY_JSON)
-        gemini.assert_not_called()
         self.assertEqual(sdk.call_args.kwargs["api_key"], "test-blog-key")
         call = client.responses.create.call_args.kwargs
         self.assertEqual(call["model"], "gpt-6-luna")
@@ -66,12 +65,12 @@ class PostBodyModelTests(TestCase):
                          ("ai_post_body", "gpt-6-luna", 4238, 2275, 900))
         self.assertTrue(log.is_success)
 
-    def test_without_a_blog_key_gemini_still_writes(self):
+    def test_without_a_blog_key_nothing_else_writes(self):
+        # Gemini를 걷어내서 다른 모델로 넘어가지 않는다(2026-12-08).
         with mock.patch.dict("os.environ", {"OPENAI_BLOG_API_KEY": ""}), \
-                mock.patch.object(post_body_ai.openai, "OpenAI") as sdk, \
-                mock.patch.object(ai_writer, "gemini_generate_text", return_value=BODY_JSON) as gemini:
-            self.assertEqual(generate_ai_post("본문 프롬프트"), BODY_JSON)
-        gemini.assert_called_once_with("본문 프롬프트")
+                mock.patch.object(gpt_ai.openai, "OpenAI") as sdk:
+            with self.assertRaises(gpt_ai.NotConfigured):
+                generate_ai_post("본문 프롬프트")
         sdk.assert_not_called()
 
     def test_other_openai_keys_do_not_switch_the_body(self):
@@ -83,11 +82,9 @@ class PostBodyModelTests(TestCase):
     def test_gpt_failure_is_logged_and_raised(self):
         client = fake_openai(error=RuntimeError("Error code: 401 - Incorrect API key provided: sk-proj-abcdefghijk"))
         with mock.patch.dict("os.environ", {"OPENAI_BLOG_API_KEY": "bad"}), \
-                mock.patch.object(post_body_ai.openai, "OpenAI", return_value=client), \
-                mock.patch.object(ai_writer, "gemini_generate_text") as gemini:
+                mock.patch.object(gpt_ai.openai, "OpenAI", return_value=client):
             with self.assertRaises(RuntimeError):
                 generate_ai_post("본문 프롬프트")
-        gemini.assert_not_called()
         log = GeminiUsageLog.objects.get()
         self.assertFalse(log.is_success)
         self.assertEqual(log.feature, "ai_post_body")

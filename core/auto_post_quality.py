@@ -184,13 +184,13 @@ def recent_posts_for_comparison(exclude_pk=None):
 # ---------------------------------------------------------------------------
 # 가치 검토 (Gemini)
 
-# 테스트 명령에서는 실제 Gemini를 부르지 않는다(맥북 .env에는 키가 있다).
+# 테스트 명령에서는 실제 GPT를 부르지 않는다(맥북 .env에 키가 들어갈 수 있다).
 RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
 VALUE_REVIEW_ENABLED = not RUNNING_TESTS
-REVIEW_MODEL = os.getenv("GEMINI_REVIEW_MODEL", "").strip() or "gemini-2.5-flash"
+REVIEW_MODEL = os.getenv("OPENAI_BLOG_REVIEW_MODEL", "").strip() or "gpt-6-luna"
 VALUE_PASS_SCORE = 7
 REVIEW_TIMEOUT_SECONDS = 60
-# Gemini 2.5는 생각(thinking)에 쓰는 토큰도 출력 한도에 들어가서, 한도가 작으면 JSON이 잘린다.
+# 생각(reasoning)에 쓰는 토큰도 출력 한도에 들어가서, 한도가 작으면 JSON이 잘린다.
 REVIEW_MAX_OUTPUT_TOKENS = 8192
 # 일시적인 오류(과부하, 시간 초과 등)는 한 번 더 시도한다.
 REVIEW_ATTEMPTS = 2
@@ -263,29 +263,18 @@ def _parse_value_review(raw_text):
 
 
 def review_post_value(title, content, keyword="", reason=""):
-    """Gemini 가치 검토. {"score", "passed", "critical", "problems"}를 돌려준다."""
-    from google.genai import types
+    """GPT 가치 검토. {"score", "passed", "critical", "problems"}를 돌려준다."""
+    from . import gpt_ai
 
-    from .ai_writer import get_gemini_client
-
-    client = get_gemini_client()
-    response = client.models.generate_content(
+    text = gpt_ai.generate_text(
+        build_value_review_prompt(title, content, keyword, reason),
+        json_mode=True,
         model=REVIEW_MODEL,
-        contents=build_value_review_prompt(title, content, keyword, reason),
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.0,
-            max_output_tokens=REVIEW_MAX_OUTPUT_TOKENS,
-            http_options=types.HttpOptions(timeout=REVIEW_TIMEOUT_SECONDS * 1000),
-        ),
+        timeout=REVIEW_TIMEOUT_SECONDS,
+        max_output_tokens=REVIEW_MAX_OUTPUT_TOKENS,
     )
-    text = getattr(response, "text", "") or ""
     if not text.strip():
-        reasons = [
-            str(getattr(candidate, "finish_reason", "") or "")
-            for candidate in getattr(response, "candidates", None) or []
-        ]
-        raise ValueError("검토 응답이 비어 있습니다(finish_reason=" + (", ".join(reasons) or "없음") + ")")
+        raise ValueError("검토 응답이 비어 있습니다.")
     return _parse_value_review(text)
 
 

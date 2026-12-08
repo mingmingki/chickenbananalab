@@ -1462,7 +1462,7 @@ def post_unpublish(request, pk):
     return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
 
-# AI 글은 공개 전에 하나씩 다시 검토(Gemini)한다. 한 번에 너무 많으면 응답이 1분을 넘어
+# AI 글은 공개 전에 하나씩 다시 검토(GPT)한다. 한 번에 너무 많으면 응답이 1분을 넘어
 # 웹서버가 끊으므로 나눠서 처리한다.
 BULK_REVIEW_LIMIT = 5
 BULK_SELECT_LIMIT = 100
@@ -5471,7 +5471,7 @@ def _cbl_parse_calendar_payload(request):
 # 체크할 수 없게 만든다.
 # 2026-07-28 사용자 지적: "야 .env 에 제미나이 있잖아" — 처음엔 OPENAI_API_KEY 기반으로
 # 만들었는데, 이 서버 .env에는 GEMINI_API_KEY만 있고 OPENAI_API_KEY가 없어 실제로는
-# 동작하지 않았다. ai_writer.py의 gemini_generate_text(재시도 래퍼)+extract_json을
+# 동작하지 않았다. ai_writer.py의 공통 호출(2026-12-08부터 GPT, ai_generate_text)+extract_json을
 # 그대로 재사용한다 — 이미 recommend_today_keywords 등에서 검증된 "키워드 → JSON 목록"
 # 패턴과 동일하다. 게다가 ai_writer.py는 기본적으로 GEMINI_USE_GOOGLE_SEARCH=true라
 # 구글 검색 근거를 함께 참고하므로, 공휴일처럼 실제 날짜가 있는 항목은 순수 LLM 추측보다
@@ -5481,14 +5481,14 @@ def _cbl_parse_calendar_payload(request):
 @cbl_require_POST
 def calendar_ai_suggest_api(request):
     """
-    키워드 목록을 받아 Gemini로 캘린더 일정 후보 목록을 생성해 반환한다.
+    키워드 목록을 받아 GPT(웹 검색 가능)로 캘린더 일정 후보 목록을 생성해 반환한다.
     실제로 등록하지는 않는다 — 사용자가 체크한 것만 calendar_ai_bulk_create_api로
     별도 등록한다.
     """
     from datetime import datetime
     import json
 
-    from .ai_writer import gemini_generate_text, extract_json
+    from .ai_writer import ai_generate_text, extract_json
 
     raw_keywords = request.POST.get("keywords") or "[]"
     try:
@@ -5538,7 +5538,7 @@ def calendar_ai_suggest_api(request):
 """
 
     try:
-        text = gemini_generate_text(prompt)
+        text = ai_generate_text(prompt)
         data = extract_json(text)
         suggestions_raw = data.get("suggestions") if isinstance(data, dict) else None
 

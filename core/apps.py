@@ -13,7 +13,4 @@ class CoreConfig(AppConfig):
     name = "core"
 
     def ready(self):
-        import core.signals
-        from core.gemini_usage import install_gemini_usage_tracking
-
-        install_gemini_usage_tracking()
+        import core.signals  # noqa: F401
