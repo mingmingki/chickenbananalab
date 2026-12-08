@@ -24,8 +24,7 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import Q, Count, Sum, Min
-from django.db.models.functions import TruncDate
+from django.db.models import Q, Count, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
@@ -1695,14 +1694,15 @@ def experience_vault(request):
 
 @user_passes_test(admin_required)
 def site_stats(request):
-    total_posts = Post.objects.count()
-    published_posts = Post.objects.filter(is_published=True).count()
-    draft_posts = Post.objects.filter(is_published=False).count()
+    from . import site_stats as stats
 
-    total_views = Post.objects.aggregate(total=Sum("views"))["total"] or 0
-
-    program_file_count = Post.objects.exclude(program_file="").count()
-    video_file_count = Post.objects.exclude(video_file="").count()
+    totals = stats.post_totals()
+    total_posts = totals["total"]
+    published_posts = totals["published"]
+    draft_posts = totals["drafts"]
+    total_views = totals["views"]
+    program_file_count = totals["programs"]
+    video_file_count = totals["videos"]
 
     category_stats = (
         Post.objects.values("category")
@@ -1722,8 +1722,10 @@ def site_stats(request):
             "views": item["views"] or 0,
         })
 
-    top_posts = Post.objects.order_by("-views", "-created_at")[:10]
-    recent_posts = Post.objects.order_by("-created_at")[:10]
+    # 목록에는 제목·조회수·날짜만 보이므로 큰 본문은 읽지 않는다.
+    list_fields = ("id", "slug", "title", "category", "views", "created_at")
+    top_posts = Post.objects.only(*list_fields).order_by("-views", "-created_at")[:10]
+    recent_posts = Post.objects.only(*list_fields).order_by("-created_at")[:10]
 
     # 방문자 통계 기간 선택
     today = timezone.localdate()
@@ -1733,8 +1735,6 @@ def site_stats(request):
 
     if period not in valid_periods:
         period = "30"
-
-    visit_base_qs = VisitLog.objects.filter(is_bot=False)
 
     if period == "7":
         start_date = today - timedelta(days=6)
@@ -1746,37 +1746,10 @@ def site_stats(request):
         start_date = today - timedelta(days=89)
         period_label = "최근 90일"
     else:
-        first_visit = visit_base_qs.aggregate(first=Min("created_at"))["first"]
-
-        if first_visit:
-            start_date = timezone.localtime(first_visit).date()
-        else:
-            start_date = today
-
+        start_date = min(stats.first_visit_date() or today, today)
         period_label = "전체 기간"
 
-    daily_visit_qs = (
-        visit_base_qs
-        .filter(
-            created_at__date__gte=start_date,
-            created_at__date__lte=today,
-        )
-        .annotate(day=TruncDate("created_at"))
-        .values("day")
-        .annotate(
-            visits=Count("id"),
-            visitors=Count("visitor_key", distinct=True),
-        )
-        .order_by("day")
-    )
-
-    daily_map = {
-        item["day"]: {
-            "visits": item["visits"],
-            "visitors": item["visitors"],
-        }
-        for item in daily_visit_qs
-    }
+    daily_map, total_visitors_period = stats.visit_stats(start_date, today)
 
     visit_labels = []
     visit_counts = []
@@ -1807,16 +1780,6 @@ def site_stats(request):
     today_visitors = daily_map.get(today, {}).get("visitors", 0)
 
     total_visits_period = sum(visit_counts)
-    total_visitors_period = (
-        visit_base_qs
-        .filter(
-            created_at__date__gte=start_date,
-            created_at__date__lte=today,
-        )
-        .values("visitor_key")
-        .distinct()
-        .count()
-    )
 
     range_buttons = [
         {
