@@ -1,11 +1,12 @@
-"""GPT 웹 검색으로 찾은 최근 이슈를 애드센스에 맞는 실무 글 주제로 바꾼다.
+"""최근 중요한 기사를 찾아, 기술적 의견을 더할 수 있는 실무 글 주제로 바꾼다.
 
 오늘자 키워드 추천과 시간별 자동글이 함께 쓴다. 네이버 뉴스 제목을 그대로
 키워드로 쓰면 기사 한 건을 다시 쓰는 글이 되기 쉬워서, 여기서는 이슈를 근거로
-"실무자가 무엇을 확인·준비해야 하는지"를 다루는 주제문을 만든다.
+"이 소식이 기술적으로 무엇을 뜻하고 현장에서 무엇이 달라지는지"를 다루는 주제문을 만든다.
 
 두 단계로 나눈다(2026-12).
-1. 검색: 짧은 질문으로 최근 이슈만 찾게 한다. 검색 출처가 없는 답은 버린다.
+1. 이슈 찾기: GPT 웹 검색(검색 출처가 없는 답은 버린다)과 네이버 뉴스(core/news_search.py가
+   거르고 중요도 순으로 고른 기사)를 함께 쓴다. 둘 중 하나가 실패해도 나머지로 이어 간다.
 2. 주제: 1단계 이슈 목록과 네이버 인기 검색어로 주제문을 만든다(검색 없음).
 한 번에 검색과 형식을 함께 시키면 모델이 검색을 건너뛰고 기억으로 답했다(Gemini 때).
 2026-12-08부터 두 단계 모두 GPT(core/gpt_ai.py)로 한다. 검색은 1번에 $0.01이 붙어서
@@ -25,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from django.core.cache import caches
 from django.utils import timezone
 
-from . import gpt_ai, naver_searchad
+from . import gpt_ai, naver_searchad, news_search
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
@@ -34,6 +35,10 @@ TOPIC_MODEL = gpt_ai.TEXT_MODEL
 # 묶음(카테고리 3~4개)마다 검색 횟수 상한
 SEARCH_CALLS_PER_GROUP = 2
 TOPICS_PER_CATEGORY = 5
+# 주제 단계에 넘기는 카테고리별 이슈 수(웹 검색 이슈 먼저, 나머지를 네이버 기사로)
+ISSUES_PER_CATEGORY = 6
+# 안전 주제는 기준이 바뀌었거나 새 기술일 때만, 카테고리마다 이만큼까지
+MAX_SAFETY_TOPICS = 1
 CACHE_SECONDS = 3 * 60 * 60
 FAILURE_CACHE_SECONDS = 10 * 60
 # 검색이 붙은 호출은 30초 안팎 걸린다.
@@ -43,7 +48,7 @@ TOPIC_TIMEOUT_SECONDS = 40
 # 2026-12-07 운영에서 묶음마다 28~60초 걸렸다. 덜 끝난 묶음은 끝나는 대로 캐시에 들어간다.
 WAIT_SECONDS = 90
 IN_FLIGHT_SECONDS = SEARCH_TIMEOUT_SECONDS + TOPIC_TIMEOUT_SECONDS + 30
-CACHE_VERSION = "v4"
+CACHE_VERSION = "v5"
 
 CATEGORY_GROUPS = [
     ["construction_work", "construction_tech", "construction_real", "bim"],
@@ -77,21 +82,26 @@ def _cache_key(category):
 
 
 def build_search_prompt(group, now=None):
-    """1단계: 최근 이슈만 찾게 하는 짧은 질문. 길게 형식을 정하면 검색을 건너뛴다."""
+    """1단계: 기술적으로 의견을 낼 만한 중요한 최근 소식만 찾게 하는 짧은 질문.
+
+    길게 형식을 정하면 검색을 건너뛰므로 찾을 것·뺄 것·줄 형식만 적는다.
+    """
     now = now or timezone.localtime()
     lines = [
         f"오늘은 {now:%Y년 %m월 %d일}이다.",
-        "웹 검색으로 최근 14일 안에 한국에서 실제로 발표·시행·출시된 일을 찾아서 알려줘. 아래 분야마다 최대 5개씩.",
+        "웹 검색으로 최근 14일 안에 나온 기사·발표 가운데, 아래 분야 실무자가 기술적으로 의견을 낼 만한 중요한 소식을 찾아줘. 분야마다 최대 4개.",
         "",
     ]
     lines += [
-        f"- {category}: {CATEGORY_LABELS[category]} ({CATEGORY_GUIDES[category]})"
+        f"- {category}: {CATEGORY_LABELS[category]} — {news_search.PROFILES[category]['focus']}"
         for category in group
     ]
     lines += [
         "",
-        "정부·공공기관·기업의 공식 발표를 먼저 찾고, 인명 사고·범죄·정치 공방·연예·투자 권유·루머는 빼줘.",
-        "한 줄에 하나씩 '분야값: 누가 언제 무엇을 했는지'로만 써줘. 찾지 못한 분야는 쓰지 마.",
+        "중요한 소식: 새 기술·공법·자재·장비의 도입과 실증, 설계·시공 기준과 제도의 개정·시행, 공사비·자재값처럼 현장 판단을 바꾸는 수치, 여러 언론이 함께 다룬 대형 사업의 기술적 쟁점, 주요 소프트웨어의 새 버전·기능.",
+        "빼줘: 안전점검·캠페인·교육·공모전·시상·봉사·기부·인사·행사 기사, 인명 사고·범죄·재판·정치 공방·연예·투자 권유·루머, 단순 수주·분양 홍보.",
+        "안전 소식은 기준이 바뀌었거나 새 기술이 들어온 것만, 분야마다 1개까지. 국내 소식을 먼저 찾고, 해외 소식은 국내 실무에 영향이 있을 때만.",
+        "한 줄에 하나씩 '분야값: 누가 언제 무엇을 했는지 / 기술적으로 볼 점'으로만 써줘. 찾지 못한 분야는 쓰지 마.",
     ]
     return "\n".join(lines)
 
@@ -103,16 +113,16 @@ def build_prompt(group, issues=(), now=None, popular=None):
     """
     now = now or timezone.localtime()
     lines = [
-        "너는 ABCHICKEND(건설 실무·BIM·IT 자동화 블로그)의 주제 편집자다.",
+        "너는 ABCHICKEND(건설기술·BIM·IT 자동화 블로그)의 주제 편집자다. 이 블로그는 중요한 기사에 현장 기술자의 의견을 더하는 글을 쓴다.",
         f"현재 시각: {now:%Y-%m-%d %H:%M}",
         "",
     ]
     if issues:
         lines += [
-            "아래는 웹 검색으로 확인한 최근 14일 이슈다. 이 목록의 사실만 근거로 쓰고, 목록에 없는 사실을 보태지 않는다.",
-            *[f"{number}. [{issue['category']}] {issue['text']}" for number, issue in enumerate(issues, start=1)],
+            "아래는 웹 검색과 네이버 뉴스로 확인한 최근 이슈다('언론 N곳'은 그 소식을 다룬 언론 수). 이 목록의 사실만 근거로 쓰고, 목록에 없는 사실을 보태지 않는다.",
+            *[_issue_line(number, issue) for number, issue in enumerate(issues, start=1)],
             "",
-            "이슈마다, 그 이슈를 계기로 이 카테고리의 독자(건설·BIM·IT 실무자)가 바로 써먹을 수 있는 블로그 글 주제를 하나씩 만든다.",
+            "이 가운데 기술적으로 의견을 더할 거리가 있는 중요한 이슈를 골라, 이슈마다 블로그 글 주제를 하나씩 만든다. 기술 내용이 없는 홍보·행사성 이슈는 건너뛴다.",
         ]
     else:
         lines += ["검색으로 확인한 최근 이슈는 없다."]
@@ -124,8 +134,8 @@ def build_prompt(group, issues=(), now=None, popular=None):
     lines += [
         "",
         "주제 기준 (구글 애드센스의 '도움이 되는 콘텐츠' 기준):",
-        "1. 뉴스 요약이 아니라 '그래서 실무에서 무엇을 확인·준비·바꿔야 하는지'를 다루는 주제로 만든다.",
-        "2. 인명 사고·피해자 중심 사건, 범죄, 정치 공방, 연예·가십, 특정 종목·코인 투자 권유, 의료 조언, 루머·추측, 성인·도박은 제외한다.",
+        "1. 뉴스 요약이나 일반론 가이드가 아니라, 이 소식이 기술적으로 무엇을 뜻하는지·현장에서 무엇이 달라지는지·어떤 한계나 쟁점이 있는지에 의견을 담을 수 있는 주제로 만든다.",
+        "2. 인명 사고·피해자 중심 사건, 범죄, 정치 공방, 연예·가십, 특정 종목·코인 투자 권유, 의료 조언, 루머·추측, 성인·도박은 제외한다. 안전 주제는 기준 개정이나 새 기술일 때만, 카테고리마다 1개까지.",
         "3. 계획·검토·추진 중인 일을 확정된 것처럼 쓰지 않는다.",
         "4. 주제문은 18~45자, 검색창에 칠 법한 자연스러운 한국어 문장으로 쓴다. 쉼표로 명사를 나열하지 말고, 기사 제목을 그대로 쓰지 않는다.",
         "5. 같은 이슈를 두 번 쓰지 않는다.",
@@ -148,10 +158,17 @@ def build_prompt(group, issues=(), now=None, popular=None):
     lines += [
         "",
         "출력 형식: 설명이나 머리말 없이 한 줄에 하나, 탭 문자로 정확히 5칸.",
-        "category<TAB>이슈 번호<TAB>주제문<TAB>글 방향(독자가 얻을 것, 60자 이내)<TAB>검색어",
+        "category<TAB>이슈 번호<TAB>주제문<TAB>기술 의견 방향(글에서 짚을 기술적 판단, 60자 이내)<TAB>검색어",
         "category에는 위 영문 값만 쓴다.",
     ]
     return "\n".join(lines)
+
+
+def _issue_line(number, issue):
+    line = f"{number}. [{issue['category']}] {issue['text']}"
+    if issue.get("origin") == "news":
+        line += f" (네이버 뉴스 · 언론 {issue.get('outlets', 1)}곳)"
+    return line
 
 
 def _response_text(response):
@@ -205,6 +222,7 @@ def parse_issues(result, group):
     by_line = _sources_by_line(result)
     issues = []
     per_category = {}
+    safety = {}
     for index, raw_line in enumerate(_response_text(result).split("\n")):
         match = _ISSUE_LINE_RE.match(gpt_ai.strip_citations(raw_line))
         if not match:
@@ -213,12 +231,60 @@ def parse_issues(result, group):
         text = _clean(match.group(2).replace("**", ""))
         if category not in group or len(text) < 10 or any(word in text for word in BLOCKED_WORDS):
             continue
+        # 웹 검색 답에도 네이버 기사와 같은 거르기(행사·사고·안전 홍보)를 쓴다.
+        headline = re.split(r"\s+/\s+", text, maxsplit=1)[0]
+        if news_search.is_noise(category, headline):
+            continue
         if per_category.get(category, 0) >= TOPICS_PER_CATEGORY:
             continue
+        if news_search.is_safety(headline):
+            if safety.get(category, 0) >= MAX_SAFETY_TOPICS:
+                continue
+            safety[category] = safety.get(category, 0) + 1
         per_category[category] = per_category.get(category, 0) + 1
         sources = by_line.get(index) or []
-        issues.append({"category": category, "text": text[:200], "source": sources[0] if sources else None})
+        issues.append({
+            "category": category,
+            "text": text[:240],
+            "source": sources[0] if sources else None,
+            "origin": "web",
+        })
     return issues
+
+
+def news_issues_for(group):
+    """카테고리마다 news_search가 고른 네이버 기사를 이슈로. 실패하면 빈 목록."""
+    issues = []
+    for category in group:
+        try:
+            issues += [news_search.as_issue(item) for item in news_search.collect(category)]
+        except Exception as error:
+            print("[TRENDING_NEWS_ERROR]", f"category={category}", f"{type(error).__name__}: {error}")
+    return issues
+
+
+def merge_issues(web_issues, news_issues, group):
+    """카테고리마다 웹 검색 이슈를 먼저, 남는 자리를 같은 소식이 아닌 네이버 기사로 채운다."""
+    merged = []
+    for category in group:
+        web = [issue for issue in web_issues if issue["category"] == category]
+        picked = web[:ISSUES_PER_CATEGORY]
+        safety = sum(1 for issue in picked if news_search.is_safety(issue["text"]))
+        for issue in news_issues:
+            if len(picked) >= ISSUES_PER_CATEGORY:
+                break
+            if issue["category"] != category:
+                continue
+            title = issue["source"]["title"]
+            if any(news_search.covers(other["text"], title) for other in picked):
+                continue
+            if news_search.is_safety(title):
+                if safety >= MAX_SAFETY_TOPICS:
+                    continue
+                safety += 1
+            picked.append(issue)
+        merged += picked
+    return merged
 
 
 # 네이버 인기 검색어는 제품명을 한글로 적는다(레빗, 다이나모 ...).
@@ -256,6 +322,7 @@ def parse_topics(response, group, issues=(), now=None):
     result = {category: [] for category in group}
     seen = set()
     used_issues = set()
+    safety = {}
     for raw_line in _response_text(response).splitlines():
         fields = [_clean(field) for field in raw_line.split("\t")]
         if len(fields) not in (4, 5):
@@ -284,7 +351,10 @@ def parse_topics(response, group, issues=(), now=None):
                 category = issue["category"]
             if len(result[category]) >= TOPICS_PER_CATEGORY:
                 continue
-            reason = f"웹 검색 이슈 · {issue['text'][:90]}"
+            if issue.get("origin") == "news":
+                reason = f"뉴스 이슈 · 언론 {issue.get('outlets', 1)}곳 · {issue['source']['title'][:90]}"
+            else:
+                reason = f"웹 검색 이슈 · {issue['text'][:90]}"
             source = issue.get("source")
         elif number == "0":
             if not matched:
@@ -293,10 +363,14 @@ def parse_topics(response, group, issues=(), now=None):
             source = None
         else:
             continue
+        if news_search.is_safety(keyword):
+            if safety.get(category, 0) >= MAX_SAFETY_TOPICS:
+                continue
+            safety[category] = safety.get(category, 0) + 1
         seen.add(key)
 
         if angle:
-            reason += f" · 글 방향: {angle}"
+            reason += f" · 기술 의견 방향: {angle}"
         result[category].append({
             "category": CATEGORY_LABELS[category],
             "category_slug": category,
@@ -337,18 +411,34 @@ def popular_keywords_for(group):
     if not naver_searchad.is_configured():
         return {}
     return {
-        category: naver_searchad.popular_keywords(category, exclude=BLOCKED_WORDS)
+        category: naver_searchad.popular_keywords(
+            category,
+            # 건설 쪽 인기 검색어는 '건설안전기사'처럼 안전이 많아, 검색 수요 주제에서는 뺀다.
+            exclude=BLOCKED_WORDS + (news_search.SAFETY_WORDS if category in news_search.CONSTRUCTION_CATEGORIES else ()),
+        )
         for category in group
     }
 
 
 def _fetch_group(group):
-    search_result = gpt_ai.search(
-        build_search_prompt(group),
-        timeout=SEARCH_TIMEOUT_SECONDS,
-        max_searches=SEARCH_CALLS_PER_GROUP,
-    )
-    issues = parse_issues(search_result, group)
+    # 네이버 기사 수집(무료, 40초 안팎)은 GPT 검색과 함께 돌린다.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        news_future = pool.submit(news_issues_for, group)
+        try:
+            search_result = gpt_ai.search(
+                build_search_prompt(group),
+                timeout=SEARCH_TIMEOUT_SECONDS,
+                max_searches=SEARCH_CALLS_PER_GROUP,
+            )
+            web_issues = parse_issues(search_result, group)
+        except gpt_ai.NotConfigured:
+            raise
+        except Exception as error:
+            # 웹 검색이 실패해도 네이버 기사로 주제를 만든다.
+            print("[TRENDING_SEARCH_ERROR]", ",".join(group), f"{type(error).__name__}: {error}")
+            web_issues = []
+        news_issues = news_future.result()
+    issues = merge_issues(web_issues, news_issues, group)
     popular = popular_keywords_for(group)
 
     topics = {}
@@ -370,6 +460,8 @@ def _fetch_group(group):
     print(
         "[TRENDING_TOPICS]",
         f"issues={len(issues)}",
+        f"web={len(web_issues)}",
+        f"news={len(news_issues)}",
         "counts=" + ",".join(f"{category}:{len(topics.get(category, []))}" for category in group),
     )
     return topics

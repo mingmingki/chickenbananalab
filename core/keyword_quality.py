@@ -73,7 +73,7 @@ def source_kind(item):
 
     reason = _text(item.get("reason"))
     source = _text(item.get("source"))
-    if reason.startswith("웹 검색 이슈"):
+    if reason.startswith(("웹 검색 이슈", "뉴스 이슈")):
         return SOURCE_TREND
     if reason.startswith("검색 수요"):
         return SOURCE_DEMAND
