@@ -426,3 +426,14 @@ class CommentaryStyleTests(TestCase):
         self.assertIn("commentary", ai_writer.STYLE_WRITING_RULES)
         self.assertIn("기술적으로 무엇을 뜻하는지", ai_writer.COMMENTARY_STRUCTURE_PATTERN)
         self.assertIn("확인할 것", ai_writer.COMMENTARY_STRUCTURE_PATTERN)
+
+
+class ReaderVoiceRuleTests(TestCase):
+    def test_writer_and_fact_check_are_told_not_to_mention_the_search_results(self):
+        from core import ai_writer
+        import inspect
+
+        for rules in (quality.POST_QUALITY_RULES, quality.COMMENTARY_QUALITY_RULES):
+            self.assertIn('"검색 결과"', rules)
+            self.assertIn("보도에 따르면", rules)
+        self.assertIn("Never mention the search results", inspect.getsource(ai_writer))
