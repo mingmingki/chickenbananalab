@@ -205,9 +205,6 @@ class BulkActionTests(AdminTestCase):
 class AutoWriterPageTests(AdminTestCase):
     def setUp(self):
         super().setUp()
-        warm_up = patch("core.trending_topics.warm_up")  # 화면을 열 때 실제 웹 검색을 시작하지 않게
-        warm_up.start()
-        self.addCleanup(warm_up.stop)
         setting = AIAutoWriterSetting.load()
         setting.interval_minutes = 60
         setting.daily_limit = 12

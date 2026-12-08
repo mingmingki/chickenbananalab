@@ -256,20 +256,6 @@ class TrendingItemsTests(SimpleTestCase):
         # 세 카테고리가 같은 마감(검색 시작 + WAIT_SECONDS)까지만 기다린다.
         self.assertLess(elapsed, 0.6)
 
-    def test_the_button_waits_for_a_search_the_page_already_started(self):
-        # 관리 화면을 열 때 검색을 시작해 두면, 곧바로 버튼을 눌러도 그 결과를 기다려 쓴다.
-        def fetch(group):
-            time.sleep(0.1)
-            for category in group:
-                self.cache.set(trending_topics._cache_key(category), [{"keyword": f"{category} 주제"}], 60)
-
-        with mock.patch.object(trending_topics, "WAIT_SECONDS", 5), \
-                mock.patch.object(trending_topics, "_fetch_group", side_effect=fetch) as fetch_mock:
-            trending_topics.warm_up()
-            self.assertEqual(trending_topics.trending_topic_items("bim"), [{"keyword": "bim 주제"}])
-            self.assertEqual(trending_topics.trending_topic_items("program"), [{"keyword": "program 주제"}])
-        self.assertEqual(fetch_mock.call_count, len(trending_topics.CATEGORY_GROUPS))
-
 
 class FetchGroupTests(SimpleTestCase):
     def setUp(self):

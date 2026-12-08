@@ -129,10 +129,14 @@ class AutoWriterQueueTests(AdminPagesTestCase):
         self.assertNotIn("sk-proj", html)
 
 
-    def test_opening_the_page_starts_the_keyword_search_in_advance(self):
-        with patch("core.trending_topics.warm_up") as warm_up:
-            self.client.get("/dashboard/ai-auto-writer/")
-        warm_up.assert_called_once_with()
+    def test_opening_the_page_does_not_start_a_paid_keyword_search(self):
+        # 화면을 열 때마다 웹 검색(1번 약 150원)이 돌던 것을 막았다. 추천은 버튼을 눌렀을 때만 받는다.
+        with patch("core.trending_topics._start") as start, \
+                patch("core.trending_topics._fetch_group") as fetch:
+            response = self.client.get("/dashboard/ai-auto-writer/")
+        self.assertEqual(response.status_code, 200)
+        start.assert_not_called()
+        fetch.assert_not_called()
 
 
 class PostListTests(AdminPagesTestCase):
