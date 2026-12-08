@@ -123,6 +123,17 @@ class AiPostPageTests(RunStateMixin, TestCase):
         self.assertEqual(self.state()["kind"], "write")
         self.assertEqual(self.state()["item_ids"], ids)
 
+    def test_typed_topic_starts_when_the_queue_already_begins_at_zero(self):
+        # 2026-12-08 운영: 대기열 맨 앞 order가 0이라 -1을 넣다가 저장이 막혔다.
+        AIAutoKeywordQueue.objects.filter(pk=self.issue.pk).update(order=0)
+        self.client.post(PAGE, {
+            "action": "write", "manual_category": "construction_work",
+            "manual_keywords": "겨울철 콘크리트 타설 시 유의사항\n거푸집 존치기간 판단 기준",
+        })
+        typed = list(AIAutoKeywordQueue.objects.filter(reason=MANUAL_REASON).order_by("pk"))
+        self.assertEqual([item.order for item in typed], [0, 0])
+        self.launch.assert_called_once_with(["--items", f"{typed[0].pk},{typed[1].pk}"])
+
     def test_run_panel_and_status_show_progress(self):
         self.client.post(PAGE, {"action": "write", "queue_ids": [str(self.bim.pk)]})
         post = Post.objects.create(title="Revit 2027 템플릿 점검", content="본문", category="bim", ai_review_passed=True)
