@@ -2933,8 +2933,8 @@ def ai_auto_writer_manage(request):
         setting.daily_limit = daily_limit
         setting.make_thumbnail = request.POST.get("make_thumbnail") == "on"
         setting.include_tags = request.POST.get("include_tags") == "on"
-        save_draft = request.POST.get("save_draft") == "on"
-        setting.publish_immediately = not save_draft
+        # 켜면 시간별 자동글 가운데 가치 검토를 통과한 글을 바로 공개한다.
+        setting.publish_immediately = request.POST.get("publish_immediately") == "on"
         setting.use_architecture = bool(request.POST.get("use_construction_work") or request.POST.get("use_architecture"))
         setting.use_construction_tech = bool(request.POST.get("use_construction_tech"))
         setting.use_realestate = bool(request.POST.get("use_construction_real") or request.POST.get("use_realestate"))
@@ -2962,9 +2962,6 @@ def ai_auto_writer_manage(request):
         setting.use_life = False
         setting.make_thumbnail = request.POST.get("make_thumbnail") == "on"
         setting.include_tags = request.POST.get("include_tags") == "on"
-
-        save_draft = request.POST.get("save_draft") == "on"
-        setting.publish_immediately = not save_draft
 
         try:
             image_count = int(request.POST.get("image_count", 0))

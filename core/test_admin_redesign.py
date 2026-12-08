@@ -226,7 +226,7 @@ class AutoWriterPageTests(AdminTestCase):
     def test_switch_starts_with_the_form_settings(self):
         self.client.post("/dashboard/ai-auto-writer/", {
             "ai_auto_action": "start", "interval_minutes": "120", "daily_limit": "12",
-            "keyword_count_per_category": "5", "use_bim": "on", "save_draft": "on",
+            "keyword_count_per_category": "5", "use_bim": "on",
         })
         setting = AIAutoWriterSetting.load()
         self.assertTrue(setting.is_enabled)

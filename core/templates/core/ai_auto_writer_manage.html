@@ -14,7 +14,11 @@
             <h1>시간별 자동글</h1>
             <p>
                 대기열 키워드로 설정한 간격마다 글을 1개씩 씁니다.
-                품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
+                {% if ai_auto_setting.publish_immediately %}
+                    품질·가치 검토를 통과한 글만 저장되고, 저장되면 바로 공개됩니다.
+                {% else %}
+                    품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
+                {% endif %}
             </p>
         </div>
 
@@ -106,13 +110,15 @@
                         <input type="checkbox" name="include_tags" {% if ai_auto_setting.include_tags %}checked{% endif %}>
                         태그 자동 생성
                     </label>
-                    <label class="aw-option is-fixed">
-                        {# 시간별 자동글은 언제나 비공개 초안으로 저장된다(run_ai_auto_writer). #}
-                        <input type="hidden" name="save_draft" value="on">
-                        <input type="checkbox" checked disabled>
-                        생성된 글은 항상 비공개 초안으로 저장
+                    <label class="aw-option">
+                        {# 켜면 가치 검토를 통과한 시간별 자동글을 바로 공개한다(run_ai_auto_writer.write_item). #}
+                        <input type="checkbox" name="publish_immediately" {% if ai_auto_setting.publish_immediately %}checked{% endif %}>
+                        검토 통과한 글 바로 공개
                     </label>
                 </div>
+                <p class="aw-options-note">
+                    끄면 비공개 초안으로 저장돼요. 켜도 가치 검토가 오류로 끝난 글은 초안으로 남고, 자동글 생성 페이지에서 쓴 글은 초안으로 저장돼요.
+                </p>
 
                 <fieldset class="aw-cats">
                     <legend>쓸 카테고리</legend>
@@ -296,7 +302,7 @@
     .aw-options { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; }
     .aw-option { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: #24352e; cursor: pointer; }
     .aw-option input { width: 18px; height: 18px; accent-color: #16785b; }
-    .aw-option.is-fixed { color: #5b6b64; cursor: default; }
+    .aw-options-note { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #5b6b64; }
     .aw-cats { margin: 14px 0 0; padding: 0; border: 0; }
     .aw-cats legend { margin-bottom: 8px; padding: 0; font-size: 12px; font-weight: 700; color: #4b5a54; }
     .aw-chips { display: flex; flex-wrap: wrap; gap: 8px; }

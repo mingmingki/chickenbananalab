@@ -414,9 +414,10 @@ class AIAutoWriterSetting(models.Model):
         verbose_name="카테고리별 추천키워드 수"
     )
 
+    # 시간별 자동글 가운데 가치 검토를 통과한 글을 바로 공개할지. 처음에는 꺼져 있다.
     publish_immediately = models.BooleanField(
-        default=True,
-        verbose_name="생성 후 바로 공개"
+        default=False,
+        verbose_name="검토 통과한 글 바로 공개"
     )
 
     make_thumbnail = models.BooleanField(
