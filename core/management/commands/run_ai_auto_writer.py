@@ -302,7 +302,6 @@ def save_ai_data_to_post(ai_data, queue_item, setting):
     """
     make_thumbnail = bool(getattr(setting, "make_thumbnail", False))
     include_tags = bool(getattr(setting, "include_tags", True))
-    publish_immediately = False  # 시간별 자동글은 항상 비공개 초안
 
     content = ai_data.get("content", "")
     inline_image_blocks = []
@@ -364,7 +363,8 @@ def save_ai_data_to_post(ai_data, queue_item, setting):
         thumbnail_text=ai_data.get("thumbnail_text", ""),
         content=content,
         tags=ai_data.get("tags", "") if include_tags else "",
-        is_published=publish_immediately,
+        # 먼저 비공개 초안으로 만든다. 바로 공개는 write_item이 가치 검토 결과를 적은 뒤에 한다.
+        is_published=False,
     )
 
     set_post_optional_seo_fields(post, ai_data)
@@ -634,7 +634,7 @@ class Command(BaseCommand):
 
         make_thumbnail = bool(getattr(setting, "make_thumbnail", False))
         include_tags = bool(getattr(setting, "include_tags", True))
-        publish_immediately = False  # 시간별 자동글은 항상 비공개 초안
+        publish_immediately = bool(getattr(setting, "publish_immediately", False))
 
         image_count = safe_int(
             getattr(setting, "image_count", 0),
@@ -789,11 +789,12 @@ class Command(BaseCommand):
 
         시간별 실행과 자동글 생성 페이지(--items)가 같은 단계를 거칩니다: 추천 이유·기사 출처로
         지시문 → 본문 → 팩트체크 → 가치 검토(미달이면 저장 안 함) → 사진·썸네일 → 비공개 초안.
-        schedule이 False(자동글 생성 페이지)면 시간별 다음 실행 시각은 바꾸지 않습니다.
+        시간별 실행에서 "검토 통과한 글 바로 공개"가 켜져 있으면 가치 검토를 통과한 글을 바로 공개합니다.
+        schedule이 False(자동글 생성 페이지)면 시간별 다음 실행 시각은 바꾸지 않고, 글은 초안으로 둡니다.
         """
         make_thumbnail = bool(getattr(setting, "make_thumbnail", False))
         include_tags = bool(getattr(setting, "include_tags", True))
-        publish_immediately = False  # 자동글은 항상 비공개 초안
+        publish_immediately = schedule and bool(getattr(setting, "publish_immediately", False))
         image_count = safe_int(getattr(setting, "image_count", 0), default=0, min_value=0, max_value=5)
 
         self.stdout.write(
@@ -887,6 +888,14 @@ class Command(BaseCommand):
                 setting=setting,
             )
             Post.objects.filter(pk=post.pk).update(ai_review_passed=review_passed, ai_review_note=review_note)
+            post.ai_review_passed = review_passed
+            post.ai_review_note = review_note
+
+            # 가치 검토가 오류로 안 된 글(review_passed False)은 바로 공개하지 않고 초안으로 둔다.
+            published = publish_immediately and review_passed
+            if published:
+                post.is_published = True
+                post.save(update_fields=["is_published", "updated_at"])
 
             queue_item.status = "done"
             # 가치 검토가 오류로 안 된 초안은 관리 화면에서 보이도록 사유를 남긴다.
@@ -908,7 +917,7 @@ class Command(BaseCommand):
             if schedule:
                 advance_schedule(setting)
 
-            publish_text = "공개" if publish_immediately else "비공개 초안"
+            publish_text = "공개" if published else "비공개 초안"
             if not review_passed:
                 publish_text += "(가치 검토 보류 · 공개 전에 다시 검토)"
 

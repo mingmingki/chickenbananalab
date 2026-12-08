@@ -194,7 +194,7 @@ class PostAdminCleanupTests(TestCase):
 
 
 class ManageMenuTextTests(TestCase):
-    def test_hourly_writer_card_does_not_promise_publishing(self):
+    def test_hourly_writer_says_drafts_unless_publish_now_is_on(self):
         from pathlib import Path
 
         from django.conf import settings
