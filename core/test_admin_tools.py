@@ -61,6 +61,12 @@ class KeywordQualityTests(SimpleTestCase):
         ))
         text = keyword_quality.friendly_failure("boom sk-proj-abcdefghijklmnop leaked")
         self.assertNotIn("sk-proj", text)
+        self.assertIn("한꺼번에 몰려", keyword_quality.friendly_failure(
+            "Error code: 429 - {'error': {'message': 'Rate limit reached for requests', 'type': 'requests', 'code': 'rate_limit_exceeded'}}"
+        ))
+        self.assertIn("OpenAI 크레딧", keyword_quality.friendly_failure(
+            "Error code: 429 - {'error': {'message': 'You exceeded your current quota', 'type': 'insufficient_quota'}}"
+        ))
 
 
 def _item(keyword, reason, **extra):

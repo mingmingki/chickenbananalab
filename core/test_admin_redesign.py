@@ -238,5 +238,5 @@ class AiUsageModelTableTests(AdminTestCase):
         self.assertEqual(rows["gpt-6-luna"]["output_fmt"], "2,500")
         cards = {card["key"]: card for card in response.context["provider_cards"]}
         self.assertEqual(cards["openai"]["uses"], "본문 생성")
-        self.assertEqual(cards["gemini"]["uses"], "Gemini 검색")
+        self.assertEqual(cards["gemini"]["uses"], "웹 검색")
         self.assertIn("생각하는 토큰", response.content.decode())
