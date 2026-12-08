@@ -199,6 +199,9 @@ class ManageMenuTextTests(TestCase):
 
         from django.conf import settings
 
-        base = (Path(settings.BASE_DIR) / "core/templates/core/base.html").read_text(encoding="utf-8")
-        self.assertNotIn("글을 1개씩 자동 공개합니다", base)
-        self.assertIn("가치 검토를 통과한 글을 1개씩 비공개 초안으로 만듭니다", base)
+        # 홈페이지 관리 팝업은 2026-12-08에 없앴고, 시간별 자동글 설명은 그 화면에 있다.
+        templates = Path(settings.BASE_DIR) / "core/templates/core"
+        base = (templates / "base.html").read_text(encoding="utf-8")
+        page = (templates / "ai_auto_writer_manage.html").read_text(encoding="utf-8")
+        self.assertNotIn("자동 공개합니다", base + page)
+        self.assertIn("가치 검토를 통과한 글만 비공개 초안으로 저장되고", page)

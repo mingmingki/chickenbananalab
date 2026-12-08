@@ -83,9 +83,24 @@ class AdminHomeTests(AdminTestCase):
         self.client.login(username="member", password="pw")
         self.assertEqual(self.client.get("/dashboard/home/").status_code, 302)
 
-    def test_manage_popup_links_the_home(self):
+    def test_account_menu_goes_straight_to_the_admin_home(self):
         html = self.client.get("/about/").content.decode()
-        self.assertIn("<strong>관리 홈</strong>", html)
+        self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/">홈페이지 관리</a>', html)
+        self.assertNotIn('id="manageModal"', html)
+        # 팝업에만 있던 '동영상/쇼츠 올리기'도 왼쪽 메뉴에서 연다.
+        home = self.client.get("/dashboard/home/").content.decode()
+        self.assertIn("data-video-upload-open", home)
+        self.assertIn('id="videoUploadChoiceModal"', home)
+
+    def test_ai_post_window_opens_from_the_admin_screens(self):
+        for url in ("/dashboard/home/", "/dashboard/"):
+            html = self.client.get(url).content.decode()
+            self.assertIn('id="aiPostModal"', html, url)
+            self.assertIn("function openAiPostModal", html, url)
+        home = self.client.get("/dashboard/home/").content.decode()
+        # 왼쪽 메뉴 하나, 관리 홈 머리글 버튼 하나
+        self.assertEqual(home.count("data-ai-post-open"), 2)
+        self.assertEqual(self.client.get("/dashboard/").content.decode().count("data-ai-post-open"), 1)
 
 
 class RecentFailureTests(TestCase):
