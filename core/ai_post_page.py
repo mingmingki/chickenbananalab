@@ -224,7 +224,8 @@ def _start_write(request):
             reason=MANUAL_REASON,
             news_context=json.dumps(context, ensure_ascii=False),
             status="waiting",
-            order=first_order - len(typed) + index,
+            # order는 0 이상만 된다(PositiveIntegerField). 운영 대기열은 0부터라 앞에 끼울 자리가 없으면 0.
+            order=max(0, first_order - len(typed) + index),
         )
         run_ids.append(created.pk)
         created_ids.append(created.pk)
