@@ -1,6 +1,6 @@
 """자동글 추천 키워드를 고르고, 어디서 온 키워드인지 알려 준다.
 
-오늘자 키워드 추천은 여러 단계가 이어 붙어 있다. 맨 앞 단계(Gemini 웹 검색으로
+오늘자 키워드 추천은 여러 단계가 이어 붙어 있다. 맨 앞 단계(GPT 웹 검색으로
 찾은 최근 이슈를 실무 글 주제로 바꾼 것)가 실패하면 예전 단계가 기사 제목을
 그대로 내놓는다. 2026-12 운영 대기열에는 "How Cloudflare WAF protects against ..."
 같은 영어 블로그 제목과 "[속보] ..." 같은 헤드라인이 섞여 있었다. 이런 문구로
@@ -113,6 +113,8 @@ def friendly_failure(message):
         return "Gemini 사용 한도를 넘어 생성하지 못했습니다(429)."
     if "insufficient_quota" in message or ("429" in message and "quota" in message):
         return "OpenAI 크레딧(사용 한도)이 부족해 생성하지 못했습니다(429)."
+    if "Error code: 429" in message:
+        return "OpenAI 요청이 한꺼번에 몰려 생성하지 못했습니다(429). 잠시 뒤 다시 하면 됩니다."
     if "401" in message and ("API key" in message or "api_key" in message):
         return "AI API 키가 맞지 않아 생성하지 못했습니다(401)."
     if "client has been closed" in message:

@@ -793,7 +793,7 @@ class GeminiUsageLog(models.Model):
         ("ai_keyword_recommendation", "AI 글 · 키워드 추천"),
         ("ai_fallback_topics", "AI 기본글감 생성"),
         ("ai_image", "AI 이미지 생성"),
-        ("naver_keyword_search", "오늘의 키워드 · Gemini 검색"),
+        ("naver_keyword_search", "오늘의 키워드 · 웹 검색"),
         ("other", "기타 AI 호출"),
     ]
 

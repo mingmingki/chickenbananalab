@@ -5473,8 +5473,8 @@ def _cbl_parse_calendar_payload(request):
 # 만들었는데, 이 서버 .env에는 GEMINI_API_KEY만 있고 OPENAI_API_KEY가 없어 실제로는
 # 동작하지 않았다. ai_writer.py의 공통 호출(2026-12-08부터 GPT, ai_generate_text)+extract_json을
 # 그대로 재사용한다 — 이미 recommend_today_keywords 등에서 검증된 "키워드 → JSON 목록"
-# 패턴과 동일하다. 게다가 ai_writer.py는 기본적으로 GEMINI_USE_GOOGLE_SEARCH=true라
-# 구글 검색 근거를 함께 참고하므로, 공휴일처럼 실제 날짜가 있는 항목은 순수 LLM 추측보다
+# 패턴과 동일하다. 게다가 ai_writer.py는 기본적으로 AI_USE_WEB_SEARCH=true라
+# 웹 검색 근거를 함께 참고하므로, 공휴일처럼 실제 날짜가 있는 항목은 순수 LLM 추측보다
 # 더 신뢰할 수 있다 — 그래도 프롬프트의 "확신 없으면 null" 규칙과 프론트의 체크 제한은
 # 그대로 유지한다(안전망은 이중으로 둔다).
 @cbl_staff_member_required

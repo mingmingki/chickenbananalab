@@ -38,7 +38,7 @@
         <a class="ah-kpi" href="{% url 'gemini_usage_dashboard' %}">
             <p class="ah-kpi-label">이번 달 AI 호출</p>
             <p class="ah-kpi-value">{{ ai_month.calls|comma }}<span>회</span></p>
-            <p class="ah-kpi-note">Gemini {{ ai_month.gemini|comma }} · GPT {{ ai_month.gpt|comma }}{% if ai_month.failures %} · 실패 {{ ai_month.failures|comma }}{% endif %}</p>
+            <p class="ah-kpi-note">{% if ai_month.gemini %}Gemini {{ ai_month.gemini|comma }} · {% endif %}GPT {{ ai_month.gpt|comma }}{% if ai_month.failures %} · 실패 {{ ai_month.failures|comma }}{% endif %}</p>
         </a>
     </section>
 
