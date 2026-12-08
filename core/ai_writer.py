@@ -80,6 +80,17 @@ STYLE_WRITING_RULES = {
 - 독자가 지금 눈여겨볼 변화와 앞으로 달라질 수 있는 부분을 본문 흐름 안에서 자연스럽게 설명해라.
 - 짧은 뉴스식 나열이 아니라 블로그 독자가 이해하기 쉬운 맥락 설명을 포함해라.
 """,
+    # 중요한 기사에 기술 의견을 더하는 해설 글(2026-12-08 사용자 요청).
+    "commentary": """
+기술 해설형 작성 규칙:
+- 중요한 기사·발표에 현장 기술자의 관점으로 의견을 더하는 칼럼처럼 작성해라. 뉴스 요약이나 사용법 가이드가 아니다.
+- 사실(누가·언제·무엇을 발표·보도했는지, 수치)은 출처를 밝혀 짧게 정리하고, 기사에 없는 수치·사례·인용은 만들지 마라.
+- 글의 중심은 기술적 해석이다. 원리·기준·공법·데이터의 관점에서 무엇을 뜻하는지, 기존 방식과 무엇이 다른지, 어떤 조건에서 효과가 나고 어디서 한계나 쟁점이 생기는지 써라.
+- 의견은 근거(공학 원리, 기준의 취지, 기존 방식과의 비교)를 붙여 "~로 본다", "~가 관건이다"처럼 의견임이 드러나게 써라. 의견을 확정된 사실처럼 단정하지 마라.
+- 발표된 효과(예: 공기 40% 단축)는 '발표 수치'로 구분하고, 그 수치가 나오려면 무엇이 전제되는지 짚어라.
+- 개인 경험처럼 쓰지 마라. 관점은 "기술적으로 보면"이지 "제가 현장에서"가 아니다.
+- 마지막은 실무자가 지금 확인하거나 준비할 것으로 끝내라.
+""",
     "checklist": """
 확인기준형 작성 규칙:
 - 독자가 바로 이해할 수 있도록 확인 순서와 판단 기준을 자연스럽게 풀어라.
@@ -104,6 +115,20 @@ HUMAN_OPENING_PATTERNS = [
     "검색자가 겪을 만한 작은 불편이나 의문을 먼저 꺼내고, 그걸 풀어주는 방식",
     "딱딱한 설명보다 실제 검색자가 머릿속으로 떠올리는 질문에서 출발하는 방식",
 ]
+
+# 기술 해설형은 매번 같은 뼈대로 쓴다(사실 → 기술적 의미 → 현장 영향 → 한계·의견 → 확인할 것).
+COMMENTARY_OPENING_PATTERN = (
+    "무엇이 발표·보도됐는지와 그것이 기술적으로 왜 볼 만한지를 첫 문단에서 사실대로 밝히는 방식"
+)
+COMMENTARY_STRUCTURE_PATTERN = """
+이번 글 구조는 아래 흐름을 따른다.
+- 무슨 일이 있었는지: 발표 주체·시점·핵심 내용을 2~3문단으로 짧게
+- 기술적으로 무엇을 뜻하는지: 원리·기준·기존 방식과의 차이
+- 현장에서 달라지는 것과 효과가 나는 조건
+- 한계·쟁점과 그에 대한 의견(글에서 가장 많은 분량)
+- 실무자가 지금 확인할 것: 목록이나 표
+소제목은 위 이름을 그대로 쓰지 말고 이 글의 내용에 맞게 지어라.
+"""
 
 HUMAN_STRUCTURE_PATTERNS = [
     """
@@ -1701,6 +1726,7 @@ def generate_ai_post(
         "product_review": "구매·리뷰형",
         "news_trend": "뉴스·트렌드형",
         "trend": "뉴스·트렌드형",
+        "commentary": "기술 해설형",
         "checklist": "확인기준형",
         "review": "리뷰형",
         "natural_blog": "자연 설명형",
@@ -1730,8 +1756,12 @@ def generate_ai_post(
     style_specific_rule = STYLE_WRITING_RULES.get(style_rule_key, STYLE_WRITING_RULES["natural"])
     comparison_required = is_product_comparison_topic(category, keywords, style_rule_key, extra_prompt, planned_title)
 
-    human_opening_pattern = random.choice(HUMAN_OPENING_PATTERNS)
-    human_structure_pattern = random.choice(HUMAN_STRUCTURE_PATTERNS)
+    if style_rule_key == "commentary":
+        human_opening_pattern = COMMENTARY_OPENING_PATTERN
+        human_structure_pattern = COMMENTARY_STRUCTURE_PATTERN
+    else:
+        human_opening_pattern = random.choice(HUMAN_OPENING_PATTERNS)
+        human_structure_pattern = random.choice(HUMAN_STRUCTURE_PATTERNS)
     category_voice_rule = CATEGORY_VOICE_RULES.get(category, "")
 
     recent_issue_context = build_recent_issue_context(
@@ -6552,6 +6582,8 @@ Decision rules:
 Editing rules:
 - Preserve useful HTML.
 - Remove or soften unsupported precise numbers and quotations.
+- Keep the author's clearly marked opinions, interpretations and technical
+  analysis. Check only factual claims (who, when, what, numbers).
 - Distinguish plans, forecasts and rumors from completed facts.
 - Do not add source links or a fact-check report inside the article.
 - Remove repeated image captions or repeated consecutive paragraphs.
