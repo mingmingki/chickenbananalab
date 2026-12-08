@@ -794,6 +794,8 @@ class GeminiUsageLog(models.Model):
         ("ai_fallback_topics", "AI 기본글감 생성"),
         ("ai_image", "AI 이미지 생성"),
         ("naver_keyword_search", "오늘의 키워드 · 웹 검색"),
+        ("ai_job_transcribe", "AI 면접 · 음성 받아쓰기"),
+        ("ai_job_interview", "AI 면접 · 결과표 분석"),
         ("other", "기타 AI 호출"),
     ]
 

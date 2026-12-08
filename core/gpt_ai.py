@@ -31,6 +31,8 @@ def _env(name, default):
 TEXT_MODEL = _env("OPENAI_BLOG_TEXT_MODEL", "gpt-6-luna")
 SEARCH_MODEL = _env("OPENAI_BLOG_SEARCH_MODEL", TEXT_MODEL)
 IMAGE_MODEL = _env("OPENAI_BLOG_IMAGE_MODEL", "gpt-image-2.6-flare")
+# AI 면접(core/job_views.py) 답변 받아쓰기
+TRANSCRIBE_MODEL = _env("OPENAI_BLOG_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
 IMAGE_QUALITY = _env("OPENAI_BLOG_IMAGE_QUALITY", "medium")
 IMAGE_SIZE = _env("OPENAI_BLOG_IMAGE_SIZE", "1536x864")
 IMAGE_FORMAT = "jpeg"
@@ -141,6 +143,51 @@ def generate_text(prompt, *, json_mode=False, model=None, timeout=None, max_outp
     client = _client(timeout)
     response = _call(model, prompt, lambda: client.responses.create(**kwargs), _text_usage)
     return str(getattr(response, "output_text", "") or "").strip()
+
+
+def generate_structured(messages, *, schema, name, model=None, timeout=None, max_output_tokens=None):
+    """messages(역할별 입력)를 보내 schema에 맞는 JSON 글을 돌려준다(AI 면접 결과표)."""
+    model = model or TEXT_MODEL
+    kwargs = dict(
+        model=model, input=messages, store=False,
+        text={"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
+    )
+    if max_output_tokens:
+        kwargs["max_output_tokens"] = max_output_tokens
+    prompt = "\n".join(str(item.get("content", "")) for item in messages)
+
+    client = _client(timeout)
+    response = _call(model, prompt, lambda: client.responses.create(**kwargs), _text_usage)
+    return str(getattr(response, "output_text", "") or "").strip()
+
+
+def _transcribe_usage(response):
+    usage = getattr(response, "usage", None)
+    prompt_tokens = getattr(usage, "input_tokens", 0) or 0
+    output_tokens = getattr(usage, "output_tokens", 0) or 0
+    values = dict(
+        prompt_tokens=prompt_tokens,
+        output_tokens=output_tokens,
+        total_tokens=getattr(usage, "total_tokens", 0) or prompt_tokens + output_tokens,
+        cached_tokens=0,
+        thoughts_tokens=0,
+    )
+    seconds = getattr(usage, "seconds", None)
+    return values, ({"audio_seconds": seconds} if seconds else {})
+
+
+def transcribe(file, *, prompt="", language="ko", model=None, timeout=None):
+    """음성 파일(이름, 바이트, 형식)을 글로 옮긴다(AI 면접 답변 받아쓰기)."""
+    model = model or TRANSCRIBE_MODEL
+    client = _client(timeout)
+    response = _call(
+        model, prompt,
+        lambda: client.audio.transcriptions.create(
+            model=model, file=file, language=language, response_format="json", prompt=prompt,
+        ),
+        _transcribe_usage,
+    )
+    return str(getattr(response, "text", "") or "").strip()
 
 
 def _add_source(sources, seen, title, url):

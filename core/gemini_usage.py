@@ -1,7 +1,7 @@
 """AI 사용량 기록(GeminiUsageLog). 이름은 Gemini를 쓰던 때 그대로다.
 
 2026-12-08부터 블로그 AI는 모두 GPT로 부르고(core/gpt_ai.py), 수량산출도 GPT다
-(core/quantity_ai.py). 두 곳 모두 여기 _save_usage_log로 토큰 수만 남긴다. 프롬프트, 답,
+(core/quantity_ai.py), AI 면접도 GPT다(core/job_views.py). 모두 여기 _save_usage_log로 토큰 수만 남긴다. 프롬프트, 답,
 도면, 키는 저장하지 않는다. 예전에는 Gemini 클라이언트를 감싸 호출을 기록했다.
 """
 
@@ -27,6 +27,8 @@ FEATURE_LABELS = {
     "ai_fallback_topics": "AI 기본글감 생성",
     "ai_image": "AI 이미지 생성",
     "naver_keyword_search": "오늘의 키워드 · 웹 검색",
+    "ai_job_transcribe": "AI 면접 · 음성 받아쓰기",
+    "ai_job_interview": "AI 면접 · 결과표 분석",
     "other": "기타 AI 호출",
 }
 
@@ -49,6 +51,8 @@ _FEATURE_STACK_RULES = (
     # Today's keyword search (core/trending_topics.py) runs in a worker thread,
     # so its own function is the only name on the stack.
     ("_fetch_group", "naver_keyword_search"),
+    ("api_transcribe_answer", "ai_job_transcribe"),
+    ("api_analyze_interview", "ai_job_interview"),
     ("review_post_value", "ai_factcheck"),
     ("generate_ai_post", "ai_post_body"),
 )
