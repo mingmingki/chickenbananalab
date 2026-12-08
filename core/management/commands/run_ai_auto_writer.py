@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.ai_writer import (
@@ -14,6 +15,7 @@ from core.ai_writer import (
     replace_image_placeholders,
 )
 from core.auto_post_quality import POST_QUALITY_RULES, ensure_auto_post_quality
+from core.auto_queue_times import today_done_queryset
 from core.models import (
     Post,
     AIFallbackTopic,
@@ -116,22 +118,11 @@ def set_post_optional_seo_fields(post, ai_data):
         post.save(update_fields=update_fields)
 
 
-def get_today_done_count():
+def get_today_done_count(now=None):
     """
     오늘 자동 생성 완료된 키워드 수를 계산합니다.
     """
-    queue_field_names = get_queue_field_names()
-
-    if "updated_at" in queue_field_names:
-        return AIAutoKeywordQueue.objects.filter(
-            status="done",
-            updated_at__date=timezone.localdate(),
-        ).count()
-
-    return AIAutoKeywordQueue.objects.filter(
-        status="done",
-        created_at__date=timezone.localdate(),
-    ).count()
+    return today_done_queryset(now).count()
 
 
 def get_next_day_time(hour=0, minute=10):
@@ -594,22 +585,25 @@ def ensure_today_auto_keyword_queue(setting):
 # CBL_AUTO_NAVER_QUEUE_V25_END
 
 
-def recover_stale_processing_items():
+STALE_PROCESSING_MINUTES = 60
+
+
+def recover_stale_processing_items(now=None):
     """
     서버 재시작이나 오류로 processing 상태에 오래 남은 항목을 다시 waiting으로 복구합니다.
+
+    생성 중 항목이 하나라도 있으면 다음 실행을 건너뛰므로, 시작한 지 60분이 지난 항목은
+    중단된 것으로 봅니다. 시작 시각을 남기기 전의 항목은 넣은 시각으로 판단합니다.
     """
-    queue_field_names = get_queue_field_names()
+    now = now or timezone.now()
+    stale_time = now - timedelta(minutes=STALE_PROCESSING_MINUTES)
 
-    if "updated_at" not in queue_field_names:
-        return 0
-
-    stale_time = timezone.now() - timedelta(minutes=60)
-
-    return AIAutoKeywordQueue.objects.filter(
-        status="processing",
-        updated_at__lt=stale_time,
+    return AIAutoKeywordQueue.objects.filter(status="processing").filter(
+        Q(started_at__lt=stale_time)
+        | Q(started_at__isnull=True, created_at__lt=stale_time)
     ).update(
         status="waiting",
+        started_at=None,
         error_message="이전 실행이 중단되어 대기 상태로 자동 복구되었습니다.",
     )
 
@@ -761,8 +755,10 @@ class Command(BaseCommand):
 
             queue_item.status = "processing"
             queue_item.error_message = ""
+            queue_item.started_at = timezone.now()
+            queue_item.finished_at = None
 
-            queue_update_fields = ["status", "error_message"]
+            queue_update_fields = ["status", "error_message", "started_at", "finished_at"]
 
             if "updated_at" in get_queue_field_names():
                 queue_update_fields.append("updated_at")
@@ -858,9 +854,10 @@ class Command(BaseCommand):
             queue_item.status = "done"
             # 가치 검토가 오류로 안 된 초안은 관리 화면에서 보이도록 사유를 남긴다.
             queue_item.error_message = "" if review_passed else review_note[:1000]
+            queue_item.finished_at = timezone.now()
 
             queue_field_names = get_queue_field_names()
-            queue_update_fields = ["status", "error_message"]
+            queue_update_fields = ["status", "error_message", "finished_at"]
 
             if "generated_post" in queue_field_names:
                 queue_item.generated_post = post
@@ -900,8 +897,9 @@ class Command(BaseCommand):
 
             queue_item.status = "failed"
             queue_item.error_message = str(error)[:1000]
+            queue_item.finished_at = timezone.now()
 
-            queue_update_fields = ["status", "error_message"]
+            queue_update_fields = ["status", "error_message", "finished_at"]
 
             if "updated_at" in get_queue_field_names():
                 queue_update_fields.append("updated_at")
