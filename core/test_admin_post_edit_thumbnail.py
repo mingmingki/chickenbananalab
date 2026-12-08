@@ -74,7 +74,8 @@ class AdminPostEditThumbnailTests(TestCase):
         self.assertIn('xhr.setRequestHeader("X-CSRFToken", csrfInput.value)', html)
         self.assertIn('xhr.send(formData)', html)
         self.assertIn('xhr._cblPostEditorNativeSubmit = true', html)
-        self.assertIn('if (this._cblPostEditorNativeSubmit === true)', html)
+        # 2026-12-08 예전 자동글 팝업이 모든 페이지의 XHR·fetch를 가로채던 코드를 지워, 편집기가 피해 갈 것도 없다.
+        self.assertNotIn('XMLHttpRequest.prototype.send =', html)
 
         old_name = self.post.thumbnail.name
         response = self.client.post(

@@ -67,3 +67,6 @@ tools/cbl_acadsharp_poc/runtime/CblAcadSharpPoc.bin
 
 # Runtime logs written by the app and the test run
 /logs/
+
+# 자동글 생성 페이지 작업 상태·파일 캐시
+.django_cache/

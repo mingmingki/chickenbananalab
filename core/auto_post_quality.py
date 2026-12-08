@@ -75,10 +75,28 @@ def topic_angle(reason):
     return reason.split(COMMENTARY_MARK, 1)[1].split(" · ", 1)[0].strip()
 
 
+# 자동글 생성 페이지에서 운영자가 직접 적은 주제(실무 가이드로 쓴다)
+MANUAL_REASON_PREFIX = "직접 입력"
+MANUAL_REASON = "직접 입력 · 운영자가 정한 주제"
+
+
+def is_manual(reason):
+    return str(reason or "").startswith(MANUAL_REASON_PREFIX)
+
+
 def is_evergreen(reason):
-    """뉴스가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제."""
+    """뉴스가 아니라 꾸준히 검색되는 실무 질문이나 운영자가 직접 정한 주제."""
     reason = str(reason or "")
-    return reason.startswith(EVERGREEN_REASON_PREFIX) or "꾸준한 검색 수요" in reason
+    return reason.startswith(EVERGREEN_REASON_PREFIX) or "꾸준한 검색 수요" in reason or is_manual(reason)
+
+
+def owner_request(news_context):
+    """자동글 생성 페이지에서 운영자가 덧붙인 요청(대기열 news_context의 owner_request)."""
+    try:
+        data = json.loads(news_context or "{}")
+    except (TypeError, ValueError):
+        return ""
+    return str(data.get("owner_request") or "").strip() if isinstance(data, dict) else ""
 
 
 def opinion_direction(reason):

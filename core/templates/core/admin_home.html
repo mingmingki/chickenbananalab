@@ -15,7 +15,7 @@
         </div>
         <div class="ah-head-actions">
             <a href="/" class="ah-btn">사이트 보기</a>
-            <button type="button" class="ah-btn" data-ai-post-open onclick="openAiPostModal()">자동글 생성</button>
+            <a href="{% url 'ai_post_page' %}" class="ah-btn">자동글 생성</a>
             <a href="{% url 'post_create' %}" class="ah-btn ah-btn-primary">새 글 쓰기</a>
         </div>
     </header>

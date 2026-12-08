@@ -1,5 +1,6 @@
 import json
 import logging
+import time as time_module
 import traceback
 from datetime import datetime, time, timedelta
 
@@ -19,13 +20,15 @@ from core.auto_post_quality import (
     POST_QUALITY_RULES,
     ensure_auto_post_quality,
     is_evergreen,
+    is_manual,
     opinion_direction,
+    owner_request,
     topic_angle,
 )
+from core import auto_writer_runs
 from core.auto_queue_times import today_done_queryset
 from core.models import (
     Post,
-    AIFallbackTopic,
     ExperienceVault,
     AIAutoWriterSetting,
     AIAutoKeywordQueue,
@@ -163,51 +166,6 @@ def build_experience_vault_text():
 AUTO_POST_QUALITY_RULES = POST_QUALITY_RULES
 
 
-def queue_item_topic(queue_item):
-    """대기열 항목이 승인 글감에서 왔으면 그 글감을 돌려줍니다."""
-    try:
-        topic_id = json.loads(getattr(queue_item, "news_context", "") or "{}").get("topic_id")
-    except (TypeError, ValueError, AttributeError):
-        return None
-    if not topic_id:
-        return None
-    return AIFallbackTopic.objects.filter(pk=topic_id).first()
-
-
-def build_topic_extra_prompt(queue_item, topic):
-    """승인 글감(상시 주제)으로 쓰는 자동글 지시문."""
-    lines = [
-        "이 글은 ABCHICKEND의 건설·BIM·IT 실무 가이드입니다.",
-        "",
-        "주제:",
-        queue_item.keyword,
-        "",
-        f"글 형식: {topic.get_content_format_display()} / 난이도: {topic.get_difficulty_display()}",
-    ]
-    if topic.note:
-        lines += ["", "글감 설명:", topic.note]
-    lines += [
-        "",
-        AUTO_POST_QUALITY_RULES,
-        "- 본문에는 h2, h3, p, ul, ol, li, table 태그를 적절히 사용하고, 최상단에 h1 태그는 쓰지 마세요.",
-        "",
-        "카테고리를 반환하는 경우 아래 canonical 저장값 중 하나만 사용하세요.",
-        '표시명이나 legacy 값인 "테크", "tech", "기술 일반"은 반환하지 마세요.',
-        cbl_auto_category_prompt_guide(),
-    ]
-    if topic.owner_note.strip():
-        lines += [
-            "",
-            "아래는 운영자가 직접 겪거나 확인한 내용입니다. 이 글의 핵심 근거로 쓰고,",
-            "1인칭 경험은 이 메모에 있는 것만 쓰세요. 메모의 수치와 사례를 바꾸지 마세요.",
-            "",
-            "[운영자 메모]",
-            topic.owner_note.strip(),
-            "[/운영자 메모]",
-        ]
-    return "\n".join(lines).strip()
-
-
 def build_auto_extra_prompt(queue_item):
     """
     대기열 키워드와 추천 원문 정보를 자동글 생성 및
@@ -216,21 +174,6 @@ def build_auto_extra_prompt(queue_item):
     reason = (getattr(queue_item, "reason", "") or "").strip()
     news_context = (getattr(queue_item, "news_context", "") or "").strip()
     experience_vault_text = build_experience_vault_text()
-
-    topic = queue_item_topic(queue_item)
-    if topic is not None:
-        extra_prompt = build_topic_extra_prompt(queue_item, topic)
-        if experience_vault_text:
-            extra_prompt += f"""
-
-아래는 블로그 운영자가 직접 적어둔 경험창고 내용입니다.
-이번 글과 관련 있는 부분만 참고하고, 관련 없는 내용은 넣지 마세요.
-1인칭 경험은 여기에 실제로 적힌 것만 쓰고, 없는 경험은 지어내지 마세요.
-
-[경험창고]
-{experience_vault_text}
-"""
-        return extra_prompt
 
     source_context = "\n".join(
         value
@@ -246,7 +189,7 @@ def build_auto_extra_prompt(queue_item):
     except (TypeError, ValueError):
         context_data = {}
     search_keyword = str((context_data or {}).get("search_keyword") or "").strip() if isinstance(context_data, dict) else ""
-    # 뉴스 이슈가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제
+    # 뉴스 이슈가 아니라 꾸준히 검색되는 실무 질문이나 운영자가 직접 정한 주제
     evergreen = is_evergreen(reason)
     # 중요한 기사에 기술 의견을 더하는 해설 글(오늘자 추천의 이슈 주제)
     direction = opinion_direction(reason)
@@ -264,9 +207,13 @@ def build_auto_extra_prompt(queue_item):
             "- 의견은 근거를 붙여 '~로 본다', '~가 관건이다'처럼 의견임이 드러나게 쓰고, 운영자 개인 경험처럼 쓰지 말 것"
         )
     elif evergreen:
+        if is_manual(reason):
+            guide_line = "- 운영자가 직접 정한 주제다. 뉴스 해설이 아니라 이 주제를 찾는 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
+        else:
+            guide_line = "- 뉴스 해설이 아니라, 이 주제를 검색한 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
         direction_lines = (
-            "- 뉴스 해설이 아니라, 이 주제를 검색한 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
-            "- 프로그램 버전·법령·기준처럼 바뀌는 내용은 확인된 최신 정보만 쓰고, 확인되지 않으면 확인 방법을 안내"
+            guide_line
+            + "- 프로그램 버전·법령·기준처럼 바뀌는 내용은 확인된 최신 정보만 쓰고, 확인되지 않으면 확인 방법을 안내"
         )
         if topic_angle(reason):
             direction_lines += f"\n- 글의 초점: {topic_angle(reason)}"
@@ -322,6 +269,16 @@ def build_auto_extra_prompt(queue_item):
 
 {quality_rules}
 """.strip()
+
+    request_text = owner_request(news_context)
+    if request_text:
+        extra_prompt += f"""
+
+아래는 운영자가 이번 글에 덧붙인 요청입니다. 위 작성 방향과 품질 규칙, 사실 확인 기준을 지키는 범위에서 반영하세요.
+[운영자 추가 요청]
+{request_text}
+[/운영자 추가 요청]
+"""
 
     if experience_vault_text:
         extra_prompt += f"""
@@ -469,55 +426,10 @@ def _normalize_auto_keyword(value):
     return "".join(str(value or "").lower().split())
 
 
-def approved_topic_candidates(category, category_label, count, accepted):
-    """운영자 메모를 적어 둔 승인 글감을 고릅니다.
-
-    운영자가 직접 겪은 내용이 들어간 글감이 가장 가치 있는 글이 되므로
-    가장 먼저 씁니다. 메모가 없는 승인 글감은 오늘자 키워드 추천(웹 검색 이슈
-    → 네이버 뉴스 → 승인 글감 순서)이 남는 자리에 채웁니다.
-    """
-    topics = (
-        AIFallbackTopic.objects.filter(
-            category=category,
-            status=AIFallbackTopic.STATUS_APPROVED,
-        )
-        .exclude(owner_note="")
-        .order_by("last_recommended_at", "created_at", "id")
-    )
-
-    selected = []
-    for topic in topics:
-        if len(selected) >= count:
-            break
-        candidate = {
-            "keyword": topic.title,
-            "reason": "승인 글감" + (f" · {topic.note}" if topic.note else ""),
-            "source_url": "",
-            "source": "CBL 승인 글감",
-            "published_at": "",
-            "category_label": category_label,
-        }
-        if is_duplicate_candidate(candidate, accepted):
-            continue
-        context = json.loads(build_news_context(candidate))
-        context["topic_id"] = topic.pk
-        candidate["news_context"] = json.dumps(context, ensure_ascii=False)
-        candidate["topic_id"] = topic.pk
-        selected.append(candidate)
-        accepted.append(candidate)
-
-    if selected:
-        AIFallbackTopic.objects.filter(
-            pk__in=[item["topic_id"] for item in selected]
-        ).update(last_recommended_at=timezone.now())
-
-    return selected
-
-
 def refill_auto_queue_from_today_news(setting, replace_waiting=False):
-    """운영자 메모가 있는 승인 글감을 먼저 넣고, 남는 자리는 오늘자 키워드 추천으로 채웁니다.
+    """오늘자 추천 주제(뉴스 이슈·검색 수요)로 대기열을 채웁니다. 기본 글감은 쓰지 않습니다.
 
-    기존 대기열·완료 글과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
+    기존 대기열·모든 글 제목과 카테고리 전체를 비교해 중복 없는 키워드만 저장합니다.
     replace_waiting이면 대기 중인 키워드를 새 키워드로 바꿉니다. 지우기는 저장 직전에
     해서, 웹 검색·뉴스 수집(1분 안팎)을 하는 동안 SQLite 쓰기 잠금을 잡고 있지 않습니다.
     """
@@ -537,28 +449,17 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
         except Exception:
             pass
         globally_accepted.append({"keyword": queue_item.keyword, "source_url": source_url})
-    for title in Post.objects.order_by("-created_at").values_list("title", flat=True)[:300]:
+    for title in Post.objects.order_by("-created_at").values_list("title", flat=True):
         globally_accepted.append({"keyword": title, "source_url": ""})
 
     recommended_by_category = {}
     for category, category_label in enabled_categories:
-        category_items = approved_topic_candidates(
-            category, category_label, keyword_count, globally_accepted
-        )
-        if len(category_items) >= keyword_count:
-            recommended_by_category[category] = category_items
-            continue
+        category_items = []
         for raw_item in recommend_keywords_from_news(category) or []:
             candidate = unpack_recommendation(raw_item, category_label)
             if not candidate["keyword"] or is_duplicate_candidate(candidate, globally_accepted):
                 continue
             candidate["news_context"] = build_news_context(candidate)
-            # 뉴스가 모자라 추천기가 승인 글감을 대신 넣었으면 글감 지시문을 쓰게 연결한다.
-            fallback_topic_id = raw_item.get("fallback_topic_id") if isinstance(raw_item, dict) else None
-            if fallback_topic_id:
-                context = json.loads(candidate["news_context"])
-                context["topic_id"] = fallback_topic_id
-                candidate["news_context"] = json.dumps(context, ensure_ascii=False)
             category_items.append(candidate)
             globally_accepted.append(candidate)
             if len(category_items) >= keyword_count:
@@ -609,6 +510,49 @@ def ensure_today_auto_keyword_queue(setting):
 
 
 STALE_PROCESSING_MINUTES = 60
+# 자동글 생성 페이지에서 고른 글을 쓰기 전에, 시간별 실행이 쓰고 있는 글이 끝나기를 기다리는 시간
+SELECTED_WAIT_SECONDS = 15 * 60
+SELECTED_WAIT_STEP_SECONDS = 10
+
+
+def advance_schedule(setting):
+    """시간별 자동글의 마지막·다음 실행 시각을 지금 기준으로 옮긴다."""
+    setting.last_run_at = timezone.now()
+    setting.next_run_at = timezone.now() + timedelta(minutes=setting.interval_minutes)
+    update_fields = ["last_run_at", "next_run_at"]
+    if "updated_at" in get_setting_field_names():
+        update_fields.append("updated_at")
+    setting.save(update_fields=update_fields)
+
+
+def mark_processing(queue_item):
+    queue_item.status = "processing"
+    queue_item.error_message = ""
+    queue_item.started_at = timezone.now()
+    queue_item.finished_at = None
+    update_fields = ["status", "error_message", "started_at", "finished_at"]
+    if "updated_at" in get_queue_field_names():
+        update_fields.append("updated_at")
+    queue_item.save(update_fields=update_fields)
+
+
+def parse_item_ids(value):
+    ids = []
+    for part in str(value or "").split(","):
+        part = part.strip()
+        if part.isdigit() and int(part) not in ids:
+            ids.append(int(part))
+    return ids
+
+
+def wait_until_free(seconds=SELECTED_WAIT_SECONDS):
+    """다른 실행이 쓰는 글(processing)이 끝날 때까지 기다린다. 끝나면 True."""
+    deadline = time_module.monotonic() + seconds
+    while AIAutoKeywordQueue.objects.filter(status="processing").exists():
+        if time_module.monotonic() >= deadline:
+            return False
+        time_module.sleep(SELECTED_WAIT_STEP_SECONDS)
+    return True
 
 
 def recover_stale_processing_items(now=None):
@@ -647,11 +591,32 @@ class Command(BaseCommand):
             help="실제 글을 생성하지 않고 실행 대상만 확인합니다.",
         )
 
+        parser.add_argument(
+            "--items",
+            default="",
+            help="자동글 생성 페이지에서 고른 대기열 번호(쉼표로 구분). 켜짐·실행 시각·하루 한도와 상관없이 지금 차례로 씁니다.",
+        )
+
+        parser.add_argument(
+            "--refill",
+            action="store_true",
+            help="대기 중인 키워드를 오늘자 추천 주제로 바꿉니다(자동글 생성 페이지의 '추천 새로 받기').",
+        )
+
     def handle(self, *args, **options):
         force = options.get("force", False)
         dry_run = options.get("dry_run", False)
 
         now = timezone.now()
+
+        if options.get("refill"):
+            self.refill_now()
+            return
+
+        item_ids = parse_item_ids(options.get("items"))
+        if item_ids:
+            self.write_selected(item_ids)
+            return
 
         recovered_count = recover_stale_processing_items()
 
@@ -722,7 +687,7 @@ class Command(BaseCommand):
             if created_count:
                 self.stdout.write(
                     self.style.SUCCESS(
-                        f"오늘 쓸 키워드 {created_count}개(메모 있는 승인 글감 먼저, 나머지는 오늘자 추천)를 "
+                        f"오늘 쓸 키워드 {created_count}개(오늘자 추천 주제)를 "
                         "시간별 자동작성 대기열에 자동 저장했습니다."
                     )
                 )
@@ -776,17 +741,59 @@ class Command(BaseCommand):
                 )
                 return
 
-            queue_item.status = "processing"
-            queue_item.error_message = ""
-            queue_item.started_at = timezone.now()
-            queue_item.finished_at = None
+            mark_processing(queue_item)
 
-            queue_update_fields = ["status", "error_message", "started_at", "finished_at"]
+        self.write_item(queue_item, setting)
 
-            if "updated_at" in get_queue_field_names():
-                queue_update_fields.append("updated_at")
+    def refill_now(self):
+        """자동글 생성 페이지의 '추천 새로 받기': 대기 키워드를 오늘자 추천 주제로 바꾼다."""
+        ok, message = False, "추천을 받지 못했습니다."
+        try:
+            created = refill_auto_queue_from_today_news(AIAutoWriterSetting.load(), replace_waiting=True)
+            ok, message = True, f"오늘 추천 주제 {created}개를 받았습니다."
+            self.stdout.write(self.style.SUCCESS(message))
+        except Exception as error:
+            traceback.print_exc()
+            message = f"추천을 받지 못했습니다: {error}"
+            self.stdout.write(self.style.ERROR(message))
+        finally:
+            auto_writer_runs.finish(ok, message)
 
-            queue_item.save(update_fields=queue_update_fields)
+    def write_selected(self, item_ids):
+        """자동글 생성 페이지에서 고른 대기열 항목을 순서대로 씁니다(시간별과 같은 단계)."""
+        setting = AIAutoWriterSetting.load()
+        try:
+            recover_stale_processing_items()
+            for item_id in item_ids:
+                if not wait_until_free():
+                    self.stdout.write(self.style.ERROR("다른 자동글이 너무 오래 작성 중이라 남은 글을 멈췄습니다."))
+                    break
+                with transaction.atomic():
+                    queue_item = (
+                        AIAutoKeywordQueue.objects.select_for_update()
+                        .filter(pk=item_id, status="waiting")
+                        .first()
+                    )
+                    if queue_item is None:
+                        self.stdout.write(self.style.WARNING(f"{item_id}번 키워드는 대기 중이 아니라 건너뜁니다."))
+                        continue
+                    mark_processing(queue_item)
+                self.write_item(queue_item, setting, schedule=False)
+        finally:
+            done = AIAutoKeywordQueue.objects.filter(pk__in=item_ids, status="done").count()
+            auto_writer_runs.finish(True, f"{len(item_ids)}개 가운데 {done}개를 썼습니다.")
+
+    def write_item(self, queue_item, setting, schedule=True):
+        """processing으로 바꾼 대기열 항목 하나로 글을 씁니다.
+
+        시간별 실행과 자동글 생성 페이지(--items)가 같은 단계를 거칩니다: 추천 이유·기사 출처로
+        지시문 → 본문 → 팩트체크 → 가치 검토(미달이면 저장 안 함) → 사진·썸네일 → 비공개 초안.
+        schedule이 False(자동글 생성 페이지)면 시간별 다음 실행 시각은 바꾸지 않습니다.
+        """
+        make_thumbnail = bool(getattr(setting, "make_thumbnail", False))
+        include_tags = bool(getattr(setting, "include_tags", True))
+        publish_immediately = False  # 자동글은 항상 비공개 초안
+        image_count = safe_int(getattr(setting, "image_count", 0), default=0, min_value=0, max_value=5)
 
         self.stdout.write(
             self.style.WARNING(
@@ -860,13 +867,9 @@ class Command(BaseCommand):
                 )
             )
 
-            topic = queue_item_topic(queue_item)
             review_passed, review_note = ensure_auto_post_quality(
                 ai_data,
-                allow_first_person=bool(
-                    (topic is not None and topic.owner_note.strip())
-                    or build_experience_vault_text()
-                ),
+                allow_first_person=bool(build_experience_vault_text()),
                 keyword=queue_item.keyword,
                 reason=getattr(queue_item, "reason", "") or "",
             )
@@ -895,15 +898,8 @@ class Command(BaseCommand):
 
             queue_item.save(update_fields=queue_update_fields)
 
-            setting.last_run_at = timezone.now()
-            setting.next_run_at = timezone.now() + timedelta(minutes=setting.interval_minutes)
-
-            setting_update_fields = ["last_run_at", "next_run_at"]
-
-            if "updated_at" in setting_field_names:
-                setting_update_fields.append("updated_at")
-
-            setting.save(update_fields=setting_update_fields)
+            if schedule:
+                advance_schedule(setting)
 
             publish_text = "공개" if publish_immediately else "비공개 초안"
             if not review_passed:
@@ -914,8 +910,8 @@ class Command(BaseCommand):
                     f"AI 자동글 생성 완료: {post.title} / {publish_text} / "
                     f"본문 이미지 {image_count}장 / "
                     f"태그 {'ON' if include_tags else 'OFF'} / "
-                    f"썸네일 {'ON' if make_thumbnail else 'OFF'} / "
-                    f"다음 실행: {timezone.localtime(setting.next_run_at).strftime('%Y-%m-%d %H:%M')}"
+                    f"썸네일 {'ON' if make_thumbnail else 'OFF'}"
+                    + (f" / 다음 실행: {timezone.localtime(setting.next_run_at).strftime('%Y-%m-%d %H:%M')}" if schedule else "")
                 )
             )
 
@@ -933,15 +929,8 @@ class Command(BaseCommand):
 
             queue_item.save(update_fields=queue_update_fields)
 
-            setting.last_run_at = timezone.now()
-            setting.next_run_at = timezone.now() + timedelta(minutes=setting.interval_minutes)
-
-            setting_update_fields = ["last_run_at", "next_run_at"]
-
-            if "updated_at" in setting_field_names:
-                setting_update_fields.append("updated_at")
-
-            setting.save(update_fields=setting_update_fields)
+            if schedule:
+                advance_schedule(setting)
 
             self.stdout.write(
                 self.style.ERROR(

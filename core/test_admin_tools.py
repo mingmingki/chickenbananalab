@@ -74,25 +74,21 @@ def _item(keyword, reason, **extra):
 
 
 class RecommendationOrderTests(TestCase):
-    def test_approved_topics_and_clean_news_come_before_fixed_topics(self):
+    def test_only_todays_topics_are_recommended_without_pool_or_fixed_topics(self):
+        # 2026-12-08: 기본 글감(승인 글감·고정 글감·기사 제목)은 이전 글과 겹쳐 추천에서 뺐다.
         AIFallbackTopic.objects.create(
             category="bim", title="Revit 일람표에 공유 매개변수 값이 비어 나올 때 확인 순서", status=AIFallbackTopic.STATUS_APPROVED,
         )
         older_layers = [
-            _item("How Cloudflare WAF protects against ruby2shell", "공식자료 · Cloudflare · 최근 글"),
-            _item("[속보] BIM 의무화 확대…업계 촉각", "네이버 뉴스 · 오늘 기사 · 본문 생성 전 팩트체크"),
             _item("공공 BIM 납품 기준 개정안의 주요 변경 사항", "네이버 뉴스 · 최근 기사 · 본문 생성 전 팩트체크"),
             _item("BIM 모델 검토 체크리스트", "기본 추천 글감 · 바로 생성 가능"),
         ]
         with patch("core.trending_topics.trending_topic_items", return_value=[]), \
-                patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=older_layers):
+                patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=older_layers) as older:
             result = naver_news.recommend_keywords_from_news("bim")
 
-        self.assertEqual([item["keyword"] for item in result], [
-            "Revit 일람표에 공유 매개변수 값이 비어 나올 때 확인 순서",
-            "공공 BIM 납품 기준 개정안의 주요 변경 사항",
-            "BIM 모델 검토 체크리스트",
-        ])
+        self.assertEqual(result, [])
+        older.assert_not_called()
 
     def test_web_search_topics_lead(self):
         trend = _item("공사일보 양식 바뀐 항목과 기성 증빙에 남길 것", "웹 검색 이슈 · 국토부 고시 · 네이버 월 검색 2,400회 (공사일보 양식)")
@@ -184,7 +180,7 @@ class AdminNavTests(AdminPagesTestCase):
             "/dashboard/": "글 목록",
             "/dashboard/stats/": "사이트 통계",
             "/dashboard/gemini-usage/": "AI 사용량",
-            "/dashboard/ai-fallback-topics/": "AI 글감",
+            "/dashboard/ai-post/": "자동글 생성",
             "/dashboard/members/": "회원 관리",
             "/dashboard/ai-auto-writer/": "시간별 자동글",
             "/experience-vault/": "경험창고",
