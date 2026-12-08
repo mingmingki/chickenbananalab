@@ -582,16 +582,6 @@ def refresh(groups=None):
     _wait_for(groups)
 
 
-def warm_up():
-    """자동글 관리 화면을 열 때 부른다. 버튼을 누르기 전에 검색을 미리 시작해 둔다."""
-    if not ENABLED:
-        return
-    try:
-        _start(CATEGORY_GROUPS)
-    except Exception as error:
-        print("[TRENDING_TOPICS_ERROR] warm_up", f"{type(error).__name__}: {error}")
-
-
 def trending_topic_items(category):
     """카테고리의 웹 검색 이슈 주제. 쓸 수 없으면 빈 목록."""
     if not ENABLED or category not in CATEGORY_LABELS:

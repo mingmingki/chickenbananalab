@@ -3078,8 +3078,7 @@ def ai_auto_writer_manage(request):
     from . import trending_topics
     from .keyword_quality import friendly_failure, monthly_searches, source_kind, source_label
 
-    # 버튼을 누르기 전에 최신 이슈 검색(1분 안팎)을 미리 시작해 둔다. 캐시가 차 있으면 아무것도 안 한다.
-    trending_topics.warm_up()
+    # 화면을 여는 것만으로는 유료 웹 검색을 돌리지 않는다. 추천은 "추천 새로 받기"를 눌렀을 때만 받는다.
 
     queue_items = list(AIAutoKeywordQueue.objects.filter(status="waiting").order_by("order", "created_at")[:50])
     for item in queue_items:
