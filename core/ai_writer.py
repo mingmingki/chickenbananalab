@@ -6586,6 +6586,9 @@ Editing rules:
   analysis. Check only factual claims (who, when, what, numbers).
 - Distinguish plans, forecasts and rumors from completed facts.
 - Do not add source links or a fact-check report inside the article.
+- Never mention the search results, the supplied evidence or this check in the
+  article (no "제공된 자료", "검색 결과"). Write for the reader instead, e.g.
+  "보도에 따르면", "발표에는 ~가 나와 있지 않다".
 - Remove repeated image captions or repeated consecutive paragraphs.
 - Return one JSON object only.
 
