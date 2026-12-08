@@ -18,6 +18,7 @@ from django.utils.html import escape
 
 SECTION_TITLE = "출처"
 GENERIC_TITLES = {"", "웹 검색"}
+WRAPPER_PREFIX = '<div class="cbl-ai-human-style'
 
 
 def _context(news_context):
@@ -75,8 +76,12 @@ def add_source_section(content, news_context, checked_on=None):
         + "</li>"
         for entry in entries
     )
-    return (
-        content.rstrip()
-        + f'\n<h2>{SECTION_TITLE}</h2>\n<ul class="post-sources">{items}</ul>\n'
-        + f"<p>위 자료는 {day.year}년 {day.month}월 {day.day}일 기준으로 확인했습니다.</p>"
+    section = (
+        f'\n<h2>{SECTION_TITLE}</h2>\n<ul class="post-sources">{items}</ul>\n'
+        + f"<p>위 자료는 {day.year}년 {day.month}월 {day.day}일 기준으로 확인했습니다.</p>\n"
     )
+    body = content.rstrip()
+    # 자동글 본문은 <div class="cbl-ai-human-style ...">로 감싸여 있다. 그 안에 넣어야 글 모양이 이어진다.
+    if body.startswith(WRAPPER_PREFIX) and body.endswith("</div>"):
+        return body[: -len("</div>")].rstrip() + section + "</div>"
+    return body + section

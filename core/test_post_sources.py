@@ -45,6 +45,13 @@ class SourceListTests(SimpleTestCase):
         self.assertIn('<a href="https://opinion.lawmaking.go.kr/gcom/ogLmPp/88996" target="_blank" rel="noopener nofollow">입법예고 &lt;공고&gt;</a> · 게시일 2026-10-12', html)
         self.assertIn("2026년 12월 8일 기준으로 확인했습니다", html)
 
+    def test_section_goes_inside_the_post_style_wrapper(self):
+        body = '<div class="cbl-ai-human-style cbl-human-theme-teal">\n<p>본문</p>\n</div>'
+        html = add_source_section(body, context(source="기사", source_url="https://news.example/1"), checked_on=DAY)
+        self.assertTrue(html.startswith('<div class="cbl-ai-human-style'))
+        self.assertTrue(html.endswith("기준으로 확인했습니다.</p>\n</div>"))
+        self.assertEqual(html.count("</div>"), 1)
+
     def test_links_already_in_the_body_are_not_repeated(self):
         body = '<p>참고: <a href="https://news.example/1">기사</a></p>'
         self.assertEqual(add_source_section(body, context(source_url="https://news.example/1")), body)
