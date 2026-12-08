@@ -1,94 +1,148 @@
 {% comment %}
-관리 화면 공통 메뉴. 각 관리 화면 맨 위에서
+관리 화면 공통 왼쪽 메뉴. 각 관리 화면 맨 위(<main> 바로 아래)에서
 {% include "core/partials/admin_nav.html" with active="posts" %} 처럼 부른다.
+메뉴가 <main>의 첫 자식이라, 아래 스크립트가 <main>에 adm-layout을 붙여 왼쪽 칸을 만든다.
+좁은 화면에서는 위쪽 가로 메뉴로 바뀐다.
 {% endcomment %}
-<nav class="adm-nav" aria-label="관리 메뉴">
-    <div class="adm-nav-inner">
-        <span class="adm-nav-title">관리</span>
-        <div class="adm-nav-group">
-            <a href="{% url 'admin_dashboard' %}" class="{% if active == 'posts' %}is-active{% endif %}">글 목록</a>
-            <a href="{% url 'post_create' %}" class="{% if active == 'write' %}is-active{% endif %}">새 글</a>
-            <a href="{% url 'ai_auto_writer_manage' %}" class="{% if active == 'auto_writer' %}is-active{% endif %}">시간별 자동글</a>
-            <a href="{% url 'ai_fallback_topic_manage' %}" class="{% if active == 'topics' %}is-active{% endif %}">AI 글감</a>
-            <a href="{% url 'experience_vault' %}" class="{% if active == 'vault' %}is-active{% endif %}">경험창고</a>
-        </div>
-        <div class="adm-nav-group">
-            <a href="{% url 'site_stats' %}" class="{% if active == 'stats' %}is-active{% endif %}">사이트 통계</a>
-            <a href="{% url 'gemini_usage_dashboard' %}" class="{% if active == 'gemini' %}is-active{% endif %}">AI 사용량</a>
-            <a href="{% url 'member_manage' %}" class="{% if active == 'members' %}is-active{% endif %}">회원</a>
-        </div>
-        <div class="adm-nav-group adm-nav-tools">
-            <a href="{% url 'mini_capcut_home' %}" onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;">AB치킨D컷 ↗</a>
-            <a href="/admin/">Django 관리자 ↗</a>
-        </div>
+<aside class="adm-side" aria-label="관리 메뉴">
+    <div class="adm-side-inner">
+        <a class="adm-side-brand" href="{% url 'admin_home' %}">ABCHICKEND <span>관리</span></a>
+        <nav class="adm-side-groups">
+            <div class="adm-side-group">
+                <p class="adm-side-label">글</p>
+                <a href="{% url 'admin_home' %}"{% if active == 'home' %} class="is-active" aria-current="page"{% endif %}>관리 홈</a>
+                <a href="{% url 'admin_dashboard' %}"{% if active == 'posts' %} class="is-active" aria-current="page"{% endif %}>글 목록</a>
+                <a href="{% url 'post_create' %}"{% if active == 'write' %} class="is-active" aria-current="page"{% endif %}>새 글 쓰기</a>
+            </div>
+            <div class="adm-side-group">
+                <p class="adm-side-label">글감·AI</p>
+                <a href="{% url 'ai_auto_writer_manage' %}"{% if active == 'auto_writer' %} class="is-active" aria-current="page"{% endif %}>시간별 자동글</a>
+                <a href="{% url 'ai_fallback_topic_manage' %}"{% if active == 'topics' %} class="is-active" aria-current="page"{% endif %}>AI 글감</a>
+                <a href="{% url 'experience_vault' %}"{% if active == 'vault' %} class="is-active" aria-current="page"{% endif %}>경험창고</a>
+                <a href="{% url 'gemini_usage_dashboard' %}"{% if active == 'gemini' %} class="is-active" aria-current="page"{% endif %}>AI 사용량</a>
+            </div>
+            <div class="adm-side-group">
+                <p class="adm-side-label">운영</p>
+                <a href="{% url 'site_stats' %}"{% if active == 'stats' %} class="is-active" aria-current="page"{% endif %}>사이트 통계</a>
+                <a href="{% url 'member_manage' %}"{% if active == 'members' %} class="is-active" aria-current="page"{% endif %}>회원 관리</a>
+            </div>
+            <div class="adm-side-group adm-side-tools">
+                <p class="adm-side-label">도구</p>
+                <a href="{% url 'mini_capcut_home' %}" onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;">AB치킨D컷 ↗</a>
+                <a href="/admin/">Django 관리자 ↗</a>
+            </div>
+        </nav>
     </div>
-</nav>
+</aside>
+<script>
+    (function (side) {
+        if (side && side.parentElement && side.parentElement.tagName === "MAIN") {
+            side.parentElement.classList.add("adm-layout");
+        }
+        // 사이트 머리글이 화면 위에 붙어 있으면(sticky) 메뉴가 그 아래에 붙도록 높이를 넘긴다.
+        function headerOffset() {
+            var header = document.querySelector(".site-header");
+            var offset = 0;
+            if (header) {
+                var position = window.getComputedStyle(header).position;
+                if (position === "sticky" || position === "fixed") {
+                    offset = Math.round(header.getBoundingClientRect().height);
+                }
+            }
+            document.documentElement.style.setProperty("--adm-side-top", offset + "px");
+        }
+        headerOffset();
+        window.addEventListener("load", headerOffset);
+        window.addEventListener("resize", headerOffset);
+    })(document.currentScript && document.currentScript.previousElementSibling);
+</script>
 <style>
-    .adm-nav {
-        border-bottom: 1px solid #e5e7eb;
+    main.adm-layout,
+    main:has(> .adm-side) {
+        position: relative;
+        padding-left: 232px;
+        min-height: 100vh;
+        background: #f4f6f5;
+        box-sizing: border-box;
+    }
+    .adm-side {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 232px;
+        box-sizing: border-box;
         background: #ffffff;
+        border-right: 1px solid #e1e7e4;
     }
-    .adm-nav-inner {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 10px 20px;
+    .adm-side-inner {
+        position: sticky;
+        top: var(--adm-side-top, 0px);
+        max-height: calc(100vh - var(--adm-side-top, 0px));
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 24px 16px 28px;
         display: flex;
-        align-items: center;
-        gap: 6px 14px;
-        flex-wrap: wrap;
+        flex-direction: column;
+        gap: 22px;
     }
-    .adm-nav-title {
-        color: #0f172a;
-        font-size: 13px;
+    .adm-side-brand {
+        padding: 0 10px;
+        color: #15221e;
+        font-size: 17px;
         font-weight: 900;
-        letter-spacing: -0.02em;
-        margin-right: 2px;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-    .adm-nav-group {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        padding-left: 14px;
-        border-left: 1px solid #e5e7eb;
-    }
-    .adm-nav-group a {
-        padding: 7px 11px;
-        border-radius: 9px;
-        color: #475569;
-        font-size: 13px;
-        font-weight: 800;
+        letter-spacing: -0.3px;
         text-decoration: none;
         white-space: nowrap;
     }
-    .adm-nav-group a:hover {
-        background: #f1f5f9;
-        color: #0f172a;
-    }
-    .adm-nav-group a.is-active {
-        background: #0f172a;
-        color: #ffffff;
-    }
-    .adm-nav-tools {
-        margin-left: auto;
-    }
-    .adm-nav-tools a {
-        color: #64748b;
+    .adm-side-brand span { color: #16785b; }
+    .adm-side-groups { display: flex; flex-direction: column; gap: 22px; }
+    .adm-side-group { display: flex; flex-direction: column; gap: 2px; }
+    .adm-side-label {
+        margin: 0 0 6px 10px;
+        color: #5b6b64;
+        font-size: 12px;
         font-weight: 700;
     }
-    @media (max-width: 760px) {
-        .adm-nav-inner {
-            flex-wrap: nowrap;
+    .adm-side-group a {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0 12px;
+        border-radius: 10px;
+        color: #33443d;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .adm-side-group a:hover { background: #f1f5f3; color: #15221e; }
+    .adm-side-group a.is-active { background: #e3f2ec; color: #0b5e43; font-weight: 700; }
+    .adm-side-group a:focus-visible { outline: 2px solid #16785b; outline-offset: 2px; }
+    .adm-side-tools a { color: #5b6b64; font-size: 13px; }
+    @media (max-width: 900px) {
+        main.adm-layout,
+        main:has(> .adm-side) { padding-left: 0; }
+        .adm-side {
+            position: static;
+            width: auto;
+            border-right: 0;
+            border-bottom: 1px solid #e1e7e4;
+        }
+        .adm-side-inner {
+            position: static;
+            max-height: none;
+            flex-direction: row;
+            align-items: center;
+            padding: 6px 12px;
             overflow-x: auto;
-            padding: 8px 14px;
+            -webkit-overflow-scrolling: touch;
         }
-        .adm-nav-group {
-            flex-wrap: nowrap;
-            flex-shrink: 0;
-        }
-        .adm-nav-tools {
-            margin-left: 0;
-        }
+        .adm-side-brand { display: none; }
+        .adm-side-groups { flex-direction: row; gap: 6px; }
+        .adm-side-group { flex-direction: row; gap: 2px; flex-shrink: 0; }
+        .adm-side-group + .adm-side-group { padding-left: 6px; border-left: 1px solid #e1e7e4; }
+        .adm-side-label { display: none; }
+        .adm-side-group a { min-height: 44px; }
     }
 </style>

@@ -5,64 +5,164 @@
 
 {% block content %}
 {% include "core/partials/admin_nav.html" with active="gemini" %}
-<style>
-  .gu-wrap{max-width:1240px;margin:36px auto 80px;padding:0 20px;color:#15221e}
-  .gu-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-end;margin-bottom:22px}
-  .gu-head h1{font-size:30px;line-height:1.2;margin:0 0 7px;font-weight:900;letter-spacing:-1px}
-  .gu-head p{margin:0;color:#64748b;font-size:14px}
-  .gu-back{display:inline-flex;text-decoration:none;background:#eef3f1;color:#263b34;border-radius:12px;padding:10px 14px;font-weight:800}
-  .gu-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
-  .gu-card,.gu-panel{background:#fff;border:1px solid #e2e8e5;border-radius:20px;box-shadow:0 10px 30px rgba(23,46,37,.06)}
-  .gu-card{padding:19px}.gu-card small{display:block;color:#718078;font-weight:800;margin-bottom:8px}.gu-card strong{font-size:25px;letter-spacing:-.5px}.gu-card span{font-size:12px;color:#809087;margin-left:5px}
-  .gu-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:16px;margin-bottom:18px;background:#f7faf8;border:1px solid #e4ebe7;border-radius:18px}
-  .gu-field{display:grid;gap:5px}.gu-field label{font-size:11px;font-weight:900;color:#5e7168}.gu-field select{height:40px;border:1px solid #d7e0db;border-radius:11px;background:#fff;padding:0 11px;min-width:135px}
-  .gu-filter button,.gu-reset{height:40px;border:0;border-radius:11px;padding:0 17px;font-weight:900;cursor:pointer}.gu-filter button{background:#16785b;color:#fff}.gu-reset{display:inline-flex;align-items:center;background:#e8efeb;color:#456057;text-decoration:none}
-  .gu-grid{display:grid;grid-template-columns:1.45fr .9fr;gap:16px;margin-bottom:16px}.gu-panel{padding:19px;overflow:hidden}.gu-panel h2{font-size:17px;margin:0 0 15px;font-weight:900}
-  .gu-row{display:grid;grid-template-columns:minmax(160px,1fr) minmax(140px,1.4fr) 100px;gap:12px;align-items:center;margin:12px 0;font-size:13px}.gu-row-name{font-weight:800}.gu-bar{height:10px;background:#edf2ef;border-radius:99px;overflow:hidden}.gu-bar>i{display:block;height:100%;background:linear-gradient(90deg,#16a46f,#76d7ae);border-radius:99px}.gu-row-value{text-align:right;font-weight:900}
-  .gu-model{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf1ef;font-size:13px}.gu-model:last-child{border-bottom:0}.gu-model b{word-break:break-all}.gu-model span{text-align:right;white-space:nowrap;color:#52675e}
-  .gu-days{display:flex;gap:7px;align-items:end;height:160px;padding-top:8px;overflow-x:auto}.gu-day{min-width:34px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px}.gu-day i{display:block;width:22px;min-height:3px;background:linear-gradient(180deg,#3fb98c,#16785b);border-radius:7px 7px 2px 2px}.gu-day b{font-size:9px;color:#50645b;writing-mode:vertical-rl;max-height:52px}.gu-day span{font-size:9px;color:#7a8c84;white-space:nowrap}
-  .gu-table-wrap{overflow:auto}.gu-table{width:100%;border-collapse:collapse;min-width:1050px;font-size:12px}.gu-table th,.gu-table td{padding:11px 9px;border-bottom:1px solid #edf1ef;text-align:left;vertical-align:top}.gu-table th{background:#f7faf8;color:#50645b;font-weight:900;position:sticky;top:0}.gu-num{text-align:right!important;font-variant-numeric:tabular-nums}.gu-ok{color:#08784d;font-weight:900}.gu-fail{color:#c2413b;font-weight:900}.gu-error{max-width:230px;color:#a33434;word-break:break-word}.gu-empty{padding:30px;text-align:center;color:#7a8c84}
-  .gu-pages{display:flex;justify-content:center;gap:8px;margin-top:16px}.gu-pages a,.gu-pages span{padding:8px 12px;border-radius:9px;background:#eef3f1;color:#385047;text-decoration:none;font-size:12px;font-weight:800}
-  .gu-providers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}.gu-provider{text-decoration:none;color:inherit;transition:transform .15s}.gu-provider:hover{transform:translateY(-2px)}
-  .gu-badge{display:inline-block;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;margin-right:6px;vertical-align:1px}.gu-badge.gemini{background:#e8f0fe;color:#1a56c4}.gu-badge.openai{background:#e3f5ec;color:#0b7a50}
-  @media(max-width:800px){.gu-providers{grid-template-columns:1fr}.gu-head{align-items:flex-start;flex-direction:column}.gu-cards{grid-template-columns:1fr}.gu-grid{grid-template-columns:1fr}.gu-row{grid-template-columns:1fr 1fr}.gu-row-value{grid-column:2}.gu-bar{grid-column:1/-1;grid-row:2}.gu-wrap{padding:0 12px}}
-</style>
 
-<main class="gu-wrap">
-  <div class="gu-head">
-    <div><h1>AI 사용량</h1><p>Gemini와 GPT 호출을 함께 기록합니다. 프롬프트와 도면 원문은 저장하지 않고 토큰·모델·기능·성공 여부만 남깁니다.</p></div>
-  </div>
+<div class="gu-wrap">
+  <header class="gu-head">
+    <div>
+      <h1>AI 사용량</h1>
+      <p>Gemini와 GPT 호출을 함께 봅니다. 프롬프트와 도면 원문은 저장하지 않고 토큰·모델·기능·성공 여부만 남깁니다.</p>
+    </div>
+    <p class="gu-head-note">{{ month_label }} · 이번 달</p>
+  </header>
 
-  <section class="gu-cards">
-    <article class="gu-card"><small>오늘 전체 토큰</small><strong>{{ today_summary.total_fmt }}</strong><span>{{ today_summary.calls_fmt }}회</span></article>
-    <article class="gu-card"><small>이번 달 전체 토큰</small><strong>{{ month_summary.total_fmt }}</strong><span>{{ month_summary.calls_fmt }}회</span></article>
-    <article class="gu-card"><small>선택 기간 전체 토큰</small><strong>{{ filtered_summary.total_fmt }}</strong><span>실패 {{ filtered_summary.failures }}회</span></article>
-    <article class="gu-card"><small>선택 기간 입력 토큰</small><strong>{{ filtered_summary.prompt_fmt }}</strong></article>
-    <article class="gu-card"><small>선택 기간 출력 토큰</small><strong>{{ filtered_summary.output_fmt }}</strong></article>
-    <article class="gu-card"><small>이미지 입력</small><strong>{{ filtered_summary.images_fmt }}</strong><span>장</span></article>
+  <section class="gu-providers" aria-label="서비스별 이번 달">
+    {% for card in provider_cards %}
+      <a class="gu-card gu-provider{% if selected_provider == card.key %} is-selected{% endif %}" href="?days={{ days }}&amp;provider={{ card.key }}">
+        <p class="gu-card-label"><span class="gu-badge {{ card.key }}">{{ card.label }}</span>{{ card.uses|default:"이번 달 호출 없음" }}</p>
+        <p class="gu-card-value">{{ card.total_fmt }}<span>토큰</span></p>
+        <p class="gu-card-note">{{ card.calls_fmt }}회 호출 · 실패 {{ card.failures }}회</p>
+      </a>
+    {% endfor %}
+    <article class="gu-card">
+      <p class="gu-card-label">오늘</p>
+      <p class="gu-card-value">{{ today_summary.total_fmt }}<span>토큰</span></p>
+      <p class="gu-card-note">{{ today_summary.calls_fmt }}회 호출 · 실패 {{ today_summary.failures }}회</p>
+    </article>
   </section>
-
-  <section class="gu-providers">{% for card in provider_cards %}<a class="gu-card gu-provider" href="?days={{ days }}&provider={{ card.key }}"><small><span class="gu-badge {{ card.key }}">{{ card.label }}</span>이번 달</small><strong>{{ card.total_fmt }}</strong><span>토큰 · {{ card.calls_fmt }}회 · 실패 {{ card.failures }}회</span></a>{% endfor %}</section>
 
   <form class="gu-filter" method="get">
-    <div class="gu-field"><label>기간</label><select name="days"><option value="7" {% if days == 7 %}selected{% endif %}>최근 7일</option><option value="30" {% if days == 30 %}selected{% endif %}>최근 30일</option><option value="90" {% if days == 90 %}selected{% endif %}>최근 90일</option></select></div>
-    <div class="gu-field"><label>서비스</label><select name="provider"><option value="">Gemini + GPT</option>{% for value,label in provider_choices %}<option value="{{ value }}" {% if selected_provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="gu-field"><label>기능</label><select name="feature"><option value="">전체 기능</option>{% for value,label in feature_choices %}<option value="{{ value }}" {% if selected_feature == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div class="gu-field"><label>모델</label><select name="model"><option value="">전체 모델</option>{% for value in model_choices %}<option value="{{ value }}" {% if selected_model == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <div class="gu-field"><label>상태</label><select name="status"><option value="">전체 상태</option><option value="success" {% if selected_status == 'success' %}selected{% endif %}>성공</option><option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>실패</option></select></div>
-    <button type="submit">조회</button><a class="gu-reset" href="{% url 'gemini_usage_dashboard' %}">초기화</a>
+    <div class="gu-field"><label for="gu-days">기간</label><select id="gu-days" name="days"><option value="7" {% if days == 7 %}selected{% endif %}>최근 7일</option><option value="30" {% if days == 30 %}selected{% endif %}>최근 30일</option><option value="90" {% if days == 90 %}selected{% endif %}>최근 90일</option></select></div>
+    <div class="gu-field"><label for="gu-provider">서비스</label><select id="gu-provider" name="provider"><option value="">Gemini + GPT</option>{% for value,label in provider_choices %}<option value="{{ value }}" {% if selected_provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="gu-field"><label for="gu-feature">기능</label><select id="gu-feature" name="feature"><option value="">전체 기능</option>{% for value,label in feature_choices %}<option value="{{ value }}" {% if selected_feature == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="gu-field"><label for="gu-model">모델</label><select id="gu-model" name="model"><option value="">전체 모델</option>{% for value in model_choices %}<option value="{{ value }}" {% if selected_model == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
+    <div class="gu-field"><label for="gu-status">상태</label><select id="gu-status" name="status"><option value="">전체 상태</option><option value="success" {% if selected_status == 'success' %}selected{% endif %}>성공</option><option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>실패</option></select></div>
+    <div class="gu-filter-actions"><button type="submit">조회</button><a class="gu-reset" href="{% url 'gemini_usage_dashboard' %}">초기화</a></div>
   </form>
 
-  <section class="gu-grid">
-    <article class="gu-panel"><h2>기능별 사용량</h2>{% for row in feature_rows %}<div class="gu-row"><div class="gu-row-name">{{ row.label }}<br><small>{{ row.calls_fmt }}회 · 실패 {{ row.failures }}회 · 이미지 {{ row.images_fmt }}장</small></div><div class="gu-bar"><i style="width:{{ row.bar_percent }}%"></i></div><div class="gu-row-value">{{ row.total_fmt }}</div></div>{% empty %}<div class="gu-empty">아직 기록된 호출이 없습니다.</div>{% endfor %}</article>
-    <article class="gu-panel"><h2>모델별 사용량</h2>{% for row in model_rows %}<div class="gu-model"><b><span class="gu-badge {{ row.provider_key }}">{{ row.provider }}</span>{{ row.model }}</b><span>{{ row.total_fmt }} 토큰<br>{{ row.calls_fmt }}회 · 실패 {{ row.failures }}</span></div>{% empty %}<div class="gu-empty">모델 기록이 없습니다.</div>{% endfor %}</article>
+  <section class="gu-strip" aria-label="선택 기간 합계">
+    <div><span>선택 기간 전체</span><b>{{ filtered_summary.total_fmt }}</b><small>{{ filtered_summary.calls_fmt }}회 · 실패 {{ filtered_summary.failures }}회</small></div>
+    <div><span>입력</span><b>{{ filtered_summary.prompt_fmt }}</b></div>
+    <div><span>출력</span><b>{{ filtered_summary.output_fmt }}</b></div>
+    <div><span>이미지 입력</span><b>{{ filtered_summary.images_fmt }}</b><small>장</small></div>
   </section>
 
-  <section class="gu-panel" style="margin-bottom:16px"><h2>일자별 사용량</h2><div class="gu-days">{% for row in daily_rows %}<div class="gu-day" title="{{ row.day }} · {{ row.total_fmt }} 토큰 · {{ row.calls_fmt }}회"><b>{{ row.total_fmt }}</b><i style="height:{{ row.bar_percent }}%"></i><span>{{ row.day|date:'m/d' }}</span></div>{% empty %}<div class="gu-empty">표시할 데이터가 없습니다.</div>{% endfor %}</div></section>
-
-  <section class="gu-panel"><h2>개별 호출 기록</h2><div class="gu-table-wrap"><table class="gu-table"><thead><tr><th>시간</th><th>기능</th><th>모델</th><th class="gu-num">입력</th><th class="gu-num">출력</th><th class="gu-num">전체</th><th class="gu-num">이미지</th><th class="gu-num">시간</th><th>상태</th><th>배치/오류</th></tr></thead><tbody>{% for log in page_obj.object_list %}<tr><td>{{ log.created_at|date:'m-d H:i:s' }}</td><td>{{ log.get_feature_display }}</td><td><span class="gu-badge {{ log.provider_key }}">{{ log.provider }}</span>{{ log.model|default:'-' }}</td><td class="gu-num">{{ log.prompt_tokens_fmt }}</td><td class="gu-num">{{ log.output_tokens_fmt }}</td><td class="gu-num"><b>{{ log.total_tokens_fmt }}</b></td><td class="gu-num">{{ log.image_inputs }}</td><td class="gu-num">{{ log.duration_seconds }}초</td><td>{% if log.is_success %}<span class="gu-ok">성공</span>{% else %}<span class="gu-fail">실패</span>{% endif %}</td><td>{% if log.batch_total %}{{ log.batch_index }}/{{ log.batch_total }}{% endif %}{% if log.error_message %}<div class="gu-error">{{ log.error_type }} · {{ log.error_message }}</div>{% endif %}</td></tr>{% empty %}<tr><td colspan="10" class="gu-empty">선택 조건에 해당하는 호출이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
-    {% if page_obj.paginator.num_pages > 1 %}<nav class="gu-pages">{% if page_obj.has_previous %}<a href="?days={{ days }}&feature={{ selected_feature }}&model={{ selected_model|urlencode }}&status={{ selected_status }}&provider={{ selected_provider }}&page={{ page_obj.previous_page_number }}">이전</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?days={{ days }}&feature={{ selected_feature }}&model={{ selected_model|urlencode }}&status={{ selected_status }}&provider={{ selected_provider }}&page={{ page_obj.next_page_number }}">다음</a>{% endif %}</nav>{% endif %}
+  <section class="gu-panel">
+    <h2>기능별 사용량</h2>
+    {% for row in feature_rows %}
+      <div class="gu-row">
+        <div class="gu-row-name">{{ row.label }}<small>{{ row.calls_fmt }}회 · 실패 {{ row.failures }}회{% if row.images %} · 이미지 {{ row.images_fmt }}장{% endif %}</small></div>
+        <div class="gu-bar" aria-hidden="true"><i style="width:{{ row.bar_percent }}%"></i></div>
+        <div class="gu-row-value">{{ row.total_fmt }}</div>
+      </div>
+    {% empty %}
+      <p class="gu-empty">아직 기록된 호출이 없습니다.</p>
+    {% endfor %}
   </section>
-</main>
+
+  <section class="gu-panel">
+    <div class="gu-panel-head">
+      <h2>모델별 사용량</h2>
+      <nav class="gu-seg" aria-label="서비스 고르기">
+        <a href="?days={{ days }}" {% if not selected_provider %}aria-current="true"{% endif %}>Gemini + GPT</a>
+        {% for value,label in provider_choices %}<a href="?days={{ days }}&amp;provider={{ value }}" {% if selected_provider == value %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+      </nav>
+    </div>
+    <div class="gu-scroll">
+      <div class="gu-grid-table" role="table" aria-label="모델별 사용량">
+        <div class="gu-grid-row gu-grid-head" role="row">
+          <span role="columnheader">모델</span><span role="columnheader">호출</span><span role="columnheader">입력</span><span role="columnheader">출력</span><span role="columnheader">전체</span><span role="columnheader">실패</span>
+        </div>
+        {% for row in model_rows %}
+          <div class="gu-grid-row" role="row">
+            <span role="cell" class="gu-model-name"><span class="gu-badge {{ row.provider_key }}">{{ row.provider }}</span>{{ row.model }}</span>
+            <span role="cell">{{ row.calls_fmt }}</span><span role="cell">{{ row.prompt_fmt }}</span><span role="cell">{{ row.output_fmt }}</span><span role="cell"><b>{{ row.total_fmt }}</b></span><span role="cell"{% if row.failures %} class="gu-fail"{% endif %}>{{ row.failures }}</span>
+          </div>
+        {% empty %}
+          <p class="gu-empty">모델 기록이 없습니다.</p>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="gu-foot">전체 토큰에는 모델이 답을 쓰기 전에 생각하는 토큰이 포함되어, 입력+출력보다 클 수 있습니다.</p>
+  </section>
+
+  <section class="gu-panel">
+    <h2>일자별 사용량</h2>
+    <div class="gu-days">{% for row in daily_rows %}<div class="gu-day" title="{{ row.day }} · {{ row.total_fmt }} 토큰 · {{ row.calls_fmt }}회"><b>{{ row.total_fmt }}</b><i style="height:{{ row.bar_percent }}%"></i><span>{{ row.day|date:'m/d' }}</span></div>{% empty %}<p class="gu-empty">표시할 데이터가 없습니다.</p>{% endfor %}</div>
+  </section>
+
+  <section class="gu-panel">
+    <h2>개별 호출 기록</h2>
+    <div class="gu-table-wrap"><table class="gu-table"><thead><tr><th>시간</th><th>기능</th><th>모델</th><th class="gu-num">입력</th><th class="gu-num">출력</th><th class="gu-num">전체</th><th class="gu-num">이미지</th><th class="gu-num">시간</th><th>상태</th><th>배치/오류</th></tr></thead><tbody>{% for log in page_obj.object_list %}<tr><td>{{ log.created_at|date:'m-d H:i:s' }}</td><td>{{ log.get_feature_display }}</td><td><span class="gu-badge {{ log.provider_key }}">{{ log.provider }}</span>{{ log.model|default:'-' }}</td><td class="gu-num">{{ log.prompt_tokens_fmt }}</td><td class="gu-num">{{ log.output_tokens_fmt }}</td><td class="gu-num"><b>{{ log.total_tokens_fmt }}</b></td><td class="gu-num">{{ log.image_inputs }}</td><td class="gu-num">{{ log.duration_seconds }}초</td><td>{% if log.is_success %}<span class="gu-ok">성공</span>{% else %}<span class="gu-fail">실패</span>{% endif %}</td><td>{% if log.batch_total %}{{ log.batch_index }}/{{ log.batch_total }}{% endif %}{% if log.error_message %}<div class="gu-error">{{ log.error_type }} · {{ log.error_message }}</div>{% endif %}</td></tr>{% empty %}<tr><td colspan="10" class="gu-empty">선택 조건에 해당하는 호출이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+    {% if page_obj.paginator.num_pages > 1 %}<nav class="gu-pages" aria-label="쪽 이동">{% if page_obj.has_previous %}<a href="?days={{ days }}&amp;feature={{ selected_feature }}&amp;model={{ selected_model|urlencode }}&amp;status={{ selected_status }}&amp;provider={{ selected_provider }}&amp;page={{ page_obj.previous_page_number }}">이전</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?days={{ days }}&amp;feature={{ selected_feature }}&amp;model={{ selected_model|urlencode }}&amp;status={{ selected_status }}&amp;provider={{ selected_provider }}&amp;page={{ page_obj.next_page_number }}">다음</a>{% endif %}</nav>{% endif %}
+  </section>
+</div>
+
+<style>
+  .gu-wrap{max-width:1200px;margin:0 auto;padding:32px 36px 56px;color:#15221e;display:flex;flex-direction:column;gap:18px}
+  .gu-wrap p{margin:0}
+  .gu-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 18px;align-items:flex-end}
+  .gu-head h1{font-size:28px;line-height:1.2;margin:0;font-weight:900;letter-spacing:-.8px;color:#15221e}
+  .gu-head p{margin-top:6px;color:#5b6b64;font-size:14px}
+  .gu-head .gu-head-note{margin:0;font-size:13px;font-weight:700;color:#4b5a54}
+  .gu-providers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .gu-card,.gu-panel{background:#fff;border:1px solid #e1e7e4;border-radius:16px}
+  .gu-card{display:block;padding:18px 20px;color:inherit;text-decoration:none}
+  a.gu-card:hover{border-color:#b9cdc4}
+  .gu-card.is-selected{border-color:#16785b;box-shadow:0 0 0 1px #16785b inset}
+  .gu-card-label{font-size:13px;color:#5b6b64;line-height:1.5}
+  .gu-card-value{margin-top:8px!important;font-size:28px;font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .gu-card-value span{margin-left:4px;font-size:14px;font-weight:500;color:#5b6b64;letter-spacing:0}
+  .gu-card-note{margin-top:4px!important;font-size:13px;color:#5b6b64}
+  .gu-badge{display:inline-block;font-size:11px;font-weight:900;padding:2px 8px;border-radius:99px;margin-right:6px;vertical-align:1px}
+  .gu-badge.gemini{background:#e8f0fe;color:#1a56c4}.gu-badge.openai{background:#e3f5ec;color:#0b7a50}
+  .gu-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:14px 16px;background:#fff;border:1px solid #e1e7e4;border-radius:16px}
+  .gu-field{display:flex;flex-direction:column;gap:5px;flex:1 1 140px}
+  .gu-field label{font-size:12px;font-weight:700;color:#4b5a54}
+  .gu-field select{min-height:44px;border:1px solid #cfd8d3;border-radius:10px;background:#fff;padding:0 11px;font-family:inherit;font-size:14px;color:#15221e}
+  .gu-filter-actions{display:flex;gap:8px}
+  .gu-filter button,.gu-reset{display:inline-flex;align-items:center;min-height:44px;border:0;border-radius:10px;padding:0 18px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer;text-decoration:none}
+  .gu-filter button{background:#16785b;color:#fff}.gu-filter button:hover{background:#0f6249}
+  .gu-reset{background:#fff;border:1px solid #cfd8d3!important;color:#24352e}
+  .gu-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#e1e7e4;border:1px solid #e1e7e4;border-radius:16px;overflow:hidden}
+  .gu-strip div{display:flex;flex-direction:column;gap:2px;padding:14px 18px;background:#fff}
+  .gu-strip span{font-size:12px;font-weight:700;color:#4b5a54}.gu-strip b{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}.gu-strip small{font-size:12px;color:#5b6b64}
+  .gu-panel{padding:20px 22px;overflow:hidden}
+  .gu-panel h2{font-size:17px;margin:0 0 14px;font-weight:900;color:#15221e}
+  .gu-panel-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .gu-panel-head h2{margin:0}
+  .gu-seg{display:inline-flex;padding:3px;border-radius:12px;background:#eef2f0}
+  .gu-seg a{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:9px;color:#4b5a54;font-size:13px;font-weight:700;text-decoration:none}
+  .gu-seg a[aria-current]{background:#fff;color:#0b5e43;box-shadow:0 1px 2px rgba(21,34,30,.12)}
+  .gu-row{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(140px,1.6fr) 110px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid #edf1ef;font-size:14px}
+  .gu-row:last-child{border-bottom:0}
+  .gu-row-name{font-weight:700}.gu-row-name small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#5b6b64}
+  .gu-bar{height:10px;background:#edf2ef;border-radius:99px;overflow:hidden}.gu-bar>i{display:block;height:100%;background:#16785b;border-radius:99px}
+  .gu-row-value{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+  .gu-scroll{overflow-x:auto}
+  .gu-grid-table{min-width:720px;font-size:13px}
+  .gu-grid-row{display:grid;grid-template-columns:minmax(220px,2fr) repeat(5,minmax(70px,1fr));align-items:center;border-bottom:1px solid #edf1ef}
+  .gu-grid-row>span{padding:11px 8px;text-align:right;font-variant-numeric:tabular-nums}
+  .gu-grid-row>span:first-child{text-align:left;padding-left:0}
+  .gu-grid-head{background:#fafbfa;color:#4b5a54;font-size:12px;font-weight:700}
+  .gu-grid-head>span:first-child{padding-left:8px}
+  .gu-model-name{word-break:break-all;font-weight:700}
+  .gu-foot{margin-top:12px!important;font-size:12px;color:#5b6b64}
+  .gu-days{display:flex;gap:7px;align-items:flex-end;height:170px;padding-top:8px;overflow-x:auto}
+  .gu-day{min-width:34px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px}
+  .gu-day i{display:block;width:22px;min-height:3px;background:#9fd3bd;border-radius:6px 6px 2px 2px}
+  .gu-day:hover i{background:#16785b}
+  .gu-day b{font-size:9px;color:#4b5a54;writing-mode:vertical-rl;max-height:52px}.gu-day span{font-size:10px;color:#5b6b64;white-space:nowrap}
+  .gu-table-wrap{overflow:auto}
+  .gu-table{width:100%;border-collapse:collapse;min-width:1050px;font-size:12px}
+  .gu-table th,.gu-table td{padding:11px 9px;border-bottom:1px solid #edf1ef;text-align:left;vertical-align:top}
+  .gu-table th{background:#fafbfa;color:#4b5a54;font-weight:700;position:sticky;top:0}
+  .gu-num{text-align:right!important;font-variant-numeric:tabular-nums}
+  .gu-ok{color:#0b5e43;font-weight:900}.gu-fail{color:#b42318;font-weight:900}
+  .gu-error{max-width:230px;color:#a12d2d;word-break:break-word}
+  .gu-empty{padding:26px;text-align:center;color:#5b6b64}
+  .gu-pages{display:flex;justify-content:center;gap:8px;margin-top:16px}
+  .gu-pages a,.gu-pages span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;background:#eef2f0;color:#33443d;text-decoration:none;font-size:13px;font-weight:700}
+  @media(max-width:1000px){.gu-providers{grid-template-columns:1fr 1fr}.gu-strip{grid-template-columns:1fr 1fr}}
+  @media(max-width:640px){.gu-wrap{padding:20px 14px 40px}.gu-providers{grid-template-columns:1fr}.gu-row{grid-template-columns:1fr auto}.gu-bar{grid-column:1/-1;grid-row:2}.gu-filter-actions{width:100%}}
+</style>
 {% endblock %}
-

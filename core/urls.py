@@ -1,5 +1,6 @@
 from . import quantity_views
 from . import gemini_usage_views
+from . import admin_home_views
 from . import ai_topic_pool
 from .ip_tools import ip_lookup_api
 from django.urls import path
@@ -215,6 +216,8 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("contact/", views.contact, name="contact"),
 
     path("dashboard/", views.admin_dashboard, name="admin_dashboard"),
+    path("dashboard/home/", admin_home_views.admin_home, name="admin_home"),
+    path("dashboard/posts/bulk/", views.post_bulk_action, name="post_bulk_action"),
     path("dashboard/stats/", views.site_stats, name="site_stats"),
     path("dashboard/gemini-usage/", gemini_usage_views.gemini_usage_dashboard, name="gemini_usage_dashboard"),
     # CBL_AI_FALLBACK_TOPIC_POOL_V1_URL

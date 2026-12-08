@@ -451,8 +451,8 @@
 
         <header class="adm-head">
             <div>
-                <h1>글 목록 관리</h1>
-                <p>검색하거나 상태·카테고리로 좁혀서 공개, 수정, 삭제합니다.</p>
+                <h1>글 목록</h1>
+                <p>글을 찾아 공개·비공개를 바꾸고, 여러 글을 한 번에 정리합니다.</p>
             </div>
             <a href="{% url 'post_create' %}" class="adm-btn adm-btn-primary">새 글 쓰기</a>
         </header>
@@ -489,9 +489,36 @@
             {% if page.paginator.num_pages > 1 %}· {{ page.number }} / {{ page.paginator.num_pages }}쪽{% endif %}
         </p>
 
+        <div class="adm-list-card">
+        <form id="bulkForm" method="post" action="{% url 'post_bulk_action' %}" class="adm-bulk" data-bulk-form>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label class="adm-bulk-all">
+                <input type="checkbox" data-bulk-all aria-label="이 쪽 글 모두 고르기" {% if not posts %}disabled{% endif %}>
+                <span>이 쪽 모두</span>
+            </label>
+            <p class="adm-bulk-count" data-bulk-count aria-live="polite">글을 고르면 한 번에 처리할 수 있습니다.</p>
+            <div class="adm-bulk-actions">
+                <button type="submit" name="action" value="publish" class="adm-btn" data-bulk-control disabled>공개하기</button>
+                <button type="submit" name="action" value="unpublish" class="adm-btn" data-bulk-control disabled>비공개로</button>
+                <span class="adm-bulk-category">
+                    <select name="category" aria-label="바꿀 카테고리" data-bulk-control disabled>
+                        <option value="">카테고리 선택</option>
+                        {% for code, label in bulk_categories %}
+                            <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" name="action" value="category" class="adm-btn" data-bulk-control disabled>카테고리 바꾸기</button>
+                </span>
+            </div>
+        </form>
+
         <ul class="adm-post-list">
             {% for post in posts %}
                 <li class="adm-post">
+                    <label class="adm-post-check">
+                        <input type="checkbox" name="ids" value="{{ post.pk }}" form="bulkForm" data-bulk-item aria-label="{{ post.title }} 고르기">
+                    </label>
                     <a href="{{ post.get_absolute_url }}" class="adm-post-thumb" tabindex="-1" aria-hidden="true">
                         {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" loading="lazy">{% endif %}
                     </a>
@@ -561,6 +588,7 @@
                 </li>
             {% endfor %}
         </ul>
+        </div>
 
         {% if page.has_other_pages %}
             <nav class="adm-pages" aria-label="쪽 이동">
@@ -586,90 +614,195 @@
 </section>
 
 <style>
-    .adm-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+    .adm-wrap { max-width: 1200px; margin: 0 auto; padding: 32px 36px 56px; color: #15221e; }
     .adm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
-    .adm-head h1 { margin: 0; font-size: 28px; font-weight: 900; color: #0f172a; letter-spacing: -0.03em; }
-    .adm-head p { margin: 6px 0 0; color: #64748b; font-size: 14px; }
+    .adm-head h1 { margin: 0; font-size: 28px; font-weight: 900; color: #15221e; letter-spacing: -0.8px; }
+    .adm-head p { margin: 6px 0 0; color: #5b6b64; font-size: 14px; }
     .adm-btn {
-        display: inline-flex; align-items: center; justify-content: center;
-        height: 36px; padding: 0 14px; border-radius: 10px;
-        border: 1px solid #d7dde5; background: #ffffff; color: #0f172a;
-        font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer; white-space: nowrap;
-        list-style: none;
+        display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+        min-height: 40px; padding: 0 14px; border-radius: 10px;
+        border: 1px solid #cfd8d3; background: #ffffff; color: #24352e;
+        font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap;
+        list-style: none; font-family: inherit;
     }
-    .adm-btn:hover { border-color: #94a3b8; background: #f8fafc; }
-    .adm-btn-primary { background: #0f172a; border-color: #0f172a; color: #ffffff; }
-    .adm-btn-primary:hover { background: #1e293b; border-color: #1e293b; }
-    .adm-link { color: #64748b; font-size: 13px; font-weight: 700; }
-    .adm-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #e5e7eb; margin-bottom: 14px; }
-    .adm-tabs a { padding: 10px 14px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: #64748b; font-size: 14px; font-weight: 800; text-decoration: none; }
-    .adm-tabs a b { margin-left: 4px; color: #94a3b8; font-weight: 800; }
-    .adm-tabs a.is-active { color: #0f172a; border-bottom-color: #0f172a; }
-    .adm-tabs a.is-active b { color: #0f172a; }
-    .adm-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .adm-btn:hover { border-color: #9fb3aa; color: #15221e; }
+    .adm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .adm-btn-primary { background: #16785b; border-color: #16785b; color: #ffffff; }
+    .adm-btn-primary:hover { background: #0f6249; border-color: #0f6249; color: #ffffff; }
+    .adm-head .adm-btn { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
+    .adm-link { color: #0b5e43; font-size: 13px; font-weight: 700; }
+    .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #dfe6e2; margin-bottom: 16px; }
+    .adm-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: #4b5a54; font-size: 14px; font-weight: 500; text-decoration: none; }
+    .adm-tabs a b { margin-left: 5px; color: #5b6b64; font-size: 12px; font-weight: 500; }
+    .adm-tabs a:hover { color: #15221e; }
+    .adm-tabs a.is-active { color: #0b5e43; border-bottom-color: #16785b; font-weight: 700; }
+    .adm-tabs a.is-active b { color: #3f4f48; }
+    .adm-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .adm-filter input[type=search], .adm-filter select {
-        height: 36px; padding: 0 12px; border: 1px solid #d7dde5; border-radius: 10px;
-        background: #ffffff; color: #0f172a; font-size: 14px;
+        min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid #cfd8d3; border-radius: 10px;
+        background: #ffffff; color: #15221e; font-size: 14px; font-family: inherit;
     }
-    .adm-filter input[type=search] { flex: 1 1 260px; min-width: 200px; }
-    .adm-result { margin: 14px 0 8px; color: #64748b; font-size: 13px; font-weight: 700; }
-    .adm-post-list { list-style: none; margin: 0; padding: 0; border: 1px solid #e5e7eb; border-radius: 14px; background: #ffffff; }
-    .adm-post { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 16px; border-top: 1px solid #eef1f4; }
+    .adm-filter input[type=search] { flex: 1 1 260px; min-width: 200px; padding: 0 14px; }
+    .adm-filter .adm-btn { min-height: 44px; }
+    .adm-result { margin: 16px 0 10px; color: #5b6b64; font-size: 13px; font-weight: 700; }
+    .adm-list-card { border: 1px solid #e1e7e4; border-radius: 16px; background: #ffffff; overflow: visible; }
+    .adm-bulk {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        padding: 10px 16px; border-bottom: 1px solid #e1e7e4; border-radius: 16px 16px 0 0; background: #fafbfa;
+    }
+    .adm-bulk.is-active { background: #f0f7f3; }
+    .adm-bulk-all { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: #4b5a54; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .adm-bulk-all input, .adm-post-check input { width: 18px; height: 18px; accent-color: #16785b; cursor: pointer; }
+    .adm-bulk-count { flex: 1 1 200px; margin: 0; color: #5b6b64; font-size: 13px; }
+    .adm-bulk.is-active .adm-bulk-count { color: #0b5e43; font-size: 14px; font-weight: 700; }
+    .adm-bulk-actions, .adm-bulk-category { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .adm-bulk select {
+        min-height: 40px; padding: 0 10px; border: 1px solid #cfd8d3; border-radius: 10px;
+        background: #ffffff; color: #15221e; font-size: 13px; font-family: inherit;
+    }
+    .adm-bulk select:disabled { opacity: 0.45; }
+    .adm-post-list { list-style: none; margin: 0; padding: 0; }
+    .adm-post { display: grid; grid-template-columns: 28px 88px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid #edf1ef; }
     .adm-post:first-child { border-top: 0; }
-    .adm-post:hover { background: #fafbfc; }
-    .adm-post-thumb { display: block; width: 88px; height: 58px; border-radius: 8px; overflow: hidden; background: #f1f5f9; }
+    .adm-post:last-child { border-radius: 0 0 16px 16px; }
+    .adm-post:hover { background: #fafbfa; }
+    .adm-post.is-selected { background: #f0f7f3; }
+    .adm-post-check { display: flex; align-items: center; justify-content: center; min-width: 28px; min-height: 44px; cursor: pointer; }
+    .adm-post-thumb { display: block; width: 88px; height: 58px; border-radius: 8px; overflow: hidden; background: #eef2f0; }
     .adm-post-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .adm-post-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
-    .adm-chip { display: inline-flex; padding: 2px 8px; border-radius: 6px; background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 800; }
-    .adm-chip.is-published { background: #dcfce7; color: #166534; }
-    .adm-chip.is-draft { background: #fef3c7; color: #92400e; }
-    .adm-chip.is-passed { background: #e0f2fe; color: #075985; }
-    .adm-chip.is-failed { background: #fee2e2; color: #991b1b; }
-    .adm-post-title { display: block; color: #0f172a; font-size: 15px; font-weight: 800; line-height: 1.45; text-decoration: none; word-break: keep-all; }
-    .adm-post-title:hover { text-decoration: underline; }
-    .adm-post-meta { margin: 4px 0 0; color: #94a3b8; font-size: 12px; }
+    .adm-chip { display: inline-flex; padding: 2px 9px; border-radius: 999px; background: #eef2f0; color: #4b5a54; font-size: 11px; font-weight: 700; }
+    .adm-chip.is-published { background: #e3f2ec; color: #0b5e43; }
+    .adm-chip.is-draft { background: #fff1dc; color: #8a4508; }
+    .adm-chip.is-passed { background: #e6f0fb; color: #1d4f91; }
+    .adm-chip.is-failed { background: #fde8e8; color: #a12d2d; }
+    .adm-post-title { display: block; color: #15221e; font-size: 15px; font-weight: 700; line-height: 1.45; text-decoration: none; word-break: keep-all; }
+    .adm-post-title:hover { color: #0b5e43; text-decoration: underline; }
+    .adm-post-meta { margin: 4px 0 0; color: #5b6b64; font-size: 12px; }
     .adm-post-actions { display: flex; align-items: center; gap: 6px; }
     .adm-post-actions form { margin: 0; }
     .adm-more { position: relative; }
     .adm-more > summary::-webkit-details-marker { display: none; }
-    .adm-more > summary { width: 36px; padding: 0; }
+    .adm-more > summary { width: 40px; padding: 0; }
     .adm-more-menu {
         position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 180px;
-        padding: 6px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+        padding: 6px; border: 1px solid #e1e7e4; border-radius: 12px; background: #ffffff;
+        box-shadow: 0 12px 32px rgba(21, 34, 30, 0.14);
     }
     .adm-more-menu form { margin: 0; }
     .adm-more-menu a, .adm-more-menu button {
-        display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: none;
-        color: #0f172a; font-size: 13px; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer;
+        display: block; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: none;
+        color: #15221e; font-size: 13px; font-weight: 700; text-align: left; text-decoration: none; cursor: pointer; font-family: inherit;
     }
-    .adm-more-menu a:hover, .adm-more-menu button:hover { background: #f1f5f9; }
+    .adm-more-menu a:hover, .adm-more-menu button:hover { background: #f1f5f3; }
     /* style.css가 예전 목록용으로 쇼츠 버튼을 크게 칠한다(!important). 메뉴 안에서는 다른 항목과 같게. */
     .adm-more-menu form[action*="generate-shorts"] { display: block !important; }
     .adm-more-menu form[action*="generate-shorts"] button {
         display: block !important; min-width: 0 !important; width: 100% !important; height: auto !important;
-        padding: 9px 10px !important; border-radius: 8px !important; background: none !important;
-        color: #0f172a !important; font-size: 13px !important; font-weight: 700 !important;
+        padding: 10px !important; border-radius: 8px !important; background: none !important;
+        color: #15221e !important; font-size: 13px !important; font-weight: 700 !important;
         line-height: 1.4 !important; text-align: left !important; transform: none !important; filter: none !important;
     }
-    .adm-more-menu form[action*="generate-shorts"] button:hover { background: #f1f5f9 !important; }
-    .adm-more-menu .is-danger { color: #b91c1c; }
-    .adm-more-menu .is-danger:hover { background: #fef2f2; }
-    .adm-empty { padding: 40px 20px; text-align: center; color: #64748b; font-weight: 700; }
+    .adm-more-menu form[action*="generate-shorts"] button:hover { background: #f1f5f3 !important; }
+    .adm-more-menu .is-danger { color: #b42318; }
+    .adm-more-menu .is-danger:hover { background: #fdf0ef; }
+    .adm-empty { padding: 40px 20px; text-align: center; color: #5b6b64; font-weight: 700; }
     .adm-pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 20px; }
-    .adm-pages a, .adm-pages span { min-width: 36px; height: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 13px; font-weight: 800; color: #475569; text-decoration: none; }
-    .adm-pages a:hover { background: #f1f5f9; }
-    .adm-pages .is-active { background: #0f172a; color: #ffffff; }
-    .adm-pages .adm-gap { min-width: 20px; padding: 0; color: #94a3b8; }
+    .adm-pages a, .adm-pages span { min-width: 40px; height: 40px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 13px; font-weight: 700; color: #4b5a54; text-decoration: none; }
+    .adm-pages a:hover { background: #e7eeea; }
+    .adm-pages .is-active { background: #16785b; color: #ffffff; }
+    .adm-pages .adm-gap { min-width: 20px; padding: 0; color: #8a9a93; }
     @media (max-width: 760px) {
+        .adm-wrap { padding: 20px 14px 40px; }
         .adm-head { flex-direction: column; align-items: stretch; }
-        .adm-post { grid-template-columns: 64px minmax(0, 1fr); }
+        .adm-post { grid-template-columns: 28px 64px minmax(0, 1fr); gap: 10px; padding: 12px; }
         .adm-post-thumb { width: 64px; height: 44px; }
         .adm-post-actions { grid-column: 1 / -1; justify-content: flex-end; }
+        .adm-bulk { padding: 10px 12px; }
     }
 </style>
 
 <script>
+    // 여러 글 고르기: 고른 수를 보여 주고, 고른 글이 있을 때만 일괄 버튼을 켠다.
+    (function () {
+        var form = document.querySelector("[data-bulk-form]");
+        if (!form) {
+            return;
+        }
+        var all = form.querySelector("[data-bulk-all]");
+        var count = form.querySelector("[data-bulk-count]");
+        var controls = form.querySelectorAll("[data-bulk-control]");
+        var items = document.querySelectorAll("[data-bulk-item]");
+        var idleText = count.textContent;
+        var reviewLimit = {{ bulk_review_limit|default:5 }};
+
+        function picked() {
+            return Array.prototype.filter.call(items, function (box) { return box.checked; });
+        }
+
+        function refresh() {
+            var n = picked().length;
+            form.classList.toggle("is-active", n > 0);
+            count.textContent = n ? n + "개 선택됨" : idleText;
+            controls.forEach(function (el) { el.disabled = n === 0; });
+            items.forEach(function (box) {
+                var row = box.closest(".adm-post");
+                if (row) {
+                    row.classList.toggle("is-selected", box.checked);
+                }
+            });
+            if (all) {
+                all.checked = n > 0 && n === items.length;
+                all.indeterminate = n > 0 && n < items.length;
+            }
+        }
+
+        if (all) {
+            all.addEventListener("change", function () {
+                items.forEach(function (box) { box.checked = all.checked; });
+                refresh();
+            });
+        }
+        items.forEach(function (box) { box.addEventListener("change", refresh); });
+
+        form.addEventListener("submit", function (event) {
+            var n = picked().length;
+            var button = event.submitter;
+            var action = button ? button.value : "";
+            var message = "";
+            if (!n) {
+                event.preventDefault();
+                return;
+            }
+            if (action === "publish") {
+                message = n + "개 글을 공개할까요?\nAI 글은 공개 전에 품질 검토를 한 번 더 해서 한 번에 " + reviewLimit + "개까지 처리합니다.";
+            } else if (action === "unpublish") {
+                message = n + "개 글을 비공개 초안으로 바꿀까요?";
+            } else if (action === "category") {
+                var select = form.querySelector("select[name=category]");
+                if (!select.value) {
+                    event.preventDefault();
+                    alert("바꿀 카테고리를 먼저 골라 주세요.");
+                    select.focus();
+                    return;
+                }
+                message = n + "개 글의 카테고리를 '" + select.options[select.selectedIndex].text + "'(으)로 바꿀까요?";
+            }
+            if (message && !confirm(message)) {
+                event.preventDefault();
+                return;
+            }
+            if (button) {
+                setTimeout(function () {
+                    controls.forEach(function (el) { el.disabled = true; });
+                    button.textContent = "처리 중…";
+                }, 0);
+            }
+        });
+
+        refresh();
+    })();
+
     // 열린 "⋯" 메뉴는 바깥을 누르거나 다른 메뉴를 열면 닫는다.
     document.addEventListener("click", function (event) {
         document.querySelectorAll(".adm-more[open]").forEach(function (menu) {
