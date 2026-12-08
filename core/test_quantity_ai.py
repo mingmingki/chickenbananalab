@@ -226,10 +226,11 @@ class QuantityAiClientSetupTests(SimpleTestCase):
             self.assertIsNone(quantity_ai.get_ai_client())
 
     def test_a_quantity_key_does_not_switch_on_features_that_read_the_shared_name(self):
-        from core.job_views import get_openai_client
-        with patch.dict("os.environ", {"OPENAI_QUANTITY_API_KEY": "from-env", "OPENAI_API_KEY": ""}), \
-                patch("core.job_views.load_dotenv", None):
-            self.assertIsNone(get_openai_client())
+        from core import gpt_ai
+        from core.job_views import interview_analysis_available
+        env = {"OPENAI_QUANTITY_API_KEY": "from-env", "OPENAI_API_KEY": "", "OPENAI_BLOG_API_KEY": ""}
+        with patch.dict("os.environ", env), patch.object(gpt_ai, "ENABLED", True):
+            self.assertFalse(interview_analysis_available())
 
     def test_sdk_is_set_up_with_long_timeout_and_retries(self):
         with patch.dict("os.environ", {"OPENAI_QUANTITY_API_KEY": "from-env"}):

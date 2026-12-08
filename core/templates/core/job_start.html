@@ -1119,7 +1119,7 @@ AI건설 구인구직 영상 면접 화면. 2026-12-08까지는 홈 화면의 �
       window.setTimeout(function () { renderAiInterviewReport(data.result); }, 250);
     } catch (error) {
       console.error('[AI Job Analysis]', error);
-      botSay('AI 분석 중 오류가 발생했습니다.<br>' + esc(error.message || 'OpenAI 키와 서버 설정을 확인해 주세요.'));
+      botSay('AI 분석 중 오류가 발생했습니다.<br>' + esc(error.message || '잠시 뒤 다시 시도해 주세요.'));
     }
   }
 
@@ -1237,33 +1237,6 @@ AI건설 구인구직 영상 면접 화면. 2026-12-08까지는 홈 화면의 �
   }
 
 
-  function showQuestion() {
-    if (state.qIdx >= state.questions.length) { finishInterview(); return; }
-    var idx = state.qIdx;
-    add('<div class="int-card"><div class="int-meta"><span class="rec-dot"></span>질문 ' + (idx + 1) + ' / ' + state.questions.length + ' · ' + esc(state.field) + '</div><div class="int-q">' + esc(state.questions[idx]) + '</div></div><div class="ans-row"><textarea id="job-answer" rows="2" placeholder="답변을 입력하세요…"></textarea><button type="button" class="ans-send" id="job-answer-send">↑</button></div>');
-    var ta = document.getElementById('job-answer');
-    var bt = document.getElementById('job-answer-send');
-    function submit() {
-      var v = ta.value.trim();
-      if (!v) return;
-      var row = ta.closest('.ans-row');
-      if (row) row.remove();
-      add(userRow(v));
-      state.answers.push(v);
-      state.qIdx += 1;
-      window.setTimeout(showQuestion, 250);
-    }
-    bt.addEventListener('click', submit);
-    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } });
-    ta.focus();
-  }
-  function finishInterview() {
-    botSay('면접 완료! AI가 답변을 정리했어요.');
-    window.setTimeout(function () {
-      add('<div class="report-card"><div class="rpt-title">📋 AI 면접 분석 리포트 초안</div><span class="grade-badge">A등급</span><div class="rpt-row"><span>직무 적합도</span><span>' + esc(state.field) + ' 중심</span></div><div class="rpt-row"><span>경력 난이도</span><span>' + esc(state.career) + '</span></div><div class="rpt-row"><span>답변 수</span><span>' + state.answers.length + '개</span></div><div class="tag-list"><span class="tag">실무형 질문</span><span class="tag">면접 리포트</span><span class="tag">OpenAI 연결 예정</span></div></div>');
-      botSay('다음 단계에서 OpenAI 분석과 PDF 보고서 다운로드를 연결하면 됩니다.');
-    }, 350);
-  }
   function handleInput() {
     var v = inputEl.value.trim();
     if (!v) return;

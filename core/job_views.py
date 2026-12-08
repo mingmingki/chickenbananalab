@@ -1,6 +1,6 @@
 """
 AI건설 구인구직 — job_views.py
-카카오톡 스타일 채팅 기반 구직자 면접 + OpenAI 분석 보고서
+채팅으로 진행하는 구직자 영상 면접 + GPT 분석 결과표(core/gpt_ai.py)
 
 필요 패키지:
     pip install openai reportlab
@@ -22,43 +22,20 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-try:
-    from openai import OpenAI
-except Exception:
-    OpenAI = None
-
-
-try:
-    from dotenv import load_dotenv
-except Exception:
-    load_dotenv = None
-
-# CBL_AI_JOB_ENV_AUTO_LOAD_V1_1
+from . import gpt_ai
 
 logger = logging.getLogger(__name__)
 
-
-def _openai_api_key():
-    return (
-        getattr(settings, "OPENAI_API_KEY", "")
-        or getattr(settings, "OPENAI_KEY", "")
-        or os.environ.get("OPENAI_API_KEY", "")
-    )
+# 2026-12-08 사용자 요청("지피티로"): 면접 받아쓰기·결과표 분석도 블로그와 같은 GPT 설정
+# (core/gpt_ai.py, OPENAI_BLOG_API_KEY)을 쓴다. 예전에는 서버에 없는 OPENAI_API_KEY를 찾아
+# 운영에서 늘 "AI 면접은 지금 준비 중"이었다. 호출은 AI 사용량 표에 남는다.
+INTERVIEW_MODEL = os.environ.get("OPENAI_BLOG_INTERVIEW_MODEL", "").strip() or gpt_ai.TEXT_MODEL
+NOT_READY_MESSAGE = "AI 면접을 지금 쓸 수 없습니다(GPT 설정 필요)."
 
 
 def interview_analysis_available():
-    """면접 입구에서 분석을 쓸 수 있는지 확인합니다."""
-    return bool(OpenAI and _openai_api_key())
-
-
-def get_openai_client():
-    """프로젝트 .env, Django 설정 또는 서버 환경변수에서 API 키를 읽습니다."""
-    if load_dotenv:
-        load_dotenv(Path(settings.BASE_DIR) / ".env", override=False)
-    api_key = _openai_api_key()
-    if not OpenAI or not api_key:
-        return None
-    return OpenAI(api_key=api_key)
+    """면접 입구에서 받아쓰기·분석을 쓸 수 있는지 확인합니다."""
+    return gpt_ai.is_configured()
 
 
 # ─────────────────────────────────────────────
@@ -413,27 +390,19 @@ def api_transcribe_answer(request):
         duration = 0
     question = str(request.POST.get("question", ""))[:2000]
 
-    client = get_openai_client()
-    if client is None:
-        return JsonResponse({"ok": False, "error": "OPENAI_API_KEY 또는 openai 패키지 설정이 필요합니다."}, status=503)
+    if not interview_analysis_available():
+        return JsonResponse({"ok": False, "error": NOT_READY_MESSAGE}, status=503)
 
     try:
-        transcription = client.audio.transcriptions.create(
-            model=getattr(settings, "OPENAI_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe"),
-            file=(original_name, media.read(), media.content_type or "application/octet-stream"),
-            language="ko",
-            response_format="text",
+        transcript = gpt_ai.transcribe(
+            (original_name, media.read(), media.content_type or "application/octet-stream"),
             prompt="건축·건설 면접입니다. 철근콘크리트, 거푸집, 기성, 설계변경, 실행예산, 수량산출, Revit, Navisworks, Dynamo, BIM 용어를 정확히 전사하세요.",
         )
-        transcript = getattr(transcription, "text", None)
-        if transcript is None:
-            transcript = str(transcription)
-        transcript = transcript.strip()
         if not transcript:
             transcript = "(음성 답변을 인식하지 못했습니다.)"
     except Exception:
         logger.exception("AI 면접 음성 전사 실패")
-        return JsonResponse({"ok": False, "error": "음성 전사에 실패했습니다. OpenAI 키·모델·파일 형식을 확인해 주세요."}, status=502)
+        return JsonResponse({"ok": False, "error": "음성 전사에 실패했습니다. 잠시 뒤 다시 시도해 주세요."}, status=502)
 
     answer = _normalize_answer_record({
         "q_index": q_index,
@@ -453,7 +422,7 @@ def api_transcribe_answer(request):
 
 
 # ─────────────────────────────────────────────
-#  API: OpenAI 면접 분석
+#  API: GPT 면접 분석
 # ─────────────────────────────────────────────
 @require_POST
 def api_analyze_interview(request):
@@ -501,31 +470,22 @@ def api_analyze_interview(request):
           "전사가 불명확하거나 답변이 없으면 그 한계를 평가에 명시하세요."
     )
 
-    client = get_openai_client()
-    if client is None:
-        return JsonResponse({"ok": False, "error": "OPENAI_API_KEY 또는 openai 패키지 설정이 필요합니다."}, status=503)
+    if not interview_analysis_available():
+        return JsonResponse({"ok": False, "error": NOT_READY_MESSAGE}, status=503)
 
     try:
-        response = client.responses.create(
-            model=getattr(settings, "OPENAI_INTERVIEW_MODEL", "gpt-5.6"),
-            input=[
+        raw = gpt_ai.generate_structured(
+            [
                 {"role": "system", "content": ANALYSIS_SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
             ],
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "construction_interview_report",
-                    "schema": INTERVIEW_RESULT_SCHEMA,
-                    "strict": True,
-                }
-            },
+            schema=INTERVIEW_RESULT_SCHEMA,
+            name="construction_interview_report",
+            model=INTERVIEW_MODEL,
             max_output_tokens=2400,
-            store=False,
         )
-        raw = (response.output_text or "").strip()
         if not raw:
-            raise ValueError("OpenAI 응답에 분석 본문이 없습니다.")
+            raise ValueError("GPT 응답에 분석 본문이 없습니다.")
         result = json.loads(raw)
         scores, overall_score, grade = _score_grade(result.get("scores", {}))
         result["scores"] = scores
@@ -533,7 +493,7 @@ def api_analyze_interview(request):
         result["grade"] = grade
     except Exception:
         logger.exception("AI 면접 구조화 분석 실패")
-        return JsonResponse({"ok": False, "error": "AI 면접 분석에 실패했습니다. OpenAI 키·모델 설정과 서버 로그를 확인해 주세요."}, status=502)
+        return JsonResponse({"ok": False, "error": "AI 면접 분석에 실패했습니다. 잠시 뒤 다시 시도해 주세요."}, status=502)
 
     request.session["job_result"] = result
     request.session["job_profile"] = clean_profile
