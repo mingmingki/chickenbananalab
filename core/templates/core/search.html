@@ -1,51 +1,72 @@
 {% extends "core/base.html" %}
-{% block title %}검색 결과 | ABCHICKEND{% endblock %}
+{% block title %}{% if query %}“{{ query }}” 검색 결과{% else %}통합 검색{% endif %} | ABCHICKEND{% endblock %}
 {% block robots %}
     <meta name="robots" content="noindex, follow">
 {% endblock %}
 
 {% block content %}
+{% include "core/_content_list_style.html" %}
+<style>
+.cbl-search-hero{background:linear-gradient(180deg,#f3faf9,#f7f9fa);border-bottom:1px solid #e5ecea}
+.cbl-search-hero .cbl-list-wrap{padding-top:44px;padding-bottom:32px;text-align:center}
+.cbl-search-hero h1{margin:0 0 20px;font-size:32px;font-weight:900;letter-spacing:-.03em;color:#101821}
+.cbl-search-form{display:flex;align-items:center;max-width:720px;margin:0 auto;padding:6px 6px 6px 22px;border:2px solid #0aa393;border-radius:999px;background:#fff;box-shadow:0 8px 24px rgba(10,163,147,.12)}
+.cbl-search-form input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;padding:10px 0;color:#101821}
+.cbl-search-form button{width:46px;height:46px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:#0aa393;color:#fff;cursor:pointer}
+.cbl-search-form button:hover{background:#008c8c}
+.cbl-search-form svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.cbl-search-count{margin:16px 0 0;color:#4b5563;font-size:15px}
+.cbl-search-count b{color:#007f7a}
+.cbl-search-sub{margin:0 0 18px;font-size:20px;font-weight:900;color:#101821}
+@media (max-width:760px){.cbl-search-hero h1{font-size:25px}.cbl-search-form input{font-size:16px}}
+</style>
 
-<section class="search-result-hero">
-    <div class="container">
-        <h1>통합 검색</h1>
-
-        <form class="main-search small" action="{% url 'search' %}" method="get">
-            <input type="text" name="q" value="{{ query }}" placeholder="검색어를 입력하세요">
-            <button type="submit">⌕</button>
-        </form>
-
-        {% if query %}
-            <p class="result-count">
-                “{{ query }}” 검색 결과 {{ results|length }}개
-            </p>
-        {% else %}
-            <p class="result-count">
-                검색어를 입력해주세요.
-            </p>
-        {% endif %}
-    </div>
+<section class="cbl-search-hero">
+  <div class="cbl-list-wrap">
+    <h1>통합 검색</h1>
+    <form class="cbl-search-form" action="{% url 'search' %}" method="get" role="search">
+      <input type="search" name="q" value="{{ query }}" placeholder="글, 동영상 제목이나 내용을 검색하세요" aria-label="검색어" maxlength="80" {% if not query %}autofocus{% endif %}>
+      <button type="submit" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.6"></circle><path d="M15.7 15.7 21 21"></path></svg></button>
+    </form>
+    {% if query %}
+      <p class="cbl-search-count">“{{ query }}” 검색 결과 <b>{{ result_count }}개</b></p>
+    {% else %}
+      <p class="cbl-search-count">찾고 싶은 낱말을 입력하세요. 여러 낱말을 띄어 쓰면 모두 들어간 글을 찾습니다.</p>
+    {% endif %}
+  </div>
 </section>
 
-<section class="section">
-    <div class="container">
-        <div class="post-grid">
-            {% for post in results %}
-                <a href="{{ post.get_absolute_url }}" class="post-card">
-                    <strong>{{ post.get_category_display }}</strong>
-                    <h3>{{ post.title }}</h3>
-                    <p>{{ post.content|striptags|cut:"&nbsp;"|cut:"&amp;nbsp;"|truncatechars:90 }}</p>
-                </a>
-            {% empty %}
-                {% if query %}
-                    <div class="empty-box">
-                        <h3>검색 결과가 없습니다.</h3>
-                        <p>다른 검색어로 다시 검색해보세요.</p>
-                    </div>
-                {% endif %}
-            {% endfor %}
+<section class="cbl-list-wrap">
+  {% if query %}
+    <div class="cbl-list-grid">
+      {% for post in page.object_list %}
+        {% include "core/_content_card.html" %}
+      {% empty %}
+        <div class="cbl-list-empty">
+          <strong>검색 결과가 없습니다.</strong>
+          낱말을 줄이거나 다른 표현으로 다시 검색해 보세요.
         </div>
+      {% endfor %}
     </div>
-</section>
 
+    {% if page_links %}
+    <nav class="cbl-list-pages" aria-label="페이지">
+      {% if page.has_previous %}<a href="?q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}" aria-label="이전 페이지">‹</a>{% endif %}
+      {% for number in page_links %}
+        {% if number == page.paginator.ELLIPSIS %}<span class="gap">…</span>
+        {% elif number == page.number %}<span class="current" aria-current="page">{{ number }}</span>
+        {% else %}<a href="?q={{ query|urlencode }}&amp;page={{ number }}">{{ number }}</a>{% endif %}
+      {% endfor %}
+      {% if page.has_next %}<a href="?q={{ query|urlencode }}&amp;page={{ page.next_page_number }}" aria-label="다음 페이지">›</a>{% endif %}
+    </nav>
+    {% endif %}
+  {% elif recent_posts %}
+    <h2 class="cbl-search-sub">최근 올라온 글</h2>
+    <div class="cbl-list-grid">
+      {% for post in recent_posts %}
+        {% include "core/_content_card.html" %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
 {% endblock %}

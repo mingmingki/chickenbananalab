@@ -2,6 +2,7 @@ from . import quantity_views
 from . import gemini_usage_views
 from . import admin_home_views
 from . import ai_post_page
+from . import content_list
 from .ip_tools import ip_lookup_api
 from django.urls import path
 from . import views
@@ -173,7 +174,8 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("tools/ip-lookup/", ip_lookup_api, name="ip_lookup_api"),
     path("", views.home, name="home"),
     path("experience-vault/", views.experience_vault, name="experience_vault"),
-    path("search/", views.search, name="search"),
+    path("search/", content_list.search, name="search"),
+    path("latest/", content_list.content_list, name="content_list"),
 
     path("architecture/", views.category_page, {"slug": "architecture"}, name="architecture"),
     path("construction-work/", views.category_page, {"slug": "construction_work"}, name="construction_work"),

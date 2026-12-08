@@ -2058,13 +2058,91 @@
       <a href="{% url 'search' %}" class="cbl-header-v7-icon" aria-label="검색">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.6"></circle><path d="M15.7 15.7 21 21"></path></svg>
       </a>
-      <button type="button" class="cbl-header-v7-icon cbl-header-v7-bell" aria-label="알림">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6.5-2.7 7.1-3 9h18c-.3-1.9-3-2.5-3-9"></path><path d="M10 21h4"></path></svg>
-        <i></i>
-      </button>
+      <div class="cbl-notice" data-cbl-notice data-latest="{% if notice_posts %}{{ notice_posts.0.ts }}{% else %}0{% endif %}">
+        <button type="button" class="cbl-header-v7-icon cbl-header-v7-bell" aria-label="새 글 알림" aria-haspopup="dialog" aria-expanded="false" aria-controls="cblNoticePanel" data-cbl-notice-toggle>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6.5-2.7 7.1-3 9h18c-.3-1.9-3-2.5-3-9"></path><path d="M10 21h4"></path></svg>
+          <i hidden></i>
+        </button>
+        <div class="cbl-notice-panel" id="cblNoticePanel" role="dialog" aria-label="새 글 알림" hidden>
+          <div class="cbl-notice-head"><strong>새 글 알림</strong><span>최근 등록된 글</span></div>
+          <ul>
+            {% for notice in notice_posts %}
+            <li><a href="{{ notice.url }}" data-ts="{{ notice.ts }}">
+              <span class="cbl-notice-cat">{{ notice.label }}<em class="cbl-notice-new" hidden>NEW</em></span>
+              <small>{{ notice.when }}</small>
+              <b>{{ notice.title|striptags|truncatechars:56 }}</b>
+            </a></li>
+            {% empty %}
+            <li class="cbl-notice-empty">아직 등록된 글이 없습니다.</li>
+            {% endfor %}
+          </ul>
+          <a class="cbl-notice-all" href="{% url 'content_list' %}">최신 콘텐츠 전체 보기 →</a>
+        </div>
+      </div>
     </div>
   </div>
 </header>
+
+<!-- CBL_NEW_POST_NOTICE_START -->
+<style>
+.cbl-notice{position:relative;display:inline-flex}
+.cbl-header-v7-bell i[hidden]{display:none!important}
+.cbl-notice-panel{position:absolute;right:0;top:calc(100% + 10px);width:360px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #e5ecea;border-radius:16px;box-shadow:0 18px 48px rgba(16,24,33,.16);z-index:1700;overflow:hidden;text-align:left}
+.cbl-notice-panel[hidden]{display:none!important}
+.cbl-notice-head{display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px 12px;border-bottom:1px solid #eef2f2}
+.cbl-notice-head strong{font-size:16px;font-weight:900;color:#101821}
+.cbl-notice-head span{font-size:12px;color:#8a949b}
+.cbl-notice-panel ul{list-style:none;margin:0;padding:6px 0;max-height:min(60vh,430px);overflow:auto}
+.cbl-notice-panel li a{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:10px 18px;color:#101821;text-decoration:none}
+.cbl-notice-panel li a:hover,.cbl-notice-panel li a:focus-visible{background:#f2f9f8;outline:none}
+.cbl-notice-cat{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:900;color:#0a8f82}
+.cbl-notice-new{padding:1px 6px;border-radius:999px;background:#ff5a5f;color:#fff;font-size:10px;font-style:normal;font-weight:900;letter-spacing:.03em}
+.cbl-notice-new[hidden]{display:none}
+.cbl-notice-panel li small{font-size:12px;color:#8a949b;white-space:nowrap}
+.cbl-notice-panel li b{grid-column:1/-1;font-size:14px;font-weight:750;line-height:1.45;color:#172229}
+.cbl-notice-empty{padding:28px 18px;text-align:center;color:#6b7280;font-size:14px}
+.cbl-notice-all{display:block;padding:12px 18px;border-top:1px solid #eef2f2;text-align:center;font-weight:800;font-size:14px;color:#007f7a!important;text-decoration:none!important}
+.cbl-notice-all:hover{background:#f2f9f8}
+@media (max-width:760px){.cbl-notice-panel{position:fixed;left:12px;right:12px;width:auto;max-width:none}}
+</style>
+<script>
+(function(){
+  var box=document.querySelector('[data-cbl-notice]');
+  if(!box) return;
+  var btn=box.querySelector('[data-cbl-notice-toggle]');
+  var panel=box.querySelector('.cbl-notice-panel');
+  var dot=btn.querySelector('i');
+  var KEY='cblNoticeSeen';
+  var latest=parseInt(box.getAttribute('data-latest')||'0',10)||0;
+  var FRESH_SECONDS=3*86400;
+  function readSeen(){try{return parseInt(localStorage.getItem(KEY)||'0',10)||0;}catch(e){return 0;}}
+  function since(){var seen=readSeen();return seen||(Date.now()/1000-FRESH_SECONDS);}
+  // 처음 온 사람은 3일 안에 올라온 글이 있을 때, 다녀간 사람은 마지막으로 본 뒤 새 글이 있을 때 점을 켠다.
+  if(latest && latest>since()) dot.hidden=false;
+  function open(){
+    var from=since();
+    panel.querySelectorAll('[data-ts]').forEach(function(link){
+      var badge=link.querySelector('.cbl-notice-new');
+      if(badge) badge.hidden=!(parseInt(link.getAttribute('data-ts'),10)>from);
+    });
+    if(window.innerWidth<=760){
+      var header=document.querySelector('.site-header');
+      panel.style.top=((header?header.getBoundingClientRect().bottom:64)+8)+'px';
+    }else{
+      panel.style.top='';
+    }
+    panel.hidden=false;
+    btn.setAttribute('aria-expanded','true');
+    dot.hidden=true;
+    try{if(latest) localStorage.setItem(KEY,String(latest));}catch(e){}
+  }
+  function close(){panel.hidden=true;btn.setAttribute('aria-expanded','false');}
+  btn.addEventListener('click',function(e){e.stopPropagation();if(panel.hidden){open();}else{close();}});
+  document.addEventListener('click',function(e){if(!panel.hidden&&!box.contains(e.target)) close();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!panel.hidden){close();btn.focus();}});
+})();
+</script>
+<!-- CBL_NEW_POST_NOTICE_END -->
 
 {% if messages %}
     <div style="
@@ -2162,7 +2240,7 @@
   <div class="cbl-footer-inner">
     <div><h3>바로가기</h3><p><a href="{% url 'privacy' %}">개인정보처리방침</a> · <a href="{% url 'terms' %}">이용약관</a> · <a href="{% url 'contact' %}">문의하기</a></p></div>
     <div class="cbl-footer-divider"></div>
-    <div><h3>문의</h3><p>Email. chickenbananalab@gmail.com</p></div>
+    <div><h3>문의</h3><p>Email. <a href="mailto:abchickend@gmail.com">abchickend@gmail.com</a></p></div>
   </div>
   <div class="cbl-footer-copy">© 2026 ABCHICKEND. All rights reserved.</div>
 </footer>
