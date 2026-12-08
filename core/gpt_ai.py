@@ -33,6 +33,10 @@ SEARCH_MODEL = _env("OPENAI_BLOG_SEARCH_MODEL", TEXT_MODEL)
 IMAGE_MODEL = _env("OPENAI_BLOG_IMAGE_MODEL", "gpt-image-2.6-flare")
 # AI 면접(core/job_views.py) 답변 받아쓰기
 TRANSCRIBE_MODEL = _env("OPENAI_BLOG_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe")
+# 글 제목끼리 뜻이 얼마나 가까운지 잴 때 쓴다(이미 쓴 글과 겹치는 주제 거르기).
+EMBED_MODEL = _env("OPENAI_BLOG_EMBED_MODEL", "text-embedding-3-small")
+EMBED_DIMENSIONS = 512
+EMBED_BATCH = 1000
 IMAGE_QUALITY = _env("OPENAI_BLOG_IMAGE_QUALITY", "medium")
 IMAGE_SIZE = _env("OPENAI_BLOG_IMAGE_SIZE", "1536x864")
 IMAGE_FORMAT = "jpeg"
@@ -143,6 +147,37 @@ def generate_text(prompt, *, json_mode=False, model=None, timeout=None, max_outp
     client = _client(timeout)
     response = _call(model, prompt, lambda: client.responses.create(**kwargs), _text_usage)
     return str(getattr(response, "output_text", "") or "").strip()
+
+
+def _embed_usage(response):
+    usage = getattr(response, "usage", None)
+    prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
+    values = dict(
+        prompt_tokens=prompt_tokens,
+        output_tokens=0,
+        total_tokens=getattr(usage, "total_tokens", 0) or prompt_tokens,
+        cached_tokens=0,
+        thoughts_tokens=0,
+    )
+    return values, {"inputs": len(getattr(response, "data", None) or [])}
+
+
+def embed(texts, *, model=None, timeout=None):
+    """글마다 뜻을 나타내는 숫자 목록(임베딩)을 순서대로 돌려준다."""
+    model = model or EMBED_MODEL
+    texts = [str(text or " ") for text in texts]
+    client = _client(timeout)
+    vectors = []
+    for start in range(0, len(texts), EMBED_BATCH):
+        batch = texts[start:start + EMBED_BATCH]
+        response = _call(
+            model,
+            "\n".join(batch),
+            lambda: client.embeddings.create(model=model, input=batch, dimensions=EMBED_DIMENSIONS),
+            _embed_usage,
+        )
+        vectors.extend(item.embedding for item in sorted(response.data, key=lambda item: item.index))
+    return vectors
 
 
 def generate_structured(messages, *, schema, name, model=None, timeout=None, max_output_tokens=None):

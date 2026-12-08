@@ -2911,7 +2911,7 @@ def ai_auto_writer_manage(request):
         except ValueError:
             interval_minutes = 30
 
-        if interval_minutes not in [10, 30, 60, 120]:
+        if interval_minutes not in dict(AIAutoWriterSetting.INTERVAL_CHOICES):
             interval_minutes = 30
 
         try:
@@ -3045,6 +3045,8 @@ def ai_auto_writer_manage(request):
     counts = auto_writer_counts()
     context = {
         "ai_auto_setting": setting,
+        "ai_auto_interval_choices": AIAutoWriterSetting.INTERVAL_CHOICES,
+        "ai_auto_last_fresh_search": trending_topics.last_fresh_search(),
         "ai_auto_waiting_count": counts["waiting"],
         "ai_auto_done_count": counts["done"],
         "ai_auto_failed_count": counts["failed"],

@@ -393,7 +393,10 @@ class VisitLog(models.Model):
 class AIAutoWriterSetting(models.Model):
     INTERVAL_CHOICES = [
         (10, "10분마다 1개"),
+        (20, "20분마다 1개"),
         (30, "30분마다 1개"),
+        (40, "40분마다 1개"),
+        (50, "50분마다 1개"),
         (60, "1시간마다 1개"),
         (120, "2시간마다 1개"),
     ]

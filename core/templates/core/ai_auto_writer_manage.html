@@ -77,10 +77,9 @@
                     <div class="aw-field">
                         <label for="interval_minutes">실행 간격</label>
                         <select id="interval_minutes" name="interval_minutes">
-                            <option value="10" {% if ai_auto_setting.interval_minutes == 10 %}selected{% endif %}>10분마다 1개</option>
-                            <option value="30" {% if ai_auto_setting.interval_minutes == 30 %}selected{% endif %}>30분마다 1개</option>
-                            <option value="60" {% if ai_auto_setting.interval_minutes == 60 %}selected{% endif %}>1시간마다 1개</option>
-                            <option value="120" {% if ai_auto_setting.interval_minutes == 120 %}selected{% endif %}>2시간마다 1개</option>
+                            {% for minutes, label in ai_auto_interval_choices %}
+                                <option value="{{ minutes }}" {% if ai_auto_setting.interval_minutes == minutes %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
                         </select>
                     </div>
                     <div class="aw-field">
@@ -171,7 +170,10 @@
         <div class="aw-card-head">
             <div>
                 <h2 id="aw-queue-title">추천키워드 대기열 <span>{{ ai_auto_waiting_count|comma }}개 대기{% if ai_auto_waiting_count > ai_auto_queue_items|length %} · 앞의 {{ ai_auto_queue_items|length }}개 표시{% endif %}</span></h2>
-                <p class="aw-card-sub">위에서부터 설정한 간격마다 1개씩 글이 됩니다.</p>
+                <p class="aw-card-sub">
+                    위에서부터 설정한 간격마다 1개씩 글이 됩니다. 다 쓰면 추천을 새로 받아 이어서 쓰고(새 검색은 1시간에 한 번까지), 이미 쓴 글과 비슷한 주제는 빼요.
+                    {% if ai_auto_last_fresh_search %}마지막 새 검색 {{ ai_auto_last_fresh_search|date:"n월 j일 H:i" }}.{% endif %}
+                </p>
             </div>
             <button type="submit" form="aiAutoForm" name="ai_auto_action" value="keywords" class="aw-btn"
                     data-confirm="대기 중인 키워드를 오늘의 추천키워드로 바꿀까요? 검색에 1분 안팎 걸립니다."
