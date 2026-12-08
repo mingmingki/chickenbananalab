@@ -62,10 +62,24 @@ class ParseIssuesTests(SimpleTestCase):
     def test_search_prompt_is_short_and_asks_only_for_recent_issues(self):
         prompt = trending_topics.build_search_prompt(GROUP)
         self.assertIn("웹 검색으로 최근 14일", prompt)
-        self.assertIn("construction_work: 건설실무", prompt)
+        self.assertIn("construction_work: 건설실무 — 새 공법", prompt)
+        self.assertIn("기술적으로 의견을 낼 만한 중요한 소식", prompt)
+        self.assertIn("안전점검·캠페인", prompt)
         self.assertIn("인명 사고", prompt)
         self.assertNotIn("TAB", prompt)
-        self.assertLess(len(prompt.splitlines()), 10)
+        self.assertLessEqual(len(prompt.splitlines()), 10)
+
+    def test_safety_pr_and_extra_safety_issues_are_dropped(self):
+        text = "\n".join([
+            "construction_work: 국토부가 12월 3일 거푸집 존치기간 기준을 개정했다 / 동절기 탈형 시점 판단이 바뀐다.",
+            "construction_work: 대구도시개발공사가 동절기 특별 안전 점검을 했다.",
+            "construction_work: 고용노동부가 위험성평가 고시를 개정했다 / 점검표가 바뀐다.",
+            "construction_work: 국토부가 AI 안전관리 시스템 의무화 기준을 냈다 / 센서 설치 기준.",
+        ])
+        issues = trending_topics.parse_issues(search_result(text), GROUP)
+        self.assertEqual([issue["text"].split()[0] for issue in issues], ["국토부가", "고용노동부가"])
+        self.assertIn("거푸집", issues[0]["text"])
+        self.assertTrue(all(issue["origin"] == "web" for issue in issues))
 
 
 class ParseTopicsTests(SimpleTestCase):
@@ -87,7 +101,7 @@ class ParseTopicsTests(SimpleTestCase):
         self.assertEqual(revit["source_url"], "https://redirect/2")
         self.assertEqual(revit["source"], "autodesk.com")
         self.assertIn("웹 검색 이슈 · Autodesk가 12월 2일 Revit 2027을 출시했다.", revit["reason"])
-        self.assertIn("글 방향: 업그레이드 전 확인 순서", revit["reason"])
+        self.assertIn("기술 의견 방향: 업그레이드 전 확인 순서", revit["reason"])
         self.assertEqual(revit["category"], "REVIT/BIM")
         self.assertEqual(revit["search_keyword"], "레빗 2027")
         self.assertTrue(family["reason"].startswith("검색 수요"))
@@ -128,7 +142,8 @@ class ParseTopicsTests(SimpleTestCase):
         prompt = trending_topics.build_prompt(GROUP, self.issues)
         self.assertIn("2. [bim] Autodesk가 12월 2일 Revit 2027을 출시했다.", prompt)
         self.assertIn("이 목록의 사실만 근거로", prompt)
-        self.assertIn("실무에서 무엇을 확인·준비·바꿔야 하는지", prompt)
+        self.assertIn("기술적으로 무엇을 뜻하는지", prompt)
+        self.assertIn("기술 의견 방향", prompt)
         self.assertIn("인명 사고", prompt)
         self.assertIn("탭 문자로 정확히 5칸", prompt)
         self.assertNotIn("웹 검색으로 최근 14일 안에", prompt)
@@ -327,3 +342,148 @@ class RecommendButtonTests(SimpleTestCase):
         # 스타일시트가 ::before로 ✨를 붙이므로 글자에는 넣지 않는다.
         base = (Path(settings.BASE_DIR) / "core/templates/core/base.html").read_text(encoding="utf-8")
         self.assertNotIn("✨ 오늘자 키워드 추천", base)
+
+
+def news_issue(category, title, outlets=1, url="https://news.example/1"):
+    return {
+        "category": category,
+        "text": f"{title} — 요약",
+        "source": {"uri": url, "title": title},
+        "origin": "news",
+        "outlets": outlets,
+    }
+
+
+class NewsIssueTests(SimpleTestCase):
+    def test_web_issues_come_first_and_news_fills_without_repeating_a_story(self):
+        web = trending_topics.parse_issues(search_result(), GROUP)
+        news = [
+            news_issue("bim", "Autodesk가 Revit 2027을 출시했다", url="https://news.example/dup"),
+            news_issue("bim", "조달청, 공공 BIM 정보 입력 기준 표준화", 2, "https://news.example/2"),
+            news_issue("construction_work", "한수원, SC 구조 실증으로 원전 공기 40% 단축", 11, "https://news.example/3"),
+        ]
+        merged = trending_topics.merge_issues(web, news, GROUP)
+        self.assertEqual(
+            [(issue["category"], issue["origin"]) for issue in merged],
+            [("construction_work", "web"), ("construction_work", "news"), ("bim", "web"), ("bim", "news")],
+        )
+        self.assertNotIn("https://news.example/dup", [issue["source"]["uri"] for issue in merged if issue["source"]])
+
+    def test_only_one_safety_issue_per_category(self):
+        news = [
+            news_issue("construction_work", "건설현장 AI 안전관리 시스템 의무화", url="https://news.example/a"),
+            news_issue("construction_work", "스마트 안전장비 기준 개정 시행", url="https://news.example/b"),
+        ]
+        merged = trending_topics.merge_issues([], news, GROUP)
+        self.assertEqual(len(merged), 1)
+
+    def test_news_issue_topic_names_the_outlets_and_keeps_the_article(self):
+        issues = [news_issue("construction_work", "한수원, SC 구조 실증으로 원전 공기 40% 단축", 11)]
+        text = "construction_work\t1\t강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리\t철근콘크리트 대비 시공 순서 차이\t강판콘크리트 구조"
+        topic = trending_topics.parse_topics(text, GROUP, issues)["construction_work"][0]
+        self.assertTrue(topic["reason"].startswith("뉴스 이슈 · 언론 11곳 · 한수원"))
+        self.assertIn("기술 의견 방향: 철근콘크리트 대비 시공 순서 차이", topic["reason"])
+        self.assertEqual(topic["source_url"], "https://news.example/1")
+        from core.keyword_quality import SOURCE_TREND, source_kind
+        self.assertEqual(source_kind(topic), SOURCE_TREND)
+
+    def test_issue_line_shows_outlets_for_news(self):
+        line = trending_topics._issue_line(3, news_issue("bim", "조달청, 공공 BIM 기준 표준화", 2))
+        self.assertEqual(line, "3. [bim] 조달청, 공공 BIM 기준 표준화 — 요약 (네이버 뉴스 · 언론 2곳)")
+
+    def test_second_safety_topic_is_dropped(self):
+        issues = [
+            news_issue("construction_work", "AI 안전관리 시스템 의무화", url="https://news.example/a"),
+            news_issue("construction_work", "스마트 안전장비 기준 개정", url="https://news.example/b"),
+        ]
+        text = "\n".join([
+            "construction_work\t1\tAI 안전관리 시스템 의무화로 바뀌는 현장 장비 기준\t센서 설치 위치\t-",
+            "construction_work\t2\t스마트 안전장비 기준 개정 후 현장에서 확인할 점\t장비 사양\t-",
+        ])
+        self.assertEqual(len(trending_topics.parse_topics(text, GROUP, issues)["construction_work"]), 1)
+
+    def test_demand_topics_skip_safety_searches_in_construction(self):
+        with mock.patch("core.naver_searchad.is_configured", return_value=True), \
+                mock.patch("core.naver_searchad.popular_keywords", return_value=[]) as popular:
+            trending_topics.popular_keywords_for(["construction_work", "bim"])
+        excludes = {call.args[0]: call.kwargs["exclude"] for call in popular.call_args_list}
+        self.assertIn("안전", excludes["construction_work"])
+        self.assertNotIn("안전", excludes["bim"])
+
+
+class FetchGroupNewsTests(SimpleTestCase):
+    def setUp(self):
+        self.cache = LocMemCache("trending-news-test", {})
+        self.cache.clear()
+        patcher = mock.patch.object(trending_topics, "_cache", return_value=self.cache)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_news_articles_still_become_topics_when_web_search_fails(self):
+        news = [news_issue("construction_work", "한수원, SC 구조 실증으로 원전 공기 40% 단축", 11)]
+        text = "construction_work\t1\t강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리\t시공 순서 차이\t강판콘크리트"
+        with mock.patch.object(gpt_ai, "search", side_effect=RuntimeError("timeout")), \
+                mock.patch.object(trending_topics, "news_issues_for", return_value=news), \
+                mock.patch.object(gpt_ai, "generate_text", return_value=text) as write, \
+                mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
+            topics = trending_topics._fetch_group(GROUP)
+        self.assertIn("(네이버 뉴스 · 언론 11곳)", write.call_args.args[0])
+        self.assertEqual(len(topics["construction_work"]), 1)
+
+    def test_missing_gpt_key_still_fails_the_group(self):
+        with mock.patch.object(gpt_ai, "search", side_effect=gpt_ai.NotConfigured("no key")), \
+                mock.patch.object(trending_topics, "news_issues_for", return_value=[]):
+            with self.assertRaises(gpt_ai.NotConfigured):
+                trending_topics._fetch_group(GROUP)
+
+
+class LegacyNaverChainTests(SimpleTestCase):
+    def test_naver_collect_uses_the_new_filter(self):
+        from django.utils import timezone
+        candidate = {
+            "category": "construction_work", "title": "한수원, SC 구조 실증으로 원전 공기 40% 단축",
+            "description": "강판콘크리트", "url": "https://news.example/3", "domain": "news.example",
+            "published_at": timezone.localtime(), "outlets": 11, "score": 19,
+        }
+        with mock.patch("core.news_search.collect", return_value=[candidate]):
+            items = naver_news._cbl_v24_collect("construction_work")
+        self.assertEqual(items[0]["keyword"], candidate["title"])
+        self.assertEqual(items[0]["source_url"], "https://news.example/3")
+        self.assertTrue(items[0]["reason"].startswith("네이버 뉴스 · 오늘 기사"))
+
+    def test_overseas_sources_are_not_fetched(self):
+        self.assertEqual(naver_news._cbl_v28_fetch_gdelt("bim"), [])
+        self.assertEqual(naver_news._cbl_v28_fetch_official("bim"), [])
+
+    def test_news_item_filter_drops_safety_pr(self):
+        self.assertFalse(naver_news._cbl_v26_is_good_news_item(
+            "construction_work", {"keyword": "대구도시개발공사, 대구대공원 조성 현장 동절기 특별 안전 점검"},
+        ))
+        self.assertTrue(naver_news._cbl_v26_is_good_news_item(
+            "construction_work", {"keyword": "신공법 도입 전에 시공성을 검토하는 기준", "source": "CBL 기본추천"},
+        ))
+
+    def test_headline_of_an_article_already_turned_into_a_topic_is_skipped(self):
+        trending = [{
+            "keyword": "강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리",
+            "reason": "뉴스 이슈 · 언론 11곳 · 한수원",
+            "source_url": "https://news.example/3",
+        }]
+        previous = [
+            {"keyword": "한수원 강판콘크리트 구조 실증 완료 소식", "reason": "네이버 뉴스 · 오늘 기사", "source_url": "https://news.example/3"},
+            {"keyword": "조달청 공공 BIM 정보 입력 기준 표준화", "reason": "네이버 뉴스 · 오늘 기사", "source_url": "https://news.example/4"},
+        ]
+        with mock.patch("core.trending_topics.trending_topic_items", return_value=trending), \
+                mock.patch.object(naver_news, "_CBL_V30_PREVIOUS_RECOMMEND", return_value=previous), \
+                mock.patch.object(naver_news, "_cbl_ai_topic_approved_items", return_value=[]):
+            result = naver_news.recommend_keywords_from_news("construction_work")
+        self.assertEqual(
+            [item["keyword"] for item in result],
+            ["강판콘크리트(SC) 구조가 원전 공기를 줄이는 원리", "조달청 공공 BIM 정보 입력 기준 표준화"],
+        )
+
+    def test_fallback_topics_no_longer_lead_with_safety(self):
+        fallback = naver_news.CBL_TODAY_FALLBACK_KEYWORDS_V25["construction_work"]
+        self.assertNotIn("건설 안전관리 실무 체크포인트", fallback)
+        self.assertFalse(any("안전" in keyword for keyword in fallback))
+

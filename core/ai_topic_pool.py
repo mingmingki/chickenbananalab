@@ -30,7 +30,7 @@ CATEGORY_CHOICES = [
 CATEGORY_LABELS = dict(CATEGORY_CHOICES)
 
 CATEGORY_GUIDES = {
-    "construction_work": "시공, 공정, 원가, 품질, 안전, 도면검토, 물량산출 등 건설 현장 실무",
+    "construction_work": "시공, 공법, 자재, 공정, 원가, 품질, 도면검토, 물량산출 등 건설 현장 기술 실무",
     "construction_tech": "스마트건설, 건설 AI, 로봇, 드론, 디지털트윈, 모듈러, 신공법",
     "construction_real": "분양, 청약, 재건축·재개발, 공사비, 주택공급, 건설부동산",
     "bim": "Revit, BIM 모델링, 패밀리, 템플릿, 협업, 물량산출, 간섭검토, IFC",

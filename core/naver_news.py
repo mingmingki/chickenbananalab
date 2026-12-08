@@ -3367,12 +3367,16 @@ def recommend_keywords_from_news(category):
             result.append(item)
 
     take(trending)
+    # 이미 주제로 바뀐 기사는 제목 그대로 다시 넣지 않는다.
+    used_urls = {item.get("source_url") for item in trending if item.get("source_url")}
     take([item for item in previous if source_kind(item) == SOURCE_APPROVED])
     if len(result) < limit:
         take(_cbl_ai_topic_approved_items(category, seen, limit - len(result)))
     take([
         item for item in previous
-        if source_kind(item) == SOURCE_NEWS and is_usable_keyword(item.get("keyword"))
+        if source_kind(item) == SOURCE_NEWS
+        and is_usable_keyword(item.get("keyword"))
+        and item.get("source_url") not in used_urls
     ])
     take([item for item in previous if source_kind(item) == SOURCE_STATIC])
 
@@ -3384,3 +3388,60 @@ def recommend_keywords_from_news(category):
     )
     return result
 # CBL_GEMINI_TRENDING_TOPICS_V30_END
+
+
+# CBL_NEWS_SEARCH_V31_START
+# 2026-12-08 인터넷 검색 필터를 core/news_search.py 한곳으로 옮겼다.
+# 위 V24~V29 단계의 네이버 검색어·제목 판정·최신순 선택 대신 아래를 쓴다.
+# - 네이버 기사 수집·거르기·중요도 순서: news_search.collect
+# - 뉴스 추천의 카테고리 판정: news_search.accepts
+# - 해외(GDELT)·공식자료: V30이 키워드로 쓰지 않으므로 가져오지 않는다.
+from . import news_search as _cbl_v31_news_search
+
+
+def _cbl_v24_collect(category):
+    category = _cbl_today_normalize_category_v25(category)
+    items = _cbl_v31_news_search.collect(category)
+    return [_cbl_v31_news_search.as_recommendation(item) for item in items[:_CBL_V24_LIMIT]]
+
+
+def _cbl_v26_is_good_news_item(category, item):
+    category = _cbl_today_normalize_category_v25(category)
+    title = _cbl_v26_text(item.get("keyword") or item.get("title") or "")
+    source = _cbl_v26_text(item.get("source") or "")
+    reason = _cbl_v26_text(item.get("reason") or "")
+    if "CBL 기본추천" in source or "기본 글감" in reason:
+        return True
+    return _cbl_v31_news_search.accepts(category, title, item.get("description") or "")
+
+
+def _cbl_v28_fetch_gdelt(category):
+    return []
+
+
+def _cbl_v28_fetch_official(category):
+    return []
+
+
+# 기본 글감에서 안전 위주 주제를 기술 주제로 바꾼다.
+CBL_TODAY_FALLBACK_KEYWORDS_V25["construction_work"] = [
+    "건설 현장 공정관리 체크리스트",
+    "시공 전 도면검토가 중요한 이유",
+    "물량산출 오류를 줄이는 기본 흐름",
+    "공사일보 작성 시 꼭 확인할 항목",
+    "하자보수를 줄이는 현장 품질관리 방법",
+    "신공법 도입 전에 시공성을 검토하는 기준",
+    "공사비 검토 전에 확인해야 할 자료",
+    "협력업체와 공정 협의할 때 필요한 기준",
+]
+CBL_TODAY_FALLBACK_KEYWORDS_V25["construction_tech"] = [
+    "스마트건설 기술이 현장관리에 쓰이는 방식",
+    "건설 AI가 바꾸는 현장 업무 흐름",
+    "드론 측량을 건설 현장에 적용하는 방법",
+    "건설 로봇 도입 전에 확인할 점",
+    "모듈러 건축과 기존 시공 방식의 차이",
+    "디지털트윈이 건설 현장에 필요한 이유",
+    "탈현장(OSC) 공법이 공기와 품질에 주는 영향",
+    "프리콘 단계에서 기술검토가 중요한 이유",
+]
+# CBL_NEWS_SEARCH_V31_END
