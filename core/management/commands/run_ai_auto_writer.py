@@ -18,7 +18,9 @@ from core.auto_post_quality import (
     COMMENTARY_QUALITY_RULES,
     POST_QUALITY_RULES,
     ensure_auto_post_quality,
+    is_evergreen,
     opinion_direction,
+    topic_angle,
 )
 from core.auto_queue_times import today_done_queryset
 from core.models import (
@@ -245,7 +247,7 @@ def build_auto_extra_prompt(queue_item):
         context_data = {}
     search_keyword = str((context_data or {}).get("search_keyword") or "").strip() if isinstance(context_data, dict) else ""
     # 뉴스 이슈가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제
-    evergreen = "꾸준한 검색 수요" in reason
+    evergreen = is_evergreen(reason)
     # 중요한 기사에 기술 의견을 더하는 해설 글(오늘자 추천의 이슈 주제)
     direction = opinion_direction(reason)
     quality_rules = COMMENTARY_QUALITY_RULES if direction else AUTO_POST_QUALITY_RULES
@@ -266,6 +268,8 @@ def build_auto_extra_prompt(queue_item):
             "- 뉴스 해설이 아니라, 이 주제를 검색한 실무자의 질문에 바로 답하는 실무 가이드로 작성\n"
             "- 프로그램 버전·법령·기준처럼 바뀌는 내용은 확인된 최신 정보만 쓰고, 확인되지 않으면 확인 방법을 안내"
         )
+        if topic_angle(reason):
+            direction_lines += f"\n- 글의 초점: {topic_angle(reason)}"
     else:
         direction_lines = (
             "- 위 키워드와 관련 뉴스 흐름을 중심으로 작성\n"

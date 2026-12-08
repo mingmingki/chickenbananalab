@@ -61,12 +61,32 @@ COMMENTARY_QUALITY_RULES = POST_QUALITY_RULES.replace(
 )
 
 
-def opinion_direction(reason):
-    """추천 이유에 적힌 기술 의견 방향. 해설 글이 아니면 빈 문자열."""
+# 해설 글은 기사·발표에서 나온 주제만이다. "검색 수요 · 네이버에서 꾸준히 찾는 주제"에도
+# 방향이 붙지만, 그건 뉴스가 없는 상시 주제라 실무 가이드로 쓴다.
+NEWS_REASON_PREFIXES = ("웹 검색 이슈", "뉴스 이슈")
+EVERGREEN_REASON_PREFIX = "검색 수요"
+
+
+def topic_angle(reason):
+    """추천 이유에 적힌 글 방향("기술 의견 방향: …"). 없으면 빈 문자열."""
     reason = str(reason or "")
     if COMMENTARY_MARK not in reason:
         return ""
     return reason.split(COMMENTARY_MARK, 1)[1].split(" · ", 1)[0].strip()
+
+
+def is_evergreen(reason):
+    """뉴스가 아니라 꾸준히 검색되는 실무 질문에서 나온 주제."""
+    reason = str(reason or "")
+    return reason.startswith(EVERGREEN_REASON_PREFIX) or "꾸준한 검색 수요" in reason
+
+
+def opinion_direction(reason):
+    """기사에 더할 기술 의견. 기사·발표에서 나온 주제가 아니면 빈 문자열."""
+    reason = str(reason or "").strip()
+    if not reason.startswith(NEWS_REASON_PREFIXES) or is_evergreen(reason):
+        return ""
+    return topic_angle(reason)
 
 
 def is_commentary(reason):
