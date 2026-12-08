@@ -73,3 +73,16 @@ class WriterSourceTests(TestCase):
         self.assertEqual(item.status, "done", item.error_message)
         self.assertIn('href="https://www.inews24.com/view/2031933"', review.call_args.args[0]["content"])
         self.assertIn("<h2>출처</h2>", Post.objects.get().content)
+
+
+class ReviewerSeesLinksTests(SimpleTestCase):
+    def test_review_text_keeps_link_addresses(self):
+        from core.auto_post_quality import review_text
+
+        html = add_source_section('<p>본문</p>', context(sources=[
+            {"title": "국토교통부공고 제2026-1606호", "url": "https://www.molit.go.kr/USR/law/m_46/dtl.jsp?r_id=10202&amp=1", "date": "2026-12-04"},
+        ]), checked_on=DAY)
+        text = review_text(html)
+        self.assertIn("## 출처", text)
+        self.assertIn("- 국토교통부공고 제2026-1606호 (https://www.molit.go.kr/USR/law/m_46/dtl.jsp?r_id=10202&amp=1) · 게시일 2026-12-04", text)
+        self.assertEqual(review_text('<p>그냥 <a href="#top">위로</a></p>'), "그냥 위로")
