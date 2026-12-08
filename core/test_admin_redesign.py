@@ -216,14 +216,16 @@ class AutoWriterPageTests(AdminTestCase):
         self.assertIn("/ 하루 최대 12편", html)
         stages = response.context["ai_auto_stages"]
         self.assertEqual([stage["title"] for stage in stages], ["최근 이슈 조회", "본문 작성", "팩트체크", "가치 검토", "사진"])
-        self.assertEqual(stages[1]["provider"], "GPT")
+        # 2026-12-08부터 모든 단계가 GPT다.
+        self.assertEqual({stage["provider"] for stage in stages}, {"GPT"})
+        self.assertIn("medium 화질 1536x864", stages[4]["note"])
         self.assertIn('name="queue_id" value="%d"' % self.waiting.pk, html)
 
-    def test_body_stage_falls_back_to_gemini_without_the_gpt_key(self):
+    def test_body_stage_says_when_the_gpt_key_is_missing(self):
         with patch("core.post_body_ai.is_configured", return_value=False):
             stages = self.client.get("/dashboard/ai-auto-writer/").context["ai_auto_stages"]
-        self.assertEqual(stages[1]["provider"], "Gemini")
-        self.assertIn("GPT 키가 없어", stages[1]["note"])
+        self.assertEqual(stages[1]["provider"], "GPT")
+        self.assertIn("키가 없어 쓰지 못합니다", stages[1]["note"])
 
 
 class AiUsageModelTableTests(AdminTestCase):

@@ -361,8 +361,8 @@
 
   <div class="ai-topic-alert">
     <strong>토큰 안내:</strong>
-    아래 ‘AI 글감 생성’ 버튼을 누를 때만 Gemini가 호출됩니다.
-    추천 키워드 창을 열거나 승인 글감을 노출할 때는 Gemini 토큰을 사용하지 않습니다.
+    아래 ‘AI 글감 생성’ 버튼을 누를 때만 GPT가 호출됩니다.
+    추천 키워드 창을 열거나 승인 글감을 노출할 때는 GPT 토큰을 사용하지 않습니다.
     처음에는 한 카테고리 10개로 품질을 확인한 뒤 늘리는 것을 권장합니다.
   </div>
 
@@ -396,7 +396,7 @@
         <input id="topic-count" type="number" name="count" value="10" min="1" max="30">
       </div>
       <button class="ai-topic-primary" type="submit"
-              onclick="return confirm('Gemini를 호출해 검토대기 글감을 생성할까요?');">
+              onclick="return confirm('GPT를 호출해 검토대기 글감을 생성할까요?');">
         AI 글감 생성
       </button>
     </form>

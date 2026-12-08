@@ -10,18 +10,17 @@ from datetime import date
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 
 load_dotenv(override=True)
 
+from . import gpt_ai  # noqa: E402  (.env를 읽은 뒤에 모델 설정을 읽는다)
 
-TEXT_MODEL = os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-pro")
-RECENT_ISSUE_MODEL = os.getenv("GEMINI_RECENT_ISSUE_MODEL", "gemini-2.5-flash-lite")
-IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image")
-IMAGE_ASPECT_RATIO = os.getenv("GEMINI_IMAGE_ASPECT_RATIO", "16:9")
-IMAGE_SIZE = os.getenv("GEMINI_IMAGE_SIZE", "2K")
-GEMINI_USE_GOOGLE_SEARCH = os.getenv("GEMINI_USE_GOOGLE_SEARCH", "true").strip().lower() not in ("0", "false", "no", "off")
+# 2026-12-08부터 글·검색·사진을 모두 GPT로 만든다(core/gpt_ai.py). Gemini는 쓰지 않는다.
+TEXT_MODEL = gpt_ai.TEXT_MODEL
+RECENT_ISSUE_MODEL = gpt_ai.SEARCH_MODEL
+IMAGE_MODEL = gpt_ai.IMAGE_MODEL
+# 끄면 최근 이슈 검색·검색 팩트체크를 건너뛴다(검색 1번에 $0.01).
+USE_WEB_SEARCH = os.getenv("AI_USE_WEB_SEARCH", "true").strip().lower() not in ("0", "false", "no", "off")
 
 
 STYLE_WRITING_RULES = {
@@ -307,15 +306,6 @@ Apple/MacBook 비교 보정 조건:
 - 사용자가 특정 세대를 명시하지 않았다면 최신 MacBook Air를 기준으로 비교한다.
 - 표를 만들 경우 제품명, 칩, 메모리, 저장공간, 디스플레이, 배터리, 포트, 무게, 가격대, 추천 사용자를 포함하되 공식 확인되지 않은 항목은 확인 필요로 표시한다.
 """.strip()
-
-
-def get_gemini_client():
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-
-    if not api_key:
-        raise ValueError("GEMINI_API_KEY가 .env 파일에 없습니다.")
-
-    return genai.Client(api_key=api_key)
 
 
 def clamp_number(value, min_value, max_value, default):
@@ -925,152 +915,23 @@ def make_fallback_thumbnail_prompt(category, keywords, title=""):
     return build_better_thumbnail_prompt(title=title or keywords or "블로그 콘텐츠", keywords=keywords, category=category)
 
 
-def _extract_text_from_gemini_response(response):
-    text = getattr(response, "text", None)
-    if text:
-        return str(text).strip()
-
-    pieces = []
-    for candidate in getattr(response, "candidates", []) or []:
-        content = getattr(candidate, "content", None)
-        for part in getattr(content, "parts", []) or []:
-            part_text = getattr(part, "text", None)
-            if part_text:
-                pieces.append(str(part_text))
-
-    return "\n".join(piece for piece in pieces if piece).strip()
-
-
-def _extract_image_bytes_from_gemini_response(response):
-    for candidate in getattr(response, "candidates", []) or []:
-        content = getattr(candidate, "content", None)
-        for part in getattr(content, "parts", []) or []:
-            inline_data = getattr(part, "inline_data", None)
-            if inline_data is not None:
-                data = getattr(inline_data, "data", None)
-                if isinstance(data, bytes):
-                    return data
-                if isinstance(data, str) and data:
-                    try:
-                        return base64.b64decode(data)
-                    except Exception:
-                        pass
-
-            data = getattr(part, "data", None)
-            if isinstance(data, bytes):
-                return data
-            if isinstance(data, str) and data:
-                try:
-                    return base64.b64decode(data)
-                except Exception:
-                    pass
-
-    return None
-
-
-
-def _gemini_generate_text_once_with_model(prompt, model_name):
-    client = get_gemini_client()
-
-    config = None
-    if GEMINI_USE_GOOGLE_SEARCH:
-        grounding_tool = types.Tool(
-            google_search=types.GoogleSearch()
-        )
-        config = types.GenerateContentConfig(
-            tools=[grounding_tool]
-        )
-
-    response = client.models.generate_content(
-        model=model_name or TEXT_MODEL,
-        contents=prompt,
-        config=config,
-    )
-    return _extract_text_from_gemini_response(response)
-
-
-def _gemini_generate_text_once(prompt):
-    client = get_gemini_client()
-
-    config = None
-    if GEMINI_USE_GOOGLE_SEARCH:
-        grounding_tool = types.Tool(
-            google_search=types.GoogleSearch()
-        )
-        config = types.GenerateContentConfig(
-            tools=[grounding_tool]
-        )
-
-    response = client.models.generate_content(
-        model=TEXT_MODEL,
-        contents=prompt,
-        config=config,
-    )
-    return _extract_text_from_gemini_response(response)
-
-
-
-
-
 # CBL_AI_TEXT_RETRY_START
 def generate_post_body_text(prompt):
-    """자동글·글쓰기 본문 생성. OPENAI_BLOG_API_KEY가 있으면 GPT(기본 gpt-6-luna), 없으면 Gemini."""
+    """자동글·글쓰기 본문 생성. GPT(기본 gpt-6-luna)로 쓴다. 키가 없으면 오류."""
     from . import post_body_ai
 
-    if post_body_ai.is_configured():
-        return post_body_ai.generate_text(prompt)
-    return gemini_generate_text(prompt)
+    return post_body_ai.generate_text(prompt)
 
 
-def gemini_generate_text(*args, **kwargs):
+def ai_generate_text(prompt, search=True):
+    """짧은 기획·추천·번역용 GPT 호출. search면 웹 검색을 한 번까지 쓸 수 있게 한다.
+
+    Gemini 때도 기본으로 구글 검색을 붙였다. 모델이 필요 없다고 보면 검색하지 않고, 그때는
+    검색 요금도 붙지 않는다. 일시 오류는 OpenAI SDK가 두 번 다시 시도한다.
     """
-    Gemini 텍스트 생성 자동 재시도 래퍼.
-    503 UNAVAILABLE, timeout, 429, 500 계열처럼 일시적인 오류는 잠깐 기다렸다가 재시도한다.
-    """
-    import random
-    import time
-
-    max_retries = int(kwargs.pop("max_retries", 3))
-    base_delay = float(kwargs.pop("retry_base_delay", 2.0))
-
-    retry_words = (
-        "503",
-        "UNAVAILABLE",
-        "TIMEOUT",
-        "TIMED OUT",
-        "DEADLINE_EXCEEDED",
-        "429",
-        "RESOURCE_EXHAUSTED",
-        "500",
-        "INTERNAL",
-        "502",
-        "504",
-    )
-
-    last_error = None
-
-    for attempt in range(1, max_retries + 1):
-        try:
-            if attempt > 1:
-                print(f"[AI 자동재시도] Gemini 텍스트 생성 재시도 {attempt}/{max_retries}")
-            return _gemini_generate_text_once(*args, **kwargs)
-
-        except Exception as e:
-            last_error = e
-            msg = f"{type(e).__name__}: {e}"
-            upper_msg = msg.upper()
-            is_retryable = any(word in upper_msg for word in retry_words)
-
-            if (not is_retryable) or attempt >= max_retries:
-                print("========== Gemini 텍스트 생성 최종 실패 ==========")
-                print(msg)
-                raise last_error
-
-            delay = base_delay * (2 ** (attempt - 1)) + random.uniform(0.3, 1.2)
-            print("========== Gemini 텍스트 생성 일시 오류 ==========")
-            print(f"[AI 자동재시도] {attempt}/{max_retries} 실패: {msg}")
-            print(f"[AI 자동재시도] {delay:.1f}초 후 다시 시도합니다.")
-            time.sleep(delay)
+    if search and USE_WEB_SEARCH:
+        return gpt_ai.search(prompt, max_searches=1).text
+    return gpt_ai.generate_text(prompt)
 # CBL_AI_TEXT_RETRY_END
 
 
@@ -1691,30 +1552,20 @@ def cbl_enhance_article_prompt(prompt, writing_style=None, category=None, title=
 
 
 # CBL_RECENT_ISSUE_PRESEARCH_START
-def _gemini_grounded_recent_issues(prompt):
-    """실제 Google 검색 근거가 붙은 답만 돌려준다. 근거가 없으면 빈 문자열.
+def _grounded_recent_issues(prompt):
+    """실제 웹 검색 출처가 붙은 답만 돌려준다. 출처가 없으면 빈 문자열.
 
     검색 도구를 줘도 모델이 검색을 건너뛰면 기억만으로 '최근 이슈'를 지어낼 수 있고,
-    그 내용이 본문에 사실처럼 들어간다. 2026-12-08 운영 점검에서 이 프롬프트는 검색했지만,
-    본문처럼 긴 프롬프트는 같은 도구를 줘도 검색하지 않았다.
+    그 내용이 본문에 사실처럼 들어간다. 그래서 검색 출처가 없는 답은 버린다.
     """
-    if not GEMINI_USE_GOOGLE_SEARCH:
+    if not USE_WEB_SEARCH:
         return ""
 
-    client = get_gemini_client()
-    response = client.models.generate_content(
-        model=RECENT_ISSUE_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-        ),
-    )
-    candidates = getattr(response, "candidates", None) or []
-    metadata = getattr(candidates[0], "grounding_metadata", None) if candidates else None
-    if not (getattr(metadata, "grounding_chunks", None) or []):
+    result = gpt_ai.search(prompt, max_searches=1)
+    if not result.sources:
         print("[RECENT_ISSUE] 검색 근거 없는 답이라 최근 이슈를 쓰지 않음")
         return ""
-    return _extract_text_from_gemini_response(response)
+    return gpt_ai.strip_citations(result.text)
 
 
 def build_recent_issue_context(category="", keywords="", planned_title="", language="ko"):
@@ -1775,7 +1626,7 @@ This is only background context for writing a blog post. Do not write the blog p
 """
 
     try:
-        result = _gemini_grounded_recent_issues(prompt)
+        result = _grounded_recent_issues(prompt)
     except Exception as e:
         print("========== 최근 이슈 검색 실패 ==========")
         print(e)
@@ -2361,7 +2212,8 @@ Return JSON only in this exact format:
 }}
 """.strip()
 
-    text = gemini_generate_text(prompt)
+    # 번역은 검색이 필요 없다.
+    text = ai_generate_text(prompt, search=False)
     data = extract_json(text)
 
     if not data:
@@ -2538,7 +2390,7 @@ def generate_post_topics(category, keywords, writing_style, extra_prompt="", cou
 }}
 """
 
-    text = gemini_generate_text(prompt)
+    text = ai_generate_text(prompt)
     data = extract_json(text)
     topics = []
 
@@ -2651,7 +2503,7 @@ def recommend_today_keywords(category="", today="", count=7):
 }}
 """
 
-    text = gemini_generate_text(prompt)
+    text = ai_generate_text(prompt)
     data = extract_json(text)
     results = []
 
@@ -2692,25 +2544,12 @@ def recommend_today_keywords(category="", today="", count=7):
 
 
 def generate_image_bytes(prompt, size="1024x1024"):
+    """사진 한 장(JPEG 바이트). GPT 이미지 모델, 크기·화질은 core/gpt_ai.py 설정을 따른다."""
     prompt = (prompt or "").strip()
     if not prompt:
         return None
 
-    client = get_gemini_client()
-
-    response = client.models.generate_content(
-        model=IMAGE_MODEL,
-        contents=[prompt],
-        config=types.GenerateContentConfig(
-            response_modalities=["Image"],
-            image_config=types.ImageConfig(
-                aspect_ratio=IMAGE_ASPECT_RATIO,
-                image_size=IMAGE_SIZE,
-            ),
-        ),
-    )
-
-    return _extract_image_bytes_from_gemini_response(response)
+    return gpt_ai.generate_image(prompt)
 
 
 def make_generated_image_file(prompt, prefix="ai-image"):
@@ -2719,7 +2558,7 @@ def make_generated_image_file(prompt, prefix="ai-image"):
         return None, None
 
     safe_prefix = re.sub(r"[^a-zA-Z0-9_-]", "-", prefix)
-    filename = f"{safe_prefix}-{uuid.uuid4().hex}.png"
+    filename = f"{safe_prefix}-{uuid.uuid4().hex}{gpt_ai.IMAGE_EXTENSION}"
 
     return filename, ContentFile(image_bytes)
 
@@ -2730,7 +2569,7 @@ def save_inline_image(prompt, prefix="inline"):
         return ""
 
     safe_prefix = re.sub(r"[^a-zA-Z0-9_-]", "-", prefix)
-    filename = f"post_inline_images/{safe_prefix}-{uuid.uuid4().hex}.png"
+    filename = f"post_inline_images/{safe_prefix}-{uuid.uuid4().hex}{gpt_ai.IMAGE_EXTENSION}"
     saved_path = default_storage.save(filename, ContentFile(image_bytes))
     return default_storage.url(saved_path)
 
@@ -4860,8 +4699,7 @@ if (
 #
 # 환경변수로 끌 수 있음:
 # CBL_HEADLINE_REWRITE_ENABLED=false
-# 모델 변경 가능:
-# GEMINI_HEADLINE_MODEL=gemini-2.5-flash-lite
+# 모델은 core/gpt_ai.py의 TEXT_MODEL(OPENAI_BLOG_TEXT_MODEL)을 따른다.
 #
 
 _CBL_HEADLINE_REWRITE_ENABLED = os.getenv(
@@ -4869,10 +4707,7 @@ _CBL_HEADLINE_REWRITE_ENABLED = os.getenv(
     "true",
 ).strip().lower() not in ("0", "false", "no", "off")
 
-_CBL_HEADLINE_MODEL = os.getenv(
-    "GEMINI_HEADLINE_MODEL",
-    RECENT_ISSUE_MODEL,
-).strip() or RECENT_ISSUE_MODEL
+_CBL_HEADLINE_MODEL = TEXT_MODEL
 
 _CBL_HEADLINE_WEAK_ENDINGS = (
     " 정리",
@@ -5041,17 +4876,11 @@ def _cbl_generate_title_thumbnail_pair(
 """.strip()
 
     try:
-        client = get_gemini_client()
-        response = client.models.generate_content(
+        response_text = gpt_ai.generate_text(
+            prompt,
+            json_mode=True,
             model=_CBL_HEADLINE_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.85,
-                max_output_tokens=300,
-            ),
         )
-        response_text = _extract_text_from_gemini_response(response)
         data = extract_json(response_text)
     except Exception as error:
         print("CBL title/thumbnail rewrite skipped:", error)
@@ -5265,7 +5094,7 @@ except Exception as _cbl_random_paragraph_box_error:
 #
 # 최종 공통 안전장치
 # 1. 썸네일·본문 이미지에 문자/숫자/로고/워터마크 생성 금지
-# 2. 한국어·영어 자동글 생성 후 Google 검색 기반 사실 검토
+# 2. 한국어·영어 자동글 생성 후 웹 검색 기반 사실 검토
 # 3. 검토 실패 시 원문을 조용히 저장하지 않고 생성을 중단
 #
 
@@ -5332,7 +5161,7 @@ if (
 
 
 def _cbl_factcheck_extract_json(raw):
-    """Gemini 응답에서 JSON 객체를 안전하게 추출한다."""
+    """AI 응답에서 JSON 객체를 안전하게 추출한다."""
     if isinstance(raw, dict):
         return raw
 
@@ -5399,38 +5228,17 @@ def _cbl_factcheck_clean_status(value):
 
 def _cbl_force_grounded_factcheck(prompt):
     """
-    가능하면 Gemini Google Search 도구를 강제로 사용한다.
-    검색 도구 생성이 불가능한 환경에서는 기존 Gemini 호출을 사용한다.
+    가능하면 웹 검색을 붙여 팩트체크한다.
+    검색 호출이 실패하면 검색 없이 한 번 더 판정한다.
     """
     try:
-        client = get_gemini_client()
-
-        grounding_tool = types.Tool(
-            google_search=types.GoogleSearch()
-        )
-
-        config = types.GenerateContentConfig(
-            tools=[grounding_tool],
-            temperature=0.1,
-        )
-
-        response = client.models.generate_content(
-            model=TEXT_MODEL,
-            contents=prompt,
-            config=config,
-        )
-
-        return _extract_text_from_gemini_response(response)
+        if not USE_WEB_SEARCH:
+            raise RuntimeError("웹 검색이 꺼져 있습니다.")
+        return gpt_ai.search(prompt, max_searches=1).text
 
     except Exception as grounded_error:
-        # 검색 도구 호출 자체가 지원되지 않는 경우에만
-        # 기존 공통 호출기로 한 번 더 시도한다.
         try:
-            return gemini_generate_text(
-                prompt,
-                max_retries=2,
-                retry_base_delay=1.5,
-            )
+            return gpt_ai.generate_text(prompt)
         except Exception:
             raise grounded_error
 
@@ -5451,7 +5259,7 @@ def _cbl_build_factcheck_prompt(result, language="ko"):
         instruction = """
 You are the final fact-checking editor for a public English blog.
 
-Use Google Search and reliable current sources to review the draft.
+Use web search and reliable current sources to review the draft.
 Official government, public institution, broadcaster, company,
 university, research organization, court, and primary-source pages
 take priority.
@@ -5493,7 +5301,7 @@ Allowed status:
         instruction = """
 너는 공개 블로그에 게시될 글을 마지막으로 검수하는 팩트체크 편집자다.
 
-Google 검색을 사용해 현재 확인 가능한 신뢰도 높은 자료와 대조하라.
+웹 검색을 사용해 현재 확인 가능한 신뢰도 높은 자료와 대조하라.
 정부, 공공기관, 지자체, 법원, 공식 방송사, 기업 공식 발표,
 대학, 연구기관, 원문 보도자료 등 1차 출처를 우선하라.
 
@@ -5715,81 +5523,24 @@ if (
 #
 
 def _cbl_strict_grounded_generate(prompt):
-    client = get_gemini_client()
-
-    grounding_tool = types.Tool(
-        google_search=types.GoogleSearch()
-    )
-
-    config = types.GenerateContentConfig(
-        tools=[grounding_tool],
-        temperature=0.0,
-    )
-
-    response = client.models.generate_content(
-        model=TEXT_MODEL,
-        contents=prompt,
-        config=config,
-    )
-
-    text = _extract_text_from_gemini_response(response)
+    result = gpt_ai.search(prompt, max_searches=1)
+    text = result.text
 
     if not text:
         raise ValueError(
-            "Google 검색 팩트체크 응답이 비어 있습니다."
+            "웹 검색 팩트체크 응답이 비어 있습니다."
         )
 
-    candidates = getattr(response, "candidates", None) or []
-
-    if not candidates:
+    if not result.search_calls:
         raise ValueError(
-            "Google 검색 팩트체크 후보 응답이 없습니다."
+            "웹 검색 근거가 확인되지 않아 글 생성을 중단합니다."
         )
 
-    grounding_metadata = getattr(
-        candidates[0],
-        "grounding_metadata",
-        None,
-    )
-
-    grounding_chunks = []
-
-    if grounding_metadata is not None:
-        grounding_chunks = (
-            getattr(
-                grounding_metadata,
-                "grounding_chunks",
-                None,
-            )
-            or []
-        )
-
-    if not grounding_chunks:
-        raise ValueError(
-            "Google 검색 근거가 확인되지 않아 글 생성을 중단합니다."
-        )
-
-    source_urls = []
-
-    for chunk in grounding_chunks:
-        web_data = getattr(chunk, "web", None)
-
-        if web_data is None:
-            continue
-
-        uri = str(
-            getattr(web_data, "uri", "") or ""
-        ).strip()
-
-        title = str(
-            getattr(web_data, "title", "") or ""
-        ).strip()
-
-        if uri:
-            source_urls.append({
-                "title": title,
-                "url": uri,
-            })
+    source_urls = [
+        {"title": source["title"], "url": source["url"]}
+        for source in result.sources
+        if source.get("url")
+    ]
 
     if not source_urls:
         raise ValueError(
@@ -5820,7 +5571,7 @@ You are a strict fact-checking editor.
 The draft language is {language_name}.
 Today's date is {date.today().isoformat()}.
 
-You must use Google Search results provided by the system.
+You must use the web search results provided by the system.
 
 Review every concrete factual claim in the draft, especially:
 
@@ -5906,7 +5657,7 @@ def _cbl_build_strict_recheck_prompt(reviewed, claims):
     return f"""
 You are the second and final fact-checking gate.
 
-Use Google Search again and independently verify the corrected article.
+Use web search again and independently verify the corrected article.
 
 Today's date is {date.today().isoformat()}.
 
@@ -6323,13 +6074,7 @@ NAVER NEWS EVIDENCE:
 """.strip()
 
     try:
-        client = get_gemini_client()
-        response = client.models.generate_content(
-            model=RECENT_ISSUE_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(temperature=0.0),
-        )
-        checked = _cblfc24_json_object(_extract_text_from_gemini_response(response))
+        checked = _cblfc24_json_object(gpt_ai.generate_text(prompt, json_mode=True))
     except Exception as error:
         print("[NAVER_FACTCHECK_V24_AI_ERROR]", type(error).__name__, error)
         if fail_closed:
@@ -6851,18 +6596,8 @@ NAVER NEWS EVIDENCE:
 """.strip()
 
     try:
-        client = get_gemini_client()
-        response = client.models.generate_content(
-            model=RECENT_ISSUE_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-            ),
-        )
         checked = _cblfc24_json_object(
-            _extract_text_from_gemini_response(
-                response
-            )
+            gpt_ai.generate_text(prompt, json_mode=True)
         )
     except Exception as error:
         if fail_closed:

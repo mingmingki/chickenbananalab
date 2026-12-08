@@ -1,28 +1,14 @@
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 from django.conf import settings
 from django.core.cache.backends.locmem import LocMemCache
 from django.test import SimpleTestCase
 
-from core import naver_news, trending_topics
-
-
-def fake_response(text, chunks=(("https://example.go.kr/a", "molit.go.kr"),), supports=()):
-    metadata = SimpleNamespace(
-        grounding_chunks=[SimpleNamespace(web=SimpleNamespace(uri=uri, title=title, domain=title)) for uri, title in chunks],
-        grounding_supports=[
-            SimpleNamespace(segment=SimpleNamespace(text=segment), grounding_chunk_indices=list(indexes))
-            for segment, indexes in supports
-        ],
-    )
-    return SimpleNamespace(
-        text=text,
-        candidates=[SimpleNamespace(grounding_metadata=metadata, content=None)],
-    )
+from core import gpt_ai, naver_news, trending_topics
+from core.test_gpt_ai import citation, search_response
 
 
 GROUP = ["construction_work", "bim"]
@@ -30,15 +16,20 @@ GROUP = ["construction_work", "bim"]
 # 1단계(검색) 답
 SEARCH_TEXT = "\n".join([
     "construction_work: 고용노동부가 11월 28일 위험성평가 고시를 개정해 12월부터 시행한다.",
-    "- **bim**: Autodesk가 12월 2일 Revit 2027을 출시했다.",
+    "- **bim**: Autodesk가 12월 2일 Revit 2027을 출시했다. ([autodesk.com](https://redirect/2))",
     "construction_work: 철거 현장 붕괴로 작업자 사망, 경찰이 원인 조사에 착수했다.",
     "tech: 다른 묶음의 카테고리는 버린다고 적힌 줄이다.",
     "찾은 이슈는 위와 같습니다.",
 ])
-SEARCH_SOURCES = dict(
-    chunks=[("https://redirect/1", "moel.go.kr"), ("https://redirect/2", "autodesk.com")],
-    supports=[("Autodesk가 12월 2일 Revit 2027을 출시했다.", [1])],
-)
+BIM_CITE = "([autodesk.com](https://redirect/2))"
+
+
+def search_result(text=SEARCH_TEXT, searched=True):
+    """GPT 웹 검색 답(gpt_ai.SearchResult). bim 줄에만 인용이 붙는다."""
+    cites = [citation(text, BIM_CITE, "https://redirect/2", "autodesk.com")] if searched and BIM_CITE in text else []
+    listed = [("moel.go.kr", "https://redirect/1")] if searched else []
+    return gpt_ai.read_search_response(search_response(text, cites, searched=searched, listed=listed))
+
 
 # 2단계(주제) 답: 카테고리, 이슈 번호, 주제문, 글 방향, 검색어
 TOPIC_TEXT = "\n".join([
@@ -55,7 +46,7 @@ TOPIC_TEXT = "\n".join([
 
 class ParseIssuesTests(SimpleTestCase):
     def test_grounded_answer_becomes_a_numbered_issue_list(self):
-        issues = trending_topics.parse_issues(fake_response(SEARCH_TEXT, **SEARCH_SOURCES), GROUP)
+        issues = trending_topics.parse_issues(search_result(), GROUP)
 
         self.assertEqual([(issue["category"], issue["text"]) for issue in issues], [
             ("construction_work", "고용노동부가 11월 28일 위험성평가 고시를 개정해 12월부터 시행한다."),
@@ -65,12 +56,12 @@ class ParseIssuesTests(SimpleTestCase):
         self.assertIsNone(issues[0]["source"])
 
     def test_answer_without_web_search_is_dropped(self):
-        # gemini-2.5-flash는 실제로 gemini-3.5-flash-lite가 답하며 검색하지 않았다(2026-12).
-        self.assertEqual(trending_topics.parse_issues(fake_response(SEARCH_TEXT, chunks=()), GROUP), [])
+        # 검색하지 않은 답은 모델 기억으로 지어낸 이슈일 수 있다.
+        self.assertEqual(trending_topics.parse_issues(search_result(searched=False), GROUP), [])
 
     def test_search_prompt_is_short_and_asks_only_for_recent_issues(self):
         prompt = trending_topics.build_search_prompt(GROUP)
-        self.assertIn("Google 검색으로 최근 14일", prompt)
+        self.assertIn("웹 검색으로 최근 14일", prompt)
         self.assertIn("construction_work: 건설실무", prompt)
         self.assertIn("인명 사고", prompt)
         self.assertNotIn("TAB", prompt)
@@ -79,10 +70,10 @@ class ParseIssuesTests(SimpleTestCase):
 
 class ParseTopicsTests(SimpleTestCase):
     def setUp(self):
-        self.issues = trending_topics.parse_issues(fake_response(SEARCH_TEXT, **SEARCH_SOURCES), GROUP)
+        self.issues = trending_topics.parse_issues(search_result(), GROUP)
 
     def test_topics_point_at_a_searched_issue_or_at_search_demand(self):
-        topics = trending_topics.parse_topics(fake_response(TOPIC_TEXT, chunks=()), GROUP, self.issues)
+        topics = trending_topics.parse_topics(TOPIC_TEXT, GROUP, self.issues)
 
         self.assertEqual(
             [item["keyword"] for item in topics["construction_work"]],
@@ -106,13 +97,13 @@ class ParseTopicsTests(SimpleTestCase):
 
     def test_topic_goes_to_the_category_its_issue_came_from(self):
         text = "construction_work\t2\tRevit 2027 업데이트 후 프로젝트 템플릿에서 먼저 확인할 것\t확인 순서\t레빗 2027"
-        topics = trending_topics.parse_topics(fake_response(text), GROUP, self.issues)
+        topics = trending_topics.parse_topics(text, GROUP, self.issues)
         self.assertEqual(topics["construction_work"], [])
         self.assertEqual(topics["bim"][0]["category"], "REVIT/BIM")
 
     def test_four_columns_leave_the_search_term_empty(self):
         topics = trending_topics.parse_topics(
-            fake_response("bim\t2\tRevit 2027 업데이트 후 템플릿에서 먼저 확인할 것\t확인 순서"), GROUP, self.issues,
+            "bim\t2\tRevit 2027 업데이트 후 템플릿에서 먼저 확인할 것\t확인 순서", GROUP, self.issues,
         )
         self.assertEqual(topics["bim"][0]["search_keyword"], "")
 
@@ -124,7 +115,7 @@ class ParseTopicsTests(SimpleTestCase):
             "construction_work\t0\t건설 현장 드론 4종 자격 취득 가이드\t취득 순서\t드론4종자격증",
             "bim\t0\t실무 도면 검토를 위한 캐드 뷰어 프로그램 활용법\t뷰어 비교\tDWG뷰어",
         ])
-        topics = trending_topics.parse_topics(fake_response(text), GROUP, self.issues)
+        topics = trending_topics.parse_topics(text, GROUP, self.issues)
 
         issue_topic, drone = topics["construction_work"]
         # 이슈 주제는 남기되 엉뚱한 검색어의 검색수는 붙이지 않는다.
@@ -140,7 +131,7 @@ class ParseTopicsTests(SimpleTestCase):
         self.assertIn("실무에서 무엇을 확인·준비·바꿔야 하는지", prompt)
         self.assertIn("인명 사고", prompt)
         self.assertIn("탭 문자로 정확히 5칸", prompt)
-        self.assertNotIn("Google 검색으로 최근", prompt)
+        self.assertNotIn("웹 검색으로 최근 14일 안에", prompt)
 
 
 class SearchDemandTests(SimpleTestCase):
@@ -273,42 +264,32 @@ class FetchGroupTests(SimpleTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def _client(self, *responses):
-        models = mock.Mock()
-        models.generate_content.side_effect = list(responses)
-        return mock.Mock(models=models), models.generate_content
-
     def test_searches_first_then_writes_topics_without_search(self):
-        client, generate = self._client(
-            fake_response(SEARCH_TEXT, **SEARCH_SOURCES),
-            fake_response(TOPIC_TEXT, chunks=()),
-        )
-        with mock.patch("core.ai_writer.get_gemini_client", return_value=client), \
+        with mock.patch.object(gpt_ai, "search", return_value=search_result()) as search, \
+                mock.patch.object(gpt_ai, "generate_text", return_value=TOPIC_TEXT) as write, \
                 mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
             topics = trending_topics._fetch_group(GROUP)
 
-        search_call, topic_call = generate.call_args_list
-        self.assertEqual(search_call.kwargs["model"], trending_topics.SEARCH_MODEL)
-        self.assertTrue(search_call.kwargs["config"].tools)
-        self.assertEqual(topic_call.kwargs["model"], trending_topics.TOPIC_MODEL)
-        self.assertFalse(topic_call.kwargs["config"].tools)
-        self.assertIn("2. [bim] Autodesk", topic_call.kwargs["contents"])
+        self.assertIn("웹 검색으로 최근 14일", search.call_args.args[0])
+        self.assertEqual(search.call_args.kwargs["max_searches"], trending_topics.SEARCH_CALLS_PER_GROUP)
+        self.assertIn("2. [bim] Autodesk", write.call_args.args[0])
+        self.assertEqual(write.call_args.kwargs["model"], trending_topics.TOPIC_MODEL)
         self.assertEqual(len(topics["bim"]), 2)
         self.assertEqual(len(self.cache.get(trending_topics._cache_key("bim"))), 2)
 
     def test_ungrounded_search_without_popular_keywords_stops_there(self):
-        client, generate = self._client(fake_response(SEARCH_TEXT, chunks=()))
-        with mock.patch("core.ai_writer.get_gemini_client", return_value=client), \
+        with mock.patch.object(gpt_ai, "search", return_value=search_result(searched=False)), \
+                mock.patch.object(gpt_ai, "generate_text") as write, \
                 mock.patch.object(trending_topics, "popular_keywords_for", return_value={}):
             topics = trending_topics._fetch_group(GROUP)
 
-        self.assertEqual(generate.call_count, 1)
+        write.assert_not_called()
         self.assertEqual(topics, {})
         self.assertEqual(self.cache.get(trending_topics._cache_key("bim")), [])
 
-    def test_search_uses_a_model_that_really_searches(self):
-        # gemini-2.5-flash로 부르면 검색하지 않는 gemini-3.5-flash-lite가 답했다(2026-12-07).
-        self.assertNotIn("2.5", trending_topics.SEARCH_MODEL)
+    def test_search_and_topics_use_gpt(self):
+        self.assertTrue(trending_topics.SEARCH_MODEL.startswith("gpt"))
+        self.assertTrue(trending_topics.TOPIC_MODEL.startswith("gpt"))
 
 
 class RecommendOrderTests(SimpleTestCase):

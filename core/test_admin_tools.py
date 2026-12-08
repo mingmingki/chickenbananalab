@@ -1,6 +1,5 @@
 """관리 도구 정리(2026-12): 추천 키워드 품질, 글 목록 검색·필터, 공통 관리 메뉴."""
 
-import gc
 import json
 from unittest.mock import patch
 
@@ -12,19 +11,7 @@ from core import gemini_usage, keyword_quality, naver_news
 from core.models import AIAutoKeywordQueue, AIFallbackTopic, Post
 
 
-class GeminiClientStaysOpenTests(SimpleTestCase):
-    """trending_topics·auto_post_quality가 get_gemini_client().models.generate_content(...)로
-    부르면 Client가 바로 수거되면서 연결이 닫혀, 2026-12-02 호출이 모두
-    "Cannot send a request, as the client has been closed."로 실패했다."""
-
-    def test_models_keeps_its_client_alive(self):
-        from google import genai
-
-        gemini_usage.install_gemini_usage_tracking()
-        models = genai.Client(api_key="test-key").models
-        gc.collect()
-        self.assertFalse(models._inner._api_client._httpx_client.is_closed)
-
+class UsageLabelTests(SimpleTestCase):
     def test_keyword_search_and_value_review_calls_are_labelled(self):
         def _fetch_group():
             return gemini_usage._infer_call_context()["feature"]

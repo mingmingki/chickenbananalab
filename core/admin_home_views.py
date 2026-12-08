@@ -152,14 +152,10 @@ def _provider_label(model_name):
 
 def auto_writer_stages(setting):
     """시간별 자동글 한 편이 거치는 단계와, 서버 설정으로 정해진 각 단계의 AI 모델."""
-    from . import ai_writer, auto_post_quality, post_body_ai
+    from . import ai_writer, auto_post_quality, gpt_ai, post_body_ai
 
-    if post_body_ai.is_configured():
-        body_model = post_body_ai.POST_BODY_MODEL
-        body_note = "블로그용 GPT 키로 씁니다"
-    else:
-        body_model = ai_writer.TEXT_MODEL
-        body_note = "GPT 키가 없어 Gemini로 씁니다"
+    body_model = post_body_ai.POST_BODY_MODEL
+    body_note = "블로그용 GPT 키로 씁니다" if post_body_ai.is_configured() else "블로그용 GPT 키가 없어 쓰지 못합니다"
 
     image_count = int(getattr(setting, "image_count", 0) or 0)
     pictures = []
@@ -170,11 +166,11 @@ def auto_writer_stages(setting):
     image_note = " + ".join(pictures) + " · 검토를 통과한 뒤에만 만듭니다" if pictures else "지금 설정으로는 만들지 않습니다"
 
     stages = [
-        ("최근 이슈 조회", "웹 검색 근거가 붙은 답만 씁니다", ai_writer.RECENT_ISSUE_MODEL),
+        ("최근 이슈 조회", "웹 검색 출처가 붙은 답만 씁니다 · 검색 1번", ai_writer.RECENT_ISSUE_MODEL),
         ("본문 작성", body_note, body_model),
         ("팩트체크", "근거 자료와 본문을 비교합니다", ai_writer.TEXT_MODEL),
         ("가치 검토", f"10점 중 {auto_post_quality.VALUE_PASS_SCORE}점 이상만 저장합니다", auto_post_quality.REVIEW_MODEL),
-        ("사진", image_note, ai_writer.IMAGE_MODEL),
+        ("사진", f"{image_note} · {gpt_ai.IMAGE_QUALITY} 화질 {gpt_ai.IMAGE_SIZE}", ai_writer.IMAGE_MODEL),
     ]
     return [
         {"step": index, "title": title, "note": note, "model": model, "provider": _provider_label(model)}
