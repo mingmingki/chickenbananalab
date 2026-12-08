@@ -157,6 +157,9 @@ def plain_text(html):
 _IMAGE_PLACEHOLDER_RE = re.compile(r"\[\[IMAGE_\d+\]\]")
 
 
+_LINK_RE = re.compile(r'(?is)<a\s[^>]*?href="(https?://[^"]+)"[^>]*>(.*?)</a>')
+
+
 def review_text(html):
     """가치 검토에 보낼 본문. 소제목·목록·표 칸을 줄과 기호로 남긴다.
 
@@ -165,6 +168,8 @@ def review_text(html):
     보인다"며 점수를 깎았다.
     """
     text = _IMAGE_PLACEHOLDER_RE.sub("", str(html or ""))
+    # 링크 주소를 남긴다. 태그만 지우면 검토 모델이 출처 제목만 보고 "링크가 없다"며 점수를 깎았다(2026-12-08).
+    text = _LINK_RE.sub(lambda match: f"{match.group(2)} ({match.group(1)})", text)
     text = re.sub(r"(?i)<h[23][^>]*>", "\n## ", text)
     text = re.sub(r"(?i)<li[^>]*>", "\n- ", text)
     text = re.sub(r"(?i)<tr[^>]*>", "\n| ", text)
