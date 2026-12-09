@@ -22,6 +22,7 @@ import re
 import sys
 import time
 
+from django.utils import timezone
 from django.utils.html import strip_tags
 
 
@@ -279,7 +280,23 @@ COMMENTARY_REVIEW_NOTE = """
 """.strip()
 
 
-def build_value_review_prompt(title, content, keyword="", reason=""):
+def today_note(today=None):
+    """검토 모델에게 오늘 날짜를 알려 주는 문단.
+
+    2026-12-09 운영: 날짜를 모르는 검토 모델이 "2026년 12월 9일 보도", 본문 끝
+    "확인일"(오늘 날짜)을 "현재 기준 미래 날짜"라며 깎아, 하루 실패 19건 중 13건이
+    이 이유였다. 모델이 아는 시점보다 뒤의 소식도 오늘 이전이면 지난 일이다.
+    """
+    day = today or timezone.localdate()
+    return (
+        f"오늘 날짜: {day.year}년 {day.month}월 {day.day}일 (한국 시간). "
+        "오늘이거나 그 전의 날짜는 이미 지난 일로 본다. 네가 아는 시점보다 뒤의 날짜라는 이유만으로 "
+        "'미래 날짜'라고 하거나 사실이 아니라고 보지 마라. 본문 끝 '확인일'은 출처를 확인한 날이라 오늘 날짜가 맞다. "
+        "날짜 문제는 오늘보다 뒤의 일을 이미 일어난 일처럼 쓴 경우만 본다."
+    )
+
+
+def build_value_review_prompt(title, content, keyword="", reason="", today=None):
     text = review_text(content)[:REVIEW_TEXT_LIMIT]
     commentary_note = f"\n{COMMENTARY_REVIEW_NOTE}\n" if is_commentary(reason) else ""
     return f"""
@@ -287,6 +304,7 @@ def build_value_review_prompt(title, content, keyword="", reason=""):
 이 글을 사이트에 공개해도 되는지 엄격하게 판단한다.
 본문은 HTML에서 글자만 옮긴 것이다. ##은 소제목, -는 목록, |는 표의 칸이다. 사진은 저장할 때
 따로 들어가므로 서식과 사진은 평가하지 않는다.
+{today_note(today)}
 
 사이트: ABCHICKEND — 건설 실무, BIM, IT 자동화 블로그
 주제 키워드: {keyword or title}
