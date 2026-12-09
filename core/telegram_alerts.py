@@ -31,6 +31,7 @@ EXCLUDE_PATH_PREFIXES = [
     "/robots.txt",
     "/sitemap.xml",
     "/ads.txt",
+    "/app-ads.txt",
 ]
 
 

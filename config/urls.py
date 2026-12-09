@@ -23,6 +23,12 @@ def ads_txt(request):
     return HttpResponse(content, content_type="text/plain")
 
 
+def app_ads_txt(request):
+    # Google AdMob 앱 광고 인증. ads.txt(웹 AdSense)와 따로 둔다.
+    content = "google.com, pub-7026110887847114, DIRECT, f08c47fec0942fa0\n"
+    return HttpResponse(content, content_type="text/plain")
+
+
 urlpatterns = [
     # CBL CAD DWG BEST DXF URLS V1 START
     # 기존 프론트가 /api/cblcad/dwg-to-dxf/ 를 호출하면 이 새 백엔드가 먼저 잡는다.
@@ -39,6 +45,8 @@ urlpatterns = [
 
     # AdSense ads.txt
     path("ads.txt", ads_txt, name="ads_txt"),
+    # AdMob app-ads.txt (www 없는 주소에서도 이동 없이 바로 보인다)
+    path("app-ads.txt", app_ads_txt, name="app_ads_txt"),
 
     # Browsers and crawlers ask for /favicon.ico at the root.
     path("favicon.ico", RedirectView.as_view(url=static_url("core/images/favicon.ico"), permanent=True)),
