@@ -2242,8 +2242,15 @@
     <div class="cbl-footer-divider"></div>
     <div><h3>문의</h3><p>Email. <a href="mailto:abchickend@gmail.com">abchickend@gmail.com</a></p></div>
   </div>
+  <div class="cbl-footer-biz">
+    <span>상호 {{ site_business.name }}</span><span>대표 {{ site_business.owner }}</span><span>사업자등록번호 {{ site_business.registration_number }}</span>
+  </div>
   <div class="cbl-footer-copy">© 2026 ABCHICKEND. All rights reserved.</div>
 </footer>
+<style>
+.cbl-footer-v5 .cbl-footer-biz{max-width:1180px;margin:12px auto 0;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);display:flex;flex-wrap:wrap;justify-content:center;gap:2px 0;font-size:12px;line-height:1.6;color:rgba(255,255,255,.82)}
+.cbl-footer-v5 .cbl-footer-biz span+span::before{content:"·";margin:0 8px;color:rgba(255,255,255,.5)}
+</style>
 
 {% if user.is_authenticated %}
     <div class="site-modal" id="accountModal">

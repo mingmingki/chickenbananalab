@@ -337,8 +337,16 @@
         </p>
 
         <div class="legal-info-box">
-            <strong>ABCHICKEND 운영자</strong><br>
-            이메일: <a href="mailto:abchickend@gmail.com" style="color:#2563eb; text-decoration:none; font-weight:700;">abchickend@gmail.com</a>
+            <strong>개인정보 보호책임자</strong><br>
+            성명: {{ site_business.owner }} (대표)<br>
+            이메일: <a href="mailto:{{ site_business.email }}" style="color:#2563eb; text-decoration:none; font-weight:700;">{{ site_business.email }}</a>
+        </div>
+
+        <div class="legal-info-box">
+            <strong>운영자 정보</strong><br>
+            상호: {{ site_business.name }}<br>
+            대표자: {{ site_business.owner }}<br>
+            사업자등록번호: {{ site_business.registration_number }}
         </div>
     </div>
 
@@ -352,7 +360,8 @@
 
     <div class="legal-date">
         <p><strong>시행일자:</strong> 2026년 05월 31일</p>
-        <p><strong>개정일자:</strong> 2026년 12월 07일 (제6조 광고 안내 보완)</p>
+        <p><strong>개정일자:</strong> 2026년 12월 09일 (제10조 개인정보 보호책임자·운영자 정보 명시)</p>
+        <p><strong>이전 개정:</strong> 2026년 12월 07일 (제6조 광고 안내 보완)</p>
     </div>
 
 </div>
