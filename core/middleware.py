@@ -166,8 +166,11 @@ class CanonicalDomainMiddleware:
 
     - 설정에 적힌 우리 도메인만 이동한다(localhost, 서버 IP, 테스트 주소는 그대로).
     - 폼 전송(POST 등)은 이동하면 내용이 사라지므로 GET/HEAD 만 이동한다.
-    - 인증서 발급 확인 경로(/.well-known/)는 이동하지 않는다.
+    - 인증서 발급 확인 경로(/.well-known/)와 AdMob app-ads.txt 는 이동하지 않는다.
+      (AdMob 은 앱에 적힌 개발자 웹사이트의 루트 도메인에서 app-ads.txt 를 찾는다.)
     """
+
+    NO_REDIRECT_PATHS = ("/app-ads.txt",)
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -175,7 +178,7 @@ class CanonicalDomainMiddleware:
     def __call__(self, request):
         target = (getattr(settings, "SITE_DOMAIN", "") or "").lower()
         hosts = {h.lower() for h in getattr(settings, "SITE_REDIRECT_DOMAINS", [])}
-        if target and request.method in ("GET", "HEAD") and not request.path.startswith("/.well-known/"):
+        if target and request.method in ("GET", "HEAD") and not request.path.startswith("/.well-known/") and request.path not in self.NO_REDIRECT_PATHS:
             host = (request.META.get("HTTP_HOST") or "").split(":", 1)[0].strip().lower().rstrip(".")
             if host in hosts and host != target:
                 return HttpResponsePermanentRedirect("https://" + target + request.get_full_path())
