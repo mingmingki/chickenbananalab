@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone as dt_timezone
 from io import StringIO
 from unittest import mock
 
@@ -52,6 +53,20 @@ class ValueReviewParseTests(TestCase):
         prompt = quality.build_value_review_prompt("제목", guide_html(), keyword="키워드")
         for text in ("구글 애드센스 승인 심사", "practical(0~4)", "original(0~3)", "accuracy(0~3)", "critical"):
             self.assertIn(text, prompt)
+
+    def test_reviewer_is_told_today_so_recent_dates_are_not_future(self):
+        # 2026-12-09 운영: 날짜를 모르는 검토 모델이 "12월 9일 보도"와 확인일을 "미래 날짜"라며
+        # 떨어뜨려, 실패 19건 중 13건이 이 이유였다.
+        prompt = quality.build_value_review_prompt("제목", guide_html(), keyword="키워드", today=date(2026, 12, 10))
+        self.assertIn("오늘 날짜: 2026년 12월 10일 (한국 시간)", prompt)
+        self.assertIn("'미래 날짜'라고 하거나 사실이 아니라고 보지 마라", prompt)
+        self.assertIn("'확인일'", prompt)
+
+    def test_today_is_the_korean_date_even_when_utc_is_still_yesterday(self):
+        # 서버는 UTC다. 한국 2026-12-10 01:06은 UTC로 12-09 16:06이다.
+        seoul_morning = datetime(2026, 12, 9, 16, 6, tzinfo=dt_timezone.utc)
+        with mock.patch("django.utils.timezone.now", return_value=seoul_morning):
+            self.assertIn("2026년 12월 10일", quality.today_note())
 
 
     def test_reviewer_sees_tables_and_lists_without_image_placeholders(self):
