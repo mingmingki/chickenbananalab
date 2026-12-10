@@ -30,7 +30,8 @@ HIGHLIGHTS = {
     "yellow-highlight": "#fde68a",
 }
 
-P_STYLE = "line-height:1.8;"
+FONT = "font-family:Arial,Malgun Gothic,sans-serif;"
+P_STYLE = FONT + "font-size:16px;color:#333333;line-height:1.85;margin:0 0 12px;"
 LINK_STYLE = "color:#2563eb;text-decoration:underline;"
 HEADING_STYLE = {
     "h1": "font-size:1.6em;font-weight:bold;line-height:1.4;",
@@ -40,9 +41,9 @@ HEADING_STYLE = {
     "h5": "font-size:1em;font-weight:bold;line-height:1.4;",
     "h6": "font-size:1em;font-weight:bold;line-height:1.4;",
 }
-CAPTION_STYLE = "text-align:center;font-size:0.85em;color:#6b7280;line-height:1.6;"
-CELL_STYLE = "border:1px solid #94a3b8;padding:8px 10px;text-align:center;"
-HEAD_CELL_STYLE = CELL_STYLE + "background-color:#e0f2fe;font-weight:bold;"
+CAPTION_STYLE = FONT + "text-align:center;font-size:13px;color:#6b7280;line-height:1.6;"
+CELL_STYLE = FONT + "border:1px solid #cbd5e1;padding:10px 12px;text-align:center;vertical-align:middle;font-size:14px;line-height:1.6;color:#334155;"
+HEADING_PX = {"h1":24,"h2":22,"h3":19,"h4":17,"h5":16,"h6":16}
 SPACER = "<p>&nbsp;</p>"
 
 BLOCK_TAGS = {
@@ -154,11 +155,10 @@ class _Converter:
             style = f"font-weight:bold;color:{_point_color(node, self.theme)};"
             if "cbl-ai-point" in classes:
                 style += "text-decoration:underline;"
-            tag = "strong" if name in ("strong", "b") else "span"
-            return f'<{tag} style="{style}">{inner}</{tag}>'
+            return f'<strong style="{style}"><font color="{_point_color(node, self.theme)}">{inner}</font></strong>'
         if name == "mark" or "cbl-ai-highlight" in classes or classes & set(HIGHLIGHTS):
             color = _highlight_color(node, self.theme)
-            return f'<span style="background-color:{color};font-weight:bold;">{inner}</span>'
+            return f'<strong style="font-weight:bold;"><span style="background-color:{color};font-weight:bold;">{inner}</span></strong>'
         if name in ("strong", "b"):
             return f'<strong style="font-weight:bold;{extra}">{inner}</strong>'
         if name in ("em", "i"):
@@ -184,7 +184,7 @@ class _Converter:
         def flush():
             text = self.inline_text(run)
             if text and text.replace("&nbsp;", "").strip():
-                out.append(f'<p style="{P_STYLE}">{text}</p>')
+                out.append(f'<p style="{P_STYLE}"><span style="{FONT}font-size:16px;color:#333333;">{text}</span></p>')
             run.clear()
 
         for child in node.children:
@@ -206,9 +206,10 @@ class _Converter:
             return self.figure(node)
         if name == "img":
             return self.image(node)
+        if "cbl-ai-emphasis-box" in classes:
+            inner = self.container(node)
+            return [self.box(inner)] if inner else []
         if name == "p":
-            if "cbl-ai-emphasis-box" in classes:
-                return [self.box([f'<p style="margin:0;{P_STYLE}">{self.inline_text(node.children)}</p>'])]
             if "ai-inline-image-caption" in classes:
                 return self.caption(node)
             if _has_block_child(node):
@@ -216,12 +217,17 @@ class _Converter:
             text = self.inline_text(node.children)
             if not text or not text.replace("&nbsp;", "").strip():
                 return []
-            return [f'<p style="{P_STYLE}">{text}</p>']
+            return [f'<p style="{P_STYLE}"><span style="{FONT}font-size:16px;color:#333333;">{text}</span></p>']
         if name in HEADING_STYLE:
             text = self.inline_text(node.children)
             if not text:
                 return []
-            return [SPACER, f'<{name} style="{HEADING_STYLE[name]}">{text}</{name}>']
+            size = HEADING_PX[name]
+            color = self.theme["point"]
+            marker = "▌ " if name in ("h1", "h2") else ""
+            legacy_size = 5 if size >= 22 else 4
+            style = FONT + f"font-size:{size}px;color:{color};font-weight:bold;line-height:1.5;margin:0 0 12px;"
+            return [SPACER, f'<{name} style="{style}"><strong><font color="{color}" size="{legacy_size}"><span style="font-size:{size}px;color:{color};font-weight:bold;">{marker}{text}</span></font></strong></{name}>']
         if name in ("ul", "ol"):
             return self.listing(node, 0)
         if name == "table":
@@ -250,9 +256,11 @@ class _Converter:
 
     def box(self, paragraphs):
         body = "".join(paragraphs)
+        point, soft = self.theme["point"], self.theme["soft"]
         return (
-            f'<div style="border-left:4px solid {self.theme["point"]};padding:1em 1.25em;'
-            f'background-color:{self.theme["soft"]};border-radius:4px;">{body}</div>'
+            f'<blockquote style="border-left:4px solid {point};padding:12px 16px;'
+            f'background-color:{soft};margin:12px 0;">'
+                f'{body}</blockquote>'
         )
 
     def image(self, node):
@@ -264,7 +272,7 @@ class _Converter:
 
     def caption(self, node):
         text = self.inline_text(node.children)
-        return [f'<p style="{CAPTION_STYLE}">{text}</p>'] if text else []
+        return [f'<p align="center" style="{CAPTION_STYLE}"><span style="font-size:13px;color:#6b7280;">{text}</span></p>'] if text else []
 
     def figure(self, node):
         out = []
@@ -293,24 +301,31 @@ class _Converter:
 
     def table(self, node):
         rows = []
-        for tr in node.find_all("tr"):
+        for row_index, tr in enumerate(node.find_all("tr")):
             cells = []
             for cell in tr.find_all(["th", "td"], recursive=False):
                 tag = cell.name
-                style = HEAD_CELL_STYLE if tag == "th" else CELL_STYLE
+                background = self.theme["soft"] if tag == "th" else ("#f8fafc" if row_index % 2 == 0 else "#ffffff")
+                color = self.theme["point"] if tag == "th" else "#334155"
+                style = CELL_STYLE + f"background-color:{background};color:{color};"
+                if tag == "th":
+                    style += "font-weight:bold;"
                 span = ""
                 for key in ("colspan", "rowspan"):
                     if str(cell.get(key) or "").isdigit():
                         span += f' {key}="{cell.get(key)}"'
                 parts = [self.inline_text([p]) for p in cell.children]
                 text = "<br>".join(p for p in parts if p) if _has_block_child(cell) else self.inline_text(cell.children)
-                cells.append(f'<{tag}{span} style="{style}">{text}</{tag}>')
+                text = f'<font color="{color}" size="3"><span style="font-size:14px;color:{color};">{text}</span></font>'
+                if tag == "th":
+                    text = f"<strong>{text}</strong>"
+                cells.append(f'<{tag}{span} bgcolor="{background}" align="center" style="{style}">{text}</{tag}>')
             if cells:
                 rows.append("<tr>" + "".join(cells) + "</tr>")
         if not rows:
             return []
         return [
-            '<table style="border-collapse:collapse;width:100%;font-size:0.95em;"><tbody>'
+            '<table border="1" cellpadding="10" cellspacing="0" width="100%" style="border-collapse:collapse;width:100%;font-size:14px;border:1px solid #cbd5e1;"><tbody>'
             + "".join(rows)
             + "</tbody></table>"
         ]
@@ -339,7 +354,7 @@ def _plain_text(blocks):
         elif soup.find("img") and not soup.get_text(strip=True):
             continue
         else:
-            line = soup.get_text().replace("\xa0", " ").strip()
+            line = soup.get_text("\n" if soup.find("blockquote") else "").replace("\xa0", " ").strip()
             lines.append(line)
             if not re.match(r"^(\s*[•◦▪]|\s*\d+\.)\s", line):
                 lines.append("")  # 문단 사이는 한 줄 띄우고, 목록 항목끼리는 붙인다.
@@ -350,7 +365,7 @@ def _plain_text(blocks):
 def build(post, origin=None):
     """네이버 붙여넣기용 데이터를 만든다. 제목은 넣지 않는다(네이버는 제목 칸에 따로 적는다).
 
-    - html: 본문(서식·사진·태그). 버튼이 그 앞에 글자 넣은 썸네일을 붙인다.
+    - html: 본문(서식·사진·태그). 대표 썸네일은 별도 버튼에서만 복사한다.
     - text: 본문 글자(서식 없이 붙일 때)
     - title: 썸네일 사진의 대체 글자(alt)로만 쓴다.
     """
@@ -361,7 +376,7 @@ def build(post, origin=None):
         blocks.pop(0)
     tag_line = hashtags(post.tag_list)
     if tag_line:
-        blocks.extend([SPACER, f'<p style="{P_STYLE}">{html.escape(tag_line, quote=False)}</p>'])
+        blocks.extend([SPACER, f'<p style="{P_STYLE}color:#2563eb;">{html.escape(tag_line, quote=False)}</p>'])
     return {
         "title": (getattr(post, "title", "") or "").strip(),
         "html": "\n".join(blocks),

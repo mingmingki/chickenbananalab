@@ -2,6 +2,7 @@ import json
 import re
 from types import SimpleNamespace
 
+from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
@@ -55,22 +56,26 @@ class NaverExportTests(TestCase):
         self.assertNotIn("눌러", self.html)
 
     def test_emphasis_box_uses_theme_colours_inline(self):
-        self.assertIn(
-            '<div style="border-left:4px solid #7c3aed;padding:1em 1.25em;background-color:#f7f3fe;border-radius:4px;">'
-            '<p style="margin:0;line-height:1.8;"><a href="https://example.com/a"',
-            self.html,
-        )
+        soup = BeautifulSoup(self.html, "html.parser")
+        box = soup.find("blockquote")
+        self.assertIn("border-left:4px solid #7c3aed", box["style"])
+        self.assertIn("background-color:#f7f3fe", box["style"])
+        self.assertEqual(box.a["href"], "https://example.com/a")
+        self.assertIn("출처 링크", box.get_text())
 
     def test_point_and_highlight_text_keep_their_look(self):
         self.assertIn('<span style="background-color:#fde68a;font-weight:bold;">핵심 문장</span>', self.html)
-        self.assertIn('<span style="font-weight:bold;color:#1d4ed8;">파란 글씨</span>', self.html)
-        self.assertIn(
-            '<strong style="font-weight:bold;color:#7c3aed;text-decoration:underline;">코드 리뷰:</strong>', self.html
-        )
+        self.assertIn('<font color="#1d4ed8">파란 글씨</font>', self.html)
+        self.assertIn('<font color="#7c3aed">코드 리뷰:</font>', self.html)
         self.assertIn('<span style="background-color:#d1e5fe;font-weight:bold;">하늘색</span>', self.html)
 
     def test_headings_get_a_spacer_and_inline_size(self):
-        self.assertIn('<p>&nbsp;</p>\n<h2 style="font-size:1.5em;font-weight:bold;line-height:1.4;">소제목 하나</h2>', self.html)
+        soup = BeautifulSoup(self.html, "html.parser")
+        heading = soup.h2
+        self.assertIn("font-size:22px", heading["style"])
+        self.assertIn("color:#7c3aed", heading["style"])
+        self.assertEqual(heading.get_text(), "▌ 소제목 하나")
+        self.assertEqual(heading.find_previous_sibling().get_text(), "\xa0")
 
     def test_lists_become_bulleted_paragraphs(self):
         self.assertNotIn("<ul", self.html)
@@ -82,22 +87,29 @@ class NaverExportTests(TestCase):
         self.assertIn('• <a href="https://example.com/src" style="color:#2563eb;text-decoration:underline;">자료 제목</a>', self.html)
 
     def test_images_are_absolute_with_caption_below(self):
-        self.assertIn(
-            '<div style="text-align:center;"><img src="https://www.abchickend.com/media/post_inline_images/a.jpg" '
-            'alt="흐름 그림" style="max-width:100%;height:auto;"></div>\n'
-            '<p style="text-align:center;font-size:0.85em;color:#6b7280;line-height:1.6;">흐름 그림 설명</p>',
-            self.html,
-        )
-        self.assertEqual(self.html.count("<img"), 1)
+        soup = BeautifulSoup(self.html, "html.parser")
+        self.assertEqual(soup.img["src"], ORIGIN + "/media/post_inline_images/a.jpg")
+        caption = soup.img.parent.find_next_sibling("p")
+        self.assertEqual(caption.get_text(), "흐름 그림 설명")
+        self.assertIn("font-size:13px", caption["style"])
+        self.assertEqual(caption["align"], "center")
+        self.assertEqual(len(soup.find_all("img")), 1)
         self.assertEqual(self.html.count("흐름 그림 설명"), 1)
 
     def test_tables_and_quotes_are_styled_inline(self):
-        self.assertIn('<th style="border:1px solid #94a3b8;padding:8px 10px;text-align:center;background-color:#e0f2fe;font-weight:bold;">항목</th>', self.html)
-        self.assertIn('<td style="border:1px solid #94a3b8;padding:8px 10px;text-align:center;"><strong style="font-weight:bold;">필수</strong> 필드</td>', self.html)
-        self.assertIn('background-color:#f7f3fe;border-radius:4px;"><p style="line-height:1.8;">인용 문단</p></div>', self.html)
+        soup = BeautifulSoup(self.html, "html.parser")
+        self.assertEqual(soup.table["border"], "1")
+        self.assertEqual(soup.th["bgcolor"], "#f7f3fe")
+        self.assertEqual(soup.th.get_text(), "항목")
+        self.assertEqual(soup.find_all("td")[1].get_text(), "필수 필드")
+        self.assertIn("font-size:14px", soup.td["style"])
+        self.assertIn("인용 문단", soup.find_all("blockquote")[-1].get_text())
 
     def test_tags_end_the_post_as_hashtags_without_spaces(self):
-        self.assertTrue(self.html.endswith('<p>&nbsp;</p>\n<p style="line-height:1.8;">#애플Xcode #에이전틱코딩 #AI개발</p>'))
+        soup = BeautifulSoup(self.html, "html.parser")
+        tags = soup.find_all("p")[-1]
+        self.assertEqual(tags.get_text(), "#애플Xcode #에이전틱코딩 #AI개발")
+        self.assertIn("color:#2563eb", tags["style"])
         self.assertTrue(self.out["text"].endswith("#애플Xcode #에이전틱코딩 #AI개발"))
 
     def test_plain_text_keeps_reading_order(self):
@@ -109,17 +121,18 @@ class NaverExportTests(TestCase):
 
     def test_plain_editor_posts_and_empty_content_work(self):
         out = build('<p>그냥 글</p><div class="editor-image-wrap"><img class="editor-inserted-image" src="https://cdn.example.com/x.png"></div><p></p><p>&nbsp;</p>')
-        self.assertEqual(
-            out["html"],
-            '<p style="line-height:1.8;">그냥 글</p>\n'
-            '<div style="text-align:center;"><img src="https://cdn.example.com/x.png" alt="" style="max-width:100%;height:auto;"></div>',
-        )
+        soup = BeautifulSoup(out["html"], "html.parser")
+        self.assertEqual(soup.p.get_text(), "그냥 글")
+        self.assertIn("font-size:16px", soup.p["style"])
+        self.assertEqual(soup.img["src"], "https://cdn.example.com/x.png")
+        self.assertEqual(len(soup.find_all("p")), 1)
         self.assertEqual(build("")["html"], "")
         self.assertEqual(build("", "")["text"], "")
 
     def test_javascript_links_are_dropped(self):
         out = build('<p><a href="javascript:alert(1)">눌러 보기</a></p>')
-        self.assertEqual(out["html"], '<p style="line-height:1.8;">눌러 보기</p>')
+        self.assertEqual(BeautifulSoup(out["html"], "html.parser").get_text(), "눌러 보기")
+        self.assertNotIn("javascript:", out["html"])
 
 
 @override_settings(SITE_DOMAIN="www.abchickend.com")
