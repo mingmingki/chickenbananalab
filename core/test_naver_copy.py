@@ -165,21 +165,13 @@ class NaverCopyButtonTests(TestCase):
 
 
 class NaverTitleTests(TestCase):
-    def test_title_goes_on_top_of_the_copy(self):
+    def test_title_is_left_out_of_the_copy(self):
         post = SimpleNamespace(content="<p>본문</p>", tag_list=["태그"], title='제목 <b>&</b> "따옴표"')
         out = naver_export.build(post, ORIGIN)
-        self.assertEqual(
-            out["title_html"],
-            '<h1 style="font-size:1.75em;font-weight:bold;line-height:1.4;">제목 &lt;b&gt;&amp;&lt;/b&gt; "따옴표"</h1>',
-        )
         self.assertEqual(out["title"], '제목 <b>&</b> "따옴표"')
-        self.assertNotIn("<h1", out["html"])
-        self.assertEqual(out["text"], '제목 <b>&</b> "따옴표"\n\n본문\n\n#태그')
-
-    def test_no_title_means_no_title_block(self):
-        out = naver_export.build(SimpleNamespace(content="<p>본문</p>", tag_list=[], title="  "), ORIGIN)
-        self.assertEqual(out["title_html"], "")
-        self.assertEqual(out["text"], "본문")
+        self.assertNotIn("title_html", out)
+        self.assertNotIn("제목", out["html"])
+        self.assertEqual(out["text"], "본문\n\n#태그")
 
 
 def png_bytes(colour=(255, 0, 0), size=(40, 20)):
@@ -262,7 +254,8 @@ class NaverThumbnailUploadTests(TestCase):
         html = self.client.get(self.post.get_absolute_url(), HTTP_HOST="www.abchickend.com").content.decode()
         data = json.loads(re.search(r'<script id="cbl-naver-copy-data" type="application/json">(.*?)</script>', html, re.S).group(1))
         self.assertEqual(data["thumbnail_upload_url"], reverse_thumb(self.post))
-        self.assertIn('<h1 style="font-size:1.75em;font-weight:bold;line-height:1.4;">썸네일 글</h1>', data["title_html"])
+        self.assertNotIn("title_html", data)
+        self.assertNotIn("썸네일 글", data["html"] + data["text"])
 
 
 def reverse_thumb(post):

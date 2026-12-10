@@ -347,20 +347,12 @@ def _plain_text(blocks):
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-TITLE_STYLE = "font-size:1.75em;font-weight:bold;line-height:1.4;"
-
-
-def title_block(title):
-    title = (title or "").strip()
-    return f'<h1 style="{TITLE_STYLE}">{html.escape(title, quote=False)}</h1>' if title else ""
-
-
 def build(post, origin=None):
-    """네이버 붙여넣기용 데이터를 만든다.
+    """네이버 붙여넣기용 데이터를 만든다. 제목은 넣지 않는다(네이버는 제목 칸에 따로 적는다).
 
-    - title_html: 맨 위 제목
-    - html: 본문(서식·사진·태그). 제목과 본문 사이에는 화면에서 그린 글자 넣은 썸네일이 들어간다.
-    - text: 제목 + 본문 글자(서식 없이 붙일 때)
+    - html: 본문(서식·사진·태그). 버튼이 그 앞에 글자 넣은 썸네일을 붙인다.
+    - text: 본문 글자(서식 없이 붙일 때)
+    - title: 썸네일 사진의 대체 글자(alt)로만 쓴다.
     """
     origin = origin or site_origin()
     soup = BeautifulSoup(post.content or "", "html.parser")
@@ -370,12 +362,8 @@ def build(post, origin=None):
     tag_line = hashtags(post.tag_list)
     if tag_line:
         blocks.extend([SPACER, f'<p style="{P_STYLE}">{html.escape(tag_line, quote=False)}</p>'])
-    title = (getattr(post, "title", "") or "").strip()
-    body_text = _plain_text(blocks)
-    text = f"{title}\n\n{body_text}".strip() if title else body_text
     return {
-        "title": title,
-        "title_html": title_block(title),
+        "title": (getattr(post, "title", "") or "").strip(),
         "html": "\n".join(blocks),
-        "text": text,
+        "text": _plain_text(blocks),
     }

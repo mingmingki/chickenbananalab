@@ -1458,9 +1458,9 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    /* 네이버 블로그용 복사: 제목 → 글자 넣은 썸네일 → 본문(서식·사진·태그) 순서로 클립보드에 넣는다.
+    /* 네이버 블로그용 복사: 글자 넣은 썸네일 → 본문(서식·사진·태그) 순서로 클립보드에 넣는다(제목은 빼고).
        썸네일은 '썸네일 복사'와 같은 그림을 그려 사이트에 저장하고, 그 주소를 HTML 에 넣는다
-       (네이버 편집기는 붙여넣은 사진을 주소로 가져간다). 썸네일이 실패해도 제목과 본문은 복사한다. */
+       (네이버 편집기는 붙여넣은 사진을 주소로 가져간다). 썸네일이 실패해도 본문은 복사한다. */
     const naverButton = document.getElementById("cbl-copy-naver-btn");
     const naverData = document.getElementById("cbl-naver-copy-data");
 
@@ -1531,7 +1531,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     thumbnailSkipped = thumbnail.skipped;
                     return (
                         '<meta charset="utf-8">' +
-                        [data.title_html, thumbnail.html, data.html]
+                        [thumbnail.html, data.html]
                             .filter(Boolean)
                             .join("\n")
                     );
