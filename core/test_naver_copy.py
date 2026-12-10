@@ -147,6 +147,24 @@ class NaverCopyButtonTests(TestCase):
         self.assertIn("https://www.abchickend.com/media/post_inline_images/a.jpg", data["html"])
         self.assertTrue(data["text"].endswith("#애플Xcode #AI개발"))
 
+    def test_thumbnail_posts_offer_separate_native_png_and_body_copy(self):
+        Post.objects.filter(pk=self.post.pk).update(thumbnail="thumbnails/x.png")
+        self.post.refresh_from_db()
+        html = self.page(self.staff)
+        self.assertIn('data-has-thumbnail="true"', html)
+        self.assertIn('id="cbl-copy-naver-body-btn"', html)
+        self.assertIn('네이버 블로그용 복사 (1. 사진)', html)
+        self.assertIn('2. 네이버 본문 복사', html)
+        self.assertIn('new ClipboardItem({ "image/png": createThumbnailBlob() })', html)
+        self.assertIn('bindNaverCopy(naverBodyButton, copyNaverFormattedBody', html)
+        self.assertNotIn('async function naverThumbnailHtml', html)
+        self.assertIn("writeHtmlToClipboard(", html)
+
+    def test_no_thumbnail_keeps_body_only_button(self):
+        html = self.page(self.staff)
+        self.assertIn('data-has-thumbnail="false"', html)
+        self.assertNotIn('id="cbl-copy-naver-body-btn"', html)
+
     def test_visitors_never_get_the_button_or_data(self):
         html = self.page()
         self.assertNotIn('id="cbl-copy-naver-btn"', html)
