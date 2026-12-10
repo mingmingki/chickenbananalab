@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load naver_copy %}
 
 {% block html_lang %}{% if is_english %}en{% else %}ko{% endif %}{% endblock %}
 
@@ -623,6 +624,10 @@ document.addEventListener("DOMContentLoaded", function () {
         cursor: pointer !important;
     }
 
+    .post-detail-hero .detail-actions > button.cbl-copy-naver-btn {
+        background: #03c75a !important;
+    }
+
 
 </style>
 
@@ -730,6 +735,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     class="save-btn cbl-copy-action-btn">
                     {% if is_english %}Copy body{% else %}본문 복사{% endif %}
                 </button>
+
+                {% if post.is_published %}
+                    <button
+                        type="button"
+                        id="cbl-copy-naver-btn"
+                        class="save-btn cbl-copy-action-btn cbl-copy-naver-btn"
+                        title="서식·사진·태그를 네이버 블로그 편집기에 붙여넣을 수 있게 복사합니다">
+                        네이버 블로그용 복사
+                    </button>
+                    {{ post|naver_copy|json_script:"cbl-naver-copy-data" }}
+                {% endif %}
 
                 {% if post.thumbnail %}
                     <button
@@ -1435,6 +1451,36 @@ document.addEventListener("DOMContentLoaded", function () {
                 console.error("본문 복사 실패:", error);
                 setButtonState(
                     bodyButton,
+                    "복사 실패",
+                    "cbl-copy-failed"
+                );
+            }
+        });
+    }
+
+    /* 네이버 블로그용 복사: 서버가 인라인 서식으로 바꿔 둔 본문(사진·태그 포함)을 클립보드에 넣는다. */
+    const naverButton = document.getElementById("cbl-copy-naver-btn");
+    const naverData = document.getElementById("cbl-naver-copy-data");
+
+    if (naverButton && naverData) {
+        naverButton.addEventListener("click", async function () {
+            naverButton.disabled = true;
+
+            try {
+                const data = JSON.parse(naverData.textContent);
+                await writeHtmlToClipboard(
+                    '<meta charset="utf-8">' + data.html,
+                    data.text
+                );
+                setButtonState(
+                    naverButton,
+                    "복사 완료 · 네이버에 붙여넣기",
+                    "cbl-copy-success"
+                );
+            } catch (error) {
+                console.error("네이버용 복사 실패:", error);
+                setButtonState(
+                    naverButton,
                     "복사 실패",
                     "cbl-copy-failed"
                 );
