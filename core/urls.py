@@ -3,6 +3,7 @@ from . import gemini_usage_views
 from . import admin_home_views
 from . import ai_post_page
 from . import content_list
+from . import naver_views
 from .ip_tools import ip_lookup_api
 from django.urls import path
 from . import views
@@ -215,6 +216,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("post/<int:pk>/delete/", views.post_delete, name="post_delete"),
     path("post/<int:pk>/publish/", views.post_publish, name="post_publish"),
     path("post/<int:pk>/unpublish/", views.post_unpublish, name="post_unpublish"),
+    path("post/<int:pk>/naver-thumbnail/", naver_views.post_naver_thumbnail, name="post_naver_thumbnail"),
     path("post/<int:pk>/translate-en/", views.post_translate_english, name="post_translate_english"),
     path("about/", views.about, name="about"),
     path("contact/", views.contact, name="contact"),

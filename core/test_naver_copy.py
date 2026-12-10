@@ -162,3 +162,110 @@ class NaverCopyButtonTests(TestCase):
         html = self.page(self.staff)
         self.assertNotIn('id="cbl-copy-naver-btn"', html)
         self.assertIn('id="cbl-copy-body-btn"', html)
+
+
+class NaverTitleTests(TestCase):
+    def test_title_goes_on_top_of_the_copy(self):
+        post = SimpleNamespace(content="<p>본문</p>", tag_list=["태그"], title='제목 <b>&</b> "따옴표"')
+        out = naver_export.build(post, ORIGIN)
+        self.assertEqual(
+            out["title_html"],
+            '<h1 style="font-size:1.75em;font-weight:bold;line-height:1.4;">제목 &lt;b&gt;&amp;&lt;/b&gt; "따옴표"</h1>',
+        )
+        self.assertEqual(out["title"], '제목 <b>&</b> "따옴표"')
+        self.assertNotIn("<h1", out["html"])
+        self.assertEqual(out["text"], '제목 <b>&</b> "따옴표"\n\n본문\n\n#태그')
+
+    def test_no_title_means_no_title_block(self):
+        out = naver_export.build(SimpleNamespace(content="<p>본문</p>", tag_list=[], title="  "), ORIGIN)
+        self.assertEqual(out["title_html"], "")
+        self.assertEqual(out["text"], "본문")
+
+
+def png_bytes(colour=(255, 0, 0), size=(40, 20)):
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGBA", size, colour).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+@override_settings(SITE_DOMAIN="www.abchickend.com")
+class NaverThumbnailUploadTests(TestCase):
+    def setUp(self):
+        import shutil
+        import tempfile
+
+        self.media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
+        override = override_settings(MEDIA_ROOT=self.media)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.post = Post.objects.create(category="bim", title="썸네일 글", content="<p>본문</p>", is_published=True)
+        self.other = Post.objects.create(category="bim", title="다른 글", content="<p>본문</p>", is_published=True)
+        self.staff = get_user_model().objects.create_user("boss", password="pw", is_staff=True)
+
+    def upload(self, data, post=None, user="staff", name="thumbnail.png"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        if user == "staff":
+            self.client.force_login(self.staff)
+        url = reverse_thumb(post or self.post)
+        return self.client.post(url, {"image": SimpleUploadedFile(name, data, content_type="image/png")}, HTTP_HOST="www.abchickend.com")
+
+    def files(self):
+        import os
+
+        folder = os.path.join(self.media, "naver_thumbnails")
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def test_staff_upload_is_saved_and_gets_a_public_address(self):
+        response = self.upload(png_bytes())
+        self.assertEqual(response.status_code, 200)
+        url = response.json()["url"]
+        self.assertRegex(url, rf"^https://www\.abchickend\.com/media/naver_thumbnails/post-{self.post.pk}-[0-9a-f]{{16}}\.png$")
+        self.assertEqual(self.files(), [url.rsplit("/", 1)[1]])
+
+    def test_only_the_latest_picture_per_post_is_kept(self):
+        first = self.upload(png_bytes((255, 0, 0))).json()["url"]
+        other = self.upload(png_bytes((0, 0, 255)), post=self.other).json()["url"]
+        again = self.upload(png_bytes((255, 0, 0))).json()["url"]
+        self.assertEqual(first, again)
+        second = self.upload(png_bytes((0, 255, 0))).json()["url"]
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.files(), sorted([second.rsplit("/", 1)[1], other.rsplit("/", 1)[1]]))
+
+    def test_visitors_and_members_cannot_upload(self):
+        self.assertEqual(self.upload(png_bytes(), user=None).status_code, 403)
+        member = get_user_model().objects.create_user("reader", password="pw")
+        self.client.force_login(member)
+        self.assertEqual(self.upload(png_bytes(), user=None).status_code, 403)
+        self.assertEqual(self.files(), [])
+
+    def test_only_real_png_pictures_are_accepted(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse_thumb(self.post), HTTP_HOST="www.abchickend.com").status_code, 405)
+        self.assertEqual(self.client.post(reverse_thumb(self.post), {}, HTTP_HOST="www.abchickend.com").status_code, 400)
+        self.assertEqual(self.upload(b"\xff\xd8\xff\xe0 jpeg").status_code, 400)
+        self.assertEqual(self.upload(b"\x89PNG\r\n\x1a\n broken").status_code, 400)
+        self.assertEqual(self.files(), [])
+
+    def test_page_data_offers_thumbnail_upload_only_when_a_thumbnail_is_shown(self):
+        self.client.force_login(self.staff)
+        html = self.client.get(self.post.get_absolute_url(), HTTP_HOST="www.abchickend.com").content.decode()
+        data = json.loads(re.search(r'<script id="cbl-naver-copy-data" type="application/json">(.*?)</script>', html, re.S).group(1))
+        self.assertNotIn("thumbnail_upload_url", data)
+        self.assertEqual(data["title"], "썸네일 글")
+        Post.objects.filter(pk=self.post.pk).update(thumbnail="thumbnails/x.png", thumbnail_text="글자")
+        html = self.client.get(self.post.get_absolute_url(), HTTP_HOST="www.abchickend.com").content.decode()
+        data = json.loads(re.search(r'<script id="cbl-naver-copy-data" type="application/json">(.*?)</script>', html, re.S).group(1))
+        self.assertEqual(data["thumbnail_upload_url"], reverse_thumb(self.post))
+        self.assertIn('<h1 style="font-size:1.75em;font-weight:bold;line-height:1.4;">썸네일 글</h1>', data["title_html"])
+
+
+def reverse_thumb(post):
+    from django.urls import reverse
+
+    return reverse("post_naver_thumbnail", args=[post.pk])

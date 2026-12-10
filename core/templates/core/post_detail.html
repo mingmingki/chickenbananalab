@@ -1458,24 +1458,111 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    /* 네이버 블로그용 복사: 서버가 인라인 서식으로 바꿔 둔 본문(사진·태그 포함)을 클립보드에 넣는다. */
+    /* 네이버 블로그용 복사: 제목 → 글자 넣은 썸네일 → 본문(서식·사진·태그) 순서로 클립보드에 넣는다.
+       썸네일은 '썸네일 복사'와 같은 그림을 그려 사이트에 저장하고, 그 주소를 HTML 에 넣는다
+       (네이버 편집기는 붙여넣은 사진을 주소로 가져간다). 썸네일이 실패해도 제목과 본문은 복사한다. */
     const naverButton = document.getElementById("cbl-copy-naver-btn");
     const naverData = document.getElementById("cbl-naver-copy-data");
+
+    function escapeHtmlAttribute(value) {
+        return String(value || "")
+            .replace(/&/g, "&amp;")
+            .replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+
+    function csrfToken() {
+        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (input && input.value) return input.value;
+        const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    async function naverThumbnailHtml(data) {
+        if (!data.thumbnail_upload_url) return { html: "", skipped: false };
+
+        try {
+            const blob = await createThumbnailBlob();
+            const form = new FormData();
+            form.append("image", blob, "thumbnail.png");
+
+            const response = await fetch(data.thumbnail_upload_url, {
+                method: "POST",
+                body: form,
+                credentials: "same-origin",
+                headers: { "X-CSRFToken": csrfToken() }
+            });
+            const result = await response.json().catch(function () {
+                return {};
+            });
+
+            if (!response.ok || !result.ok || !result.url) {
+                throw new Error(result.error || "썸네일 저장 실패 (" + response.status + ")");
+            }
+
+            return {
+                html:
+                    '<div style="text-align:center;"><img src="' +
+                    escapeHtmlAttribute(result.url) +
+                    '" alt="' +
+                    escapeHtmlAttribute(data.title) +
+                    '" style="max-width:100%;height:auto;"></div>\n<p>&nbsp;</p>',
+                skipped: false
+            };
+        } catch (error) {
+            console.error("네이버용 썸네일 준비 실패:", error);
+            return { html: "", skipped: true };
+        }
+    }
 
     if (naverButton && naverData) {
         naverButton.addEventListener("click", async function () {
             naverButton.disabled = true;
+            naverButton.dataset.originalText =
+                naverButton.dataset.originalText || naverButton.textContent.trim();
+            naverButton.textContent = "복사 준비 중…";
 
             try {
                 const data = JSON.parse(naverData.textContent);
-                await writeHtmlToClipboard(
-                    '<meta charset="utf-8">' + data.html,
-                    data.text
-                );
+                let thumbnailSkipped = false;
+
+                const htmlPromise = naverThumbnailHtml(data).then(function (thumbnail) {
+                    thumbnailSkipped = thumbnail.skipped;
+                    return (
+                        '<meta charset="utf-8">' +
+                        [data.title_html, thumbnail.html, data.html]
+                            .filter(Boolean)
+                            .join("\n")
+                    );
+                });
+
+                if (
+                    navigator.clipboard &&
+                    navigator.clipboard.write &&
+                    window.ClipboardItem
+                ) {
+                    // 썸네일을 그리고 저장하는 동안에도 클릭 직후의 복사 권한이 유지되도록 Promise 로 넘긴다.
+                    await navigator.clipboard.write([
+                        new ClipboardItem({
+                            "text/html": htmlPromise.then(function (html) {
+                                return new Blob([html], { type: "text/html" });
+                            }),
+                            "text/plain": new Blob([data.text], {
+                                type: "text/plain"
+                            })
+                        })
+                    ]);
+                } else {
+                    await writeHtmlToClipboard(await htmlPromise, data.text);
+                }
+
                 setButtonState(
                     naverButton,
-                    "복사 완료 · 네이버에 붙여넣기",
-                    "cbl-copy-success"
+                    thumbnailSkipped
+                        ? "복사 완료 · 썸네일 제외"
+                        : "복사 완료 · 네이버에 붙여넣기",
+                    thumbnailSkipped ? "cbl-copy-failed" : "cbl-copy-success"
                 );
             } catch (error) {
                 console.error("네이버용 복사 실패:", error);
