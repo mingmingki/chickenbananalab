@@ -362,6 +362,77 @@ def _plain_text(blocks):
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+# Five paste-friendly designs. Only generated presentation attributes change;
+# text, links, images, table structure and title/cover exclusion remain intact.
+COPY_PROFILES = (
+    dict(id="blue", name="블루 리포트", point="#1d4ed8", soft="#eaf1ff", stripe="#f5f8ff", border="#a9bfe6", highlight="#fff1a8", body=16, heading=22, line="1.85", align="left", box="4px solid"),
+    dict(id="teal", name="그린 에디토리얼", point="#0f766e", soft="#e2f4ef", stripe="#f1faf7", border="#9fcfc2", highlight="#d9f8a5", body=17, heading=24, line="1.95", align="left", box="5px solid"),
+    dict(id="amber", name="웜 카페", point="#92400e", soft="#fff2df", stripe="#fffbf3", border="#e5c69c", highlight="#ffe6a3", body=16, heading=23, line="1.95", align="center", box="3px solid"),
+    dict(id="violet", name="퍼플 매거진", point="#6d28d9", soft="#f1e9ff", stripe="#faf6ff", border="#d4bdf5", highlight="#fbd8ed", body=16, heading=24, line="1.9", align="left", box="5px solid"),
+    dict(id="slate", name="모노 미니멀", point="#334155", soft="#edf1f5", stripe="#f7f8fa", border="#b6c1ce", highlight="#e5e7eb", body=15, heading=21, line="1.8", align="left", box="3px solid"),
+)
+
+
+def _style(node, **values):
+    styles = dict(part.split(":", 1) for part in (node.get("style") or "").split(";") if ":" in part)
+    styles.update({key.replace("_", "-"): str(value) for key, value in values.items()})
+    node["style"] = "".join(f"{key}:{value};" for key, value in styles.items())
+
+
+def _copy_variant(base_html, profile):
+    soup = BeautifulSoup(base_html, "html.parser")
+    point, soft = profile["point"], profile["soft"]
+    for heading in soup.find_all(list(HEADING_PX)):
+        size = profile["heading"] if heading.name in ("h1", "h2") else max(16, profile["heading"] - 3)
+        _style(heading, color=point, font_size=f"{size}px", text_align=profile["align"], margin="0 0 12px")
+        heading["align"] = profile["align"]
+        for node in heading.find_all(["font", "span"]):
+            if node.name == "font":
+                node["color"] = point
+                node["size"] = "5" if size >= 22 else "4"
+            _style(node, color=point, font_size=f"{size}px")
+    for paragraph in soup.find_all("p"):
+        if not paragraph.get_text(strip=True):
+            continue
+        style = paragraph.get("style", "")
+        if "font-size:16px" in style:
+            _style(paragraph, font_size=f'{profile["body"]}px', line_height=profile["line"])
+            for span in paragraph.find_all("span", recursive=False):
+                if "font-size:16px" in span.get("style", ""):
+                    _style(span, font_size=f'{profile["body"]}px')
+        if paragraph.get_text(strip=True).startswith("#") and "color:#2563eb" in style:
+            _style(paragraph, color=point)
+    for span in soup.find_all("span"):
+        if "background-color:" in span.get("style", ""):
+            _style(span, background_color=profile["highlight"])
+    for font in soup.find_all("font"):
+        if font.find_parent(["h1", "h2", "h3", "h4", "h5", "h6", "table"]):
+            continue
+        font["color"] = point
+        if font.parent and font.parent.name == "strong":
+            _style(font.parent, color=point)
+    for link in soup.find_all("a"):
+        _style(link, color=point)
+    for box in soup.find_all("blockquote"):
+        _style(box, background_color=soft, border_left=f'{profile["box"]} {point}', padding="12px 16px")
+    for table in soup.find_all("table"):
+        _style(table, border=f'1px solid {profile["border"]}')
+        for index, row in enumerate(table.find_all("tr")):
+            for cell in row.find_all(["td", "th"], recursive=False):
+                header = cell.name == "th"
+                background = soft if header else (profile["stripe"] if index % 2 == 0 else "#ffffff")
+                color = point if header else "#334155"
+                cell["bgcolor"] = background
+                _style(cell, background_color=background, color=color, border=f'1px solid {profile["border"]}')
+                for font in cell.find_all("font", recursive=False):
+                    font["color"] = color
+                for font in cell.select(":scope > strong > font"):
+                    font["color"] = color
+                for span in cell.select(":scope > font > span, :scope > strong > font > span"):
+                    _style(span, color=color)
+    return str(soup)
+
+
 def build(post, origin=None):
     """네이버 붙여넣기용 데이터를 만든다. 제목은 넣지 않는다(네이버는 제목 칸에 따로 적는다).
 
@@ -377,8 +448,13 @@ def build(post, origin=None):
     tag_line = hashtags(post.tag_list)
     if tag_line:
         blocks.extend([SPACER, f'<p style="{P_STYLE}color:#2563eb;">{html.escape(tag_line, quote=False)}</p>'])
+    base_html = "\n".join(blocks)
     return {
         "title": (getattr(post, "title", "") or "").strip(),
-        "html": "\n".join(blocks),
+        "html": base_html,
         "text": _plain_text(blocks),
+        "variants": [
+            {"id": profile["id"], "name": profile["name"], "html": _copy_variant(base_html, profile)}
+            for profile in COPY_PROFILES
+        ],
     }

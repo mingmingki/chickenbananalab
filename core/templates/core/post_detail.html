@@ -1483,9 +1483,24 @@ document.addEventListener("DOMContentLoaded", function () {
         ]);
     }
 
-    async function copyNaverFormattedBody() {
+    function pickNaverVariant(data) {
+    const variants = Array.isArray(data.variants) ? data.variants.filter(v => v && typeof v.html === "string") : [];
+    if (!variants.length) return {html: data.html || "", name: ""};
+    let last = pickNaverVariant.last || "";
+    try { last = sessionStorage.getItem("abchickend-naver-copy-last") || last; } catch (_) {}
+    const choices = variants.filter(v => v.id !== last);
+    const pool = choices.length ? choices : variants;
+    const selected = pool[Math.floor(Math.random() * pool.length)];
+    pickNaverVariant.last = selected.id;
+    try { sessionStorage.setItem("abchickend-naver-copy-last", selected.id); } catch (_) {}
+    return selected;
+  }
+
+  async function copyNaverFormattedBody() {
         const data = JSON.parse(naverData.textContent);
-        await writeHtmlToClipboard('<meta charset="utf-8">' + data.html, data.text);
+        const variant = pickNaverVariant(data);
+        await writeHtmlToClipboard('<meta charset="utf-8">' + variant.html, data.text);
+        return variant.name;
     }
 
     function bindNaverCopy(button, operation, successMessage) {
@@ -1495,8 +1510,8 @@ document.addEventListener("DOMContentLoaded", function () {
             button.disabled = true;
             button.textContent = "복사 준비 중…";
             try {
-                await operation();
-                setButtonState(button, successMessage, "cbl-copy-success");
+                const designName = await operation();
+                setButtonState(button, designName ? "복사 완료 · " + designName : successMessage, "cbl-copy-success");
             } catch (error) {
                 console.error("네이버용 복사 실패:", error);
                 setButtonState(button, "복사 실패 · 다시 시도", "cbl-copy-failed");
