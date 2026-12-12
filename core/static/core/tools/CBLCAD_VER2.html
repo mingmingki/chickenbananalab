@@ -2141,7 +2141,7 @@ var hist=[],hIdx=-1,clip=[],blocks={};
 // variables; consumers must not substitute window snapshots or legacy copies.
 window.cblGetCanonicalShapesV1=function(){return shapes;};
 window.cblGetCanonicalBlocksV1=function(){return blocks;};
-var layers=[{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];
+var layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];
 var actLay=1,layCtr=2,layISObak=null;
 var csn=null,SNAP_R=15,GRID_SZ=10,curFile='untitled.wcd';
 var copyState=null,mirrorState=null,blkIns=null,moveState=null;
@@ -5974,8 +5974,8 @@ cvs.addEventListener('mousedown',function(e){
  // DAL: 첫 점 → 두 번째 점 → 치수선 위치
  if(tool==='dimaligned'){cblDimAlignedClickV1(wp);return;}
  // Other drawing tools
- if(!drawing){drawing=true;startPt=wp;}
- else{var cur6=apOrtho(sn.pt,startPt);finishShape(startPt,cur6);drawing=false;startPt=null;}
+ if(!drawing){drawing=true;startPt=wp;if(tool==='line'){cblLineChainV1=[wp];cblLineShapesV1=[];setHint('선: 다음 점 (Enter/Space=끝, C=닫기, U=취소, Esc=종료)');}}
+ else{var cur6=apOrtho(sn.pt,startPt);if(tool==='line'){cblLineSegmentToV1(cur6);render();}else{finishShape(startPt,cur6);drawing=false;startPt=null;}}
 });
 
 cvs.addEventListener('mouseup',function(e){
@@ -6804,8 +6804,8 @@ window.cblBuildFullDxfBlockSnapIndexV1=cblBuildFullDxfBlockSnapIndexV1;
 window.cblInstallFullDxfBlockSnapV1=cblInstallFullDxfBlockSnapV1;
 
 // ===== FILE =====
-function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
-function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
+function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
+function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
 function fileSave(){var d=JSON.stringify({shapes:shapes,layers:layers,blocks:blocks,v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
 function filePrint(){var u=cvs.toDataURL('image/png');var w=window.open('','_blank');if(!w){alert('팝업을 허용하세요');return;}w.document.write('<html><head><title>ABCHICKEND CAD</title><style>body{margin:0}img{max-width:100%;max-height:100%}</s'+'tyle></head><body><img src="'+u+'" onload="window.print()"/></bo'+'dy></html>');w.document.close();}
@@ -7227,6 +7227,89 @@ document.getElementById('tedIn').addEventListener('keydown',function(ev){
  cblImportedTextEditStateV1.installCount=1;
 })();
 
+// ===== AutoCAD 방식 점 입력 =====
+// "x,y" 절대좌표, "@dx,dy" 상대좌표, "d<각도"·"@d<각도" 기준점에서 극좌표,
+// 숫자 하나는 커서 방향(직교 모드면 가까운 축)으로 그 거리.  기준점이 없으면
+// 절대좌표만 받는다.
+var cblLineChainV1=[],cblLineShapesV1=[];
+function cblParsePointInputV1(text,ref,cursor,ortho){
+ var t=String(text==null?'':text).replace(/\s+/g,'');
+ if(!t)return null;
+ var num=/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i;
+ var rel=t.charAt(0)==='@';if(rel)t=t.slice(1);
+ if(t.indexOf('<')>=0){
+  var pa=t.split('<');
+  if(pa.length!==2||!num.test(pa[0])||!num.test(pa[1])||!ref)return null;
+  var d=parseFloat(pa[0]),a=parseFloat(pa[1])*Math.PI/180;
+  return {x:ref.x+d*Math.cos(a),y:ref.y+d*Math.sin(a)};
+ }
+ if(t.indexOf(',')>=0){
+  var pc=t.split(',');
+  if(pc.length<2||pc.length>3||!num.test(pc[0])||!num.test(pc[1])||(pc.length===3&&!num.test(pc[2])))return null;
+  var x=parseFloat(pc[0]),y=parseFloat(pc[1]);
+  if(rel){if(!ref)return null;return {x:ref.x+x,y:ref.y+y};}
+  return {x:x,y:y};
+ }
+ if(!rel&&num.test(t)&&ref&&cursor){
+  var dn=parseFloat(t);if(!(dn>0))return null;
+  var ang=Math.atan2(cursor.y-ref.y,cursor.x-ref.x);
+  if(ortho)ang=Math.round(ang/(Math.PI/2))*(Math.PI/2);
+  return {x:ref.x+dn*Math.cos(ang),y:ref.y+dn*Math.sin(ang)};
+ }
+ return null;
+}
+// LINE 은 AutoCAD 처럼 이어진다: 끝점이 다음 선의 시작점.
+function cblLineSegmentToV1(ep){
+ if(!startPt||!ep)return false;
+ if(Math.hypot(ep.x-startPt.x,ep.y-startPt.y)<1e-9)return false;
+ if(!cblLineChainV1.length){cblLineChainV1=[startPt];cblLineShapesV1=[];}
+ var before=shapes.length;
+ finishShape(startPt,ep);
+ cblLineShapesV1.push(shapes.length>before?shapes[shapes.length-1]:null);
+ cblLineChainV1.push(ep);startPt=ep;drawing=true;
+ setHint('선: 다음 점 (Enter/Space=끝, C=닫기, U=취소, Esc=종료)');
+ return true;
+}
+function cblLineEndV1(){
+ var n=Math.max(0,cblLineChainV1.length-1);
+ drawing=false;startPt=null;cblLineChainV1=[];cblLineShapesV1=[];
+ render();setHint(n?'선 '+n+'개 완료':'선 취소');
+}
+// 명령줄에 친 점·옵션.  처리했으면 true.
+function cblCommandPointInputV1(val){
+ var raw=String(val==null?'':val).trim(),up=raw.toUpperCase();
+ if(tool==='line'&&drawing&&startPt){
+  if(up==='C'||up==='CLOSE'){
+   if(cblLineChainV1.length<3){setHint('닫으려면 선이 2개 이상 있어야 합니다');return true;}
+   cblLineSegmentToV1(cblLineChainV1[0]);cblLineEndV1();return true;
+  }
+  if(up==='U'||up==='UNDO'){
+   if(cblLineChainV1.length<2){setHint('취소할 선이 없습니다');return true;}
+   var last=cblLineShapesV1.pop(),at=last?shapes.indexOf(last):-1;
+   if(at>=0){shapes.splice(at,1);sel=sel.filter(function(x){return x!==last;});saveH();updUI();}
+   cblLineChainV1.pop();startPt=cblLineChainV1[cblLineChainV1.length-1];drawing=true;
+   render();setHint('마지막 선 취소: 다음 점');return true;
+  }
+ }
+ var hasRef=tool==='polyline'?polyPts.length>0:!!(drawing&&startPt);
+ var ref=hasRef?(tool==='polyline'?polyPts[polyPts.length-1]:startPt):null;
+ var cursor=null;try{cursor=toW(mp.x,mp.y);}catch(e){}
+ var p=cblParsePointInputV1(raw,ref,cursor,orthoOn);
+ if(!p)return false;
+ if(!hasRef){
+  if(tool==='polyline'){polyPts=[p];drawing=true;setHint('폴리선: 다음 점 (Enter=완료, C=닫기)');}
+  else{
+   drawing=true;startPt=p;
+   if(tool==='line'){cblLineChainV1=[p];cblLineShapesV1=[];setHint('선: 다음 점 (Enter/Space=끝, C=닫기, U=취소, Esc=종료)');}
+   else setHint(tool==='circle'?'원: 반지름 또는 원 위의 점':'사각형: 반대쪽 구석 (@가로,세로)');
+  }
+  render();return true;
+ }
+ if(tool==='line'){cblLineSegmentToV1(p);render();return true;}
+ if(tool==='polyline'){polyPts.push(p);render();return true;}
+ finishShape(startPt,p);drawing=false;startPt=null;render();return true;
+}
+
 // ===== COMMAND LINE =====
 function handleCmdKey(e){
  if(e.key==='Enter'||e.key===' '){
@@ -7234,6 +7317,7 @@ function handleCmdKey(e){
   var v=document.getElementById('cminp').value.trim();
   if(v){execCmd(v);document.getElementById('cminp').value='';}
   else if(tool==='polyline'&&polyPts.length>=2)finishPolylineV1();
+  else if(tool==='line'&&drawing)cblLineEndV1();
   cmdBuf='';
  } else if(e.key==='Escape'){
   // 인쇄 창선택 취소
@@ -7243,16 +7327,8 @@ function execCmd(val){
  var v=val.toUpperCase().trim();
  // 폴리라인 닫기
  if((v==='C'||v==='CLOSE')&&tool==='polyline'&&polyPts.length>=3){closePolyline();return;}
- // 숫자 입력 (선/폴리라인 그리는 중)
- var isDrawL=(tool==='line'&&drawing&&startPt)||(tool==='polyline'&&polyPts.length>0);
- if(isDrawL){
-  var orig=val.trim();
-  if(orig.startsWith('@')){var pts=orig.slice(1).split(',');if(pts.length===2){var dx2=parseFloat(pts[0]),dy2=parseFloat(pts[1]);if(!isNaN(dx2)&&!isNaN(dy2)){var ref=tool==='line'?startPt:polyPts[polyPts.length-1];var ep={x:ref.x+dx2,y:ref.y+dy2};if(tool==='line'){finishShape(startPt,ep);drawing=false;startPt=null;}else polyPts.push(ep);render();return;}}}
-  if(orig.includes(',')){var ps2=orig.split(',');if(ps2.length===2){var ax=parseFloat(ps2[0]),ay=parseFloat(ps2[1]);if(!isNaN(ax)&&!isNaN(ay)){var ep2={x:ax,y:ay};if(tool==='line'){finishShape(startPt,ep2);drawing=false;startPt=null;}else polyPts.push(ep2);render();return;}}}
-  if(orig.includes('<')){var ps3=orig.split('<');var di=parseFloat(ps3[0]),ang=parseFloat(ps3[1]);if(!isNaN(di)&&!isNaN(ang)){var ar=ang*Math.PI/180;var ref2=tool==='line'?startPt:polyPts[polyPts.length-1];var ep3={x:ref2.x+di*Math.cos(ar),y:ref2.y+di*Math.sin(ar)};if(tool==='line'){finishShape(startPt,ep3);drawing=false;startPt=null;}else polyPts.push(ep3);render();return;}}
-  var dn=parseFloat(orig);
-  if(!isNaN(dn)&&dn>0){var ref3=tool==='line'?startPt:polyPts[polyPts.length-1];var cw3=toW(mp.x,mp.y);var ang2=Math.atan2(cw3.y-ref3.y,cw3.x-ref3.x);if(orthoOn)ang2=Math.round(ang2/(Math.PI/2))*(Math.PI/2);var ep4={x:ref3.x+dn*Math.cos(ang2),y:ref3.y+dn*Math.sin(ang2)};if(tool==='line'){finishShape(startPt,ep4);drawing=false;startPt=null;}else polyPts.push(ep4);render();return;}
- }
+ // 점 입력 (AutoCAD): 첫 점부터 좌표로 받고, 선은 이어서 그린다.
+ if((tool==='line'||tool==='polyline'||tool==='rect'||tool==='circle')&&cblCommandPointInputV1(val))return;
  // 도구 명령어
  var tmap={GR:'cadgrid',GRID:'cadgrid',DAN:'dimangle2',L:'line',LINE:'line',PL:'polyline',POLYLINE:'polyline',C:'circle',CIRCLE:'circle',A:'arc',ARC:'arc',D:'dimlinear',DLI:'dimlinear',DAL:'dimaligned',T:'text',TEXT:'text',M:'move',MOVE:'move',V:'select',SELECT:'select',REC:'rect',RECTANGLE:'rect'};
  if(tmap[v]){setTool(tmap[v]);return;}
@@ -7304,6 +7380,7 @@ document.addEventListener('keydown',function(e){
   if(cmdBuf&&document.activeElement!==document.getElementById('cminp')){
    e.preventDefault();execCmd(cmdBuf);cmdBuf='';var ci3=document.getElementById('cminp');if(ci3)ci3.value='';
   }else if(!cmdBuf&&tool==='polyline'&&polyPts.length>=2){e.preventDefault();finishPolylineV1();}
+  else if(!cmdBuf&&tool==='line'&&drawing){e.preventDefault();cblLineEndV1();}
   return;
  }
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)&&sel.length){
@@ -7494,6 +7571,47 @@ function zoomFit(){
  if(sz2)sz2.textContent=cblZoomLabelV1(vScale);
  render();
  setHint('전체보기: '+validCnt+'개 객체 ('+cw.toFixed(1)+'x'+ch.toFixed(1)+')');
+}
+// 도면을 열면 AutoCAD 처럼 마지막으로 저장된 화면(VPORT *Active)을 보여 준다.
+// 멀리 떨어진 객체 몇 개 때문에 도면 전체가 점처럼 작게 보이는 일을 막는다.
+function cblDxfActiveViewV1(dxf){
+ var s=String(dxf||'');
+ var tables=s.indexOf('TABLES');if(tables<0)return null;
+ var start=s.indexOf('VPORT',tables);if(start<0)return null;
+ var end=s.indexOf('ENDTAB',start);if(end<0)return null;
+ var lines=s.slice(s.lastIndexOf('\n',start)+1,end).split(/\r?\n/).map(function(l){return l.trim();});
+ for(var i=0;i+1<lines.length;i++){
+  if(lines[i]!=='VPORT'||(i>0&&lines[i-1]!=='0'))continue;
+  var rec={};
+  for(var j=i+1;j+1<lines.length&&lines[j]!=='0';j+=2){if(!(lines[j] in rec))rec[lines[j]]=lines[j+1];}
+  if(String(rec['2']||'').toUpperCase()!=='*ACTIVE')continue;
+  var v={cx:parseFloat(rec['12']),cy:parseFloat(rec['22']),h:parseFloat(rec['40']),aspect:parseFloat(rec['41'])};
+  if(!isFinite(v.cx)||!isFinite(v.cy)||!(v.h>0)||!isFinite(v.h))return null;
+  if(!(v.aspect>0)||!isFinite(v.aspect))v.aspect=0;
+  return v;
+ }
+ return null;
+}
+// 저장된 화면에 도면 객체가 실제로 보일 때만 그 화면으로 맞춘다.  아니면 false.
+function cblZoomToSavedViewV1(view){
+ if(!view||!(view.h>0)||!cvs||!cvs.width||!cvs.height)return false;
+ var w=view.h*(view.aspect>0?view.aspect:cvs.width/cvs.height);
+ var x0=view.cx-w/2,x1=view.cx+w/2,y0=view.cy-view.h/2,y1=view.cy+view.h/2;
+ var list=Array.isArray(shapes)?shapes:[],step=Math.max(1,Math.floor(list.length/2000)),seen=0,inside=0;
+ for(var i=0;i<list.length;i+=step){
+  var bb=null;try{bb=getBB(list[i]);}catch(e){}
+  if(!bb||!isFinite(bb.x)||!isFinite(bb.y))continue;
+  seen++;
+  if(bb.x<=x1&&bb.x+(bb.w||0)>=x0&&bb.y<=y1&&bb.y+(bb.h||0)>=y0)inside++;
+ }
+ if(!seen||inside<Math.max(1,Math.ceil(seen*0.02)))return false;
+ vScale=Math.max(0.0001,Math.min(100000,Math.min(cvs.width/w,cvs.height/view.h)));
+ vOff.x=cvs.width/2-view.cx*vScale;
+ vOff.y=view.cy*vScale;
+ var sz=document.getElementById('stZoom');if(sz)sz.textContent=cblZoomLabelV1(vScale);
+ render();
+ setHint('저장된 화면으로 열었습니다 (전체보기: ZA)');
+ return true;
 }
 function setZoomSpeed(v){ZOOM_SPEED=parseFloat(v);updateZspUI();}
 function setZoomSpeedRaw(v){ZOOM_SPEED=v;var sel=document.getElementById('zspSel');if(sel){var opt=Array.from(sel.options).find(function(o){return Math.abs(parseFloat(o.value)-v)<0.0005;});sel.value=opt?opt.value:sel.value;}updateZspUI();}
@@ -8391,14 +8509,14 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
  function getLayers(){
   try { if (Array.isArray(window.layers)) return window.layers; } catch(e) {}
   try { if (Array.isArray(layers)) return layers; } catch(e) {}
-  window.layers = [{id:1,name:'0',visible:true,locked:false,color:'#3b82f6'}];
+  window.layers = [{id:1,name:'0',visible:true,locked:false,color:'#ffffff'}];
   try { layers = window.layers; } catch(e) {}
   return window.layers;
  }
 
  function setLayers(arr){
   if (!Array.isArray(arr) || !arr.length) {
-   arr = [{id:1,name:'0',visible:true,locked:false,color:'#3b82f6'}];
+   arr = [{id:1,name:'0',visible:true,locked:false,color:'#ffffff'}];
   }
   window.layers = arr;
   try { layers = arr; } catch(e) {}
@@ -10146,7 +10264,7 @@ function cblShapeOwnStyleV1(s){
 
   function cblNormalizeAllLayers() {
     if (!Array.isArray(layers) || !layers.length) {
-      layers = [{ id: 1, name: "기본", color: "#3b82f6", visible: true, locked: false, linetype: "solid", lineWidth: 1.5, lineWeightLabel: "0.25mm" }];
+      layers = [{ id: 1, name: "0", color: "#ffffff", visible: true, locked: false, linetype: "solid", lineWidth: 1.5, lineWeightLabel: "0.25mm" }];
       actLay = 1;
     }
     layers.forEach(cblNormalizeLayer);
@@ -11335,8 +11453,8 @@ function cblShapeOwnStyleV1(s){
     if(!layers.length){
       layers.push({
         id:1,
-        name:'기본',
-        color:'#3b82f6',
+        name:'0',
+        color:'#ffffff',
         visible:true,
         locked:false,
         lineType:'Continuous',
@@ -12085,8 +12203,8 @@ function cblShapeOwnStyleV1(s){
     if(!l) return null;
 
     if(!l.id) l.id = 1;
-    if(!l.name) l.name = '기본';
-    if(!l.color) l.color = '#3b82f6';
+    if(!l.name) l.name = '0';
+    if(!l.color) l.color = '#ffffff';
 
     l.lineType = normLT(l.lineType || l.linetype || l.dash || 'Continuous');
     l.lineWidth = normLW(
@@ -12107,8 +12225,8 @@ function cblShapeOwnStyleV1(s){
     if(!layers.length){
       layers.push({
         id:1,
-        name:'기본',
-        color:'#3b82f6',
+        name:'0',
+        color:'#ffffff',
         visible:true,
         locked:false,
         lineType:'Continuous',
@@ -12956,8 +13074,8 @@ function cblShapeOwnStyleV1(s){
 
     return list.find(function(l){ return Number(l.id) === id; }) || list[0] || {
       id:1,
-      name:'기본',
-      color:'#3b82f6',
+      name:'0',
+      color:'#ffffff',
       lineType:'Continuous',
       lineWidth:0.25,
       visible:true,
@@ -13389,8 +13507,8 @@ function cblShapeOwnStyleV1(s){
       return Number(l.id) === id;
     }) || list[0] || {
       id:1,
-      name:'기본',
-      color:'#3b82f6',
+      name:'0',
+      color:'#ffffff',
       visible:true,
       locked:false
     };
@@ -29442,7 +29560,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     renderSafe(VER + ':uiRefresh');
   }
   function defaultLayer(){
-    return [{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];
+    return [{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];
   }
   function getFile(){
     try { return String(curFile || window.curFile || 'untitled.wcd'); }
@@ -29635,10 +29753,36 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     drawTabs(); uiRefresh();
     try { if (typeof setHint === 'function') setHint('탭 전환: ' + niceName(tab.state.curFile)); } catch(e) {}
   }
+  // Closing a tab asks first when its drawing has unsaved changes (AutoCAD
+  // CLOSE).  Another tab is made current first, so the question and a save
+  // are about the drawing the user closes.  The last tab becomes a new drawing.
   function closeTab(id){
-    if (tabs.length <= 1) { alert('마지막 도면 탭은 닫을 수 없습니다.'); return; }
+    if (!tabs.some(function(t){ return t.id === id; })) return;
+    if (id !== activeId) switchTab(id);
+    var go = function(){ closeTabNow(id); };
+    if (typeof window.cblFreeBrowserConfirmCloseV1 === 'function') return window.cblFreeBrowserConfirmCloseV1(go);
+    var changed = false;
+    try { changed = typeof window.cblIsDocumentDirtyV1 === 'function' && window.cblIsDocumentDirtyV1(); } catch(e) {}
+    if (changed && !confirm('저장하지 않은 변경 사항이 있습니다. 저장하지 않고 닫을까요?')) return;
+    go();
+  }
+  function closeTabNow(id){
     var idx = tabs.findIndex(function(t){ return t.id === id; });
     if (idx < 0) return;
+    if (tabs.length <= 1) {
+      tabs.splice(idx,1);
+      var st = blankState('untitled.wcd');
+      var fresh = {id: tabSeq++, state: st};
+      tabs.push(fresh); activeId = fresh.id;
+      syncingName = true;
+      restore(st);
+      syncingName = false;
+      try { if (typeof saveH === 'function') saveH(); } catch(e) {}
+      saveActive();
+      drawTabs(); uiRefresh();
+      try { if (typeof setHint === 'function') setHint('도면을 닫았습니다'); } catch(e) {}
+      return;
+    }
     var was = id === activeId;
     tabs.splice(idx,1);
     if (was) {
@@ -40312,7 +40456,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     window.CBL_FREE_DWG_DIRTY=false;
     stageStart('first_render_zoom_fit');
     var zoomStarted=performance.now();
-    try { if (typeof zoomFit === 'function') zoomFit(); } catch(e) { try { console.warn('[CBL_FREE_DWG_LOCAL] zoom-error', e); } catch(_e) {} }
+    try { var cblSavedViewV1 = typeof cblDxfActiveViewV1 === 'function' ? cblDxfActiveViewV1(result && result.dxf) : null; if (!(cblSavedViewV1 && typeof cblZoomToSavedViewV1 === 'function' && cblZoomToSavedViewV1(cblSavedViewV1)) && typeof zoomFit === 'function') zoomFit(); } catch(e) { try { console.warn('[CBL_FREE_DWG_LOCAL] zoom-error', e); } catch(_e) {} try { if (typeof zoomFit === 'function') zoomFit(); } catch(_z) {} }
     openTiming.zoom_fit_ms=+(performance.now()-zoomStarted).toFixed(2);openTiming.first_render_ms=openTiming.zoom_fit_ms;stageEnd('first_render_zoom_fit');publishOpenTiming();
     // Start the existing asynchronous snap index after the full-DXF editor
     // model is applied. The idle reservation is per import and never exposes
@@ -41892,7 +42036,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     closeDialog();
     if(!document.getElementById('cblFreeBrowserLifecycleStyleV1')){var st=document.createElement('style');st.id='cblFreeBrowserLifecycleStyleV1';st.textContent='.cbl-life-backdrop{position:fixed;inset:0;z-index:2147483001;background:rgba(2,8,20,.58);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e5edf8}.cbl-life-card{width:min(500px,100%);background:#111827;border:1px solid #334155;border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.45)}.cbl-life-head{display:flex;gap:12px;align-items:flex-start}.cbl-life-icon{width:34px;height:34px;flex:0 0 34px;color:#7da8ef}.cbl-life-title{margin:0;font-size:19px;line-height:1.25}.cbl-life-copy{margin:8px 0 4px;color:#b7c5d8}.cbl-life-file{margin:0 0 20px;color:#7f93ad;overflow-wrap:anywhere}.cbl-life-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.cbl-life-actions button{min-height:40px;padding:0 14px;border:1px solid #475569;border-radius:9px;background:#24344d;color:#e5edf8;cursor:pointer}.cbl-life-actions button[data-cbl-life="save"]{background:#315f9e;border-color:#4d83cd}.cbl-life-actions button:hover{background:#38516f}.cbl-life-actions button[data-cbl-life="discard"]:hover{background:#74414a}.cbl-life-actions button:focus-visible{outline:2px solid #8ebcff;outline-offset:2px}@media(max-width:560px){.cbl-life-card{padding:20px}.cbl-life-actions{display:grid;grid-template-columns:1fr}.cbl-life-actions button{width:100%}}';document.head.appendChild(st);}
     var d=document.createElement('div');d.id='cblFreeBrowserLifecycleDialogV1';d.className='cbl-life-backdrop';
-    d.innerHTML='<div class="cbl-life-card" role="dialog" aria-modal="true" aria-labelledby="cblLifeTitleV1"><div class="cbl-life-head"><svg class="cbl-life-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.8 7.5 12 12l8.2-4.5L12 3Z"/><path d="m5.8 12.2 6.2 3.4 6.2-3.4M5.8 16.3l6.2 3.4 6.2-3.4"/></svg><div><h3 id="cblLifeTitleV1" class="cbl-life-title">변경된 도면</h3><p class="cbl-life-copy">현재 도면에 저장되지 않은 변경 사항이 있습니다.</p><p class="cbl-life-file">현재 파일: '+String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_CAD.dwg').replace(/[&<>"']/g,'')+'</p></div></div><div class="cbl-life-actions"><button type="button" data-cbl-life="cancel">취소</button><button type="button" data-cbl-life="discard">저장하지 않고 '+(kind==='new'?'새 파일':'열기')+'</button><button type="button" data-cbl-life="save">저장 후 '+(kind==='new'?'새 파일':'열기')+'</button></div></div>';
+    d.innerHTML='<div class="cbl-life-card" role="dialog" aria-modal="true" aria-labelledby="cblLifeTitleV1"><div class="cbl-life-head"><svg class="cbl-life-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.8 7.5 12 12l8.2-4.5L12 3Z"/><path d="m5.8 12.2 6.2 3.4 6.2-3.4M5.8 16.3l6.2 3.4 6.2-3.4"/></svg><div><h3 id="cblLifeTitleV1" class="cbl-life-title">변경된 도면</h3><p class="cbl-life-copy">현재 도면에 저장되지 않은 변경 사항이 있습니다.</p><p class="cbl-life-file">현재 파일: '+String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_CAD.dwg').replace(/[&<>"']/g,'')+'</p></div></div><div class="cbl-life-actions"><button type="button" data-cbl-life="cancel">취소</button><button type="button" data-cbl-life="discard">저장하지 않고 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button><button type="button" data-cbl-life="save">저장 후 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button></div></div>';
     document.body.appendChild(d);
     var buttons=d.querySelectorAll('button');if(buttons.length)buttons[0].focus();
     d.addEventListener('click',async function(ev){
@@ -41906,7 +42050,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       try{
         var ok=await (typeof window.cblNativeDwgSaveFromGestureV1==='function'?window.cblNativeDwgSaveFromGestureV1(false,ev):window.cblFreeDwgSaveAC1018V1({saveAs:false}));
         if(!ok){buttons.forEach(function(x){x.disabled=false;});status.inFlight=false;return;}
-        if(kind==='new'){status.inFlight=false;closeDialog();action(ev);return;}
+        if(kind==='new'||kind==='close'){status.inFlight=false;closeDialog();action(ev);return;}
         d.querySelector('div[role="dialog"]').innerHTML='<h3 style="margin:0 0 8px;font-size:18px">저장 완료</h3><p style="margin:0 0 18px;color:#4b5a70">저장되었습니다. 파일을 선택해 계속하세요.</p><div style="display:flex;justify-content:flex-end"><button type="button" data-cbl-life="continue">파일 선택</button></div>';
         status.inFlight=false;
       }catch(err){status.lastError=String(err&&err.message||err);status.inFlight=false;buttons.forEach(function(x){x.disabled=false;});}
@@ -41918,10 +42062,10 @@ window.cblSnapResidueGateStatusV12 = function(){
   function resetNew(){
     try{window.shapes=[];shapes=[];}catch(e){}
     try{window.sel=[];sel=[];window.hist=[];hist=[];window.hIdx=-1;hIdx=-1;}catch(e){}
-    try{window.layers=[{id:1,name:'기본',color:'#3b82f6',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
+    try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['기본'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
     try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
@@ -41980,6 +42124,8 @@ window.cblSnapResidueGateStatusV12 = function(){
       return window.cblNativeDwgSaveFromGestureV1(!!ev.shiftKey,ev);
     }
   },true);
+  // Document tabs ask through the same dialog before closing a changed drawing.
+  window.cblFreeBrowserConfirmCloseV1=function(action){return dirty()?dialog('close',function(){action();}):action();};
 })();
 </script>
 <!-- CBL_MOBILE_PC_NOTICE_V1_START -->
