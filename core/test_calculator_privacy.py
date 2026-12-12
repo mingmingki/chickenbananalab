@@ -1,6 +1,8 @@
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
+# Production sets SITE_DOMAIN=www.abchickend.com; the code default would 301 this host.
+@override_settings(SITE_DOMAIN="www.abchickend.com")
 class CalculatorPrivacyTests(SimpleTestCase):
     def test_calculator_privacy_page(self):
         url = reverse("calculator_privacy")
