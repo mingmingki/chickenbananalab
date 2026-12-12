@@ -2818,6 +2818,10 @@ def terms(request):
 def privacy(request):
     return render(request, "core/privacy.html")
 
+
+def calculator_privacy(request):
+    return render(request, "core/calculator_privacy.html")
+
 AI_AUTO_CATEGORY_ORDER = [
     ("construction_work", "건설실무"),
     ("construction_tech", "건설기술"),
