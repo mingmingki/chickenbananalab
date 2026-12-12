@@ -805,6 +805,10 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         {% endif %}
 
+        {% if coupang_ads_enabled and post.is_published %}
+        <p class="coupang-disclosure" style="font-size:.85rem;line-height:1.6;margin:12px 0;">{% if is_english %}This post contains Coupang affiliate advertising. We may receive a commission from qualifying purchases.{% else %}이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.{% endif %}</p>
+        {% include "core/partials/coupang_ad.html" with placement="top" %}
+        {% endif %}
         <div class="post-content editor-output">
             {% if post.post_type == "video" %}
                 <span class="cbl-video-post-label">영상 해설·정보</span>
@@ -897,6 +901,23 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         </div>
 
+
+        {% if coupang_ads_enabled and post.is_published %}
+        {% include "core/partials/coupang_ad.html" with placement="bottom" %}
+        <script src="https://ads-partners.coupang.com/g.js" defer></script>
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+          if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
+          document.querySelectorAll("[data-coupang-slot]").forEach(function (slot) {
+            var width = Math.min(680, Math.floor(slot.getBoundingClientRect().width));
+            if (width < 200) return;
+            try {
+              new PartnersCoupang.G({"id":1065612,"template":"carousel","trackingCode":"AF7802343","width":String(width),"height":"140","tsource":"","container":slot});
+            } catch (error) { console.warn("Coupang banner unavailable", error); }
+          });
+        });
+        </script>
+        {% endif %}
 
         <!-- CBL_POST_COMMENTS_START -->
         <section class="post-comments" id="comments">
