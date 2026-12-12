@@ -270,3 +270,26 @@ OCS로 옮긴다. 타원은 중심·장축이 월드 값이라 그대로 두고 
 그런 객체를 `fromOpened` 복사로 보내고 처음 연 도면을 `restore_dwg`로 함께 올린다. 서버는 그 파일을 `--restore-from`으로
 넘기고, writer는 거기서 객체를 복제한다(종류·값·속성 글자 유지; 레이어·스타일은 이름으로 대상 도면에 연결). 검증은 처음 연
 도면을 읽은 결과로 종류 수를 맞춘다. `core/test_cad_dwg_restore.py`.
+
+## 레이어 이름 바꾸기·지우기와 새 블록 (`rename_layer`, `delete_layer`, `create_block`)
+
+- `rename_layer {name, newName}`: 같은 레이어(같은 handle)의 이름만 바꾼다. 객체는 레이어 객체를 가리키므로 따라간다.
+  "0"·Defpoints와 이미 있는 이름은 거절하고, 대소문자만 바꿀 때는 임시 이름을 거친다.
+- `delete_layer {name}`: 모든 블록 레코드(모형·배치 공간과 블록 정의), 속성, 폴리선 꼭짓점, 뷰포트 동결 목록 어디에서도
+  쓰지 않을 때만 지운다(`layer in use: 이름 (개수)`). 현재 레이어였으면 CLAYER는 "0"이 된다.
+- `create_block {name, basePoint, entities}`: `entities`는 `add_line`·`add_circle`·`add_arc`·`add_lwpolyline`·`add_text`·`add_mtext`
+  연산이다. 이미 있는 이름이나 `*`로 시작하는 이름은 거절한다. 뒤따르는 `add_insert {blockName}`이 그 블록을 넣는다.
+- 편집기는 레이어가 파일에서 가졌던 이름(`_cblDwgName`)과 지운 파일 레이어 목록을 들고 있다가, 저장에서
+  이름 바꾸기 → 새 레이어 → 레이어 속성 → 블록 정의 → 복사 → 편집·삭제 → 추가 → 레이어 지우기 순으로 보낸다.
+  B(블록)는 선·원·호·폴리선·문자만으로 만든다.
+- 검증: 레이어 handle은 `delete_layer`로만 빠질 수 있고(이름이 바뀐 레이어는 handle 그대로), 블록 이름은 원래 이름과
+  `create_block` 이름을 합친 것과 같아야 한다. 블록 안 객체는 종류 수에 더해지고 모형 공간 수에는 더해지지 않는다.
+
+## 도면에 없는 표준 선종류 (`ResolveLineType`)
+
+레이어나 객체의 선종류가 도면에 없으면 acadiso.lin의 표준 선종류(BORDER, CENTER, DASHDOT, DASHED, DIVIDE, DOT, HIDDEN,
+PHANTOM과 각각의 2·X2)를 도면에 넣는다. 편집기 이름 Dotted는 DOT, DashDotDot는 DIVIDE다. 인치 도면(MEASUREMENT=0)에서는
+길이를 25.4로 나눈다. 넣은 이름은 `editReport.loadedLineTypes`에 남고, 서버는 표준 이름만 스타일 비교에 더한다.
+그 밖의 이름은 지금처럼 `Linetype not found`로 거절한다.
+
+`core/test_cad_writer_layers_blocks.py`(writer와 저장 검증), `core/test_cad_layers_blocks.py`(편집기).

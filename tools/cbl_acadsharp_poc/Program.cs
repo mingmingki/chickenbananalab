@@ -729,10 +729,7 @@ internal static class Program
                     }
                     if (op.TryGetProperty("linetype", out var lineTypeValue) && lineTypeValue.ValueKind == JsonValueKind.String)
                     {
-                        var lineTypeName = CanonicalLineTypeName(lineTypeValue.GetString());
-                        var lineType = document.LineTypes.FirstOrDefault(x => string.Equals(x.Name, lineTypeName, StringComparison.OrdinalIgnoreCase))
-                            ?? throw new InvalidDataException($"Linetype not found: {lineTypeName}");
-                        layer.LineType = lineType;
+                        layer.LineType = ResolveLineType(document, lineTypeValue.GetString());
                     }
                     if (op.TryGetProperty("lineweight", out var lineWeightValue) && lineWeightValue.ValueKind == JsonValueKind.Number)
                     {
@@ -748,33 +745,73 @@ internal static class Program
                     applied.Add(new { type, name });
                     break;
                 }
+                case "rename_layer":
+                {
+                    // The layer keeps its handle; its objects (and the current
+                    // layer setting) follow because they refer to the record.
+                    var name = SafeName(RequiredString(op, "name"));
+                    var newName = RequiredString(op, "newName").Trim();
+                    RequireTableName(newName, "layer");
+                    var layer = FindLayer(document, name) ?? throw new InvalidDataException($"Layer not found: {name}");
+                    if (IsProtectedLayer(layer.Name)) throw new InvalidDataException($"layer cannot be renamed: {layer.Name}");
+                    if (document.Layers.Any(x => !ReferenceEquals(x, layer) && string.Equals(x.Name, newName, StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidDataException($"layer already exists: {newName}");
+                    var oldName = layer.Name;
+                    if (!string.Equals(oldName, newName, StringComparison.Ordinal))
+                    {
+                        // The table's keys ignore case: a change of case goes through a free name.
+                        if (string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase)) layer.Name = "CBL_RENAME_" + Guid.NewGuid().ToString("N");
+                        layer.Name = newName;
+                    }
+                    applied.Add(new { type, name = oldName, newName });
+                    break;
+                }
+                case "delete_layer":
+                {
+                    // Like PURGE: only a layer nothing refers to.
+                    var name = SafeName(RequiredString(op, "name"));
+                    var layer = FindLayer(document, name) ?? throw new InvalidDataException($"Layer not found: {name}");
+                    if (IsProtectedLayer(layer.Name)) throw new InvalidDataException($"layer cannot be deleted: {layer.Name}");
+                    var users = CountLayerUsers(document, layer);
+                    if (users > 0) throw new InvalidDataException($"layer in use: {layer.Name} ({users})");
+                    if (string.Equals(document.Header.CurrentLayerName, layer.Name, StringComparison.OrdinalIgnoreCase))
+                        document.Header.CurrentLayerName = Layer.DefaultName;
+                    if (document.Layers.Remove(layer.Name) == null) throw new InvalidDataException($"layer cannot be deleted: {layer.Name}");
+                    applied.Add(new { type, name = layer.Name });
+                    break;
+                }
+                case "create_block":
+                {
+                    // A block definition from the editor's BLOCK command; add_insert
+                    // ops with its blockName place it.  Contents are add ops in
+                    // block coordinates (the base point is the block's origin).
+                    var name = RequiredString(op, "name").Trim();
+                    RequireTableName(name, "block");
+                    if (name.StartsWith('*')) throw new InvalidDataException($"invalid block name: {name}");
+                    if (document.BlockRecords.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        throw new InvalidDataException($"block already exists: {name}");
+                    if (!op.TryGetProperty("entities", out var parts) || parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() == 0)
+                        throw new InvalidDataException("create_block requires entities");
+                    var built = parts.EnumerateArray().Select(part =>
+                    {
+                        var partType = RequiredString(part, "type").ToLowerInvariant();
+                        return NewSimpleEntity(document, part, partType)
+                            ?? throw new NotSupportedException($"Unsupported block entity: {partType}");
+                    }).ToList();
+                    var record = new BlockRecord(name);
+                    if (op.TryGetProperty("basePoint", out _)) record.BlockEntity.BasePoint = ReadPoint(op, "basePoint");
+                    document.BlockRecords.Add(record);
+                    foreach (var entity in built) record.Entities.Add(entity);
+                    applied.Add(new { type, name, entities = record.Entities.Count });
+                    break;
+                }
                 case "add_line":
-                {
-                    var layer = ResolveLayer(document, op);
-                    var line = new Line(ReadPoint(op, "start"), ReadPoint(op, "end")) { Layer = layer };
-                    ApplyEntityDisplayProperties(document, line, op);
-                    document.ModelSpace.Entities.Add(line);
-                    applied.Add(new { type, handle = line.Handle.ToString("X") });
-                    break;
-                }
                 case "add_circle":
-                {
-                    var layer = ResolveLayer(document, op);
-                    var circle = new Circle(ReadPoint(op, "center"), ReadDouble(op, "radius", 1)) { Layer = layer };
-                    ApplyEntityDisplayProperties(document, circle, op);
-                    document.ModelSpace.Entities.Add(circle);
-                    applied.Add(new { type, handle = circle.Handle.ToString("X") });
-                    break;
-                }
                 case "add_arc":
                 {
-                    var layer = ResolveLayer(document, op);
-                    // Angles are radians, counter-clockwise from start to end (DXF convention).
-                    var arc = new Arc(ReadPoint(op, "center"), ReadDouble(op, "radius", 1),
-                        ReadDouble(op, "startAngle", 0), ReadDouble(op, "endAngle", Math.PI)) { Layer = layer };
-                    ApplyEntityDisplayProperties(document, arc, op);
-                    document.ModelSpace.Entities.Add(arc);
-                    applied.Add(new { type, handle = arc.Handle.ToString("X") });
+                    var entity = NewSimpleEntity(document, op, type)!;
+                    document.ModelSpace.Entities.Add(entity);
+                    applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
                 }
                 case "add_insert":
@@ -788,41 +825,17 @@ internal static class Program
                 }
                 case "add_lwpolyline":
                 {
-                    var points = op.GetProperty("points").EnumerateArray()
-                        .Select(x => new LwPolyline.Vertex(ReadDouble(x, 0), ReadDouble(x, 1))).ToArray();
-                    if (points.Length < 2) throw new InvalidDataException("add_lwpolyline requires two points");
-                    ApplyBulges(points, op, null);
-                    var poly = new LwPolyline(points) { IsClosed = ReadBool(op, "closed") };
-                    poly.Layer = ResolveLayer(document, op);
-                    ApplyEntityDisplayProperties(document, poly, op);
+                    var poly = (LwPolyline)NewSimpleEntity(document, op, type)!;
                     document.ModelSpace.Entities.Add(poly);
-                    applied.Add(new { type, handle = poly.Handle.ToString("X"), points = points.Length });
+                    applied.Add(new { type, handle = poly.Handle.ToString("X"), points = poly.Vertices.Count });
                     break;
                 }
                 case "add_text":
                 case "add_mtext":
                 {
-                    var layer = ResolveLayer(document, op);
-                    var value = op.TryGetProperty("text", out var text) ? text.GetString() : op.GetProperty("value").GetString();
-                    if (type == "add_mtext")
-                    {
-                        var entity = new MText(value ?? string.Empty) { InsertPoint = ReadPoint(op, "insert"), Layer = layer };
-                        entity.Height = ReadDouble(op, "height", 250);
-                        ApplyEntityDisplayProperties(document, entity, op);
-                        ApplyTextStyle(document, entity, op);
-                        document.ModelSpace.Entities.Add(entity);
-                        applied.Add(new { type, handle = entity.Handle.ToString("X") });
-                    }
-                    else
-                    {
-                        var entity = new TextEntity { Value = value ?? string.Empty, InsertPoint = ReadPoint(op, "insert"), Layer = layer };
-                        entity.Height = ReadDouble(op, "height", 250);
-                        entity.Rotation = ReadDouble(op, "rotation", 0);
-                        ApplyEntityDisplayProperties(document, entity, op);
-                        ApplyTextStyle(document, entity, op);
-                        document.ModelSpace.Entities.Add(entity);
-                        applied.Add(new { type, handle = entity.Handle.ToString("X") });
-                    }
+                    var entity = NewSimpleEntity(document, op, type)!;
+                    document.ModelSpace.Entities.Add(entity);
+                    applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
                 }
                 case "add_dimension":
@@ -884,7 +897,161 @@ internal static class Program
             }
         }
 
-        return new { operationCount = applied.Count, applied };
+        return new { operationCount = applied.Count, applied, loadedLineTypes = LoadedLineTypes.ToArray() };
+    }
+
+    // The entity of an add_line/add_circle/add_arc/add_lwpolyline/add_text/add_mtext
+    // op, not yet in any block; null for other ops.
+    private static Entity? NewSimpleEntity(CadDocument document, JsonElement op, string type)
+    {
+        switch (type)
+        {
+            case "add_line":
+            {
+                var line = new Line(ReadPoint(op, "start"), ReadPoint(op, "end")) { Layer = ResolveLayer(document, op) };
+                ApplyEntityDisplayProperties(document, line, op);
+                return line;
+            }
+            case "add_circle":
+            {
+                var circle = new Circle(ReadPoint(op, "center"), ReadDouble(op, "radius", 1)) { Layer = ResolveLayer(document, op) };
+                ApplyEntityDisplayProperties(document, circle, op);
+                return circle;
+            }
+            case "add_arc":
+            {
+                // Angles are radians, counter-clockwise from start to end (DXF convention).
+                var arc = new Arc(ReadPoint(op, "center"), ReadDouble(op, "radius", 1),
+                    ReadDouble(op, "startAngle", 0), ReadDouble(op, "endAngle", Math.PI)) { Layer = ResolveLayer(document, op) };
+                ApplyEntityDisplayProperties(document, arc, op);
+                return arc;
+            }
+            case "add_lwpolyline":
+            {
+                var points = op.GetProperty("points").EnumerateArray()
+                    .Select(x => new LwPolyline.Vertex(ReadDouble(x, 0), ReadDouble(x, 1))).ToArray();
+                if (points.Length < 2) throw new InvalidDataException("add_lwpolyline requires two points");
+                ApplyBulges(points, op, null);
+                var poly = new LwPolyline(points) { IsClosed = ReadBool(op, "closed") };
+                poly.Layer = ResolveLayer(document, op);
+                ApplyEntityDisplayProperties(document, poly, op);
+                return poly;
+            }
+            case "add_text":
+            case "add_mtext":
+            {
+                var layer = ResolveLayer(document, op);
+                var value = op.TryGetProperty("text", out var text) ? text.GetString() : op.GetProperty("value").GetString();
+                if (type == "add_mtext")
+                {
+                    var mtext = new MText(value ?? string.Empty) { InsertPoint = ReadPoint(op, "insert"), Layer = layer };
+                    mtext.Height = ReadDouble(op, "height", 250);
+                    ApplyEntityDisplayProperties(document, mtext, op);
+                    ApplyTextStyle(document, mtext, op);
+                    return mtext;
+                }
+                var entity = new TextEntity { Value = value ?? string.Empty, InsertPoint = ReadPoint(op, "insert"), Layer = layer };
+                entity.Height = ReadDouble(op, "height", 250);
+                entity.Rotation = ReadDouble(op, "rotation", 0);
+                ApplyEntityDisplayProperties(document, entity, op);
+                ApplyTextStyle(document, entity, op);
+                return entity;
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static Layer? FindLayer(CadDocument document, string name) =>
+        document.Layers.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsProtectedLayer(string name) =>
+        string.Equals(name, Layer.DefaultName, StringComparison.OrdinalIgnoreCase) || string.Equals(name, "Defpoints", StringComparison.OrdinalIgnoreCase);
+
+    // AutoCAD's rule for layer and block names.
+    private static void RequireTableName(string name, string kind)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.IndexOfAny("<>/\\\":;?*|,=`".ToCharArray()) >= 0)
+            throw new InvalidDataException($"invalid {kind} name: {name}");
+    }
+
+    // Objects anywhere in the drawing that are on the layer: entities of every
+    // block (model and paper space included), block attributes, polyline
+    // vertices, the block's own BLOCK/ENDBLK and viewports that freeze it.
+    private static int CountLayerUsers(CadDocument document, Layer layer)
+    {
+        bool On(Entity? entity) => entity != null && string.Equals(entity.Layer?.Name, layer.Name, StringComparison.OrdinalIgnoreCase);
+        var count = 0;
+        foreach (var block in document.BlockRecords)
+        {
+            if (On(block.BlockEntity)) count++;
+            if (On(block.BlockEnd)) count++;
+            foreach (var entity in block.Entities)
+            {
+                if (On(entity)) count++;
+                if (entity is Insert insert) count += insert.Attributes.Count(On);
+                if (entity is Viewport viewport) count += viewport.FrozenLayers.Count(x => string.Equals(x.Name, layer.Name, StringComparison.OrdinalIgnoreCase));
+                if (entity is IPolyline && entity.GetType().GetProperty("Vertices")?.GetValue(entity) is System.Collections.IEnumerable vertices)
+                    count += vertices.OfType<Entity>().Count(On);
+            }
+        }
+        return count;
+    }
+
+    // Linetypes of acadiso.lin (millimetres; acad.lin's inch patterns for an
+    // imperial drawing), loaded when an edit uses one the drawing does not have.
+    private static readonly Dictionary<string, (string Description, double[] Pattern)> StandardLineTypes = BuildStandardLineTypes();
+    private static readonly List<string> LoadedLineTypes = new();
+
+    private static Dictionary<string, (string, double[])> BuildStandardLineTypes()
+    {
+        var bases = new (string Name, string Description, double[] Pattern)[]
+        {
+            ("BORDER", "Border __ __ . __ __ . __ __ . __ __ . __ __ .", new[] { 12.7, -6.35, 12.7, -6.35, 0, -6.35 }),
+            ("CENTER", "Center ____ _ ____ _ ____ _ ____ _ ____ _ ____", new[] { 31.75, -6.35, 6.35, -6.35 }),
+            ("DASHDOT", "Dash dot __ . __ . __ . __ . __ . __ . __ . __", new[] { 12.7, -6.35, 0, -6.35 }),
+            ("DASHED", "Dashed __ __ __ __ __ __ __ __ __ __ __ __ __ _", new[] { 12.7, -6.35 }),
+            ("DIVIDE", "Divide ____ . . ____ . . ____ . . ____ . . ____", new[] { 12.7, -6.35, 0, -6.35, 0, -6.35 }),
+            ("DOT", "Dot . . . . . . . . . . . . . . . . . . . . . . . .", new[] { 0, -6.35 }),
+            ("HIDDEN", "Hidden __ __ __ __ __ __ __ __ __ __ __ __ __ __", new[] { 6.35, -3.175 }),
+            ("PHANTOM", "Phantom ______  __  __  ______  __  __  ______", new[] { 31.75, -6.35, 6.35, -6.35, 6.35, -6.35 }),
+        };
+        var result = new Dictionary<string, (string, double[])>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, description, pattern) in bases)
+        {
+            result[name] = (description, pattern);
+            result[name + "2"] = (description + " (.5x)", pattern.Select(x => x * 0.5).ToArray());
+            result[name + "X2"] = (description + " (2x)", pattern.Select(x => x * 2).ToArray());
+        }
+        return result;
+    }
+
+    // Editor names for linetypes whose AutoCAD name differs.
+    private static string StandardLineTypeKey(string name)
+    {
+        var key = new string(name.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+        if (key.StartsWith("DOTTED", StringComparison.Ordinal)) return "DOT" + key["DOTTED".Length..];
+        if (key.StartsWith("DASHDOTDOT", StringComparison.Ordinal)) return "DIVIDE" + key["DASHDOTDOT".Length..];
+        return key;
+    }
+
+    // The drawing's linetype of that name; else the standard one under its
+    // AutoCAD name, from the drawing or loaded into it.
+    private static LineType ResolveLineType(CadDocument document, string? raw)
+    {
+        var name = CanonicalLineTypeName(raw);
+        var found = document.LineTypes.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (found != null) return found;
+        var key = StandardLineTypeKey(name);
+        if (!StandardLineTypes.TryGetValue(key, out var standard)) throw new InvalidDataException($"Linetype not found: {name}");
+        found = document.LineTypes.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase));
+        if (found != null) return found;
+        var unit = document.Header.MeasurementUnits == ACadSharp.Header.MeasurementUnits.English ? 1 / 25.4 : 1.0;
+        var lineType = new LineType(key) { Description = standard.Description };
+        foreach (var length in standard.Pattern) lineType.AddSegment(new LineType.Segment { Length = length * unit });
+        document.LineTypes.Add(lineType);
+        LoadedLineTypes.Add(lineType.Name);
+        return lineType;
     }
 
     private static Entity FindModelEntity(CadDocument document, string rawHandle, JsonElement? operation = null)
@@ -1988,12 +2155,7 @@ internal static class Program
         if (op.TryGetProperty("linetype", out var lineTypeValue) && lineTypeValue.ValueKind == JsonValueKind.String)
         {
             var name = CanonicalLineTypeName(lineTypeValue.GetString());
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                var lineType = document.LineTypes.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-                if (lineType == null) throw new InvalidDataException($"Linetype not found: {name}");
-                entity.LineType = lineType;
-            }
+            if (!string.IsNullOrWhiteSpace(name)) entity.LineType = ResolveLineType(document, name);
         }
 
         if (op.TryGetProperty("lineweight", out var lineWeightValue))

@@ -6805,7 +6805,7 @@ window.cblBuildFullDxfBlockSnapIndexV1=cblBuildFullDxfBlockSnapIndexV1;
 window.cblInstallFullDxfBlockSnapV1=cblInstallFullDxfBlockSnapV1;
 
 // ===== FILE =====
-function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
+function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
 function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
 function fileSave(){var d=JSON.stringify({shapes:shapes,layers:layers,blocks:blocks,v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
@@ -40382,6 +40382,9 @@ window.cblSnapResidueGateStatusV12 = function(){
       if (typeof window.setShapes === 'function') window.setShapes([]);
       else { window.shapes=[]; }
     } catch(e) { window.shapes=[]; }
+    // The blocks made with BLOCK belong to the drawing they were made in; the
+    // opened DWG's own blocks are listed from its references.
+    try { window.blocks = {}; } catch(e) {}
     var applyFn = typeof window.applyImportedShapes === 'function' ? window.applyImportedShapes : null;
     stageStart('canonical_shape_build');
     var shapeBuildStarted=performance.now();
@@ -40458,6 +40461,8 @@ window.cblSnapResidueGateStatusV12 = function(){
     stageStart('first_render_zoom_fit');
     var zoomStarted=performance.now();
     try { window.CBL_FREE_DWG_LINETYPES_V1 = typeof window.cblDxfLinetypesV1 === 'function' ? window.cblDxfLinetypesV1(result && result.dxf) : null; } catch(_ltErr) { window.CBL_FREE_DWG_LINETYPES_V1 = null; }
+    try { window.CBL_FREE_DWG_BLOCK_NAMES_V1 = typeof window.cblDxfTableNamesV1 === 'function' ? window.cblDxfTableNamesV1(result && result.dxf, 'BLOCK_RECORD') : null; } catch(_blkErr) { window.CBL_FREE_DWG_BLOCK_NAMES_V1 = null; }
+    window.CBL_FREE_DWG_DELETED_LAYERS_V1 = [];
     try { var cblSavedViewV1 = typeof cblDxfActiveViewV1 === 'function' ? cblDxfActiveViewV1(result && result.dxf) : null; if (!(cblSavedViewV1 && typeof cblZoomToSavedViewV1 === 'function' && cblZoomToSavedViewV1(cblSavedViewV1)) && typeof zoomFit === 'function') zoomFit(); } catch(e) { try { console.warn('[CBL_FREE_DWG_LOCAL] zoom-error', e); } catch(_e) {} try { if (typeof zoomFit === 'function') zoomFit(); } catch(_z) {} }
     openTiming.zoom_fit_ms=+(performance.now()-zoomStarted).toFixed(2);openTiming.first_render_ms=openTiming.zoom_fit_ms;stageEnd('first_render_zoom_fit');publishOpenTiming();
     // Start the existing asynchronous snap index after the full-DXF editor
@@ -40755,7 +40760,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     'CBL_FREE_DWG_CURRENT_BUFFER_V1','CBL_FREE_DWG_ORIGINAL_SHAPES','CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1','CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES',
     'CBL_FREE_DWG_ORIGINAL_LAYER_NAMES','CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1','CBL_FREE_DWG_SAVED_REVISION_V1','CBL_FREE_DWG_DIRTY',
     'CBL_FREE_DWG_SAVE_BLOCKED_V1','CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1','CBL_CAD_SOURCE_LAYER_MANIFEST_V1','CBL_CAD_TEXT_STYLES_V1',
-    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1'];
+    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1'];
   window.cblFreeDwgDocumentStateV1=function(){
     var state={};
     CBL_FREE_DWG_DOCUMENT_KEYS_V1.forEach(function(key){state[key]=window[key];});
@@ -40765,7 +40770,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // Save As of a new file.  options.unsaved marks them as not saved yet.
   window.cblFreeDwgDetachSourceV1=function(name,options){
     var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
+    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1=null;window.CBL_FREE_DWG_CURRENT_BUFFER_V1=null;window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
     window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME=dwgName;window.CBLCAD_V29_ORIGINAL_FILE_NAME=dwgName;
@@ -40927,6 +40932,11 @@ window.cblSnapResidueGateStatusV12 = function(){
   window.cblLayerPropsSnapshotV1=cblLayerPropsSnapshotV1;
   // Layer "0" of a new drawing, as the writer makes it.
   var CBL_NEW_DRAWING_LAYER0_V1={name:'0',color:'#ffffff',linetype:'Continuous',lineweight:-3,on:true,locked:false};
+  // The layer's name in the DWG file (it may have been renamed since), or null for a new layer.
+  function dwgLayerNameV1(l){
+    if(typeof window.cblDwgLayerNameV1==='function'){try{return window.cblDwgLayerNameV1(l);}catch(e){return null;}}
+    var list=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES||[],nm=String(l&&l.name||'');return list.indexOf(nm)>=0?nm:null;
+  }
   function layerUpdateOpsV1(createdNames){
     // The tab the page starts with has no baseline until it is first opened
     // or saved: its layers are measured against a new drawing, so their
@@ -40936,7 +40946,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     var out=[];
     layers().forEach(function(l){
       var cur=cblLayerSavePropsV1(l),key=cur.name.toLowerCase();if(!key)return;
-      var was=snap[key];
+      // A renamed layer is compared with what it was under its name in the
+      // file; a created one (even under a renamed layer's old name) with nothing.
+      var was=createdNames[key]?null:snap[String(dwgLayerNameV1(l)||cur.name).toLowerCase()];
       if(!was&&key==='0'){was=Object.assign({},CBL_NEW_DRAWING_LAYER0_V1);if(/^(continuous|solid|)$/i.test(cur.linetype))was.linetype=cur.linetype;}
       var fresh=!was;
       if(fresh&&!createdNames[key])return;
@@ -41453,16 +41465,38 @@ window.cblSnapResidueGateStatusV12 = function(){
     // (AutoCAD keeps empty layers), in its own colour; "0" is in every DWG.
     // Its linetype, lineweight and state follow as an update_layer.
     var originalLayers=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES||[],createdNames={};
-    layers().forEach(function(l){var nm=String(l&&l.name||'');if(!nm||nm.toLowerCase()==='0'||originalLayers.indexOf(nm)>=0)return;var cf=colorFieldsV1(l.color);ops.unshift({type:'create_layer',name:nm,color:cf&&cf.aci?cf.aci:7,linetype:l.lineType||'Continuous'});createdNames[nm.toLowerCase()]=true;});
+    layers().forEach(function(l){var nm=String(l&&l.name||'');if(!nm||nm.toLowerCase()==='0'||dwgLayerNameV1(l))return;var cf=colorFieldsV1(l.color);ops.unshift({type:'create_layer',name:nm,color:cf&&cf.aci?cf.aci:7,linetype:l.lineType||'Continuous'});createdNames[nm.toLowerCase()]=true;});
     var createCount=ops.filter(function(o){return o.type==='create_layer';}).length;
     var layerUpdates=layerUpdateOpsV1(createdNames),layerOpCount=createCount+layerUpdates.length;
     Array.prototype.splice.apply(ops,[createCount,0].concat(layerUpdates));
+    // Renames go first: a new layer may take a renamed layer's old name.
+    var renameOps=layers().map(function(l){var was=dwgLayerNameV1(l),nm=String(l&&l.name||'');return was&&was!==nm?{type:'rename_layer',name:was,newName:nm}:null;}).filter(Boolean);
+    Array.prototype.unshift.apply(ops,renameOps);layerOpCount+=renameOps.length;
+    // Deleted layers of the file go last, after the edits that emptied them.
+    var deletedLayers=Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1)?window.CBL_FREE_DWG_DELETED_LAYERS_V1:[];
+    var deleteLayerOps=deletedLayers.filter(function(nm,i){
+      return deletedLayers.indexOf(nm)===i&&originalLayers.indexOf(nm)>=0&&!layers().some(function(l){return dwgLayerNameV1(l)===nm;});
+    }).map(function(nm){return {type:'delete_layer',name:nm};});
+    // A block made with BLOCK (B) is defined in the DWG before its first insert.
+    var dwgBlockNames=(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).map(function(x){return String(x).toLowerCase();});
+    var editorBlocks=window.blocks&&typeof window.blocks==='object'?window.blocks:{},blockOps=[],blocksMade={};
+    newOps.forEach(function(o){
+      if(!o||o.type!=='add_insert'||o.copyOf)return;
+      var nm=String(o.blockName||''),def=Object.prototype.hasOwnProperty.call(editorBlocks,nm)?editorBlocks[nm]:null;
+      if(!def||blocksMade[nm]||dwgBlockNames.indexOf(nm.toLowerCase())>=0)return;
+      var parts=(Array.isArray(def.shapes)?def.shapes:[]).map(function(sh){return opForShape(sh,false);});
+      if(!parts.length||parts.some(function(x){return !x||!/^add_(line|circle|arc|lwpolyline|text|mtext)$/.test(x.type);}))
+        throw new Error("블록 '"+nm+"'에 DWG 블록으로 저장할 수 없는 객체가 있습니다. 선·원·호·폴리선·문자로만 블록을 만들어 주세요.");
+      blockOps.push({type:'create_block',name:nm,basePoint:[0,0,0],entities:parts.map(function(x){var c=Object.assign({},x);delete c.clientShapeId;delete c.handle;return c;})});
+      blocksMade[nm]=true;
+    });
+    window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=Object.keys(blocksMade);
     var textStyles=Object.keys(window.CBL_CAD_TEXT_STYLES_V1||{}).map(function(k){var st=window.CBL_CAD_TEXT_STYLES_V1[k]||{};return {handle:String(st.handle||''),name:String(st.name||k),fontFile:String(st.fontFile||''),bigFontFile:String(st.bigFontFile||''),fixedHeight:n(st.fixedHeight,0),widthFactor:n(st.widthFactor,1),obliqueAngle:n(st.obliqueAngle,0),flags:Number(st.flags||0)};}).filter(function(st){return st.handle||st.name;});
     // A copy (add_copy, a copied INSERT) is cloned from its source, so it goes
     // before the edits of that source: a deleted or moved original still copies
     // as it was.
     var copyOps=newOps.filter(function(o){return !!(o&&o.copyOf);});
-    var merged=ops.slice(0,layerOpCount).concat(copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);})),seenDelete={},seenMutation={},normalized=[];
+    var merged=ops.slice(0,layerOpCount).concat(blockOps,copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);}),deleteLayerOps),seenDelete={},seenMutation={},normalized=[];
     merged.forEach(function(o){
       if(!o||!o.type){return;}
       var k=String(o.type).toLowerCase();
@@ -41740,6 +41774,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};
     window.CBL_FREE_DWG_ORIGINAL_SHAPES.forEach(function(s){var h=normHandle(s&&((s.sourceHandle||s.originalHandle)||''));if(h)window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES[h]=true;});
     window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=prepared.layers.slice();
+    window.CBL_FREE_DWG_BLOCK_NAMES_V1=(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).concat(window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1||[]);
+    window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];
+    (Array.isArray(window.layers)?window.layers:[]).forEach(function(l){if(l)delete l._cblDwgName;});
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1={layers:window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES.slice(),styles:prepared.styles,bytes:bytes?bytes.byteLength:null,header:bytes?'AC1018':null,filename:filename};
     window.CBL_FREE_DWG_SAVED_REVISION_V1=prepared.revision;
     window.CBL_FREE_DWG_DIRTY=false;
@@ -42076,7 +42113,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
     try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
@@ -42176,18 +42213,19 @@ window.cblSnapResidueGateStatusV12 = function(){
 #pp-layer .cbl-lay-style-head-v1:has(~ .cbl-layer-original-head-v2),#pp-layer .cbl-lay-head:has(~ .cbl-layer-original-head-v2){display:none!important;}
 </style>
 <script id="CBL_AUTOCAD_LAYER_BLOCK_RULES_V1_SCRIPT">
-// Layers and blocks the AutoCAD way, within what a DWG save can keep.
-// - Layer "0" and Defpoints are never renamed or deleted, a layer with
-//   objects is not deleted, and a layer the DWG file already has is neither
-//   renamed nor deleted: the writer cannot rename or purge a layer yet, so
-//   the save would leave the objects on the old name or bring the layer back.
+// Layers and blocks the AutoCAD way.
+// - Layer "0" and Defpoints are never renamed or deleted, and a layer with
+//   objects is not deleted.  A layer of the DWG file keeps its name there
+//   (_cblDwgName) until the save renames it (rename_layer); a deleted one is
+//   purged by the save (delete_layer).
 // - A new layer gets a unique name and an AutoCAD index colour.
 // - Ctrl+A selects the objects on layers that are on and unlocked.
 // - LA/LAYER, LAYMCUR, LAYCUR, BLOCK, INSERT and EXPLODE work as commands.
 // - The blocks of an opened DWG are listed and inserted (a copy of one in the
-//   drawing, which the writer clones); a new block cannot be saved in a DWG
-//   yet, so B says so instead of failing at the save.
-// - In a DWG the linetype lists offer the linetypes the drawing has.
+//   drawing, which the writer clones).  B makes a block of lines, circles,
+//   arcs, polylines and texts; the save defines it (create_block).
+// - In a DWG the linetype lists offer the drawing's linetypes and the
+//   standard ones the save loads (acadiso.lin).
 (function(){
   'use strict';
   if(window.CBL_AUTOCAD_LAYER_BLOCK_RULES_V1)return;
@@ -42199,7 +42237,15 @@ window.cblSnapResidueGateStatusV12 = function(){
   function dwgMode(){var c=window.CBL_CAD_RUNTIME_CONFIG;return !!(c&&(c.freeDwgBrowser===true||c.freeDwgLocal===true));}
   function lname(l){return String(l&&l.name||'');}
   function isProtected(name){var k=String(name||'').trim().toLowerCase();return k==='0'||k==='defpoints';}
-  function inFile(name){var list=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES;return dwgMode()&&Array.isArray(list)&&list.indexOf(String(name))>=0;}
+  // The layer's name in the opened DWG file, or null for a layer the file
+  // does not have.  A layer renamed in the editor keeps it (_cblDwgName); a
+  // new layer that takes a renamed layer's old name is a new layer.
+  window.cblDwgLayerNameV1=function(l){
+    var list=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES;if(!l||!Array.isArray(list)||!list.length)return null;
+    if(l._cblDwgName&&list.indexOf(l._cblDwgName)>=0)return l._cblDwgName;
+    var nm=lname(l);if(list.indexOf(nm)<0)return null;
+    return allLayers().some(function(o){return o&&o!==l&&o._cblDwgName===nm;})?null:nm;
+  };
   function objectsOn(l){var id=Number(l&&l.id),n=0;allShapes().forEach(function(s){if(s&&Number(s.layId!=null?s.layId:1)===id)n++;});return n;}
   function current(){var id=Number(window.actLay);return allLayers().find(function(l){return Number(l.id)===id;})||null;}
   function makeCurrent(l){if(!l)return;try{if(typeof window.setActLayer==='function'){window.setActLayer(l.id);return;}}catch(e){}window.actLay=l.id;}
@@ -42212,7 +42258,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     for(var i=1;i<100000;i++){var n='레이어'+i;if(!used[n.toLowerCase()])return n;}
     return '레이어'+Date.now();
   }
-  window.cblLayerRuleV1={isProtected:isProtected,inFile:inFile,objectsOn:objectsOn};
+  window.cblLayerRuleV1={isProtected:isProtected,objectsOn:objectsOn};
 
   // ---- layers ----
   function wrapAddLayer(){
@@ -42238,8 +42284,10 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(isProtected(nm)){hint("'"+nm+"' 레이어는 지울 수 없습니다");return false;}
     var n=objectsOn(l);
     if(n){hint("'"+nm+"' 레이어에 객체 "+n+"개가 있어 지울 수 없습니다. 객체를 다른 레이어로 옮기거나 지운 뒤 다시 지워 주세요");return false;}
-    if(inFile(nm)){hint("'"+nm+"' 레이어는 DWG 파일에 들어 있어 아직 지울 수 없습니다 (DWG 레이어 삭제는 준비 중)");return false;}
     var ls=allLayers(),idx=ls.indexOf(l);if(idx<0)return false;
+    // The save purges it from the DWG.
+    var dwgName=dwgMode()?window.cblDwgLayerNameV1(l):null;
+    if(dwgName){if(!Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1))window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];window.CBL_FREE_DWG_DELETED_LAYERS_V1.push(dwgName);}
     ls.splice(idx,1);
     makeCurrent(ls.find(function(x){return lname(x)==='0';})||ls[0]);
     refresh();hint("레이어 '"+nm+"'를 지웠습니다");
@@ -42249,12 +42297,13 @@ window.cblSnapResidueGateStatusV12 = function(){
     var l=current();if(!l)return false;
     var nm=lname(l);
     if(isProtected(nm)){hint("'"+nm+"' 레이어 이름은 바꿀 수 없습니다");return false;}
-    if(inFile(nm)){hint("'"+nm+"' 레이어는 DWG 파일에 들어 있어 아직 이름을 바꿀 수 없습니다. 새 레이어를 만들고 객체를 옮겨 주세요 (LAYCUR)");return false;}
     var v=window.prompt('레이어 이름:',nm);if(v==null)return false;
     v=String(v).trim();if(!v||v===nm)return false;
     if(/[<>\/\\":;?*|,=`]/.test(v)){hint('레이어 이름에는 < > / \\ " : ; ? * | , = ` 를 쓸 수 없습니다');return false;}
     if(v.length>255){hint('레이어 이름은 255자까지 쓸 수 있습니다');return false;}
     if(isProtected(v)||allLayers().some(function(x){return x!==l&&lname(x).toLowerCase()===v.toLowerCase();})){hint("'"+v+"' 레이어가 이미 있습니다");return false;}
+    // The save renames the layer of the file it had been.
+    var dwgName=dwgMode()?window.cblDwgLayerNameV1(l):null;if(dwgName)l._cblDwgName=dwgName;
     l.name=v;refresh();hint("레이어 이름을 '"+v+"'(으)로 바꿨습니다");
     return true;
   }
@@ -42352,7 +42401,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var baseMake=window.makeBlock;
     if(typeof baseMake==='function'&&!baseMake.__cblAutocadV1){
       var make=function(){
-        if(dwgMode()){hint('DWG 도면에서는 새 블록 만들기를 아직 저장할 수 없어 막아 두었습니다. 도면에 있는 블록은 블록삽입(I)으로 넣을 수 있습니다');return;}
+        if(dwgMode())return makeDwgBlock();
         return baseMake.apply(this,arguments);
       };
       make.__cblAutocadV1=true;window.makeBlock=make;
@@ -42384,6 +42433,42 @@ window.cblSnapResidueGateStatusV12 = function(){
     }
   }
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  var BLOCK_KINDS={line:1,circle:1,arc:1,polyline:1,rect:1,rectangle:1,text:1,mtext:1};
+  var KIND_NAMES={blockref:'블록',hatch:'해치',dimension:'치수',dimaligned:'치수',dimlinear:'치수',spline:'스플라인',ellipse:'타원',group:'그룹',point:'점'};
+  // BLOCK in a DWG: the selected lines, circles, arcs, polylines and texts
+  // become a block (base point: the middle of their extents) and one
+  // reference to it on the current layer.  The save defines the block.
+  function makeDwgBlock(){
+    var sel=(Array.isArray(window.sel)?window.sel:[]).filter(Boolean);
+    if(!sel.length){hint('B: 블록으로 만들 객체를 먼저 선택하세요');return;}
+    var bad={};
+    sel.forEach(function(s){
+      var t=String(s.type||'').toLowerCase(),raw=String(s.rawDxfType||'').toUpperCase();
+      var child=s.blockChild===true||s.isBlockChild===true||s.fromBlock===true||!!s.parentBlockName||!!s.parentInsertName;
+      var helper=s.rendererOnly===true||s.displayOnly===true||s.synthetic===true||s.helper===true||s.isDisplayOnly===true;
+      if(!BLOCK_KINDS[t]||child||helper||raw==='HATCH'||s.cblFromHatch===true){var k=child?'블록':(KIND_NAMES[t]||KIND_NAMES[raw.toLowerCase()]||t||'객체');bad[k]=(bad[k]||0)+1;}
+    });
+    var badKinds=Object.keys(bad);
+    if(badKinds.length){hint('블록은 선·원·호·폴리선·문자로 만들 수 있습니다. 선택에서 '+badKinds.map(function(k){return k+' '+bad[k]+'개';}).join(', ')+'를 빼 주세요');return;}
+    var taken={};
+    Object.keys(window.blocks||{}).concat(Object.keys(dwgBlocks()),Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).forEach(function(n){taken[String(n).toLowerCase()]=true;});
+    var i=1;while(taken[('BLK'+i).toLowerCase()])i++;
+    var name=window.prompt('블록 이름:','BLK'+i);if(name==null)return;
+    name=String(name).trim();
+    if(!name||name.charAt(0)==='*'||/[<>\/\\":;?*|,=`]/.test(name)||name.length>255){hint('블록 이름에는 < > / \\ " : ; ? * | , = ` 를 쓸 수 없고 *로 시작할 수 없습니다');return;}
+    if(taken[name.toLowerCase()]){hint("'"+name+"' 블록이 이미 있습니다. 다른 이름을 써 주세요");return;}
+    var bbs=sel.map(function(s){try{return window.getBB(s);}catch(e){return null;}}).filter(Boolean);if(!bbs.length)return;
+    var cx=(Math.min.apply(null,bbs.map(function(b){return b.x;}))+Math.max.apply(null,bbs.map(function(b){return b.x+b.w;})))/2;
+    var cy=(Math.min.apply(null,bbs.map(function(b){return b.y;}))+Math.max.apply(null,bbs.map(function(b){return b.y+b.h;})))/2;
+    window.blocks[name]={shapes:sel.map(function(s){var c=window.cloneJ(s);window.mvS(c,-cx,-cy);return c;})};
+    window.shapes=allShapes().filter(function(s){return sel.indexOf(s)<0;});
+    var lay=current();
+    window.shapes.push({type:'blockref',name:name,x:cx,y:cy,scale:1,layId:lay?lay.id:1,stroke:lay&&lay.color||'#ffffff',fill:'none',lineWidth:1,opacity:1,dash:'solid'});
+    window.sel=[];
+    try{window.saveH();window.updUI();window.updBlkList();}catch(e){}
+    refresh();
+    hint("블록 '"+name+"'을(를) 만들었습니다 (객체 "+sel.length+"개). 저장하면 DWG 블록으로 들어갑니다");
+  }
   function appendDwgBlockList(){
     var el=document.getElementById('blkList');if(!el)return;
     var dw=dwgBlocks(),names=Object.keys(dw).sort();if(!names.length)return;
@@ -42462,19 +42547,26 @@ window.cblSnapResidueGateStatusV12 = function(){
   }
 
   // ---- linetypes a DWG has ----
-  // The LTYPE names of a DXF's TABLES section, or null.
-  window.cblDxfLinetypesV1=function(dxf){
+  // The record names of a table (LTYPE, BLOCK_RECORD ...) in a DXF's TABLES section, or null.
+  window.cblDxfTableNamesV1=function(dxf,table){
     var s=String(dxf||''),t=s.indexOf('TABLES');if(t<0)return null;
     var end=s.indexOf('ENTITIES',t);var part=s.slice(t,end>t?end:undefined);
-    var m=/\n[ \t]*0[ \t]*\r?\n[ \t]*TABLE[ \t]*\r?\n[ \t]*2[ \t]*\r?\n[ \t]*LTYPE[ \t]*\r?\n/i.exec(part);if(!m)return null;
+    var m=new RegExp('\\n[ \\t]*0[ \\t]*\\r?\\n[ \\t]*TABLE[ \\t]*\\r?\\n[ \\t]*2[ \\t]*\\r?\\n[ \\t]*'+table+'[ \\t]*\\r?\\n','i').exec(part);if(!m)return null;
     var lines=part.slice(m.index+m[0].length).split(/\r?\n/),out=[],inRec=false;
     for(var i=0;i+1<lines.length;i+=2){
       var code=lines[i].trim(),val=lines[i+1].trim();
-      if(code==='0'){if(val==='ENDTAB')break;inRec=val==='LTYPE';continue;}
+      if(code==='0'){if(val==='ENDTAB')break;inRec=val===table;continue;}
       if(inRec&&code==='2'&&val){if(out.indexOf(val)<0)out.push(val);inRec=false;}
     }
     return out.length?out:null;
   };
+  window.cblDxfLinetypesV1=function(dxf){return window.cblDxfTableNamesV1(dxf,'LTYPE');};
+  // acadiso.lin names the save loads into a drawing that lacks them (with the
+  // editor's own names for DOT and DIVIDE).
+  function standardLinetype(name){
+    var k=String(name||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^DOTTED/,'DOT').replace(/^DASHDOTDOT/,'DIVIDE');
+    return /^(BORDER|CENTER|DASHDOT|DASHED|DIVIDE|DOT|HIDDEN|PHANTOM)(2|X2)?$/.test(k);
+  }
   function allowedLinetypes(){
     if(!dwgMode())return null;
     var v=window.CBL_FREE_DWG_LINETYPES_V1;
@@ -42495,7 +42587,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       var v=String(o.value),up=v.toUpperCase();have[up]=true;
       var byWhat=up==='BYLAYER'||up==='BYBLOCK',why='';
       if(forLayer&&byWhat)why=' (레이어에는 쓸 수 없음)';
-      else if(allow&&!allow.some(function(a){return String(a).toUpperCase()===up;}))why=' (도면에 없음)';
+      else if(allow&&!standardLinetype(v)&&!allow.some(function(a){return String(a).toUpperCase()===up;}))why=' (도면에 없음)';
       if(o.selected)why='';
       o.disabled=!!why;o.textContent=o.getAttribute('data-cbl-lt-label')+why;
     });

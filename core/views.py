@@ -10203,6 +10203,12 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             name = str(op.get("name", ""))
             if name not in expected_layers:
                 expected_layers = sorted(expected_layers + [name])
+        elif kind == "create_block":
+            # The block's contents are new entities of the block, not of model space.
+            for part in op.get("entities") or []:
+                part_type = operation_entity_types.get(str((part or {}).get("type", "")).lower())
+                if part_type:
+                    add_delta(part_type, 1, op_index, kind)
         elif kind == "delete":
             target = canonical_ref(op.get("handle"))
             source = next((item for item in entities(original_json) if handle(item) == target), None)
@@ -10304,7 +10310,10 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                 "original": original_semantic_index["blocks"],
                 "output": saved_semantic_index["blocks"],
             }
-        if not structural_ops["add_dimension"] and original_semantic_index["blocks"].keys() != saved_semantic_index["blocks"].keys():
+        created_blocks = {str(op.get("name") or "").strip() for op in ops or []
+                          if isinstance(op, dict) and str(op.get("type", "")).lower() == "create_block"}
+        expected_block_names = set(original_semantic_index["blocks"]) | created_blocks
+        if not structural_ops["add_dimension"] and expected_block_names != set(saved_semantic_index["blocks"]):
             mismatches["blocks.names"] = {
                 "original": sorted(original_semantic_index["blocks"]),
                 "output": sorted(saved_semantic_index["blocks"]),
@@ -10337,6 +10346,15 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                 known_dimension_styles.add(style_name.casefold())
         saved_styles = dict(saved_semantic_index["styles"] or {})
         expected_styles["dimension"] = dimension_styles
+        loaded_line_types = [
+            str(name) for name in (((acad_report or {}).get("editReport") or {}).get("loadedLineTypes") or [])
+            if _CBL_STANDARD_LINETYPE_RE_V1.match(str(name))
+        ]
+        if loaded_line_types:
+            expected_styles["linetype"] = list(expected_styles.get("linetype") or []) + [
+                name for name in loaded_line_types
+                if name.casefold() not in {str(x).casefold() for x in expected_styles.get("linetype") or []}
+            ]
         style_keys = set(expected_styles) | set(saved_styles)
         expected_style_sets = {key: sorted(expected_styles.get(key) or []) for key in style_keys}
         saved_style_sets = {key: sorted(saved_styles.get(key) or []) for key in style_keys}
@@ -10451,16 +10469,39 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     # layers they name and nothing else.
     def layer_name_key(value):
         return str(value or "").strip().casefold()
-    existing_layer_names = {layer_name_key(item.get("name")) for item in before_layers.values()}
-    created_layer_names = {
-        layer_name_key(operation.get("name"))
-        for operation in ops or []
-        if isinstance(operation, dict) and operation.get("type") == "create_layer" and layer_name_key(operation.get("name"))
-    } - existing_layer_names
+    # The names in the table as the ops run: a rename frees its old name for a
+    # create_layer, which then adds a layer.
+    current_layer_names = {layer_name_key(item.get("name")) for item in before_layers.values()}
+    created_layer_names = set()
+    for operation in ops or []:
+        if not isinstance(operation, dict):
+            continue
+        name = layer_name_key(operation.get("name"))
+        if operation.get("type") == "rename_layer":
+            current_layer_names.discard(name)
+            current_layer_names.add(layer_name_key(operation.get("newName")))
+        elif operation.get("type") == "delete_layer":
+            current_layer_names.discard(name)
+        elif operation.get("type") == "create_layer" and name and name not in current_layer_names:
+            created_layer_names.add(name)
+            current_layer_names.add(name)
     added_layer_handles = set(after_layers) - set(before_layers)
     added_layer_names = {layer_name_key(after_layers[h].get("name")) for h in added_layer_handles}
+    # A layer leaves the table only through delete_layer (a renamed one keeps its handle).
+    deleted_layer_names = set()
+    renamed_from = {}
+    for operation in ops or []:
+        if not isinstance(operation, dict):
+            continue
+        if operation.get("type") == "rename_layer":
+            renamed_from.setdefault(layer_name_key(operation.get("newName")), set()).add(layer_name_key(operation.get("name")))
+        elif operation.get("type") == "delete_layer":
+            name = layer_name_key(operation.get("name"))
+            deleted_layer_names |= {name} | renamed_from.get(name, set())
+    removed_layer_handles = set(before_layers) - set(after_layers)
     if (
-        set(before_layers) - set(after_layers)
+        any(layer_name_key(before_layers[h].get("name")) not in deleted_layer_names for h in removed_layer_handles)
+        or len(removed_layer_handles) > sum(1 for op in ops or [] if isinstance(op, dict) and op.get("type") == "delete_layer")
         or len(added_layer_names) != len(added_layer_handles)
         or added_layer_names != created_layer_names
     ):
@@ -10471,7 +10512,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     # counts are reported, not used as a false failure gate.
     libre_layer_owner_differences = sum(
         1 for key in before_layers
-        if before_layers[key].get("ownerhandle") != after_layers[key].get("ownerhandle")
+        if key in after_layers and before_layers[key].get("ownerhandle") != after_layers[key].get("ownerhandle")
     )
     original_text_counter = fingerprint_counter(text_fingerprints(original_json))
     saved_text_counter = fingerprint_counter(text_fingerprints(saved_json))
@@ -10494,7 +10535,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             "after": after_layers[key].get("name"),
         }
         for key in sorted(before_layers)
-        if before_layers[key].get("name") != after_layers[key].get("name")
+        if key in after_layers and before_layers[key].get("name") != after_layers[key].get("name")
     ]
     if not isinstance(acad_report, dict) or not isinstance(acad_report.get("source"), dict) or not isinstance(acad_report.get("reread"), dict):
         raise RuntimeError("저장 검증 실패: ACadSharp 재판독 보고서가 없습니다.")
@@ -10686,7 +10727,7 @@ def _cbl_free_dwg_writer_error_message_v1(detail):
     missing_linetype = _cbl_re.search(r"Linetype not found: ([^\\\"\r\n]+)", detail or "")
     if missing_linetype:
         return (f"도면에 없는 선종류({missing_linetype.group(1).strip()})는 저장할 수 없습니다. "
-                "도면에 있는 선종류로 바꾸거나 변경을 되돌려 주세요.")
+                "도면에 있는 선종류나 표준 선종류(DASHED, HIDDEN, CENTER 등)로 바꾸거나 변경을 되돌려 주세요.")
     if "REGION has no ACIS payload" in (detail or ""):
         # AutoCAD 2013+ keeps REGION geometry where ACadSharp cannot read it;
         # the writer refuses instead of dropping the REGION.
@@ -10714,6 +10755,24 @@ def _cbl_free_dwg_writer_error_message_v1(detail):
                 "그 편집을 되돌린 뒤 다시 저장해 주세요.")
     if "NotSupportedException" in (detail or ""):
         return "이 편집은 아직 DWG로 저장할 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 그 편집을 되돌린 뒤 다시 저장해 주세요."
+    refusal = _cbl_re.search(r"(layer in use|layer already exists|layer cannot be (?:renamed|deleted)|block already exists"
+                             r"|invalid (?:layer|block) name): ([^\\\"\r\n]*)", detail or "")
+    if refusal:
+        what, name = refusal.group(1), refusal.group(2).strip()
+        name = _cbl_re.sub(r" \(\d+\)$", "", name)
+        reason = {
+            # The editor deletes only layers it shows empty: the objects left
+            # are where it does not show them (a block definition, a layout).
+            "layer in use": (f"레이어({name})를 쓰는 객체가 도면에 남아 있어(블록 정의나 배치 공간 포함) 지울 수 없습니다. "
+                             f"같은 이름({name})으로 레이어를 다시 만들면 저장할 수 있습니다."),
+            "layer already exists": f"같은 이름의 레이어({name})가 이미 있어 이름을 바꿀 수 없습니다. 다른 이름을 써 주세요.",
+            "layer cannot be renamed": f"레이어 {name}은(는) 이름을 바꿀 수 없습니다.",
+            "layer cannot be deleted": f"레이어 {name}은(는) 지울 수 없습니다.",
+            "block already exists": f"같은 이름의 블록({name})이 이미 도면에 있습니다. 다른 이름으로 블록을 만들어 주세요.",
+            "invalid layer name": f"레이어 이름({name})에 쓸 수 없는 문자가 있습니다.",
+            "invalid block name": f"블록 이름({name})에 쓸 수 없는 문자가 있습니다.",
+        }[what]
+        return reason + " 원본 파일은 바뀌지 않았습니다."
     missing_block = _cbl_re.search(r"block not found: ([^\\\"\r\n]+)", detail or "")
     if missing_block:
         return (f"도면에 없는 블록({missing_block.group(1).strip()})은 DWG로 저장할 수 없어 저장을 멈췄습니다. "
@@ -10734,6 +10793,9 @@ def _cbl_free_dwg_writer_reason_v1(detail):
     reason = _cbl_re.sub(r"^[A-Za-z_.]+(?:Exception|Error): ", "", reason)
     return _cbl_re.sub(r"(?:/[^\s\"']+)+", "(경로)", reason)[:300]
 
+
+# The linetypes the writer loads into a drawing (acadiso.lin names).
+_CBL_STANDARD_LINETYPE_RE_V1 = _cbl_re.compile(r"^(?:BORDER|CENTER|DASHDOT|DASHED|DIVIDE|DOT|HIDDEN|PHANTOM)(?:2|X2)?$", _cbl_re.IGNORECASE)
 
 _CBL_FREE_DWG_KIND_NAMES_V1 = {
     "Spline": "스플라인", "Ellipse": "타원", "Hatch": "해치", "Solid": "솔리드(SOLID)", "Face3D": "3D 면",
