@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 from .models import Post
-from .views import LIST_ONLY_CATEGORY_SLUGS
+from .views import LIST_ONLY_CATEGORY_SLUGS, tech_hub_has_posts
 
 
 # Sites 프레임워크의 도메인은 DB 값(기본 example.com)이고 프록시 뒤에서는 요청이
@@ -43,9 +43,12 @@ class StaticViewSitemap(SiteSitemap):
                 is_published=True, category__in=LIST_ONLY_CATEGORY_SLUGS
             ).values_list("category", flat=True)
         )
+        # 테크 허브도 테크 글이 하나도 없으면 빈 페이지(noindex)라 넣지 않는다.
+        tech_filled = tech_hub_has_posts()
         return [
             name for name in self.PAGES
-            if name not in LIST_ONLY_CATEGORY_SLUGS or name in filled
+            if (name not in LIST_ONLY_CATEGORY_SLUGS or name in filled)
+            and (name != "tech" or tech_filled)
         ]
 
     def location(self, item):
