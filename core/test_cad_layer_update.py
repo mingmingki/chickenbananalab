@@ -124,6 +124,20 @@ class CadWriterErrorMessageTests(SimpleTestCase):
         message = core_views._cbl_free_dwg_writer_error_message_v1("boom")
         self.assertEqual(message, "ACadSharp Save As 실패: boom")
 
+    def test_other_failures_show_the_reason_without_stack_or_server_paths(self):
+        detail = ('{\n  "input": "/var/folders/xb/T/cbl-free-dwg-save-1/original.dwg",\n  "status": "failed",\n'
+                  '  "error": "System.InvalidOperationException: Sequence contains no elements\\n   at '
+                  'CblAcadSharpPoc.Program.Main(String[] args)",\n  "elapsedMs": 194.5\n}\n')
+        message = core_views._cbl_free_dwg_writer_error_message_v1(detail)
+        self.assertEqual(message, "ACadSharp Save As 실패: Sequence contains no elements")
+
+    def test_missing_block_is_explained_in_korean(self):
+        detail = ('{"input": "/var/folders/xb/T/original.dwg", "status": "failed", "error": '
+                  '"System.IO.InvalidDataException: block not found: MYBLK\\n   at CblAcadSharpPoc.Program.CreateInsert"}')
+        message = core_views._cbl_free_dwg_writer_error_message_v1(detail)
+        self.assertIn("도면에 없는 블록(MYBLK)", message)
+        self.assertNotIn("/var/folders", message)
+
 
 import shutil as _shutil
 

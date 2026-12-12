@@ -10714,7 +10714,25 @@ def _cbl_free_dwg_writer_error_message_v1(detail):
                 "그 편집을 되돌린 뒤 다시 저장해 주세요.")
     if "NotSupportedException" in (detail or ""):
         return "이 편집은 아직 DWG로 저장할 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 그 편집을 되돌린 뒤 다시 저장해 주세요."
-    return "ACadSharp Save As 실패: " + (detail or "")
+    missing_block = _cbl_re.search(r"block not found: ([^\\\"\r\n]+)", detail or "")
+    if missing_block:
+        return (f"도면에 없는 블록({missing_block.group(1).strip()})은 DWG로 저장할 수 없어 저장을 멈췄습니다. "
+                "원본 파일은 바뀌지 않았습니다. 그 블록을 지우거나 분해(X)한 뒤 다시 저장해 주세요.")
+    return "ACadSharp Save As 실패: " + _cbl_free_dwg_writer_reason_v1(detail)
+
+
+def _cbl_free_dwg_writer_reason_v1(detail):
+    """The writer's own reason, without its stack trace or the server's temp paths."""
+    text = detail or ""
+    try:
+        parsed = _cbl_json.loads(text[text.index("{"):], strict=False)
+        if isinstance(parsed, dict) and parsed.get("error"):
+            text = str(parsed["error"])
+    except (ValueError, TypeError):
+        pass
+    reason = text.strip().splitlines()[0].strip() if text.strip() else ""
+    reason = _cbl_re.sub(r"^[A-Za-z_.]+(?:Exception|Error): ", "", reason)
+    return _cbl_re.sub(r"(?:/[^\s\"']+)+", "(경로)", reason)[:300]
 
 
 _CBL_FREE_DWG_KIND_NAMES_V1 = {
@@ -10869,6 +10887,11 @@ def cblcad_free_dwg_save_local_api(request):
             run = _cbl_acadsharp_run_v1(command, timeout=900)
             if run.returncode != 0 or not output.is_file() or output.stat().st_size < 1024:
                 detail = (run.stderr or run.stdout).decode("utf-8", errors="replace")[-1800:]
+                # The user is told the reason; the full writer report stays in the log.
+                _cbl_dwg_dxf_emit_log_v1(
+                    "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=writer_failed detail=%s",
+                    detail.replace("\n", " ")[-1200:],
+                )
                 raise RuntimeError(_cbl_free_dwg_writer_error_message_v1(detail))
 
             try:
