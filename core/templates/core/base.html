@@ -26,7 +26,12 @@
     {% block canonical %}<link rel="canonical" href="{{ site_origin }}{{ request.path|iriencode }}">{% endblock %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
-    <link rel="apple-touch-icon" href="{% static 'core/images/apple-touch-icon.png' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/images/apple-touch-icon-v20261211.png' %}">
+    <link rel="manifest" href="{% static 'core/images/manifest.webmanifest' %}">
+    <meta name="apple-mobile-web-app-title" content="ABCHICKEND">
+    <meta name="application-name" content="ABCHICKEND">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta property="og:site_name" content="{{ site_name }}">
 
     <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261015-layout">

@@ -729,6 +729,45 @@ document.addEventListener("DOMContentLoaded", function () {
 
             {# CBL_POST_COPY_BUTTONS_START #}
             {% if user.is_authenticated and user.is_staff %}
+      {% if post.is_published %}<button type="button" class="save-btn cbl-copy-action-btn" id="cbl-index-url-copy" data-post-url="{{ site_origin }}{{ post.get_absolute_url|iriencode }}" title="구글·네이버 색인 요청용 정식 주소를 복사합니다">주소 복사</button> <span id="cbl-index-url-status" role="status" aria-live="polite" style="font-size:.8rem"></span>{% endif %}
+      <script>
+(function () {
+    var button = document.getElementById("cbl-index-url-copy");
+    if (!button) return;
+    var status = document.getElementById("cbl-index-url-status");
+    button.addEventListener("click", async function () {
+        var url = new URL(button.dataset.postUrl, window.location.origin).href;
+        var copied = false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            }
+        } catch (error) {}
+        if (!copied) {
+            var input = document.createElement("textarea");
+            input.value = url;
+            input.readOnly = true;
+            input.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:16px";
+            document.body.appendChild(input);
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+            try { copied = document.execCommand("copy"); } catch (error) {}
+            input.remove();
+        }
+        if (copied) {
+            button.textContent = "주소 복사 완료";
+            status.textContent = "색인 요청에 붙여넣으세요.";
+            clearTimeout(button.copyTimer);
+            button.copyTimer = setTimeout(function () { button.textContent = "주소 복사"; status.textContent = ""; }, 2500);
+        } else {
+            status.textContent = "주소를 직접 복사하세요.";
+            window.prompt("게시글 주소 복사", url);
+        }
+    });
+})();
+</script>
                 <button
                     type="button"
                     id="cbl-copy-body-btn"
@@ -741,9 +780,17 @@ document.addEventListener("DOMContentLoaded", function () {
                         type="button"
                         id="cbl-copy-naver-btn"
                         class="save-btn cbl-copy-action-btn cbl-copy-naver-btn"
-                        title="서식·사진·태그를 네이버 블로그 편집기에 붙여넣을 수 있게 복사합니다">
-                        네이버 블로그용 복사
+                        title="{% if post.thumbnail %}1단계: 실제 PNG 사진을 복사합니다. 네이버 본문 첫 줄에 붙여넣으세요.{% else %}서식·사진·태그를 복사합니다.{% endif %}"
+                        data-has-thumbnail="{% if post.thumbnail %}true{% else %}false{% endif %}">
+                        {% if post.thumbnail %}네이버 블로그용 복사 (1. 사진){% else %}네이버 블로그용 복사{% endif %}
                     </button>
+                    {% if post.thumbnail %}
+                        <button type="button" id="cbl-copy-naver-body-btn"
+                            class="save-btn cbl-copy-action-btn cbl-copy-naver-btn"
+                            title="2단계: 썸네일 아래 새 문단에 붙여넣으세요. 제목과 대표 이미지는 제외하고 본문 서식·사진·태그를 복사합니다.">
+                            2. 네이버 본문 복사
+                        </button>
+                    {% endif %}
                     {{ post|naver_copy|json_script:"cbl-naver-copy-data" }}
                 {% endif %}
 
@@ -797,6 +844,10 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         {% endif %}
 
+        {% if coupang_ads_enabled and post.is_published %}
+        <p class="coupang-disclosure" style="font-size:.85rem;line-height:1.6;margin:12px 0;">{% if is_english %}This post contains Coupang affiliate advertising. We may receive a commission from qualifying purchases.{% else %}이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.{% endif %}</p>
+        {% include "core/partials/coupang_ad.html" with placement="top" %}
+        {% endif %}
         <div class="post-content editor-output">
             {% if post.post_type == "video" %}
                 <span class="cbl-video-post-label">영상 해설·정보</span>
@@ -889,6 +940,23 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         </div>
 
+
+        {% if coupang_ads_enabled and post.is_published %}
+        {% include "core/partials/coupang_ad.html" with placement="bottom" %}
+        <script src="https://ads-partners.coupang.com/g.js" defer></script>
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+          if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
+          document.querySelectorAll("[data-coupang-slot]").forEach(function (slot) {
+            var width = Math.min(680, Math.floor(slot.getBoundingClientRect().width));
+            if (width < 200) return;
+            try {
+              new PartnersCoupang.G({"id":1065612,"template":"carousel","trackingCode":"AF7802343","width":String(width),"height":"140","tsource":"","container":slot});
+            } catch (error) { console.warn("Coupang banner unavailable", error); }
+          });
+        });
+        </script>
+        {% endif %}
 
         <!-- CBL_POST_COMMENTS_START -->
         <section class="post-comments" id="comments">
@@ -1458,122 +1526,65 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    /* 네이버 블로그용 복사: 글자 넣은 썸네일 → 본문(서식·사진·태그) 순서로 클립보드에 넣는다(제목은 빼고).
-       썸네일은 '썸네일 복사'와 같은 그림을 그려 사이트에 저장하고, 그 주소를 HTML 에 넣는다
-       (네이버 편집기는 붙여넣은 사진을 주소로 가져간다). 썸네일이 실패해도 본문은 복사한다. */
+    /* Naver's rich-text paste treats image/png and text/html as alternate
+       representations, not two consecutive blocks. Copy the actual PNG first,
+       then copy formatted body separately so Naver can upload the cover itself. */
     const naverButton = document.getElementById("cbl-copy-naver-btn");
+    const naverBodyButton = document.getElementById("cbl-copy-naver-body-btn");
     const naverData = document.getElementById("cbl-naver-copy-data");
 
-    function escapeHtmlAttribute(value) {
-        return String(value || "")
-            .replace(/&/g, "&amp;")
-            .replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-    }
-
-    function csrfToken() {
-        const input = document.querySelector('input[name="csrfmiddlewaretoken"]');
-        if (input && input.value) return input.value;
-        const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-        return match ? decodeURIComponent(match[1]) : "";
-    }
-
-    async function naverThumbnailHtml(data) {
-        if (!data.thumbnail_upload_url) return { html: "", skipped: false };
-
-        try {
-            const blob = await createThumbnailBlob();
-            const form = new FormData();
-            form.append("image", blob, "thumbnail.png");
-
-            const response = await fetch(data.thumbnail_upload_url, {
-                method: "POST",
-                body: form,
-                credentials: "same-origin",
-                headers: { "X-CSRFToken": csrfToken() }
-            });
-            const result = await response.json().catch(function () {
-                return {};
-            });
-
-            if (!response.ok || !result.ok || !result.url) {
-                throw new Error(result.error || "썸네일 저장 실패 (" + response.status + ")");
-            }
-
-            return {
-                html:
-                    '<div style="text-align:center;"><img src="' +
-                    escapeHtmlAttribute(result.url) +
-                    '" alt="' +
-                    escapeHtmlAttribute(data.title) +
-                    '" style="max-width:100%;height:auto;"></div>\n<p>&nbsp;</p>',
-                skipped: false
-            };
-        } catch (error) {
-            console.error("네이버용 썸네일 준비 실패:", error);
-            return { html: "", skipped: true };
+    async function copyNativeNaverThumbnail() {
+        if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+            throw new Error("이 브라우저는 이미지 클립보드 복사를 지원하지 않습니다.");
         }
+        // Pass the promise immediately to retain Safari's user gesture.
+        await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": createThumbnailBlob() })
+        ]);
     }
 
-    if (naverButton && naverData) {
-        naverButton.addEventListener("click", async function () {
-            naverButton.disabled = true;
-            naverButton.dataset.originalText =
-                naverButton.dataset.originalText || naverButton.textContent.trim();
-            naverButton.textContent = "복사 준비 중…";
+    function pickNaverVariant(data) {
+    const variants = Array.isArray(data.variants) ? data.variants.filter(v => v && typeof v.html === "string") : [];
+    if (!variants.length) return {html: data.html || "", name: ""};
+    let last = pickNaverVariant.last || "";
+    try { last = sessionStorage.getItem("abchickend-naver-copy-last") || last; } catch (_) {}
+    const choices = variants.filter(v => v.id !== last);
+    const pool = choices.length ? choices : variants;
+    const selected = pool[Math.floor(Math.random() * pool.length)];
+    pickNaverVariant.last = selected.id;
+    try { sessionStorage.setItem("abchickend-naver-copy-last", selected.id); } catch (_) {}
+    return selected;
+  }
 
+  async function copyNaverFormattedBody() {
+        const data = JSON.parse(naverData.textContent);
+        const variant = pickNaverVariant(data);
+        await writeHtmlToClipboard('<meta charset="utf-8">' + variant.html, data.text);
+        return variant.name;
+    }
+
+    function bindNaverCopy(button, operation, successMessage) {
+        if (!button || !naverData) return;
+        button.addEventListener("click", async function () {
+            button.dataset.originalText = button.dataset.originalText || button.textContent.trim();
+            button.disabled = true;
+            button.textContent = "복사 준비 중…";
             try {
-                const data = JSON.parse(naverData.textContent);
-                let thumbnailSkipped = false;
-
-                const htmlPromise = naverThumbnailHtml(data).then(function (thumbnail) {
-                    thumbnailSkipped = thumbnail.skipped;
-                    return (
-                        '<meta charset="utf-8">' +
-                        [thumbnail.html, data.html]
-                            .filter(Boolean)
-                            .join("\n")
-                    );
-                });
-
-                if (
-                    navigator.clipboard &&
-                    navigator.clipboard.write &&
-                    window.ClipboardItem
-                ) {
-                    // 썸네일을 그리고 저장하는 동안에도 클릭 직후의 복사 권한이 유지되도록 Promise 로 넘긴다.
-                    await navigator.clipboard.write([
-                        new ClipboardItem({
-                            "text/html": htmlPromise.then(function (html) {
-                                return new Blob([html], { type: "text/html" });
-                            }),
-                            "text/plain": new Blob([data.text], {
-                                type: "text/plain"
-                            })
-                        })
-                    ]);
-                } else {
-                    await writeHtmlToClipboard(await htmlPromise, data.text);
-                }
-
-                setButtonState(
-                    naverButton,
-                    thumbnailSkipped
-                        ? "복사 완료 · 썸네일 제외"
-                        : "복사 완료 · 네이버에 붙여넣기",
-                    thumbnailSkipped ? "cbl-copy-failed" : "cbl-copy-success"
-                );
+                const designName = await operation();
+                setButtonState(button, designName ? "복사 완료 · " + designName : successMessage, "cbl-copy-success");
             } catch (error) {
                 console.error("네이버용 복사 실패:", error);
-                setButtonState(
-                    naverButton,
-                    "복사 실패",
-                    "cbl-copy-failed"
-                );
+                setButtonState(button, "복사 실패 · 다시 시도", "cbl-copy-failed");
             }
         });
     }
+
+    if (naverButton && naverButton.dataset.hasThumbnail === "true") {
+        bindNaverCopy(naverButton, copyNativeNaverThumbnail, "사진 복사 완료 · 먼저 붙여넣기");
+    } else {
+        bindNaverCopy(naverButton, copyNaverFormattedBody, "본문 복사 완료 · 붙여넣기");
+    }
+    bindNaverCopy(naverBodyButton, copyNaverFormattedBody, "본문 복사 완료 · 사진 아래 붙여넣기");
 
     function roundedRectanglePath(context, x, y, width, height, radius) {
         const r = Math.max(

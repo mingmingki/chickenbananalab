@@ -33,6 +33,7 @@ ALLOWED_HOSTS = [
 # 새 도메인(www.abchickend.com)의 DNS와 SSL 인증서가 준비되면 .env에
 # SITE_DOMAIN=www.abchickend.com 을 넣고 서버를 다시 시작한다.
 SITE_DOMAIN = os.getenv("SITE_DOMAIN", "www.chickenbananalab.com").strip().lower() or "www.chickenbananalab.com"
+COUPANG_ADS_ENABLED = os.getenv("COUPANG_ADS_ENABLED", "True").strip().lower() in ("true", "1", "yes", "on")
 SITE_NAME = "ABCHICKEND"
 # 사업자등록 정보. 푸터와 개인정보처리방침·이용약관의 운영자 안내에 쓴다.
 # 주소·전화번호는 통신판매업 신고 전에는 싣지 않는다.
