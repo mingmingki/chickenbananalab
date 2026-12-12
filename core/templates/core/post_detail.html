@@ -729,6 +729,45 @@ document.addEventListener("DOMContentLoaded", function () {
 
             {# CBL_POST_COPY_BUTTONS_START #}
             {% if user.is_authenticated and user.is_staff %}
+      {% if post.is_published %}<button type="button" class="save-btn cbl-copy-action-btn" id="cbl-index-url-copy" data-post-url="{{ site_origin }}{{ post.get_absolute_url|iriencode }}" title="구글·네이버 색인 요청용 정식 주소를 복사합니다">주소 복사</button> <span id="cbl-index-url-status" role="status" aria-live="polite" style="font-size:.8rem"></span>{% endif %}
+      <script>
+(function () {
+    var button = document.getElementById("cbl-index-url-copy");
+    if (!button) return;
+    var status = document.getElementById("cbl-index-url-status");
+    button.addEventListener("click", async function () {
+        var url = new URL(button.dataset.postUrl, window.location.origin).href;
+        var copied = false;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            }
+        } catch (error) {}
+        if (!copied) {
+            var input = document.createElement("textarea");
+            input.value = url;
+            input.readOnly = true;
+            input.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:16px";
+            document.body.appendChild(input);
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, input.value.length);
+            try { copied = document.execCommand("copy"); } catch (error) {}
+            input.remove();
+        }
+        if (copied) {
+            button.textContent = "주소 복사 완료";
+            status.textContent = "색인 요청에 붙여넣으세요.";
+            clearTimeout(button.copyTimer);
+            button.copyTimer = setTimeout(function () { button.textContent = "주소 복사"; status.textContent = ""; }, 2500);
+        } else {
+            status.textContent = "주소를 직접 복사하세요.";
+            window.prompt("게시글 주소 복사", url);
+        }
+    });
+})();
+</script>
                 <button
                     type="button"
                     id="cbl-copy-body-btn"
