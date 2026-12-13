@@ -1291,7 +1291,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
     </div>
   </section>
 <!-- CBL_CATEGORY_ICON_V2_START -->
-  <section class="cblx-categories cbl-cat-hard-reset" aria-label="주요 카테고리">
+  <section class="cblx-categories cbl-cat-hard-reset{% if not latest_tech %} cbl-cat-five{% endif %}" aria-label="주요 카테고리">
     <a href="{% url 'architecture' %}">
       <span class="cblx-category-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48"><path d="M8 42h32M12 42V10h15v32M27 19h9v23M17 16h5M17 23h5M17 30h5M31 25h2M31 31h2M31 37h2"></path></svg>
@@ -1308,6 +1308,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
       <em>바로가기 →</em>
     </a>
 
+    {% if latest_tech %}
     <a href="{% url 'tech' %}">
       <span class="cblx-category-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48"><rect x="8" y="9" width="32" height="22" rx="2"></rect><path d="M4 39h40M16 31l-2 8M32 31l2 8"></path></svg>
@@ -1315,6 +1316,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
       <span class="cblx-category-copy"><strong>테크</strong><small>AI, 개발, 데이터, 보안,<br>인터넷, 서버, 소프트</small></span>
       <em>바로가기 →</em>
     </a>
+    {% endif %}
 
     <a href="{% url 'program' %}">
       <span class="cblx-category-icon" aria-hidden="true">
@@ -1357,6 +1359,13 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset {
   box-sizing: border-box !important;
 }
 
+/* 테크 글이 없어 테크 칸을 뺀 날은 넓은 화면에서 5칸으로 맞춘다. */
+@media (min-width: 1281px) {
+  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+}
+
 main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
   width: 100% !important;
   min-width: 0 !important;
@@ -1397,7 +1406,9 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     if (!cat) return;
 
     var w = window.innerWidth;
-    var columns = 'repeat(6, minmax(0, 1fr))';
+    // 칸 수만큼 나눈다(테크 칸이 빠지면 5칸).
+    var count = Math.min(cat.children.length, 6) || 6;
+    var columns = 'repeat(' + count + ', minmax(0, 1fr))';
     var gap = '26px';
     var height = '154px';
 
@@ -10143,7 +10154,9 @@ body.cbl-modal-open {
           <button type="button" class="active" data-cbl-latest-tab="all" onclick="window.cblSwitchLatest('all', this)">전체</button>
           <button type="button" data-cbl-latest-tab="architecture" onclick="window.cblSwitchLatest('architecture', this)">건설</button>
           <button type="button" data-cbl-latest-tab="bim" onclick="window.cblSwitchLatest('bim', this)">BIM</button>
+          {% if latest_tech %}
           <button type="button" data-cbl-latest-tab="tech" onclick="window.cblSwitchLatest('tech', this)">테크</button>
+          {% endif %}
           <button type="button" data-cbl-latest-tab="program" onclick="window.cblSwitchLatest('program', this)">프로그램</button>
         </nav>
         <a href="{% url 'content_list' %}" class="cblx-latest-more-mobileclean" data-cbl-latest-more>더보기 <span>→</span></a>
@@ -13325,7 +13338,7 @@ body[data-cbl-url-name="home"] .cbl-badge-view {
       desc: '직접 만든 실용 프로그램과<br>업무용 자동화 도구를 한곳에서 만나보세요.',
       actions: `
         <a href="{% url 'program' %}" class="cblx-primary">프로그램 보기 <span>→</span></a>
-        <a href="{% url 'tech' %}" class="cblx-outline">테크 글 보기 <span>→</span></a>
+        {% if latest_tech %}<a href="{% url 'tech' %}" class="cblx-outline">테크 글 보기 <span>→</span></a>{% endif %}
       `
     }
   ];

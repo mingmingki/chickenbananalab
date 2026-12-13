@@ -573,6 +573,24 @@ def cbl_posts_by_effective_categories(queryset, categories, limit):
     return matched
 
 
+# 테크 허브(/tech/)와 홈 '테크' 탭에 드는 분류.
+TECH_HUB_CATEGORIES = ("tech_ai_development", "tech_data_security", "tech_server_software")
+
+
+def tech_hub_has_posts():
+    """테크 분류에 공개 글이 하나라도 있는지.
+
+    없으면 홈의 테크 탭·카드·링크를 숨기고, /tech/는 사이트맵에서 빼고 noindex로 둔다.
+    빈 구역이 보이면 애드센스 심사에서 콘텐츠가 없는 사이트로 보일 수 있다.
+    """
+    regular = (
+        Post.objects.filter(is_published=True)
+        .exclude(cbl_video_post_q())
+        .order_by("-created_at")
+    )
+    return bool(cbl_posts_by_effective_categories(regular, TECH_HUB_CATEGORIES, 1))
+
+
 def home(request):
     published = Post.objects.filter(is_published=True).order_by("-created_at")
     regular_published = published.exclude(cbl_video_post_q())
@@ -702,7 +720,7 @@ def category_page(request, slug):
         "posts": posts,
         "category_noindex": slug in LEGACY_CATEGORY_SLUGS or (
             slug in LIST_ONLY_CATEGORY_SLUGS and not base_posts.exists()
-        ),
+        ) or (slug == "tech" and not tech_hub_has_posts()),
         "subscription_items": subscription_data["items"],
         "subscription_error": subscription_data["error"],
         "subscription_updated_at": subscription_data["updated_at"],

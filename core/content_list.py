@@ -113,7 +113,11 @@ def content_list(request):
     return render(request, "core/content_list.html", {
         "kind": kind,
         "group": group,
-        "groups": [(key, label) for key, (label, _categories) in GROUPS.items()],
+        # 글 목록에서는 글이 없는 분류 탭을 숨긴다(지금 고른 탭과 '전체'는 늘 보인다).
+        "groups": [
+            (key, label) for key, (label, _categories) in GROUPS.items()
+            if kind == "video" or key in ("all", group) or list_posts(kind, key)
+        ],
         "page": page,
         "page_links": _page_links(page),
         "heading": "동영상/쇼츠" if kind == "video" else "최신 콘텐츠",
