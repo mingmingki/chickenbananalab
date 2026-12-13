@@ -48,7 +48,11 @@ window.cblExpandBlockSelectionV1 = function(list){
   list.forEach(function(r){ window.shapes.forEach(function(s){ if(s.owner && s.owner === (r.handle || r.cblKey) && out.indexOf(s) < 0) out.push(s); }); });
   return out;
 };
-window.mvS = function(s, dx, dy){ if(s.type === 'line'){ s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; } else { s.x += dx; s.y += dy; } };
+window.getBB = function(s){ if(s.type === 'line') return {x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1)};
+  if(s.type === 'circle') return {x: s.cx - s.r, y: s.cy - s.r, w: 2 * s.r, h: 2 * s.r}; return {x: s.x, y: s.y, w: 0, h: 0}; };
+window.cloneJ = function(x){ return JSON.parse(JSON.stringify(x)); };
+window.updBlkList = function(){};
+window.mvS = function(s, dx, dy){ if(s.type === 'line'){ s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; } else if(s.type === 'circle'){ s.cx += dx; s.cy += dy; } else { s.x += dx; s.y += dy; } };
 window.dupSel = function(){
   var key = 'copy' + window.shapes.length;
   var d = window.sel.map(function(s){
@@ -76,7 +80,7 @@ def _line_on(layer_id, **extra):
 
 @skipUnless(NODE, "node is required to execute the CAD editor helpers")
 class CadLayerRuleTests(SimpleTestCase):
-    """Layer 0 stays, layers with objects stay, and a DWG's own layers are not renamed or deleted."""
+    """Layer 0 stays, layers with objects stay, and a DWG's own layers are renamed and deleted by the save."""
 
     @classmethod
     def setUpClass(cls):
@@ -113,16 +117,33 @@ class CadLayerRuleTests(SimpleTestCase):
         self.assertEqual(result[:3], [True, ["0", "WALL"], 1])
         self.assertEqual(result[3], "레이어 'NEW'를 지웠습니다")
 
-    def test_a_layer_of_the_dwg_file_is_neither_deleted_nor_renamed(self):
-        result = self.run_rules("return [window.deleteLayer(), window.renameLayer(), hints, %s];" % self.names(),
-                                act=2, answers=["WALL2"])
-        self.assertEqual(result[:2], [False, False])
-        self.assertIn("DWG 파일에 들어 있어 아직 지울 수 없습니다", result[2][0])
-        self.assertIn("DWG 파일에 들어 있어 아직 이름을 바꿀 수 없습니다", result[2][1])
-        self.assertEqual(result[3], ["0", "WALL", "NEW"])
-        # Outside a DWG (a .wcd drawing) the file's layer list does not apply.
-        result = self.run_rules("return [window.deleteLayer(), %s];" % self.names(), act=2, dwg=False)
-        self.assertEqual(result, [True, ["0", "NEW"]])
+    def test_a_layer_of_the_dwg_file_keeps_its_file_name_until_the_save(self):
+        # Renamed twice: the save renames the file's WALL, once.
+        result = self.run_rules("""
+            var r = [window.renameLayer(), window.renameLayer()], wall = window.layers[1];
+            return [r, wall.name, wall._cblDwgName, window.cblDwgLayerNameV1(wall), window.cblDwgLayerNameV1(window.layers[2])];
+        """, act=2, answers=["벽체", "벽체2"])
+        self.assertEqual(result, [[True, True], "벽체2", "WALL", "WALL", None])
+        # Renamed back, it is the file's layer under its own name again.
+        result = self.run_rules("window.renameLayer(); window.renameLayer(); return window.cblDwgLayerNameV1(window.layers[1]);",
+                                act=2, answers=["A", "WALL"])
+        self.assertEqual(result, "WALL")
+        # A new layer named like the renamed layer's old name is a new layer.
+        result = self.run_rules("""
+            window.renameLayer(); window.layers[2].name = 'WALL';
+            return [window.cblDwgLayerNameV1(window.layers[1]), window.cblDwgLayerNameV1(window.layers[2])];
+        """, act=2, answers=["벽체"])
+        self.assertEqual(result, ["WALL", None])
+
+    def test_an_empty_layer_of_the_dwg_file_is_deleted_by_the_save(self):
+        result = self.run_rules("window.renameLayer(); return [window.deleteLayer(), window.CBL_FREE_DWG_DELETED_LAYERS_V1, %s];" % self.names(),
+                                act=2, answers=["벽체"])
+        self.assertEqual(result, [True, ["WALL"], ["0", "NEW"]])
+        # A layer the file does not have is just removed; outside a DWG nothing is recorded.
+        self.assertEqual(self.run_rules("return [window.deleteLayer(), window.CBL_FREE_DWG_DELETED_LAYERS_V1 || null];", act=3),
+                         [True, None])
+        self.assertEqual(self.run_rules("return [window.deleteLayer(), window.CBL_FREE_DWG_DELETED_LAYERS_V1 || null];", act=2, dwg=False),
+                         [True, None])
 
     def test_rename_checks_the_name(self):
         result = self.run_rules("""
@@ -163,7 +184,7 @@ class CadLayerRuleTests(SimpleTestCase):
 
 @skipUnless(NODE, "node is required to execute the CAD editor helpers")
 class CadDwgBlockTests(SimpleTestCase):
-    """The blocks of an opened DWG are listed and inserted; a new block is not made in a DWG."""
+    """The blocks of an opened DWG are listed and inserted; B makes a block the save can define."""
 
     SHAPES = [
         {"type": "blockref", "name": "C1", "x": 1000, "y": 1000, "handle": "96", "sourceHandle": "96", "rotation": 0.5},
@@ -203,10 +224,38 @@ class CadDwgBlockTests(SimpleTestCase):
         self.assertEqual(result[1], [["blockref", 5000, 7000, None, None, "98"], ["line", None, None, 4900, 6900, None]])
         self.assertEqual(result[2:], ["select", None, "'C1' 블록을 넣었습니다"])
 
-    def test_a_new_block_is_not_made_in_a_dwg(self):
-        result = self.run_blocks("window.execCmd('BLOCK'); window.makeBlock(); return hints;")
-        self.assertEqual(len(result), 2)
-        self.assertTrue(all("새 블록 만들기를 아직 저장할 수 없어" in h for h in result))
+    def test_a_new_block_is_made_of_lines_circles_and_texts(self):
+        result = self.run_blocks("""
+            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 100, y2: 0}, {type: 'circle', layId: 1, cx: 50, cy: 50, r: 10});
+            window.sel = window.shapes.slice(5);
+            window.makeBlock();
+            var ref = window.shapes[window.shapes.length - 1];
+            return [Object.keys(window.blocks), window.blocks.BLK1.shapes, [ref.type, ref.name, ref.x, ref.y, ref.layId, ref.stroke],
+                    window.shapes.length, window.sel.length, hints.pop()];
+        """, answers=["BLK1"])
+        self.assertEqual(result[0], ["BLK1"])
+        # Base point: the middle of the extents (50, 30); the parts are relative to it.
+        self.assertEqual([(s["type"], s.get("x1"), s.get("y1"), s.get("cx"), s.get("cy")) for s in result[1]],
+                         [("line", -50, -30, None, None), ("circle", None, None, 0, 20)])
+        self.assertEqual(result[2], ["blockref", "BLK1", 50, 30, 1, "#ffffff"])
+        self.assertEqual(result[3:5], [6, 0])
+        self.assertIn("저장하면 DWG 블록으로 들어갑니다", result[5])
+
+    def test_a_new_block_refuses_what_a_dwg_block_cannot_keep(self):
+        # The selection holds a block reference and a block's part.
+        result = self.run_blocks("window.sel = window.shapes.slice(0, 2); window.makeBlock(); return [hints, Object.keys(window.blocks)];")
+        self.assertEqual(result[1], [])
+        self.assertIn("블록은 선·원·호·폴리선·문자로 만들 수 있습니다", result[0][0])
+        self.assertIn("블록 1개", result[0][0])
+        result = self.run_blocks("""
+            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 1, y2: 0}); window.sel = [window.shapes[5]];
+            window.makeBlock(); window.makeBlock(); window.makeBlock(); return [hints, Object.keys(window.blocks)];
+        """, answers=["c1", "A/B", "  "])
+        self.assertEqual(result[1], [])
+        self.assertEqual(result[0][0], "'c1' 블록이 이미 있습니다. 다른 이름을 써 주세요")
+        self.assertIn("블록 이름에는", result[0][1])
+        self.assertIn("블록 이름에는", result[0][2])
+        self.assertEqual(self.run_blocks("window.makeBlock(); return hints;"), ["B: 블록으로 만들 객체를 먼저 선택하세요"])
         result = self.run_blocks("window.makeBlock(); window.execCmd('EXPLODE'); return hints;", dwg=False)
         self.assertEqual(result, ["base makeBlock", "base explode"])
 
@@ -225,14 +274,18 @@ class CadDwgLinetypeTableTests(SimpleTestCase):
             "  0", "LTYPE", "  2", "ByBlock", " 70", "0",
             "  0", "LTYPE", "  2", "Continuous", " 70", "0", "  3", "Solid line",
             "  0", "LTYPE", "  2", "DASHED", " 70", "0", " 49", "12.7",
+            "  0", "ENDTAB",
+            "  0", "TABLE", "  2", "BLOCK_RECORD", " 70", "2",
+            "  0", "BLOCK_RECORD", "  5", "1F", "  2", "*Model_Space",
+            "  0", "BLOCK_RECORD", "  5", "A1", "  2", "C1",
             "  0", "ENDTAB", "  0", "ENDSEC", "  0", "SECTION", "  2", "ENTITIES", "  0", "ENDSEC", "  0", "EOF",
         ])
-        script = "%s\nprocess.stdout.write(JSON.stringify([window.cblDxfLinetypesV1(%s), window.cblDxfLinetypesV1('0\\nSECTION\\n2\\nENTITIES')]));" % (
+        script = "%s\nprocess.stdout.write(JSON.stringify([window.cblDxfLinetypesV1(%s), window.cblDxfLinetypesV1('0\\nSECTION\\n2\\nENTITIES'), window.cblDxfTableNamesV1(%s, 'BLOCK_RECORD')]));" % (
             RULES_HARNESS.split("%(script)s")[0] % {"layers": "[]", "shapes": "[]", "act": 1, "dwg": "true", "file": "[]",
-                                                     "answers": "[]"} + _rules_source(_html()), json.dumps(dxf))
+                                                     "answers": "[]"} + _rules_source(_html()), json.dumps(dxf), json.dumps(dxf))
         run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(json.loads(run.stdout), [["ByBlock", "Continuous", "DASHED"], None])
+        self.assertEqual(json.loads(run.stdout), [["ByBlock", "Continuous", "DASHED"], None, ["*Model_Space", "C1"]])
 
 
 NEW_LAYER_OPS_HARNESS = """
@@ -274,6 +327,60 @@ class CadNewLayerSaveOpsTests(SimpleTestCase):
         ops = self.ops([LAYER0, empty], setup=setup)
         self.assertEqual(ops, [("create_layer", "EMPTY", 2, False), ("update_layer", "EMPTY", 2, True)])
 
+    def raw_ops(self, layers, shapes=(), setup=""):
+        script = NEW_LAYER_OPS_HARNESS.replace(
+            "buildOps().ops.map(function(o){ return [o.type, o.name || o.layer, o.aci != null ? o.aci : (o.color != null ? o.color : null), !!o.locked]; })",
+            "buildOps().ops") % {"layers": json.dumps(list(layers)), "helpers": _build_ops_source(_html()),
+                                  "setup": setup, "shapes": json.dumps(list(shapes))}
+        run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return json.loads(run.stdout)
+
+    # The file has 0, WALL and OLD; the editor's lookup of a layer's file name
+    # (the rules script's cblDwgLayerNameV1) is loaded with the rules.
+    DWG_SETUP = ("window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0','WALL','OLD'];"
+                 "window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1=cblLayerPropsSnapshotV1(['0','WALL','OLD'].map(function(n,i){return Object.assign({},window.layers[0],{id:10+i,name:n});}));"
+                 "window.cblDwgLayerNameV1=function(l){var f=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES;if(l._cblDwgName&&f.indexOf(l._cblDwgName)>=0)return l._cblDwgName;"
+                 "if(f.indexOf(l.name)<0)return null;return window.layers.some(function(o){return o!==l&&o._cblDwgName===l.name;})?null:l.name;};")
+
+    def test_renamed_and_deleted_layers_of_the_file(self):
+        wall = dict(LAYER0, id=2, name="벽체", _cblDwgName="WALL")
+        # A new layer takes the renamed layer's old name; the deleted one goes last.
+        fresh = dict(LAYER0, id=3, name="WALL", color="#ff0000")
+        line = {"type": "line", "layId": 2, "x1": 0, "y1": 0, "x2": 100, "y2": 0, "cblRawAci": 256, "cblRawLineType": "ByLayer"}
+        ops = self.raw_ops([LAYER0, wall, fresh], [line], self.DWG_SETUP + "window.CBL_FREE_DWG_DELETED_LAYERS_V1=['OLD','OLD','0'];")
+        self.assertEqual([(o["type"], o.get("name") or o.get("layer"), o.get("newName")) for o in ops], [
+            ("rename_layer", "WALL", "벽체"), ("create_layer", "WALL", None), ("update_layer", "WALL", None),
+            ("add_line", "벽체", None), ("delete_layer", "OLD", None)])
+        # The renamed layer is compared with the file's WALL: an unchanged colour is not sent.
+        self.assertFalse(any(o["type"] == "update_layer" and o["name"] == "벽체" for o in ops))
+
+    def test_a_new_block_is_defined_before_its_first_insert(self):
+        blocks = ("window.blocks={BLK1:{shapes:[{type:'line',layId:1,x1:-50,y1:0,x2:50,y2:0},{type:'circle',layId:1,cx:0,cy:0,r:10}]},"
+                  "C1:{shapes:[{type:'line',layId:1,x1:0,y1:0,x2:1,y2:0}]}};window.CBL_FREE_DWG_BLOCK_NAMES_V1=['*Model_Space','C1'];")
+        refs = [{"type": "blockref", "name": "BLK1", "x": 50, "y": 30, "layId": 1},
+                {"type": "blockref", "name": "BLK1", "x": 500, "y": 30, "layId": 1},
+                {"type": "blockref", "name": "C1", "x": 0, "y": 0, "layId": 1}]
+        ops = self.raw_ops([LAYER0], refs, blocks)
+        self.assertEqual([(o["type"], o.get("name") or o.get("blockName")) for o in ops],
+                         [("create_block", "BLK1"), ("add_insert", "BLK1"), ("add_insert", "BLK1"), ("add_insert", "C1")])
+        block = ops[0]
+        self.assertEqual(block["basePoint"], [0, 0, 0])
+        self.assertEqual([(e["type"], e.get("start"), e.get("center")) for e in block["entities"]],
+                         [("add_line", [-50, 0, 0], None), ("add_circle", None, [0, 0, 0])])
+        self.assertFalse(any("clientShapeId" in e for e in block["entities"]))
+        self.assertEqual(self.raw_ops([LAYER0], refs[:1], blocks + "window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=null;") [0]["type"], "create_block")
+
+    def test_a_block_with_a_dimension_is_not_saved_as_a_dwg_block(self):
+        blocks = "window.blocks={B:{shapes:[{type:'dimaligned',layId:1,x1:0,y1:0,x2:10,y2:0}]}};"
+        last = NEW_LAYER_OPS_HARNESS.strip().splitlines()[-1]
+        script = NEW_LAYER_OPS_HARNESS.replace(last, "try{buildOps();process.stdout.write(JSON.stringify('none'));}catch(e){process.stdout.write(JSON.stringify(e.message));}") % {
+            "layers": json.dumps([LAYER0]), "helpers": _build_ops_source(_html()), "setup": blocks,
+            "shapes": json.dumps([{"type": "blockref", "name": "B", "x": 0, "y": 0, "layId": 1}])}
+        run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("DWG 블록으로 저장할 수 없는 객체가 있습니다", json.loads(run.stdout))
+
     def test_layer_0_of_a_new_drawing(self):
         self.assertEqual(self.ops([LAYER0]), [])
         self.assertEqual(self.ops([dict(LAYER0, color="#ff0000")]), [("update_layer", "0", 1, False)])
@@ -291,9 +398,13 @@ class CadLayerBlockWiringTests(SimpleTestCase):
 
     def test_each_drawing_tab_keeps_its_linetypes(self):
         self.assertIn("window.CBL_FREE_DWG_LINETYPES_V1 = typeof window.cblDxfLinetypesV1 === 'function' ? window.cblDxfLinetypesV1(result && result.dxf) : null;", self.html)
-        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1'];", self.html)
-        self.assertEqual(self.html.count("window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;"), 2)
-        self.assertIn("window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;", self.html)
+        self.assertIn("window.CBL_FREE_DWG_BLOCK_NAMES_V1 = typeof window.cblDxfTableNamesV1 === 'function' ? window.cblDxfTableNamesV1(result && result.dxf, 'BLOCK_RECORD') : null;", self.html)
+        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1'];", self.html)
+        # The blocks made in the previous drawing are not offered in the opened one.
+        self.assertIn("// opened DWG's own blocks are listed from its references.\n    try { window.blocks = {}; } catch(e) {}", self.html)
+        resets = "window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;"
+        self.assertEqual(self.html.count("window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};" + resets), 2)
+        self.assertIn("window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];" + resets, self.html)
 
     def test_layer_panel_shows_no_developer_notes(self):
         self.assertIn("#pp-layer .cbl-layer-original-note-v2,#pp-layer .cbl-lay-style-note-v1,#pp-layer .cbl-lay-mini-note{display:none!important;}", self.html)
