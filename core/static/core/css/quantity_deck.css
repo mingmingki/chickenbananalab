@@ -235,6 +235,34 @@
 .qd-stat b { display: block; margin-top: 6px; color: #fff; font-size: 18px; font-weight: 800; word-break: keep-all; }
 .qd-stat b em { color: var(--qd-soft); font-size: 13px; font-style: normal; font-weight: 700; }
 
+/* 규모 card: 동 수 · 지하 층수 · 지상 최고층 */
+.qd-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.qd-field { display: flex; flex-direction: column; gap: 8px; }
+.qd-field > span { color: var(--qd-soft); font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+.qd-field-box { display: flex; align-items: center; gap: 8px; }
+.qd-field-box .qd-input { flex: 1; min-width: 0; font-size: 18px; font-weight: 800; text-align: right; }
+.qd-field-box em { flex: 0 0 auto; color: var(--qd-soft); font-size: 14px; font-style: normal; font-weight: 700; }
+.qd-input:disabled { opacity: .6; }
+
+/* confirm card: each answer is a button that opens its card again */
+.qd-stats.qd-profile { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.qd-stat-edit { position: relative; width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: transform .18s, border-color .18s, background .18s; }
+.qd-stat-edit b { font-size: 16px; line-height: 1.35; }
+.qd-stat-edit i { position: absolute; top: 14px; right: 14px; color: var(--qd-faint); font-size: 11.5px; font-style: normal; font-weight: 800; }
+.qd-stat-edit:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(165, 243, 252, .85); background: rgba(165, 243, 252, .12); }
+.qd-stat-edit:hover:not(:disabled) i { color: var(--qd-mint); }
+.qd-stat-edit:focus-visible { outline: 3px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+.qd-stat-edit:disabled { cursor: default; }
+@media (max-width: 760px) {
+  .qd-fields { grid-template-columns: 1fr; }
+  .qd-field { flex-direction: row; align-items: center; justify-content: space-between; }
+  .qd-field > span { flex: 0 0 92px; }
+  .qd-stats.qd-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .qd-stats.qd-profile .qd-stat { padding: 12px 14px; }
+  .qd-stat-edit b { font-size: 14.5px; }
+}
+
 /* chips row: "낱장 OK · 합본 OK · 폴더째 OK" */
 .qd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .qd-chip {

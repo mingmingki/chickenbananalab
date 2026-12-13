@@ -6980,6 +6980,83 @@ def _with_drawing_notes(correction_context, drawing_notes):
     return f"{correction_context}\n\n{block}" if correction_context else block
 
 
+# The project's basic facts as the person answered them on the first cards (1. 프로젝트 확인).
+# They are remembered, not read: they help the AI find the right pages and are compared with
+# what the drawings say, but never stand in for a value the drawings give.
+# (key, label, kind, unit); a number's allowed range is in QUANTITY_PROJECT_PROFILE_RANGES.
+QUANTITY_PROJECT_PROFILE_FIELDS = (
+    ("project_name", "프로젝트명", "text", ""),
+    ("project_type", "프로젝트 유형", "text", ""),
+    ("structure_type", "주요 구조", "text", ""),
+    ("building_count", "동 수", "int", "개 동"),
+    ("basement_floors", "지하 층수", "int", "개층"),
+    ("above_floors", "지상 최고층", "int", "층"),
+    ("parking", "지하주차장", "text", ""),
+    ("foundation_type", "기초 형식", "text", ""),
+    ("excavation_type", "터파기·흙막이", "text", ""),
+    ("drawing_phase", "도면 단계", "text", ""),
+)
+QUANTITY_PROJECT_PROFILE_RANGES = {"building_count": (1, 200), "basement_floors": (0, 20), "above_floors": (1, 150)}
+QUANTITY_PROJECT_PROFILE_TEXT_MAX = 80
+_PROJECT_PROFILE_UNKNOWN = {"모름", "잘 모르겠어요", "도면에서 확인", "-"}
+
+
+def _clean_project_profile(raw):
+    """The start cards' answers: known fields only, text trimmed and capped, whole numbers in
+    range. Unknown answers (모름, blank, out of range) are left out. None when nothing is left."""
+    if isinstance(raw, (str, bytes)):
+        try:
+            raw = json.loads(raw or "null")
+        except ValueError:
+            return None
+    if not isinstance(raw, dict):
+        return None
+    profile = {}
+    for key, _label, kind, _unit in QUANTITY_PROJECT_PROFILE_FIELDS:
+        value = raw.get(key)
+        if value is None or isinstance(value, (bool, dict, list)):
+            continue
+        if kind == "int":
+            text = str(value).strip()
+            if not re.fullmatch(r"\d{1,3}", text):
+                continue
+            low, high = QUANTITY_PROJECT_PROFILE_RANGES[key]
+            if low <= int(text) <= high:
+                profile[key] = int(text)
+        else:
+            text = re.sub(r"\s+", " ", str(value)).strip()[:QUANTITY_PROJECT_PROFILE_TEXT_MAX]
+            if text and text not in _PROJECT_PROFILE_UNKNOWN:
+                profile[key] = text
+    return profile or None
+
+
+def _project_profile_from_request(request):
+    """The project_profile field (JSON) of an overview check; None when absent or empty."""
+    return _clean_project_profile(request.POST.get("project_profile") or "")
+
+
+def _project_profile_rows(profile):
+    """(label, shown value) per answered field, in card order."""
+    rows = []
+    for key, label, _kind, unit in QUANTITY_PROJECT_PROFILE_FIELDS:
+        if (profile or {}).get(key) is not None:
+            rows.append((label, f"{profile[key]}{unit}"))
+    return rows
+
+
+def _with_project_profile(correction_context, profile):
+    """Adds the start cards' answers to the user context, marked as a hint and not a correction:
+    the overview prompt puts user corrections first, and these answers are from memory."""
+    rows = _project_profile_rows(profile)
+    if not rows:
+        return correction_context
+    block = ("[사용자 기본정보 — 시작 단계에서 사용자가 기억으로 답한 값입니다. 정정 내용이 아니므로 "
+             "값의 근거로 쓰지 마세요. 사업개요·동별자료·기초 도면을 찾는 참고로만 쓰고, overview 값은 "
+             "반드시 도면에서 읽은 그대로 채우세요. 도면에 없는 값을 이 정보로 채우지 마세요]\n" +
+             "\n".join(f"- {label}: {value}" for label, value in rows))
+    return f"{correction_context}\n\n{block}" if correction_context else block
+
+
 @require_POST
 @_admin_only_json
 def api_quantity_overview_check(request):
@@ -7024,6 +7101,12 @@ def api_quantity_overview_check(request):
     notes_changed = drawing_notes != rec.get("drawing_notes")
     if notes_changed:
         _review_update(review_id, drawing_notes=drawing_notes)
+    # The start cards' answers stay on the record (the Excel and later checks read them). A
+    # change alone does not read the drawings again: they are only a hint to the AI, and the
+    # comparison with the drawings is made on screen ("다시 확인" reads again on request).
+    project_profile = _project_profile_from_request(request)
+    if project_profile != rec.get("project_profile"):
+        _review_update(review_id, project_profile=project_profile)
     if (rec.get("overview") is not None and not force and not correction_context
             and not notes_changed):
         _result_set(job_id, {
@@ -7042,7 +7125,7 @@ def api_quantity_overview_check(request):
     thread = threading.Thread(
         target=_run_overview_check_job,
         args=(job_id, review_id, structural_pdf_bytes, architectural_pdf_bytes,
-              _with_drawing_notes(correction_context, drawing_notes)),
+              _with_project_profile(_with_drawing_notes(correction_context, drawing_notes), project_profile)),
         kwargs={
             "architectural_page_hints": architectural_page_hints,
             "structural_page_hints": structural_page_hints,
@@ -8245,6 +8328,47 @@ _IDENTITY_WARNING_LABELS = {
 }
 
 
+QUANTITY_PROFILE_SHEET = "기본정보"
+QUANTITY_PROFILE_CHECKS_MAX = 20
+
+
+def _write_project_profile_sheet(ws, profile, checks, navy_fill, header_font, body_font, left, thin):
+    """기본정보: 시작 단계에서 답한 프로젝트 정보와, 그 값이 도면 판독과 달랐던 항목."""
+    from openpyxl.styles import Font
+    ws.cell(row=1, column=1, value="프로젝트 기본정보 (시작 단계 입력값 — 도면 판독값이 아닙니다)").font = Font(
+        name="맑은 고딕", bold=True, size=13)
+    for col, text in enumerate(["항목", "입력값"], 1):
+        cell = ws.cell(row=3, column=col, value=text)
+        cell.font, cell.fill, cell.border = header_font, navy_fill, thin
+    rows = _project_profile_rows(profile) or [("입력값", "없음")]
+    row = 4
+    for label, value in rows:
+        for col, text in enumerate([label, _xlsx_injection_guard(value)], 1):
+            cell = ws.cell(row=row, column=col, value=text)
+            cell.font, cell.border, cell.alignment = body_font, thin, left
+        row += 1
+    if checks:
+        row += 1
+        ws.cell(row=row, column=1, value="도면 판독과 다른 항목 (도면을 다시 보거나 입력값을 고쳐 주세요)").font = Font(
+            name="맑은 고딕", bold=True, size=11, color="9A3412")
+        row += 1
+        for text in checks:
+            cell = ws.cell(row=row, column=1, value=_xlsx_injection_guard(text))
+            cell.font, cell.alignment = body_font, left
+            ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=2)
+            row += 1
+    ws.column_dimensions["A"].width = 22
+    ws.column_dimensions["B"].width = 60
+
+
+def _project_profile_checks(raw):
+    """The on-screen comparison lines the browser sends with the Excel request: text, capped."""
+    if not isinstance(raw, list):
+        return []
+    lines = [re.sub(r"\s+", " ", str(item)).strip()[:200] for item in raw if isinstance(item, str)]
+    return [line for line in lines if line][:QUANTITY_PROFILE_CHECKS_MAX]
+
+
 def _write_review_notes_sheet(ws, navy_fill, header_font, body_font, left, thin):
     """검토 사항: 여러 현장을 보며 알게 된 것 — 도면에 없는 항목, 가정한 값, 추가 예정."""
     from .quantity_brain import review_notes
@@ -8384,11 +8508,14 @@ def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, 
 def _build_excel_response(request):
     """
     수량산출 결과 JSON을 받아 엑셀 파일로 반환
-    Body: { "results": { "structural": {...}, "architectural": {...} } }
+    Body: { "results": { "structural": {...}, "architectural": {...} },
+            "project_profile": {...}(선택, 시작 단계 기본정보), "project_profile_checks": [...](선택) }
     """
     try:
         body = json.loads(request.body)
         results = _sanitize_for_excel(body.get("results", {}))
+        project_profile = _clean_project_profile(body.get("project_profile"))
+        profile_checks = _project_profile_checks(body.get("project_profile_checks"))
     except (json.JSONDecodeError, AttributeError):
         return HttpResponse("잘못된 요청입니다.", status=400)
 
@@ -8829,6 +8956,14 @@ def _build_excel_response(request):
         for sheet in list(wb.worksheets):
             if sheet.title not in CAD_ONLY_SHEETS:
                 wb.remove(sheet)
+
+    # 기본정보: the start cards' answers lead the workbook; the result sheet stays the one that opens
+    if project_profile or profile_checks:
+        opens = wb.active
+        profile_sheet = wb.create_sheet(QUANTITY_PROFILE_SHEET, 0)
+        _write_project_profile_sheet(profile_sheet, project_profile, profile_checks,
+                                     navy_fill, header_font, body_font, left, thin)
+        wb.active = wb.index(opens)
 
     # 응답
     buf = io.BytesIO()
