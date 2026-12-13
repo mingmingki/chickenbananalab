@@ -30,6 +30,7 @@ class StaticViewSitemap(SiteSitemap):
         "bim",
         "tech",
         "program",
+        "program_download_page",
         "about",
         "contact",
         "terms",

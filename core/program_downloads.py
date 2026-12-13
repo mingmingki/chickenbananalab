@@ -1,44 +1,80 @@
+import re
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import F
 from django.http import Http404, HttpResponseRedirect, JsonResponse
+from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import ProgramDownload
 
 
+# icon/label/features는 /program/download/ 페이지에서만 쓴다(DB에 넣지 않는다).
 PROGRAM_DEFINITIONS = [
     {
         "slug": "chickenbananalab-cut",
         "name": "ABCHICKEND CUT",
         "description": "영상 편집 프로그램",
         "order": 10,
+        "icon": "cut",
+        "label": "CUT",
+        "features": [],
     },
     {
         "slug": "chickenbananalab-pdf",
         "name": "ABCHICKEND PDF",
         "description": "PDF 뷰어 프로그램",
         "order": 20,
+        "icon": "pdf",
+        "label": "PDF",
+        "features": [
+            "페이지 썸네일, 확대·축소, 회전",
+            "PDF 안의 글자 검색과 인쇄",
+            "원하는 페이지만 뽑아 새 PDF로 저장",
+            "페이지를 PNG·JPEG 이미지로 저장",
+            "암호가 걸린 PDF 열기",
+        ],
     },
     {
         "slug": "chickenbananalab-ss",
         "name": "ABCHICKEND SS",
         "description": "화면 캡처·녹화 프로그램",
         "order": 30,
+        "icon": "ss",
+        "label": "SS",
+        "features": [
+            "전체 화면, 선택 영역, 창 단위 캡처",
+            "전체 화면, 영역, 창 녹화",
+            "녹화 중 일시정지·다시 시작",
+            "캡처는 PNG·JPG, 녹화는 MP4로 저장",
+            "저장 폴더, 이미지 형식, FPS 설정",
+        ],
     },
     {
         "slug": "chickenbananalab-zip",
         "name": "ABCHICKEND ZIP",
         "description": "압축파일 생성·해제 프로그램",
         "order": 40,
+        "icon": "zip",
+        "label": "ZIP",
+        "features": [
+            "ZIP, TAR, TGZ, TBZ2 압축 만들기",
+            "ZIP, JAR, TAR 계열 압축 풀기",
+            "압축 파일 이름으로 폴더를 만들어 풀기",
+            "기본 프로그램으로 등록해 더블클릭으로 풀기",
+        ],
     },
     {
         "slug": "chickenbananalab-viewer",
         "name": "ABCHICKEND VIEWER",
         "description": "AutoCAD 파일 뷰어",
         "order": 50,
+        "icon": "view",
+        "label": "VIEW",
+        "features": [],
     },
 ]
 
@@ -354,3 +390,107 @@ def program_download_file(request, slug, platform):
     )
 
     return HttpResponseRedirect(file_url)
+
+
+# ─────────────────────────────────────────────
+#  페이지: 프로그램 다운로드 (/program/download/)
+#  2026-12-13까지 홈 카드가 열던 "프로그램 리스트" 팝업을 페이지로 옮겼다.
+# ─────────────────────────────────────────────
+_VERSION_RE = re.compile(r"[_\-\s]v?(\d+(?:\.\d+){1,3})(?=[_\-.\s]|$)", re.IGNORECASE)
+
+
+def _version_from_filename(filename):
+    match = _VERSION_RE.search(Path(filename or "").stem)
+    return f"v{match.group(1)}" if match else ""
+
+
+def _size_text(file_field):
+    try:
+        size = file_field.size
+    except (OSError, ValueError):
+        return ""
+    if not size:
+        return ""
+    if size >= 1024 * 1024:
+        return f"{size / (1024 * 1024):.1f}MB"
+    return f"{max(1, round(size / 1024))}KB"
+
+
+def _platform_note(platform, filename):
+    """파일 이름에 적힌 CPU 종류만 알려 준다. 모르면 빈 값."""
+    lowered = (filename or "").lower()
+    if platform == "mac":
+        if "arm64" in lowered:
+            return "Apple 실리콘(M1 이후) Mac용"
+        if "x86_64" in lowered or "intel" in lowered:
+            return "Intel Mac용"
+        if "universal" in lowered:
+            return "Apple 실리콘·Intel Mac 공용"
+        return ""
+    if "x64" in lowered or "win64" in lowered:
+        return "64비트 Windows용"
+    return ""
+
+
+def _page_platform(program, platform, is_staff):
+    file_field = getattr(program, _file_attr(platform))
+    payload = _file_payload(
+        file_field,
+        getattr(program, _public_attr(platform), False),
+        slug=program.slug,
+        platform=platform,
+        download_count=getattr(program, _count_attr(platform), 0),
+    )
+
+    if not is_staff and not payload["can_download"]:
+        return None
+
+    filename = payload["filename"]
+    payload.update({
+        "platform": platform,
+        "label": "Mac" if platform == "mac" else "Windows",
+        "version": _version_from_filename(filename),
+        "size": _size_text(file_field) if payload["has_file"] else "",
+        "note": _platform_note(platform, filename) if payload["has_file"] else "",
+        "accept": ",".join(sorted(ALLOWED_EXTENSIONS[platform])),
+    })
+    return payload
+
+
+def program_download_page(request):
+    is_staff = _is_staff(request.user)
+    definitions = {item["slug"]: item for item in PROGRAM_DEFINITIONS}
+
+    programs = []
+    for program in _ensure_programs():
+        definition = definitions.get(program.slug, {})
+        platforms = [
+            item for item in (
+                _page_platform(program, "mac", is_staff),
+                _page_platform(program, "windows", is_staff),
+            ) if item
+        ]
+
+        if not platforms:
+            continue
+
+        programs.append({
+            "slug": program.slug,
+            "name": program.name,
+            "description": program.description,
+            "icon": definition.get("icon", "zip"),
+            "label": definition.get("label", "APP"),
+            "features": definition.get("features", []),
+            "platforms": platforms,
+            "download_total": sum(item["download_count"] for item in platforms),
+        })
+
+    return render(request, "core/program_download.html", {
+        "programs": programs,
+        "is_staff": is_staff,
+        "public_program_count": sum(
+            1 for item in programs if any(p["can_download"] for p in item["platforms"])
+        ),
+        "adsense_client": getattr(settings, "ADSENSE_CLIENT", ""),
+        "adsense_program_slot": getattr(settings, "ADSENSE_PROGRAM_SLOT", ""),
+    })

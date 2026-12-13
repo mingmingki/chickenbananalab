@@ -1,0 +1,16 @@
+{% comment %}
+쿠팡 파트너스 배너를 data-coupang-slot 자리마다 채운다. 글 상세와 프로그램 다운로드 페이지가 같이 쓴다.
+{% endcomment %}
+<script src="https://ads-partners.coupang.com/g.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
+  document.querySelectorAll("[data-coupang-slot]").forEach(function (slot) {
+    var width = Math.min(680, Math.floor(slot.getBoundingClientRect().width));
+    if (width < 200) return;
+    try {
+      new PartnersCoupang.G({"id":1065612,"template":"carousel","trackingCode":"AF7802343","width":String(width),"height":"140","tsource":"","container":slot});
+    } catch (error) { console.warn("Coupang banner unavailable", error); }
+  });
+});
+</script>

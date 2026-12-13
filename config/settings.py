@@ -34,6 +34,13 @@ ALLOWED_HOSTS = [
 # SITE_DOMAIN=www.abchickend.com 을 넣고 서버를 다시 시작한다.
 SITE_DOMAIN = os.getenv("SITE_DOMAIN", "www.chickenbananalab.com").strip().lower() or "www.chickenbananalab.com"
 COUPANG_ADS_ENABLED = os.getenv("COUPANG_ADS_ENABLED", "True").strip().lower() in ("true", "1", "yes", "on")
+
+# 애드센스 게시자 ID(base.html 머리의 자동 광고 스크립트와 같은 값)와
+# /program/download/ 아래 광고 자리에 넣을 디스플레이 광고 단위 ID.
+# 광고 단위 ID가 비어 있으면 그 자리는 그리지 않고, 자동 광고만 동작한다.
+ADSENSE_CLIENT = os.getenv("ADSENSE_CLIENT", "ca-pub-7026110887847114").strip()
+ADSENSE_PROGRAM_SLOT = os.getenv("ADSENSE_PROGRAM_SLOT", "").strip()
+
 SITE_NAME = "ABCHICKEND"
 # 사업자등록 정보. 푸터와 개인정보처리방침·이용약관의 운영자 안내에 쓴다.
 # 주소·전화번호는 통신판매업 신고 전에는 싣지 않는다.
