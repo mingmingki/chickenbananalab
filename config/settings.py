@@ -42,6 +42,11 @@ ADSENSE_CLIENT = os.getenv("ADSENSE_CLIENT", "ca-pub-7026110887847114").strip()
 ADSENSE_PROGRAM_SLOT = os.getenv("ADSENSE_PROGRAM_SLOT", "").strip()
 
 SITE_NAME = "ABCHICKEND"
+
+# IndexNow: 운영 서버(DEBUG 아님)에서 글을 공개하면 네이버·빙에 바로 알린다.
+# 키는 INDEXNOW_KEY, 없으면 core/indexnow.py가 SECRET_KEY에서 만든다. 끄려면 INDEXNOW_ENABLED=False
+INDEXNOW_KEY = os.getenv("INDEXNOW_KEY", "")
+INDEXNOW_ENABLED = os.getenv("INDEXNOW_ENABLED", "True") == "True"
 # 사업자등록 정보. 푸터와 개인정보처리방침·이용약관의 운영자 안내에 쓴다.
 # 주소·전화번호는 통신판매업 신고 전에는 싣지 않는다.
 SITE_BUSINESS = {
@@ -110,6 +115,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+
+    # HTML을 압축해 보낸다(홈 650KB 안팎 → 약 1/6). 정적 파일은 nginx가 따로 보낸다.
+    "django.middleware.gzip.GZipMiddleware",
 
     # 옛 도메인·www 없는 주소 → SITE_DOMAIN 으로 301
     "core.middleware.CanonicalDomainMiddleware",

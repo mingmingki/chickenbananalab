@@ -21,7 +21,8 @@
 
     <meta property="og:title" content="{% block og_title %}ABCHICKEND{% endblock %}">
     <meta property="og:description" content="{% block og_description %}건설 실무, BIM, IT 자동화, 직접 만든 프로그램과 자료를 공유하는 ABCHICKEND입니다.{% endblock %}">
-    <meta property="og:type" content="website">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    {% block og_image %}{% endblock %}
     <meta property="og:url" content="{{ site_origin }}{{ request.path|iriencode }}">
     {% block canonical %}<link rel="canonical" href="{{ site_origin }}{{ request.path|iriencode }}">{% endblock %}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -33,6 +34,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta property="og:site_name" content="{{ site_name }}">
+    <link rel="alternate" type="application/rss+xml" title="{{ site_name }} 최신 글" href="{{ site_origin }}/rss/">
+    {% block head_extra %}{% endblock %}
 
     <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261015-layout">
     <style>

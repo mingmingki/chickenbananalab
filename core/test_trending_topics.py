@@ -151,10 +151,11 @@ class ParseTopicsTests(SimpleTestCase):
 
 class SearchDemandTests(SimpleTestCase):
     def test_prompt_lists_popular_searches_only_when_given(self):
-        self.assertNotIn("월간 검색수", trending_topics.build_prompt(GROUP))
-        prompt = trending_topics.build_prompt(GROUP, popular={"bim": [{"keyword": "레빗 단축키", "monthly": 2400}]})
-        self.assertIn("- bim: 레빗 단축키(2,400)", prompt)
-        self.assertIn("꾸준한 검색 수요", prompt)
+        self.assertNotIn("검색 기회 키워드", trending_topics.build_prompt(GROUP))
+        popular = {"bim": [{"keyword": "레빗 단축키", "monthly": 2400, "competition": "중간", "docs": 8000, "score": 66.0}]}
+        prompt = trending_topics.build_prompt(GROUP, popular=popular)
+        self.assertIn("- bim: 레빗 단축키(월 2,400회 · 광고경쟁 중간 · 블로그 문서 8,000 · 기회 66점)", prompt)
+        self.assertIn(f"검색 수요 주제를 {trending_topics.SEARCH_TOPICS_MIN}개 이상", prompt)
         self.assertIn("이슈 번호는 0", prompt)
 
     def test_topics_are_ranked_by_monthly_searches(self):
@@ -164,12 +165,13 @@ class SearchDemandTests(SimpleTestCase):
             {"keyword": "주제 C", "search_keyword": "검색어 C", "reason": "웹 검색 이슈 · C"},
         ]
         with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=True), \
-                mock.patch.object(trending_topics.naver_searchad, "monthly_searches",
-                                  return_value={"검색어 A": 40, "검색어 B": 3200}):
-            ranked = trending_topics.rank_by_searches([dict(item) for item in items])
+                mock.patch.object(trending_topics.naver_searchad, "keyword_stats",
+                                  return_value={"검색어 A": {"keyword": "검색어 A", "monthly": 40}, "검색어 B": {"keyword": "검색어 B", "monthly": 3200}}):
+            ranked = trending_topics.rank_by_opportunity([dict(item) for item in items])
         self.assertEqual([item["keyword"] for item in ranked], ["주제 B", "주제 A", "주제 C"])
         self.assertIn("네이버 월 검색 3,200회 (검색어 B)", ranked[0]["reason"])
         self.assertNotIn("monthly_searches", ranked[2])
+        self.assertGreater(ranked[0]["opportunity_score"], ranked[1]["opportunity_score"])
 
     def test_topics_without_a_search_term_are_not_looked_up(self):
         # 긴 주제문을 넣으면 검색광고 API가 400을 돌려주어 같은 묶음의 검색수까지 잃었다(2026-12-07 운영).
@@ -178,9 +180,9 @@ class SearchDemandTests(SimpleTestCase):
             {"keyword": "주제 B", "search_keyword": "검색어 B", "reason": "검색 수요 · B"},
         ]
         with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=True), \
-                mock.patch.object(trending_topics.naver_searchad, "monthly_searches",
-                                  return_value={"검색어 B": 900}) as lookup:
-            ranked = trending_topics.rank_by_searches([dict(item) for item in items])
+                mock.patch.object(trending_topics.naver_searchad, "keyword_stats",
+                                  return_value={"검색어 B": {"keyword": "검색어 B", "monthly": 900}}) as lookup:
+            ranked = trending_topics.rank_by_opportunity([dict(item) for item in items])
         lookup.assert_called_once_with(["검색어 B"])
         self.assertEqual([item["keyword"] for item in ranked], ["주제 B", "주제 A"])
         self.assertEqual(ranked[1]["reason"], "웹 검색 이슈 · A")
@@ -188,7 +190,7 @@ class SearchDemandTests(SimpleTestCase):
     def test_without_searchad_keys_nothing_changes(self):
         items = [{"keyword": "주제 A", "reason": "A"}, {"keyword": "주제 B", "reason": "B"}]
         with mock.patch.object(trending_topics.naver_searchad, "is_configured", return_value=False):
-            self.assertEqual(trending_topics.rank_by_searches(items), items)
+            self.assertEqual(trending_topics.rank_by_opportunity(items), items)
             self.assertEqual(trending_topics.popular_keywords_for(GROUP), {})
 
 
@@ -395,7 +397,8 @@ class NewsIssueTests(SimpleTestCase):
 
     def test_demand_topics_skip_safety_searches_in_construction(self):
         with mock.patch("core.naver_searchad.is_configured", return_value=True), \
-                mock.patch("core.naver_searchad.popular_keywords", return_value=[]) as popular:
+                mock.patch.object(trending_topics, "targeted_keywords", return_value=[]), \
+                mock.patch("core.naver_searchad.opportunity_keywords", return_value=[]) as popular:
             trending_topics.popular_keywords_for(["construction_work", "bim"])
         excludes = {call.args[0]: call.kwargs["exclude"] for call in popular.call_args_list}
         self.assertIn("안전", excludes["construction_work"])

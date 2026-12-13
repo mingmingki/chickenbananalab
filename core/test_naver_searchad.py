@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+from datetime import date
 from unittest import mock
 
 from django.core.cache.backends.locmem import LocMemCache
@@ -39,7 +40,7 @@ class SearchAdBasicsTests(SimpleTestCase):
         with mock.patch.object(searchad, "ENABLED", True), mock.patch.dict("os.environ", {}, clear=True):
             self.assertFalse(searchad.is_configured())
             self.assertEqual(searchad.monthly_searches(["공사일보 양식"]), {})
-            self.assertEqual(searchad.popular_keywords("bim"), [])
+            self.assertEqual(searchad.opportunity_keywords("bim"), [])
 
 
 class SearchAdLookupTests(SimpleTestCase):
@@ -82,7 +83,7 @@ class SearchAdLookupTests(SimpleTestCase):
         with mock.patch.object(searchad.requests, "get", side_effect=RuntimeError("401")):
             self.assertEqual(searchad.monthly_searches(["공사일보 양식"]), {})
 
-    def test_popular_keywords_are_sorted_filtered_and_cached(self):
+    def test_opportunity_keywords_are_scored_filtered_and_cached(self):
         rows = [
             {"relKeyword": "BIM", "monthlyPcQcCnt": 3000, "monthlyMobileQcCnt": 1000},
             {"relKeyword": "레빗단축키", "monthlyPcQcCnt": 800, "monthlyMobileQcCnt": 700},
@@ -90,14 +91,16 @@ class SearchAdLookupTests(SimpleTestCase):
             {"relKeyword": "레빗강좌무료", "monthlyPcQcCnt": 20, "monthlyMobileQcCnt": 30},
         ]
         with mock.patch.object(searchad.requests, "get", return_value=response(rows)) as get:
-            picked = searchad.popular_keywords("bim", exclude=("사망",))
-            self.assertEqual([item["keyword"] for item in picked], ["BIM", "레빗단축키"])
-            self.assertEqual(picked[0]["monthly"], 4000)
-            searchad.popular_keywords("bim")
-            self.assertEqual(get.call_count, 1)
+            picked = searchad.opportunity_keywords("bim", exclude=("사망",), today=date(2026, 6, 1))
+            # 답을 찾는 긴 검색어(단축키)가 검색수만 많은 머리 키워드보다 앞선다. 월 150회 미만은 뺀다.
+            self.assertEqual([item["keyword"] for item in picked], ["레빗단축키", "BIM"])
+            self.assertEqual(picked[1]["monthly"], 4000)
+            calls = get.call_count
+            searchad.opportunity_keywords("bim", today=date(2026, 6, 1))
+            self.assertEqual(get.call_count, calls)
             # 연관 키워드로 받은 검색수는 다음 조회에 그대로 쓴다.
             self.assertEqual(searchad.monthly_searches(["레빗 단축키"]), {"레빗 단축키": 1500})
-            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_count, calls)
 
 
     def test_hundreds_of_related_keywords_take_few_cache_entries(self):
@@ -105,7 +108,7 @@ class SearchAdLookupTests(SimpleTestCase):
         # 1000개를 넘겨 무작위로 지워졌다.
         rows = [{"relKeyword": f"레빗연관{i}", "monthlyPcQcCnt": 200 + i, "monthlyMobileQcCnt": 0} for i in range(300)]
         with mock.patch.object(searchad.requests, "get", return_value=response(rows)):
-            searchad.popular_keywords("bim")
+            searchad.opportunity_keywords("bim", limit=8)
             searchad.monthly_searches(["공사일보 양식", "레빗 단축키"])
         self.assertLessEqual(len(self.cache._cache), 12)
 
@@ -123,5 +126,5 @@ class CategoryRelevanceTests(SearchAdLookupTests):
             {"relKeyword": "레빗국비지원", "monthlyPcQcCnt": 100, "monthlyMobileQcCnt": 200},
         ]
         with mock.patch.object(searchad.requests, "get", return_value=response(rows)):
-            picked = [item["keyword"] for item in searchad.popular_keywords("bim")]
-        self.assertEqual(picked, ["오토데스크", "IFC", "캐드", "레빗국비지원"])
+            picked = [item["keyword"] for item in searchad.opportunity_keywords("bim")]
+        self.assertEqual(set(picked), {"오토데스크", "IFC", "캐드", "레빗국비지원"})

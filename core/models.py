@@ -119,6 +119,9 @@ class Post(models.Model):
         verbose_name="태그"
     )
 
+    # 이 글이 겨냥한 검색어. 같은 검색어로 글을 또 써서 서로 순위를 깎지 않게 자동글 추천이 비교한다.
+    target_keyword = models.CharField(max_length=100, blank=True, default="", db_index=True, verbose_name="겨냥 검색어")
+
     is_published = models.BooleanField(
         default=True,
         verbose_name="공개 여부"

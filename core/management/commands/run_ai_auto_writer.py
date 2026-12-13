@@ -295,6 +295,15 @@ def build_auto_extra_prompt(queue_item):
 
     return extra_prompt
 
+def queue_search_keyword(queue_item):
+    """대기열 항목이 겨냥한 검색어(news_context의 search_keyword). 없으면 빈 문자열."""
+    try:
+        data = json.loads(getattr(queue_item, "news_context", "") or "{}")
+    except (TypeError, ValueError):
+        return ""
+    return str((data or {}).get("search_keyword") or "").strip() if isinstance(data, dict) else ""
+
+
 def save_ai_data_to_post(ai_data, queue_item, setting):
     """
     generate_ai_post() 결과를 Post 모델로 저장합니다.
@@ -363,6 +372,7 @@ def save_ai_data_to_post(ai_data, queue_item, setting):
         thumbnail_text=ai_data.get("thumbnail_text", ""),
         content=content,
         tags=ai_data.get("tags", "") if include_tags else "",
+        target_keyword=queue_search_keyword(queue_item)[:100],
         # 먼저 비공개 초안으로 만든다. 바로 공개는 write_item이 가치 검토 결과를 적은 뒤에 한다.
         is_published=False,
     )
@@ -427,6 +437,42 @@ def _normalize_auto_keyword(value):
     return "".join(str(value or "").lower().split())
 
 
+# 카테고리별 대기열 가중치. 하루에 쓰는 글 수가 카테고리 수(11개)와 비슷해서, 대기열 앞쪽을
+# 실무자가 꾸준히 검색하고 광고 단가가 높은 분야(건설 실무·BIM, 공사비·재건축, 서버·보안)에 더 준다.
+# 추가 자리(bonus)는 설정의 카테고리별 주제 수에 더하고, 5개를 넘지 않는다.
+AUTO_CATEGORY_WEIGHTS = {
+    "construction_work": (2.0, 2),
+    "bim": (2.0, 2),
+    "construction_real": (1.5, 1),
+    "tech_server_software": (1.5, 1),
+    "tech_data_security": (1.5, 1),
+    "program": (1.5, 1),
+    "tech_ai_development": (1.0, 0),
+    "construction_tech": (1.0, 0),
+    "dynamo_automation": (1.0, 0),
+    "tool_recommend": (1.0, 0),
+    "four_d_five_d": (0.8, 0),
+}
+
+
+def category_quota(category, keyword_count):
+    return min(5, keyword_count + AUTO_CATEGORY_WEIGHTS.get(category, (1.0, 0))[1])
+
+
+def queue_order(recommended_by_category, keyword_count):
+    """[(카테고리, 주제)]를 대기열 순서로. 가중치가 큰 분야가 더 자주, 더 앞에 온다.
+
+    n번째 주제의 자리 = (n + 1) / 가중치. 건설 실무는 0.5, 1.0, 1.5 … 4D·5D는 1.25, 2.5 … 에 놓인다.
+    """
+    slots = []
+    for position, (category, items) in enumerate(recommended_by_category.items()):
+        weight = AUTO_CATEGORY_WEIGHTS.get(category, (1.0, 0))[0]
+        for index, item in enumerate(items[:category_quota(category, keyword_count)]):
+            slots.append(((index + 1) / weight, -weight, position, category, item))
+    slots.sort(key=lambda slot: slot[:3])
+    return [(category, item) for _place, _weight, _position, category, item in slots]
+
+
 def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     """오늘자 추천 주제(뉴스 이슈·검색 수요)로 대기열을 채웁니다. 기본 글감은 쓰지 않습니다.
 
@@ -454,6 +500,9 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     for title in Post.objects.order_by("-created_at").values_list("title", flat=True):
         globally_accepted.append({"keyword": title, "source_url": ""})
 
+    # 이미 쓴 글·대기열이 겨냥한 검색어. 같은 검색어로 두 글이 겨루면 둘 다 순위가 밀린다.
+    taken_targets = {_normalize_auto_keyword(keyword) for keyword in trending_topics.targeted_keywords()}
+
     recommended_by_category = {}
     for category, category_label in enabled_categories:
         category_items = []
@@ -461,6 +510,12 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
             candidate = unpack_recommendation(raw_item, category_label)
             if not candidate["keyword"] or is_duplicate_candidate(candidate, globally_accepted):
                 continue
+            target = _normalize_auto_keyword(candidate.get("search_keyword"))
+            if target and target in taken_targets:
+                print(f"[자동글 추천] 같은 검색어를 겨냥한 글이 있어 뺌: {candidate['keyword']} ({candidate['search_keyword']})")
+                continue
+            if target:
+                taken_targets.add(target)
             candidate["news_context"] = build_news_context(candidate)
             category_items.append(candidate)
             globally_accepted.append(candidate)
@@ -475,7 +530,7 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     for index, title in sorted(overlaps.items()):
         print(f"[자동글 추천] 이미 쓴 글과 겹쳐 뺌: {flat[index][1]['keyword']} ≈ {title}")
     recommended_by_category = {
-        category: [item for index, (item_category, item) in enumerate(flat) if item_category == category and index not in overlaps][:keyword_count]
+        category: [item for index, (item_category, item) in enumerate(flat) if item_category == category and index not in overlaps]
         for category, _label in enabled_categories
     }
 
@@ -484,15 +539,10 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     with transaction.atomic():
         if replace_waiting:
             AIAutoKeywordQueue.objects.filter(status="waiting").delete()
-        for keyword_index in range(keyword_count):
-            for category, _label in enabled_categories:
-                items = recommended_by_category.get(category, [])
-                if keyword_index >= len(items):
-                    continue
-                item = items[keyword_index]
-                AIAutoKeywordQueue.objects.create(category=category, keyword=item["keyword"], reason=item.get("reason", ""), news_context=item.get("news_context", ""), status="waiting", order=next_order)
-                created_count += 1
-                next_order += 1
+        for category, item in queue_order(recommended_by_category, keyword_count):
+            AIAutoKeywordQueue.objects.create(category=category, keyword=item["keyword"], reason=item.get("reason", ""), news_context=item.get("news_context", ""), status="waiting", order=next_order)
+            created_count += 1
+            next_order += 1
     return created_count
 
 

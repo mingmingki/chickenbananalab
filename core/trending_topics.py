@@ -19,18 +19,19 @@
 """
 
 import os
+import json
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 
 from django.core.cache import caches
 from django.db import connections as db_connections
 from django.utils import timezone
 
-from . import gpt_ai, naver_searchad, news_search
+from . import gpt_ai, keyword_opportunity, naver_searchad, news_search
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
@@ -39,6 +40,11 @@ TOPIC_MODEL = gpt_ai.TEXT_MODEL
 # 묶음(카테고리 3~4개)마다 검색 횟수 상한
 SEARCH_CALLS_PER_GROUP = 2
 TOPICS_PER_CATEGORY = 5
+# 검색 기회 키워드가 있는 카테고리는 검색 수요 주제를 이만큼 이상, 뉴스 주제는 이만큼까지만 만든다.
+# 뉴스 해설 글은 며칠 지나면 검색이 끊겨서, 꾸준히 찾는 실무 질문(공사일보 양식, 레빗 단축키 등)을 먼저 채운다.
+SEARCH_TOPICS_MIN = 2
+NEWS_TOPICS_MAX = 3
+OPPORTUNITIES_PER_CATEGORY = 8
 # 주제 단계에 넘기는 카테고리별 이슈 수(웹 검색 이슈 먼저, 나머지를 네이버 기사로)
 ISSUES_PER_CATEGORY = 6
 # 안전 주제는 기준이 바뀌었거나 새 기술일 때만, 카테고리마다 이만큼까지
@@ -52,7 +58,7 @@ TOPIC_TIMEOUT_SECONDS = 40
 # 2026-12-07 운영에서 묶음마다 28~60초 걸렸다. 덜 끝난 묶음은 끝나는 대로 캐시에 들어간다.
 WAIT_SECONDS = 90
 IN_FLIGHT_SECONDS = SEARCH_TIMEOUT_SECONDS + TOPIC_TIMEOUT_SECONDS + 30
-CACHE_VERSION = "v6"
+CACHE_VERSION = "v7"
 # 주제 단계에 보여 주는 카테고리별 기존 글 제목 수(최근 것부터)
 WRITTEN_TITLES_PER_CATEGORY = 25
 
@@ -70,6 +76,17 @@ BLOCKED_WORDS = (
     "주가 급등", "급등주", "종목 추천", "코인 추천", "수익 보장",
     "열애", "이혼", "루머", "카지노", "도박",
 )
+
+# 막는 말이 들어 있어도 독자를 지키는 정보 글이면 허용한다(전세사기 예방, 보이스피싱 대응 등).
+ALLOWED_PHRASES = ("전세사기", "전세 사기", "사기 예방", "사기 문자", "사기 피해 예방", "사기 수법", "보이스피싱", "스미싱")
+
+
+def has_blocked_word(text):
+    text = str(text or "")
+    for phrase in ALLOWED_PHRASES:
+        text = text.replace(phrase, " ")
+    return any(word in text for word in BLOCKED_WORDS)
+
 
 # 테스트 명령에서는 실제 GPT를 부르지 않는다(맥북 .env에 키가 들어갈 수 있다).
 ENABLED = not (len(sys.argv) > 1 and sys.argv[1] == "test")
@@ -185,17 +202,20 @@ def build_prompt(group, issues=(), now=None, popular=None, written=None):
             "- 같은 이슈를 다시 다룰 때는 위 글에 없는 새 사실(개정·발표·수치)이 있을 때만, 그 새 사실을 주제로 삼는다.",
         ]
     popular_lines = [
-        f"- {category}: " + ", ".join(f"{item['keyword']}({item['monthly']:,})" for item in (popular or {}).get(category, []))
+        f"- {category}: " + " / ".join(
+            f"{item['keyword']}({keyword_opportunity.describe(item)})" for item in (popular or {}).get(category, [])
+        )
         for category in group
         if (popular or {}).get(category)
     ]
     if popular_lines:
         lines += [
             "",
-            "참고: 네이버에서 최근 한 달 많이 검색된 관련 검색어(괄호는 월간 검색수):",
+            "검색 기회 키워드: 네이버에서 꾸준히 검색되고(월 검색수), 이미 쌓인 블로그 글이 적고(블로그 문서), 광고 단가가 붙는(광고경쟁) 검색어다. 기회 점수가 높은 것부터 놓았다.",
             *popular_lines,
-            "8. 이슈가 모자란 카테고리는 위 검색어 가운데 실무 글로 풀 수 있는 것을 골라 꾸준한 검색 수요 주제로 채운다. 이때 이슈 번호는 0이다.",
-            "9. 검색수가 많아도 위 2번에서 제외한 주제나 특정 상품 광고성 주제는 쓰지 않는다.",
+            f"8. 위에 검색 기회 키워드가 있는 카테고리는 그 가운데 실무 글로 답할 수 있는 것을 골라 검색 수요 주제를 {SEARCH_TOPICS_MIN}개 이상 먼저 만든다. 이때 이슈 번호는 0이고, 검색어 칸에는 고른 키워드를 그대로 쓰며, 주제문은 그 검색어로 찾는 실무자가 궁금한 것(방법·양식·기준·비용·오류 해결)에 바로 답하는 문장으로 만든다.",
+            f"9. 그 카테고리의 뉴스 이슈 주제는 {NEWS_TOPICS_MAX}개까지만 만든다. 검색수가 많아도 위 2번에서 제외한 주제나 특정 상품 광고성 주제는 쓰지 않는다.",
+            "10. 이미 있는 글과 같은 검색어를 겨냥하는 주제는 만들지 않는다(같은 검색어로 글 두 개가 겨루면 둘 다 밀린다).",
         ]
     lines += [
         "",
@@ -250,7 +270,7 @@ def is_acceptable_topic(keyword):
         return False
     if keyword.count(",") + keyword.count("、") >= 2:
         return False
-    return not any(word in keyword for word in BLOCKED_WORDS)
+    return not has_blocked_word(keyword)
 
 
 _ISSUE_LINE_RE = re.compile(r"^[\s\-*•·\d.)]*\**\s*\[?([a-z_]+)\]?\s*\**\s*[:：]\s*(.+)$")
@@ -271,7 +291,7 @@ def parse_issues(result, group):
             continue
         category = match.group(1).lower()
         text = _clean(match.group(2).replace("**", ""))
-        if category not in group or len(text) < 10 or any(word in text for word in BLOCKED_WORDS):
+        if category not in group or len(text) < 10 or has_blocked_word(text):
             continue
         # 웹 검색 답에도 네이버 기사와 같은 거르기(행사·사고·안전 홍보)를 쓴다.
         headline = re.split(r"\s+/\s+", text, maxsplit=1)[0]
@@ -358,13 +378,17 @@ def mentions(topic, term):
     return bool(pairs) and sum(pair in topic for pair in pairs) >= 0.8 * len(pairs)
 
 
-def parse_topics(response, group, issues=(), now=None):
-    """2단계 답에서 카테고리별 주제 목록을 만든다. 이슈 번호가 맞지 않는 줄은 버린다."""
+def parse_topics(response, group, issues=(), now=None, news_limits=None):
+    """2단계 답에서 카테고리별 주제 목록을 만든다. 이슈 번호가 맞지 않는 줄은 버린다.
+
+    news_limits: {카테고리: 뉴스 주제 상한}. 검색 수요 주제 자리를 남겨 두는 데 쓴다.
+    """
     now = now or timezone.localtime()
     result = {category: [] for category in group}
     seen = set()
     used_issues = set()
     safety = {}
+    news_counts = {}
     for raw_line in _response_text(response).splitlines():
         fields = [_clean(field) for field in raw_line.split("\t")]
         if len(fields) not in (4, 5):
@@ -393,6 +417,9 @@ def parse_topics(response, group, issues=(), now=None):
                 category = issue["category"]
             if len(result[category]) >= TOPICS_PER_CATEGORY:
                 continue
+            if news_counts.get(category, 0) >= (news_limits or {}).get(category, TOPICS_PER_CATEGORY):
+                continue
+            news_counts[category] = news_counts.get(category, 0) + 1
             if issue.get("origin") == "news":
                 reason = f"뉴스 이슈 · 언론 {issue.get('outlets', 1)}곳 · {issue['source']['title'][:90]}"
             else:
@@ -426,40 +453,79 @@ def parse_topics(response, group, issues=(), now=None):
     return result
 
 
-def rank_by_searches(items):
-    """네이버 월간 검색수를 붙이고 많이 검색되는 주제부터 놓는다. 검색광고 키가 없으면 그대로 둔다.
+def rank_by_opportunity(items, opportunities=()):
+    """주제마다 검색 기회 점수(수요·블로그 문서 수·광고 단가·정보 의도)를 붙이고 높은 순서로 놓는다.
 
-    검색어가 있는 주제만 조회한다. 주제문 전체를 넣으면 검색광고 API가 400을 돌려주어
-    같은 묶음의 다른 검색어 수까지 잃었다(2026-12-07 운영).
+    검색광고 키가 없으면 그대로 둔다. 검색어가 있는 주제만 조회한다. 주제문 전체를 넣으면
+    검색광고 API가 400을 돌려주어 같은 묶음의 다른 검색어 수까지 잃었다(2026-12-07 운영).
+    opportunities: 이미 점수를 매긴 검색 기회 키워드(다시 묻지 않는다).
     """
     terms = [item["search_keyword"] for item in items if item.get("search_keyword")]
     if not terms or not naver_searchad.is_configured():
         return items
-    counts = naver_searchad.monthly_searches(terms)
-    if not counts:
-        return items
+    known = {naver_searchad.normalize(item["keyword"]): item for item in opportunities or ()}
+    missing = [term for term in terms if naver_searchad.normalize(term) not in known]
+    stats = naver_searchad.keyword_stats(missing) if missing else {}
     for item in items:
         term = item.get("search_keyword")
-        count = counts.get(term) if term else None
-        if count is None:
+        if not term:
             continue
-        item["monthly_searches"] = count
-        if count > 0:
-            item["reason"] += f" · 네이버 월 검색 {count:,}회 ({term})"
-    return sorted(items, key=lambda item: item.get("monthly_searches", -1), reverse=True)
+        stat = known.get(naver_searchad.normalize(term)) or stats.get(term)
+        if not stat:
+            continue
+        stat = dict(stat)
+        if "docs" not in stat and stat.get("monthly"):
+            stat["docs"] = keyword_opportunity.blog_document_count(term)
+        stat["score"] = keyword_opportunity.score(stat, stat.get("docs"))
+        item["monthly_searches"] = int(stat.get("monthly") or 0)
+        item["opportunity_score"] = stat["score"]
+        if item["monthly_searches"] > 0:
+            # "네이버 월 검색 N회"는 대기열 화면(keyword_quality.monthly_searches)이 읽는다.
+            item["reason"] += f" · 네이버 월 검색 {item['monthly_searches']:,}회 ({term})"
+            item["reason"] += keyword_opportunity.describe_extra(stat)
+    return sorted(items, key=lambda item: item.get("opportunity_score", -1), reverse=True)
 
 
 def popular_keywords_for(group):
+    """카테고리별 검색 기회 키워드. 이미 쓴 글의 검색어는 뺀다."""
     if not naver_searchad.is_configured():
         return {}
-    return {
-        category: naver_searchad.popular_keywords(
-            category,
-            # 건설 쪽 인기 검색어는 '건설안전기사'처럼 안전이 많아, 검색 수요 주제에서는 뺀다.
-            exclude=BLOCKED_WORDS + (news_search.SAFETY_WORDS if category in news_search.CONSTRUCTION_CATEGORIES else ()),
+    taken = targeted_keywords()
+    result = {}
+    for category in group:
+        # 건설 쪽 검색어는 '건설안전기사'처럼 안전이 많아, 검색 수요 주제에서는 뺀다.
+        exclude = news_search.SAFETY_WORDS if category in news_search.CONSTRUCTION_CATEGORIES else ()
+        picked = naver_searchad.opportunity_keywords(category, limit=OPPORTUNITIES_PER_CATEGORY + 6, exclude=exclude, taken=taken)
+        result[category] = [item for item in picked if not has_blocked_word(item["keyword"])][:OPPORTUNITIES_PER_CATEGORY]
+    return result
+
+
+# 이보다 오래된 글의 검색어는 새해 판(2027 연말정산 등)을 다시 쓸 수 있게 비교에서 뺀다.
+TARGET_KEYWORD_DAYS = 300
+
+
+def targeted_keywords():
+    """최근 글과 대기열이 겨냥한 검색어. 같은 검색어로 글을 또 쓰지 않게 뺀다."""
+    from .models import AIAutoKeywordQueue, Post
+
+    keywords = []
+    try:
+        since = timezone.now() - timedelta(days=TARGET_KEYWORD_DAYS)
+        keywords += list(
+            Post.objects.filter(created_at__gte=since).exclude(target_keyword="").values_list("target_keyword", flat=True)
         )
-        for category in group
-    }
+        for context in AIAutoKeywordQueue.objects.exclude(status="failed").values_list("news_context", flat=True):
+            if '"search_keyword"' not in str(context or ""):
+                continue
+            try:
+                value = (json.loads(context) or {}).get("search_keyword")
+            except (TypeError, ValueError, AttributeError):
+                value = ""
+            if value:
+                keywords.append(str(value).strip())
+    except Exception as error:
+        print("[TRENDING_TARGETED_ERROR]", f"{type(error).__name__}: {error}")
+    return [keyword for keyword in dict.fromkeys(keywords) if keyword]
 
 
 def _fetch_group(group):
@@ -482,6 +548,7 @@ def _fetch_group(group):
         news_issues = news_future.result()
     issues = merge_issues(web_issues, news_issues, group)
     popular = popular_keywords_for(group)
+    news_limits = {category: NEWS_TOPICS_MAX if popular.get(category) else TOPICS_PER_CATEGORY for category in group}
 
     topics = {}
     if issues or any(popular.values()):
@@ -492,8 +559,8 @@ def _fetch_group(group):
             # 생각(reasoning)에 쓴 토큰도 이 한도에 들어간다.
             max_output_tokens=8192,
         )
-        topics = parse_topics(topic_text, group, issues)
-        topics = {category: rank_by_searches(items) for category, items in topics.items()}
+        topics = parse_topics(topic_text, group, issues, news_limits=news_limits)
+        topics = {category: rank_by_opportunity(items, popular.get(category)) for category, items in topics.items()}
 
     cache = _cache()
     for category in group:
