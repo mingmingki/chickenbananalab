@@ -1,0 +1,128 @@
+{% comment %}
+모바일 홈 히어로: 사진을 히어로 위쪽에 맞춰 글과 겹치게 놓는다.
+원래 자리와 홈 <head>(home.html의 CBL_HOME_FIRST_PAINT) 두 곳에서 include 한다.
+원래 자리가 뒤에 있어서 다 읽은 뒤 모습은 그대로이고, <head> 쪽은 페이지를 읽는 도중에도 같은 모습으로 보이게 한다.
+{% endcomment %}
+<style>
+/* 모바일: 사진을 히어로 상단 기준으로 맞춰서 오버랩 */
+@media (max-width: 820px) {
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider {
+    position: relative !important;
+    display: block !important;
+    overflow: hidden !important;
+    min-height: 380px !important;
+    padding-bottom: 34px !important;
+    isolation: isolate !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider > .cblx-hero-copy {
+    position: relative !important;
+    z-index: 5 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* 핵심: top을 0에 맞춤 */
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider > .cblx-hero-image {
+    position: absolute !important;
+    top: 0 !important;
+    right: -54px !important;
+    bottom: 0 !important;
+    left: auto !important;
+    transform: none !important;
+
+    display: block !important;
+    width: min(92vw, 430px) !important;
+    max-width: 92vw !important;
+    min-width: 300px !important;
+    height: 100% !important;
+    min-height: 100% !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+
+    z-index: 1 !important;
+    opacity: .78 !important;
+    visibility: visible !important;
+
+    background-size: cover !important;
+    background-position: right top !important;
+    background-repeat: no-repeat !important;
+  }
+
+  /* 왼쪽 글자 가독성용 흰 그라데이션 */
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+    background:
+      linear-gradient(90deg,
+        rgba(255,255,255,1) 0%,
+        rgba(255,255,255,.98) 42%,
+        rgba(255,255,255,.72) 66%,
+        rgba(255,255,255,.18) 100%
+      ) !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider.is-slide-2 .cblx-hero-image,
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider.is-slide-3 .cblx-hero-image {
+    opacity: .98 !important;
+    border-radius: 0 !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider .cbl-hero-art {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider.is-slide-1 .cbl-hero-art {
+    display: none !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider.is-slide-2 .cbl-hero-art-ai {
+    display: block !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-hero-same-slider.is-slide-3 .cbl-hero-art-program {
+    display: block !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-categories {
+    position: relative !important;
+    z-index: 10 !important;
+    margin-top: 10px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider {
+    min-height: 365px !important;
+    padding-bottom: 26px !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider > .cblx-hero-image {
+    right: -70px !important;
+    width: 98vw !important;
+    min-width: 320px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider {
+    min-height: 350px !important;
+    padding-bottom: 22px !important;
+  }
+
+  body[data-cbl-url-name="home"] .cblx-home > .cblx-hero.cblx-hero-same-slider > .cblx-hero-image {
+    right: -82px !important;
+    width: 105vw !important;
+    min-width: 330px !important;
+  }
+}
+</style>

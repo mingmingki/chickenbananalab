@@ -13,6 +13,7 @@ def site_identity(request):
         "site_origin": "https://" + settings.SITE_DOMAIN,
         "site_business": settings.SITE_BUSINESS,
         "coupang_ads_enabled": settings.COUPANG_ADS_ENABLED,
+        "coupang_top_ad_enabled": settings.COUPANG_ADS_ENABLED and settings.COUPANG_TOP_AD_ENABLED,
     }
 
 
