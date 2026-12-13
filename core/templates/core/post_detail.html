@@ -499,6 +499,10 @@ document.addEventListener("DOMContentLoaded", function () {
         overflow-wrap: anywhere;
     }
 
+    .post-detail-section > .post-detail-container { position: relative; }
+    .cbl-adfit-sidebar { position: absolute; left: calc(100% + 20px); top: 32px; width: 300px; text-align: center; }
+    .adfit-ad-box[hidden], .cbl-adfit-sidebar[hidden] { display: none !important; }
+    .cbl-adfit-slot { max-width: 100%; margin: 0 auto; }
     .adfit-ad-box {
         margin: 38px auto 28px;
         text-align: center;
@@ -855,6 +859,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 <section class="section post-detail-section">
     <div class="container post-detail-container">
+        {% if post.is_published %}
+        <aside class="cbl-adfit-sidebar" id="cbl-adfit-side" hidden aria-label="Advertisement">
+            <div class="adfit-label">{% if is_english %}Ad{% else %}광고{% endif %}</div>
+            <div class="cbl-adfit-slot"></div>
+        </aside>
+        {% endif %}
 
         {% if post.post_type == "video" %}
             {% if post.video_file %}
@@ -982,17 +992,12 @@ document.addEventListener("DOMContentLoaded", function () {
                     </ul>
                 </nav>
             {% endif %}
-            <div class="adfit-ad-box">
-                <div class="adfit-label">
-                    {% if is_english %}Ad{% else %}광고{% endif %}
-                </div>
-
-                <ins class="kakao_ad_area" style="display:none;"
-                     data-ad-unit="DAN-Q0kw0y5QFMRFMDUx"
-                     data-ad-width="320"
-                     data-ad-height="100"></ins>
-                <script type="text/javascript" src="//t1.kakaocdn.net/kas/static/ba.min.js" async></script>
+            {% if post.is_published %}
+            <div class="adfit-ad-box" id="cbl-adfit-bottom" hidden>
+                <div class="adfit-label">{% if is_english %}Ad{% else %}광고{% endif %}</div>
+                <div class="cbl-adfit-slot"></div>
             </div>
+            {% endif %}
         </div>
 
 
@@ -1337,6 +1342,46 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         </section>
         <!-- CBL_POST_COMMENTS_END -->
+        {% if post.is_published %}
+        <script>
+        (function () {
+            function mount(box, unit, width, height) {
+                if (!box) return false;
+                var ins = document.createElement("ins");
+                ins.className = "kakao_ad_area";
+                ins.style.display = "none";
+                ins.setAttribute("data-ad-unit", unit);
+                ins.setAttribute("data-ad-width", width);
+                ins.setAttribute("data-ad-height", height);
+                box.querySelector(".cbl-adfit-slot").appendChild(ins);
+                box.hidden = false;
+                return true;
+            }
+            function init() {
+                var bottom = document.getElementById("cbl-adfit-bottom");
+                var side = document.getElementById("cbl-adfit-side");
+                if (!bottom) return;
+                var width = bottom.parentElement.clientWidth;
+                var css = window.getComputedStyle(bottom.parentElement);
+                width -= parseFloat(css.paddingLeft || 0) + parseFloat(css.paddingRight || 0);
+                var loaded = false;
+                if (width >= 728) loaded = mount(bottom, "DAN-XQOqllTOc5KRRLex", 728, 90);
+                else if (width >= 320) loaded = mount(bottom, "DAN-khDuTuSyJOqZpyTs", 320, 100);
+                if (side && side.parentElement.getBoundingClientRect().right + 340 <= document.documentElement.clientWidth) {
+                    loaded = mount(side, "DAN-QTtsYaLS5O3VQFEk", 300, 250) || loaded;
+                }
+                if (loaded) {
+                    var sdk = document.createElement("script");
+                    sdk.src = "https://t1.kakaocdn.net/kas/static/ba.min.js";
+                    sdk.async = true;
+                    document.head.appendChild(sdk);
+                }
+            }
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
+            else init();
+        })();
+        </script>
+        {% endif %}
 
 
     </div>
