@@ -10509,6 +10509,16 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             current_layer_names.add(name)
     added_layer_handles = set(after_layers) - set(before_layers)
     added_layer_names = {layer_name_key(after_layers[h].get("name")) for h in added_layer_handles}
+    # A dimension's definition points go on DEFPOINTS: like AutoCAD, the
+    # writer adds that layer when a drawing without it gets its first
+    # dimension.  That is the one layer an add_dimension may add.
+    if (
+        "defpoints" in added_layer_names
+        and "defpoints" not in created_layer_names
+        and "defpoints" not in {layer_name_key(item.get("name")) for item in before_layers.values()}
+        and any(isinstance(op, dict) and op.get("type") == "add_dimension" for op in ops or [])
+    ):
+        created_layer_names.add("defpoints")
     # A layer leaves the table only through delete_layer (a renamed one keeps its handle).
     deleted_layer_names = set()
     renamed_from = {}

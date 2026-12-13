@@ -220,3 +220,56 @@ class CadFreeDwgSaveResponseTests(SimpleTestCase):
                 success = [line for line in logged if "event=success" in line]
                 self.assertEqual(len(success), 1, logged)
                 self.assertTrue(success[0].endswith("delivery=" + (delivery or "binary")), success[0])
+
+
+@skipUnless(EXECUTABLE is not None, "ACadSharp runtime is required")
+class CadFirstDimensionDefpointsTests(SimpleTestCase):
+    """A drawing without DEFPOINTS gets it with its first dimension (as in AutoCAD); the save check allows that layer only."""
+
+    DIMENSION = {"type": "add_dimension", "dimensionKind": "linear", "layer": "0",
+                 "firstPoint": [0, 0, 0], "secondPoint": [2000, 0, 0], "definitionPoint": [2000, -500, 0],
+                 "textPosition": [1000, -500, 0], "rotation": 0, "measurement": 2000, "overrideText": "",
+                 "dimensionStyle": "CBL_DIMSTYLE", "lineColor": 7, "extensionColor": 7, "textColor": 3,
+                 "textHeight": 250, "arrowSize": 137.5, "textStyle": "STANDARD", "clientShapeId": "cbl-shape-1"}
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="cbl-first-dimension-"))
+        self.original = self.tmp / "original.dwg"
+        create = self.tmp / "create.json"
+        create.write_text(json.dumps({"ops": [
+            {"type": "create_layer", "name": "LYR", "color": 3},
+            {"type": "add_line", "layer": "LYR", "start": [0, 0, 0], "end": [100, 0, 0]},
+        ]}), encoding="utf-8")
+        _run_writer(["--create", self.original, "AC1018", create])
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def layer_names(self, path):
+        return {str(layer.get("name", "")).casefold()
+                for layer in core_views._cbl_free_dwg_acadsharp_metadata_v1(path).get("layers", [])}
+
+    def write(self, source, ops, output_name):
+        ops = core_views._cbl_normalize_free_dwg_ops_v1(core_views._cbl_free_dwg_save_local_json_v1(source, None), ops)
+        ops_path = self.tmp / (output_name + ".json")
+        ops_path.write_text(json.dumps({"ops": ops}), encoding="utf-8")
+        output = self.tmp / (output_name + ".dwg")
+        report = _run_writer([source, output, "AC1018", ops_path])
+        return ops, output, report
+
+    def test_the_first_dimension_saves_and_adds_defpoints(self):
+        self.assertNotIn("defpoints", self.layer_names(self.original))
+        ops, output, report = self.write(self.original, [dict(self.DIMENSION)], "first")
+        core_views._cbl_free_dwg_save_local_validate_v1(self.original, output, None, ops, report)
+        self.assertIn("defpoints", self.layer_names(output))
+        # A second dimension in the saved drawing adds no layer.
+        ops, second, report = self.write(output, [dict(self.DIMENSION, clientShapeId="cbl-shape-2")], "second")
+        core_views._cbl_free_dwg_save_local_validate_v1(output, second, None, ops, report)
+        self.assertEqual(self.layer_names(second), self.layer_names(output))
+
+    def test_a_save_without_a_dimension_may_not_add_defpoints(self):
+        _, output, report = self.write(self.original, [dict(self.DIMENSION)], "first")
+        line = [{"type": "add_line", "layer": "0", "start": [0, 10, 0], "end": [100, 10, 0], "clientShapeId": "cbl-shape-9"}]
+        # Refused (by the structure check before the layer check gets there).
+        with self.assertRaisesRegex((RuntimeError, ValueError), "저장 검증 실패"):
+            core_views._cbl_free_dwg_save_local_validate_v1(self.original, output, None, line, report)
