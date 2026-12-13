@@ -943,19 +943,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         {% if coupang_ads_enabled and post.is_published %}
         {% include "core/partials/coupang_ad.html" with placement="bottom" %}
-        <script src="https://ads-partners.coupang.com/g.js" defer></script>
-        <script>
-        document.addEventListener("DOMContentLoaded", function () {
-          if (!window.PartnersCoupang || !window.PartnersCoupang.G) return;
-          document.querySelectorAll("[data-coupang-slot]").forEach(function (slot) {
-            var width = Math.min(680, Math.floor(slot.getBoundingClientRect().width));
-            if (width < 200) return;
-            try {
-              new PartnersCoupang.G({"id":1065612,"template":"carousel","trackingCode":"AF7802343","width":String(width),"height":"140","tsource":"","container":slot});
-            } catch (error) { console.warn("Coupang banner unavailable", error); }
-          });
-        });
-        </script>
+        {% include "core/partials/coupang_ad_script.html" %}
         {% endif %}
 
         <!-- CBL_POST_COMMENTS_START -->

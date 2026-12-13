@@ -1827,7 +1827,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
         </svg></span>
       <h2 class="cbl-svc-title">ABCHICKEND PROGRAM</h2>
       <p class="cbl-svc-text">건설 업무에 최적화된 프로그램을 직접 개발하고 제공합니다.</p>
-      <button type="button" class="cbl-svc-btn" data-cbl-modal-open="cblProgramDownloadModal" onclick="return cblOpenHomeServiceModal('cblProgramDownloadModal');">프로그램 보기 <span aria-hidden="true">→</span></button>
+      <a class="cbl-svc-btn" href="{% url 'program_download_page' %}">프로그램 보기 <span aria-hidden="true">→</span></a>
       <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <filter id="cbl-program-soft-shadow-final" x="-30%" y="-30%" width="160%" height="160%">
@@ -1898,11 +1898,9 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
 
   <script>
     function cblOpenHomeServiceModal(modalId) {
-      if (
-        modalId === 'cblProgramDownloadModal' &&
-        typeof window.openProgramDownloadModal === 'function'
-      ) {
-        window.openProgramDownloadModal();
+      // 프로그램 목록은 2026-12-13부터 팝업이 아니라 /program/download/ 페이지다.
+      if (modalId === 'cblProgramDownloadModal') {
+        window.location.href = "{% url 'program_download_page' %}";
         return false;
       }
 
@@ -13338,18 +13336,7 @@ body[data-cbl-url-name="home"] .cbl-badge-view {
 
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-
-      if (typeof window.openProgramDownloadModal === 'function') {
-        window.openProgramDownloadModal();
-        return;
-      }
-
-      const modal = document.getElementById('cblProgramDownloadModal');
-      if (modal) {
-        modal.classList.add('is-open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.body.classList.add('cbl-modal-open');
-      }
+      window.location.href = "{% url 'program_download_page' %}";
     });
   }
 

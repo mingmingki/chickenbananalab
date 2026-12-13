@@ -68,7 +68,8 @@ class HomeLayoutTests(TestCase):
             self.assertEqual(section.count(part), 4, part)
         self.assertIn('class="cbl-svc-btn" href="/job/"', section)
         self.assertNotIn("cblOpenBetaGate('job')", section)
-        self.assertIn("cblOpenHomeServiceModal('cblProgramDownloadModal')", section)
+        self.assertIn('class="cbl-svc-btn" href="/program/download/"', section)
+        self.assertNotIn("cblProgramDownloadModal", section)
         self.assertIn('class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();"', section)
         self.assertIn("core/css/home_layout.css", html)
 

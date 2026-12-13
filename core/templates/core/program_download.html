@@ -1,0 +1,566 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}ABCHICKEND 프로그램 다운로드 | ABCHICKEND{% endblock %}
+{% block meta_description %}PDF 뷰어, 화면 캡처·녹화, 압축 프로그램까지. ABCHICKEND가 직접 만든 업무용 프로그램을 Mac과 Windows용으로 무료로 내려받으세요.{% endblock %}
+{% block og_title %}ABCHICKEND 프로그램 다운로드{% endblock %}
+{% block og_description %}ABCHICKEND가 직접 만든 업무용 프로그램을 Mac과 Windows용으로 무료로 내려받으세요.{% endblock %}
+
+{% block content %}
+{% comment %}
+ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로그램 보기"가 열던
+"AB치킨D 프로그램 리스트" 팝업을 페이지로 옮겼다. 목록은 서버에서 바로 그리고,
+관리자에게만 업로드·공개·삭제 버튼을 보여 준다(API는 팝업 때와 같다).
+배포 때 staticfiles를 다시 모으지 않으므로 스타일과 스크립트는 이 파일 안에 둔다.
+{% endcomment %}
+<style>
+  .pd {
+    --pd-ink: #111827;
+    --pd-sub: #4b5563;
+    --pd-soft: #6b7280;
+    --pd-mint: #16a394;
+    --pd-teal: #098177;
+    --pd-line: #e5ecec;
+    --pd-bg: #f6f8f8;
+    --pd-blue: #1d64f2;
+    color: var(--pd-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .pd *, .pd *::before, .pd *::after { box-sizing: border-box; }
+  .pd :where(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; }
+  .pd :where(ul, ol) { list-style: none; }
+  .pd :where(a) { color: inherit; text-decoration: none; }
+  .pd :where(button, input) { font: inherit; }
+  .pd-wrap { width: min(1120px, 100% - 32px); margin: 0 auto; }
+  .pd-mint { color: var(--pd-mint); }
+
+  /* hero */
+  .pd-hero { position: relative; overflow: hidden; background: #f3f5f5; }
+  .pd-hero::after {
+    content: ""; position: absolute; right: -10%; top: 0; width: 55%; height: 100%;
+    background: radial-gradient(60% 60% at 60% 45%, rgba(22, 163, 148, .16), transparent 70%);
+    pointer-events: none;
+  }
+  .pd-hero-inner {
+    position: relative; z-index: 1; display: grid; grid-template-columns: 1.05fr 1fr;
+    align-items: center; gap: 32px; min-height: 460px; padding: 64px 0 72px;
+  }
+  .pd-kicker { color: var(--pd-mint); font-size: 17px; font-weight: 800; letter-spacing: .02em; }
+  .pd-hero-title {
+    margin-top: 22px; font-size: clamp(32px, 4.4vw, 50px); line-height: 1.28;
+    font-weight: 900; letter-spacing: -.035em;
+  }
+  .pd-hero-sub { margin-top: 22px; color: var(--pd-sub); font-size: clamp(16px, 1.5vw, 18px); line-height: 1.7; }
+  .pd-hero-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+  .pd-hero-chips span {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+    border: 1px solid #d6e4e2; border-radius: 999px; background: rgba(255, 255, 255, .85);
+    color: #1f2937; font-size: 14px; font-weight: 800;
+  }
+  .pd-hero-chips b { color: var(--pd-teal); }
+  .pd-hero-art svg { display: block; width: 100%; height: auto; max-width: 520px; margin-left: auto; }
+  .pd-float-a { animation: pd-float 6s ease-in-out infinite; }
+  .pd-float-b { animation: pd-float 7s ease-in-out -2s infinite; }
+  .pd-float-c { animation: pd-float 8s ease-in-out -4s infinite; }
+  @keyframes pd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  /* program list */
+  .pd-list { padding: 64px 0 24px; background: var(--pd-bg); scroll-margin-top: 72px; }
+  .pd-section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+  .pd-section-title { font-size: clamp(24px, 2.6vw, 30px); font-weight: 900; letter-spacing: -.03em; }
+  .pd-section-desc { margin-top: 8px; color: var(--pd-soft); font-size: 15px; line-height: 1.6; }
+  .pd-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pd-jump a {
+    display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid #d6dcdc; background: #fff; color: #374151; font-size: 13px; font-weight: 800;
+  }
+  .pd-jump a:hover { border-color: var(--pd-mint); color: var(--pd-teal); }
+
+  .pd-cards { display: grid; gap: 20px; margin-top: 28px; }
+  .pd-card {
+    --app-accent: #41a88d;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px;
+    padding: 28px; border: 1px solid var(--pd-line); border-radius: 24px; background: #fff;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, .06); scroll-margin-top: 84px;
+  }
+  .pd-card--cut  { --app-accent: #6b45df; }
+  .pd-card--pdf  { --app-accent: #d83b34; }
+  .pd-card--ss   { --app-accent: #43a15f; }
+  .pd-card--zip  { --app-accent: #41a88d; }
+  .pd-card--view { --app-accent: #f0b319; }
+
+  .pd-info { display: flex; gap: 22px; min-width: 0; }
+  .pd-icon {
+    flex: 0 0 96px; width: 96px; align-self: flex-start; display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid rgba(203, 213, 225, .95); border-radius: 24px; background: #fff;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, .12);
+  }
+  .pd-icon-top { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 8px; }
+  .pd-icon-top img { display: block; width: 58px; height: 58px; object-fit: contain; }
+  .pd-icon-label {
+    display: flex; align-items: center; justify-content: center; min-height: 32px;
+    background: var(--app-accent); color: #fff; font-size: 19px; font-weight: 900; letter-spacing: -.02em;
+  }
+  .pd-info-body { min-width: 0; }
+  .pd-name { font-size: 24px; font-weight: 900; letter-spacing: -.03em; line-height: 1.25; }
+  .pd-desc { margin-top: 6px; color: var(--pd-sub); font-size: 15px; font-weight: 700; }
+  .pd-features { display: grid; gap: 7px; margin-top: 16px; }
+  .pd-features li { position: relative; padding-left: 22px; color: #374151; font-size: 14px; line-height: 1.5; }
+  .pd-features li::before {
+    content: ""; position: absolute; left: 2px; top: 5px; width: 11px; height: 6px;
+    border-left: 2.5px solid var(--app-accent); border-bottom: 2.5px solid var(--app-accent);
+    transform: rotate(-45deg);
+  }
+
+  .pd-platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-content: start; }
+  .pd-platform {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px;
+    border: 1px solid #e7ecf0; border-radius: 18px; background: linear-gradient(180deg, #fbfcfd, #f6f8fa);
+  }
+  .pd-platform-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pd-os { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 900; }
+  .pd-os svg { width: 18px; height: 18px; flex: 0 0 18px; }
+  .pd-version {
+    padding: 3px 9px; border-radius: 999px; background: #eef6f5; color: var(--pd-teal);
+    font-size: 12px; font-weight: 900;
+  }
+  .pd-download {
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+    border-radius: 12px; background: var(--pd-blue); color: #fff !important; font-size: 16px; font-weight: 900;
+    box-shadow: 0 10px 20px rgba(29, 100, 242, .22); transition: transform .15s ease, background-color .15s ease;
+  }
+  .pd-download:hover { background: #1650c8; transform: translateY(-1px); }
+  .pd-download:focus-visible { outline: 3px solid rgba(29, 100, 242, .4); outline-offset: 2px; }
+  .pd-download svg { width: 18px; height: 18px; }
+  .pd-file { color: #64748b; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pd-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #64748b; font-size: 12px; font-weight: 700; }
+  .pd-note { color: var(--pd-teal); font-size: 12px; font-weight: 800; }
+  .pd-waiting {
+    display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 12px;
+    border: 1px dashed #cbd5e1; color: #64748b; font-size: 14px; font-weight: 800;
+  }
+
+  /* staff only */
+  .pd-chip { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 900; }
+  .pd-chip--public { background: #e8f7ef; color: #15803d; }
+  .pd-chip--hidden { background: #fef3c7; color: #92400e; }
+  .pd-chip--waiting { background: #f1f5f9; color: #64748b; }
+  .pd-admin { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pd-admin button {
+    flex: 1 1 auto; min-height: 32px; padding: 0 10px; border: 1px solid #d6dcdc; border-radius: 9px;
+    background: #fff; color: #374151; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .pd-admin button:hover:not(:disabled) { border-color: var(--pd-mint); color: var(--pd-teal); }
+  .pd-admin button:disabled { opacity: .45; cursor: not-allowed; }
+  .pd-admin button[data-pd-delete]:hover:not(:disabled) { border-color: #ef4444; color: #dc2626; }
+  .pd-staff-note {
+    margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: #fff7ed; color: #9a3412;
+    font-size: 13px; font-weight: 700;
+  }
+
+  .pd-empty {
+    margin-top: 28px; padding: 48px 24px; border: 1px dashed #cbd5e1; border-radius: 24px; background: #fff;
+    color: var(--pd-soft); text-align: center; font-size: 15px; font-weight: 700;
+  }
+
+  /* ads */
+  .pd-ads { padding: 40px 0 56px; background: var(--pd-bg); }
+  .pd-ads-box {
+    padding: 22px 24px 24px; border: 1px solid var(--pd-line); border-radius: 24px; background: #fff;
+  }
+  .pd-ads-label { color: #94a3b8; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+  .pd-ads-disclosure { margin-top: 4px; color: #94a3b8; font-size: 12px; line-height: 1.5; }
+  .pd-ads-slots { display: grid; gap: 18px; margin-top: 14px; }
+  .pd-ads-slots .coupang-ad { margin: 0 !important; }
+  .pd-ads-slots .coupang-ad > p { display: none; }
+  .pd-ads-slots .adsbygoogle { display: block; width: 100%; min-height: 90px; }
+
+  /* guide */
+  .pd-guide { padding: 64px 0 88px; background: #fff; }
+  .pd-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
+  .pd-guide-card { padding: 26px; border: 1px solid var(--pd-line); border-radius: 22px; background: var(--pd-bg); }
+  .pd-guide-card h3 { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 900; }
+  .pd-guide-card h3 svg { width: 22px; height: 22px; }
+  .pd-steps { display: grid; gap: 12px; margin-top: 18px; counter-reset: pd-step; }
+  .pd-steps li {
+    position: relative; padding-left: 38px; color: #374151; font-size: 15px; line-height: 1.6;
+    counter-increment: pd-step;
+  }
+  .pd-steps li::before {
+    content: counter(pd-step); position: absolute; left: 0; top: 0; width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center; border-radius: 50%;
+    background: var(--pd-teal); color: #fff; font-size: 13px; font-weight: 900;
+  }
+  .pd-help {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    margin-top: 20px; padding: 22px 26px; border-radius: 20px; background: #f3f5f5;
+  }
+  .pd-help p { color: var(--pd-sub); font-size: 15px; line-height: 1.6; }
+  .pd-help a {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 20px;
+    border-radius: 10px; background: #3f4147; color: #fff !important; font-size: 15px; font-weight: 800;
+  }
+  .pd-help a:hover { background: #26282d; }
+
+  @media (max-width: 960px) {
+    .pd-card { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 860px) {
+    .pd-hero-inner { grid-template-columns: 1fr; min-height: 0; padding: 44px 0 40px; gap: 10px; }
+    .pd-hero-art { order: -1; }
+    .pd-hero-art svg { max-width: 300px; margin: 0 auto; }
+    .pd-guide-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .pd-card { padding: 20px; border-radius: 20px; }
+    .pd-info { gap: 16px; }
+    .pd-icon { flex-basis: 72px; width: 72px; border-radius: 18px; }
+    .pd-icon-top { padding: 7px; }
+    .pd-icon-top img { width: 42px; height: 42px; }
+    .pd-icon-label { min-height: 26px; font-size: 15px; }
+    .pd-name { font-size: 20px; }
+    .pd-platforms { grid-template-columns: 1fr; }
+    .pd-ads-box { padding: 18px 14px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pd-float-a, .pd-float-b, .pd-float-c { animation: none; }
+  }
+</style>
+
+<div class="pd" id="pd">
+  <section class="pd-hero">
+    <div class="pd-wrap pd-hero-inner">
+      <div class="pd-hero-copy">
+        <p class="pd-kicker">ABCHICKEND PROGRAM</p>
+        <h1 class="pd-hero-title">
+          업무에 바로 쓰는<br>
+          <span class="pd-mint">AB치킨D 프로그램</span>
+        </h1>
+        <p class="pd-hero-sub">PDF 보기, 화면 캡처·녹화, 압축까지.<br>직접 만든 프로그램을 Mac과 Windows에서 무료로 내려받으세요.</p>
+        <div class="pd-hero-chips">
+          <span>프로그램 <b>{{ public_program_count }}개</b></span>
+          <span>Mac · Windows</span>
+          <span>무료 다운로드</span>
+        </div>
+      </div>
+
+      <div class="pd-hero-art" aria-hidden="true">
+        <svg viewBox="0 0 520 400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="pdShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0f3d38" flood-opacity=".14"/>
+            </filter>
+            <linearGradient id="pdScreen" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="#eaf4f2"/>
+            </linearGradient>
+          </defs>
+          <rect x="40" y="350" width="440" height="30" rx="15" fill="#dbe9e7"/>
+
+          <!-- 뒤 창 -->
+          <g filter="url(#pdShadow)">
+            <rect x="178" y="34" width="290" height="230" rx="22" fill="#f8fafc" stroke="#d9e3ea" stroke-width="3"/>
+            <path d="M178 78H468" stroke="#d9e3ea" stroke-width="3"/>
+            <circle cx="204" cy="56" r="6" fill="#fbbf24"/>
+            <circle cx="224" cy="56" r="6" fill="#34d399"/>
+            <circle cx="244" cy="56" r="6" fill="#f87171"/>
+            <rect x="208" y="104" width="96" height="12" rx="6" fill="#cbd5e1"/>
+            <rect x="208" y="130" width="140" height="10" rx="5" fill="#e2e8f0"/>
+            <rect x="208" y="152" width="120" height="10" rx="5" fill="#e2e8f0"/>
+          </g>
+
+          <!-- 앞 창: 다운로드 목록 -->
+          <g filter="url(#pdShadow)">
+            <rect x="70" y="120" width="300" height="214" rx="22" fill="url(#pdScreen)" stroke="#d9e3ea" stroke-width="3"/>
+            <path d="M70 160H370" stroke="#d9e3ea" stroke-width="3"/>
+            <circle cx="96" cy="140" r="6" fill="#f87171"/>
+            <circle cx="116" cy="140" r="6" fill="#fbbf24"/>
+            <circle cx="136" cy="140" r="6" fill="#34d399"/>
+
+            <rect x="94" y="180" width="40" height="40" rx="11" fill="#d83b34"/>
+            <text x="114" y="205" font-family="sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">PDF</text>
+            <rect x="146" y="186" width="96" height="10" rx="5" fill="#94a3b8"/>
+            <rect x="146" y="204" width="70" height="8" rx="4" fill="#cbd5e1"/>
+            <rect x="282" y="186" width="66" height="26" rx="13" fill="#1d64f2"/>
+            <path d="M315 192v12m-6-5 6 6 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="94" y="234" width="40" height="40" rx="11" fill="#43a15f"/>
+            <text x="114" y="259" font-family="sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">SS</text>
+            <rect x="146" y="240" width="88" height="10" rx="5" fill="#94a3b8"/>
+            <rect x="146" y="258" width="62" height="8" rx="4" fill="#cbd5e1"/>
+            <rect x="282" y="240" width="66" height="26" rx="13" fill="#1d64f2"/>
+            <path d="M315 246v12m-6-5 6 6 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+            <rect x="94" y="288" width="40" height="34" rx="11" fill="#41a88d"/>
+            <text x="114" y="310" font-family="sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">ZIP</text>
+            <rect x="146" y="294" width="92" height="10" rx="5" fill="#94a3b8"/>
+            <rect x="282" y="292" width="66" height="26" rx="13" fill="#1d64f2"/>
+            <path d="M315 298v12m-6-5 6 6 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+
+          <!-- 떠 있는 배지 -->
+          <g class="pd-float-a" filter="url(#pdShadow)">
+            <circle cx="430" cy="300" r="50" fill="#16a394"/>
+            <path d="M430 276v38m-16-15 16 16 16-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M410 328h40" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+          </g>
+          <g class="pd-float-b" filter="url(#pdShadow)">
+            <rect x="28" y="40" width="132" height="54" rx="27" fill="#fff"/>
+            <rect x="46" y="56" width="22" height="22" rx="6" fill="#111827"/>
+            <text x="80" y="72" font-family="sans-serif" font-size="13" font-weight="900" fill="#111827">Mac</text>
+            <text x="112" y="72" font-family="sans-serif" font-size="13" font-weight="900" fill="#16a394">✓</text>
+          </g>
+          <g class="pd-float-c" filter="url(#pdShadow)">
+            <rect x="372" y="6" width="140" height="54" rx="27" fill="#fff"/>
+            <g fill="#1d64f2">
+              <rect x="390" y="22" width="10" height="10" rx="1.5"/>
+              <rect x="402" y="22" width="10" height="10" rx="1.5"/>
+              <rect x="390" y="34" width="10" height="10" rx="1.5"/>
+              <rect x="402" y="34" width="10" height="10" rx="1.5"/>
+            </g>
+            <text x="422" y="38" font-family="sans-serif" font-size="13" font-weight="900" fill="#111827">Windows</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="pd-list" id="pd-list" aria-labelledby="pdListTitle">
+    <div class="pd-wrap">
+      <div class="pd-section-head">
+        <div>
+          <h2 class="pd-section-title" id="pdListTitle">프로그램 다운로드</h2>
+          <p class="pd-section-desc">쓰는 컴퓨터에 맞는 버튼을 누르면 설치 파일을 내려받아요.</p>
+        </div>
+        {% if programs|length > 1 %}
+        <nav class="pd-jump" aria-label="프로그램 바로가기">
+          {% for program in programs %}<a href="#pd-{{ program.icon }}">{{ program.name|cut:"ABCHICKEND " }}</a>{% endfor %}
+        </nav>
+        {% endif %}
+      </div>
+
+      {% if is_staff %}
+      <p class="pd-staff-note">관리자에게만 업로드·공개·삭제 버튼과 비공개 프로그램이 보입니다. 업로드한 파일은 '공개'를 눌러야 방문자에게 보여요.</p>
+      {% csrf_token %}
+      {% endif %}
+
+      {% if programs %}
+      <div class="pd-cards">
+        {% for program in programs %}
+        <article class="pd-card pd-card--{{ program.icon }}" id="pd-{{ program.icon }}">
+          <div class="pd-info">
+            <div class="pd-icon" aria-hidden="true">
+              <div class="pd-icon-top"><img src="{% static 'core/images/abchickend_mark.png' %}?v=3" alt="" width="58" height="58" loading="lazy"></div>
+              <div class="pd-icon-label">{{ program.label }}</div>
+            </div>
+            <div class="pd-info-body">
+              <h3 class="pd-name">{{ program.name }}</h3>
+              <p class="pd-desc">{{ program.description }}</p>
+              {% if program.features %}
+              <ul class="pd-features">
+                {% for feature in program.features %}<li>{{ feature }}</li>{% endfor %}
+              </ul>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="pd-platforms">
+            {% for item in program.platforms %}
+            <section class="pd-platform" aria-label="{{ program.name }} {{ item.label }}용">
+              <div class="pd-platform-head">
+                <span class="pd-os">
+                  {% if item.platform == "mac" %}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1.5 19.5h21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  {% else %}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#1d64f2"><rect x="3" y="3" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3" width="8.2" height="8.2" rx="1"/><rect x="3" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></g></svg>
+                  {% endif %}
+                  {{ item.label }}용
+                </span>
+                {% if is_staff %}
+                  {% if item.can_download %}<span class="pd-chip pd-chip--public">공개 중</span>
+                  {% elif item.has_file %}<span class="pd-chip pd-chip--hidden">비공개</span>
+                  {% else %}<span class="pd-chip pd-chip--waiting">업로드 대기</span>{% endif %}
+                {% elif item.version %}
+                  <span class="pd-version">{{ item.version }}</span>
+                {% endif %}
+              </div>
+
+              {% if item.has_file %}
+                {% if item.can_download %}
+                <a class="pd-download" href="{{ item.download_url }}" download data-pd-download="{{ program.slug }}:{{ item.platform }}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  다운로드
+                </a>
+                {% else %}
+                <div class="pd-waiting">비공개 파일</div>
+                {% endif %}
+                <div class="pd-file" title="{{ item.filename }}">{{ item.filename }}</div>
+                <div class="pd-meta">
+                  {% if item.size %}<span>{{ item.size }}</span>{% endif %}
+                  <span>{{ item.download_count }}회 다운로드</span>
+                </div>
+                {% if item.note %}<div class="pd-note">{{ item.note }}</div>{% endif %}
+              {% else %}
+                <div class="pd-waiting">관리자 업로드 대기</div>
+              {% endif %}
+
+              {% if is_staff %}
+              <div class="pd-admin">
+                <button type="button" data-pd-upload data-slug="{{ program.slug }}" data-platform="{{ item.platform }}">{% if item.has_file %}교체{% else %}업로드{% endif %}</button>
+                <button type="button" data-pd-publish data-slug="{{ program.slug }}" data-platform="{{ item.platform }}" data-action="{% if item.can_download %}hidden{% else %}public{% endif %}" {% if not item.has_file %}disabled{% endif %}>{% if item.can_download %}숨김{% else %}공개{% endif %}</button>
+                <button type="button" data-pd-delete data-slug="{{ program.slug }}" data-platform="{{ item.platform }}" data-name="{{ program.name }}" {% if not item.has_file %}disabled{% endif %}>삭제</button>
+              </div>
+              <input type="file" hidden data-pd-file data-slug="{{ program.slug }}" data-platform="{{ item.platform }}" accept="{{ item.accept }}">
+              {% endif %}
+            </section>
+            {% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="pd-empty">지금 내려받을 수 있는 프로그램을 준비하고 있어요. 곧 공개할게요.</div>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if coupang_ads_enabled or adsense_program_slot %}
+  <section class="pd-ads" aria-label="광고">
+    <div class="pd-wrap">
+      <div class="pd-ads-box">
+        <p class="pd-ads-label">광고</p>
+        {% if coupang_ads_enabled %}
+        <p class="pd-ads-disclosure">이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+        {% endif %}
+        <div class="pd-ads-slots">
+          {% if coupang_ads_enabled %}
+          {% include "core/partials/coupang_ad.html" with placement="program" %}
+          {% endif %}
+          {% if adsense_program_slot %}
+          <ins class="adsbygoogle"
+               data-ad-client="{{ adsense_client }}"
+               data-ad-slot="{{ adsense_program_slot }}"
+               data-ad-format="auto"
+               data-full-width-responsive="true"></ins>
+          <script>(window.adsbygoogle = window.adsbygoogle || []).push({});</script>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% if coupang_ads_enabled %}{% include "core/partials/coupang_ad_script.html" %}{% endif %}
+  {% endif %}
+
+  <section class="pd-guide" aria-labelledby="pdGuideTitle">
+    <div class="pd-wrap">
+      <h2 class="pd-section-title" id="pdGuideTitle">설치 방법</h2>
+      <div class="pd-guide-grid">
+        <div class="pd-guide-card">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1.5 19.5h21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Mac</h3>
+          <ol class="pd-steps">
+            <li>내려받은 <b>.dmg</b> 파일을 두 번 눌러 열어요.</li>
+            <li>열린 창에서 앱 아이콘을 <b>응용 프로그램(Applications)</b> 폴더로 끌어 놓아요.</li>
+            <li>Launchpad나 응용 프로그램 폴더에서 앱을 실행해요.</li>
+          </ol>
+        </div>
+        <div class="pd-guide-card">
+          <h3><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#1d64f2"><rect x="3" y="3" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3" width="8.2" height="8.2" rx="1"/><rect x="3" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></g></svg>Windows</h3>
+          <ol class="pd-steps">
+            <li>내려받은 <b>.exe</b> 설치 파일을 실행해요.</li>
+            <li>'Windows의 PC 보호' 창이 뜨면 <b>추가 정보</b>를 누른 뒤 <b>실행</b>을 눌러요.</li>
+            <li>설치 안내를 따라 마친 뒤 시작 메뉴에서 실행해요.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="pd-help">
+        <p>설치가 안 되거나 쓰다가 문제가 생기면 알려 주세요. 확인해서 고칠게요.</p>
+        <a href="{% url 'contact' %}">문의하기 <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+</div>
+
+{% if is_staff %}
+<script>
+(function () {
+  "use strict";
+
+  var root = document.getElementById("pd");
+  if (!root) return;
+
+  function csrfToken() {
+    var input = root.querySelector("input[name=csrfmiddlewaretoken]");
+    return input ? input.value : "";
+  }
+
+  function apiUrl(kind, slug, platform) {
+    return "/api/program-downloads/" + encodeURIComponent(slug) + "/" + encodeURIComponent(platform) + "/" + kind + "/";
+  }
+
+  function send(url, body, button) {
+    if (button) button.disabled = true;
+    return fetch(url, {
+      method: "POST",
+      body: body,
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": csrfToken() }
+    })
+      .then(function (response) {
+        return response.json().catch(function () {
+          return { ok: false, message: "서버 응답을 읽지 못했습니다. (" + response.status + ")" };
+        });
+      })
+      .then(function (data) {
+        if (!data.ok) throw new Error(data.message || "처리하지 못했습니다.");
+        if (data.message) window.alert(data.message);
+        window.location.reload();
+      })
+      .catch(function (error) {
+        window.alert(error.message || "처리하지 못했습니다.");
+        if (button) button.disabled = false;
+      });
+  }
+
+  root.addEventListener("click", function (event) {
+    var upload = event.target.closest("[data-pd-upload]");
+    if (upload) {
+      var input = root.querySelector(
+        'input[data-pd-file][data-slug="' + upload.dataset.slug + '"][data-platform="' + upload.dataset.platform + '"]'
+      );
+      if (input) input.click();
+      return;
+    }
+
+    var publish = event.target.closest("[data-pd-publish]");
+    if (publish) {
+      var form = new FormData();
+      form.append("action", publish.dataset.action);
+      send(apiUrl("publish", publish.dataset.slug, publish.dataset.platform), form, publish);
+      return;
+    }
+
+    var remove = event.target.closest("[data-pd-delete]");
+    if (remove) {
+      var label = remove.dataset.platform === "mac" ? "Mac" : "Windows";
+      if (!window.confirm(remove.dataset.name + " " + label + "용 파일을 삭제할까요? 되돌릴 수 없습니다.")) return;
+      send(apiUrl("delete", remove.dataset.slug, remove.dataset.platform), new FormData(), remove);
+    }
+  });
+
+  root.addEventListener("change", function (event) {
+    var input = event.target.closest("input[data-pd-file]");
+    if (!input || !input.files || !input.files.length) return;
+    var form = new FormData();
+    form.append("file", input.files[0]);
+    var button = root.querySelector(
+      '[data-pd-upload][data-slug="' + input.dataset.slug + '"][data-platform="' + input.dataset.platform + '"]'
+    );
+    if (button) button.textContent = "올리는 중…";
+    send(apiUrl("upload", input.dataset.slug, input.dataset.platform), form, button);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
