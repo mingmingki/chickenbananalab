@@ -3112,7 +3112,16 @@ function cblRenderStaticCachedV11(){
           l.stroke,
           l.lineWidth,
           l.currentLineType,
-          l.rawFromOriginalDxf
+          l.rawFromOriginalDxf,
+          // A layer's linetype/lineweight picked in the layer panel changes
+          // how its objects draw; without them the old bitmap stayed until
+          // the next zoom (Phantom drawn solid until then).
+          l.cblRawLineType,
+          l.cblLineType,
+          l.lineType,
+          l.linetype,
+          l.cblLineWeightKind,
+          l.cblLineWeightMm
         ].join(':');
       }).join('|');
     } catch(e) {
@@ -18403,7 +18412,17 @@ function cblLtAliasV3LayerOfShape(s){
   }
 }
 
-function cblLtAliasV3ShapeLt(s){
+// For drawing only (saves keep cblLtAliasV3Norm): "dash-dot" is the layer
+// panel's value for both Center and DashDot, and DashDotDot is saved as
+// DIVIDE; cblLtAliasV3Norm reads all of them as Hidden because they hold DASH.
+function cblLtAliasV3DrawNorm(v){
+  var k = cblLtAliasV3Key(v);
+  if (k === "DASHDOT" || k === "DASHDOT2" || k === "DASHDOTX2") return "Center";
+  if (k.indexOf("DASHDOTDOT") >= 0) return "Border";
+  return cblLtAliasV3Norm(v);
+}
+
+function cblLtAliasV3ShapeLt(s, forDraw){
   var ly = cblLtAliasV3LayerOfShape(s);
 
   var vals = [
@@ -18423,7 +18442,7 @@ function cblLtAliasV3ShapeLt(s){
     var raw = vals[i];
     if (!raw) continue;
 
-    var n = cblLtAliasV3Norm(raw);
+    var n = forDraw ? cblLtAliasV3DrawNorm(raw) : cblLtAliasV3Norm(raw);
 
     if (n !== "Continuous" && n !== "ByLayer" && n !== "ByBlock") {
       return n;
@@ -18541,7 +18560,7 @@ function cblLtAliasV3InstallApSt(){
         return;
       }
 
-      var lt = cblLtAliasV3ShapeLt(s);
+      var lt = cblLtAliasV3ShapeLt(s, true);
       var pat = cblLtAliasV3Pattern(lt);
       var sc = (typeof vScale === "number" && vScale) ? vScale : 1;
 
