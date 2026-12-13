@@ -171,7 +171,7 @@ class CadWriterLayerBlockOpsTests(SimpleTestCase):
 
 @skipUnless(EXECUTABLE is not None, "ACadSharp runtime is required")
 class CadFreeDwgSaveResponseTests(SimpleTestCase):
-    """A refused edit is answered 422 with its reason, not as a server error."""
+    """A refused edit is answered 422 with its reason; every delivered save logs one success line."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="cbl-free-dwg-save-response-"))
@@ -211,3 +211,12 @@ class CadFreeDwgSaveResponseTests(SimpleTestCase):
         self.assertEqual((body["ok"], body["refused"]), (False, True))
         self.assertIn("레이어(WALL, 도면 파일의 원래 이름 LYR)를 쓰는 객체가 도면에 남아 있어", body["error"])
         self.assertTrue(any("event=writer_refused" in line for line in logged), logged)
+
+    def test_every_delivery_logs_the_success_line(self):
+        for delivery, status in (("token", 200), ("", 200)):
+            with self.subTest(delivery=delivery or "binary"):
+                response, logged = self.post([{"type": "create_layer", "name": "NEW", "color": 1}], delivery=delivery)
+                self.assertEqual(response.status_code, status, response.content[:300])
+                success = [line for line in logged if "event=success" in line]
+                self.assertEqual(len(success), 1, logged)
+                self.assertTrue(success[0].endswith("delivery=" + (delivery or "binary")), success[0])

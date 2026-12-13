@@ -11038,6 +11038,21 @@ def cblcad_free_dwg_save_local_api(request):
             output_handles = _cbl_free_dwg_output_handles_v1(acad_report, ops)
             output_handles_value, output_handles_size, output_handles_is_token = _cbl_free_dwg_handle_map_delivery_v1(output_handles)
             is_explicit_download_name = bool(request.POST.get("download_name"))
+
+            def log_success(delivery):
+                # One line per save however the file is delivered (bytes, a
+                # download token for browsers without a save picker, or the
+                # local file written in place).
+                _cbl_dwg_dxf_emit_log_v1(
+                    "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=success oda_executed=0 ops=%s region=%s minsert=%s acadsharp_texts_validated=%s acadsharp_layers_validated=%s libredwg_layer_owner_differences=%s libredwg_layer_name_differences=%s libredwg_text_differences=%s endpoint_ms=%.2f delivery=%s",
+                    len(ops), validation["region_count"], validation["minsert_count"],
+                    validation["acadsharp_texts_validated"], validation["acadsharp_layers_validated"],
+                    validation["libredwg_layer_owner_differences"],
+                    len(validation["libredwg_layer_name_differences"]),
+                    len(validation["libredwg_text_differences"]["missing"]) + len(validation["libredwg_text_differences"]["added"]),
+                    (_cbl_time.perf_counter() - started) * 1000, delivery,
+                )
+
             base_name = _cbl_os.path.splitext(requested_name)[0] or "drawing"
             name = requested_name if is_explicit_download_name else base_name + "_ACADSHARP_AC1018.dwg"
             if str(request.POST.get("delivery", "")).strip().lower() == "dxf":
@@ -11073,6 +11088,7 @@ def cblcad_free_dwg_save_local_api(request):
                     records[target_token]["extension"] = local_target_path.suffix.lower()
                     request.session["cbl_free_dwg_local_files_v1"] = records
                     request.session.modified = True
+                log_success("local")
                 return _cbl_JsonResponse({
                     "ok": True, "saved": True, "filename": local_target_path.name,
                     "size": len(payload), "version": "AC1018", "file_token": target_token,
@@ -11086,6 +11102,7 @@ def cblcad_free_dwg_save_local_api(request):
             if str(request.POST.get("delivery", "")).strip().lower() == "token":
                 token = _cbl_free_dwg_download_store_v1(payload, name)
                 from urllib.parse import quote
+                log_success("token")
                 return _cbl_JsonResponse({
                     "ok": True,
                     "filename": name,
@@ -11118,15 +11135,7 @@ def cblcad_free_dwg_save_local_api(request):
                 response["X-CBL-FREE-DWG-OUTPUT-HANDLES-SIZE"] = str(output_handles_size)
                 response["X-CBL-FREE-DWG-OUTPUT-HANDLES-TOKEN"] = "1" if output_handles_is_token else "0"
             response["X-CBL-FREE-DWG-SAVE-MS"] = f"{(_cbl_time.perf_counter() - started) * 1000:.2f}"
-            _cbl_dwg_dxf_emit_log_v1(
-                "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=success oda_executed=0 ops=%s region=%s minsert=%s acadsharp_texts_validated=%s acadsharp_layers_validated=%s libredwg_layer_owner_differences=%s libredwg_layer_name_differences=%s libredwg_text_differences=%s endpoint_ms=%.2f",
-                len(ops), validation["region_count"], validation["minsert_count"],
-                validation["acadsharp_texts_validated"], validation["acadsharp_layers_validated"],
-                validation["libredwg_layer_owner_differences"],
-                len(validation["libredwg_layer_name_differences"]),
-                len(validation["libredwg_text_differences"]["missing"]) + len(validation["libredwg_text_differences"]["added"]),
-                (_cbl_time.perf_counter() - started) * 1000,
-            )
+            log_success("binary")
             return response
     except _CBLFreeDwgSaveValidationError as exc:
         _cbl_dwg_dxf_emit_log_v1(

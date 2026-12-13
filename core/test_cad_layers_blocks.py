@@ -398,6 +398,23 @@ class CadNewLayerSaveOpsTests(SimpleTestCase):
         self.assertEqual([o for o in ops if o["type"] == "delete_layer"],
                          [{"type": "delete_layer", "name": "OLD", "label": "옛 레이어"}, {"type": "delete_layer", "name": "WALL"}])
 
+    def test_a_block_made_with_b_is_inserted_bylayer(self):
+        # The reference B leaves on the current layer, as AutoCAD's BLOCK: colour, linetype and lineweight ByLayer.
+        made = subprocess.run([NODE, "-e", RULES_HARNESS % {
+            "layers": json.dumps([LAYER0]), "act": 1, "dwg": "true", "file": json.dumps(["0"]), "answers": json.dumps(["BLK1"]),
+            "shapes": json.dumps([{"type": "line", "layId": 1, "x1": 0, "y1": 0, "x2": 100, "y2": 0,
+                                   "cblRawAci": 256, "cblRawLineType": "ByLayer"}]),
+            "script": _rules_source(_html()),
+            "body": "window.sel = window.shapes.slice(); window.makeBlock(); return [window.blocks, window.shapes];"}],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        blocks, shapes = json.loads(made.stdout)
+        # Layer 0's own linetype is Phantom here, so a copied layer linetype would show.
+        phantom0 = dict(LAYER0, cblRawLineType="Phantom", cblLineType="Phantom", lineType="Phantom")
+        ops = self.raw_ops([phantom0], shapes, "window.blocks=%s;" % json.dumps(blocks))
+        insert = next(o for o in ops if o["type"] == "add_insert")
+        self.assertEqual((insert["blockName"], insert["aci"], insert["linetype"], insert["lineweight"]), ("BLK1", 256, "ByLayer", -1))
+
     def test_a_new_block_is_defined_before_its_first_insert(self):
         blocks = ("window.blocks={BLK1:{shapes:[{type:'line',layId:1,x1:-50,y1:0,x2:50,y2:0},{type:'circle',layId:1,cx:0,cy:0,r:10}]},"
                   "C1:{shapes:[{type:'line',layId:1,x1:0,y1:0,x2:1,y2:0}]}};window.CBL_FREE_DWG_BLOCK_NAMES_V1=['*Model_Space','C1'];")

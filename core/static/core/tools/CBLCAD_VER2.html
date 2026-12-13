@@ -9586,6 +9586,8 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
 
     newBtn.dataset.cblRealSaveAsButtonV4 = "1";
     newBtn.setAttribute("title", "DWG 다른 이름으로 저장");
+    // The copy's accessible name is its own text, not the Save button's ("저장Ctrl+S").
+    newBtn.setAttribute("aria-label", String(newBtn.textContent || "").replace(/\s+/g, " ").trim() || "다른이름 Ctrl+Shift+S");
     newBtn.style.cursor = "pointer";
     newBtn.style.display = "";
 
@@ -42521,7 +42523,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     window.blocks[name]={shapes:sel.map(function(s){var c=window.cloneJ(s);window.mvS(c,-cx,-cy);return c;})};
     window.shapes=allShapes().filter(function(s){return sel.indexOf(s)<0;});
     var lay=current();
-    window.shapes.push({type:'blockref',name:name,x:cx,y:cy,scale:1,layId:lay?lay.id:1,stroke:lay&&lay.color||'#ffffff',fill:'none',lineWidth:1,opacity:1,dash:'solid'});
+    // Its colour, linetype and lineweight are ByLayer, as AutoCAD's BLOCK makes it.
+    window.shapes.push({type:'blockref',name:name,x:cx,y:cy,scale:1,layId:lay?lay.id:1,stroke:lay&&lay.color||'#ffffff',fill:'none',lineWidth:1,opacity:1,dash:'solid',
+      cblRawAci:256,cblRawLinetype:'ByLayer',cblRawLineType:'ByLayer',cblRawLineWeight:-1});
     window.sel=[];
     try{window.saveH();window.updUI();window.updBlkList();}catch(e){}
     refresh();
