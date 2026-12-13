@@ -10744,8 +10744,32 @@ def _cbl_free_dwg_output_handles_v1(acad_report, ops):
     return output_handles
 
 
-def _cbl_free_dwg_writer_error_message_v1(detail):
-    """Explain writer failures the user can fix; keep the raw detail otherwise."""
+class _CBLFreeDwgWriterRefusal(RuntimeError):
+    """The writer refused an edit the user can change; the message says which (HTTP 422)."""
+
+
+_CBL_FREE_DWG_WRITER_FAILURE_PREFIX_V1 = "ACadSharp Save As 실패: "
+
+
+def _cbl_free_dwg_deleted_layer_label_v1(ops, name):
+    """The editor's name for a deleted layer of the file renamed before it was deleted, or None."""
+    for op in ops or []:
+        if not isinstance(op, dict) or str(op.get("type", "")).lower() != "delete_layer":
+            continue
+        if str(op.get("name") or "").strip().casefold() != str(name or "").strip().casefold():
+            continue
+        label = str(op.get("label") or "").strip()
+        if label and label != str(name).strip():
+            return label[:255]
+    return None
+
+
+def _cbl_free_dwg_writer_error_message_v1(detail, ops=None):
+    """Explain writer failures the user can fix; keep the raw detail otherwise.
+
+    ``ops`` are the save's edits: a delete_layer op's ``label`` is the name the
+    layer had in the editor when it was renamed there before being deleted.
+    """
     missing_linetype = _cbl_re.search(r"Linetype not found: ([^\\\"\r\n]+)", detail or "")
     if missing_linetype:
         return (f"도면에 없는 선종류({missing_linetype.group(1).strip()})는 저장할 수 없습니다. "
@@ -10794,12 +10818,17 @@ def _cbl_free_dwg_writer_error_message_v1(detail):
             "invalid layer name": f"레이어 이름({name})에 쓸 수 없는 문자가 있습니다.",
             "invalid block name": f"블록 이름({name})에 쓸 수 없는 문자가 있습니다.",
         }[what]
+        label = _cbl_free_dwg_deleted_layer_label_v1(ops, name) if what == "layer in use" else None
+        if label:
+            # The writer names the file's layer; the user renamed it first.
+            reason = (f"레이어({label}, 도면 파일의 원래 이름 {name})를 쓰는 객체가 도면에 남아 있어(블록 정의나 배치 공간 포함) "
+                      f"지울 수 없습니다. 원래 이름({name})으로 레이어를 다시 만들면 저장할 수 있습니다.")
         return reason + " 원본 파일은 바뀌지 않았습니다."
     missing_block = _cbl_re.search(r"block not found: ([^\\\"\r\n]+)", detail or "")
     if missing_block:
         return (f"도면에 없는 블록({missing_block.group(1).strip()})은 DWG로 저장할 수 없어 저장을 멈췄습니다. "
                 "원본 파일은 바뀌지 않았습니다. 그 블록을 지우거나 분해(X)한 뒤 다시 저장해 주세요.")
-    return "ACadSharp Save As 실패: " + _cbl_free_dwg_writer_reason_v1(detail)
+    return _CBL_FREE_DWG_WRITER_FAILURE_PREFIX_V1 + _cbl_free_dwg_writer_reason_v1(detail)
 
 
 def _cbl_free_dwg_writer_reason_v1(detail):
@@ -10976,7 +11005,12 @@ def cblcad_free_dwg_save_local_api(request):
                     "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=writer_failed detail=%s",
                     detail.replace("\n", " ")[-1200:],
                 )
-                raise RuntimeError(_cbl_free_dwg_writer_error_message_v1(detail))
+                message = _cbl_free_dwg_writer_error_message_v1(detail, ops)
+                if message.startswith(_CBL_FREE_DWG_WRITER_FAILURE_PREFIX_V1):
+                    raise RuntimeError(message)
+                # An edit the writer refuses (a layer still in use, a name
+                # taken...) is the request's, not a server error.
+                raise _CBLFreeDwgWriterRefusal(message)
 
             try:
                 acad_report = _cbl_json.loads(run.stdout.decode("utf-8", errors="replace"), strict=False)
@@ -11106,6 +11140,13 @@ def cblcad_free_dwg_save_local_api(request):
     except _CBLAcadSharpBusy as exc:
         return _cbl_JsonResponse({"ok": False, "busy": True, "oda_executed": False, "error": str(exc)},
                                  status=503, json_dumps_params={"ensure_ascii": False})
+    except _CBLFreeDwgWriterRefusal as exc:
+        _cbl_dwg_dxf_emit_log_v1(
+            "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=writer_refused oda_executed=0 error=%s",
+            str(exc)[:500],
+        )
+        return _cbl_JsonResponse({"ok": False, "refused": True, "oda_executed": False, "error": str(exc)},
+                                 status=422, json_dumps_params={"ensure_ascii": False})
     except Exception as exc:
         _cbl_dwg_dxf_emit_log_v1(
             "CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=error oda_executed=0 error=%s",

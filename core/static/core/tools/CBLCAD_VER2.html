@@ -41495,7 +41495,11 @@ window.cblSnapResidueGateStatusV12 = function(){
     var deletedLayers=Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1)?window.CBL_FREE_DWG_DELETED_LAYERS_V1:[];
     var deleteLayerOps=deletedLayers.filter(function(nm,i){
       return deletedLayers.indexOf(nm)===i&&originalLayers.indexOf(nm)>=0&&!layers().some(function(l){return dwgLayerNameV1(l)===nm;});
-    }).map(function(nm){return {type:'delete_layer',name:nm};});
+    }).map(function(nm){
+      // A layer renamed before it was deleted: the save's messages name it as the user knew it.
+      var label=deletedLayers.labels&&Object.prototype.hasOwnProperty.call(deletedLayers.labels,nm)?String(deletedLayers.labels[nm]||''):'';
+      return label&&label!==nm?{type:'delete_layer',name:nm,label:label}:{type:'delete_layer',name:nm};
+    });
     // A block made with BLOCK (B) is defined in the DWG before its first insert.
     var dwgBlockNames=(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).map(function(x){return String(x).toLowerCase();});
     var editorBlocks=window.blocks&&typeof window.blocks==='object'?window.blocks:{},blockOps=[],blocksMade={};
@@ -42265,7 +42269,30 @@ window.cblSnapResidueGateStatusV12 = function(){
     var nm=lname(l);if(list.indexOf(nm)<0)return null;
     return allLayers().some(function(o){return o&&o!==l&&o._cblDwgName===nm;})?null:nm;
   };
-  function objectsOn(l){var id=Number(l&&l.id),n=0;allShapes().forEach(function(s){if(s&&Number(s.layId!=null?s.layId:1)===id)n++;});return n;}
+  function onLayer(s,id){return !!s&&Number(s.layId!=null?s.layId:1)===id;}
+  // The block whose definition an opened DWG's piece comes from (shown
+  // through an insert), or ''.  An insert's own attribute and the pieces of a
+  // dimension, leader or hatch are that object's, not a definition's.
+  function definitionBlockOf(s){
+    if(!s||s.cblOwnerTypeV1||/^ATTRIB$/i.test(String(s.rawDxfType||'')))return '';
+    if(!(s.blockChild===true||s.isBlockChild===true||s.fromBlock===true||s.parentBlockName||s.parentInsertName))return '';
+    return String(s.parentBlockName||s.parentInsertName||'');
+  }
+  function objectsOn(l){var id=Number(l&&l.id),n=0;allShapes().forEach(function(s){if(onLayer(s,id)&&!definitionBlockOf(s))n++;});return n;}
+  // Objects on the layer inside the block definitions the editor holds: the
+  // blocks made here (window.blocks) and the opened DWG's inserted blocks.
+  // A definition's object counts once however often the block is inserted.
+  function blockObjectsOn(l){
+    var id=Number(l&&l.id),out={},seen={};
+    function add(name,key){if(seen[name+'\n'+key])return;seen[name+'\n'+key]=true;out[name]=(out[name]||0)+1;}
+    var defs=window.blocks&&typeof window.blocks==='object'?window.blocks:{};
+    Object.keys(defs).forEach(function(name){
+      var list=defs[name]&&Array.isArray(defs[name].shapes)?defs[name].shapes:[];
+      list.forEach(function(s,i){if(onLayer(s,id))add(name,'#'+i);});
+    });
+    allShapes().forEach(function(s,i){var name=definitionBlockOf(s);if(name&&onLayer(s,id))add(name,String(s.sourceHandle||s.handle||'#'+i));});
+    return out;
+  }
   function current(){var id=Number(window.actLay);return allLayers().find(function(l){return Number(l.id)===id;})||null;}
   function makeCurrent(l){if(!l)return;try{if(typeof window.setActLayer==='function'){window.setActLayer(l.id);return;}}catch(e){}window.actLay=l.id;}
   function refresh(){
@@ -42303,10 +42330,22 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(isProtected(nm)){hint("'"+nm+"' 레이어는 지울 수 없습니다");return false;}
     var n=objectsOn(l);
     if(n){hint("'"+nm+"' 레이어에 객체 "+n+"개가 있어 지울 수 없습니다. 객체를 다른 레이어로 옮기거나 지운 뒤 다시 지워 주세요");return false;}
+    // AutoCAD keeps a layer a block definition uses (the save would be refused).
+    var inBlocks=blockObjectsOn(l),blockNames=Object.keys(inBlocks);
+    if(blockNames.length){
+      var m=blockNames.reduce(function(t,k){return t+inBlocks[k];},0);
+      hint("'"+nm+"' 레이어는 블록 "+blockNames.map(function(k){return "'"+k+"'";}).join(', ')+" 안의 객체 "+m+"개가 쓰고 있어 지울 수 없습니다. 블록 정의에 쓰인 레이어는 그 블록 정의가 남아 있는 동안 지울 수 없습니다");
+      return false;
+    }
     var ls=allLayers(),idx=ls.indexOf(l);if(idx<0)return false;
-    // The save purges it from the DWG.
+    // The save purges it from the DWG.  The name it had here (a renamed
+    // layer) goes with it, for the save's messages.
     var dwgName=dwgMode()?window.cblDwgLayerNameV1(l):null;
-    if(dwgName){if(!Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1))window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];window.CBL_FREE_DWG_DELETED_LAYERS_V1.push(dwgName);}
+    if(dwgName){
+      if(!Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1))window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];
+      var deleted=window.CBL_FREE_DWG_DELETED_LAYERS_V1;deleted.push(dwgName);
+      if(!deleted.labels)deleted.labels={};deleted.labels[dwgName]=nm;
+    }
     ls.splice(idx,1);
     makeCurrent(ls.find(function(x){return lname(x)==='0';})||ls[0]);
     refresh();hint("레이어 '"+nm+"'를 지웠습니다");

@@ -138,6 +138,20 @@ class CadWriterErrorMessageTests(SimpleTestCase):
         self.assertIn("도면에 없는 블록(MYBLK)", message)
         self.assertNotIn("/var/folders", message)
 
+    def test_layer_in_use_names_a_renamed_layer_by_its_editor_name(self):
+        detail = '{"status": "failed", "error": "System.IO.InvalidDataException: layer in use: LYR (3)\\n   at ..."}'
+        plain = core_views._cbl_free_dwg_writer_error_message_v1(detail)
+        self.assertIn("레이어(LYR)를 쓰는 객체가 도면에 남아 있어(블록 정의나 배치 공간 포함) 지울 수 없습니다. "
+                      "같은 이름(LYR)으로 레이어를 다시 만들면 저장할 수 있습니다.", plain)
+        # Ops without a label, or with the file's own name, keep that message.
+        for ops in ([{"type": "delete_layer", "name": "LYR"}], [{"type": "delete_layer", "name": "LYR", "label": "LYR"}],
+                    [{"type": "delete_layer", "name": "OTHER", "label": "WALL"}]):
+            self.assertEqual(core_views._cbl_free_dwg_writer_error_message_v1(detail, ops), plain)
+        message = core_views._cbl_free_dwg_writer_error_message_v1(detail, [{"type": "rename_layer", "name": "A", "newName": "B"},
+                                                                            {"type": "delete_layer", "name": "lyr", "label": "WALL"}])
+        self.assertEqual(message, "레이어(WALL, 도면 파일의 원래 이름 LYR)를 쓰는 객체가 도면에 남아 있어(블록 정의나 배치 공간 포함) "
+                                  "지울 수 없습니다. 원래 이름(LYR)으로 레이어를 다시 만들면 저장할 수 있습니다. 원본 파일은 바뀌지 않았습니다.")
+
 
 import shutil as _shutil
 
