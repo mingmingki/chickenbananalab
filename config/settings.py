@@ -34,6 +34,9 @@ ALLOWED_HOSTS = [
 # SITE_DOMAIN=www.abchickend.com 을 넣고 서버를 다시 시작한다.
 SITE_DOMAIN = os.getenv("SITE_DOMAIN", "www.chickenbananalab.com").strip().lower() or "www.chickenbananalab.com"
 COUPANG_ADS_ENABLED = os.getenv("COUPANG_ADS_ENABLED", "True").strip().lower() in ("true", "1", "yes", "on")
+# 글 제목 바로 아래 쿠팡 배너. 애드센스 심사 중에는 본문보다 광고가 먼저 보이지 않게 꺼 둔다.
+# 승인 뒤 다시 켜려면 .env에 COUPANG_TOP_AD_ENABLED=True 를 넣고 서버를 다시 시작한다.
+COUPANG_TOP_AD_ENABLED = os.getenv("COUPANG_TOP_AD_ENABLED", "False").strip().lower() in ("true", "1", "yes", "on")
 
 # 애드센스 게시자 ID(base.html 머리의 자동 광고 스크립트와 같은 값)와
 # /program/download/ 아래 광고 자리에 넣을 디스플레이 광고 단위 ID.
