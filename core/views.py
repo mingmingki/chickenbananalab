@@ -8070,11 +8070,15 @@ def webcad_tool(request):
 #cblCadBetaNoticeV1 .cbl-cad-beta-notice-text{margin:0;color:#aab5c5;word-break:keep-all}
 #cblCadBetaNoticeV1 button{flex:0 0 auto;border:1px solid #3f78d8;border-radius:5px;background:rgba(60,120,230,.16);color:#d7e5fa;padding:4px 9px;cursor:pointer;font:inherit}
 #cblCadBetaNoticeV1 button:hover{background:rgba(60,120,230,.3)}
+#cblCadBetaNoticeV1 .cbl-cad-beta-notice-text + .cbl-cad-beta-notice-text{margin-top:6px}
+#cblCadBetaNoticeV1 details{margin-top:6px;color:#aab5c5}
+#cblCadBetaNoticeV1 summary{cursor:pointer;color:#d7e5fa}
+#cblCadBetaNoticeV1 ul{margin:4px 0 0;padding-left:18px;word-break:keep-all}
 @media(max-width:640px){#cblCadBetaNoticeV1{top:8px;right:8px;left:8px;max-width:none}}
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>블록 속성(ATTRIB) 문자 편집</li><li>객체 하나의 선두께 저장 (레이어 패널에서 레이어 선두께로 바꿔 주세요)</li><li>해치·치수·다른 블록이 들어간 블록 만들기</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>

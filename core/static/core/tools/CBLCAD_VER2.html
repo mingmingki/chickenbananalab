@@ -41903,7 +41903,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         writeCompleted=true;
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:binaryPrepared});pack.restoreOutputHandlesV1=null;
         window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:binaryBytes.byteLength,saved:true,nativePicker:true,delivery:'binary'};
-        if(typeof setHint==='function')setHint('DWG 저장 완료: '+commitResult.filename);
+        if(typeof setHint==='function')setHint('DWG 저장 완료(AutoCAD 2004 형식): '+commitResult.filename);
         resetFreeDwgSaveStateV1();
         return true;
       }
@@ -41931,11 +41931,11 @@ window.cblSnapResidueGateStatusV12 = function(){
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:tokenPrepared});pack.restoreOutputHandlesV1=null;
         if(options.saveAs&&window.CBL_FREE_DWG_SAVE_AS_STATUS_V1){window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveStarted=false;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.downloadedName=delivery.filename;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveCompleted=true;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.dialogOpened=false;}
         if(nativeSaved){
-          if(typeof setHint==='function')setHint('DWG 저장 완료: '+commitResult.filename);
+          if(typeof setHint==='function')setHint('DWG 저장 완료(AutoCAD 2004 형식): '+commitResult.filename);
           window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:Number(delivery.size),saved:true,nativePicker:true};
         }else{
           var downloadReport=prepareHttpDwgDownloadV1(delivery.download_url,delivery.filename,delivery.size);
-          if(typeof setHint==='function')setHint('DWG 다운로드 시작: '+downloadReport.filename);
+          if(typeof setHint==='function')setHint('DWG 다운로드 시작(AutoCAD 2004 형식): '+downloadReport.filename);
           window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:downloadReport.bytes,downloadUrl:downloadReport.url,exported:true};
         }
       }
