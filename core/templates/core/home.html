@@ -4921,7 +4921,7 @@ body.cbl-modal-open {
 </div>
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage_cards.css' %}?v=20261015-cards">
-<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261112-tools2">
+<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261213-profile">
 <script src="{% static 'core/js/quantity_stage.js' %}?v=20261110-floor1"></script>
 <script src="{% static 'core/js/quantity_deck.js' %}?v=20261110-floor1"></script>
 <script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261112-tools2"></script>
@@ -4945,7 +4945,7 @@ body.cbl-modal-open {
   var LOGO_SRC = "{% static 'core/images/abchickend_mark.png' %}";
 
   var state = {
-    answers: { projectType: null, structureType: null, excavationType: null },
+    answers: {},  // set by emptyAnswers() with the project cards
     cadFiles: [],
     pdfFiles: [],
     elevCadFiles: [],
@@ -5200,12 +5200,28 @@ body.cbl-modal-open {
     "철골조": '<path d="M5 4h14M5 20h14M12 4v16M5 4v2.5M19 4v2.5M5 20v-2.5M19 20v-2.5"/>',
     "오픈컷": '<path d="M2 8h5l3 10h4l3-10h5"/><path d="M2 5h20" stroke-dasharray="2 3"/>',
     "CIP등 흙막이공사": '<path d="M2 7h20M6 7v14M10 7v14M14 7v14M18 7v14"/>',
+    "통합 지하주차장": '<path d="M2 11h20v9H2z"/><path d="M5 11V4h4v7M15 11V6h4v5"/><path d="M10 18v-4.5h2a1.5 1.5 0 0 1 0 3h-2"/>',
+    "동별 지하층만": '<path d="M3 13h7v7H3zM14 13h7v7h-7z"/><path d="M5 13V4h3v9M16 13V6h3v7"/>',
+    "지하주차장 없음": '<path d="M3 20h18M6 20V8l6-4 6 4v12"/><path d="M4 4l16 16"/>',
+    "매트기초": '<path d="M3 15h18v4H3z"/><path d="M6 15V8M12 15V5M18 15V8"/>',
+    "독립·줄기초": '<path d="M4 18h6v-3H4zM14 18h6v-3h-6z"/><path d="M7 15V6M17 15V6M2 21h20"/>',
+    "말뚝기초": '<path d="M3 8h18v4H3z"/><path d="M6 12v9M12 12v9M18 12v9"/>',
+    "실시설계": '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/>',
+    "허가·계획설계": '<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h4"/><circle cx="15" cy="16.5" r="2"/>',
+    "시공상세(샵)": '<path d="M5 19l5-5"/><path d="M14 4l6 6-8 8-6-6z"/><path d="M12 8l4 4"/>',
+    "모름": '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14M12 17.5v.01"/>',
     "그외": '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'
   };
   var TILE_HINTS = {
     "아파트": "공동주택·주상복합", "일반건축물": "근생·업무·공장 등", "단독주택": "단독·다가구",
     "철근콘크리트조": "RC", "철근철골콘크리트조": "SRC", "철골조": "S",
-    "오픈컷": "사면 굴착", "CIP등 흙막이공사": "CIP · H-Pile · SCW 등", "그외": "직접 입력"
+    "오픈컷": "사면 굴착", "CIP등 흙막이공사": "CIP · H-Pile · SCW 등",
+    "통합 지하주차장": "여러 동 아래로 이어진 주차장", "동별 지하층만": "동마다 따로 지하층",
+    "지하주차장 없음": "기계·전기실 등만",
+    "매트기초": "온통기초 · MAT", "독립·줄기초": "기둥·벽 아래 기초판", "말뚝기초": "PHC·강관·현장타설 + 기초판",
+    "실시설계": "시공용 · 일람표·배근도 포함", "허가·계획설계": "허가용 · 상세가 빠졌을 수 있음",
+    "시공상세(샵)": "Shop drawing",
+    "모름": "도면에서 확인할게요", "그외": "직접 입력"
   };
 
   function stepTransition(n, title, text) {
@@ -5251,55 +5267,379 @@ body.cbl-modal-open {
     });
   }
 
+  // ── 1. 프로젝트 확인: what the takeoff needs to know before it reads a drawing ──────────
+  // Each answer is remembered, not read: it goes to the AI as a hint for finding pages, is
+  // compared with what the drawings say (개요·구조일반사항·층별 확인), and heads the Excel.
+  // "모름" is always fine: the drawings decide.
+  var UNKNOWN = "모름";
+
+  function emptyAnswers() {
+    return { projectName: null, projectType: null, structureType: null, buildingCount: null,
+             basementFloors: null, aboveFloors: null, parking: null, foundationType: null,
+             excavationType: null, drawingPhase: null };
+  }
+  state.answers = emptyAnswers();
+  state.profileEditing = false;  // a card opened from the summary returns to the summary
+
+  var PROFILE_CARDS = ["name", "type", "structure", "scale", "parking", "foundation", "excavation", "phase"];
+
+  // no basement: no parking card
+  function profileCards() {
+    return PROFILE_CARDS.filter(function (key) { return key !== "parking" || state.answers.basementFloors !== 0; });
+  }
+
+  function profileAsk(key) {
+    return { name: askProjectName, type: askProjectType, structure: askStructureType, scale: askScale,
+             parking: askParking, foundation: askFoundationType, excavation: askExcavationType,
+             phase: askDrawingPhase }[key];
+  }
+
+  function profileMeta(key, label, art) {
+    var cards = profileCards();
+    var index = cards.indexOf(key) + 1;
+    return { eyebrow: String(index).padStart(2, "0"), label: label, art: art, total: cards.length + 1, index: index };
+  }
+
+  function profileNext(key) {
+    // a basement given on the summary's 규모 brings its parking card before the summary
+    if (state.profileEditing && key === "scale" && state.answers.basementFloors !== 0 && !state.answers.parking) {
+      askParking();
+      return;
+    }
+    if (state.profileEditing) { state.profileEditing = false; showSummary(); return; }
+    var cards = profileCards();
+    var i = cards.indexOf(key);
+    if (i + 1 < cards.length) profileAsk(cards[i + 1])(); else showSummary();
+  }
+
+  function knownAnswer(value) { return value && value !== UNKNOWN ? value : null; }
+
+  // what the server keeps (core/quantity_views.py _clean_project_profile): unknowns are null
+  function profilePayload() {
+    var a = state.answers;
+    return {
+      project_name: a.projectName || null, project_type: knownAnswer(a.projectType),
+      structure_type: knownAnswer(a.structureType), building_count: a.buildingCount,
+      basement_floors: a.basementFloors, above_floors: a.aboveFloors,
+      parking: a.basementFloors === 0 ? null : knownAnswer(a.parking),
+      foundation_type: knownAnswer(a.foundationType), excavation_type: knownAnswer(a.excavationType),
+      drawing_phase: knownAnswer(a.drawingPhase)
+    };
+  }
+
+  async function askProjectName() {
+    await qCard(profileMeta("name", "Project name", "building"), "프로젝트 이름을 알려주세요.",
+      "엑셀 산출서 맨 앞에 이 이름으로 남겨요. 모르면 건너뛰어도 돼요 — 도면 표지에서 읽어 올게요.");
+    var entry = appendLeft(
+      '<div class="qd-entry"><input type="text" class="qd-input" id="qty-name-input" maxlength="80" ' +
+        'placeholder="예: OO지구 공동주택 신축공사" autocomplete="off"></div>');
+    var input = entry.querySelector("input");
+    input.value = state.answers.projectName || "";
+    var row = appendLeft(
+      '<div class="qd-actions">' +
+        '<button type="button" class="qd-btn" id="qty-name-skip">모름 · 건너뛰기</button>' +
+        '<button type="button" class="qd-btn primary" id="qty-name-go">다음 →</button>' +
+      '</div>');
+    window.setTimeout(function () { input.focus(); }, 60);
+    function done(skip) {
+      var name = skip ? "" : input.value.replace(/\s+/g, " ").trim().slice(0, 80);
+      state.answers.projectName = name || null;
+      input.disabled = true;
+      addUser(name ? esc(name) : "도면에서 읽어 주세요");
+      profileNext("name");
+    }
+    onceClick(row.querySelector("#qty-name-skip"), function () { done(true); });
+    onceClick(row.querySelector("#qty-name-go"), function () { done(false); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.isComposing && !row.getAttribute("data-used")) row.querySelector("#qty-name-go").click();
+    });
+  }
+
   async function askProjectType() {
-    askAnswer({ eyebrow: "01", label: "Project type", art: "building", total: 4, index: 1 },
-      "수량산출할 프로젝트는 어떤 유형인가요?", "수량산출 전에 몇 가지만 여쭤볼게요.",
+    askAnswer(profileMeta("type", "Project type", "building"),
+      "수량산출할 프로젝트는 어떤 유형인가요?", "용도에 따라 찾아 읽을 도면(동별 개요·부대시설 등)이 달라져요.",
       ["아파트", "일반건축물", "단독주택", "그외"],
       "어떤 유형인지 적어주세요.", "예: 오피스텔, 지식산업센터",
-      function (val) { state.answers.projectType = val; askStructureType(); });
+      function (val) { state.answers.projectType = val; profileNext("type"); });
   }
 
   async function askStructureType() {
-    askAnswer({ eyebrow: "02", label: "Main structure", art: "frame", total: 4, index: 2 },
+    askAnswer(profileMeta("structure", "Main structure", "frame"),
       "주요 구조는 무엇인가요?", "가장 큰 비중을 차지하는 구조형식을 골라주세요.",
       ["철근콘크리트조", "철근철골콘크리트조", "철골조", "그외"],
       "어떤 구조인지 적어주세요.", "예: 철골철근콘크리트 + 목조 혼합",
-      function (val) { state.answers.structureType = val; askExcavationType(); });
+      function (val) { state.answers.structureType = val; profileNext("structure"); });
+  }
+
+  // 동 수 · 지하 층수 · 지상 최고층 on one card; a blank field is 모름
+  var SCALE_FIELDS = [
+    ["buildingCount", "동 수", "개 동", 1, 200, "예: 5"],
+    ["basementFloors", "지하 층수", "개층", 0, 20, "없으면 0"],
+    ["aboveFloors", "지상 최고층", "층", 1, 150, "예: 25"]
+  ];
+
+  async function askScale() {
+    await qCard(profileMeta("scale", "Scale", "building"), "규모를 알려주세요.",
+      "도면에서 읽은 층수·동 수와 맞춰 보고, 다르면 알려 드려요. 모르는 칸은 비워 두세요.");
+    var form = appendLeft('<div class="qd-fields">' + SCALE_FIELDS.map(function (f) {
+      var value = state.answers[f[0]];
+      return '<label class="qd-field"><span>' + f[1] + '</span><div class="qd-field-box">' +
+        '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="qd-input" data-field="' + f[0] + '" ' +
+        'placeholder="' + esc(f[5]) + '" value="' + (value == null ? "" : esc(value)) + '" autocomplete="off">' +
+        '<em>' + f[2] + '</em></div></label>';
+    }).join("") + '</div>');
+    var warn = appendLeft('<p class="qd-note warn" id="qty-scale-warn" hidden></p>');
+    var row = appendLeft(
+      '<div class="qd-actions">' +
+        '<button type="button" class="qd-btn primary" id="qty-scale-go">다음 →</button>' +
+      '</div>');
+    var go = row.querySelector("#qty-scale-go");
+    window.setTimeout(function () { var first = form.querySelector("input"); if (first) first.focus(); }, 60);
+
+    function read() {
+      var values = {}, bad = [];
+      SCALE_FIELDS.forEach(function (f) {
+        var text = form.querySelector('[data-field="' + f[0] + '"]').value.replace(/\s+/g, "");
+        if (!text) { values[f[0]] = null; return; }
+        var n = /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+        if (isNaN(n) || n < f[3] || n > f[4]) bad.push(topic(f[1]) + " " + f[3] + "~" + f[4] + " 사이 숫자로");
+        else values[f[0]] = n;
+      });
+      return { values: values, bad: bad };
+    }
+
+    function submit() {
+      var r = read();
+      if (r.bad.length) {
+        warn.textContent = r.bad.join(", ") + " 적어 주세요. 모르면 비워 두세요.";
+        warn.hidden = false;
+        return;
+      }
+      go.disabled = true;
+      form.querySelectorAll("input").forEach(function (i) { i.disabled = true; });
+      Object.keys(r.values).forEach(function (k) { state.answers[k] = r.values[k]; });
+      if (state.answers.basementFloors === 0) state.answers.parking = null;
+      addUser(esc(scaleText()));
+      profileNext("scale");
+    }
+    go.addEventListener("click", submit);
+    form.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.isComposing && !go.disabled) submit(); });
+  }
+
+  // 동 수는 · 지상 최고층은: the topic particle by the last syllable's final consonant
+  function topic(word) {
+    var code = word.charCodeAt(word.length - 1) - 0xAC00;
+    return word + (code >= 0 && code < 11172 && code % 28 ? "은" : "는");
+  }
+
+  function scaleText() {
+    var a = state.answers, parts = [];
+    parts.push(a.buildingCount != null ? a.buildingCount + "개 동" : "동 수 모름");
+    parts.push(a.basementFloors === 0 ? "지하 없음" : (a.basementFloors != null ? "지하 " + a.basementFloors + "개층" : "지하 모름"));
+    parts.push(a.aboveFloors != null ? "지상 " + a.aboveFloors + "층" : "지상 모름");
+    return parts.join(" · ");
+  }
+
+  async function askParking() {
+    askAnswer(profileMeta("parking", "Parking", "ground"),
+      "지하주차장은 어떤 형태인가요?", "주차장 구간 도면을 동과 따로 찾고, 도면 개요와 맞춰 보는 데 써요.",
+      ["통합 지하주차장", "동별 지하층만", "지하주차장 없음", UNKNOWN],
+      "", "",
+      function (val) { state.answers.parking = val; profileNext("parking"); });
+  }
+
+  async function askFoundationType() {
+    askAnswer(profileMeta("foundation", "Foundation", "ground"),
+      "기초는 어떤 형식인가요?", "구조일반사항의 기초형식과 맞춰 보고, 기초 도면을 찾는 데 써요.",
+      ["매트기초", "독립·줄기초", "말뚝기초", "그외", UNKNOWN],
+      "어떤 기초인지 적어주세요.", "예: PHC 파일 + 매트 혼용",
+      function (val) { state.answers.foundationType = val; profileNext("foundation"); });
   }
 
   async function askExcavationType() {
-    askAnswer({ eyebrow: "03", label: "Excavation", art: "ground", total: 4, index: 3 },
+    askAnswer(profileMeta("excavation", "Excavation", "ground"),
       "터파기는 어떤 방식인가요?", "지하층 굴착 방식에 따라 터파기·되메우기 산출이 달라져요.",
-      ["오픈컷", "CIP등 흙막이공사", "그외"],
+      ["오픈컷", "CIP등 흙막이공사", "그외", UNKNOWN],
       "어떤 방식인지 적어주세요.", "예: 어스앵커 + 토류판",
-      function (val) { state.answers.excavationType = val; showSummary(); });
+      function (val) { state.answers.excavationType = val; profileNext("excavation"); });
+  }
+
+  async function askDrawingPhase() {
+    askAnswer(profileMeta("phase", "Drawing set", "pdf"),
+      "올리실 도면은 어느 단계 도면인가요?", "허가·계획 도면은 일람표·배근도가 빠진 경우가 많아, 업로드 점검에서 미리 알려 드려요.",
+      ["실시설계", "허가·계획설계", "시공상세(샵)", UNKNOWN],
+      "", "",
+      function (val) { state.answers.drawingPhase = val; profileNext("phase"); });
+  }
+
+  // [card key, label, shown value] in card order; the parking row only with a basement
+  function profileRows() {
+    var a = state.answers;
+    function shown(value) { return knownAnswer(value) || "모름 · 도면에서 확인"; }
+    var rows = [
+      ["name", "프로젝트명", a.projectName || "도면 표지에서 읽기"],
+      ["type", "프로젝트 유형", shown(a.projectType)],
+      ["structure", "주요 구조", shown(a.structureType)],
+      ["scale", "규모", scaleText()]
+    ];
+    if (a.basementFloors !== 0) rows.push(["parking", "지하주차장", shown(a.parking)]);
+    rows.push(["foundation", "기초 형식", shown(a.foundationType)],
+              ["excavation", "터파기", shown(a.excavationType)],
+              ["phase", "도면 단계", shown(a.drawingPhase)]);
+    return rows;
   }
 
   async function showSummary() {
-    await qCard({ eyebrow: "04", label: "Confirm", art: "check", total: 4, index: 4 },
-      "입력하신 내용이 맞는지 확인해 주세요.");
-    appendLeft(
-      '<div class="qd-stats">' +
-        '<div class="qd-stat"><span>프로젝트 유형</span><b>' + esc(state.answers.projectType) + '</b></div>' +
-        '<div class="qd-stat"><span>주요 구조</span><b>' + esc(state.answers.structureType) + '</b></div>' +
-        '<div class="qd-stat"><span>터파기</span><b>' + esc(state.answers.excavationType) + '</b></div>' +
-      '</div>'
+    stageStep(1);
+    state.profileEditing = false;
+    var total = profileCards().length + 1;
+    await qCard({ eyebrow: String(total).padStart(2, "0"), label: "Confirm", art: "check", total: total, index: total },
+      "입력하신 내용이 맞는지 확인해 주세요.", "고칠 항목은 눌러서 바로 고칠 수 있어요.");
+    var stats = appendLeft(
+      '<div class="qd-stats qd-profile">' + profileRows().map(function (r) {
+        return '<button type="button" class="qd-stat qd-stat-edit" data-edit="' + r[0] + '">' +
+          '<span>' + esc(r[1]) + '</span><b>' + esc(r[2]) + '</b><i>고치기</i></button>';
+      }).join("") + '</div>'
     );
     var row = appendLeft(
       '<div class="qd-actions">' +
-        '<button type="button" class="qd-btn" id="qty-summary-edit">다시 고르기</button>' +
+        '<button type="button" class="qd-btn" id="qty-summary-edit">처음부터 다시 고르기</button>' +
         '<button type="button" class="qd-btn primary" id="qty-summary-go">맞아요, 다음으로 →</button>' +
       '</div>'
     );
+    function lock() {
+      row.setAttribute("data-used", "1");
+      row.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+      stats.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    }
+    stats.querySelectorAll("[data-edit]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        if (row.getAttribute("data-used")) return;
+        lock();
+        state.profileEditing = true;
+        profileAsk(button.getAttribute("data-edit"))();
+      });
+    });
     onceClick(row.querySelector("#qty-summary-edit"), function () {
+      stats.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
       addUser("다시 고를게요");
-      state.answers = { projectType: null, structureType: null, excavationType: null };
-      askProjectType();
+      state.answers = emptyAnswers();
+      askProjectName();
     });
     onceClick(row.querySelector("#qty-summary-go"), function () {
+      stats.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
       addUser("확인했어요");
       startUploadStep();
     });
+  }
+
+  // ── the start answers next to what the drawings say ──────────────────────────────────
+  // Never a correction either way: the box says where they differ, the person decides.
+  // state.profileChecks[source] = lines; every source's lines go to the Excel 기본정보 sheet.
+  state.profileChecks = {};
+
+  function structureKinds(text) {
+    var t = String(text || ""), kinds = [];
+    var src = /철골\s*철근|철근\s*철골|SRC/gi;
+    if (t.match(src)) { kinds.push("SRC"); t = t.replace(src, " "); }
+    if (/철근\s*콘크리트|R\.?C(?![A-Za-z])/i.test(t)) kinds.push("RC");
+    if (/철골|강구조|steel/i.test(t)) kinds.push("S");
+    return kinds;
+  }
+
+  function foundationKinds(text) {
+    var t = String(text || ""), kinds = [];
+    if (/매트|온통|MAT/i.test(t)) kinds.push("MAT");
+    if (/독립|줄\s*기초|확대\s*기초|FOOTING/i.test(t)) kinds.push("FOOT");
+    if (/말뚝|파일|PILE|PHC|현장\s*타설|강관/i.test(t)) kinds.push("PILE");
+    return kinds;
+  }
+
+  // both sides named a kind, and none is shared
+  function kindsDiffer(said, read) {
+    return said.length > 0 && read.length > 0 && !said.some(function (k) { return read.indexOf(k) >= 0; });
+  }
+
+  function profileOverviewChecks(overview) {
+    var a = state.answers || {}, out = [];
+    overview = overview || {};
+    function differ(label, said, read, unit) { out.push(label + ": 입력 " + said + unit + " · 도면 개요 " + read + unit); }
+    if (a.basementFloors != null && overview.basement_floor_count != null &&
+        Number(overview.basement_floor_count) !== a.basementFloors) {
+      differ("지하 층수", a.basementFloors, overview.basement_floor_count, "개층");
+    }
+    if (a.aboveFloors != null && overview.aboveground_max_floor != null &&
+        Number(overview.aboveground_max_floor) !== a.aboveFloors) {
+      differ("지상 최고층", a.aboveFloors, overview.aboveground_max_floor, "층");
+    }
+    var buildings = (overview.buildings || []).filter(function (b) { return b && b.label; }).length;
+    if (a.buildingCount != null && buildings && buildings !== a.buildingCount) {
+      differ("동 수", a.buildingCount, buildings, "개 동");
+    }
+    if (overview.structure_type && kindsDiffer(structureKinds(knownAnswer(a.structureType)), structureKinds(overview.structure_type))) {
+      out.push("주요 구조: 입력 " + a.structureType + " · 도면 개요 " + overview.structure_type);
+    }
+    var usage = String(overview.usage || ""), type = knownAnswer(a.projectType);
+    if (usage && type) {
+      var housing = /공동주택|아파트/.test(usage);
+      var other = /근린|업무|판매|공장|창고|교육|의료|숙박|오피스텔|문화|운동/.test(usage);
+      if ((type === "아파트" && !housing) || (type === "일반건축물" && housing && !other) ||
+          (type === "단독주택" && !/단독|다가구|다중/.test(usage))) {
+        out.push("프로젝트 유형: 입력 " + type + " · 도면 개요 용도 " + usage);
+      }
+    }
+    if (a.parking === "지하주차장 없음" && overview.underground_parking_note) {
+      out.push("지하주차장: 입력 없음 · 도면 개요 " + overview.underground_parking_note);
+    }
+    return out;
+  }
+
+  function profileSpecChecks(spec) {
+    var a = state.answers || {}, info = (spec || {}).basic_info || {}, out = [];
+    function read(key) {
+      var item = info[key];
+      var value = item && typeof item === "object" && !Array.isArray(item) ? item.value : item;
+      return value == null ? "" : String(value);
+    }
+    var foundation = read("foundation_type");
+    if (foundation && kindsDiffer(foundationKinds(knownAnswer(a.foundationType)), foundationKinds(foundation))) {
+      out.push("기초 형식: 입력 " + a.foundationType + " · 구조일반사항 " + foundation);
+    }
+    var system = read("structure_system");
+    if (system && kindsDiffer(structureKinds(knownAnswer(a.structureType)), structureKinds(system))) {
+      out.push("주요 구조: 입력 " + a.structureType + " · 구조일반사항 " + system);
+    }
+    return out;
+  }
+
+  // the deepest basement among the painted plans (지하2층, B2, B2F ...)
+  function profileFloorChecks(floors) {
+    var a = state.answers || {};
+    if (a.basementFloors == null || !(floors || []).length) return [];
+    var deepest = 0;
+    floors.forEach(function (f) {
+      var m = String(f.floor || "").match(/지하\s*(\d{1,2})|\bB(\d{1,2})/i);
+      if (m) deepest = Math.max(deepest, Number(m[1] || m[2]));
+    });
+    if (deepest === a.basementFloors) return [];
+    return [deepest
+      ? "지하 층수: 입력 " + (a.basementFloors ? a.basementFloors + "개층" : "없음") + " · 칠한 평면은 지하 " + deepest + "층까지"
+      : "지하 층수: 입력 " + a.basementFloors + "개층 · 칠한 평면에서 지하층을 찾지 못했어요 (지하 평면이 빠졌는지 확인해 주세요)"];
+  }
+
+  function profileCheckBox(source, lines, title, note) {
+    state.profileChecks[source] = lines;
+    if (!lines.length) return "";
+    return '<div class="qty-unconfirmed-box qty-profile-check">' +
+      '<div class="qty-unconfirmed-title">' + esc(title) + ' (' + lines.length + '건)</div>' +
+      lines.map(function (t) { return '<div class="qty-unconfirmed-line">• ' + esc(t) + '</div>'; }).join("") +
+      '<div class="qty-unconfirmed-note">' + esc(note) + '</div></div>';
+  }
+
+  function profileCheckLines() {
+    return Object.keys(state.profileChecks).reduce(function (all, key) {
+      return all.concat(state.profileChecks[key] || []);
+    }, []);
   }
 
   // ── uploads ──────────────────────────────────
@@ -5754,6 +6094,10 @@ body.cbl-modal-open {
     if (scan.complete === false) {
       appendLeft('<p class="qd-note warn">일부 파일은 시간 안에 다 열지 못했어요. 그 도면은 AI 판독 때 다시 확인해요.</p>');
     }
+    if (open.length && (state.answers || {}).drawingPhase === "허가·계획설계") {
+      appendLeft('<p class="qd-note warn">허가·계획 단계 도면이라고 하셨죠. 이 단계 도면은 일람표·배근도가 빠진 경우가 많아, ' +
+        '못 찾은 도면만큼 철근은 정해 둔 값(가정)으로 채우거나 산출에서 빠지는 항목이 늘 수 있어요.</p>');
+    }
     function count(items) {
       var ok = (items || []).filter(function (i) { return i.status === "confirmed"; }).length;
       return ok + ' <em>/ ' + (items || []).length + '</em>';
@@ -6054,8 +6398,11 @@ body.cbl-modal-open {
       narrate("노란색이 골조, 초록색이 조적이에요. 층마다 맞는지 봐주세요.");
       var buildings = [];
       floors.forEach(function (f) { if (buildings.indexOf(f.building) < 0) buildings.push(f.building); });
+      var floorProfile = profileFloorChecks(floors);
+      state.profileChecks.floors = floorProfile;
       root.innerHTML =
         (result && result.partial ? '<p class="qd-note warn">도면이 많아 제한 시간 안에 일부만 칠했어요. 구조평면을 먼저 읽었고, 나머지는 AI 판독에서 확인해요.</p>' : '') +
+        floorProfile.map(function (t) { return '<p class="qd-note warn">시작할 때 알려주신 규모와 달라요 — ' + esc(t) + '</p>'; }).join("") +
         '<p class="qd-sub">노란색이 골조(콘크리트), 초록색이 조적이에요. 층을 고르면 크게 보이고, 휠·드래그로 확대해 볼 수 있어요.</p>' +
         '<div class="qd-floor">' +
           '<nav class="qd-floor-rail" aria-label="층 목록">' + buildings.map(function (b) {
@@ -6409,6 +6756,7 @@ body.cbl-modal-open {
     state.elevCadFiles.forEach(function (f) { fd.append("cad_files", f); });
     if (correctionContext) fd.append("correction_context", correctionContext);
     if (state.drawingNotes) fd.append("drawing_notes", state.drawingNotes);
+    fd.append("project_profile", JSON.stringify(profilePayload()));
     if (force) fd.append("force", "true");
 
     function fail(msg) {
@@ -6858,6 +7206,10 @@ body.cbl-modal-open {
       if (unconfirmedHtml) appendLeft(unconfirmedHtml);
       var conflictHtml = buildOverviewConflictBox(overview.conflicts);
       if (conflictHtml) appendLeft(conflictHtml);
+      var profileHtml = profileCheckBox("overview", profileOverviewChecks(overview),
+        "시작할 때 알려주신 내용과 도면 개요가 달라요",
+        "도면이 맞으면 그대로 진행하고, 판독이 틀렸으면 \"아니요, 수정할게요\"로 알려 주세요.");
+      if (profileHtml) appendLeft(profileHtml);
 
       var warnings = overviewReferenceWarnings(overview);
       var hasOverviewWarnings = warnings.length ||
@@ -6969,6 +7321,10 @@ body.cbl-modal-open {
         "확인되지 않은 기준은 후속 콘크리트·철근·거푸집 수량산출에 적용하지 않습니다."
       );
       if (unconfirmedHtml) appendLeft(unconfirmedHtml);
+      var profileSpecHtml = profileCheckBox("general_spec", profileSpecChecks(generalSpec),
+        "시작할 때 알려주신 내용과 구조일반사항이 달라요",
+        "구조일반사항이 맞으면 그대로 진행하고, 판독이 틀렸으면 \"수정할게요\"로 알려 주세요.");
+      if (profileSpecHtml) appendLeft(profileSpecHtml);
       if (!hasValidValues) {
         appendLeft('<div class="qty-spec-card"><div class="qty-spec-empty">구조일반사항을 확인하지 못했습니다</div></div>');
         askChoice(["다시 확인", "도면 추가/교체", "미확인 항목 직접 입력"], function (val) {
@@ -8765,7 +9121,8 @@ body.cbl-modal-open {
       res = await fetch("/api/quantity/download-excel/", {
         method: "POST",
         headers: { "X-CSRFToken": csrfToken(), "Content-Type": "application/json" },
-        body: JSON.stringify({ results: lastAnalysisResults })
+        body: JSON.stringify({ results: lastAnalysisResults, project_profile: profilePayload(),
+                               project_profile_checks: profileCheckLines() })
       });
     } catch (e) {
       var netMsg = e && e.message ? e.message : String(e);
@@ -9424,7 +9781,7 @@ body.cbl-modal-open {
     stageStep(1);
     if (!window.cblQuantityStage) await addBot("안녕하세요. AI 구조산출 자동화 봇입니다.", 200);
     if (!deck) await addBot("수량산출 전 몇가지 궁금한점이 있습니다.", 350);
-    askProjectType();
+    askProjectName();
   }
 
   modal.querySelectorAll("[data-cbl-qty-close]").forEach(function (el) {
