@@ -3112,7 +3112,16 @@ function cblRenderStaticCachedV11(){
           l.stroke,
           l.lineWidth,
           l.currentLineType,
-          l.rawFromOriginalDxf
+          l.rawFromOriginalDxf,
+          // A layer's linetype/lineweight picked in the layer panel changes
+          // how its objects draw; without them the old bitmap stayed until
+          // the next zoom (Phantom drawn solid until then).
+          l.cblRawLineType,
+          l.cblLineType,
+          l.lineType,
+          l.linetype,
+          l.cblLineWeightKind,
+          l.cblLineWeightMm
         ].join(':');
       }).join('|');
     } catch(e) {
@@ -9577,6 +9586,8 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
 
     newBtn.dataset.cblRealSaveAsButtonV4 = "1";
     newBtn.setAttribute("title", "DWG 다른 이름으로 저장");
+    // The copy's accessible name is its own text, not the Save button's ("저장Ctrl+S").
+    newBtn.setAttribute("aria-label", String(newBtn.textContent || "").replace(/\s+/g, " ").trim() || "다른이름 Ctrl+Shift+S");
     newBtn.style.cursor = "pointer";
     newBtn.style.display = "";
 
@@ -18403,7 +18414,17 @@ function cblLtAliasV3LayerOfShape(s){
   }
 }
 
-function cblLtAliasV3ShapeLt(s){
+// For drawing only (saves keep cblLtAliasV3Norm): "dash-dot" is the layer
+// panel's value for both Center and DashDot, and DashDotDot is saved as
+// DIVIDE; cblLtAliasV3Norm reads all of them as Hidden because they hold DASH.
+function cblLtAliasV3DrawNorm(v){
+  var k = cblLtAliasV3Key(v);
+  if (k === "DASHDOT" || k === "DASHDOT2" || k === "DASHDOTX2") return "Center";
+  if (k.indexOf("DASHDOTDOT") >= 0) return "Border";
+  return cblLtAliasV3Norm(v);
+}
+
+function cblLtAliasV3ShapeLt(s, forDraw){
   var ly = cblLtAliasV3LayerOfShape(s);
 
   var vals = [
@@ -18423,7 +18444,7 @@ function cblLtAliasV3ShapeLt(s){
     var raw = vals[i];
     if (!raw) continue;
 
-    var n = cblLtAliasV3Norm(raw);
+    var n = forDraw ? cblLtAliasV3DrawNorm(raw) : cblLtAliasV3Norm(raw);
 
     if (n !== "Continuous" && n !== "ByLayer" && n !== "ByBlock") {
       return n;
@@ -18541,7 +18562,7 @@ function cblLtAliasV3InstallApSt(){
         return;
       }
 
-      var lt = cblLtAliasV3ShapeLt(s);
+      var lt = cblLtAliasV3ShapeLt(s, true);
       var pat = cblLtAliasV3Pattern(lt);
       var sc = (typeof vScale === "number" && vScale) ? vScale : 1;
 
@@ -41476,7 +41497,11 @@ window.cblSnapResidueGateStatusV12 = function(){
     var deletedLayers=Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1)?window.CBL_FREE_DWG_DELETED_LAYERS_V1:[];
     var deleteLayerOps=deletedLayers.filter(function(nm,i){
       return deletedLayers.indexOf(nm)===i&&originalLayers.indexOf(nm)>=0&&!layers().some(function(l){return dwgLayerNameV1(l)===nm;});
-    }).map(function(nm){return {type:'delete_layer',name:nm};});
+    }).map(function(nm){
+      // A layer renamed before it was deleted: the save's messages name it as the user knew it.
+      var label=deletedLayers.labels&&Object.prototype.hasOwnProperty.call(deletedLayers.labels,nm)?String(deletedLayers.labels[nm]||''):'';
+      return label&&label!==nm?{type:'delete_layer',name:nm,label:label}:{type:'delete_layer',name:nm};
+    });
     // A block made with BLOCK (B) is defined in the DWG before its first insert.
     var dwgBlockNames=(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).map(function(x){return String(x).toLowerCase();});
     var editorBlocks=window.blocks&&typeof window.blocks==='object'?window.blocks:{},blockOps=[],blocksMade={};
@@ -41903,7 +41928,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         writeCompleted=true;
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:binaryPrepared});pack.restoreOutputHandlesV1=null;
         window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:binaryBytes.byteLength,saved:true,nativePicker:true,delivery:'binary'};
-        if(typeof setHint==='function')setHint('DWG 저장 완료: '+commitResult.filename);
+        if(typeof setHint==='function')setHint('DWG 저장 완료(AutoCAD 2004 형식): '+commitResult.filename);
         resetFreeDwgSaveStateV1();
         return true;
       }
@@ -41931,11 +41956,11 @@ window.cblSnapResidueGateStatusV12 = function(){
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:tokenPrepared});pack.restoreOutputHandlesV1=null;
         if(options.saveAs&&window.CBL_FREE_DWG_SAVE_AS_STATUS_V1){window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveStarted=false;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.downloadedName=delivery.filename;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveCompleted=true;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.dialogOpened=false;}
         if(nativeSaved){
-          if(typeof setHint==='function')setHint('DWG 저장 완료: '+commitResult.filename);
+          if(typeof setHint==='function')setHint('DWG 저장 완료(AutoCAD 2004 형식): '+commitResult.filename);
           window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:Number(delivery.size),saved:true,nativePicker:true};
         }else{
           var downloadReport=prepareHttpDwgDownloadV1(delivery.download_url,delivery.filename,delivery.size);
-          if(typeof setHint==='function')setHint('DWG 다운로드 시작: '+downloadReport.filename);
+          if(typeof setHint==='function')setHint('DWG 다운로드 시작(AutoCAD 2004 형식): '+downloadReport.filename);
           window.CBL_FREE_DWG_LAST_SAVE={converter:'free-acadsharp-dwg-writer',targetVersion:'AC1018',oda_used:false,v29_used:false,ops:pack.ops.length,bytes:downloadReport.bytes,downloadUrl:downloadReport.url,exported:true};
         }
       }
@@ -42246,7 +42271,30 @@ window.cblSnapResidueGateStatusV12 = function(){
     var nm=lname(l);if(list.indexOf(nm)<0)return null;
     return allLayers().some(function(o){return o&&o!==l&&o._cblDwgName===nm;})?null:nm;
   };
-  function objectsOn(l){var id=Number(l&&l.id),n=0;allShapes().forEach(function(s){if(s&&Number(s.layId!=null?s.layId:1)===id)n++;});return n;}
+  function onLayer(s,id){return !!s&&Number(s.layId!=null?s.layId:1)===id;}
+  // The block whose definition an opened DWG's piece comes from (shown
+  // through an insert), or ''.  An insert's own attribute and the pieces of a
+  // dimension, leader or hatch are that object's, not a definition's.
+  function definitionBlockOf(s){
+    if(!s||s.cblOwnerTypeV1||/^ATTRIB$/i.test(String(s.rawDxfType||'')))return '';
+    if(!(s.blockChild===true||s.isBlockChild===true||s.fromBlock===true||s.parentBlockName||s.parentInsertName))return '';
+    return String(s.parentBlockName||s.parentInsertName||'');
+  }
+  function objectsOn(l){var id=Number(l&&l.id),n=0;allShapes().forEach(function(s){if(onLayer(s,id)&&!definitionBlockOf(s))n++;});return n;}
+  // Objects on the layer inside the block definitions the editor holds: the
+  // blocks made here (window.blocks) and the opened DWG's inserted blocks.
+  // A definition's object counts once however often the block is inserted.
+  function blockObjectsOn(l){
+    var id=Number(l&&l.id),out={},seen={};
+    function add(name,key){if(seen[name+'\n'+key])return;seen[name+'\n'+key]=true;out[name]=(out[name]||0)+1;}
+    var defs=window.blocks&&typeof window.blocks==='object'?window.blocks:{};
+    Object.keys(defs).forEach(function(name){
+      var list=defs[name]&&Array.isArray(defs[name].shapes)?defs[name].shapes:[];
+      list.forEach(function(s,i){if(onLayer(s,id))add(name,'#'+i);});
+    });
+    allShapes().forEach(function(s,i){var name=definitionBlockOf(s);if(name&&onLayer(s,id))add(name,String(s.sourceHandle||s.handle||'#'+i));});
+    return out;
+  }
   function current(){var id=Number(window.actLay);return allLayers().find(function(l){return Number(l.id)===id;})||null;}
   function makeCurrent(l){if(!l)return;try{if(typeof window.setActLayer==='function'){window.setActLayer(l.id);return;}}catch(e){}window.actLay=l.id;}
   function refresh(){
@@ -42284,10 +42332,22 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(isProtected(nm)){hint("'"+nm+"' 레이어는 지울 수 없습니다");return false;}
     var n=objectsOn(l);
     if(n){hint("'"+nm+"' 레이어에 객체 "+n+"개가 있어 지울 수 없습니다. 객체를 다른 레이어로 옮기거나 지운 뒤 다시 지워 주세요");return false;}
+    // AutoCAD keeps a layer a block definition uses (the save would be refused).
+    var inBlocks=blockObjectsOn(l),blockNames=Object.keys(inBlocks);
+    if(blockNames.length){
+      var m=blockNames.reduce(function(t,k){return t+inBlocks[k];},0);
+      hint("'"+nm+"' 레이어는 블록 "+blockNames.map(function(k){return "'"+k+"'";}).join(', ')+" 안의 객체 "+m+"개가 쓰고 있어 지울 수 없습니다. 블록 정의에 쓰인 레이어는 그 블록 정의가 남아 있는 동안 지울 수 없습니다");
+      return false;
+    }
     var ls=allLayers(),idx=ls.indexOf(l);if(idx<0)return false;
-    // The save purges it from the DWG.
+    // The save purges it from the DWG.  The name it had here (a renamed
+    // layer) goes with it, for the save's messages.
     var dwgName=dwgMode()?window.cblDwgLayerNameV1(l):null;
-    if(dwgName){if(!Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1))window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];window.CBL_FREE_DWG_DELETED_LAYERS_V1.push(dwgName);}
+    if(dwgName){
+      if(!Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1))window.CBL_FREE_DWG_DELETED_LAYERS_V1=[];
+      var deleted=window.CBL_FREE_DWG_DELETED_LAYERS_V1;deleted.push(dwgName);
+      if(!deleted.labels)deleted.labels={};deleted.labels[dwgName]=nm;
+    }
     ls.splice(idx,1);
     makeCurrent(ls.find(function(x){return lname(x)==='0';})||ls[0]);
     refresh();hint("레이어 '"+nm+"'를 지웠습니다");
@@ -42463,7 +42523,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     window.blocks[name]={shapes:sel.map(function(s){var c=window.cloneJ(s);window.mvS(c,-cx,-cy);return c;})};
     window.shapes=allShapes().filter(function(s){return sel.indexOf(s)<0;});
     var lay=current();
-    window.shapes.push({type:'blockref',name:name,x:cx,y:cy,scale:1,layId:lay?lay.id:1,stroke:lay&&lay.color||'#ffffff',fill:'none',lineWidth:1,opacity:1,dash:'solid'});
+    // Its colour, linetype and lineweight are ByLayer, as AutoCAD's BLOCK makes it.
+    window.shapes.push({type:'blockref',name:name,x:cx,y:cy,scale:1,layId:lay?lay.id:1,stroke:lay&&lay.color||'#ffffff',fill:'none',lineWidth:1,opacity:1,dash:'solid',
+      cblRawAci:256,cblRawLinetype:'ByLayer',cblRawLineType:'ByLayer',cblRawLineWeight:-1});
     window.sel=[];
     try{window.saveH();window.updUI();window.updBlkList();}catch(e){}
     refresh();

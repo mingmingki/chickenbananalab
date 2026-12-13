@@ -112,6 +112,42 @@ class CadLayerRuleTests(SimpleTestCase):
         self.assertEqual(result[2], ["0", "WALL", "NEW"])
         self.assertEqual(result[3], 3)
 
+    def test_a_layer_used_inside_a_block_made_here_is_not_deleted(self):
+        # B moved WALL's lines into E2EBLK, inserted on layer 0: the save would be refused.
+        result = self.run_rules("""
+            window.blocks = {E2EBLK: {shapes: [%s, %s, %s]}, OTHER: {shapes: [%s]}};
+            return [window.deleteLayer(), hints[0], %s, window.CBL_FREE_DWG_DELETED_LAYERS_V1 || null];
+        """ % (json.dumps(_line_on(2)), json.dumps(_line_on(2)), json.dumps(_line_on(2)), json.dumps(_line_on(1)), self.names()),
+            act=2, shapes=[{"type": "blockref", "name": "E2EBLK", "x": 0, "y": 0, "layId": 1}])
+        self.assertEqual(result, [False, "'WALL' 레이어는 블록 'E2EBLK' 안의 객체 3개가 쓰고 있어 지울 수 없습니다. "
+                                         "블록 정의에 쓰인 레이어는 그 블록 정의가 남아 있는 동안 지울 수 없습니다",
+                                  ["0", "WALL", "NEW"], None])
+
+    def test_a_layer_used_inside_a_block_of_the_opened_dwg_names_the_block(self):
+        # Two inserts of E2EBLK show its three lines twice; they are one definition's three objects.
+        pieces = [_line_on(2, blockChild=True, parentBlockName="E2EBLK", parentInsertName="E2EBLK", sourceHandle=h,
+                           ownerSourceHandle=owner)
+                  for owner in ("96", "98") for h in ("54", "55", "56")]
+        inserts = [{"type": "blockref", "name": "E2EBLK", "x": 0, "y": 0, "layId": 1, "handle": h} for h in ("96", "98")]
+        result = self.run_rules("return [window.deleteLayer(), hints[0]];", act=2, shapes=inserts + pieces)
+        self.assertEqual(result, [False, "'WALL' 레이어는 블록 'E2EBLK' 안의 객체 3개가 쓰고 있어 지울 수 없습니다. "
+                                         "블록 정의에 쓰인 레이어는 그 블록 정의가 남아 있는 동안 지울 수 없습니다"])
+        # Objects of the drawing itself are named first: those can be moved or erased here.
+        attrib = _line_on(2, blockChild=True, parentBlockName="E2EBLK", rawDxfType="ATTRIB", sourceHandle="57")
+        dimension_piece = _line_on(2, blockChild=True, parentBlockName="*D1", cblOwnerTypeV1="DIMENSION", sourceHandle="60")
+        for extra in (_line_on(2), attrib, dimension_piece):
+            with self.subTest(extra=extra):
+                result = self.run_rules("return [window.deleteLayer(), hints[0]];", act=2, shapes=inserts + pieces + [extra])
+                self.assertEqual(result[0], False)
+                self.assertTrue(result[1].startswith("'WALL' 레이어에 객체 1개가 있어 지울 수 없습니다"), result[1])
+
+    def test_a_renamed_layer_of_the_file_keeps_its_editor_name_for_the_save(self):
+        result = self.run_rules("""
+            window.renameLayer(); window.deleteLayer();
+            var d = window.CBL_FREE_DWG_DELETED_LAYERS_V1; return [d.slice(), d.labels];
+        """, act=2, answers=["벽체"])
+        self.assertEqual(result, [["WALL"], {"WALL": "벽체"}])
+
     def test_an_empty_new_layer_is_deleted_and_0_becomes_current(self):
         result = self.run_rules("return [window.deleteLayer(), %s, window.actLay, hints[0]];" % self.names(), act=3)
         self.assertEqual(result[:3], [True, ["0", "WALL"], 1])
@@ -354,6 +390,30 @@ class CadNewLayerSaveOpsTests(SimpleTestCase):
             ("add_line", "벽체", None), ("delete_layer", "OLD", None)])
         # The renamed layer is compared with the file's WALL: an unchanged colour is not sent.
         self.assertFalse(any(o["type"] == "update_layer" and o["name"] == "벽체" for o in ops))
+
+    def test_a_layer_renamed_before_it_was_deleted_carries_its_editor_name(self):
+        # The writer names the file's layer when it refuses; the label is the name the user saw.
+        setup = self.DWG_SETUP + "var d=['OLD','WALL'];d.labels={OLD:'옛 레이어',WALL:'WALL'};window.CBL_FREE_DWG_DELETED_LAYERS_V1=d;"
+        ops = self.raw_ops([LAYER0], [], setup)
+        self.assertEqual([o for o in ops if o["type"] == "delete_layer"],
+                         [{"type": "delete_layer", "name": "OLD", "label": "옛 레이어"}, {"type": "delete_layer", "name": "WALL"}])
+
+    def test_a_block_made_with_b_is_inserted_bylayer(self):
+        # The reference B leaves on the current layer, as AutoCAD's BLOCK: colour, linetype and lineweight ByLayer.
+        made = subprocess.run([NODE, "-e", RULES_HARNESS % {
+            "layers": json.dumps([LAYER0]), "act": 1, "dwg": "true", "file": json.dumps(["0"]), "answers": json.dumps(["BLK1"]),
+            "shapes": json.dumps([{"type": "line", "layId": 1, "x1": 0, "y1": 0, "x2": 100, "y2": 0,
+                                   "cblRawAci": 256, "cblRawLineType": "ByLayer"}]),
+            "script": _rules_source(_html()),
+            "body": "window.sel = window.shapes.slice(); window.makeBlock(); return [window.blocks, window.shapes];"}],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        blocks, shapes = json.loads(made.stdout)
+        # Layer 0's own linetype is Phantom here, so a copied layer linetype would show.
+        phantom0 = dict(LAYER0, cblRawLineType="Phantom", cblLineType="Phantom", lineType="Phantom")
+        ops = self.raw_ops([phantom0], shapes, "window.blocks=%s;" % json.dumps(blocks))
+        insert = next(o for o in ops if o["type"] == "add_insert")
+        self.assertEqual((insert["blockName"], insert["aci"], insert["linetype"], insert["lineweight"]), ("BLK1", 256, "ByLayer", -1))
 
     def test_a_new_block_is_defined_before_its_first_insert(self):
         blocks = ("window.blocks={BLK1:{shapes:[{type:'line',layId:1,x1:-50,y1:0,x2:50,y2:0},{type:'circle',layId:1,cx:0,cy:0,r:10}]},"

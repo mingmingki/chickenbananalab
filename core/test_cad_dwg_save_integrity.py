@@ -257,6 +257,16 @@ class CadFreeDwgSaveAsShortcutTests(SimpleTestCase):
         self.assertIn("freeDwgLocal === true", run_save_as)
         self.assertLess(run_save_as.index("freeDwgLocal === true"), run_save_as.index("ev.preventDefault()"))
 
+    def test_save_as_button_is_named_by_its_own_text(self):
+        # It is a copy of the Save button, whose aria-label ("저장Ctrl+S") came along.
+        html = _html()
+        start = html.index("<!-- CBLCAD_CREATE_REAL_SAVE_AS_BUTTON_V4_START -->")
+        block = html[start:html.index("<!-- CBLCAD_CREATE_REAL_SAVE_AS_BUTTON_V4_END -->", start)]
+        install = block[block.index("function installRealSaveAsButton() {"):block.index('newBtn.addEventListener("click"')]
+        label = 'newBtn.setAttribute("aria-label", String(newBtn.textContent || "").replace(/\\s+/g, " ").trim() || "다른이름 Ctrl+Shift+S");'
+        self.assertIn(label, install)
+        self.assertLess(install.index("rewriteCloneTextToSaveAs(newBtn);"), install.index(label))
+
 
 EDITOR_HARNESS = """
 var shapes = [], styl = {stroke: '#fff'}, actLay = 1, vScale = %(vscale)s, polyPts = %(poly)s, drawing = true, hint = '';

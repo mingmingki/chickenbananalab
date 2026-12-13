@@ -1,0 +1,42 @@
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
+
+
+class CadBetaNoticeTests(TestCase):
+    """The beta notice says what a DWG save produces and what the beta cannot do yet."""
+
+    def setUp(self):
+        self.client = Client()
+        self.client.force_login(get_user_model().objects.create_user(username="cad-beta", password="test-password"))
+
+    def page(self):
+        response = self.client.get("/tools/cad/?mode=free-dwg", HTTP_HOST="www.chickenbananalab.com")
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode("utf-8")
+
+    def test_notice_says_saves_are_autocad_2004_dwg(self):
+        html = self.page()
+        self.assertIn('id="cblCadBetaNoticeFormatV1"', html)
+        self.assertIn("DWG는 AutoCAD 2004 형식으로 저장됩니다.", html)
+
+    def test_notice_lists_what_the_beta_cannot_do_yet(self):
+        html = self.page()
+        self.assertIn('id="cblCadBetaNoticeLimitsV1"', html)
+        for item in ("블록 속성(ATTRIB) 문자 편집", "객체 하나의 선두께 저장", "해치·치수·다른 블록이 들어간 블록 만들기",
+                     "저장이 막힙니다 (원본 파일은 바뀌지 않습니다)"):
+            with self.subTest(item=item):
+                self.assertIn(item, html)
+
+    def test_notice_is_injected_once_before_the_closing_body(self):
+        html = self.page()
+        self.assertEqual(html.count('id="cblCadBetaNoticeV1"'), 1)
+        self.assertLess(html.index('id="cblCadBetaNoticeV1"'), html.rindex("</body>"))
+
+    def test_save_messages_name_the_saved_format(self):
+        editor = (Path(settings.BASE_DIR) / "core" / "static" / "core" / "tools" / "CBLCAD_VER2.html").read_text(encoding="utf-8")
+        self.assertEqual(editor.count("setHint('DWG 저장 완료(AutoCAD 2004 형식): '"), 2)
+        self.assertEqual(editor.count("setHint('DWG 다운로드 시작(AutoCAD 2004 형식): '"), 1)
+        self.assertNotIn("setHint('DWG 저장 완료: '", editor)
