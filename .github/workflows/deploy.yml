@@ -1,0 +1,93 @@
+name: Deploy
+
+# Every push to main deploys to the web server over SSH (deploy/remote_deploy.sh).
+# "Run workflow" on the Actions tab deploys by hand; "force" restarts even when nothing changed.
+# Until the DEPLOY_HOST, DEPLOY_USER and DEPLOY_SSH_KEY secrets are set, the run is skipped.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Restart even if the server is already up to date"
+        type: boolean
+        default: false
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the deploy settings
+        id: settings
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SSH_USER" ] || [ -z "$KEY" ]; then
+            echo "::notice title=Deploy skipped::Set the DEPLOY_HOST, DEPLOY_USER and DEPLOY_SSH_KEY secrets to deploy (docs/auto-deploy-20261213.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Set up SSH
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$PORT" -t ed25519,ecdsa,rsa "$HOST" > ~/.ssh/known_hosts 2>/dev/null
+            echo "::warning title=Server key not pinned::DEPLOY_KNOWN_HOSTS is not set, so the server key was trusted as first seen. Save the lines below as DEPLOY_KNOWN_HOSTS."
+            cat ~/.ssh/known_hosts
+          fi
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::Could not read the server's SSH key from $HOST:$PORT"; exit 1; }
+
+      - name: Deploy
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_SERVICE: ${{ vars.DEPLOY_SERVICE }}
+          DEPLOY_PYTHON: ${{ vars.DEPLOY_PYTHON }}
+          DEPLOY_HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL || 'https://www.abchickend.com/' }}
+          DEPLOY_JOB_WAIT_MINUTES: ${{ vars.DEPLOY_JOB_WAIT_MINUTES }}
+          DEPLOY_FORCE: ${{ inputs.force && '1' || '0' }}
+        run: |
+          {
+            for name in DEPLOY_PATH DEPLOY_SERVICE DEPLOY_PYTHON DEPLOY_HEALTH_URL DEPLOY_JOB_WAIT_MINUTES DEPLOY_FORCE; do
+              [ -n "${!name}" ] && printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            cat deploy/remote_deploy.sh
+          } | ssh -i ~/.ssh/deploy_key -p "$PORT" -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+                -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+                -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+                "$SSH_USER@$HOST" 'bash -s'
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
