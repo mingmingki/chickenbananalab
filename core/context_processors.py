@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -5,6 +6,29 @@ from django.utils import timezone
 from django.utils.functional import SimpleLazyObject
 
 NOTICE_LIMIT = 8
+
+# AdSense must not run on screens without publisher content: login and sign-up,
+# write/edit forms and staff tools. The AdSense crawler ignores robots.txt's
+# "User-agent: *" rules, so it fetched /accounts/login/ 45 times on 2026-12-13
+# through the login links on posts. The google-adsense-account meta tag stays
+# on every page; only the ad script is left out here.
+NO_AD_SCRIPT_PREFIXES = (
+    "/accounts/",
+    "/signup/",
+    "/profile/",
+    "/post/add/",
+    "/dashboard/",
+    "/admin/",
+    "/upload/",
+    "/experience-vault/",
+    "/mini-capcut/",
+)
+NO_AD_SCRIPT_PATTERN = re.compile(r"^/(?:post/\d+/(?:edit|delete)|comments/\d+/delete)/")
+
+
+def adsense_script_allowed(path):
+    path = path or "/"
+    return not (path.startswith(NO_AD_SCRIPT_PREFIXES) or NO_AD_SCRIPT_PATTERN.match(path))
 
 
 def site_identity(request):
@@ -14,6 +38,7 @@ def site_identity(request):
         "site_business": settings.SITE_BUSINESS,
         "coupang_ads_enabled": settings.COUPANG_ADS_ENABLED,
         "coupang_top_ad_enabled": settings.COUPANG_ADS_ENABLED and settings.COUPANG_TOP_AD_ENABLED,
+        "adsense_script_enabled": adsense_script_allowed(getattr(request, "path", "")),
     }
 
 

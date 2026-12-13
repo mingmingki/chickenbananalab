@@ -205,3 +205,79 @@ class ManageMenuTextTests(TestCase):
         page = (templates / "ai_auto_writer_manage.html").read_text(encoding="utf-8")
         self.assertNotIn("자동 공개합니다", base + page)
         self.assertIn("가치 검토를 통과한 글만 비공개 초안으로 저장되고", page)
+
+
+AD_SCRIPT = "pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+ACCOUNT_META = '<meta name="google-adsense-account" content="ca-pub-7026110887847114">'
+
+
+@override_settings(SITE_DOMAIN="testserver")
+class AdScriptOnlyOnContentPagesTests(TestCase):
+    """AdSense: no ads on screens without publisher content (2026-12-14 review)."""
+
+    def test_content_pages_load_the_ad_script(self):
+        post = Post.objects.create(category="bim", title="Revit 패밀리", content="본문", is_published=True)
+        Post.objects.create(category="construction_work", title="공사일보", content="본문", is_published=True)
+        for path in ("/", "/about/", "/bim/", "/construction-work/", post.get_absolute_url()):
+            html = self.client.get(path, follow=True).content.decode("utf-8")
+            self.assertIn(AD_SCRIPT, html, path)
+            self.assertIn(ACCOUNT_META, html, path)
+
+    def test_login_and_signup_screens_have_no_ad_script(self):
+        from allauth.socialaccount.models import SocialApp
+        from django.contrib.sites.models import Site
+
+        # The login page renders the Google button, which needs the app row the server has.
+        app = SocialApp.objects.create(provider="google", name="Google", client_id="test", secret="test")
+        app.sites.add(Site.objects.get_current())
+        for path in ("/accounts/login/", "/accounts/login/?next=/bim/", "/signup/"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.content.decode("utf-8")
+            self.assertNotIn(AD_SCRIPT, html, path)
+            self.assertIn(ACCOUNT_META, html, path)
+
+    def test_write_and_staff_screens_have_no_ad_script(self):
+        staff = get_user_model().objects.create_user("staff", password="pw", is_staff=True, is_superuser=True)
+        self.client.force_login(staff)
+        post = Post.objects.create(category="bim", title="Revit 패밀리", content="본문", is_published=True)
+        for path in ("/post/add/?category=bim", f"/post/{post.pk}/edit/", "/dashboard/"):
+            response = self.client.get(path, HTTP_USER_AGENT="testbot")
+            self.assertEqual(response.status_code, 200, path)
+            self.assertNotIn(AD_SCRIPT, response.content.decode("utf-8"), path)
+
+    def test_path_rules(self):
+        from core.context_processors import adsense_script_allowed
+
+        for path in ("/", "/bim/", "/post/slug/revit/", "/post/12/", "/program/download/", "/community/"):
+            self.assertTrue(adsense_script_allowed(path), path)
+        for path in (
+            "/accounts/login/", "/accounts/google/login/", "/signup/", "/profile/setup/",
+            "/post/add/", "/post/12/edit/", "/post/12/delete/", "/comments/3/delete/",
+            "/dashboard/ai-post/", "/admin/", "/experience-vault/", "/mini-capcut/",
+        ):
+            self.assertFalse(adsense_script_allowed(path), path)
+
+    def test_empty_community_is_noindex_without_ads_until_a_question_is_public(self):
+        from core.models import CommunityQuestion
+
+        html = self.client.get("/community/").content.decode("utf-8")
+        self.assertEqual(robots_meta(html), ["noindex, follow"])
+        self.assertNotIn(AD_SCRIPT, html)
+        self.assertIn(ACCOUNT_META, html)
+
+        CommunityQuestion.objects.create(category="question", title="Dynamo 설치", body="질문", is_public=True)
+        html = self.client.get("/community/").content.decode("utf-8")
+        self.assertEqual(robots_meta(html), ["index, follow"])
+        self.assertIn(AD_SCRIPT, html)
+
+    def test_empty_category_has_no_ad_script_until_it_has_posts(self):
+        html = self.client.get("/construction-tech/").content.decode("utf-8")
+        self.assertNotIn(AD_SCRIPT, html)
+        Post.objects.create(category="construction_tech", title="드론 측량", content="본문", is_published=True)
+        html = self.client.get("/construction-tech/").content.decode("utf-8")
+        self.assertIn(AD_SCRIPT, html)
+
+    def test_legacy_category_has_no_ad_script(self):
+        html = self.client.get("/finance/").content.decode("utf-8")
+        self.assertNotIn(AD_SCRIPT, html)

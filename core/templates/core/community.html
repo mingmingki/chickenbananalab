@@ -3,6 +3,11 @@
 
 {% block title %}커뮤니티 | ABCHICKEND{% endblock %}
 {% block meta_description %}ABCHICKEND 커뮤니티입니다. 질문, 오류 제보, 프로그램 요청, 자주하는 질문을 확인하고 문의할 수 있습니다.{% endblock %}
+{# 공개된 문의가 없으면 안내 문구뿐인 빈 화면이라 검색과 광고에서 뺀다. #}
+{% block robots %}{% if questions %}{{ block.super }}{% else %}
+    <meta name="robots" content="noindex, follow">
+{% endif %}{% endblock %}
+{% block adsense_script %}{% if questions %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block content %}
 <style>
