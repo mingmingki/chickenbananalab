@@ -1,6 +1,6 @@
 from core import views as core_views
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
@@ -8,6 +8,8 @@ from django.templatetags.static import static as static_url
 from django.views.generic.base import RedirectView
 
 from django.contrib.sitemaps.views import sitemap
+from core import indexnow
+from core.feeds import LatestPostsFeed
 from core.sitemaps import StaticViewSitemap, PostSitemap
 from core.views import robots_txt
 
@@ -59,6 +61,10 @@ urlpatterns = [
         name="django.contrib.sitemaps.views.sitemap",
     ),
     path("robots.txt", robots_txt, name="robots_txt"),
+    # 최근 글 RSS(서치어드바이저·서치콘솔 제출용)
+    path("rss/", LatestPostsFeed(), name="rss"),
+    # IndexNow 키 파일(검색엔진이 키 주인을 확인한다)
+    re_path(r"^(?P<key_value>[A-Za-z0-9-]{8,128})\.txt$", indexnow.key_file, name="indexnow_key"),
 
     # Django 기본 로그인/로그아웃
     path("accounts/", include("django.contrib.auth.urls")),

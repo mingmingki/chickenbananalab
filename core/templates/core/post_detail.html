@@ -391,6 +391,15 @@ document.addEventListener("DOMContentLoaded", function () {
 {{ post.title }} - ABCHICKEND
 {% endblock %}
 
+{% block og_type %}article{% endblock %}
+
+{% block og_image %}{% if post.thumbnail %}<meta property="og:image" content="{{ site_origin }}{{ post.thumbnail.url }}">{% endif %}{% endblock %}
+
+{% block head_extra %}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"{{ post.title|escapejs }}","description":"{{ post.meta_description|default:post.summary|striptags|truncatechars:150|escapejs }}","datePublished":"{{ post.created_at|date:'c' }}","dateModified":"{{ post.updated_at|date:'c' }}","articleSection":"{{ category_label|escapejs }}",{% if post.thumbnail %}"image":["{{ site_origin }}{{ post.thumbnail.url }}"],{% endif %}"mainEntityOfPage":"{{ site_origin }}{{ post.get_absolute_url }}","publisher":{"@type":"Organization","name":"{{ site_name|escapejs }}"},"author":{"@type":"Organization","name":"{{ site_name|escapejs }}"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"{{ site_name|escapejs }}","item":"{{ site_origin }}/"},{% if category_url %}{"@type":"ListItem","position":2,"name":"{{ category_label|escapejs }}","item":"{{ site_origin }}{{ category_url }}"},{% endif %}{"@type":"ListItem","position":{% if category_url %}3{% else %}2{% endif %},"name":"{{ post.title|escapejs }}","item":"{{ site_origin }}{{ post.get_absolute_url }}"}]}</script>
+{% endblock %}
+
 {% block og_description %}
 {{ post.meta_description|default:post.summary|default:post.content|striptags|cut:"&nbsp;"|cut:"&amp;nbsp;"|truncatechars:150 }}
 {% endblock %}
@@ -452,6 +461,42 @@ document.addEventListener("DOMContentLoaded", function () {
     .post-content-notice.realestate {
         background: #f0fdf4;
         border-color: #bbf7d0;
+    }
+
+    .post-content .read-next,
+    .post-related {
+        margin: 30px 0;
+        padding: 18px 20px;
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+    }
+
+    .post-content .read-next strong,
+    .post-related h2 {
+        display: block;
+        margin: 0 0 8px;
+        color: #0f172a;
+        font-size: 16px;
+        font-weight: 900;
+    }
+
+    .post-content .read-next ul,
+    .post-related ul {
+        margin: 0;
+        padding-left: 1.2em;
+    }
+
+    .post-content .read-next li,
+    .post-related li {
+        margin: 6px 0;
+    }
+
+    .post-content .read-next a,
+    .post-related a {
+        color: #1d4ed8;
+        font-weight: 700;
+        overflow-wrap: anywhere;
     }
 
     .adfit-ad-box {
@@ -852,7 +897,7 @@ document.addEventListener("DOMContentLoaded", function () {
             {% if post.post_type == "video" %}
                 <span class="cbl-video-post-label">영상 해설·정보</span>
             {% endif %}
-            {{ post.content|safe }}
+            {{ content_html|safe }}
 
             {% if post.video_file and post.post_type != "video" %}
                 <div class="post-local-video-block">
@@ -927,6 +972,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 </div>
             {% endif %}
 
+            {% if related_posts and not is_english %}
+                <nav class="post-related" aria-labelledby="postRelatedTitle">
+                    <h2 id="postRelatedTitle">관련 글 더 보기</h2>
+                    <ul>
+                        {% for item in related_posts %}
+                            <li><a href="{{ item.get_absolute_url }}">{{ item.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+            {% endif %}
             <div class="adfit-ad-box">
                 <div class="adfit-label">
                     {% if is_english %}Ad{% else %}광고{% endif %}

@@ -27,7 +27,7 @@ from django.db import transaction
 from django.db.models import Q, Count, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
 from django.middleware.csrf import get_token
@@ -35,6 +35,7 @@ from django.views.decorators.http import require_POST
 from django.utils.text import slugify
 
 from .market_data import get_market_data
+from . import related_posts
 from .realestate_subscription import get_latest_subscription_items
 from .models import (
     CalendarEvent,
@@ -292,10 +293,27 @@ def get_post_detail_context(post):
     else:
         category_label = post.get_category_display()
 
+    # 태그·겨냥 검색어·제목 낱말이 겹치는 공개 글(없으면 같은 카테고리 최신 글).
+    published = Post.objects.filter(is_published=True)
+    related_order = related_posts.related_ids(post, published, limit=4)
+    by_id = {item.pk: item for item in published.filter(pk__in=related_order).only("id", "slug", "title", "category", "thumbnail", "created_at")}
+    related = [by_id[pk] for pk in related_order if pk in by_id]
+    content_html = post.content or ""
+    if not is_english:
+        # 본문 가운데쯤 관련 글 링크(검색으로 들어온 사람이 다음 글로 넘어가게, 검색엔진이 다른 글도 찾게).
+        content_html = related_posts.insert_reading_box(content_html, related[:related_posts.BOX_LINKS])
+    try:
+        category_url = reverse(post.category)
+    except NoReverseMatch:
+        category_url = ""
+
     return {
         "post": post,
         "is_english": is_english,
         "category_label": category_label,
+        "category_url": category_url,
+        "related_posts": related,
+        "content_html": content_html,
         "comments": post.comments.select_related(
             "author",
             "author__profile",

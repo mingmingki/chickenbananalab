@@ -14,3 +14,10 @@ class CoreConfig(AppConfig):
 
     def ready(self):
         import core.signals  # noqa: F401
+        from django.db.models.signals import post_save
+
+        from . import indexnow
+        from .models import Post
+
+        # 글을 공개하거나 고치면 검색엔진에 바로 알린다.
+        post_save.connect(indexnow.on_post_saved, sender=Post, dispatch_uid="core.indexnow.post_saved")
