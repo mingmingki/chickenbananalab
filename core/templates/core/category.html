@@ -7,6 +7,8 @@
     <meta name="robots" content="index, follow">
     {% endif %}
 {% endblock %}
+{# 검색에서 뺀 빈·예전 카테고리 화면에는 광고 스크립트도 넣지 않는다. #}
+{% block adsense_script %}{% if not category_noindex %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block content %}
 
