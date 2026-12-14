@@ -265,17 +265,37 @@ def fix_title(title, keyword="", titles=None, headings=()):
 # ---------------------------------------------------------------------------
 # 3. 이 글만의 내용 · 말투 · 이모지
 
-INFO_GAIN_RULES = """
-이 글만의 내용 (검색 결과 1~10위 글과 똑같으면 이 글이 있을 이유가 없다):
-- 아래 가운데 두 가지 이상을 반드시 넣는다.
-  · 숫자로 직접 계산해 보는 예시(가정값을 밝힌다)
-  · 구체적인 상황 예시 하나를 끝까지 따라가는 설명("예를 들어 ~라면"으로 예시임을 밝힌다)
-  · 프로그램 메뉴 경로, 설정값, 명령어, 서식 항목처럼 그대로 따라 할 수 있는 세부
-  · 출처가 있는 값으로 만든 비교표
-  · 흔한 실수 → 그 결과 → 바로잡는 법을 한 묶음으로
-  · 판단이 갈리는 지점에 대한 근거 있는 의견("개인적으로는 ~ 쪽이 낫다고 봐요, 이유는 ~")
-- 어디서나 볼 수 있는 정의·배경 설명은 세 문장 이하로 줄인다.
-""".strip()
+_INFO_GAIN_ITEMS = {
+    "construction": (
+        "숫자로 직접 계산해 보는 예시(가정값을 밝힌다)",
+        "구체적인 상황 예시 하나를 끝까지 따라가는 설명(\"예를 들어 ~라면\"으로 예시임을 밝힌다)",
+        "프로그램 메뉴 경로, 설정값, 명령어, 서식 항목처럼 그대로 따라 할 수 있는 세부",
+        "출처가 있는 값으로 만든 비교표",
+        "흔한 실수 → 그 결과 → 바로잡는 법을 한 묶음으로",
+        "판단이 갈리는 지점에 대한 근거 있는 의견(\"개인적으로는 ~ 쪽이 낫다고 봐요, 이유는 ~\")",
+    ),
+    "lifestyle": (
+        "돈·시간을 직접 계산해 보는 예시(예: 2인 기준 총액, 왕복 이동 시간, 할인 전후 금액. 가정값을 밝힌다)",
+        "구체적인 상황 하나를 끝까지 따라가는 설명(예: \"주말 점심에 아이와 간다면\", 바람·계획임이 드러나게)",
+        "메뉴·옵션·요금제·코스처럼 고를 게 여럿일 때 상황별로 무엇을 고를지 분명히 말하는 기준",
+        "출처가 있는 값으로 만든 비교표",
+        "사람들이 자주 하는 실수 → 그 결과 → 피하는 법을 한 묶음으로",
+        "앱·사이트에서 실제로 누르는 메뉴 경로나 신청 순서처럼 그대로 따라 할 수 있는 세부",
+    ),
+}
+
+
+def info_gain_block(site=None):
+    items = _INFO_GAIN_ITEMS.get(site or profile(), _INFO_GAIN_ITEMS["construction"])
+    return "\n".join(
+        ["이 글만의 내용 (검색 결과 1~10위 글과 똑같으면 이 글이 있을 이유가 없다):",
+         "- 아래 가운데 두 가지 이상을 반드시 넣는다."]
+        + [f"  · {item}" for item in items]
+        + ["- 어디서나 볼 수 있는 정의·배경 설명은 세 문장 이하로 줄인다."]
+    )
+
+
+INFO_GAIN_RULES = info_gain_block("construction")
 
 _EMOJI_SETS = {
     "construction": "🐥 🐣 💡 📌 ✅ ⚠️ 🔍 🛠️ 🏗️ 📐 📏 🧱 📊 🙂 😊 😅 🤔 👀 👍 ✨ 🙌",
@@ -366,12 +386,24 @@ def tidy_emojis(html, limit=None, site=None):
     return html, total_before - len(EMOJI_RE.findall(html))
 
 
-def writing_blocks(topic, commentary=False, titles=None, site=None, rng=None):
-    """(글쓰기 지시문, 고른 형식). 자동글 지시문(extra_prompt)에 붙인다."""
+# 카테고리 글 틀(장소 정보 표, 방송 정보 등)이 따로 있는 카테고리는 형식을 돌리지 않는다(abchickendblog.com).
+OWN_TEMPLATE_FORMAT = "카테고리 틀"
+
+
+def writing_blocks(topic, commentary=False, titles=None, site=None, rng=None, with_format=True):
+    """(글쓰기 지시문, 고른 형식). 자동글 지시문(extra_prompt)에 붙인다.
+
+    with_format이 False면 형식은 고르지 않고(카테고리 글 틀을 따른다) 제목·내용·말투 규칙만 붙인다.
+    """
     titles = list(titles if titles is not None else recent_titles())
-    name = pick_format(topic, commentary=commentary, rng=rng)
-    text = "\n\n".join((format_block(name), title_block(titles), INFO_GAIN_RULES, voice_block(site)))
-    return text, name
+    blocks = []
+    if with_format:
+        name = pick_format(topic, commentary=commentary, rng=rng)
+        blocks.append(format_block(name))
+    else:
+        name = OWN_TEMPLATE_FORMAT
+    blocks += [title_block(titles), info_gain_block(site), voice_block(site)]
+    return "\n\n".join(blocks), name
 
 
 def polish(ai_data, keyword="", titles=None, site=None):

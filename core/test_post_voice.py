@@ -137,6 +137,13 @@ class EmojiTests(SimpleTestCase):
     def test_blog_domain_uses_the_lifestyle_voice(self):
         self.assertEqual(post_voice.profile(), "lifestyle")
         self.assertIn("🍜", post_voice.voice_block())
+        self.assertIn("2인 기준 총액", post_voice.info_gain_block())
+
+    def test_categories_with_their_own_template_skip_the_format(self):
+        text, name = post_voice.writing_blocks("맛집", titles=[], site="lifestyle", with_format=False)
+        self.assertEqual(name, post_voice.OWN_TEMPLATE_FORMAT)
+        self.assertNotIn("이번 글 형식", text)
+        self.assertIn("이 글만의 내용", text)
 
 
 class RecentFormatTests(TestCase):
