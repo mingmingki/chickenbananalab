@@ -554,7 +554,7 @@
                             <form method="post" action="{% url 'post_publish' post.pk %}">
                                 {% csrf_token %}
                                 <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                <button type="submit" class="adm-btn adm-btn-primary" onclick="return confirm('이 글을 공개할까요?{% if post.ai_review_passed is not None %} AI 글은 공개 전에 품질 검토를 한 번 더 합니다.{% endif %}');">공개하기</button>
+                                <button type="submit" class="adm-btn adm-btn-primary" onclick="return confirm('이 글을 공개할까요?{% if post.ai_review_passed is False %} 검토를 통과하지 못한 글이라 지금 내용으로 다시 검토합니다.{% endif %}');">공개하기</button>
                             </form>
                         {% endif %}
 
