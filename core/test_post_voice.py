@@ -190,3 +190,14 @@ class ReminderTests(SimpleTestCase):
         with patch("core.gpt_ai.generate_text") as generate:
             self.assertEqual(check_reminders.reduce_reminders("제목", html), (html, ""))
         generate.assert_not_called()
+
+
+class SourceTitleTests(SimpleTestCase):
+    def test_markdown_heading_marks_are_dropped_from_source_titles(self):
+        from core.post_sources import add_source_section
+
+        # abchickend.com은 source, abchickendblog.com은 source_title도 읽는다.
+        context = json.dumps({"source": "# 금융시장 주요지표", "source_title": "# 금융시장 주요지표", "source_url": "https://www.kiri.or.kr/report/1"}, ensure_ascii=False)
+        html = add_source_section("<p>본문</p>", context)
+        self.assertIn(">금융시장 주요지표</a>", html)
+        self.assertNotIn("# 금융시장", html)

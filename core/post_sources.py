@@ -53,7 +53,8 @@ def sources_from_context(news_context):
         if not url or key in seen:
             continue
         seen.add(key)
-        title = " ".join(str(entry.get("title") or "").split())[:120]
+        # 검색 결과 제목이 마크다운 머리말("# 금융시장 주요지표")로 올 때가 있다(2026-12-14 시험 글).
+        title = " ".join(str(entry.get("title") or "").split()).lstrip("#").strip()[:120]
         if title in GENERIC_TITLES:
             title = urlparse(url).netloc
         entries.append({"title": title, "url": url, "date": str(entry.get("date") or "").strip()[:10]})
