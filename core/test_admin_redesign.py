@@ -190,6 +190,12 @@ class BulkActionTests(AdminTestCase):
         self.assertTrue(any("품질 검토를 통과하지 못해 1개" in message for message in messages), messages)
         self.assertTrue(any("남은 2개" in message for message in messages), messages)
 
+    def test_publish_confirm_mentions_review_only_for_failed_drafts(self):
+        Post.objects.filter(title="AI 초안 0").update(ai_review_passed=False)
+        html = self.client.get("/dashboard/?status=draft").content.decode()
+        self.assertNotIn("품질 검토를 한 번 더", html)
+        self.assertEqual(html.count("검토를 통과하지 못한 글이라 지금 내용으로 다시 검토합니다."), 1)
+
     def test_nothing_chosen(self):
         response = self.client.post("/dashboard/posts/bulk/", {"action": "unpublish"})
         self.assertRedirects(response, "/dashboard/", fetch_redirect_response=False)
