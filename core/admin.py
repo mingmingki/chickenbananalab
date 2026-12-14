@@ -43,13 +43,14 @@ class PostAdmin(admin.ModelAdmin):
         )
         self.message_user(request, f"{count}개 글을 비공개로 바꿨습니다.")
 
-    @admin.action(description="선택한 글 공개로 전환 (AI 글은 품질 검토 후)")
+    @admin.action(description="선택한 글 공개로 전환 (검토 미통과 AI 글은 다시 검토 후)")
     def publish_posts(self, request, queryset):
         from .auto_post_quality import review_saved_post
 
         drafts = queryset.filter(is_published=False)
         blocked = []
-        for post in drafts.exclude(ai_review_passed=None):
+        # 검토를 통과한 글은 다시 검토하지 않는다. 미통과 글만 지금 내용으로 다시 본다.
+        for post in drafts.filter(ai_review_passed=False):
             passed, note = review_saved_post(post)
             if not passed:
                 blocked.append(f"{post.title} ({note})")

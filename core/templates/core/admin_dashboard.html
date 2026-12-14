@@ -775,7 +775,7 @@
                 return;
             }
             if (action === "publish") {
-                message = n + "개 글을 공개할까요?\nAI 글은 공개 전에 품질 검토를 한 번 더 해서 한 번에 " + reviewLimit + "개까지 처리합니다.";
+                message = n + "개 글을 공개할까요?\n검토를 통과하지 못한 AI 글만 다시 검토해서 한 번에 " + reviewLimit + "개까지 처리합니다.";
             } else if (action === "unpublish") {
                 message = n + "개 글을 비공개 초안으로 바꿀까요?";
             } else if (action === "category") {

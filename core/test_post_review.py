@@ -200,6 +200,25 @@ class PublishGateTests(TestCase):
         self.assertTrue(post.is_published)
         self.assertTrue(post.ai_review_passed)
 
+    def test_passed_ai_post_publishes_without_another_review(self):
+        # 2026-12-14: 검토 통과 글은 공개하기를 눌러도 GPT 검토를 다시 하지 않는다.
+        post = self.ai_draft(ai_review_passed=True, ai_review_note="가치 검토 8/10 통과 · 글 형식: 계산형")
+        with value_review(FAIL):
+            self.client.post(f"/post/{post.pk}/publish/")
+            quality.review_post_value.assert_not_called()
+        post.refresh_from_db()
+        self.assertTrue(post.is_published)
+        self.assertTrue(post.ai_review_passed)
+        self.assertEqual(post.ai_review_note, "가치 검토 8/10 통과 · 글 형식: 계산형")
+
+    def test_admin_action_publishes_passed_ai_posts_without_review(self):
+        good = self.ai_draft(ai_review_passed=True)
+        with value_review(FAIL):
+            self.client.post("/admin/core/post/", {"action": "publish_posts", "_selected_action": [good.pk]})
+            quality.review_post_value.assert_not_called()
+        good.refresh_from_db()
+        self.assertTrue(good.is_published)
+
     def test_human_post_publishes_without_review(self):
         post = Post.objects.create(category="bim", title="공지", content="<p>짧은 공지</p>", is_published=False)
         with value_review(FAIL):

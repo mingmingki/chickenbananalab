@@ -159,15 +159,28 @@ class BulkActionTests(AdminTestCase):
         self.post("category", self.public, category="")
         self.assertEqual(Post.objects.filter(category="bim", is_published=True).count(), 3)
 
-    def test_publish_reviews_ai_posts_again_and_stops_at_the_limit(self):
+    def test_publish_does_not_review_passed_ai_posts_again(self):
+        # 2026-12-14: 검토 통과 글은 공개할 때 GPT로 다시 검토하지 않는다(비용).
+        with patch("core.auto_post_quality.review_saved_post") as reviewed:
+            response = self.post("publish", [self.human_draft] + self.ai_drafts)
+        reviewed.assert_not_called()
+        self.assertEqual(Post.objects.filter(is_published=True, title__startswith="AI 초안").count(), 7)
+        self.assertTrue(Post.objects.get(pk=self.human_draft.pk).is_published)
+        messages = [str(message) for message in response.wsgi_request._messages]
+        self.assertTrue(any("8개 글을 공개했습니다" in message for message in messages), messages)
+
+    def test_publish_reviews_only_failed_ai_posts_and_stops_at_the_limit(self):
+        Post.objects.filter(title__startswith="AI 초안").update(ai_review_passed=False)
+
         def review(post):
             passed = post.title != "AI 초안 6"
             Post.objects.filter(pk=post.pk).update(ai_review_passed=passed)
             post.ai_review_passed = passed
             return passed, "" if passed else "가치 검토 4/10 미달"
 
+        ai_drafts = list(Post.objects.filter(title__startswith="AI 초안").order_by("-created_at"))
         with patch("core.auto_post_quality.review_saved_post", side_effect=review) as reviewed:
-            response = self.post("publish", [self.human_draft] + self.ai_drafts)
+            response = self.post("publish", [self.human_draft] + ai_drafts)
         self.assertEqual(reviewed.call_count, 5)
         published = set(Post.objects.filter(is_published=True).values_list("title", flat=True))
         self.assertIn("직접 쓴 초안", published)

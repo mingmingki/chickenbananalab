@@ -1406,8 +1406,9 @@ def post_publish(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == "POST":
-        # AI로 만든 글은 공개 직전에 지금 내용으로 다시 검토한다(고친 내용도 반영).
-        if post.ai_review_passed is not None:
+        # 검토를 통과한 AI 글은 그대로 공개한다(2026-12-14: 공개할 때마다 GPT로 다시 검토하지 않는다).
+        # 검토를 통과하지 못한 글만 고친 내용으로 다시 검토해서, 통과하면 공개한다.
+        if post.ai_review_passed is False:
             from .auto_post_quality import review_saved_post
 
             passed, note = review_saved_post(post)
@@ -1434,8 +1435,8 @@ def post_unpublish(request, pk):
     return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
 
 
-# AI 글은 공개 전에 하나씩 다시 검토(GPT)한다. 한 번에 너무 많으면 응답이 1분을 넘어
-# 웹서버가 끊으므로 나눠서 처리한다.
+# 검토를 통과하지 못한 AI 글만 공개 전에 하나씩 다시 검토(GPT)한다. 한 번에 너무 많으면
+# 응답이 1분을 넘어 웹서버가 끊으므로 나눠서 처리한다. 검토 통과 글은 검토 없이 공개한다.
 BULK_REVIEW_LIMIT = 5
 BULK_SELECT_LIMIT = 100
 
@@ -1493,7 +1494,7 @@ def post_bulk_action(request):
         for post in posts:
             if post.is_published:
                 continue
-            if post.ai_review_passed is not None:
+            if post.ai_review_passed is False:
                 if reviewed >= BULK_REVIEW_LIMIT:
                     skipped += 1
                     continue
@@ -1519,7 +1520,7 @@ def post_bulk_action(request):
         if skipped:
             messages.warning(
                 request,
-                f"AI 글은 공개 전에 한 번 더 검토해서 한 번에 {BULK_REVIEW_LIMIT}개까지만 처리합니다. "
+                f"검토를 통과하지 못한 AI 글은 다시 검토해서 한 번에 {BULK_REVIEW_LIMIT}개까지만 처리합니다. "
                 f"남은 {skipped}개는 다시 골라 주세요.",
             )
         if not (published or failed or skipped):
