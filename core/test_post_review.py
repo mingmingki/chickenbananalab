@@ -27,11 +27,18 @@ def value_review(result):
 
 
 class ValueReviewParseTests(TestCase):
-    def test_scores_add_up_and_need_seven_without_critical_problems(self):
+    def test_scores_add_up_and_need_eight_without_critical_problems(self):
         review = quality._parse_value_review(
-            '{"practical": 3, "original": 2, "accuracy": 2, "critical": [], "problems": ["사례 보강"]}'
+            '{"practical": 3, "original": 2, "accuracy": 3, "critical": [], "problems": ["사례 보강"]}'
         )
-        self.assertEqual(review, {"score": 7, "passed": True, "critical": [], "problems": ["사례 보강"]})
+        self.assertEqual(review, {"score": 8, "passed": True, "critical": [], "problems": ["사례 보강"]})
+
+        # 2026-12-14부터 7점은 떨어진다(애드센스 '가치가 별로 없는 콘텐츠' 거절 뒤 기준을 올렸다).
+        review = quality._parse_value_review(
+            '{"practical": 3, "original": 2, "accuracy": 2, "critical": [], "problems": []}'
+        )
+        self.assertEqual(review["score"], 7)
+        self.assertFalse(review["passed"])
 
         review = quality._parse_value_review(
             '```json\n{"practical": 4, "original": 3, "accuracy": 3, "critical": ["지어낸 경험"], "problems": []}\n```'

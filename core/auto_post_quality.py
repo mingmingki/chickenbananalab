@@ -38,8 +38,9 @@ POST_QUALITY_RULES = """
 글 품질 기준 (구글·애드센스의 '도움이 되는 콘텐츠' 기준, 위 지시와 충돌하면 이 기준을 따르세요):
 - 이 주제를 검색한 실무자가 이 글 하나로 실제 작업을 끝낼 수 있게 쓰세요. 절차는 순서대로, 판단 기준은 구체적인 조건으로, 예시는 실제 작업 장면으로 씁니다.
 - 어디에나 있는 정의·일반론은 짧게 줄이고, 실무에서 막히는 지점, 자주 하는 실수, 확인하는 방법에 분량을 쓰세요.
-- 주제에 맞는 순서 목록, 체크리스트, 비교 표 중 하나 이상을 넣으세요.
+- 글 형식에 맞는 목록이나 표를 하나 이상 넣으세요. 모든 글을 체크리스트로 만들지는 마세요.
 - 숫자, 법령, 가격, 버전, 날짜는 확실한 것만 쓰고, 불확실하면 단정하지 말고 확인하는 방법을 쓰세요.
+- 모르는 정보를 "~는 확인되지 않았습니다", "~는 안내된 자료가 없습니다"처럼 하나하나 알리지 마세요. 꼭 알아야 할 빈 정보만 글 끝 목록 하나(2~4줄)에 모아 확인 방법을 쓰고, 그 밖의 문장에서 "확인하세요", "문의하세요", "확인이 필요합니다" 같은 권유는 글 전체에서 2번 이하로만 쓰세요. 소제목마다 되풀이하면 정보 없이 분량만 채운 글이 됩니다.
 - "2026년부터 의무화", "사망자 비중 증가"처럼 연도가 붙은 제도 변경이나 통계는 발표 기관과 시기를 함께 쓰고, 출처를 댈 수 없으면 쓰지 마세요.
 - "다음 글에서 ~를 살펴보겠습니다"처럼 아직 없는 글을 예고하지 마세요.
 - "제공된 자료", "검색 결과", "보도 제목에는"처럼 글을 쓴 과정을 드러내는 말은 쓰지 마세요. 독자 기준으로 "보도에 따르면", "발표에는 ~가 나와 있지 않습니다"처럼 쓰세요.
@@ -258,7 +259,8 @@ def recent_posts_for_comparison(exclude_pk=None):
 RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
 VALUE_REVIEW_ENABLED = not RUNNING_TESTS
 REVIEW_MODEL = os.getenv("OPENAI_BLOG_REVIEW_MODEL", "").strip() or "gpt-6-luna"
-VALUE_PASS_SCORE = 7
+# 2026-12-14: 7점 글이 쌓인 사이트가 애드센스에서 '가치가 별로 없는 콘텐츠'로 거절돼 8점으로 올렸다.
+VALUE_PASS_SCORE = 8
 REVIEW_TIMEOUT_SECONDS = 60
 # 생각(reasoning)에 쓰는 토큰도 출력 한도에 들어가서, 한도가 작으면 JSON이 잘린다.
 REVIEW_MAX_OUTPUT_TOKENS = 8192
@@ -296,9 +298,10 @@ def today_note(today=None):
     )
 
 
-def build_value_review_prompt(title, content, keyword="", reason="", today=None):
+def build_value_review_prompt(title, content, keyword="", reason="", today=None, recent_titles=()):
     text = review_text(content)[:REVIEW_TEXT_LIMIT]
     commentary_note = f"\n{COMMENTARY_REVIEW_NOTE}\n" if is_commentary(reason) else ""
+    recent_lines = "\n".join(f"- {item}" for item in list(recent_titles)[:12]) or "- 없음"
     return f"""
 너는 구글 애드센스 승인 심사 관점으로 블로그 글을 검토하는 편집자다.
 이 글을 사이트에 공개해도 되는지 엄격하게 판단한다.
@@ -311,21 +314,26 @@ def build_value_review_prompt(title, content, keyword="", reason="", today=None)
 추천 이유: {reason or "없음"}
 제목: {title}
 
+이 사이트의 최근 글 제목(같은 틀로 찍어 낸 글인지 볼 때 쓴다):
+{recent_lines}
+
 본문:
 {text}
 
 검색 의도 점검 (SEO):
-- 제목이 약속한 답을 본문 첫 2~3문단에서 구체적으로 제공하고 이후 소제목에서 해결 절차와 확인 기준을 설명하는지 확인한다.
+- 제목이 약속한 답을 본문 첫 2~3문단에서 구체적으로 제공하는지 확인한다.
 - 제목은 실제 검색자가 쓰는 자연스러운 표현을 사용하며 과장, 반복 키워드, 모호한 표현을 피한다. 검색량이나 순위를 확인 없이 주장하지 않는다.
 - 단순 뉴스 재작성·일반론·중복 내용은 original 0~1로 평가한다. 실제 출처로 확인된 비교, 검증 예시, 체크리스트 등 주제에 맞는 독자 가치를 평가한다.
 - 검색어에 맞는 사실과 한계를 밝히고, 날짜·가격·조건이 바뀌는 정보는 확인일과 공식 출처를 요구한다. 경험·사진·실측 결과를 지어내면 안 된다.
 - 건설 실무·BIM·업무 자동화와의 연관성이 불명확한 자동글은 critical에 기록한다. 실무적인 모델 검증, 산출, 작업 절차, 직접 개발 도구 등 구체적 문제 해결을 우선한다.
 
 평가 항목:
-1. practical(0~4): 독자가 이 글만 보고 바로 따라 하거나 판단할 수 있는 구체적 절차·기준·예시·수치가 있는가. 정의와 일반론뿐이면 0~1.
-2. original(0~3): 뉴스 기사 요약이나 어디에나 있는 일반론을 다시 엮은 글이 아니라, 이 주제를 실무 관점으로 정리한 고유한 내용이 있는가.
+1. practical(0~4): 독자가 이 글만 보고 바로 따라 하거나 판단할 수 있는 구체적 절차·기준·예시·수치가 있는가. 정의와 일반론뿐이면 0~1. 숫자로 계산해 보는 예시, 끝까지 따라가는 구체적 상황 예시, 메뉴 경로·설정값, 출처 있는 비교표, '실수 → 결과 → 바로잡는 법' 가운데 두 가지 이상이 없으면 최대 2.
+2. original(0~3): 뉴스 기사 요약이나 어디에나 있는 일반론을 다시 엮은 글이 아니라, 이 주제를 실무 관점으로 정리한 고유한 내용이 있는가. "확인할 기준", "점검 순서"처럼 위 최근 제목들과 같은 틀(제목 끝맺음, 체크리스트로만 이어지는 소제목)로 찍어 낸 글이면 최대 1.
 3. accuracy(0~3): 출처 없이 단정한 연도·제도·통계·가격, 과장, 확인되지 않은 주장이 없는가. 하나라도 있으면 1 이하.
 {commentary_note}
+말투: 해요체, 독자에게 말 거는 문장, 소제목·문단 끝의 이모지 몇 개는 이 사이트의 말투다. 감점하지 마라. 다만 이모지가 정보를 대신하거나 문단마다 붙어 읽기 어렵다면 problems에 적는다.
+
 critical(하나라도 있으면 공개 불가): 사실로 보기 어려운 단정, 지어낸 개인 경험, 낚시성 제목, 인명 사고·정치·투자 권유·의료 같은 민감 주제, 제목과 다른 내용.
 
 JSON만 반환한다:
@@ -365,12 +373,12 @@ def _parse_value_review(raw_text):
     }
 
 
-def review_post_value(title, content, keyword="", reason=""):
+def review_post_value(title, content, keyword="", reason="", recent_titles=()):
     """GPT 가치 검토. {"score", "passed", "critical", "problems"}를 돌려준다."""
     from . import gpt_ai
 
     text = gpt_ai.generate_text(
-        build_value_review_prompt(title, content, keyword, reason),
+        build_value_review_prompt(title, content, keyword, reason, recent_titles=recent_titles),
         json_mode=True,
         model=REVIEW_MODEL,
         timeout=REVIEW_TIMEOUT_SECONDS,
@@ -415,11 +423,14 @@ def review_post(
     if not VALUE_REVIEW_ENABLED:
         return True, "품질 검사 통과(가치 검토는 하지 않음)"
 
+    from .post_voice import recent_titles as load_recent_titles
+
+    titles = [item for item in load_recent_titles(limit=12, exclude_pk=exclude_pk) if item != title]
     review = None
     last_error = None
     for attempt in range(1, REVIEW_ATTEMPTS + 1):
         try:
-            review = review_post_value(title, content, keyword, reason)
+            review = review_post_value(title, content, keyword, reason, recent_titles=titles)
             break
         except Exception as error:
             last_error = error
@@ -477,6 +488,12 @@ def review_saved_post(post):
         reason=item.reason if item else "",
         exclude_pk=post.pk,
     )
+    # 자동글이 남긴 글 형식 표시는 다시 검토해도 이어 간다(다음 글이 같은 형식을 피하는 데 쓴다).
+    from .post_voice import FORMAT_NOTE_PREFIX
+
+    marker = re.search(re.escape(FORMAT_NOTE_PREFIX) + r"\S+", post.ai_review_note or "")
+    if marker and marker.group(0) not in note:
+        note = f"{note} · {marker.group(0)}"
     Post.objects.filter(pk=post.pk).update(ai_review_passed=passed, ai_review_note=note)
     post.ai_review_passed = passed
     post.ai_review_note = note
