@@ -25,6 +25,7 @@ class TitleShapeTests(SimpleTestCase):
         self.assertIn("~확인할 기준/점/것", post_voice.title_shapes(TEMPLATE_TITLES[4]))
         self.assertEqual(post_voice.title_shapes("레빗 패밀리 매개변수, 유형과 인스턴스는 이것 하나로 갈려요"), [])
         self.assertIn("~검토법/검토 기준", post_voice.title_shapes("건설 견적서에서 누락 공종을 줄이는 항목별 검토법"))
+        self.assertIn("~하는 법/순서/방법", post_voice.title_shapes("건설 견적서 누락 공종 줄이는 법, 물량·단가를 항목별로 대조하는 순서"))
         self.assertIn("~확인(하는) 법/순서", post_voice.title_shapes("건설기계 대금 직접지급의 현장 적용범위 확인법"))
 
     def test_shapes_used_twice_in_recent_titles_are_overused(self):
@@ -59,6 +60,13 @@ class FixTitleTests(SimpleTestCase):
             title, log = post_voice.fix_title("Revit 링크 모델이 밀릴 때 공유 좌표 점검 순서", titles=TEMPLATE_TITLES)
         self.assertEqual(title, "링크 모델이 밀릴 때 원인은 대부분 세 가지")
         self.assertIn("→", log)
+
+    def test_rewrite_prompt_limits_numbers_to_the_body(self):
+        before = post_voice.title_rewrite_prompt("A 점검 순서", "A", ["~점검 순서/기준/법"], TEMPLATE_TITLES)
+        self.assertIn("새로 넣지 않는다", before)
+        after = post_voice.title_rewrite_prompt("A 점검 순서", "A", ["~점검 순서/기준/법"], TEMPLATE_TITLES, ["1단계 준비", "2단계 확인"])
+        self.assertIn("1단계 준비", after)
+        self.assertIn("소제목에 그대로 나온 것만", after)
 
     def test_keeps_the_title_when_gpt_fails_or_repeats_the_shape(self):
         original = "Revit 링크 모델이 밀릴 때 공유 좌표 점검 순서"

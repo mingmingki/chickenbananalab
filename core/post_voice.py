@@ -138,7 +138,7 @@ TITLE_PATTERNS = (
     ("~점검 순서/기준/법", re.compile(r"점검\s*(순서|기준|법|하는 법|포인트|사항|방법)")),
     ("~검증 기준/순서/법", re.compile(r"검증\s*(기준|순서|법|하는 법|방법|체크리스트)")),
     ("~기준과 순서/절차", re.compile(r"기준과\s*(순서|절차|방법)")),
-    ("~하는 법/방법", re.compile(r"(는|하는|읽는|고르는|나누는|찾는|줄이는|보는)\s*(법|방법)\s*[?!.]?$")),
+    ("~하는 법/순서/방법", re.compile(r"는\s*(법|순서|방법)(?=$|[,\s?!.])")),
     ("체크리스트", re.compile(r"체크리스트")),
     ("어떻게 ~할까/봐야 할까", re.compile(r"어떻게.{0,25}(까|나)\s*\??$")),
     ("~전(에) 확인/점검", re.compile(r"전(에)?[,\s]\s*.{0,20}(확인|점검)|(확인|점검).{0,6}전\s*$")),
@@ -205,27 +205,38 @@ def topic_shape_rule(titles):
     return rule
 
 
-def title_rewrite_prompt(title, keyword, banned, titles):
+def title_rewrite_prompt(title, keyword, banned, titles, headings=()):
     recent = "\n".join(f"- {item}" for item in titles[:12]) or "- 없음"
+    if headings:
+        body_line = "이 글의 소제목:\n" + "\n".join(f"- {item}" for item in headings[:10]) + "\n"
+        number_rule = "- 숫자(단계 수, 개수, 금액)는 위 소제목에 그대로 나온 것만 쓴다. 없으면 숫자를 넣지 않는다."
+    else:
+        body_line = "아직 본문을 쓰기 전이다. 이 제목에 맞춰 본문을 쓴다.\n"
+        number_rule = "- 지금 제목에 없는 숫자(단계 수, 개수, 금액, 연도)를 새로 넣지 않는다."
     return f"""
 블로그 글 제목을 고쳐라. 지금 제목이 이 사이트에서 너무 자주 쓴 꼴({", ".join(banned)})로 끝난다.
 
 지금 제목: {title}
 핵심 키워드: {keyword or title}
-최근 글 제목:
+{body_line}최근 글 제목:
 {recent}
 
 규칙:
-- 뜻과 핵심 키워드는 그대로 두고 꼴만 바꾼다. 내용에 없는 약속(숫자, 순위, 'BEST')을 더하지 않는다.
+- 뜻과 핵심 키워드는 그대로 두고 꼴만 바꾼다. 내용에 없는 약속(순위, 'BEST', '총정리')을 더하지 않는다.
+{number_rule}
 - 위 꼴({", ".join(banned)})과 최근 제목들의 끝맺음을 쓰지 않는다.
 - 22~50자, 자연스러운 한국어, 이모지·따옴표·괄호 없이.
-- 결론형, 질문형, 숫자형, 비교형처럼 서로 다른 꼴로 세 개를 낸다.
+- 결론을 먼저 말하는 꼴, 독자 질문 꼴, 두 가지를 견주는 꼴, 상황을 그리는 꼴처럼 서로 다른 꼴로 세 개를 낸다.
 
 JSON만: {{"titles": ["제목1", "제목2", "제목3"]}}
 """.strip()
 
 
-def fix_title(title, keyword="", titles=None):
+def headings_of(html):
+    return [re.sub(r"<[^>]+>", "", item).strip() for item in re.findall(r"(?is)<h2[^>]*>(.*?)</h2>", str(html or ""))]
+
+
+def fix_title(title, keyword="", titles=None, headings=()):
     """(제목, 로그). 이번 제목이 최근에 많이 쓴 꼴이면 GPT로 다른 꼴의 제목을 받는다.
 
     다시 받은 제목도 같은 꼴이거나 실패하면 원래 제목을 그대로 둔다(글쓰기를 멈추지 않는다).
@@ -237,7 +248,7 @@ def fix_title(title, keyword="", titles=None):
     try:
         from . import gpt_ai
 
-        raw = gpt_ai.generate_text(title_rewrite_prompt(title, keyword, banned, titles), json_mode=True)
+        raw = gpt_ai.generate_text(title_rewrite_prompt(title, keyword, banned, titles, headings), json_mode=True)
         match = re.search(r"\{.*\}", str(raw or ""), flags=re.S)
         data = json.loads(match.group(0) if match else raw)
         candidates = [strip_emojis(str(item)).strip() for item in (data.get("titles") or [])] if isinstance(data, dict) else []
@@ -367,7 +378,7 @@ def polish(ai_data, keyword="", titles=None, site=None):
     """생성된 글에 제목 꼴·이모지 정리를 한다. 로그 줄 목록을 돌려준다."""
     logs = []
     title = strip_emojis(ai_data.get("title", ""))
-    new_title, log = fix_title(title, keyword=keyword, titles=titles)
+    new_title, log = fix_title(title, keyword=keyword, titles=titles, headings=headings_of(ai_data.get("content")))
     if log:
         logs.append(log)
     ai_data["title"] = new_title

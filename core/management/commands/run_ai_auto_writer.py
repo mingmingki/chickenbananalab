@@ -924,6 +924,10 @@ class Command(BaseCommand):
             )
             extra_prompt = f"{extra_prompt}\n\n{writing_guide}"
             self.stdout.write(f"[글 형식] {post_format}")
+            # 대기열 주제문이 최근에 많이 쓴 꼴이면 본문을 쓰기 전에 제목 꼴부터 바꾼다(본문이 새 제목에 맞게).
+            planned_title, title_log = post_voice.fix_title(queue_item.keyword, keyword=queue_item.keyword, titles=recent_titles)
+            if title_log:
+                self.stdout.write(f"[제목 꼴] {title_log}")
 
             generation_category, category_diagnostics = cbl_resolve_auto_post_category(
                 queue_item.category,
@@ -959,7 +963,7 @@ class Command(BaseCommand):
                 include_tags=include_tags,
                 make_thumbnail=make_thumbnail,
                 image_count=image_count,
-                planned_title=queue_item.keyword,
+                planned_title=planned_title,
             )
 
             factcheck_status = str(
