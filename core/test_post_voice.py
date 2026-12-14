@@ -26,6 +26,9 @@ class TitleShapeTests(SimpleTestCase):
         self.assertEqual(post_voice.title_shapes("레빗 패밀리 매개변수, 유형과 인스턴스는 이것 하나로 갈려요"), [])
         self.assertIn("~검토법/검토 기준", post_voice.title_shapes("건설 견적서에서 누락 공종을 줄이는 항목별 검토법"))
         self.assertIn("~하는 법/순서/방법", post_voice.title_shapes("건설 견적서 누락 공종 줄이는 법, 물량·단가를 항목별로 대조하는 순서"))
+        shapes = post_voice.title_shapes("건설현장 로봇 투입 전, 임무별 동선과 기존 장비 연동 검토 기준")
+        self.assertIn("~기준(으로 끝남)", shapes)
+        self.assertIn("~전(에) 확인/점검/검토", shapes)
         self.assertIn("~확인(하는) 법/순서", post_voice.title_shapes("건설기계 대금 직접지급의 현장 적용범위 확인법"))
 
     def test_shapes_used_twice_in_recent_titles_are_overused(self):
