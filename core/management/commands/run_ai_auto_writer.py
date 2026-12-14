@@ -25,7 +25,7 @@ from core.auto_post_quality import (
     owner_request,
     topic_angle,
 )
-from core import auto_writer_runs, topic_overlap, trending_topics
+from core import auto_writer_runs, check_reminders, post_voice, topic_overlap, trending_topics
 from core.post_sources import add_source_section
 from core.auto_queue_times import today_done_queryset
 from core.models import (
@@ -915,6 +915,15 @@ class Command(BaseCommand):
 
         try:
             extra_prompt = build_auto_extra_prompt(queue_item)
+            # 글 형식·제목 꼴·말투(이모지)를 정한다. 최근 글과 같은 틀로 찍어 내지 않게(2026-12-14).
+            recent_titles = post_voice.recent_titles()
+            writing_guide, post_format = post_voice.writing_blocks(
+                queue_item.keyword,
+                commentary=bool(opinion_direction(getattr(queue_item, "reason", ""))),
+                titles=recent_titles,
+            )
+            extra_prompt = f"{extra_prompt}\n\n{writing_guide}"
+            self.stdout.write(f"[글 형식] {post_format}")
 
             generation_category, category_diagnostics = cbl_resolve_auto_post_category(
                 queue_item.category,
@@ -979,6 +988,17 @@ class Command(BaseCommand):
                 )
             )
 
+            # "확인하세요·문의하세요"가 문단마다 되풀이되면 한 번 다듬고, 짧아진 강조 박스는 풀어 준다.
+            tidied, tidy_log = check_reminders.reduce_reminders(ai_data.get("title", ""), ai_data.get("content") or "")
+            if tidy_log:
+                ai_data["content"] = tidied
+                self.stdout.write(f"[확인 권유] {tidy_log}")
+            ai_data["content"] = check_reminders.unbox_short_paragraphs(ai_data.get("content") or "")
+
+            # 최근에 많이 쓴 제목 꼴이면 제목만 다시 받고, 넘치거나 표·링크에 들어간 이모지는 걷어 낸다.
+            for line in post_voice.polish(ai_data, keyword=queue_item.keyword, titles=recent_titles):
+                self.stdout.write(f"[제목·말투] {line}")
+
             # 기사·공고 주소를 본문 끝 '출처'로 붙인 뒤 검토한다(검토가 근거 링크를 보게).
             ai_data["content"] = add_source_section(
                 ai_data.get("content") or "",
@@ -991,6 +1011,9 @@ class Command(BaseCommand):
                 keyword=queue_item.keyword,
                 reason=getattr(queue_item, "reason", "") or "",
             )
+
+            # 다음 글이 같은 형식을 피하도록 검토 메모에 이번 글 형식을 남긴다(post_voice.recent_formats).
+            review_note = f"{review_note} · {post_voice.FORMAT_NOTE_PREFIX}{post_format}"
 
             post = save_ai_data_to_post(
                 ai_data=ai_data,

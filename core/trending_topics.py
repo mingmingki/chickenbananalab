@@ -31,7 +31,7 @@ from django.core.cache import caches
 from django.db import connections as db_connections
 from django.utils import timezone
 
-from . import gpt_ai, keyword_opportunity, naver_searchad, news_search
+from . import gpt_ai, keyword_opportunity, naver_searchad, news_search, post_voice
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
@@ -188,6 +188,8 @@ def build_prompt(group, issues=(), now=None, popular=None, written=None):
         f"6. 카테고리마다 최대 {TOPICS_PER_CATEGORY}개. 억지로 채우지 않는다.",
         "7. 검색어 칸에는 이 글을 찾을 사람이 네이버·구글 검색창에 실제로 칠 2~4단어 하나를 쓴다(예: 공사일보 양식, 레빗 패밀리 만들기). 주제와 직접 관계없는 인기 검색어를 붙이지 않는다.",
     ]
+    # 2026-12-14: 주제문이 "~확인할 기준", "점검 순서"로만 끝나 사이트 전체가 같은 틀로 보였다.
+    lines += [post_voice.topic_shape_rule([title for titles in (written or {}).values() for title in titles])]
     written_lines = [
         f"- {category}: " + " / ".join((written or {}).get(category, []))
         for category in group
