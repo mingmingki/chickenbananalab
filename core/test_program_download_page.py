@@ -51,13 +51,65 @@ class ProgramDownloadPageTests(TestCase):
         self.assertNotIn("data-pd-upload", html)
         self.assertIn("프로그램 <b>1개</b>", html)
 
-    def test_ad_area_sits_below_the_list(self):
+    def test_sections_are_ordered_pc_mobile_then_ads(self):
         html = self.page()
-        self.assertLess(html.index('id="pd-list"'), html.index('class="pd-ads"'))
+        self.assertIn("PC 프로그램 다운로드</h2>", html)
+        self.assertIn("MOBILE 프로그램 다운로드</h2>", html)
+        self.assertLess(html.index('id="pd-list"'), html.index('id="pd-mobile"'))
+        self.assertLess(html.index('id="pd-pdf"'), html.index('id="pd-mobile"'))
+        self.assertLess(html.index('id="pd-mobile"'), html.index('class="pd-ads"'))
         self.assertIn('data-coupang-slot="program"', html)
         self.assertIn("쿠팡 파트너스 활동의 일환으로", html)
         self.assertIn("ads-partners.coupang.com/g.js", html)
         self.assertNotIn('class="adsbygoogle"', html)
+
+    def test_visitors_get_the_released_mobile_app_and_official_store_link(self):
+        html = self.page()
+        self.assertIn('id="pd-mobile"', html)
+        mobile = html.split('id="pd-mobile"', 1)[1].split("</section>", 1)[0]
+        self.assertEqual(mobile.count("<article "), 1)
+        self.assertIn("ABCHICKEND Calculator Pro", mobile)
+        self.assertIn("iPhone", mobile)
+        self.assertIn("iPad", mobile)
+        self.assertIn('href="https://apps.apple.com/kr/app/id6846139109"', mobile)
+        self.assertIn("무료 다운로드", mobile)
+        self.assertIn("선택", mobile)
+        self.assertIn("앱 내 구입", mobile)
+        self.assertIn("기본", mobile)
+        self.assertIn("공학용", mobile)
+        self.assertIn("필기", mobile)
+        self.assertNotIn("data-pd-", mobile)
+        self.assertNotIn(" download", mobile)
+
+    @override_settings(COUPANG_ADS_ENABLED=False)
+    def test_mobile_app_remains_public_without_pc_files_or_ads(self):
+        ProgramDownload.objects.update(mac_is_public=False, windows_is_public=False)
+        html = self.page()
+        self.assertIn('class="pd-empty"', html)
+        self.assertIn("ABCHICKEND Calculator Pro", html)
+        self.assertIn('href="https://apps.apple.com/kr/app/id6846139109"', html)
+        self.assertNotIn('class="pd-ads"', html)
+
+    def test_hero_and_seo_include_pc_and_mobile_downloads(self):
+        html = self.page()
+        hero = html.split('<section class="pd-hero">', 1)[1].split("</section>", 1)[0]
+        for text in ("Mac", "Windows", "iPhone", "iPad", "모바일"):
+            self.assertIn(text, hero)
+        self.assertRegex(html, r"<title>[^<]*PC[^<]*모바일[^<]*</title>")
+        for attribute in ('name="description"', 'property="og:title"', 'property="og:description"'):
+            self.assertRegex(html, rf'<meta {attribute} content="[^"]*모바일[^"]*">')
+
+    def test_public_windows_and_mac_keep_counted_download_controls(self):
+        pdf = ProgramDownload.objects.get(slug="chickenbananalab-pdf")
+        pdf.windows_is_public = True
+        pdf.windows_download_count = 23
+        pdf.save()
+        html = self.page()
+        for platform, count in (("mac", 57), ("windows", 23)):
+            self.assertIn(f'href="/api/program-downloads/chickenbananalab-pdf/{platform}/get/"', html)
+            self.assertIn(f'download data-pd-download="chickenbananalab-pdf:{platform}"', html)
+            self.assertIn(f"{count}회 다운로드", html)
+        self.assertIn("ChickenBananaLabPDF_Setup_v1.2.2.exe", html)
 
     @override_settings(ADSENSE_PROGRAM_SLOT="1234567890")
     def test_adsense_unit_renders_once_a_slot_is_set(self):
@@ -75,9 +127,18 @@ class ProgramDownloadPageTests(TestCase):
     def test_staff_get_manage_buttons_and_every_program(self):
         self.client.force_login(self.staff)
         html = self.page()
-        for name in ("ABCHICKEND CUT", "ABCHICKEND SS", "ABCHICKEND ZIP", "ABCHICKEND VIEWER"):
+        for name in ("ABCHICKEND CUT", "ABCHICKEND PDF", "ABCHICKEND SS", "ABCHICKEND ZIP", "ABCHICKEND VIEWER"):
             self.assertIn(name, html)
-        self.assertIn('data-pd-upload data-slug="chickenbananalab-pdf" data-platform="windows"', html)
+        for slug in ("cut", "pdf", "ss", "zip", "viewer"):
+            for platform in ("mac", "windows"):
+                for control in ("upload", "publish", "delete", "file"):
+                    self.assertIn(
+                        f'data-pd-{control} data-slug="chickenbananalab-{slug}" data-platform="{platform}"',
+                        html,
+                    )
+        self.assertIn('data-platform="mac" data-action="hidden"', html)
+        self.assertIn('data-platform="windows" data-action="public"', html)
+        self.assertIn("ABCHICKEND Calculator Pro", html)
         self.assertIn("비공개", html)
         self.assertIn("csrfmiddlewaretoken", html)
 
