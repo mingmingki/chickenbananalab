@@ -3,7 +3,7 @@
 
 {% block title %}AI건설 구인구직 면접 | ABCHICKEND{% endblock %}
 {% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{% static 'core/css/job_stage.css' %}?v=20261216-stage1">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'core/css/job_stage.css' %}?v=20261216-turns1">{% endblock %}
 
 {% block content %}
 {% comment %}
@@ -14,7 +14,8 @@ quantity_deck.css)과 같이 쓰고, 진행 흐름은 job_stage.js, 면접 API�
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261213-profile">
 
-<div id="jobStage" class="jb-stage" data-ready="{{ job_interview_ready|yesno:'true,false' }}">
+{{ job_modes|json_script:"jobModes" }}
+<div id="jobStage" class="jb-stage" data-ready="{{ can_start|yesno:'true,false' }}" data-remaining="{{ remaining|default_if_none:'' }}">
   {% csrf_token %}
   <div class="jb-header">
     <div class="jb-logo"><img src="{% static 'core/images/abchickend_mark.png' %}" alt="" width="38" height="38"></div>
@@ -40,13 +41,13 @@ quantity_deck.css)과 같이 쓰고, 진행 흐름은 job_stage.js, 면접 API�
     </div>
 
     <div class="qty-stage-intro" data-jb-intro>
-      {% if job_interview_ready %}
+      {% if can_start %}
       <p class="qty-stage-intro-text">안녕하세요.<br>지금부터 저와 함께 AI 영상 면접을 진행해볼게요.</p>
       <div class="qty-stage-orb" aria-hidden="true"><span></span></div>
       <button type="button" class="qty-stage-start" data-jb-start>시작하기</button>
       <p class="qty-stage-intro-hint" data-jb-hint></p>
       {% else %}
-      <p class="qty-stage-intro-text">AI 면접은 지금 준비 중이에요.<br>준비가 끝나면 이곳에서 바로 시작할 수 있어요.</p>
+      <p class="qty-stage-intro-text">{% if job_interview_ready %}오늘 볼 수 있는 면접 {{ daily_limit }}번을 모두 봤어요.<br>내일 다시 이용해 주세요.{% else %}AI 면접은 지금 준비 중이에요.<br>준비가 끝나면 이곳에서 바로 시작할 수 있어요.{% endif %}</p>
       <div class="qty-stage-orb" aria-hidden="true"><span></span></div>
       <a class="qty-stage-start jb-back" href="{% url 'job_main' %}">소개로 돌아가기</a>
       {% endif %}
@@ -54,5 +55,5 @@ quantity_deck.css)과 같이 쓰고, 진행 흐름은 job_stage.js, 면접 API�
   </div>
   <noscript><p class="jb-noscript">면접을 진행하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
 </div>
-<script src="{% static 'core/js/job_stage.js' %}?v=20261216-stage1"></script>
+<script src="{% static 'core/js/job_stage.js' %}?v=20261216-turns1"></script>
 {% endblock %}

@@ -38,6 +38,9 @@ COUPANG_ADS_ENABLED = os.getenv("COUPANG_ADS_ENABLED", "True").strip().lower() i
 # 승인 뒤 다시 켜려면 .env에 COUPANG_TOP_AD_ENABLED=True 를 넣고 서버를 다시 시작한다.
 COUPANG_TOP_AD_ENABLED = os.getenv("COUPANG_TOP_AD_ENABLED", "False").strip().lower() in ("true", "1", "yes", "on")
 
+# AI 영상 면접(/job/start/)은 유료 AI를 쓴다. 회원 한 명이 하루에 볼 수 있는 횟수(관리자 계정은 제한 없음).
+JOB_INTERVIEW_DAILY_LIMIT = int(os.getenv("JOB_INTERVIEW_DAILY_LIMIT", "3"))
+
 # 애드센스 게시자 ID(base.html 머리의 자동 광고 스크립트와 같은 값)와
 # /program/download/ 아래 광고 자리에 넣을 디스플레이 광고 단위 ID.
 # 광고 단위 ID가 비어 있으면 그 자리는 그리지 않고, 자동 광고만 동작한다.

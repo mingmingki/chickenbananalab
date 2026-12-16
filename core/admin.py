@@ -119,6 +119,20 @@ class GeminiUsageLogAdmin(admin.ModelAdmin):
         return False
 
 
+from .models import JobInterviewAttempt
+
+
+@admin.register(JobInterviewAttempt)
+class JobInterviewAttemptAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "field", "career", "mode", "transcribe_count", "analyze_count", "used_at")
+    list_filter = ("field", "career", "mode", "created_at")
+    search_fields = ("user__username",)
+    readonly_fields = [field.name for field in JobInterviewAttempt._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+
 # CBL_AI_FALLBACK_TOPIC_POOL_V1_ADMIN_START
 from .models import AIFallbackTopic
 
