@@ -1967,6 +1967,40 @@ class CommunityQuestionPostingTests(TestCase):
         self.assertContains(response, 'id="cblAskTitleInput"')
         self.assertContains(response, "data-cbl-ask-open")
 
+    def test_each_kind_opens_the_form_with_its_category(self):
+        html = self.client.get("/community/").content.decode("utf-8")
+        for kind in ("question", "error", "request"):
+            self.assertIn(f"/accounts/login/?next=/community/%23ask-{kind}", html)
+        response = self.client.post(
+            "/accounts/login/?next=/community/%23ask-error",
+            {"username": "member", "password": "test-password"},
+        )
+        self.assertEqual(response["Location"], "/community/#ask-error")
+        html = self.client.get("/community/").content.decode("utf-8")
+        for kind in ("question", "error", "request"):
+            self.assertIn(f'data-cbl-ask-open="{kind}"', html)
+            self.assertIn(f'name="category" value="{kind}"', html)
+
+    def test_result_message_is_shown_once(self):
+        self.client.force_login(self.member)
+        response = self.client.post("/community/", self._payload(), follow=True)
+        self.assertContains(response, "문의가 접수되었습니다.", count=1)
+
+    def test_empty_list_explains_why_it_is_empty(self):
+        self.assertContains(self.client.get("/community/"), "첫 문의를 기다리고 있어요")
+        self.assertContains(self.client.get("/community/?category=error"), "아직 이 분류에 올라온 문의가 없어요")
+        response = self.client.get("/community/", {"q": "<b>없는말</b>"})
+        self.assertContains(response, "검색 결과가 없어요")
+        self.assertNotContains(response, "<b>없는말</b>")
+
+    def test_list_shows_the_answer_state(self):
+        CommunityQuestion.objects.create(title="답변 있는 문의", body="본문", answer="답변 본문", is_public=True)
+        CommunityQuestion.objects.create(title="답변 없는 문의", body="본문", is_public=True)
+        response = self.client.get("/community/")
+        self.assertContains(response, "답변 완료", count=1)
+        self.assertContains(response, "답변 준비 중", count=1)
+        self.assertContains(response, "답변 본문")
+
     def test_member_question_waits_for_review(self):
         self.client.force_login(self.member)
         response = self.client.post("/community/", self._payload(), follow=True)
