@@ -1,0 +1,30 @@
+<section class="ct-wrap ct-block" id="subscription" aria-labelledby="ctSubTitle">
+  <div class="ct-block-head">
+    <h2 id="ctSubTitle">아파트 청약 일정</h2>
+    <a class="ct-more" href="https://www.applyhome.co.kr" target="_blank" rel="noopener noreferrer">청약홈 열기</a>
+  </div>
+  {% if subscription_items %}
+  <ul class="ct-subs">
+    {% for item in subscription_items %}
+    <li>
+      <a class="ct-sub" href="{{ item.url|default:'https://www.applyhome.co.kr' }}" target="_blank" rel="noopener noreferrer">
+        <span class="ct-status {{ item.status_code }}">{{ item.status }}</span>
+        <span>
+          <strong>{{ item.name }}</strong>
+          <small>{{ item.region }}{% if item.supply_count and item.supply_count != "-" %} · {{ item.supply_count }}세대{% endif %}{% if item.address %} · {{ item.address }}{% endif %}</small>
+        </span>
+        <dl class="ct-dates">
+          <div><dt>특별공급</dt><dd>{{ item.special|default:"-" }}</dd></div>
+          <div><dt>1순위</dt><dd>{{ item.rank1|default:"-" }}</dd></div>
+          {% if slug == "realestate" %}<div><dt>2순위</dt><dd>{{ item.rank2|default:"-" }}</dd></div>{% endif %}
+          <div><dt>당첨 발표</dt><dd>{{ item.winner|default:"-" }}</dd></div>
+        </dl>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="ct-note">한국부동산원 청약홈 공공데이터{% if subscription_updated_at %} · {{ subscription_updated_at }} 기준{% endif %}. 일정은 바뀔 수 있으니 신청 전에 모집공고를 확인하세요.</p>
+  {% else %}
+  <div class="ct-empty"><p>{{ subscription_error|default:"현재 표시할 청약정보가 없습니다." }}</p></div>
+  {% endif %}
+</section>
