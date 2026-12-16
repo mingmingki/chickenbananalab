@@ -1457,6 +1457,7 @@ canvas,
    <!-- CBL_AREA_MEASURE_SNAP_HIGHLIGHT_V1_BUTTON -->
    <div class="rg" id="cblAreaMeasureGroupV1"><div class="rgb">
     <button class="rl" id="cblAreaMeasureBtnV1" data-tool="cblarea" onclick="cblAreaMeasureV1Start()"><span class="ic">&#9633;</span>면적<span class="kk">AR</span></button>
+    <button class="rl" id="cblTakeoffBtnV1" onclick="cblTakeoffV1Open()" title="레이어별 길이·순면적과 블록 개수 집계 (QTO)"><span class="ic" data-cbl-command-key="calc"></span>물량<span class="kk">QTO</span></button>
    </div><div class="rgl">측정</div></div>
    <div class="rg"><div class="rgb" style="gap:3px">
     <button class="rl" onclick="doUndo()"><span class="ic">&#8617;</span>취소<span class="kk">Ctrl+Z</span></button>
@@ -1840,6 +1841,12 @@ canvas,
    <div class="ps"><div class="ph">블록목록</div><div id="blkList" style="font-size:11px;color:var(--mu)">없음</div></div>
   </div>
   <div class="pp" id="pp-calc">
+   <div class="ps" id="cblTakeoffPanelV1"><div class="ph">물량 집계 <span id="cblTakeoffScopeV1" style="color:var(--ac)"></span></div>
+    <div class="cbl-qto-note">선택한 객체가 있으면 그것만, 없으면 보이는 레이어 전체를 셉니다.</div>
+    <button class="gb hi" onclick="cblTakeoffV1Run()"><span class="cbl-icon-only" data-cbl-command-key="calc"></span>집계</button>
+    <button class="gb" onclick="cblTakeoffV1ExportCsv()"><span class="cbl-icon-only" data-cbl-command-key="file-export"></span>CSV 저장 (엑셀)</button>
+    <div id="cblTakeoffResultV1" class="cr cbl-qto-result">집계를 누르세요</div>
+   </div>
    <div class="ps"><div class="ph">면적/체적 산출 <span id="calcSel" style="color:var(--ac)">0개</span></div>
     <div class="pr"><span class="pl">높이Z</span><input type="number" class="pi" id="calcH" value="1" step="0.1" onchange="runCalc()"></div>
     <div class="pr"><span class="pl">단위</span><select class="pi" id="calcU" onchange="runCalc()"><option value="1">mm</option><option value="0.1">cm</option><option value="0.001">m</option></select></div>
@@ -39075,6 +39082,398 @@ window.cblSnapResidueGateStatusV12 = function(){
 })();
 </script>
 <!-- CBL_AREA_MEASURE_SNAP_HIGHLIGHT_V1_END -->
+<!-- CBL_TAKEOFF_V1: 레이어별 길이·순면적과 블록 개수 (계산 탭, 리본 물량, 명령 QTO/COUNT) -->
+<style id="CBL_TAKEOFF_V1_STYLE">
+.cbl-qto-note{font-size:10px;color:var(--mu);line-height:1.5;margin:2px 0 6px}
+.cbl-qto-result{font-size:11px;line-height:1.45;max-height:46vh;overflow:auto;margin-top:6px}
+.cbl-qto-head{font-weight:700;color:var(--tx);margin:8px 0 3px}
+.cbl-qto-head:first-child{margin-top:0}
+.cbl-qto-row{padding:3px 0;border-bottom:1px solid var(--br)}
+.cbl-qto-row:last-child{border-bottom:0}
+.cbl-qto-name{color:var(--tx);font-weight:600;word-break:break-all}
+.cbl-qto-val{color:var(--mu)}
+.cbl-qto-val b{color:var(--ac);font-weight:600}
+.cbl-qto-foot{font-size:10px;color:var(--mu);margin-top:8px;line-height:1.5}
+</style>
+<script id="CBL_TAKEOFF_V1_SCRIPT">
+// CBL_TAKEOFF_V1_MODULE_START
+(function(){
+ 'use strict';
+ var TAU=Math.PI*2,MAX_HOLE_OUTLINES=5000,MAX_ROWS=300,MAX_BLOCK_DEPTH=8;
+ var TO_METER={mm:0.001,cm:0.01,m:1,'in':0.0254,ft:0.3048};
+
+ function num(v){v=Number(v);return isFinite(v)?v:0;}
+ function vertices(s){
+  var src=s&&(s.pts||s.points||s.vertices),out=[];
+  if(!Array.isArray(src))return out;
+  src.forEach(function(q){
+   var x=Array.isArray(q)?Number(q[0]):Number(q&&q.x),y=Array.isArray(q)?Number(q[1]):Number(q&&q.y);
+   if(isFinite(x)&&isFinite(y))out.push({x:x,y:y});
+  });
+  return out;
+ }
+ // Closed by its flag, or drawn back onto its first vertex.
+ function closedPolyline(s){
+  if(s.closed||s.close||s.isClosed)return true;
+  var p=vertices(s);if(p.length<4)return false;
+  var a=p[0],z=p[p.length-1],tol=1e-9*Math.max(1,Math.abs(a.x),Math.abs(a.y));
+  return Math.abs(a.x-z.x)<=tol&&Math.abs(a.y-z.y)<=tol;
+ }
+ // Counter-clockwise sweep a1 -> a2 like the editor draws it; 0 -> 360 is a full turn.
+ function arcSweep(s){
+  var d=num(s.a2)-num(s.a1),sw=((d%TAU)+TAU)%TAU;
+  if(sw<1e-12&&Math.abs(d)>1e-9)sw=TAU;
+  return sw;
+ }
+ function signedArea(p){
+  var a=0,ox=p.length?p[0].x:0,oy=p.length?p[0].y:0;
+  for(var i=0;i<p.length;i++){var j=(i+1)%p.length;a+=(p[i].x-ox)*(p[j].y-oy)-(p[j].x-ox)*(p[i].y-oy);}
+  return a/2;
+ }
+ function polylineLength(s){
+  if(typeof cblPolylineLengthV1==='function')return num(cblPolylineLengthV1(s));
+  var p=vertices(s),t=0;
+  for(var i=1;i<p.length;i++)t+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);
+  if(p.length>2&&(s.closed||s.close||s.isClosed))t+=Math.hypot(p[0].x-p[p.length-1].x,p[0].y-p[p.length-1].y);
+  return t;
+ }
+ function polylineArea(s){
+  if(typeof cblPolylineAreaV1==='function')return num(cblPolylineAreaV1(s));
+  return Math.abs(signedArea(vertices(s)));
+ }
+ function polylineTrace(s){
+  var t=null;
+  try{if(typeof cblPolylineTraceV1==='function')t=cblPolylineTraceV1(s);}catch(e){t=null;}
+  return Array.isArray(t)&&t.length>2?t:vertices(s);
+ }
+ function centroid(p){
+  var a=0,cx=0,cy=0,ox=p[0].x,oy=p[0].y;
+  for(var i=0;i<p.length;i++){
+   var j=(i+1)%p.length,xi=p[i].x-ox,yi=p[i].y-oy,xj=p[j].x-ox,yj=p[j].y-oy,f=xi*yj-xj*yi;
+   a+=f;cx+=(xi+xj)*f;cy+=(yi+yj)*f;
+  }
+  if(Math.abs(a)<1e-12){
+   var sx=0,sy=0;p.forEach(function(q){sx+=q.x;sy+=q.y;});
+   return{x:sx/p.length,y:sy/p.length};
+  }
+  return{x:ox+cx/(3*a),y:oy+cy/(3*a)};
+ }
+ function inPolygon(q,p){
+  var inside=false;
+  for(var i=0,j=p.length-1;i<p.length;j=i++){
+   var xi=p[i].x,yi=p[i].y,xj=p[j].x,yj=p[j].y;
+   if(((yi>q.y)!==(yj>q.y))&&(q.x<(xj-xi)*(q.y-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+ }
+ function bounds(p){
+  var b=[Infinity,Infinity,-Infinity,-Infinity];
+  p.forEach(function(q){if(q.x<b[0])b[0]=q.x;if(q.y<b[1])b[1]=q.y;if(q.x>b[2])b[2]=q.x;if(q.y>b[3])b[3]=q.y;});
+  return b;
+ }
+ // A closed shape as area, bounds, centroid and a point test, or null.
+ function outline(s){
+  if(s.type==='circle'){
+   var r=Math.abs(num(s.r)),cx=num(s.cx),cy=num(s.cy);
+   if(!(r>0))return null;
+   return{area:Math.PI*r*r,box:[cx-r,cy-r,cx+r,cy+r],c:{x:cx,y:cy},n:0,has:function(q){return Math.hypot(q.x-cx,q.y-cy)<=r;}};
+  }
+  if(s.type==='rect'){
+   var x=num(s.x),y=num(s.y),w=num(s.w),h=num(s.h),x0=Math.min(x,x+w),y0=Math.min(y,y+h),x1=Math.max(x,x+w),y1=Math.max(y,y+h);
+   if(!(x1>x0&&y1>y0))return null;
+   return{area:(x1-x0)*(y1-y0),box:[x0,y0,x1,y1],c:{x:(x0+x1)/2,y:(y0+y1)/2},n:4,has:function(q){return q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1;}};
+  }
+  if(s.type==='polyline'&&closedPolyline(s)){
+   var area=polylineArea(s),p=polylineTrace(s);
+   if(!(area>0)||p.length<3)return null;
+   return{area:area,box:bounds(p),c:centroid(p),n:p.length,has:function(q){return inPolygon(q,p);}};
+  }
+  return null;
+ }
+ // A closed shape whose centroid lies inside a larger closed shape of the same
+ // layer is an opening; one inside an opening is area again (even-odd, like
+ // hatch islands).  Exact copies count once.
+ function splitOpenings(list){
+  var res={outer:0,hole:0,holes:0,closed:0,skipped:false},seen={},kept=[];
+  list.sort(function(a,b){return b.area-a.area;});
+  list.forEach(function(o){
+   var size=Math.max(o.box[2]-o.box[0],o.box[3]-o.box[1],1e-9),tol=size*1e-6;
+   var key=o.n+'|'+Math.round(o.area/(size*tol))+'|'+o.box.map(function(v){return Math.round(v/tol);}).join(',');
+   if(seen[key])return;
+   seen[key]=1;kept.push(o);
+  });
+  res.closed=kept.length;
+  if(kept.length>MAX_HOLE_OUTLINES){
+   res.skipped=true;
+   kept.forEach(function(o){res.outer+=o.area;});
+   return res;
+  }
+  // Largest first, so the nearest container of i is the last one before it.
+  var depth=[];
+  for(var i=0;i<kept.length;i++){
+   var oi=kept[i],c=oi.c;
+   depth[i]=0;
+   for(var j=i-1;j>=0;j--){
+    var oj=kept[j],b=oj.box;
+    if(!(oj.area>oi.area))continue;
+    if(c.x<b[0]||c.x>b[2]||c.y<b[1]||c.y>b[3])continue;
+    if(oj.has(c)){depth[i]=depth[j]+1;break;}
+   }
+   if(depth[i]%2){res.hole+=oi.area;res.holes++;}else res.outer+=oi.area;
+  }
+  return res;
+ }
+ function refName(s){return String(s.name||s.blockName||'');}
+ // Display copies the loader adds for block contents and dimension parts: not objects of their own.
+ function isHelper(s){
+  return s.rendererOnly===true||s.displayOnly===true||s.synthetic===true||s.helper===true||s.isDisplayOnly===true
+   ||s.blockChild===true||s.isBlockChild===true||s.fromBlock===true;
+ }
+ function handleOf(s){var h=s.handle!=null?s.handle:s.sourceHandle;return h==null?'':String(h);}
+ // Insert handles from the top-level insert down to the block a display copy
+ // belongs to: its source path is those handles, the block's handle, its own.
+ function insertChain(s){
+  var parts=String(s.sourcePath||'').split('/').filter(function(x){return x!=='';}),own=s.sourceHandle==null?'':String(s.sourceHandle);
+  if(own&&parts.length&&parts[parts.length-1]===own)parts.pop();
+  parts.pop();
+  return parts;
+ }
+ // A MINSERT places rows x columns copies.
+ function insertCount(s){
+  return Math.max(1,Math.floor(num(s.rows)||1))*Math.max(1,Math.floor(num(s.cols)||1));
+ }
+ function blockShapes(blocks,name){
+  var b=blocks&&Object.prototype.hasOwnProperty.call(blocks,name)?blocks[name]:null,a=b&&(b.shapes||b.children);
+  return Array.isArray(a)?a:[];
+ }
+ // Inserts inside one copy of a block, nested ones multiplied out.
+ function nestedOf(blocks,name,memo,stack,depth){
+  if(Object.prototype.hasOwnProperty.call(memo,name))return memo[name];
+  var out={};
+  if(depth>=MAX_BLOCK_DEPTH||stack[name])return out;
+  stack[name]=true;
+  (function walk(list){
+   list.forEach(function(s){
+    if(!s)return;
+    if(s.type==='group'&&Array.isArray(s.ch)){walk(s.ch);return;}
+    if(s.type!=='blockref')return;
+    var n=refName(s);if(!n)return;
+    var k=insertCount(s),inner=nestedOf(blocks,n,memo,stack,depth+1);
+    out[n]=(out[n]||0)+k;
+    Object.keys(inner).forEach(function(m){out[m]=(out[m]||0)+k*inner[m];});
+   });
+  })(blockShapes(blocks,name));
+  delete stack[name];
+  memo[name]=out;
+  return out;
+ }
+ function nameSort(a,b){
+  try{return String(a.name).localeCompare(String(b.name),'ko',{numeric:true});}catch(e){return String(a.name)<String(b.name)?-1:1;}
+ }
+
+ // list: editor shapes; ctx: {layers, blocks, units, scale, visibleOnly,
+ // children (the whole drawing, for the block copies of a selection)}.
+ function compute(list,ctx){
+  ctx=ctx||{};
+  var byId={},byName={},rows={},direct={},tops=[],topByHandle={},helpers=[],skipped={hatch:0,ellipse:0},objects=0;
+  (ctx.layers||[]).forEach(function(l){if(!l)return;byId[String(l.id)]=l;byName[String(l.name||'').toUpperCase()]=l;});
+  function layerOf(s,parent){
+   var id=s.layId!=null?s.layId:s.layerId,l=id!=null?byId[String(id)]:null;
+   if(!l){var nm=s.layer||s.layerName||s.layName;if(nm)l=byName[String(nm).toUpperCase()]||null;}
+   return l||parent||null;
+  }
+  function add(s,parent){
+   if(!s||typeof s!=='object')return;
+   if(isHelper(s)){helpers.push(s);return;}
+   var l=layerOf(s,parent);
+   if(ctx.visibleOnly&&l&&(l.visible===false||l.frozen===true||l.plottable===false))return;
+   if(s.type==='group'&&Array.isArray(s.ch)){s.ch.forEach(function(c){add(c,l);});return;}
+   var name=l?String(l.name):String(s.rawLayerName||'0');
+   var r=rows[name]||(rows[name]={name:name,count:0,length:0,outlines:[]});
+   var t=s.type;
+   r.count++;objects++;
+   if(t==='line')r.length+=Math.hypot(num(s.x2)-num(s.x1),num(s.y2)-num(s.y1));
+   else if(t==='polyline')r.length+=polylineLength(s);
+   else if(t==='rect')r.length+=2*(Math.abs(num(s.w))+Math.abs(num(s.h)));
+   else if(t==='circle')r.length+=TAU*Math.abs(num(s.r));
+   else if(t==='arc')r.length+=Math.abs(num(s.r))*arcSweep(s);
+   else if(t==='hatch')skipped.hatch++;
+   else if(t==='ellipse')skipped.ellipse++;
+   else if(t==='blockref'){
+    var bn=refName(s);
+    if(bn){
+     var top={name:bn,k:insertCount(s),handle:handleOf(s)};
+     direct[bn]=(direct[bn]||0)+top.k;tops.push(top);
+     if(top.handle)topByHandle[top.handle]=top;
+    }
+   }
+   if(t==='circle'||t==='rect'||t==='polyline'){var o=outline(s);if(o)r.outlines.push(o);}
+  }
+  (list||[]).forEach(function(s){add(s,null);});
+
+  var unit=String(ctx.units||'mm'),scale=num(ctx.scale)||1,toM=TO_METER[unit];
+  var lf=scale*(toM||1),af=lf*lf,totalLength=0,totalArea=0;
+  var layersOut=Object.keys(rows).map(function(k){
+   var r=rows[k],h=splitOpenings(r.outlines);
+   var out={name:r.name,count:r.count,length:r.length*lf,closed:h.closed,area:(h.outer-h.hole)*af,openings:h.holes,openingArea:h.hole*af,openingSkipped:h.skipped};
+   totalLength+=out.length;totalArea+=out.area;
+   return out;
+  }).sort(nameSort);
+
+  var all={};
+  Object.keys(direct).forEach(function(n){all[n]=direct[n];});
+  // A DWG's nested inserts exist only as display copies: one per distinct insert path.
+  var copies=Array.isArray(ctx.children)?ctx.children:helpers,seen={},expanded={};
+  copies.forEach(function(s){
+   if(!s||!(s.blockChild===true||s.isBlockChild===true))return;
+   var chain=insertChain(s);
+   if(!chain.length||!Object.prototype.hasOwnProperty.call(topByHandle,chain[0]))return;
+   expanded[chain[0]]=true;
+   var name=String(s.parentBlockName||s.parentInsertName||''),key=chain.join('/');
+   if(chain.length<2||!name||seen[key])return;
+   seen[key]=1;
+   all[name]=(all[name]||0)+1;
+  });
+  // Blocks made in the editor are expanded from their definitions.
+  var memo={};
+  tops.forEach(function(t){
+   if(t.handle&&expanded[t.handle])return;
+   var inner=nestedOf(ctx.blocks||{},t.name,memo,{},0);
+   Object.keys(inner).forEach(function(m){all[m]=(all[m]||0)+t.k*inner[m];});
+  });
+  var blocksOut=Object.keys(all).map(function(n){return{name:n,count:direct[n]||0,withNested:all[n]};})
+   .sort(function(a,b){return b.withNested-a.withNested||nameSort(a,b);});
+
+  return{objects:objects,metric:!!toM,sourceUnit:unit,scale:scale,lengthUnit:toM?'m':unit,areaUnit:toM?'m²':unit+'²',
+   layers:layersOut,blocks:blocksOut,skipped:skipped,totalLength:totalLength,totalArea:totalArea};
+ }
+
+ function fmt(v,d){v=Number(v)||0;return v.toLocaleString('ko-KR',{minimumFractionDigits:0,maximumFractionDigits:d});}
+ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function renderHtml(res,scopeText){
+  var lu=res.lengthUnit,au=res.areaUnit;
+  var h='<div class="cbl-qto-head">'+esc(scopeText)+' · 객체 '+fmt(res.objects,0)+'개</div>';
+  if(!res.objects)return h+'<div class="cbl-qto-val">집계할 객체가 없습니다.</div>';
+  h+='<div class="cbl-qto-val">길이 합 <b>'+fmt(res.totalLength,2)+' '+lu+'</b> · 순면적 합 <b>'+fmt(res.totalArea,3)+' '+au+'</b></div>';
+  h+='<div class="cbl-qto-head">레이어별 '+fmt(res.layers.length,0)+'개</div>';
+  res.layers.slice(0,MAX_ROWS).forEach(function(r){
+   var parts=[fmt(r.count,0)+'개'];
+   if(r.length>0)parts.push('길이 <b>'+fmt(r.length,2)+' '+lu+'</b>');
+   if(r.closed>0){
+    var a='순면적 <b>'+fmt(r.area,3)+' '+au+'</b>';
+    if(r.openings)a+=' (개구부 '+fmt(r.openings,0)+'곳 '+fmt(r.openingArea,3)+' '+au+' 뺌)';
+    if(r.openingSkipped)a+=' (닫힌 도형이 많아 개구부를 빼지 않음)';
+    parts.push(a);
+   }
+   h+='<div class="cbl-qto-row"><div class="cbl-qto-name">'+esc(r.name)+'</div><div class="cbl-qto-val">'+parts.join(' · ')+'</div></div>';
+  });
+  if(res.layers.length>MAX_ROWS)h+='<div class="cbl-qto-val">나머지 '+fmt(res.layers.length-MAX_ROWS,0)+'개 레이어는 CSV에 있습니다.</div>';
+  h+='<div class="cbl-qto-head">블록별 '+fmt(res.blocks.length,0)+'종</div>';
+  if(!res.blocks.length)h+='<div class="cbl-qto-val">블록 없음</div>';
+  res.blocks.slice(0,MAX_ROWS).forEach(function(b){
+   h+='<div class="cbl-qto-row"><div class="cbl-qto-name">'+esc(b.name)+'</div><div class="cbl-qto-val"><b>'+fmt(b.count,0)+'개</b>'
+    +(b.withNested!==b.count?' (블록 안 포함 '+fmt(b.withNested,0)+'개)':'')+'</div></div>';
+  });
+  if(res.blocks.length>MAX_ROWS)h+='<div class="cbl-qto-val">나머지 '+fmt(res.blocks.length-MAX_ROWS,0)+'종은 CSV에 있습니다.</div>';
+  var notes=['순면적은 닫힌 도형 면적에서 그 안의 닫힌 도형(개구부)을 뺀 값입니다.','블록 안의 선과 면은 레이어 합계에 넣지 않고 블록 개수로만 셉니다.'];
+  if(res.skipped.hatch||res.skipped.ellipse)notes.push('해치 '+fmt(res.skipped.hatch,0)+'개, 타원 '+fmt(res.skipped.ellipse,0)+'개는 개수만 셉니다.');
+  notes.push(res.metric?'도면 단위 '+res.sourceUnit+(res.scale!==1?', 축척 '+fmt(res.scale,4):'')+' 기준으로 m로 바꿨습니다.':'도면 단위('+res.sourceUnit+') 그대로입니다.');
+  return h+'<div class="cbl-qto-foot">'+notes.map(esc).join('<br>')+'</div>';
+ }
+
+ function csvCell(v){
+  if(typeof v==='number')return isFinite(v)?String(Math.round(v*10000)/10000):'';
+  var s=String(v==null?'':v);
+  if(/^[=+\-@\t\r]/.test(s))s="'"+s;
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+ }
+ function toCsv(res){
+  var lu=res.lengthUnit,au=res.areaUnit;
+  var rows=[['구분','이름','개수','블록 안 포함 개수','길이('+lu+')','닫힌 도형 수','순면적('+au+')','개구부 수','개구부 면적('+au+')']];
+  res.layers.forEach(function(r){rows.push(['레이어',r.name,r.count,'',r.length,r.closed,r.area,r.openings,r.openingArea]);});
+  res.blocks.forEach(function(b){rows.push(['블록',b.name,b.count,b.withNested,'','','','','']);});
+  return '﻿'+rows.map(function(row){return row.map(csvCell).join(',');}).join('\r\n')+'\r\n';
+ }
+ function drawingName(){
+  var n='';
+  try{n=String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.CBLCAD_V29_LAST_DWG_FILE_NAME||(typeof curFile!=='undefined'?curFile:'')||'');}catch(e){n='';}
+  n=n.split(/[\\/]/).pop().replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim();
+  return n&&n!=='untitled'?n:'도면';
+ }
+ function editorShapes(){
+  try{if(typeof window.cblGetCanonicalShapesV1==='function')return window.cblGetCanonicalShapesV1()||[];}catch(e){}
+  return Array.isArray(window.shapes)?window.shapes:[];
+ }
+ function editorBlocks(){
+  try{if(typeof window.cblGetCanonicalBlocksV1==='function')return window.cblGetCanonicalBlocksV1()||{};}catch(e){}
+  return window.blocks||{};
+ }
+ function hint(t){try{if(typeof setHint==='function')setHint(t);}catch(e){}}
+
+ window.cblTakeoffV1Compute=compute;
+ window.cblTakeoffV1Csv=toCsv;
+ window.cblTakeoffV1Html=renderHtml;
+
+ window.cblTakeoffV1Run=function(){
+  var picked=Array.isArray(window.sel)?window.sel.filter(Boolean):[],res;
+  var scopeText=picked.length?'선택한 객체':'보이는 레이어 전체';
+  var out=document.getElementById('cblTakeoffResultV1'),tag=document.getElementById('cblTakeoffScopeV1');
+  try{
+   var drawing=editorShapes();
+   res=compute(picked.length?picked:drawing,{
+    layers:Array.isArray(window.layers)?window.layers:[],blocks:editorBlocks(),children:drawing,
+    units:typeof UNITS!=='undefined'?UNITS:'mm',scale:typeof SCALE_F!=='undefined'?SCALE_F:1,
+    visibleOnly:!picked.length
+   });
+  }catch(e){
+   if(out)out.textContent='집계하지 못했습니다: '+(e&&e.message||e);
+   hint('물량 집계 실패');
+   return null;
+  }
+  res.scope=picked.length?'selection':'drawing';
+  if(out)out.innerHTML=renderHtml(res,scopeText);
+  if(tag)tag.textContent=picked.length?'선택 '+picked.length+'개':'전체';
+  hint('물량 집계: 레이어 '+res.layers.length+'개 · 블록 '+res.blocks.length+'종 · CSV 저장 가능');
+  return res;
+ };
+
+ window.cblTakeoffV1ExportCsv=function(){
+  var res=window.cblTakeoffV1Run();
+  if(!res)return false;
+  if(!res.objects){hint('물량 집계: 저장할 내용이 없습니다');return false;}
+  var blob=new Blob([toCsv(res)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=drawingName()+'_물량집계.csv';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},1500);
+  hint('물량 집계 CSV 저장: '+a.download);
+  return true;
+ };
+
+ window.cblTakeoffV1Open=function(){
+  var right=document.querySelector('.rp');
+  if(right&&right.classList.contains('cbl-side-right-hidden')){
+   var toggle=document.getElementById('cblRightPanelToggle');
+   if(toggle)toggle.click();else right.classList.remove('cbl-side-right-hidden');
+  }
+  var tab=null;
+  Array.prototype.forEach.call(document.querySelectorAll('.pt'),function(b){if(!tab&&/swPT\(this,\s*'calc'\)/.test(b.getAttribute('onclick')||''))tab=b;});
+  if(tab&&typeof swPT==='function')swPT(tab,'calc');
+  var res=window.cblTakeoffV1Run(),panel=document.getElementById('cblTakeoffPanelV1');
+  try{if(panel&&panel.scrollIntoView)panel.scrollIntoView({block:'nearest'});}catch(e){}
+  return res;
+ };
+
+ var baseExecCmd=typeof window.execCmd==='function'?window.execCmd:null;
+ if(baseExecCmd){
+  window.execCmd=function(val){
+   var v=String(val==null?'':val).trim().toUpperCase();
+   if(v==='QTO'||v==='COUNT'||v==='물량'||v==='집계'){window.cblTakeoffV1Open();return;}
+   return baseExecCmd.apply(this,arguments);
+  };
+ }
+})();
+// CBL_TAKEOFF_V1_MODULE_END
+</script>
 
 <script id="CBL_CAD_ICON_MANIFEST_V2_SCRIPT">
 (function(){
