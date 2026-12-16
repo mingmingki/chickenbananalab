@@ -202,7 +202,7 @@
     document.body.appendChild(m);
     var input=m.querySelector('#cblFreeDwgSaveAsNameV1'),err=m.querySelector('#cblFreeDwgSaveAsErrorV1'),confirmBtn=m.querySelector('#cblFreeDwgSaveAsConfirmV1');
     input.value=current();input.focus();input.select();
-    function submit(){if(st.saveStarted)return;var raw=String(input.value||'').trim();if(!raw){err.textContent='파일명을 입력하세요.';input.focus();return;}if(/[\\/:*?"<>|]/.test(raw)){err.textContent='파일명에 경로 또는 사용할 수 없는 문자가 있습니다.';input.focus();return;}var fn=clean(raw);if(!fn){err.textContent='파일명을 입력하세요.';input.focus();return;}st.saveStarted=true;confirmBtn.disabled=true;document.getElementById('cblFreeDwgSaveAsCancelV1').disabled=true;window.cblFreeDwgSaveAC1018V1({saveAs:true,filename:fn}).then(function(ok){if(ok)close();else{st.saveStarted=false;confirmBtn.disabled=false;document.getElementById('cblFreeDwgSaveAsCancelV1').disabled=false;}});}
+    function submit(){if(st.saveStarted)return;var raw=String(input.value||'').trim();if(!raw){err.textContent='파일명을 입력하세요.';input.focus();return;}if(/[\\/:*?"<>|]/.test(raw)){err.textContent='파일명에 경로 또는 사용할 수 없는 문자가 있습니다.';input.focus();return;}var fn=clean(raw);if(!fn){err.textContent='파일명을 입력하세요.';input.focus();return;}st.saveStarted=true;confirmBtn.disabled=true;document.getElementById('cblFreeDwgSaveAsCancelV1').disabled=true;var done=function(){st.saveStarted=false;close();};window.cblFreeDwgSaveAC1018V1({saveAs:true,filename:fn}).then(done,function(e){var msg='DWG 저장 실패: '+String(e&&e.message||e);st.lastError=msg;done();if(typeof setHint==='function')setHint(msg);try{alert(msg);}catch(_){}});}
     confirmBtn.addEventListener('click',submit,true);m.querySelector('#cblFreeDwgSaveAsCancelV1').addEventListener('click',function(){if(st.saveStarted)return;st.lastError=null;close();},true);input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();submit();}else if(e.key==='Escape'){e.preventDefault();if(!st.saveStarted)close();}},true);
     return false;
   }
@@ -18381,17 +18381,27 @@ function cblLtAliasV3Norm(v){
   return raw || "Continuous";
 }
 
+// AutoCAD's standard linetypes come in three sizes: NAME2 is the NAME pattern
+// at half size and NAMEX2 at double size (acad.lin).  Returns "2", "X2" or "".
+function cblLtAliasV3SizeSuffix(v){
+  var m = /^(BORDER|CENTER|DASHDOTDOT|DASHDOT|DASHED|DIVIDE|DOTTED|DOT|HIDDEN|PHANTOM)(X2|2)$/.exec(cblLtAliasV3Key(v));
+  return m ? m[2] : "";
+}
+
 function cblLtAliasV3Pattern(v){
   var n = cblLtAliasV3Norm(v);
   var s = cblLtAliasV3Key(n);
+  var size = cblLtAliasV3SizeSuffix(v);
+  var f = size === "X2" ? 2 : (size === "2" ? 0.5 : 1);
+  var pat = [];
 
-  if (s === "CENTER") return [16, 5, 2.5, 5];
-  if (s === "HIDDEN") return [8, 4];
-  if (s === "DOTTED") return [1.5, 3.5];
-  if (s === "PHANTOM") return [16, 4, 2.5, 4, 2.5, 4];
-  if (s === "BORDER") return [12, 4, 12, 4, 2.5, 4];
+  if (s === "CENTER") pat = [16, 5, 2.5, 5];
+  else if (s === "HIDDEN") pat = [8, 4];
+  else if (s === "DOTTED") pat = [1.5, 3.5];
+  else if (s === "PHANTOM") pat = [16, 4, 2.5, 4, 2.5, 4];
+  else if (s === "BORDER") pat = [12, 4, 12, 4, 2.5, 4];
 
-  return [];
+  return f === 1 ? pat : pat.map(function(x){ return x * f; });
 }
 
 function cblLtAliasV3LayerOfShape(s){
@@ -18424,11 +18434,14 @@ function cblLtAliasV3LayerOfShape(s){
 // For drawing only (saves keep cblLtAliasV3Norm): "dash-dot" is the layer
 // panel's value for both Center and DashDot, and DashDotDot is saved as
 // DIVIDE; cblLtAliasV3Norm reads all of them as Hidden because they hold DASH.
+// The size suffix (Center2, HiddenX2) is kept for cblLtAliasV3Pattern.
 function cblLtAliasV3DrawNorm(v){
-  var k = cblLtAliasV3Key(v);
-  if (k === "DASHDOT" || k === "DASHDOT2" || k === "DASHDOTX2") return "Center";
-  if (k.indexOf("DASHDOTDOT") >= 0) return "Border";
-  return cblLtAliasV3Norm(v);
+  var k = cblLtAliasV3Key(v), n;
+  if (k === "DASHDOT" || k === "DASHDOT2" || k === "DASHDOTX2") n = "Center";
+  else if (k.indexOf("DASHDOTDOT") >= 0) n = "Border";
+  else n = cblLtAliasV3Norm(v);
+  if (n === "Continuous" || n === "ByLayer" || n === "ByBlock") return n;
+  return n + cblLtAliasV3SizeSuffix(v);
 }
 
 function cblLtAliasV3ShapeLt(s, forDraw){
@@ -25586,7 +25599,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function colorToAci(hex){var rgb=hexToRgb(hex),best=7,bestD=Infinity;Object.keys(ACI).forEach(function(k){var c=hexToRgb(ACI[k]);var d=Math.pow(rgb.r-c.r,2)+Math.pow(rgb.g-c.g,2)+Math.pow(rgb.b-c.b,2);if(d<bestD){bestD=d;best=Number(k);}});return best;}
   function trueColorInt(hex){var c=hexToRgb(hex);return (c.r<<16)+(c.g<<8)+c.b;}
 
-  function canonicalLT(raw){raw=String(raw==null?'':raw).trim();if(!raw)return 'Continuous';var up=raw.toUpperCase();if(up==='BYLAYER')return 'ByLayer';if(up==='BYBLOCK')return 'ByBlock';if(up==='CONTINUOUS'||up==='SOLID')return 'Continuous';var k=up.replace(/[\s_\-.]/g,'');if(k.indexOf('HIDDENX2')>=0)return 'HiddenX2';if(k.indexOf('HIDDEN2')>=0)return 'Hidden2';if(k.indexOf('HIDDEN')>=0)return 'Hidden';if(k.indexOf('DASHEDX2')>=0)return 'DashedX2';if(k.indexOf('DASHED2')>=0)return 'Dashed2';if(k.indexOf('DASH')>=0&&k.indexOf('DOT')>=0&&k.indexOf('DOTDOT')>=0)return 'DashDotDot';if(k.indexOf('DASHDOT')>=0)return 'DashDot';if(k.indexOf('DASH')>=0)return 'Dashed';if(k.indexOf('CENTERX2')>=0)return 'CenterX2';if(k.indexOf('CENTER2')>=0)return 'Center2';if(k.indexOf('CENTER')>=0)return 'Center';if(k.indexOf('PHANTOM2')>=0)return 'Phantom2';if(k.indexOf('PHANTOM')>=0)return 'Phantom';if(k.indexOf('BORDER')>=0)return 'Border';if(k.indexOf('DIVIDE')>=0)return 'Divide';if(k.indexOf('DOT')>=0)return 'Dotted';return raw;}
+  function canonicalLT(raw){raw=String(raw==null?'':raw).trim();if(!raw)return 'Continuous';var up=raw.toUpperCase();if(up==='BYLAYER')return 'ByLayer';if(up==='BYBLOCK')return 'ByBlock';if(up==='CONTINUOUS'||up==='SOLID')return 'Continuous';var k=up.replace(/[\s_\-.]/g,'');if(k.indexOf('HIDDENX2')>=0)return 'HiddenX2';if(k.indexOf('HIDDEN2')>=0)return 'Hidden2';if(k.indexOf('HIDDEN')>=0)return 'Hidden';if(k.indexOf('DASHEDX2')>=0)return 'DashedX2';if(k.indexOf('DASHED2')>=0)return 'Dashed2';if(k.indexOf('DASH')>=0&&k.indexOf('DOT')>=0&&k.indexOf('DOTDOT')>=0)return 'DashDotDot';if(k.indexOf('DASHDOTX2')>=0)return 'DashDotX2';if(k.indexOf('DASHDOT2')>=0)return 'DashDot2';if(k.indexOf('DASHDOT')>=0)return 'DashDot';if(k.indexOf('DASH')>=0)return 'Dashed';if(k.indexOf('CENTERX2')>=0)return 'CenterX2';if(k.indexOf('CENTER2')>=0)return 'Center2';if(k.indexOf('CENTER')>=0)return 'Center';if(k.indexOf('PHANTOM2')>=0)return 'Phantom2';if(k.indexOf('PHANTOM')>=0)return 'Phantom';if(k.indexOf('BORDER')>=0)return 'Border';if(k.indexOf('DIVIDE')>=0)return 'Divide';if(k.indexOf('DOT')>=0)return 'Dotted';return raw;}
   function dxfLTName(v){v=canonicalLT(v);if(v==='ByLayer'||v==='ByBlock')return 'CONTINUOUS';return String(v||'Continuous').toUpperCase();}
   function ltBucket(v){var k=canonicalLT(v).toUpperCase().replace(/[\s_\-.]/g,'');if(k==='CONTINUOUS'||k==='BYLAYER'||k==='BYBLOCK')return 'continuous';if(k.indexOf('HIDDEN')>=0)return 'hidden';if(k.indexOf('DASH')>=0&&k.indexOf('DOT')>=0&&k.indexOf('DOTDOT')>=0)return 'dashdotdot';if(k.indexOf('DASH')>=0&&k.indexOf('DOT')>=0)return 'dashdot';if(k.indexOf('DASH')>=0)return 'dashed';if(k.indexOf('CENTER')>=0)return 'center';if(k.indexOf('PHANTOM')>=0)return 'phantom';if(k.indexOf('BORDER')>=0)return 'border';if(k.indexOf('DIVIDE')>=0)return 'divide';if(k.indexOf('DOT')>=0)return 'dotted';return 'continuous';}
   function dashPattern(lt){var b=ltBucket(lt);if(b==='hidden')return [6,4];if(b==='dashed')return [12,6];if(b==='dotted')return [2,4];if(b==='dashdot')return [12,4,2,4];if(b==='dashdotdot')return [12,3,2,3,2,3];if(b==='center')return [20,4,4,4];if(b==='phantom')return [20,4,2,4,2,4];if(b==='border')return [12,4,2,4,12,4];if(b==='divide')return [12,3,2,3,2,3,2,3];return [];}
@@ -25625,7 +25638,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   // written as \U+XXXX, which DXF readers decode whatever the code page.
   function asciiDxf(text){return String(text).replace(/[\ud800-\udbff][\udc00-\udfff]/g,'?').replace(/[^\x00-\x7f]/g,function(ch){return '\\U+'+('000'+ch.charCodeAt(0).toString(16).toUpperCase()).slice(-4);});}
   function collectUsedLayers(){normalizeLayers();var used={};getLayers().forEach(function(l){normalizeLayer(l);used[cleanLayerName(l.name).toLowerCase()]={name:cleanLayerName(l.name),color:l.color||'#ffffff',visible:l.visible!==false,locked:!!l.locked,lineType:l.cblLineType||'Continuous',rawLineType:l.cblRawLineType||l.cblLineType||'Continuous',lw:effectiveLayerLW(l)};});getShapes().forEach(function(s){var l=layerById(s&&s.layId);if(!l)return;normalizeLayer(l);var key=cleanLayerName(l.name).toLowerCase();if(!used[key])used[key]={name:cleanLayerName(l.name),color:l.color||'#ffffff',visible:l.visible!==false,locked:!!l.locked,lineType:l.cblLineType,rawLineType:l.cblRawLineType,lw:effectiveLayerLW(l)};});if(!Object.keys(used).length)used['0']={name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',rawLineType:'Continuous',lw:{kind:'default',raw:-3,mm:null}};return used;}
-  function addLtypes(out,used){var names={};Object.keys(used).forEach(function(k){var name=dxfLTName(used[k].rawLineType||used[k].lineType);if(name!=='CONTINUOUS')names[name]=true;});var all=['CONTINUOUS'].concat(Object.keys(names));p(out,0,'TABLE');p(out,2,'LTYPE');p(out,70,all.length);all.forEach(function(name){var bucket=ltBucket(name),pat=[];if(bucket==='hidden')pat=[0.25,-0.125];else if(bucket==='dashed')pat=[0.5,-0.25];else if(bucket==='dotted')pat=[0.0,-0.2];else if(bucket==='dashdot')pat=[0.5,-0.2,0.0,-0.2];else if(bucket==='dashdotdot')pat=[0.5,-0.15,0.0,-0.15,0.0,-0.15];else if(bucket==='center')pat=[1.25,-0.25,0.25,-0.25];else if(bucket==='phantom')pat=[1.25,-0.25,0.25,-0.25,0.25,-0.25];else if(bucket==='border')pat=[0.5,-0.2,0.0,-0.2,0.5,-0.2];var total=pat.reduce(function(a,b){return a+Math.abs(Number(b)||0);},0);p(out,0,'LTYPE');p(out,2,name);p(out,70,0);p(out,3,name);p(out,72,65);p(out,73,pat.length);p(out,40,n(total));pat.forEach(function(x){p(out,49,n(x));p(out,74,0);});});p(out,0,'ENDTAB');}
+  function addLtypes(out,used){var names={};Object.keys(used).forEach(function(k){var name=dxfLTName(used[k].rawLineType||used[k].lineType);if(name!=='CONTINUOUS')names[name]=true;});var all=['CONTINUOUS'].concat(Object.keys(names));p(out,0,'TABLE');p(out,2,'LTYPE');p(out,70,all.length);all.forEach(function(name){var bucket=ltBucket(name),pat=[];if(bucket==='hidden')pat=[0.25,-0.125];else if(bucket==='dashed')pat=[0.5,-0.25];else if(bucket==='dotted')pat=[0.0,-0.2];else if(bucket==='dashdot')pat=[0.5,-0.2,0.0,-0.2];else if(bucket==='dashdotdot')pat=[0.5,-0.15,0.0,-0.15,0.0,-0.15];else if(bucket==='center')pat=[1.25,-0.25,0.25,-0.25];else if(bucket==='phantom')pat=[1.25,-0.25,0.25,-0.25,0.25,-0.25];else if(bucket==='border')pat=[0.5,-0.2,0.0,-0.2,0.5,-0.2];var size=/^(BORDER|CENTER|DASHDOTDOT|DASHDOT|DASHED|DIVIDE|DOTTED|DOT|HIDDEN|PHANTOM)(X2|2)$/.exec(name);if(size)pat=pat.map(function(x){return x*(size[2]==='X2'?2:0.5);});var total=pat.reduce(function(a,b){return a+Math.abs(Number(b)||0);},0);p(out,0,'LTYPE');p(out,2,name);p(out,70,0);p(out,3,name);p(out,72,65);p(out,73,pat.length);p(out,40,n(total));pat.forEach(function(x){p(out,49,n(x));p(out,74,0);});});p(out,0,'ENDTAB');}
   function layerNameOf(s){var l=layerById(s&&s.layId);return cleanLayerName(l&&l.name?l.name:'0');}function shapeColor(s){var l=layerById(s&&s.layId);return (s&&(s.color||s.stroke))||(l&&l.color)||'#ffffff';}function shapeLT(s){var l=layerById(s&&s.layId);return (s&&(s.cblRawLineType||s.cblLineType))||(l&&(l.cblRawLineType||l.cblLineType))||'Continuous';}function shapeLWRaw(s){var l=layerById(s&&s.layId);var lw=effectiveShapeLW(s,l);return lw.kind==='mm'?Math.round(Number(lw.mm||0)*100):-1;}function entCommon(out,s){var c=shapeColor(s);p(out,8,layerNameOf(s));p(out,62,colorToAci(c));p(out,420,trueColorInt(c));var lt=shapeLT(s);if(canonicalLT(lt)!=='ByLayer')p(out,6,dxfLTName(lt));p(out,370,shapeLWRaw(s));}
   function exportShape(out,s){if(!s||!s.type)return;if(s.type==='group'&&Array.isArray(s.ch)){s.ch.forEach(function(c){if(c.layId==null)c.layId=s.layId;exportShape(out,c);});return;}if(s.type==='line'||s.type==='dimlinear'||s.type==='dimaligned'||s.type==='cadgrid'){p(out,0,'LINE');entCommon(out,s);p(out,10,n(s.x1));p(out,20,n(s.y1));p(out,30,0);p(out,11,n(s.x2));p(out,21,n(s.y2));p(out,31,0);return;}if(s.type==='rect'){var x=Number(s.x)||0,y=Number(s.y)||0,w=Number(s.w)||0,h=Number(s.h)||0;[[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]].forEach(function(a){p(out,0,'LINE');entCommon(out,s);p(out,10,n(a[0]));p(out,20,n(a[1]));p(out,30,0);p(out,11,n(a[2]));p(out,21,n(a[3]));p(out,31,0);});return;}if(s.type==='circle'){p(out,0,'CIRCLE');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));return;}if(s.type==='arc'){p(out,0,'ARC');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));p(out,50,n((Number(s.a1)||0)*180/Math.PI));p(out,51,n((Number(s.a2)||0)*180/Math.PI));return;}if(s.type==='polyline'&&Array.isArray(s.pts)&&s.pts.length>1){p(out,0,'LWPOLYLINE');entCommon(out,s);p(out,90,s.pts.length);p(out,70,0);s.pts.forEach(function(pt){p(out,10,n(pt.x));p(out,20,n(pt.y));});return;}if(s.type==='text'||s.type==='mtext'){var txt=String(s.text||s.content||'').trim();if(!txt)return;var ent=String(s.rawDxfType||s.type).toUpperCase()==='MTEXT'?'MTEXT':'TEXT';p(out,0,ent);entCommon(out,s);p(out,10,n(s.x));p(out,20,n(s.y));p(out,30,0);p(out,40,n(s.size||14));p(out,1,ent==='MTEXT'?txt.replace(/\r?\n/g,'\\P'):txt.replace(/\r?\n/g,' '));p(out,50,n((Number(s.rot)||0)*180/Math.PI));p(out,7,s.textStyle||'STANDARD');return;}}
   function buildDXF(){applyAllLayerStyles();var used=collectUsedLayers();var layerList=Object.keys(used).map(function(k){return used[k];});var out=[];p(out,0,'SECTION');p(out,2,'HEADER');p(out,9,'$ACADVER');p(out,1,'AC1015');p(out,9,'$DWGCODEPAGE');p(out,3,'ANSI_949');p(out,9,'$INSUNITS');p(out,70,4);p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'TABLES');addLtypes(out,used);p(out,0,'TABLE');p(out,2,'LAYER');p(out,70,layerList.length);layerList.forEach(function(l){var aci=colorToAci(l.color);if(l.visible===false)aci=-Math.abs(aci);p(out,0,'LAYER');p(out,2,cleanLayerName(l.name));p(out,70,l.locked?4:0);p(out,62,aci);p(out,420,trueColorInt(l.color));p(out,6,dxfLTName(l.rawLineType||l.lineType));p(out,370,l.lw&&l.lw.kind==='mm'?Math.round(Number(l.lw.mm||0)*100):-3);});p(out,0,'ENDTAB');p(out,0,'TABLE');p(out,2,'STYLE');p(out,70,1);p(out,0,'STYLE');p(out,2,'STANDARD');p(out,70,0);p(out,40,0);p(out,41,1);p(out,50,0);p(out,71,0);p(out,42,2.5);p(out,3,'');p(out,4,'');p(out,0,'ENDTAB');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'BLOCKS');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'ENTITIES');getShapes().forEach(function(s){exportShape(out,s);});p(out,0,'ENDSEC');p(out,0,'EOF');return asciiDxf(out.join('\r\n')+'\r\n');}
@@ -40837,6 +40850,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     try { if (typeof updLayers === 'function') updLayers(); } catch(e) {}
     try { if (typeof updateLayerList === 'function') updateLayerList(); } catch(e) {}
     try { if (typeof updObjList === 'function') updObjList(); } catch(e) {}
+    // The block panel lists the opened drawing's blocks (the compact route
+    // above refreshes it too); without this it kept the previous "없음".
+    try { if (typeof updBlkList === 'function') updBlkList(); } catch(e) {}
     try { if (typeof window.cblRenderBlockInlineTabV1 === 'function') window.cblRenderBlockInlineTabV1(); } catch(e) {}
     // A file picker/import can complete while a transient canvas interaction
     // from the previous document is still marked active.  Blank documents
@@ -41440,13 +41456,21 @@ window.cblSnapResidueGateStatusV12 = function(){
   function color(s){var raw=rawDwgNumber(s,'cblRawAci');if(raw!==null)return raw;var v=firstShapeValue(s,['aci','cblAciColor','colorIndex','color'],256);var x=Number(v);return Number.isFinite(x)?x:256;}
   function shapeTrueColor(s){if(s&&Object.prototype.hasOwnProperty.call(s,'cblRawTrueColor'))return rawDwgNumber(s,'cblRawTrueColor');return firstShapeValue(s,['trueColor','truecolor','rgb','colorRgb'],null);}
   function shapeLineWeight(s){var raw=rawDwgNumber(s,'cblRawLineWeight');if(raw!==null)return raw;return firstShapeValue(s,['lineweight','lineWeight','lineWidth','lw'],null);}
-  function shapeVisualProperties(s){
+  // A new entity follows its layer (ByLayer) unless it has its own linetype or
+  // lineweight (cblShapeOwnStyleV1: copied from a DWG entity or set in the
+  // property panel).  The other linetype/lineweight fields are the layer's
+  // values copied on for drawing: a line drawn on a Phantom layer was saved as
+  // an explicit Continuous, and a layer's lineweight in mm (or -3) was sent
+  // where the writer reads 1/100 mm.
+  function newEntityLineType(s){var own=String(s&&s.cblRawLinetype!=null?s.cblRawLinetype:'').trim();return own?rawDwgLineType({cblRawLinetype:own}):'ByLayer';}
+  function newEntityLineWeight(s){var own=rawDwgNumber(s,'cblRawLineWeight');return own===null?-1:own;}
+  function shapeVisualProperties(s,isNew){
     return {
       aci:color(s),
       color:color(s),
       trueColor:shapeTrueColor(s),
-      linetype:shapeLineType(s),
-      lineweight:shapeLineWeight(s)
+      linetype:isNew?newEntityLineType(s):shapeLineType(s),
+      lineweight:isNew?newEntityLineWeight(s):shapeLineWeight(s)
     };
   }
   function cblShapeSaveSignatureV1(s){
@@ -41496,7 +41520,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   function rawTextHeightV1(s){var r=Number(s&&s.cblRawTextHeightV1);return Number.isFinite(r)&&r>0?r:n(firstShapeValue(s,['size','height','textHeight'],0));}
   function opForShape(s, mode){
     if(!s)return null; var t=String(s.type||'').toLowerCase(), h=ownerHandleOf(s);
-    var base=Object.assign({type:mode||'add_line',layer:layerName(s)},shapeVisualProperties(s));
+    var base=Object.assign({type:mode||'add_line',layer:layerName(s)},shapeVisualProperties(s,!mode));
     if(t==='line')return Object.assign(base,{type:mode?'update':'add_line',handle:h,start:p(s.x1,s.y1),end:p(s.x2,s.y2),clientShapeId:mode?'':ensureClientShapeIdV1(s)});
     if(t==='circle')return Object.assign(base,{type:mode?'update':'add_circle',handle:h,center:p(s.cx,s.cy),radius:Math.abs(n(s.r)),clientShapeId:mode?'':ensureClientShapeIdV1(s)});
     // Arc angles are radians, counter-clockwise from a1 to a2 like DXF.
