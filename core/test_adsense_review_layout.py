@@ -5,6 +5,7 @@ from core.models import Post
 HERO_SLIDER_CSS = "/* 1번 화면은 기존 배경 그대로 */"
 HERO_MOBILE_CSS = "/* 모바일: 사진을 히어로 상단 기준으로 맞춰서 오버랩 */"
 CATEGORY_CARD_CSS = "/* 카테고리 카드 강제 복구"
+DISCLOSURE = "쿠팡 파트너스 활동의 일환"
 
 
 # 새로고침 도중 히어로 2·3번 그림(경력 5년…, CUT·PDF·SS·ZIP·VIEW)이 겹쳐 보이지 않게,
@@ -32,7 +33,7 @@ class HomeFirstPaintTests(TestCase):
         self.assertNotIn(HERO_SLIDER_CSS, html)
 
 
-# 애드센스 심사 중에는 제목 바로 아래 쿠팡 배너를 빼고, 대가성 문구는 위에 그대로 둔다.
+# 애드센스 심사 중에는 제목 바로 아래 쿠팡 배너를 뺀다. 대가성 문구는 글에서 처음 나오는 쿠팡 배너 바로 위에 한 번만 둔다.
 @override_settings(SITE_DOMAIN="www.chickenbananalab.com", COUPANG_ADS_ENABLED=True)
 class CoupangTopBannerTests(TestCase):
     def setUp(self):
@@ -42,19 +43,23 @@ class CoupangTopBannerTests(TestCase):
         return self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
 
     @override_settings(COUPANG_TOP_AD_ENABLED=False)
-    def test_top_banner_is_off_but_disclosure_and_bottom_banner_stay(self):
+    def test_disclosure_sits_with_the_bottom_banner_when_top_banner_is_off(self):
         html = self.page()
         self.assertNotIn('data-coupang-slot="top"', html)
-        self.assertIn("쿠팡 파트너스 활동의 일환", html)
-        self.assertIn('data-coupang-slot="bottom"', html)
-        self.assertLess(html.index("쿠팡 파트너스 활동의 일환"), html.index("post-content editor-output"))
+        self.assertEqual(html.count(DISCLOSURE), 1)
+        self.assertLess(html.index("post-content editor-output"), html.index(DISCLOSURE))
+        self.assertLess(html.index(DISCLOSURE), html.index('data-coupang-slot="bottom"'))
 
     @override_settings(COUPANG_TOP_AD_ENABLED=True)
-    def test_top_banner_comes_back_when_switched_on(self):
-        self.assertIn('data-coupang-slot="top"', self.page())
+    def test_disclosure_goes_back_above_the_body_with_the_top_banner(self):
+        html = self.page()
+        self.assertEqual(html.count(DISCLOSURE), 1)
+        self.assertLess(html.index(DISCLOSURE), html.index('data-coupang-slot="top"'))
+        self.assertLess(html.index('data-coupang-slot="top"'), html.index("post-content editor-output"))
+        self.assertIn('data-coupang-slot="bottom"', html)
 
     @override_settings(COUPANG_ADS_ENABLED=False, COUPANG_TOP_AD_ENABLED=True)
     def test_no_coupang_at_all_when_coupang_is_off(self):
         html = self.page()
         self.assertNotIn("data-coupang-slot", html)
-        self.assertNotIn("쿠팡 파트너스 활동의 일환", html)
+        self.assertNotIn(DISCLOSURE, html)

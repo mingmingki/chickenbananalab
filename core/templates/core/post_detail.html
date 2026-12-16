@@ -899,11 +899,10 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
         {% endif %}
 
-        {% if coupang_ads_enabled and post.is_published %}
-        <p class="coupang-disclosure" style="font-size:.85rem;line-height:1.6;margin:12px 0;">{% if is_english %}This post contains Coupang affiliate advertising. We may receive a commission from qualifying purchases.{% else %}이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.{% endif %}</p>
-        {% if coupang_top_ad_enabled %}
+        {# 대가성 문구는 글에서 처음 나오는 쿠팡 배너 바로 위에 한 번만 둔다. #}
+        {% if coupang_top_ad_enabled and post.is_published %}
+        {% include "core/partials/coupang_disclosure.html" %}
         {% include "core/partials/coupang_ad.html" with placement="top" %}
-        {% endif %}
         {% endif %}
         <div class="post-content editor-output">
             {% if post.post_type == "video" %}
@@ -1004,6 +1003,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
         {% if coupang_ads_enabled and post.is_published %}
+        {% if not coupang_top_ad_enabled %}{% include "core/partials/coupang_disclosure.html" %}{% endif %}
         {% include "core/partials/coupang_ad.html" with placement="bottom" %}
         {% include "core/partials/coupang_ad_script.html" %}
         {% endif %}
