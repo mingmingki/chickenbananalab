@@ -13,7 +13,9 @@ class CadBetaNoticeTests(TestCase):
         self.client.force_login(get_user_model().objects.create_user(username="cad-beta", password="test-password"))
 
     def page(self):
-        response = self.client.get("/tools/cad/?mode=free-dwg", HTTP_HOST="www.chickenbananalab.com")
+        # The site's own domain: any other host (the old chickenbananalab.com on the
+        # server, where SITE_DOMAIN is www.abchickend.com) is redirected there.
+        response = self.client.get("/tools/cad/?mode=free-dwg", HTTP_HOST=settings.SITE_DOMAIN)
         self.assertEqual(response.status_code, 200)
         return response.content.decode("utf-8")
 
