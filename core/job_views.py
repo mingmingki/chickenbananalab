@@ -1,6 +1,6 @@
 """
 AI건설 구인구직 — job_views.py
-채팅으로 진행하는 구직자 영상 면접 + GPT 분석 결과표(core/gpt_ai.py)
+전체 화면 단계식 구직자 영상 면접 + GPT 분석 결과표(core/gpt_ai.py)
 
 필요 패키지:
     pip install openai reportlab

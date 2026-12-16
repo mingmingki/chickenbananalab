@@ -1,0 +1,152 @@
+/* AI건설 구인구직 영상 면접(/job/start/): AI 수량산출과 같은 전체 화면 단계식 진행 화면.
+   물방울·단계 표시·카드 모양(.qty-stage-*, .qd-*)은 quantity_stage.css, quantity_deck.css 것을 쓴다. */
+html:has(#jobStage), body[data-cbl-url-name="job_start"] { overflow: hidden; }
+body[data-cbl-url-name="job_start"] > .site-header,
+body[data-cbl-url-name="job_start"] > footer { display: none !important; }
+
+#jobStage {
+  --qs-stage: linear-gradient(125deg, #0f766e 0%, #1d5f8f 46%, #4b3fc4 100%);
+  --qd-ink: rgba(255, 255, 255, .94);
+  --qd-soft: rgba(255, 255, 255, .74);
+  --qd-faint: rgba(255, 255, 255, .5);
+  --qd-line: rgba(255, 255, 255, .18);
+  --qd-glass: linear-gradient(140deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .05));
+  --qd-amber: #fcd34d;
+  --qd-mint: #5eead4;
+  --qd-rose: #fda4af;
+  --qd-max: calc(100dvh - 190px);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  background: var(--qs-stage);
+  color: var(--qd-ink);
+  overflow: hidden;
+  overflow: clip;
+}
+#jobStage::before,
+#jobStage::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
+#jobStage::before { inset: auto 0 0 0; height: 60%; background: radial-gradient(48% 80% at 26% 118%, rgba(167, 139, 250, .6), transparent 70%); }
+#jobStage::after { right: 0; top: 0; width: 50%; height: 60%; background: radial-gradient(60% 60% at 80% 20%, rgba(94, 234, 212, .25), transparent); }
+#jobStage [hidden] { display: none !important; }
+
+/* header */
+.jb-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 12px 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+  color: #fff;
+}
+.jb-logo { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; background: #fff; overflow: hidden; }
+.jb-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.jb-brand { flex: 1 1 auto; min-width: 0; }
+#jobStage .jb-brand h1 { margin: 0; color: #fff; font-size: 15px; font-weight: 800; line-height: 1.35; letter-spacing: -.01em; }
+#jobStage .jb-brand p { margin: 0; color: rgba(255, 255, 255, .74); font-size: 11.5px; line-height: 1.4; }
+.jb-beta { flex: 0 0 auto; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: 12px; font-weight: 800; }
+.jb-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  text-decoration: none;
+}
+.jb-close:hover { background: rgba(255, 255, 255, .24); color: #fff; }
+.jb-close:focus-visible { outline: 3px solid rgba(255, 255, 255, .6); outline-offset: 2px; }
+
+/* body */
+.jb-main { position: relative; display: flex; flex: 1 1 auto; min-height: 0; }
+.jb-work { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 16px 24px 20px; }
+.jb-work .qty-stage-steps { flex: 0 0 auto; margin-bottom: auto; }
+.jb-deck { display: grid; flex: 0 1 auto; width: min(1020px, 100%); min-height: 0; margin: 14px 0 0; }
+.jb-work .qd-dots { flex: 0 0 auto; margin-bottom: auto; }
+#jobStage .qty-stage-intro { background: transparent; overflow: auto; }
+#jobStage .qty-stage-intro-text { text-wrap: balance; }
+#jobStage .jb-back { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.jb-noscript { position: absolute; inset: auto 0 24px; margin: 0; text-align: center; color: #fff; font-weight: 700; }
+
+/* cards */
+#jobStage .qd-title { color: #fff; }
+#jobStage .qd-title:focus { outline: none; }
+#jobStage .qd-sub { margin: -4px 0 4px; }
+#jobStage a.qd-btn { text-decoration: none; }
+#jobStage .qd-profile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#jobStage.is-speaking .qd-card.is-current .qd-orb { animation: qd-orb 1s ease-in-out infinite; }
+#jobStage.is-speaking .qd-card.is-current .qd-art-glyph { filter: drop-shadow(0 0 8px rgba(165, 243, 252, .9)); }
+#jobStage .jb-actions-left { justify-content: space-between; }
+.jb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 4px 0 0; }
+.jb-form label { display: flex; flex-direction: column; gap: 8px; color: var(--qd-soft); font-size: 13px; font-weight: 800; }
+.jb-form .qd-actions { grid-column: 1 / -1; }
+.jb-facts { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.jb-facts li { position: relative; padding-left: 24px; color: var(--qd-ink); font-size: 15px; line-height: 1.6; word-break: keep-all; }
+.jb-facts li::before { content: "✓"; position: absolute; left: 2px; color: var(--qd-mint); font-weight: 800; }
+
+/* camera cards: what to do on the left, the camera on the right */
+#jobStage .qd-card.has-cam { grid-template-columns: minmax(0, 1fr) minmax(0, 44%); align-items: center; }
+.jb-cam { position: relative; min-width: 0; margin: 26px 26px 26px 0; border-radius: 18px; background: #0b1238; overflow: hidden; aspect-ratio: 4 / 3; }
+.jb-cam video { display: block; width: 100%; height: 100%; object-fit: cover; background: #0b1238; }
+.jb-cam.is-live video { transform: scaleX(-1); }
+.jb-cam.is-replay video { object-fit: contain; }
+.jb-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(11, 18, 56, .34); color: #fff; font-size: clamp(72px, 12vw, 132px); font-weight: 900; line-height: 1; text-shadow: 0 4px 30px rgba(0, 0, 0, .5); pointer-events: none; }
+.jb-rec { display: inline-flex; align-items: center; gap: 9px; align-self: flex-start; min-height: 36px; padding: 0 15px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.jb-rec i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, .55); }
+.jb-rec.is-on { border-color: rgba(253, 164, 175, .7); background: rgba(244, 63, 94, .24); }
+.jb-rec.is-on i { background: #fb7185; animation: jb-rec 1.2s ease-in-out infinite; }
+@keyframes jb-rec { 50% { opacity: .25; } }
+#jobStage .jb-question { font-size: 25px; line-height: 1.5; letter-spacing: -.02em; }
+#jobStage .jb-question.is-in { animation: jb-in .45s cubic-bezier(.2, .8, .2, 1); }
+@keyframes jb-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+
+/* waiting for the result */
+.jb-progress { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.jb-progress span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a5f3fc, #818cf8); transition: width .5s ease; }
+
+/* result sheet */
+.jb-result { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 26px; }
+.jb-grade { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
+.jb-grade b { color: #fff; font-size: 54px; font-weight: 900; line-height: 1; letter-spacing: -.03em; }
+.jb-grade span { color: var(--qd-soft); font-size: 17px; font-weight: 800; }
+.jb-scores { display: grid; gap: 13px; margin: 0; }
+.jb-scores > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 14px; }
+.jb-scores dt { color: var(--qd-ink); font-weight: 700; }
+.jb-scores dd { margin: 0; color: #fff; font-weight: 800; }
+.jb-bar { grid-column: 1 / -1; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.jb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #5eead4, #a5f3fc); }
+.jb-notes { display: grid; gap: 16px; align-content: start; }
+#jobStage .jb-notes h3 { margin: 0 0 6px; color: var(--qd-amber); font-size: 13.5px; font-weight: 800; }
+#jobStage .jb-notes p, .jb-notes ul { margin: 0; font-size: 15px; line-height: 1.65; word-break: keep-all; }
+.jb-notes ul { padding-left: 18px; }
+.jb-replay summary { cursor: pointer; color: var(--qd-soft); font-size: 14px; font-weight: 700; }
+.jb-replay video { display: block; width: min(460px, 100%); margin-top: 10px; border-radius: 14px; background: #0b1238; }
+#jobStage .jb-small { margin: 0; color: var(--qd-soft); font-size: 13px; line-height: 1.6; word-break: keep-all; }
+
+@media (max-width: 760px) {
+  #jobStage { --qd-max: calc(100dvh - 140px); }
+  .jb-header { padding: 10px 12px; gap: 9px; }
+  #jobStage .jb-brand p { display: none; }
+  .jb-work { padding: 10px 12px 14px; }
+  .jb-deck { margin-top: 10px; }
+  .jb-work .qd-dots { margin-top: 10px; }
+  .jb-form { grid-template-columns: minmax(0, 1fr); }
+  #jobStage .qd-card.has-cam { grid-template-columns: minmax(0, 1fr); align-items: start; overflow: auto; }
+  #jobStage .qd-card.has-cam .qd-card-main { max-height: none; overflow: visible; padding-top: 18px; }
+  .jb-cam { order: -1; margin: 12px 12px 0; aspect-ratio: auto; height: min(34dvh, 300px); }
+  #jobStage .jb-question { font-size: 19px; }
+  #jobStage .qd-card.has-cam .qd-eyebrow { margin-bottom: 10px; }
+  .jb-result { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  #jobStage .qd-actions .qd-btn:not(.link) { flex: 1 1 auto; padding: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-rec.is-on i, #jobStage .jb-question.is-in, #jobStage .qd-orb { animation: none !important; }
+}
