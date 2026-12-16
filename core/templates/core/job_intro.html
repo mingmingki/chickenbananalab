@@ -9,13 +9,13 @@
 {% block content %}
 {% comment %}
 AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantity_intro.html)와 같은 틀과
-스타일(quantity_intro.css·js)을 쓴다. 시작하기는 면접 화면(/job/start/)으로 간다.
+스타일(quantity_intro.css·js)을 쓴다. 시작하기는 로그인 창을 거쳐 면접 화면(/job/start/)으로 간다.
 {% endcomment %}
 <link rel="stylesheet" href="{% static 'core/css/quantity_intro.css' %}">
 
 <div class="qi" id="qi"
      data-qi-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
-     data-qi-can-start="true"
+     data-qi-can-start="{{ user.is_authenticated|yesno:'true,false' }}"
      data-qi-start-url="{{ start_url }}">
 
   <section class="qi-hero">
@@ -26,7 +26,7 @@ AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantit
           <span class="qi-mint">건설 직무 면접</span>은<br>
           AB치킨D <span class="qi-mint">AI</span>와 집에서!
         </h1>
-        <p class="qi-hero-sub">경력과 직무에 맞춘 질문으로 영상 면접을 보고, <br>AI가 답변을 분석해 결과표로 정리해 드려요.</p>
+        <p class="qi-hero-sub">경력과 직무에 맞춘 대기업 유형 질문으로 영상 면접을 보고, <br>AI가 답변을 분석해 결과표로 정리해 드려요.</p>
         <div class="qi-hero-actions">
           <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
           <a class="qi-btn qi-btn-line" href="#qi-steps">진행 순서 보기</a>
@@ -244,24 +244,24 @@ AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantit
     <div class="qi-wrap qi-detail-inner">
       <div class="qi-detail-copy qi-reveal">
         <p class="qi-detail-label">AI 영상 면접</p>
-        <h3>질문을 보고 <br><strong>카메라를 보며 <br>말로 답해요.</strong></h3>
-        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 10분 안팎 (답변 길이에 따라 달라요)</span>
+        <h3>질문을 듣고 <br><strong>생각을 정리한 뒤 <br>말로 답해요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 10~15분 (방식과 답변 길이에 따라 달라요)</span>
         <ul class="qi-points">
-          <li>1분 자기소개와 직무 질문까지 모두 5문항이에요.</li>
-          <li>키보드 대신 영상으로 답하고, 끝나면 다음 질문으로 넘어가요.</li>
-          <li>답변 음성은 결과표를 만들기 위해 글로 옮겨져요.</li>
+          <li>대기업 면접에서 흔한 순서로 5문항을 물어요. 자기소개, 지원동기·인성, 직무 지식, 상황 대처, 경험이에요.</li>
+          <li>연습 모드는 1분, 실전 모드는 30초 동안 생각한 뒤 녹화가 저절로 시작돼요.</li>
+          <li>자기소개 다음 질문은 볼 때마다 바뀌고, 특정 회사의 기출문제는 아니에요.</li>
         </ul>
         <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
       </div>
       <div class="qi-preview qi-reveal" aria-hidden="true">
         <div class="qi-preview-card">
-          <div class="qi-q-head"><span>실전 질문 <b>2</b> / 5</span><span class="qi-q-head-sub">● REC · 공사</span></div>
+          <div class="qi-q-head"><span>AI 면접관 질문 <b>3</b> / 5</span><span class="qi-q-head-sub">생각할 시간 00:42</span></div>
           <p class="qi-q-text">골조 공정이 지연될 때 원인을 인력, 자재, 장비, 선행공정, 도면 이슈로 나누어 어떻게 분석하겠습니까?</p>
           <div class="qi-q-options">
-            <span class="is-picked"><i></i>다음 질문으로</span>
-            <span><i></i>면접 종료</span>
+            <span class="is-picked"><i></i>바로 답변하기</span>
+            <span><i></i>여기서 끝내기</span>
           </div>
-          <div class="qi-q-progress"><span style="width:40%"></span></div>
+          <div class="qi-q-progress"><span style="width:60%"></span></div>
         </div>
       </div>
     </div>
@@ -275,7 +275,7 @@ AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantit
         <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
         <ul class="qi-points">
           <li>전문 지식, 실무 대응력 등 5개 항목을 5점 만점으로 봐요.</li>
-          <li>등급과 함께 강점, 보완할 점, 채용 의견을 정리해요.</li>
+          <li>등급과 강점, 보완할 점을 정리하고 면접관 질문과 내 답변을 나란히 보여드려요.</li>
           <li>결과표는 PDF로 내려받을 수 있어요.</li>
         </ul>
         <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
@@ -301,10 +301,12 @@ AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개(quantit
 
   <section class="qi-notice">
     <div class="qi-wrap">
-      <p><b>베타 안내</b> 현재 구직자 AI 면접 결과표 기능을 베타로 운영 중이에요. 결과는 테스트 분석용 초안이며 실제 채용 결과를 보장하지 않아요.</p>
+      <p><b>베타 안내</b> 현재 구직자 AI 면접 결과표 기능을 베타로 운영 중이에요. 결과는 테스트 분석용 초안이며 실제 채용 결과를 보장하지 않아요. 로그인한 회원은 하루 {{ daily_limit }}번까지 면접을 볼 수 있어요.</p>
       <button type="button" class="qi-btn qi-btn-dark" data-qi-start>시작하기</button>
     </div>
   </section>
+
+  {% include "core/qi_login_modal.html" with kicker="건설 직무 영상 면접 · AI 결과표까지" %}
 </div>
 
 <script src="{% static 'core/js/quantity_intro.js' %}" defer></script>

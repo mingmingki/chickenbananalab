@@ -1,7 +1,7 @@
 /* AI건설 구인구직 영상 면접: AI 수량산출처럼 화면 전체에서 한 번에 카드 한 장씩 진행한다.
    프로필(경력·직무·이름) → 장비 확인(5초 녹화) → 영상 면접(5문항) → AI 결과표.
-   질문마다 음성만 따로 녹음해 /api/job/transcribe-answer/ 로 글로 옮기고 /api/job/analyze/ 로 평가한다.
-   전체 영상은 이 브라우저에서 다시 보기로만 쓴다. */
+   질문은 /api/job/questions/ 가 유형별로 뽑아 주고(core/job_questions.py), 답변 음성은 문항마다 따로 녹음해
+   /api/job/transcribe-answer/ 로 글로 옮긴 뒤 /api/job/analyze/ 로 평가한다. 영상은 이 브라우저에서 다시 보기로만 쓴다. */
 (function () {
   "use strict";
 
@@ -16,7 +16,7 @@
   var hint = root.querySelector("[data-jb-hint]");
   var voiceButton = root.querySelector("[data-jb-voice]");
   var GREETING = "안녕하세요. 지금부터 저와 함께 AI 영상 면접을 진행해볼게요.";
-  var INTRO_QUESTION = "소개 1분 스피치입니다. 본인의 경력, 강점, 지원 직무와 연결해서 1분 정도로 답변해 주세요.";
+  var MODES = JSON.parse(document.getElementById("jobModes").textContent); // think, answer(초), retakes
   var LABELS = ["", "Profile", "Device check", "Interview", "Report"];
 
   var CAREERS = [
@@ -40,122 +40,19 @@
     alert: '<path d="M98 54l48 84H50z"/><path d="M98 86v24M98 122v2"/>'
   };
 
-  // 직무 × 경력별 면접 질문. 1분 자기소개 뒤에 앞의 네 문항을 묻는다.
-  var questionBank = {
-    "공사": {
-      "신입": [
-        "현장에 처음 투입되었을 때, 도면·시방서·작업지시서 중 어떤 순서로 확인하고 작업을 준비하겠습니까?",
-        "철근 배근 검측 전에 반드시 확인해야 하는 항목을 피복, 정착·이음, 간격, 개구부 보강 기준으로 설명해 주세요.",
-        "콘크리트 타설 전 현장에서 확인해야 할 준비사항을 레미콘, 펌프카, 타설구획, 진동다짐 기준으로 말해 주세요.",
-        "협력업체 작업자가 도면과 다르게 시공하려고 할 때 신입 현장기사로서 어떻게 보고하고 조치하겠습니까?",
-        "작업 중 안전 위험요소를 발견했을 때 즉시 해야 할 조치와 보고 순서를 설명해 주세요."
-      ],
-      "중견": [
-        "골조 공정이 지연될 때 원인을 인력, 자재, 장비, 선행공정, 도면 이슈로 나누어 어떻게 분석하겠습니까?",
-        "현장에서 설계변경이 발생했을 때 도면 반영, 협력업체 지시, 공정 영향 검토를 어떤 순서로 처리하겠습니까?",
-        "반복 품질하자가 발생했을 때 원인 파악부터 재발방지대책까지 실무적으로 어떻게 정리하겠습니까?",
-        "공정, 품질, 안전 요구사항이 서로 충돌할 때 현장관리자로서 어떤 기준으로 우선순위를 정하겠습니까?",
-        "협력업체 작업 지연이 전체 공정에 영향을 줄 때 회의, 지시, 기록, 보고를 어떻게 진행하겠습니까?"
-      ],
-      "시니어": [
-        "현장 전체 공정이 지연될 위험이 있을 때 만회공정표를 어떤 기준으로 만들고 어떤 리스크를 먼저 통제하겠습니까?",
-        "골조 사이클을 단축하기 위해 형틀, 철근, 설비매립, 타설 순서를 어떻게 조정할 수 있습니까?",
-        "발주처, 감리, 협력업체 의견이 충돌할 때 현장 책임자 입장에서 의사결정 기준을 설명해 주세요.",
-        "중대 품질·안전 이슈가 발생했을 때 본사 보고, 현장 조치, 대외 대응을 어떤 순서로 진행하겠습니까?",
-        "후배 현장기사에게 공사관리 실무를 교육한다면 가장 먼저 가르칠 기준과 습관은 무엇입니까?"
-      ]
-    },
-
-    "공무": {
-      "신입": [
-        "공무 업무에서 도급계약서, 내역서, 도면, 시방서를 각각 어떤 목적으로 확인하는지 설명해 주세요.",
-        "기성청구를 준비할 때 물량, 사진대지, 검측서류, 세금계산서 중 어떤 자료가 필요한지 말해 주세요.",
-        "설계변경 요청이 들어왔을 때 신입 공무 담당자로서 가장 먼저 확인해야 할 자료는 무엇입니까?",
-        "협력업체에서 추가공사비를 요청했을 때 근거자료를 어떻게 받아야 한다고 생각합니까?",
-        "공문 작성 시 제목, 근거, 요청사항, 첨부자료를 어떻게 정리해야 하는지 설명해 주세요."
-      ],
-      "중견": [
-        "설계변경이 발생했을 때 계약금액, 공기, 물량, 단가 영향을 어떤 순서로 검토하겠습니까?",
-        "기성청구에서 발주처와 협력업체 물량이 다를 때 어떻게 대조하고 조정하겠습니까?",
-        "공사비 증액 근거자료를 만들 때 도면, 사진, 회의록, 지시서, 내역서를 어떻게 연결하겠습니까?",
-        "정산 단계에서 누락을 줄이기 위해 어떤 체크리스트를 운영하겠습니까?",
-        "발주처 문서 대응에서 법적·계약적 리스크를 줄이기 위한 핵심 기준은 무엇입니까?"
-      ],
-      "시니어": [
-        "프로젝트 공무 책임자로서 설계변경, 클레임, 정산 리스크를 사전에 관리하는 체계를 설명해 주세요.",
-        "대규모 증액 이슈가 발생했을 때 발주처 설득자료를 어떤 논리로 구성하겠습니까?",
-        "공기연장 클레임을 준비할 때 일정표, 지연사유, 책임소재, 비용영향을 어떻게 입증하겠습니까?",
-        "협력업체 정산과 발주처 정산이 충돌할 때 손실을 줄이는 협상 전략을 설명해 주세요.",
-        "현장 공무팀을 운영할 때 문서관리와 비용관리 기준을 어떻게 표준화하겠습니까?"
-      ]
-    },
-
-    "견적/예산": {
-      "신입": [
-        "도면을 보고 수량산출을 시작할 때 도면목록, 축척, 범례, 일반사항 중 무엇을 먼저 확인하겠습니까?",
-        "콘크리트, 철근, 거푸집 수량을 산출할 때 각각 어떤 기준과 단위를 사용해야 합니까?",
-        "견적 내역서에서 품명, 규격, 단위, 수량, 단가를 확인할 때 자주 발생하는 실수는 무엇입니까?",
-        "협력업체 견적서를 비교할 때 단순 총액 외에 어떤 항목을 봐야 합니까?",
-        "수량 누락을 발견했을 때 원인을 추적하고 기록하는 방법을 설명해 주세요.",
-        "실행예산이 무엇이고 도급내역, 실행내역, 협력업체 계약이 어떻게 연결되는지 설명해 주세요.",
-        "공사비를 관리할 때 직접공사비, 간접비, 일반관리비를 어떻게 구분합니까?",
-        "월별 원가보고 자료를 볼 때 예산, 실적, 잔여금액 중 어떤 항목을 확인해야 합니까?",
-        "협력업체 계약금액이 실행예산을 초과할 때 어떤 자료를 먼저 확인하겠습니까?",
-        "견적·예산 담당자로서 숫자 오류를 줄이기 위한 본인만의 검토 방법을 설명해 주세요."
-      ],
-      "중견": [
-        "입찰 견적 검토 시 도면 누락, 물량 오류, 특기시방, 현장조건 리스크를 어떻게 체크하겠습니까?",
-        "협력업체 견적 비교표를 만들 때 포함범위, 제외범위, 단가조건, 지급조건을 어떻게 정리하겠습니까?",
-        "단가 적정성을 판단할 때 실적단가, 물가자료, 협력업체 견적, 현장조건을 어떻게 비교하겠습니까?",
-        "견적 단계에서 VE 가능 항목을 찾는 기준과 보고 방식을 설명해 주세요.",
-        "짧은 입찰기간 안에 견적 정확도를 높이기 위한 우선순위와 검토 루틴을 설명해 주세요.",
-        "실행예산 편성 시 도급내역, 견적자료, 협력업체 계약, 현장조건을 어떤 순서로 반영하겠습니까?",
-        "원가 초과가 예상될 때 물량, 단가, 공법, 공기, 간접비 중 어떤 기준으로 원인을 분석하겠습니까?",
-        "잠정실행과 본실행의 차이를 어떻게 관리하고 보고하겠습니까?",
-        "월별 원가회의에서 핵심적으로 보고해야 할 지표와 리스크를 설명해 주세요.",
-        "VE 또는 설계변경이 예산에 미치는 영향을 어떻게 검토하고 기록하겠습니까?"
-      ],
-      "시니어": [
-        "대형 프로젝트 입찰 견적 총괄 시 가장 먼저 리스크로 보는 항목과 검토 체계를 설명해 주세요.",
-        "견적금액과 실행예산 사이 차이가 클 때 원인을 어떻게 분해하고 의사결정하겠습니까?",
-        "협력업체 견적이 비정상적으로 낮을 때 어떤 리스크를 검토하고 어떻게 대응하겠습니까?",
-        "수량산출 자동화 또는 BIM 기반 견적을 실무에 도입한다면 어떤 검증 절차가 필요합니까?",
-        "견적·예산팀 후배에게 가장 먼저 가르칠 수량산출 검토 기준은 무엇입니까?",
-        "프로젝트 전체 실행예산을 총괄할 때 초기 편성 단계에서 가장 중요하게 보는 리스크는 무엇입니까?",
-        "현장 원가율이 악화될 때 본사와 현장이 함께 판단해야 할 원인과 조치안을 설명해 주세요.",
-        "잠정실행, 본실행, 준공정산까지 이어지는 예산관리 체계를 어떻게 표준화하겠습니까?",
-        "대규모 증액·감액 이슈가 손익에 미치는 영향을 경영진에게 어떻게 보고하겠습니까?",
-        "견적·예산 조직을 운영할 때 후배들에게 강조할 원가관리 기준은 무엇입니까?"
-      ]
-    },
-
-    "BIM": {
-      "신입": [
-        "Revit 모델에서 레벨, 그리드, 패밀리, 파라미터가 왜 중요한지 설명해 주세요.",
-        "BIM 모델에서 수량을 추출할 때 모델링 기준과 도면 기준을 어떻게 비교해야 합니까?",
-        "도면과 모델이 다를 때 신입 BIM 담당자로서 어떻게 확인하고 보고하겠습니까?",
-        "Dynamo 자동화를 처음 적용한다면 어떤 반복작업부터 자동화해보고 싶습니까?",
-        "모델링 속도와 정확도 중 실무에서 어떤 기준으로 균형을 잡아야 한다고 생각합니까?"
-      ],
-      "중견": [
-        "BIM 모델 기반 수량산출을 실무에 적용할 때 모델 품질검토 절차를 설명해 주세요.",
-        "Revit 파라미터 표준화가 수량산출과 공정관리에서 중요한 이유를 설명해 주세요.",
-        "도면 변경이 발생했을 때 모델, 수량, 시트, 산출표를 어떻게 동기화하겠습니까?",
-        "Dynamo로 수량산출 자동화를 만든다면 입력값, 필터링, 검증값을 어떻게 설계하겠습니까?",
-        "현장 실무자가 BIM 결과를 신뢰하게 만들기 위해 어떤 검증자료를 함께 제공하겠습니까?"
-      ],
-      "시니어": [
-        "프로젝트 BIM 운영 기준을 수립할 때 모델링 범위, LOD, 파라미터, 산출기준을 어떻게 정하겠습니까?",
-        "BIM 수량과 기존 엑셀 산출 수량이 다를 때 원인 분석과 최종 판단 기준을 설명해 주세요.",
-        "BIM 자동화를 현장 원가·공정·품질 업무와 연결한다면 어떤 순서로 구축하겠습니까?",
-        "모델 품질이 낮은 프로젝트에서 BIM 활용도를 높이기 위한 현실적인 운영 전략을 설명해 주세요.",
-        "BIM 조직 또는 자동화 팀을 운영할 때 기술개발과 실무적용 사이 균형을 어떻게 잡겠습니까?"
-      ]
-    }
+  var MODE_ICONS = {
+    practice: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+    real: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'
+  };
+  // 인사 = 사람을 보는 질문(자기소개·인성), 실무 = 일을 보는 질문(안전모). 목소리 높낮이도 다르다.
+  var PANEL = {
+    "인사": { pitch: 1.15, face: '<circle cx="24" cy="17" r="8"/><path d="M8 42c1-10 8-15 16-15s15 5 16 15"/><path d="M24 28l-3 4 3 8 3-8z"/>' },
+    "실무": { pitch: .8, face: '<circle cx="24" cy="19" r="8"/><path d="M14 16c0-7 5-10 10-10s10 3 10 10M11 16h26M24 6v6"/><path d="M8 42c1-10 8-14 16-14s15 4 16 14M17 30v12M31 30v12"/>' }
   };
 
-  var state = { career: "", field: "", name: "", region: "" };
-  var interview = null;      // the running interview: stream, recorder, questions, answers
+  var today = root.getAttribute("data-remaining"); // interviews left today, "" = no limit
+  var state = { career: "", field: "", name: "", region: "", mode: "", remaining: today === "" ? null : Number(today) };
+  var interview = null;      // the running interview: stream, recorder, questions, whose turn it is, answers
   var testRecorder = null;   // the 5-second device check
   var generation = 0;        // bumped by cleanup(): late callbacks of an older run do nothing
   var timers = [];
@@ -217,7 +114,7 @@
       if (synth && (synth.speaking || synth.pending)) synth.cancel();
       speaking(false);
     }
-    function speak(text, onDone) {
+    function speak(text, onDone, pitch) {
       hush();
       var mine = token;
       function done() {
@@ -233,6 +130,7 @@
       utterance.lang = "ko-KR";
       if (korean) utterance.voice = korean;
       utterance.rate = 1.05;
+      utterance.pitch = pitch || 1;
       utterance.onstart = function () { if (mine === token) speaking(true); };
       utterance.onend = done;
       utterance.onerror = done;
@@ -413,6 +311,7 @@
       body: '<ul class="jb-facts">' +
           '<li>영상은 이 브라우저에서만 보여드리고 서버에 저장하지 않아요.</li>' +
           '<li>답변 음성은 결과표를 만들기 위해 AI가 글로 옮겨요.</li>' +
+          '<li>답변 글과 결과는 PDF로 받을 수 있게 로그인해 있는 동안만 보관하고, 회원 기록에는 면접 본 때와 나온 질문만 남겨요.</li>' +
           '<li>결과는 테스트 분석용 초안이며 실제 채용 결과를 보장하지 않아요.</li></ul>' +
         '<div class="qd-actions"><button type="button" class="qd-btn" data-no>동의하지 않아요</button>' +
           '<button type="button" class="qd-btn primary" data-yes>동의하고 계속하기</button></div>'
@@ -481,9 +380,12 @@
       : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
     ).filter(function (type) { return MediaRecorder.isTypeSupported(type); })[0] || "";
   }
-  function recorderFor(stream, mode) {
+  function recorderFor(stream, mode, bitsPerSecond) {
     var mime = mimeFor(mode);
-    var recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    var options = {};
+    if (mime) options.mimeType = mime;
+    if (bitsPerSecond) options.videoBitsPerSecond = bitsPerSecond;
+    var recorder = new MediaRecorder(stream, options);
     var chunks = [];
     recorder.addEventListener("dataavailable", function (event) {
       if (event.data && event.data.size > 0) chunks.push(event.data);
@@ -567,37 +469,87 @@
     on(el, "[data-go]", function () { askInterview(); });
   }
 
-  /* ── 3. AI 영상 면접 ── */
+  /* ── 3. AI 영상 면접: 문항마다 면접관 질문(ask) → 생각할 시간(think) → 답변 녹화(answer) ── */
+  function spell(seconds) {
+    var m = Math.floor(seconds / 60);
+    return (m ? m + "분" : "") + (m && seconds % 60 ? " " : "") + (seconds % 60 ? seconds % 60 + "초" : "");
+  }
+  function clockText(seconds) {
+    return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+  }
   function askInterview() {
     cleanup();
+    if (state.remaining === 0) {
+      showCard({
+        step: 3, num: 1, art: "alert",
+        title: "오늘 볼 수 있는 면접을 모두 봤어요.",
+        sub: "내일 다시 이용해 주세요.",
+        body: '<div class="qd-actions"><a class="qd-btn" href="/job/">소개로 돌아가기</a></div>'
+      });
+      return;
+    }
     var el = showCard({
       step: 3, num: 1, art: "person",
-      title: "이제 실전 면접을 시작할게요.",
-      say: "이제 실전 면접을 시작할게요. 1분 자기소개와 직무 질문까지 모두 다섯 문항이에요.",
-      body: '<ul class="jb-facts">' +
-          '<li>1분 자기소개와 직무 질문까지 모두 5문항이에요.</li>' +
-          '<li>질문을 읽어 드린 뒤 답변 녹음을 시작해요. 카메라를 보며 말로 답해 주세요.</li>' +
-          '<li>답변이 끝나면 ‘다음 질문’을 눌러 주세요.</li></ul>' +
-        '<div class="qd-actions"><button type="button" class="qd-btn primary glow" data-go>면접 시작하기</button></div>'
+      title: "어떤 방식으로 면접을 볼까요?",
+      sub: "질문을 듣고 생각할 시간이 지나면 녹화가 저절로 시작돼요.",
+      body: tiles(Object.keys(MODES).map(function (key) {
+        var mode = MODES[key];
+        return { value: key, label: mode.label, note: "생각 " + spell(mode.think) + " · 답변 " + spell(mode.answer), icon: MODE_ICONS[key] };
+      }), state.mode)
     });
+    on(el, ".qd-tile", function (value) { state.mode = value; explainRules(); });
+  }
+  function explainRules() {
+    var mode = MODES[state.mode];
+    var el = showCard({
+      step: 3, num: 2, art: "person",
+      title: mode.label + "로 시작할게요.",
+      say: mode.label + "로 시작할게요. 생각할 시간 " + spell(mode.think) + ", 답변 시간 " + spell(mode.answer) + ". 준비되면 시작해 주세요.",
+      body: '<ul class="jb-facts">' +
+          '<li>대기업 면접에서 흔한 순서로 5문항을 물어요. 자기소개, 지원동기·인성, 직무 지식, 상황 대처, 경험이에요.</li>' +
+          '<li>생각할 시간은 ' + spell(mode.think) + '이고 이때는 녹화하지 않아요. 준비되면 바로 답변해도 돼요.</li>' +
+          '<li>답변 시간은 ' + spell(mode.answer) + '이고 시간이 다 되면 저절로 다음 질문으로 넘어가요.</li>' +
+          '<li>' + (mode.retakes ? "문항마다 한 번씩 다시 답변할 수 있어요." : "실제 면접처럼 다시 답변할 수 없어요.") + '</li>' +
+          (state.remaining === null ? "" : '<li>오늘 ' + state.remaining + '번 더 볼 수 있어요. 질문만 보고 나가면 횟수가 줄지 않아요.</li>') + '</ul>' +
+        '<div class="qd-actions"><button type="button" class="qd-btn" data-back>방식 바꾸기</button>' +
+          '<button type="button" class="qd-btn primary glow" data-go>면접 시작하기</button></div>'
+    });
+    on(el, "[data-back]", askInterview);
     on(el, "[data-go]", function (value, button) {
       button.disabled = true;
       voice.hush();
-      openCamera(getReady, askInterview);
+      drawQuestions();
     });
   }
-  function buildQuestions() {
-    var group = questionBank[state.field] || questionBank["공사"];
-    return [INTRO_QUESTION].concat(group[state.career] || group["중견"]).slice(0, 5);
+  function drawQuestions() {
+    var mine = generation;
+    post("/api/job/questions/", JSON.stringify({ career: state.career, field: state.field, mode: state.mode }),
+      { "Content-Type": "application/json" }
+    ).then(function (drawn) {
+      if (mine === generation) openCamera(function (stream) { getReady(stream, drawn); }, askInterview);
+    }).catch(function (error) {
+      if (mine !== generation) return;
+      var el = showCard({
+        step: 3, art: "alert", title: "질문을 준비하지 못했어요.",
+        sub: esc(error.message || "잠시 뒤 다시 시도해 주세요."),
+        body: '<div class="qd-actions"><a class="qd-btn" href="/job/">소개로 돌아가기</a>' +
+          '<button type="button" class="qd-btn primary" data-go>다시 시도</button></div>'
+      });
+      on(el, "[data-go]", explainRules);
+    });
   }
-  function getReady(stream) {
+  function getReady(stream, drawn) {
     var box = camera(stream, true);
-    interview = { stream: stream, box: box, recorder: null, questions: buildQuestions(), index: 0,
-                  segment: null, segments: [], pending: [], transcripts: {}, startedAt: 0, replay: null, video: null };
+    interview = { stream: stream, box: box, recorder: null, attempt: drawn.attempt, questions: drawn.questions, mode: MODES[state.mode],
+                  index: 0, turn: "", clock: null, retakes: 0, segment: null, segments: [], pending: [], transcripts: {}, replay: null };
+    var me = document.createElement("p");
+    me.className = "jb-me";
+    me.innerHTML = "<b>나</b>지원자" + (state.name ? " " + esc(state.name) : "");
+    box.appendChild(me);
     var el = showCard({
-      step: 3, num: 2, cam: box,
+      step: 3, num: 3, cam: box,
       title: "10초 뒤에 첫 질문이 나와요.",
-      sub: "카메라를 보고 자세를 편하게 잡아 주세요.",
+      sub: "AI 면접관의 질문은 말풍선으로, 내 모습은 카메라 화면으로 보여요. 자세를 편하게 잡아 주세요.",
       body: '<div class="qd-actions"><button type="button" class="qd-btn" data-go>바로 시작하기</button></div>'
     });
     play(box);
@@ -607,125 +559,165 @@
   function beginInterview() {
     var mine = generation;
     var run = interview;
+    var total = run.questions.length;
     var full;
-    try { full = recorderFor(run.stream, "video"); } catch (error) {
+    try { full = recorderFor(run.stream, "video", 1500000); } catch (error) {
       cleanup();
       cameraFailed(error, askInterview);
       return;
     }
-    run.recorder = full.recorder;
-    run.startedAt = Date.now();
+    run.recorder = full.recorder; // runs only while answering: paused for the questions and the thinking time
     full.recorder.addEventListener("stop", function () {
-      stopStream(run.stream);
       if (mine !== generation) return;
-      run.video = full.blob();
-      run.replay = blobUrl(run.video);
-      Promise.all(run.pending).then(function () { if (mine === generation) analyse(); });
+      run.replay = blobUrl(full.blob());
+      finishInterview(run);
     });
-    full.recorder.start(1000);
-    showQuestion();
-  }
-
-  /* 면접 중에는 카드와 카메라를 그대로 두고 질문만 바꾼다. */
-  function showQuestion() {
-    var run = interview;
-    var total = run.questions.length;
-    var last = run.index >= total - 1;
-    var question = run.questions[run.index];
-    if (run.index === 0) {
-      run.card = showCard({
-        step: 3, num: 1, cam: run.box, dots: [1, total], say: false, title: "",
-        body: '<span class="jb-rec" data-rec><i></i><span></span></span>' +
-          '<div class="qd-actions jb-actions-left"><button type="button" class="qd-btn link" data-stop>여기까지 답하고 끝내기</button>' +
-          '<button type="button" class="qd-btn primary" data-next></button></div>'
+    run.stream.getTracks().forEach(function (track) { // unplugged or taken by a call: keep the answers given so far
+      track.addEventListener("ended", function () { if (mine === generation && !run.finished) leaveQuestion(true); });
+    });
+    /* 면접 중에는 카드와 카메라를 그대로 두고 질문과 차례만 바꾼다. */
+    run.card = showCard({
+      step: 3, num: 1, cam: run.box, dots: [1, total], say: false, title: "",
+      body: '<div class="jb-clock" role="timer"><p><i></i><span></span><b></b></p><div class="jb-progress"><span></span></div></div>' +
+        '<div class="qd-actions jb-actions-left"><button type="button" class="qd-btn link" data-stop>여기서 끝내기</button>' +
+        '<span class="jb-actions-main"><button type="button" class="qd-btn" data-retake hidden>다시 답변하기</button>' +
+        '<button type="button" class="qd-btn primary" data-next></button></span></div>'
+    });
+    var title = run.card.querySelector(".qd-title");
+    title.classList.add("jb-question");
+    title.insertAdjacentHTML("beforebegin",
+      '<ol class="jb-turns"><li data-turn="ask">면접관 질문</li><li data-turn="think">생각할 시간</li><li data-turn="answer">내 답변</li></ol>' +
+      '<div class="jb-panelist"><span class="jb-face" aria-hidden="true"></span><p><b>AI 면접관</b><span></span></p></div>');
+    play(run.box);
+    on(run.card, "[data-next]", function () { if (run.turn === "answer") leaveQuestion(); else takeTurn("answer"); });
+    on(run.card, "[data-retake]", function (value, button) {
+      button.disabled = true;
+      run.retakes -= 1;
+      stopSegment(run).then(function () {
+        run.segments = run.segments.filter(function (item) { return item.q_index !== run.index; });
+        if (interview === run && !run.finished) takeTurn("answer");
       });
-      run.card.querySelector(".qd-title").classList.add("jb-question");
-      play(run.box);
-      on(run.card, "[data-next]", next);
-      on(run.card, "[data-stop]", function () { leaveQuestion(true); });
-    }
-    setDots(run.index + 1, total);
-    run.card.querySelector(".qd-num").textContent = (run.index + 1) + " / " + total;
-    run.card.querySelector(".qd-label").textContent = labelOf(FIELDS, state.field);
+    });
+    on(run.card, "[data-stop]", function () { leaveQuestion(true); });
+    showQuestion("");
+  }
+  function showQuestion(lead) {
+    var run = interview;
+    var item = run.questions[run.index];
+    var panelist = PANEL[item.panel];
+    setDots(run.index + 1, run.questions.length);
+    run.retakes = run.mode.retakes;
+    run.card.querySelector(".qd-num").textContent = (run.index + 1) + " / " + run.questions.length;
+    run.card.querySelector(".qd-label").textContent = item.label;
+    run.card.querySelector(".jb-face").innerHTML = '<svg viewBox="0 0 48 48">' + panelist.face + '</svg>';
+    run.card.querySelector(".jb-panelist p span").textContent = item.panel + " 담당";
     run.card.querySelector(".qd-card-main").scrollTop = 0;
     var title = run.card.querySelector(".qd-title");
-    title.textContent = question;
+    title.textContent = item.question;
     title.classList.remove("is-in");
     void title.offsetWidth;
     title.classList.add("is-in");
-    if (run.index) title.focus({ preventScroll: true });
-    var rec = run.card.querySelector("[data-rec]");
-    var nextButton = run.card.querySelector("[data-next]");
-    rec.classList.remove("is-on");
-    rec.lastElementChild.textContent = "질문을 읽어 드리고 있어요";
-    nextButton.textContent = "바로 답변하기";
-    nextButton.disabled = false;
-
-    function answerNow() {
-      var mine = generation;
-      voice.hush();
-      startSegment(run, question);
-      rec.classList.add("is-on");
-      nextButton.textContent = last ? "면접 마치기" : "다음 질문";
-      nextButton.disabled = true; // a double click on "바로 답변하기" must not skip the answer
-      later(function () { nextButton.disabled = false; }, 900);
-      var from = Date.now();
-      var at = run.index;
-      (function clock() {
-        if (mine !== generation || !run.answering || run.index !== at) return;
-        var s = Math.floor((Date.now() - from) / 1000);
-        rec.lastElementChild.textContent = "답변 녹음 중 " + String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-        later(clock, 500);
-      })();
-    }
-    function next() {
-      if (run.answering) leaveQuestion(false); else run.answerNow();
-    }
-    run.answering = false;
-    run.answerNow = function () { if (!run.answering) { run.answering = true; answerNow(); } };
-    run.next = next;
-    voice.speak(question, run.answerNow);
+    title.focus({ preventScroll: true });
+    takeTurn("ask");
+    voice.speak(lead + item.question, function () { takeTurn("think"); }, panelist.pitch);
   }
-  function leaveQuestion(stop) {
+
+  /* 누구 차례인지 화면에 표시하고 그 차례의 시간을 잰다. 시간이 다 되면 다음 차례로 저절로 넘어간다. */
+  function takeTurn(turn) {
     var run = interview;
-    var buttons = run.card.querySelectorAll("button");
-    run.answering = false;
-    buttons.forEach(function (button) { button.disabled = true; });
+    var clock = run.card.querySelector(".jb-clock");
+    var next = run.card.querySelector("[data-next]");
+    var retake = run.card.querySelector("[data-retake]");
+    var seconds = turn === "ask" ? 0 : run.mode[turn];
+    var text = { ask: "면접관이 질문하고 있어요", think: "생각할 시간이에요. 녹화 전이에요", answer: "내 답변을 녹화하고 있어요" }[turn];
     voice.hush();
-    stopSegment(run).then(function () {
-      if (interview !== run) return;
-      if (stop || run.index >= run.questions.length - 1) {
-        if (run.recorder.state !== "inactive") run.recorder.stop();
-        return;
-      }
-      run.index += 1;
-      buttons.forEach(function (button) { button.disabled = false; });
-      showQuestion();
+    run.turn = turn;
+    run.card.setAttribute("data-turn", turn);
+    run.card.querySelectorAll(".jb-turns li").forEach(function (li) {
+      if (li.getAttribute("data-turn") === turn) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+    clock.classList.remove("is-ending");
+    clock.querySelector("p span").textContent = text;
+    next.textContent = turn !== "answer" ? "바로 답변하기" : run.index >= run.questions.length - 1 ? "면접 마치기" : "답변 마치기";
+    retake.hidden = turn !== "answer" || run.retakes < 1;
+    next.disabled = retake.disabled = turn === "answer"; // a double click must not skip the answer
+    if (turn === "answer") {
+      later(function () { next.disabled = retake.disabled = false; }, 900);
+      startSegment(run);
+      if (run.recorder.state === "inactive") run.recorder.start(1000); else if (run.recorder.state === "paused") run.recorder.resume();
+    }
+    runClock(run, seconds, function (left) {
+      clock.querySelector("b").textContent = seconds ? clockText(left) : "";
+      clock.querySelector(".jb-progress span").style.width = (seconds ? left / seconds * 100 : 0) + "%";
+      clock.classList.toggle("is-ending", !!seconds && left <= 10);
+    }, function () {
+      if (turn === "answer") { leaveQuestion(false, "시간이 다 됐어요. 다음 질문이에요. "); return; }
+      clock.querySelector("p span").textContent = "곧 녹화가 시작돼요";
+      voice.speak("답변을 시작해 주세요.", function () { takeTurn("answer"); });
     });
   }
-  function startSegment(run, question) {
-    var track = run.stream.getAudioTracks()[0];
-    if (!track) { run.segmentFailed = true; return; }
+  function runClock(run, seconds, onTick, onDone) {
+    var mine = generation;
+    var clock = run.clock = {}; // the next turn replaces it, which stops this one
+    var end = Date.now() + seconds * 1000;
+    (function tick() {
+      if (mine !== generation || run.clock !== clock) return;
+      var left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      onTick(left);
+      if (!seconds) return;
+      if (left <= 0) onDone(); else later(tick, 250);
+    })();
+  }
+  function leaveQuestion(stop, lead) {
+    var run = interview;
+    var buttons = run.card.querySelectorAll("button");
+    run.clock = null;
+    voice.hush();
+    buttons.forEach(function (button) { button.disabled = true; });
+    stopSegment(run).then(function () {
+      if (interview !== run || run.finished) return;
+      if (stop || run.index >= run.questions.length - 1) {
+        if (run.recorder.state === "inactive") finishInterview(run); else run.recorder.stop();
+        return;
+      }
+      if (run.recorder.state === "recording") run.recorder.pause();
+      run.index += 1;
+      buttons.forEach(function (button) { button.disabled = false; });
+      showQuestion(lead || "");
+    });
+  }
+  function finishInterview(run) {
+    var mine = generation;
+    if (run.finished) return;
+    run.finished = true;
+    run.clock = null;
+    voice.hush();
+    stopStream(run.stream);
+    Promise.all(run.pending).then(function () { if (mine === generation) analyse(); });
+  }
+  /* 문항마다 답변 소리만 따로 녹음한다. 소리만 녹음하지 못하는 브라우저에서는 화질을 낮춘 영상으로 대신한다(전송 한도 25MB). */
+  function startSegment(run) {
+    var track = run.stream.getAudioTracks()[0].clone();
+    var audio;
     try {
-      track = track.clone();
-      var audio = recorderFor(new MediaStream([track]), "audio");
-      var segment = { index: run.index, recorder: audio.recorder, startedAt: Date.now() };
-      segment.done = new Promise(function (resolve) {
-        audio.recorder.addEventListener("stop", function () {
-          track.stop();
-          run.segments.push({ q_index: segment.index, question: question, blob: audio.blob(),
-                              duration: Math.max(1, Math.round((Date.now() - segment.startedAt) / 1000)) });
-          resolve();
-        });
-      });
+      audio = recorderFor(new MediaStream([track]), "audio");
       audio.recorder.start(1000);
-      run.segment = segment;
-      run.pending.push(segment.done);
     } catch (error) {
       console.warn("[AI Job Answer Segment]", error);
-      run.segmentFailed = true; // analyse() then uses the sound of the whole video
-      track.stop();
+      audio = recorderFor(run.stream, "video", 400000);
+      audio.recorder.start(1000);
     }
+    var segment = { q_index: run.index, recorder: audio.recorder, startedAt: Date.now() };
+    segment.done = new Promise(function (resolve) {
+      audio.recorder.addEventListener("stop", function () {
+        track.stop();
+        run.segments.push({ q_index: segment.q_index, blob: audio.blob(),
+                            duration: Math.max(1, Math.round((Date.now() - segment.startedAt) / 1000)) });
+        resolve();
+      });
+    });
+    run.segment = segment;
+    run.pending.push(segment.done);
   }
   function stopSegment(run) {
     var segment = run.segment;
@@ -749,12 +741,12 @@
     if (!response.ok || !data.ok) throw new Error(data.error || "요청을 처리하지 못했어요.");
     return data;
   }
-  async function transcribe(segment) {
+  async function transcribe(run, segment) {
     var form = new FormData();
     var extension = segment.blob.type.indexOf("mp4") >= 0 ? "m4a" : "webm";
     form.append("media", segment.blob, "answer-" + (segment.q_index + 1) + "." + extension);
+    form.append("attempt", String(run.attempt));
     form.append("q_index", String(segment.q_index));
-    form.append("question", segment.question);
     form.append("duration", String(segment.duration));
     return (await post("/api/job/transcribe-answer/", form)).answer;
   }
@@ -762,17 +754,16 @@
     var run = interview;
     var mine = generation;
     var segments = run.segments.filter(function (item) { return item.blob.size > 500; });
-    if (!segments.length && run.segmentFailed && run.video && run.video.size > 500) {
-      segments = [{ q_index: 0, question: "전체 영상면접 답변 — 질문 순서: " + run.questions.join(" / "),
-                    duration: Math.max(1, Math.round((Date.now() - run.startedAt) / 1000)), blob: run.video }];
-    }
     if (!segments.length) {
+      var silent = run.segments.length > 0;
       var none = showCard({
-        step: 3, art: "alert", title: "답변 소리가 녹음되지 않았어요.",
-        sub: "마이크를 확인한 뒤 다시 면접을 진행해 주세요.",
-        body: '<div class="qd-actions"><button type="button" class="qd-btn primary" data-go>마이크부터 다시 확인</button></div>'
+        step: 3, art: "alert",
+        title: silent ? "답변 소리가 녹음되지 않았어요." : "아직 답변한 문항이 없어요.",
+        sub: silent ? "마이크를 확인한 뒤 다시 면접을 진행해 주세요." : "한 문항이라도 답변하면 결과표를 볼 수 있어요.",
+        body: '<div class="qd-actions"><button type="button" class="qd-btn primary" data-go>' +
+          (silent ? "마이크부터 다시 확인" : "면접 다시 시작하기") + '</button></div>'
       });
-      on(none, "[data-go]", function () { askDeviceTest(); });
+      on(none, "[data-go]", silent ? askDeviceTest : askInterview);
       return;
     }
     var el = showCard({
@@ -789,17 +780,17 @@
       for (var i = 0; i < segments.length; i += 1) {
         progress("답변을 글로 옮기고 있어요. (" + (i + 1) + " / " + segments.length + ")", (i + 0.3) / (segments.length + 1));
         // a retry after an error only sends the answers that are not written down yet
-        if (!run.transcripts[segments[i].q_index]) run.transcripts[segments[i].q_index] = await transcribe(segments[i]);
+        if (!run.transcripts[segments[i].q_index]) run.transcripts[segments[i].q_index] = await transcribe(run, segments[i]);
         if (mine !== generation) return;
       }
       progress("직무와 경력 기준으로 AI가 평가하고 있어요.", (segments.length + 0.4) / (segments.length + 1));
       var data = await post("/api/job/analyze/", JSON.stringify({
-        profile: { name: state.name || "게스트", region: state.region || "미입력", career: state.career, field: state.field },
-        answers: segments.map(function (item) { return run.transcripts[item.q_index]; })
+        attempt: run.attempt, profile: { name: state.name || "게스트", region: state.region || "미입력" }
       }), { "Content-Type": "application/json" });
       if (mine !== generation) return;
       if (!data.result) throw new Error("AI 분석 결과가 비어 있어요.");
-      showReport(data.result, run.replay);
+      state.remaining = data.remaining;
+      showReport(data.result, run);
     } catch (error) {
       console.error("[AI Job Analysis]", error);
       if (mine !== generation) return;
@@ -817,7 +808,19 @@
     if (!Array.isArray(items) || !items.length) return "";
     return '<div><h3>' + title + '</h3><ul>' + items.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join("") + '</ul></div>';
   }
-  function showReport(result, replay) {
+  /* 왼쪽은 면접관의 질문, 오른쪽은 내 답변. */
+  function talk(run, feedback) {
+    return '<div class="jb-talk"><h3>면접관 질문과 내 답변</h3><ol>' + run.questions.map(function (item, index) {
+      var answer = run.transcripts[index];
+      var note = answer && feedback.filter(function (f) { return f.q_index === index; })[0];
+      return '<li><div class="is-them"><b>AI 면접관 · ' + esc(item.label) + '</b><p>' + esc(item.question) + '</p></div>' +
+        '<div class="is-me' + (answer ? "" : " is-empty") + '"><b>나' + (answer ? " · " + spell(answer.duration) : "") + '</b><p>' +
+          (answer ? esc(answer.answer) : "답변하지 않았어요.") + '</p></div>' +
+        (note ? '<p class="jb-note"><b>AI 의견 ' + esc(note.score) + ' / 5</b> ' + esc(note.feedback) + '</p>' : "") + '</li>';
+    }).join("") + '</ol></div>';
+  }
+  function showReport(result, run) {
+    var replay = run.replay;
     var scores = result.scores || {};
     var rows = [["전문 지식", scores.expertise], ["실무 대응력", scores.field_response], ["문제 해결력", scores.problem_solving],
                 ["커뮤니케이션", scores.communication], ["성장 가능성", scores.growth_potential]];
@@ -836,6 +839,7 @@
           notes("강점", result.strengths) + notes("보완할 점", result.improvements) +
           (result.recommendation ? '<div><h3>채용 의견</h3><p>' + esc(result.recommendation) + '</p></div>' : "") +
         '</div></div>' +
+        talk(run, result.question_feedback || []) +
         (replay ? '<details class="jb-replay"><summary>내 면접 영상 다시 보기</summary><video controls playsinline preload="metadata"></video></details>' : "") +
         '<p class="jb-small">결과는 테스트 분석용 초안이며 실제 채용 결과를 보장하지 않아요. 영상은 서버에 저장하지 않아서 이 화면을 닫으면 사라져요.</p>' +
         '<div class="qd-actions"><button type="button" class="qd-btn" data-again>다시 면접 보기</button>' +

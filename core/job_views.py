@@ -10,19 +10,21 @@ import io
 import json
 import logging
 import os
-import uuid
 from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
+from django.db.models import F
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
-from . import gpt_ai
+from . import gpt_ai, job_questions
+from .models import JobInterviewAttempt
 
 logger = logging.getLogger(__name__)
 
@@ -54,116 +56,9 @@ JOB_FIELDS = {
     "BIM": "설계·BIM",
 }
 
-# 직무 × 경력별 면접 질문
-INTERVIEW_QUESTIONS = {
-    "공사": {
-        "신입": [
-            "현장에 처음 배치되었을 때 도면, 시방서, 공정표 중 무엇부터 확인하고 이유는 무엇입니까?",
-            "철근콘크리트 공사에서 거푸집, 철근, 타설 전 검측 순서를 설명해 주세요.",
-            "도면과 현장 치수가 다를 때 임의로 시공하지 않고 어떤 순서로 확인·보고하겠습니까?",
-            "협력업체 작업 전 안전·품질·공정 측면에서 확인해야 할 사항을 설명해 주세요.",
-            "작업일보와 현장사진을 남겨야 하는 이유와 기본 작성 기준을 설명해 주세요.",
-        ],
-        "중견": [
-            "골조공사에서 공정 지연이 발생했을 때 원인을 어떻게 분석하고 만회계획을 세우겠습니까?",
-            "콘크리트 타설 중 공급이 90분간 중단됐습니다. 품질·공정 측면에서 어떻게 조치하겠습니까?",
-            "건축도면과 구조도면의 개구부 위치가 다를 때 어떤 자료를 확인하고 협의하겠습니까?",
-            "협력업체 시공 품질이 반복적으로 기준에 미달할 때 어떤 절차로 개선하겠습니까?",
-            "설계변경이 공정과 물량에 미치는 영향을 현장에서 어떻게 확인하고 기록하겠습니까?",
-        ],
-        "시니어": [
-            "현장 전체 공정이 지연될 위험이 있을 때 만회공정표를 어떤 기준으로 만들고 어떤 리스크를 먼저 통제하겠습니까?",
-            "골조 사이클을 단축하기 위해 형틀, 철근, 설비매립, 타설 순서를 어떻게 조정하겠습니까?",
-            "발주처, 감리, 협력업체 의견이 충돌할 때 현장 책임자의 의사결정 기준을 설명해 주세요.",
-            "중대 품질·안전 이슈가 발생했을 때 현장 조치, 본사 보고, 대외 대응 순서를 설명해 주세요.",
-            "후배 현장기사에게 공사관리 실무를 교육한다면 가장 먼저 가르칠 기준과 습관은 무엇입니까?",
-        ],
-    },
-    "공무": {
-        "신입": [
-            "공무 업무가 무엇인지 알고 있는 내용을 설명해 주세요.",
-            "건설 현장에서 공정표가 왜 중요하다고 생각하시나요?",
-            "협력업체와 소통할 때 가장 중요하게 생각하는 것은 무엇인가요?",
-            "기성청구란 무엇인지 알고 있는 만큼 설명해 주세요.",
-            "건설 공무 업무를 선택한 이유와 앞으로의 목표를 말씀해 주세요.",
-        ],
-        "중견": [
-            "설계변경이 발생했을 때 공무담당자로서 어떻게 대응하셨나요? 실제 경험을 말씀해 주세요.",
-            "공정 지연이 발생했을 때 협력업체와 어떻게 조율하셨나요?",
-            "기성청구 프로세스와 실무에서 주의할 점을 설명해 주세요.",
-            "현장 안전·품질과 공정 사이에서 균형을 어떻게 맞추셨나요?",
-            "공사비 정산 시 가장 어려웠던 점과 해결 방법을 말씀해 주세요.",
-        ],
-        "시니어": [
-            "대형 프로젝트 공무팀 총괄 경험이 있으시면 말씀해 주세요. 팀 규모와 역할을 포함해서요.",
-            "발주처와 시공사 간 클레임이 발생했을 때 어떻게 처리하셨나요?",
-            "공정 관리 시스템(Primavera, MS Project 등) 활용 경험과 한계를 말씀해 주세요.",
-            "후배 공무 담당자를 교육할 때 가장 강조하는 부분은 무엇인가요?",
-            "공사비 절감을 위해 시도한 방법 중 가장 효과적이었던 사례를 말씀해 주세요.",
-        ],
-    },
-    "견적/예산": {
-        "신입": [
-            "내역서가 무엇인지, 어떤 항목으로 구성되는지 알고 있는 만큼 설명해 주세요.",
-            "견적과 예산의 차이를 어떻게 이해하고 있나요?",
-            "건설 공사에서 물량 산출이 중요한 이유는 무엇이라고 생각하시나요?",
-            "엑셀이나 관련 프로그램 활용 능력을 말씀해 주세요.",
-            "견적 업무를 선택한 이유와 앞으로 어떤 견적 전문가가 되고 싶은지 말씀해 주세요.",
-            "실행예산과 도급내역이 어떻게 연결되는지 알고 있는 만큼 설명해 주세요.",
-            "직접공사비, 간접비, 일반관리비의 차이를 설명해 주세요.",
-            "월별 원가보고에서 예산, 실적, 잔여금액을 왜 함께 확인해야 합니까?",
-            "협력업체 계약금액이 실행예산을 초과하면 어떤 자료부터 확인하겠습니까?",
-            "견적·예산 업무에서 숫자 오류를 줄이기 위한 검토 방법을 설명해 주세요.",
-        ],
-        "중견": [
-            "내역서 작성 시 누락 항목을 어떻게 검토하시나요? 구체적인 체크리스트가 있으신가요?",
-            "실행예산과 도급예산의 차이를 실무에서 어떻게 관리하셨나요?",
-            "원가 절감 사례가 있으면 구체적인 금액과 방법을 말씀해 주세요.",
-            "외주 견적 검토 시 중점적으로 보는 항목은 무엇인가요?",
-            "견적 오류가 발생했을 때 어떻게 대처하셨나요? 실제 경험이 있으면 말씀해 주세요.",
-            "실행예산 편성 시 견적자료, 협력업체 계약, 현장조건을 어떤 순서로 반영하겠습니까?",
-            "원가 초과가 예상될 때 물량, 단가, 공법, 공기 중 어떤 기준으로 원인을 분석하겠습니까?",
-            "잠정실행과 본실행의 차이를 어떻게 관리하고 보고하겠습니까?",
-            "월별 원가회의에서 핵심적으로 보고해야 할 지표와 리스크는 무엇입니까?",
-            "VE 또는 설계변경이 예산에 미치는 영향을 어떻게 검토하고 기록하겠습니까?",
-        ],
-        "시니어": [
-            "수백억 규모 프로젝트 견적 총괄 경험이 있으시면 말씀해 주세요.",
-            "발주처 VE(Value Engineering) 요청 시 어떻게 대응하셨나요?",
-            "견적 자동화 툴이나 시스템을 직접 구축하거나 도입한 경험이 있으신가요?",
-            "후발 경쟁사 대비 경쟁력 있는 견적을 내기 위한 전략을 말씀해 주세요.",
-            "견적·예산 조직 운영 경험이 있으시면 팀 구성과 역할 분담을 설명해 주세요.",
-            "프로젝트 전체 실행예산을 총괄할 때 초기 편성 단계에서 가장 중요하게 보는 리스크는 무엇입니까?",
-            "현장 원가율이 악화될 때 본사와 현장이 함께 판단해야 할 원인과 조치안을 설명해 주세요.",
-            "잠정실행, 본실행, 준공정산까지 이어지는 예산관리 체계를 어떻게 표준화하겠습니까?",
-            "대규모 증액·감액 이슈가 손익에 미치는 영향을 경영진에게 어떻게 보고하겠습니까?",
-            "BIM 기반 수량산출을 견적과 실행예산에 연계할 때 필요한 검증 절차를 설명해 주세요.",
-        ],
-    },
-    "BIM": {
-        "신입": [
-            "BIM이 무엇인지, 건설 현장에서 어떻게 활용되는지 알고 있는 만큼 설명해 주세요.",
-            "Revit 사용 경험이 있으시면 어느 수준인지 말씀해 주세요.",
-            "3D 모델링과 2D 도면의 차이와 BIM의 장점은 무엇이라고 생각하시나요?",
-            "BIM 관련 자격증이나 교육 이수 내용이 있으면 말씀해 주세요.",
-            "BIM 분야를 선택한 이유와 앞으로 어떤 BIM 전문가가 되고 싶은지 말씀해 주세요.",
-        ],
-        "중견": [
-            "BIM 모델 납품 기준(LOD)을 어떻게 설정하고 관리하셨나요?",
-            "설계 변경 시 BIM 모델 업데이트 프로세스를 설명해 주세요.",
-            "Navisworks 등을 활용한 간섭 체크 경험을 말씀해 주세요.",
-            "BIM을 통해 실제 현장 문제를 해결한 경험이 있으면 말씀해 주세요.",
-            "4D/5D BIM 활용 경험이 있으시면 구체적으로 말씀해 주세요.",
-        ],
-        "시니어": [
-            "BIM 발주 기준 수립이나 BIM 실행계획서(BEP) 작성 경험을 말씀해 주세요.",
-            "Dynamo, Python 등 BIM 자동화 경험이 있으시면 말씀해 주세요.",
-            "BIM 기반 물량 산출(5D)의 실무 적용 경험과 한계를 말씀해 주세요.",
-            "BIM 팀 구성 및 운영 경험, 후배 교육 방법을 말씀해 주세요.",
-            "스마트 건설 기술(디지털 트윈, AI 연계 등) 관련 경험이나 비전을 말씀해 주세요.",
-        ],
-    },
-}
+# 면접 한 번에 쓸 수 있는 AI 호출: 문항마다 세 번까지 받아쓰기(실패 뒤 재시도 포함), 분석 다섯 번
+TRANSCRIBE_PER_QUESTION = 3
+ANALYZE_PER_ATTEMPT = 5
 
 
 def normalize_job_field(field):
@@ -191,6 +86,12 @@ ANALYSIS_SYSTEM_PROMPT = """당신은 건축·건설 시공, 공무, 견적·예
 - 문제해결력: 원인분석, 대안비교, 리스크 통제의 논리성
 - 의사소통: 답변의 구조, 명료성, 근거 제시 수준
 - 성장가능성: 경력단계 대비 학습 태도와 역할 확장 가능성
+
+질문 유형별로 보는 점:
+- 자기소개, 지원동기·인성: 직무와의 연결, 진정성 있는 근거, 조직 적응 태도
+- 직무 지식: 개념과 절차의 정확성
+- 상황 대처: 우선순위, 보고·협의, 후속조치까지 이어지는 판단
+- 경험: 상황, 과제, 본인의 행동, 결과가 구체적인지
 
 각 점수는 1~5점입니다. 답변에 근거가 없으면 추측하지 말고 낮게 평가하며, 외모·목소리·성별·나이·억양 등 직무와 무관한 특성은 평가하지 마세요.
 강점과 개선사항은 답변에서 확인되는 구체적인 근거를 포함하세요."""
@@ -234,23 +135,6 @@ INTERVIEW_RESULT_SCHEMA = {
 }
 
 
-def _normalize_answer_record(record, fallback_index=0):
-    try:
-        q_index = int(record.get("q_index", fallback_index))
-    except (TypeError, ValueError):
-        q_index = fallback_index
-    try:
-        duration = max(0, int(float(record.get("duration", 0))))
-    except (TypeError, ValueError):
-        duration = 0
-    return {
-        "q_index": q_index,
-        "question": str(record.get("question", ""))[:2000],
-        "answer": str(record.get("answer", ""))[:12000],
-        "duration": duration,
-    }
-
-
 def _score_grade(scores):
     keys = ("expertise", "field_response", "problem_solving", "communication", "growth_potential")
     cleaned = {}
@@ -269,100 +153,139 @@ def _score_grade(scores):
 # ─────────────────────────────────────────────
 def job_main(request):
     """AI건설 구인구직 소개 페이지. AI 수량산출 자동화 소개와 같은 틀이다."""
+    start_url = reverse("job_start")
     return render(request, "core/job_intro.html", {
-        "start_url": reverse("job_start"),
+        "start_url": start_url,
+        "google_login_url": reverse("google_login") + "?" + urlencode({"next": start_url}),
+        "daily_limit": settings.JOB_INTERVIEW_DAILY_LIMIT,
     })
 
 
+def remaining_today(user):
+    """오늘 더 볼 수 있는 면접 횟수. 관리자 계정은 제한이 없다(None)."""
+    if user.is_staff:
+        return None
+    midnight = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = JobInterviewAttempt.objects.filter(user=user, used_at__gte=midnight).count()
+    return max(0, settings.JOB_INTERVIEW_DAILY_LIMIT - used)
+
+
+@login_required
 def job_start(request):
-    """AI 영상 면접 화면. 2026-12-08까지 홈 화면 팝업이던 것을 페이지로 옮겼다."""
-    # 세션 기반 면접 ID 초기화
-    if "job_session_id" not in request.session:
-        request.session["job_session_id"] = str(uuid.uuid4())
-
+    """AI 영상 면접 화면. 유료 AI를 쓰므로 로그인한 회원만 들어온다."""
+    ready = interview_analysis_available()
+    remaining = remaining_today(request.user)
     return render(request, "core/job_start.html", {
-        "job_interview_ready": interview_analysis_available(),
+        "job_interview_ready": ready,
+        "can_start": ready and remaining != 0,
+        "job_modes": job_questions.MODES,
+        "remaining": remaining,
+        "daily_limit": settings.JOB_INTERVIEW_DAILY_LIMIT,
     })
+
+
+def _error(message, status):
+    return JsonResponse({"ok": False, "error": message}, status=status)
+
+
+def _limit_error():
+    return _error(f"오늘 볼 수 있는 면접 {settings.JOB_INTERVIEW_DAILY_LIMIT}번을 모두 봤어요. 내일 다시 이용해 주세요.", 429)
+
+
+LOGIN_MESSAGE = "로그인이 풀렸어요. 다시 로그인한 뒤 이용해 주세요."
+NO_ATTEMPT_MESSAGE = "진행 중인 면접을 찾지 못했어요. 다른 창에서 새 면접을 시작했다면 그 창에서 이어 주세요."
+RETRY_LIMIT_MESSAGE = "이 면접에서 다시 시도할 수 있는 횟수를 넘었어요. 새 면접으로 진행해 주세요."
+
+
+def _current_attempt(request, attempt_id):
+    """지금 이 브라우저에서 진행 중인 면접만 돌려준다."""
+    try:
+        attempt_id = int(attempt_id)
+    except (TypeError, ValueError):
+        return None
+    if request.session.get("job_attempt") != attempt_id:
+        return None
+    return JobInterviewAttempt.objects.filter(pk=attempt_id, user=request.user).first()
 
 
 # ─────────────────────────────────────────────
-#  API: 면접 질문 가져오기
+#  API: 면접 시작 — 질문 출제
 # ─────────────────────────────────────────────
 @require_POST
 def api_get_questions(request):
     """
-    경력 + 직무를 받아 해당 직무의 면접 질문을 반환
-    Body: { "career": "중견", "field": "공무" }
+    경력·직무·진행 방식을 받아 유형별 질문 다섯 개를 낸다.
+    Body: { "career": "중견", "field": "공무", "mode": "practice" }
     """
+    if not request.user.is_authenticated:
+        return _error(LOGIN_MESSAGE, 401)
     try:
         body = json.loads(request.body)
-        career = body.get("career", "중견")
-        field = body.get("field", "공무")
+        career = str(body.get("career", ""))
+        field = body.get("field", "")
+        mode = body.get("mode", "")
     except (json.JSONDecodeError, AttributeError):
-        return JsonResponse({"error": "잘못된 요청"}, status=400)
+        return _error("잘못된 요청입니다.", 400)
+    if not interview_analysis_available():
+        return _error(NOT_READY_MESSAGE, 503)
+    if remaining_today(request.user) == 0:
+        return _limit_error()
 
-    career_key = next((k for k in CAREER_LEVELS if k in career), "중견")
+    career_key = next((key for key in CAREER_LEVELS if key in career), "중견")
     field_key = normalize_job_field(field)
-
-    questions = INTERVIEW_QUESTIONS.get(field_key, {}).get(career_key, [])
-
-    # 세션에 면접 정보 저장
-    request.session["job_career"] = career_key
-    request.session["job_field"] = field_key
+    mode_key = mode if mode in job_questions.MODES else "practice"
+    last = JobInterviewAttempt.objects.filter(user=request.user)[:3]
+    recent = [item["question"] for attempt in last for item in attempt.questions]
+    questions = job_questions.pick(field_key, career_key, recent=recent)
+    attempt = JobInterviewAttempt.objects.create(
+        user=request.user, career=career_key, field=field_key, mode=mode_key, questions=questions,
+    )
+    request.session["job_attempt"] = attempt.pk
     request.session["job_answers"] = []
-    request.session.modified = True
+    request.session.pop("job_result", None)
 
     return JsonResponse({
-        "questions": questions,
-        "career": CAREER_LEVELS[career_key]["label"],
-        "field": JOB_FIELDS[field_key],
-        "total": len(questions),
+        "ok": True,
+        "attempt": attempt.pk,
+        "questions": [{**item, **job_questions.KINDS[item["kind"]]} for item in questions],
     })
-
-
-# ─────────────────────────────────────────────
-#  API: 답변 저장 (실시간)
-# ─────────────────────────────────────────────
-@require_POST
-def api_save_answer(request):
-    """
-    질문 인덱스 + 답변 저장
-    Body: { "q_index": 0, "question": "질문", "answer": "답변", "duration": 45 }
-    """
-    try:
-        body = json.loads(request.body)
-        q_index = body.get("q_index", 0)
-        question = body.get("question", "")
-        answer = body.get("answer", "")
-        duration = body.get("duration", 0)
-    except (json.JSONDecodeError, AttributeError):
-        return JsonResponse({"error": "잘못된 요청"}, status=400)
-
-    answers = request.session.get("job_answers", [])
-
-    # 중복 저장 방지
-    existing = next((a for a in answers if a["q_index"] == q_index), None)
-    if existing:
-        existing.update({"answer": answer, "duration": duration})
-    else:
-        answers.append({
-            "q_index": q_index,
-            "question": question,
-            "answer": answer,
-            "duration": duration,
-        })
-
-    request.session["job_answers"] = answers
-    request.session.modified = True
-
-    return JsonResponse({"ok": True, "saved": len(answers)})
 
 
 # ─────────────────────────────────────────────
 #  API: 질문별 영상/음성 답변 전사
 # ─────────────────────────────────────────────
+def _reserve_transcription(attempt):
+    """받아쓰기 한 번을 잡아 둔다. 첫 번째면 오늘의 면접 횟수로 센다. 안 되면 오류 응답을 돌려준다."""
+    row = JobInterviewAttempt.objects.filter(pk=attempt.pk)
+    if attempt.used_at is None:
+        if remaining_today(attempt.user) == 0:
+            return _limit_error()
+        row.update(used_at=timezone.now())
+    limit = len(attempt.questions) * TRANSCRIBE_PER_QUESTION
+    if not row.filter(transcribe_count__lt=limit).update(transcribe_count=F("transcribe_count") + 1):
+        return _error(RETRY_LIMIT_MESSAGE, 429)
+    return None
+
+
 @require_POST
 def api_transcribe_answer(request):
+    if not request.user.is_authenticated:
+        return _error(LOGIN_MESSAGE, 401)
+    attempt = _current_attempt(request, request.POST.get("attempt"))
+    if attempt is None:
+        return _error(NO_ATTEMPT_MESSAGE, 409)
+    try:
+        q_index = int(request.POST.get("q_index", ""))
+        item = attempt.questions[q_index] if q_index >= 0 else None
+    except (ValueError, IndexError):
+        item = None
+    if item is None:
+        return _error("질문 번호가 올바르지 않습니다.", 400)
+    try:
+        duration = max(0, int(float(request.POST.get("duration", 0))))
+    except (ValueError, OverflowError):
+        duration = 0
+
     media = request.FILES.get("media")
     if media is None:
         return JsonResponse({"ok": False, "error": "전사할 음성 파일이 없습니다."}, status=400)
@@ -380,18 +303,11 @@ def api_transcribe_answer(request):
         suffix = ".mp4" if "mp4" in content_type else ".webm"
         original_name = f"answer{suffix}"
 
-    try:
-        q_index = int(request.POST.get("q_index", 0))
-    except (TypeError, ValueError):
-        q_index = 0
-    try:
-        duration = max(0, int(float(request.POST.get("duration", 0))))
-    except (TypeError, ValueError):
-        duration = 0
-    question = str(request.POST.get("question", ""))[:2000]
-
     if not interview_analysis_available():
-        return JsonResponse({"ok": False, "error": NOT_READY_MESSAGE}, status=503)
+        return _error(NOT_READY_MESSAGE, 503)
+    refused = _reserve_transcription(attempt)
+    if refused is not None:
+        return refused
 
     try:
         transcript = gpt_ai.transcribe(
@@ -404,19 +320,15 @@ def api_transcribe_answer(request):
         logger.exception("AI 면접 음성 전사 실패")
         return JsonResponse({"ok": False, "error": "음성 전사에 실패했습니다. 잠시 뒤 다시 시도해 주세요."}, status=502)
 
-    answer = _normalize_answer_record({
+    answer = {
         "q_index": q_index,
-        "question": question,
-        "answer": transcript,
+        "kind": job_questions.KINDS[item["kind"]]["label"],
+        "question": item["question"],
+        "answer": transcript[:12000],
         "duration": duration,
-    }, q_index)
-
-    answers = request.session.get("job_answers", [])
-    answers = [a for a in answers if int(a.get("q_index", -1)) != q_index]
-    answers.append(answer)
-    answers.sort(key=lambda item: item.get("q_index", 0))
-    request.session["job_answers"] = answers
-    request.session.modified = True
+    }
+    answers = [a for a in request.session.get("job_answers", []) if a["q_index"] != q_index]
+    request.session["job_answers"] = sorted(answers + [answer], key=lambda a: a["q_index"])
 
     return JsonResponse({"ok": True, "answer": answer})
 
@@ -426,27 +338,27 @@ def api_transcribe_answer(request):
 # ─────────────────────────────────────────────
 @require_POST
 def api_analyze_interview(request):
-    """전사된 질문별 답변을 직무·경력 기준으로 구조화 분석합니다."""
+    """이 면접에서 받아쓴 답변을 직무·경력 기준으로 구조화 분석합니다."""
+    if not request.user.is_authenticated:
+        return _error(LOGIN_MESSAGE, 401)
     try:
         body = json.loads(request.body)
     except (json.JSONDecodeError, AttributeError):
         return JsonResponse({"ok": False, "error": "잘못된 요청입니다."}, status=400)
 
-    profile = body.get("profile", {}) if isinstance(body.get("profile", {}), dict) else {}
-    raw_answers = body.get("answers", [])
-    if not raw_answers:
-        raw_answers = request.session.get("job_answers", [])
-    answers = [
-        _normalize_answer_record(item, index)
-        for index, item in enumerate(raw_answers)
-        if isinstance(item, dict)
-    ]
-    if not answers:
-        return JsonResponse({"ok": False, "error": "분석할 면접 답변이 없습니다."}, status=400)
+    if not isinstance(body, dict):
+        return _error("잘못된 요청입니다.", 400)
+    attempt = _current_attempt(request, body.get("attempt"))
+    if attempt is None:
+        return _error(NO_ATTEMPT_MESSAGE, 409)
 
-    career = str(profile.get("career") or request.session.get("job_career", "중견"))
-    career_key = next((key for key in CAREER_LEVELS if key in career), "중견")
-    field = normalize_job_field(profile.get("field") or request.session.get("job_field", "공사"))
+    profile = body.get("profile", {}) if isinstance(body.get("profile", {}), dict) else {}
+    # 브라우저가 보낸 글이 아니라 서버가 받아쓴 답변만 평가한다.
+    answers = request.session.get("job_answers", [])
+    if not answers:
+        return _error("분석할 면접 답변이 없습니다.", 400)
+
+    career_key, field = attempt.career, attempt.field
     clean_profile = {
         "name": str(profile.get("name", "미입력"))[:100],
         "region": str(profile.get("region", "미입력"))[:100],
@@ -457,21 +369,27 @@ def api_analyze_interview(request):
     qa_parts = []
     for answer in answers:
         qa_parts.append(
-            f"질문 {answer['q_index'] + 1}: {answer['question']}\n"
+            f"질문 {answer['q_index'] + 1} [{answer['kind']}]: {answer['question']}\n"
             f"전사 답변: {answer['answer'] or '(답변 없음)'}\n"
             f"답변 시간: {answer['duration']}초"
         )
 
     user_prompt = (
         f"지원 경력단계: {CAREER_LEVELS[career_key]['label']}\n"
-        f"지원 직무: {JOB_FIELDS.get(field, field)}\n\n"
+        f"지원 직무: {JOB_FIELDS.get(field, field)}\n"
+        f"답변한 문항: 전체 {len(attempt.questions)}문항 중 {len(answers)}문항\n\n"
         + "\n\n".join(qa_parts)
         + "\n\n각 질문별 피드백의 q_index는 위 질문 번호에서 1을 뺀 값으로 작성하세요. "
           "전사가 불명확하거나 답변이 없으면 그 한계를 평가에 명시하세요."
     )
 
     if not interview_analysis_available():
-        return JsonResponse({"ok": False, "error": NOT_READY_MESSAGE}, status=503)
+        return _error(NOT_READY_MESSAGE, 503)
+    reserved = JobInterviewAttempt.objects.filter(
+        pk=attempt.pk, analyze_count__lt=ANALYZE_PER_ATTEMPT,
+    ).update(analyze_count=F("analyze_count") + 1)
+    if not reserved:
+        return _error(RETRY_LIMIT_MESSAGE, 429)
 
     try:
         raw = gpt_ai.generate_structured(
@@ -497,12 +415,8 @@ def api_analyze_interview(request):
 
     request.session["job_result"] = result
     request.session["job_profile"] = clean_profile
-    request.session["job_answers"] = answers
-    request.session["job_career"] = career_key
-    request.session["job_field"] = field
-    request.session.modified = True
 
-    return JsonResponse({"ok": True, "result": result})
+    return JsonResponse({"ok": True, "result": result, "remaining": remaining_today(request.user)})
 
 
 # ─────────────────────────────────────────────
@@ -701,11 +615,11 @@ def api_download_report(request):
     story.append(Paragraph("면접 질문 및 답변 기록", s_h2))
     for a in answers:
         story.append(Paragraph(
-            f"Q{a['q_index']+1}. {safe_text(a['question'])}",
+            f"AI 면접관 Q{a['q_index']+1} [{safe_text(a.get('kind', '질문'))}]  {safe_text(a['question'])}",
             style("q", fontSize=10, textColor=CB_NAVY, spaceAfter=3, leading=15, fontName=font_name)
         ))
         ans_text = a.get("answer") or "(답변 없음 / 시간 초과)"
-        story.append(Paragraph(f"A. {safe_text(ans_text)}", s_body))
+        story.append(Paragraph(f"지원자: {safe_text(ans_text)}", s_body))
         story.append(Paragraph(
             f"답변 시간: {a.get('duration', 0)}초",
             s_muted

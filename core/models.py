@@ -1006,3 +1006,27 @@ class AIFallbackTopic(models.Model):
     def __str__(self):
         return f"[{self.get_category_display()}] {self.title}"
 # CBL_AI_FALLBACK_TOPIC_POOL_V1_MODEL_END
+
+
+class JobInterviewAttempt(models.Model):
+    """AI 영상 면접 한 번. 낸 질문과 AI 사용 횟수만 남기고 답변·영상·점수는 저장하지 않는다."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="job_interview_attempts", verbose_name="회원")
+    career = models.CharField("경력", max_length=20)
+    field = models.CharField("직무", max_length=20)
+    mode = models.CharField("진행 방식", max_length=20)
+    questions = models.JSONField("낸 질문", default=list)
+    transcribe_count = models.PositiveSmallIntegerField("받아쓰기 횟수", default=0)
+    analyze_count = models.PositiveSmallIntegerField("분석 횟수", default=0)
+    created_at = models.DateTimeField("시작한 때", auto_now_add=True)
+    # 첫 답변을 AI에 보낸 때. 하루 횟수는 이 값으로 센다(질문만 보고 나가면 세지 않는다).
+    used_at = models.DateTimeField("AI를 쓴 때", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["user", "used_at"], name="job_attempt_user_used")]
+        verbose_name = "AI 면접 기록"
+        verbose_name_plural = "AI 면접 기록"
+
+    def __str__(self):
+        return f"{self.user} · {self.field}/{self.career} · {self.created_at:%Y-%m-%d %H:%M}"
