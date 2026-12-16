@@ -10,572 +10,451 @@
 {% block adsense_script %}{% if questions %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block content %}
+{% comment %}
+커뮤니티(문의 게시판). 2026-12-17부터 AI 구인구직·수량산출 소개(quantity_intro.css)와 같은 민트 톤을 쓴다.
+스타일은 staticfiles를 다시 모으지 않아도 되게 템플릿 안에 두고, 규칙은 모두 .cq 안에서만 적용한다.
+등록 결과 안내 문구는 base.html이 이미 보여 주므로 여기서 다시 출력하지 않는다.
+{% endcomment %}
 <style>
-  .cbl-community-page {
-    width: min(1960px, calc(100% - 36px));
-    max-width: none;
-    margin: 0 auto;
-    padding: 26px 0 44px;
-    box-sizing: border-box;
+  .cq {
+    --cq-ink: #111827;
+    --cq-sub: #4b5563;
+    --cq-soft: #64707a;
+    --cq-mint: #16a394;
+    --cq-teal: #098177;
+    --cq-teal-dark: #05665d;
+    --cq-tint: #e6f5f2;
+    --cq-line: #e1e9e8;
+    color: var(--cq-ink);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
+  .cq *, .cq *::before, .cq *::after { box-sizing: border-box; }
+  .cq :where(h1, h2, h3, p, ul, ol, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .cq :where(ul, ol) { list-style: none; }
+  .cq :where(a) { color: inherit; text-decoration: none; }
+  .cq :where(button, input, textarea) { font: inherit; letter-spacing: inherit; }
+  .cq [hidden] { display: none !important; }
+  .cq :where(a, button, summary):focus-visible { outline: 3px solid rgba(22, 163, 148, .45); outline-offset: 2px; }
+  .cq-wrap { width: min(1120px, 100% - 40px); margin: 0 auto; }
 
-  .cbl-community-head {
-    position: relative;
-    margin-bottom: 22px;
-    padding: 28px 28px 26px;
-    border: 1px solid #dfe8e7;
-    border-radius: 28px;
-    background:
-      radial-gradient(circle at 88% 16%, rgba(0, 156, 151, .08), transparent 22%),
-      linear-gradient(180deg, #fff, #f9fbfb);
-    box-shadow: 0 14px 38px rgba(15, 23, 42, .055);
+  .cq-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 52px; padding: 0 28px; border: 1px solid transparent; border-radius: 12px;
+    font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease;
   }
+  .cq-btn-main { background: var(--cq-teal); color: #fff; }
+  .cq-btn-main:hover { background: var(--cq-teal-dark); }
+  .cq-btn-line { min-height: 46px; padding: 0 22px; border-color: #b9dcd7; background: #fff; color: var(--cq-teal); font-size: 15px; }
+  .cq-btn-line:hover { border-color: var(--cq-teal); background: var(--cq-tint); }
 
-  .cbl-community-head h1 {
-    margin: 0 0 14px;
-    color: #111827;
-    font-size: 30px;
-    font-weight: 950;
-    letter-spacing: -0.055em;
+  /* 첫 화면 */
+  .cq-hero { background: linear-gradient(180deg, #e9f5f3 0%, #f4f9f8 100%); }
+  .cq-hero-inner { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: center; gap: 40px; padding: 52px 0 84px; }
+  .cq-kicker { color: var(--cq-teal); font-size: 17px; font-weight: 800; }
+  .cq-hero h1 { margin-top: 14px; font-size: clamp(31px, 4vw, 46px); line-height: 1.28; font-weight: 900; letter-spacing: -.035em; }
+  .cq-hero h1 em { color: var(--cq-mint); font-style: normal; }
+  .cq-hero-sub { max-width: 30em; margin-top: 16px; color: var(--cq-sub); font-size: 17px; line-height: 1.7; text-wrap: balance; }
+  .cq-hero .cq-btn { margin-top: 28px; }
+  .cq-art svg { display: block; width: 100%; height: auto; }
+
+  /* 문의 종류 */
+  .cq-kinds { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: -44px; border: 1px solid var(--cq-line); border-radius: 18px; background: #fff; box-shadow: 0 14px 34px rgba(15, 61, 56, .08); overflow: hidden; }
+  .cq-kind {
+    display: flex; align-items: center; gap: 16px; width: 100%; padding: 26px 24px; border: 0; background: none;
+    color: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease;
   }
+  .cq-kinds li + li { border-left: 1px solid var(--cq-line); }
+  .cq-kind:hover { background: #f5fbfa; }
+  .cq-kinds .cq-kind:focus-visible { outline-offset: -4px; border-radius: 16px; }
+  .cq-kind-icon { flex: none; width: 52px; height: 52px; }
+  .cq-kind-text { flex: 1; min-width: 0; }
+  .cq-kind-text strong { display: block; font-size: 17px; font-weight: 850; letter-spacing: -.02em; }
+  .cq-kind-text span { display: block; margin-top: 4px; color: var(--cq-soft); font-size: 14px; line-height: 1.5; }
+  .cq-go { flex: none; width: 20px; height: 20px; color: #9fb4b1; }
+  .cq-kind:hover .cq-go { color: var(--cq-teal); }
 
-  .cbl-community-guide {
-    margin: 0;
-    padding-left: 18px;
-    color: #4b5563;
-    font-size: 14px;
-    line-height: 1.75;
-    letter-spacing: -0.03em;
+  .cq-flow { display: flex; justify-content: center; gap: 12px; margin-top: 26px; color: var(--cq-soft); font-size: 14.5px; font-weight: 700; }
+  .cq-flow li { display: flex; align-items: center; gap: 8px; }
+  .cq-flow li + li::before { content: ""; width: 28px; height: 1px; margin-right: 4px; background: #c9d8d5; }
+  .cq-flow b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cq-tint); color: var(--cq-teal); font-size: 12.5px; font-weight: 900; }
+
+  /* 문의 목록 */
+  .cq-board { padding: 60px 0 88px; scroll-margin-top: 48px; }
+  .cq-board h2 { font-size: 26px; font-weight: 900; letter-spacing: -.03em; }
+  .cq-tools { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 18px 0 20px; }
+  .cq-tabs-nav { min-width: 0; }
+  .cq-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .cq-tabs::-webkit-scrollbar { display: none; }
+  .cq-tabs a { flex: none; padding: 10px 17px; border: 1px solid #d9e3e1; border-radius: 999px; background: #fff; color: var(--cq-sub); font-size: 14.5px; font-weight: 750; line-height: 1.4; white-space: nowrap; }
+  .cq-tabs a:hover { border-color: var(--cq-teal); color: var(--cq-teal); }
+  .cq-tabs a.is-active { border-color: var(--cq-teal); background: var(--cq-teal); color: #fff; }
+  .cq-search { position: relative; flex: 0 1 320px; }
+  .cq-search input[type="search"] {
+    width: 100%; height: 48px; margin: 0; padding: 0 52px 0 18px; border: 1px solid #d3dfdd; border-radius: 12px;
+    background: #fff; color: var(--cq-ink); font-size: 16px; outline: none; -webkit-appearance: none; appearance: none;
   }
+  .cq-search input[type="search"]::placeholder { color: #74808a; opacity: 1; }
+  .cq-search input[type="search"]::-webkit-search-cancel-button { display: none; }
+  .cq-search input[type="search"]:focus { border-color: var(--cq-mint); box-shadow: 0 0 0 3px rgba(22, 163, 148, .18); }
+  .cq-search button { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 46px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--cq-teal); cursor: pointer; }
+  .cq-search svg { width: 21px; height: 21px; }
 
-  .cbl-community-guide strong {
-    color: #111827;
-    font-weight: 900;
+  .cq-list { display: grid; gap: 12px; }
+  .cq-item { border: 1px solid var(--cq-line); border-radius: 16px; background: #fff; }
+  .cq-item[open] { border-color: #c4dfdb; }
+  .cq-item summary { display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: 16px; cursor: pointer; list-style: none; }
+  .cq-item summary::-webkit-details-marker { display: none; }
+  .cq-head { flex: 1; min-width: 0; }
+  .cq-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--cq-soft); font-size: 13.5px; }
+  .cq-meta b { color: var(--cq-teal); font-weight: 800; }
+  .cq-title { display: block; margin-top: 6px; font-size: 17px; font-weight: 800; line-height: 1.5; letter-spacing: -.02em; }
+  .cq-state { flex: none; padding: 5px 11px; border-radius: 999px; background: #f1f4f4; color: #56626b; font-size: 13px; font-weight: 800; white-space: nowrap; }
+  .cq-state.is-done { background: var(--cq-tint); color: var(--cq-teal-dark); }
+  .cq-fold { flex: none; width: 20px; height: 20px; color: #8fa3a0; transition: transform .18s ease; }
+  .cq-item[open] .cq-fold { transform: rotate(180deg); }
+  .cq-body { padding: 0 22px 22px; color: #374151; font-size: 15.5px; line-height: 1.75; }
+  .cq-answer { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; margin-top: 18px; padding: 18px; border-radius: 14px; background: #f1f8f7; }
+  .cq-face { width: 40px; height: 40px; border-radius: 50%; background: #fff; overflow: hidden; }
+  .cq-face img { display: block; width: 100%; height: 100%; transform: scale(1.45); }
+  .cq-answer-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
+  .cq-answer-by strong { color: var(--cq-ink); font-size: 15px; font-weight: 850; }
+  .cq-answer-by time { color: var(--cq-soft); font-size: 13px; }
+
+  .cq-empty { display: flex; flex-direction: column; align-items: center; padding: 52px 24px 56px; border: 1px solid var(--cq-line); border-radius: 18px; background: #fff; text-align: center; }
+  .cq-empty svg { width: 116px; height: auto; }
+  .cq-empty h3 { margin-top: 18px; font-size: 19px; font-weight: 850; letter-spacing: -.02em; }
+  .cq-empty p { margin-top: 8px; color: var(--cq-soft); font-size: 15px; line-height: 1.65; }
+  .cq-empty .cq-btn { margin-top: 22px; }
+
+  /* 문의 쓰기 창 */
+  .cq-modal { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 20px; }
+  .cq-backdrop { position: absolute; inset: 0; background: rgba(13, 30, 32, .55); }
+  .cq-dialog { position: relative; display: flex; flex-direction: column; width: min(600px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); border-radius: 22px; background: #fff; box-shadow: 0 30px 80px rgba(13, 30, 32, .3); outline: none; overflow: hidden; }
+  .cq-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 26px 0; }
+  .cq-dialog-head h2 { font-size: 23px; font-weight: 900; letter-spacing: -.03em; }
+  .cq-dialog-head p { margin-top: 5px; color: var(--cq-soft); font-size: 14.5px; line-height: 1.5; }
+  .cq-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: #4b5563; cursor: pointer; }
+  .cq-close:hover { background: #f1f4f4; }
+  .cq-close svg { width: 22px; height: 22px; }
+  .cq-form { display: flex; flex-direction: column; min-height: 0; }
+  .cq-fields { display: grid; gap: 18px; padding: 20px 26px; overflow-y: auto; overscroll-behavior: contain; }
+  .cq-fields label, .cq-fields legend { display: block; padding: 0; margin-bottom: 8px; font-size: 14.5px; font-weight: 800; }
+  .cq-fields label small { color: var(--cq-soft); font-size: 13px; font-weight: 600; }
+  .cq-fields input[type="text"], .cq-fields textarea {
+    display: block; width: 100%; margin: 0; padding: 13px 15px; border: 1px solid #d3dfdd; border-radius: 12px; background: #fff;
+    color: var(--cq-ink); font-size: 16px; line-height: 1.5; outline: none; -webkit-appearance: none; appearance: none;
   }
+  .cq-fields textarea { min-height: 140px; line-height: 1.65; resize: vertical; }
+  .cq-fields input[type="text"]:focus, .cq-fields textarea:focus { border-color: var(--cq-mint); box-shadow: 0 0 0 3px rgba(22, 163, 148, .18); }
+  .cq-fields ::placeholder { color: #74808a; opacity: 1; }
+  .cq-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .cq-fields .cq-picks label { position: relative; margin: 0; font-size: 14.5px; font-weight: 750; cursor: pointer; }
+  .cq-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .cq-picks span { display: grid; place-items: center; min-height: 46px; padding: 0 6px; border: 1px solid #d3dfdd; border-radius: 12px; color: var(--cq-sub); white-space: nowrap; }
+  .cq-picks input:checked + span { border-color: var(--cq-teal); background: var(--cq-tint); color: var(--cq-teal-dark); font-weight: 850; }
+  .cq-picks input:focus-visible + span { box-shadow: 0 0 0 3px rgba(22, 163, 148, .3); }
+  .cq-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cq-note { color: var(--cq-soft); font-size: 13.5px; line-height: 1.6; }
+  .cq-form-foot { padding: 14px 26px 24px; border-top: 1px solid #eef3f2; }
+  .cq-form-foot .cq-btn { width: 100%; }
 
-  .cbl-ask-open {
-    position: absolute;
-    right: 28px;
-    top: 28px;
-    height: 42px;
-    padding: 0 18px;
-    border: 1.5px solid #2563eb;
-    border-radius: 4px;
-    background: #fff;
-    color: #2563eb;
-    font-size: 14px;
-    font-weight: 900;
-    cursor: pointer;
+  @media (max-width: 900px) {
+    .cq-hero-inner { grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
+    .cq-tools { flex-direction: column-reverse; align-items: stretch; gap: 14px; }
+    .cq-search { flex: none; }
   }
+  @media (max-width: 720px) {
+    .cq-wrap { width: calc(100% - 32px); }
+    .cq-hero-inner { position: relative; display: block; padding: 30px 0 66px; }
+    .cq-kicker { font-size: 15px; }
+    .cq-hero h1 { margin-top: 8px; }
+    .cq-hero-sub { margin-top: 18px; font-size: 16px; line-height: 1.65; }
+    .cq-hero .cq-btn { width: 100%; margin-top: 22px; }
+    .cq-art { position: absolute; top: 20px; right: -8px; width: 152px; }
 
-  a.cbl-ask-login {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    text-decoration: none;
+    .cq-kinds { grid-template-columns: 1fr; margin-top: -40px; }
+    .cq-kinds li + li { border-top: 1px solid var(--cq-line); border-left: 0; }
+    .cq-kind { gap: 14px; padding: 16px 16px; }
+    .cq-kind-icon { width: 46px; height: 46px; }
+    .cq-kind-text strong { font-size: 16.5px; }
+    .cq-kind-text span { margin-top: 2px; }
+
+    .cq-flow { gap: 6px; margin-top: 20px; font-size: 13px; }
+    .cq-flow li { gap: 5px; }
+    .cq-flow li + li::before { width: 10px; margin-right: 1px; }
+    .cq-flow b { width: 20px; height: 20px; font-size: 12px; }
+
+    .cq-board { padding: 44px 0 64px; scroll-margin-top: 0; }
+    .cq-board h2 { font-size: 23px; }
+    .cq-tabs { gap: 6px; margin: 0 -16px; padding: 0 16px; }
+    .cq-tabs a { padding: 9px 13px; font-size: 14px; }
+    .cq-item summary { flex-wrap: wrap; gap: 10px 12px; padding: 17px 16px; }
+    .cq-head { flex: 1 0 100%; }
+    .cq-title { font-size: 16.5px; }
+    .cq-fold { margin-left: auto; }
+    .cq-body { padding: 0 16px 16px; }
+    .cq-answer { grid-template-columns: 34px minmax(0, 1fr); gap: 11px; padding: 15px 14px; }
+    .cq-face { width: 34px; height: 34px; }
+    .cq-empty { padding: 40px 20px 44px; }
+
+    .cq-modal { place-items: end stretch; padding: 0; }
+    .cq-dialog { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 22px 22px 0 0; }
+    .cq-dialog-head { padding: 22px 20px 0; }
+    .cq-fields { padding: 18px 20px; }
+    .cq-picks { grid-template-columns: 1fr 1fr; }
+    .cq-form-foot { padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); }
   }
-
-  .cbl-community-tabs {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    margin: 18px 0 0;
-    border-bottom: 1px solid #e5e7eb;
-    overflow-x: auto;
+  @media (max-width: 480px) {
+    .cq-pair { grid-template-columns: 1fr; gap: 18px; }
   }
-
-  .cbl-community-tabs a {
-    display: inline-flex;
-    align-items: center;
-    height: 42px;
-    color: #6b7280;
-    font-size: 14px;
-    font-weight: 850;
-    text-decoration: none;
-    white-space: nowrap;
-    border-bottom: 2px solid transparent;
+  @media (max-width: 350px) {
+    .cq-art { width: 120px; }
+    .cq-hero h1 { font-size: 27px; }
   }
-
-  .cbl-community-tabs a.is-active {
-    color: #111827;
-    border-bottom-color: #111827;
-  }
-
-  .cbl-community-search {
-    margin: 20px 0 22px;
-    padding: 10px;
-    background: #555;
-  }
-
-  .cbl-community-search form {
-    display: flex;
-    background: #fff;
-    height: 54px;
-  }
-
-  .cbl-community-search input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    padding: 0 18px;
-    color: #111827;
-    font-size: 15px;
-    outline: none;
-  }
-
-  .cbl-community-search input::placeholder {
-    color: #a0a8b0;
-  }
-
-  .cbl-community-search button {
-    width: 64px;
-    border: 0;
-    background: #fff;
-    color: #2563eb;
-    font-size: 28px;
-    cursor: pointer;
-  }
-
-  .cbl-community-messages {
-    margin-bottom: 14px;
-  }
-
-  .cbl-community-message {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: rgba(0, 156, 151, .08);
-    color: #006d69;
-    font-size: 14px;
-    font-weight: 800;
-  }
-
-  .cbl-qna-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    border-top: 1px solid #edf2f2;
-  }
-
-  .cbl-qna-item {
-    border-bottom: 1px solid #edf2f2;
-    padding: 0;
-  }
-
-  .cbl-qna-question {
-    display: grid;
-    grid-template-columns: 78px minmax(0, 1fr) 170px;
-    gap: 14px;
-    align-items: start;
-    padding: 22px 10px 20px;
-  }
-
-  .cbl-qna-answer {
-    display: grid;
-    grid-template-columns: 78px minmax(0, 1fr) 170px;
-    gap: 14px;
-    align-items: start;
-    padding: 22px 10px 22px;
-    background: #fafafa;
-  }
-
-  .cbl-qna-type {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 24px;
-    background: #777;
-    color: #fff;
-    font-size: 12px;
-    font-weight: 900;
-  }
-
-  .cbl-qna-type.is-answer {
-    background: #2563eb;
-  }
-
-  .cbl-qna-category {
-    margin-bottom: 5px;
-    color: #858b93;
-    font-size: 13px;
-    font-weight: 800;
-  }
-
-  .cbl-qna-title {
-    color: #111827;
-    font-size: 15px;
-    font-weight: 900;
-    line-height: 1.5;
-    letter-spacing: -0.03em;
-  }
-
-  .cbl-qna-body {
-    margin-top: 8px;
-    color: #374151;
-    font-size: 14px;
-    line-height: 1.7;
-    letter-spacing: -0.03em;
-  }
-
-  .cbl-qna-by {
-    color: #111827;
-    font-size: 14px;
-    font-weight: 900;
-  }
-
-  .cbl-qna-by small {
-    color: #6b7280;
-    font-weight: 700;
-  }
-
-  .cbl-qna-date {
-    color: #8a949b;
-    font-size: 13px;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .cbl-qna-empty {
-    padding: 56px 20px;
-    text-align: center;
-    color: #6b7280;
-    font-size: 15px;
-    font-weight: 800;
-    border: 1px dashed #dfe8e7;
-    border-radius: 18px;
-    background: #fff;
-  }
-
-  .cbl-ask-modal[hidden] {
-    display: none !important;
-  }
-
-  .cbl-ask-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: grid;
-    place-items: center;
-    padding: 18px;
-  }
-
-  .cbl-ask-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(15, 23, 42, .48);
-    backdrop-filter: blur(8px);
-  }
-
-  .cbl-ask-dialog {
-    position: relative;
-    width: min(640px, 100%);
-    max-height: calc(100vh - 36px);
-    overflow: auto;
-    border-radius: 24px;
-    border: 1px solid rgba(255,255,255,.75);
-    background: #fff;
-    box-shadow: 0 30px 90px rgba(15, 23, 42, .3);
-  }
-
-  .cbl-ask-dialog-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 22px 24px 16px;
-    border-bottom: 1px solid #edf2f2;
-  }
-
-  .cbl-ask-dialog-head h2 {
-    margin: 0;
-    color: #111827;
-    font-size: 24px;
-    font-weight: 950;
-    letter-spacing: -0.05em;
-  }
-
-  .cbl-ask-dialog-head p {
-    margin: 6px 0 0;
-    color: #6b7280;
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  .cbl-ask-close {
-    width: 34px;
-    height: 34px;
-    border: 1px solid #dfe8e7;
-    border-radius: 999px;
-    background: #fff;
-    color: #111827;
-    font-size: 22px;
-    cursor: pointer;
-  }
-
-  .cbl-ask-form {
-    padding: 20px 24px 24px;
-  }
-
-  .cbl-form-row {
-    margin-bottom: 14px;
-  }
-
-  .cbl-form-row label {
-    display: block;
-    margin-bottom: 7px;
-    color: #111827;
-    font-size: 13px;
-    font-weight: 900;
-  }
-
-  .cbl-form-row input,
-  .cbl-form-row select,
-  .cbl-form-row textarea {
-    width: 100%;
-    box-sizing: border-box;
-    border: 1px solid #d9e3ea;
-    border-radius: 12px;
-    background: #fff;
-    padding: 12px 13px;
-    color: #111827;
-    font-size: 14px;
-    outline: none;
-  }
-
-  .cbl-form-row textarea {
-    min-height: 150px;
-    resize: vertical;
-    line-height: 1.55;
-  }
-
-  .cbl-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-
-  .cbl-form-submit {
-    width: 100%;
-    height: 48px;
-    border: 0;
-    border-radius: 12px;
-    background: #111827;
-    color: #fff;
-    font-size: 15px;
-    font-weight: 950;
-    cursor: pointer;
-  }
-
-  @media (max-width: 820px) {
-    .cbl-community-page {
-      width: min(100% - 18px, 720px);
-      padding: 18px 0 34px;
-    }
-
-    .cbl-community-head {
-      padding: 22px 18px;
-      border-radius: 22px;
-    }
-
-    .cbl-ask-open {
-      position: static;
-      margin-bottom: 16px;
-      width: 100%;
-    }
-
-    .cbl-community-head h1 {
-      font-size: 26px;
-    }
-
-    .cbl-qna-question,
-    .cbl-qna-answer {
-      grid-template-columns: 54px minmax(0, 1fr);
-      gap: 10px;
-      padding: 18px 4px;
-    }
-
-    .cbl-qna-date {
-      grid-column: 2;
-      text-align: left;
-      font-size: 12px;
-    }
-
-    .cbl-form-grid {
-      grid-template-columns: 1fr;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .cq * { transition: none !important; }
   }
 </style>
 
-<main class="cbl-community-page">
-  <section class="cbl-community-head">
-    {% if user.is_authenticated %}
-      <button type="button" class="cbl-ask-open" data-cbl-ask-open>문의하기</button>
-    {% else %}
-      <a class="cbl-ask-open cbl-ask-login" href="{% url 'login' %}?next={% url 'community' %}">로그인하고 문의하기</a>
-    {% endif %}
+{% url 'login' as login_url %}
+{% url 'community' as community_url %}
+<div class="cq" id="cq">
+  <section class="cq-hero">
+    <div class="cq-wrap cq-hero-inner">
+      <div>
+        <p class="cq-kicker">커뮤니티</p>
+        <h1>막히는 건<br><em>물어보세요</em></h1>
+        <p class="cq-hero-sub">건설 실무, BIM, 프로그램을 쓰다 궁금한 점을 남겨 주세요. 확인한 뒤 답변을 달아 드려요.</p>
+        {% if user.is_authenticated %}
+          <button type="button" class="cq-btn cq-btn-main" data-cbl-ask-open>문의하기</button>
+        {% else %}
+          <a class="cq-btn cq-btn-main" href="{{ login_url }}?next={{ community_url }}%23ask">로그인하고 문의하기</a>
+        {% endif %}
+      </div>
 
-    <h1>커뮤니티</h1>
-
-    <ul class="cbl-community-guide">
-      <li>건설 실무, BIM, 프로그램 사용 중 궁금한 내용을 남길 수 있습니다.</li>
-      <li><strong>질문/답변, 오류 제보, 프로그램 요청, 자주하는 질문</strong>을 이곳에서 정리합니다.</li>
-      <li>문의는 로그인 후 등록할 수 있고, 관리자 확인 후 공개됩니다.</li>
-      <li>답변은 확인 후 순차적으로 등록됩니다.</li>
-      <li>개인정보나 민감한 정보는 문의 내용에 남기지 마세요.</li>
-    </ul>
-
-    <nav class="cbl-community-tabs" aria-label="커뮤니티 분류">
-      <a href="{% url 'community' %}" class="{% if active_category == 'all' or not active_category %}is-active{% endif %}">전체</a>
-      <a href="{% url 'community' %}?category=question" class="{% if active_category == 'question' %}is-active{% endif %}">질문/답변</a>
-      <a href="{% url 'community' %}?category=error" class="{% if active_category == 'error' %}is-active{% endif %}">오류 제보</a>
-      <a href="{% url 'community' %}?category=request" class="{% if active_category == 'request' %}is-active{% endif %}">프로그램 요청</a>
-      <a href="{% url 'community' %}?category=faq" class="{% if active_category == 'faq' %}is-active{% endif %}">자주하는 질문</a>
-    </nav>
-  </section>
-
-  {% if messages %}
-    <div class="cbl-community-messages">
-      {% for message in messages %}
-        <div class="cbl-community-message">{{ message }}</div>
-      {% endfor %}
+      <div class="cq-art" aria-hidden="true">
+        <svg viewBox="0 0 360 290" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="cqMint" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd0bf"/><stop offset="1" stop-color="#139b8c"/></linearGradient>
+            <linearGradient id="cqYellow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset="1" stop-color="#f3d95e"/></linearGradient>
+            <filter id="cqShadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0f3d38" flood-opacity=".16"/></filter>
+          </defs>
+          <ellipse cx="186" cy="270" rx="130" ry="10" fill="#d3e7e4"/>
+          <g filter="url(#cqShadow)">
+            <path d="M188 18h126a26 26 0 0 1 26 26v58a26 26 0 0 1-26 26h-84l-30 26 4-28a26 26 0 0 1-42-24V44a26 26 0 0 1 26-26z" fill="url(#cqMint)"/>
+          </g>
+          <path d="M231 60c1-11 9-18 20-18 12 0 20 7 20 17 0 8-4 12-10 16-6 4-9 7-9 13" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="252" cy="106" r="6" fill="#fff"/>
+          <g filter="url(#cqShadow)">
+            <circle cx="132" cy="178" r="84" fill="#fff"/>
+          </g>
+          <image href="{% static 'core/images/abchickend_mark.png' %}" x="12" y="58" width="240" height="240"/>
+          <g filter="url(#cqShadow)">
+            <path d="M242 182h72a20 20 0 0 1 20 20v26a20 20 0 0 1-20 20h-58l-22 16 2-18a20 20 0 0 1-14-18v-26a20 20 0 0 1 20-20z" fill="url(#cqYellow)"/>
+          </g>
+          <circle cx="256" cy="215" r="6.5" fill="#5c4b00"/><circle cx="278" cy="215" r="6.5" fill="#5c4b00"/><circle cx="300" cy="215" r="6.5" fill="#5c4b00"/>
+        </svg>
+      </div>
     </div>
-  {% endif %}
-
-  <section class="cbl-community-search">
-    <form method="get" action="{% url 'community' %}">
-      {% if active_category and active_category != 'all' %}
-        <input type="hidden" name="category" value="{{ active_category }}">
-      {% endif %}
-      <input type="search" name="q" value="{{ keyword }}" placeholder="궁금한 내용을 단어나 키워드로 검색하세요.">
-      <button type="submit" aria-label="검색">⌕</button>
-    </form>
   </section>
 
-  <section class="cbl-qna-list" aria-label="질문 답변 목록">
-    {% for q in questions %}
-      <article class="cbl-qna-item">
-        <div class="cbl-qna-question">
-          <div><span class="cbl-qna-type">질문</span></div>
-          <div>
-            <div class="cbl-qna-category">{{ q.get_category_display }} | {{ q.author_name }}</div>
-            <div class="cbl-qna-title">{{ q.title }}</div>
-            <div class="cbl-qna-body">{{ q.body|linebreaksbr }}</div>
-          </div>
-          <div class="cbl-qna-date">{{ q.created_at|date:"Y/m/d H:i:s" }}</div>
-        </div>
+  <section class="cq-wrap" aria-label="문의 종류">
+    <ul class="cq-kinds">
+      <li>
+        {% if user.is_authenticated %}<button type="button" class="cq-kind" data-cbl-ask-open="question">{% else %}<a class="cq-kind" href="{{ login_url }}?next={{ community_url }}%23ask-question">{% endif %}
+          <svg class="cq-kind-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="15" fill="#e6f5f2"/><path d="M17 14h18a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-9l-7 6v-6h-2a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z" fill="#16a394"/><path d="M22.6 21.600c.2-2 1.6-3.1 3.5-3.1 2 0 3.4 1.2 3.4 3 0 2.6-3.4 2.7-3.4 5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="26.1" cy="30.2" r="1.5" fill="#fff"/></svg>
+          <span class="cq-kind-text"><strong>질문/답변</strong><span>실무나 BIM에서 막힌 점</span></span>
+          <svg class="cq-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% if user.is_authenticated %}</button>{% else %}</a>{% endif %}
+      </li>
+      <li>
+        {% if user.is_authenticated %}<button type="button" class="cq-kind" data-cbl-ask-open="error">{% else %}<a class="cq-kind" href="{{ login_url }}?next={{ community_url }}%23ask-error">{% endif %}
+          <svg class="cq-kind-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="15" fill="#fdeeec"/><path d="M23.4 13.500a3 3 0 0 1 5.2 0l11.6 20.200a3 3 0 0 1-2.6 4.500H14.400a3 3 0 0 1-2.6-4.500z" fill="#e5484d"/><path d="M26 21v7.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><circle cx="26" cy="33" r="1.7" fill="#fff"/></svg>
+          <span class="cq-kind-text"><strong>오류 제보</strong><span>프로그램이나 화면이 이상할 때</span></span>
+          <svg class="cq-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% if user.is_authenticated %}</button>{% else %}</a>{% endif %}
+      </li>
+      <li>
+        {% if user.is_authenticated %}<button type="button" class="cq-kind" data-cbl-ask-open="request">{% else %}<a class="cq-kind" href="{{ login_url }}?next={{ community_url }}%23ask-request">{% endif %}
+          <svg class="cq-kind-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="15" fill="#fdf6d8"/><path d="M26 11a11.5 11.5 0 0 0-6.6 20.900c.9.7 1.4 1.6 1.4 2.600h10.400c0-1 .5-1.9 1.4-2.600A11.5 11.5 0 0 0 26 11z" fill="#eebf1e"/><path d="M26 17.500v9.500M21.3 22.300h9.4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M21.8 37.800h8.400M23.6 41h4.8" stroke="#8a6d00" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span class="cq-kind-text"><strong>프로그램 요청</strong><span>있으면 좋겠다 싶은 기능</span></span>
+          <svg class="cq-go" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% if user.is_authenticated %}</button>{% else %}</a>{% endif %}
+      </li>
+    </ul>
+    <ol class="cq-flow" aria-label="문의 처리 순서">
+      <li><b>1</b>문의 남기기</li>
+      <li><b>2</b>확인 후 공개</li>
+      <li><b>3</b>답변 등록</li>
+    </ol>
+  </section>
 
-        <div class="cbl-qna-answer">
-          <div><span class="cbl-qna-type is-answer">답변</span></div>
-          <div>
-            <div class="cbl-qna-by">by ABCHICKEND <small>AI</small></div>
-            <div class="cbl-qna-body">
-              {% if q.answer %}
-                {{ q.answer|linebreaksbr }}
-              {% else %}
-                문의가 등록되었습니다. 확인 후 답변을 추가하겠습니다.
-              {% endif %}
+  <section class="cq-wrap cq-board" id="cq-board" aria-labelledby="cqBoardTitle">
+    <h2 id="cqBoardTitle">올라온 문의</h2>
+    <div class="cq-tools">
+      {# style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는 줄은 안쪽 div가 맡는다. #}
+      <nav class="cq-tabs-nav" aria-label="커뮤니티 분류">
+        <div class="cq-tabs">
+          <a href="{{ community_url }}#cq-board"{% if active_category == 'all' or not active_category %} class="is-active" aria-current="page"{% endif %}>전체</a>
+          <a href="{{ community_url }}?category=question#cq-board"{% if active_category == 'question' %} class="is-active" aria-current="page"{% endif %}>질문/답변</a>
+          <a href="{{ community_url }}?category=error#cq-board"{% if active_category == 'error' %} class="is-active" aria-current="page"{% endif %}>오류 제보</a>
+          <a href="{{ community_url }}?category=request#cq-board"{% if active_category == 'request' %} class="is-active" aria-current="page"{% endif %}>프로그램 요청</a>
+          <a href="{{ community_url }}?category=faq#cq-board"{% if active_category == 'faq' %} class="is-active" aria-current="page"{% endif %}>자주하는 질문</a>
+        </div>
+      </nav>
+      <form class="cq-search" method="get" action="{{ community_url }}#cq-board" role="search">
+        {% if active_category and active_category != 'all' %}
+          <input type="hidden" name="category" value="{{ active_category }}">
+        {% endif %}
+        <input type="search" name="q" value="{{ keyword }}" placeholder="문의 검색" aria-label="문의 검색" enterkeyhint="search">
+        <button type="submit" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      </form>
+    </div>
+
+    <div class="cq-list">
+      {% for q in questions %}
+        <details class="cq-item"{% if keyword or questions|length <= 3 %} open{% endif %}>
+          <summary>
+            <span class="cq-head">
+              <span class="cq-meta"><b>{{ q.get_category_display }}</b><span>{{ q.author_name }}</span><time datetime="{{ q.created_at|date:'Y-m-d' }}">{{ q.created_at|date:"Y.m.d" }}</time></span>
+              <span class="cq-title">{{ q.title }}</span>
+            </span>
+            <span class="cq-state{% if q.answer %} is-done{% endif %}">{% if q.answer %}답변 완료{% else %}답변 준비 중{% endif %}</span>
+            <svg class="cq-fold" viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 7.5 5.5 5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <div class="cq-body">
+            <div>{{ q.body|linebreaksbr }}</div>
+            <div class="cq-answer">
+              <span class="cq-face"><img src="{% static 'core/images/abchickend_mark.png' %}" alt="" width="40" height="40" loading="lazy"></span>
+              <div>
+                <p class="cq-answer-by"><strong>ABCHICKEND</strong>{% if q.answered_at %}<time datetime="{{ q.answered_at|date:'Y-m-d' }}">{{ q.answered_at|date:"Y.m.d" }}</time>{% endif %}</p>
+                <div>{% if q.answer %}{{ q.answer|linebreaksbr }}{% else %}문의를 확인하고 있어요. 답변이 준비되면 여기에 올릴게요.{% endif %}</div>
+              </div>
             </div>
           </div>
-          <div class="cbl-qna-date">
-            {% if q.answered_at %}
-              {{ q.answered_at|date:"Y/m/d H:i:s" }}
-            {% else %}
-              답변 준비중
-            {% endif %}
-          </div>
+        </details>
+      {% empty %}
+        <div class="cq-empty">
+          <svg viewBox="0 0 132 92" aria-hidden="true"><path d="M30 8h50a16 16 0 0 1 16 16v22a16 16 0 0 1-16 16H54L38 76l2-14H30a16 16 0 0 1-16-16V24A16 16 0 0 1 30 8z" fill="#d6eeea"/><path d="M32 28h44M32 42h28" stroke="#8fcfc5" stroke-width="6" stroke-linecap="round"/><path d="M84 36h24a12 12 0 0 1 12 12v14a12 12 0 0 1-12 12h-2l2 11-13-11H84a12 12 0 0 1-12-12V48a12 12 0 0 1 12-12z" fill="#f3d95e"/><circle cx="86" cy="55" r="3.6" fill="#5c4b00"/><circle cx="96" cy="55" r="3.6" fill="#5c4b00"/><circle cx="106" cy="55" r="3.6" fill="#5c4b00"/></svg>
+          {% if keyword %}
+            <h3>‘{{ keyword }}’ 검색 결과가 없어요</h3>
+            <p>다른 단어로 찾아보거나 새로 문의를 남겨 주세요.</p>
+            <a class="cq-btn cq-btn-line" href="{{ community_url }}#cq-board">전체 문의 보기</a>
+          {% elif active_category and active_category != 'all' %}
+            <h3>아직 이 분류에 올라온 문의가 없어요</h3>
+            <p>다른 분류를 골라 보거나 새로 문의를 남겨 주세요.</p>
+            <a class="cq-btn cq-btn-line" href="{{ community_url }}#cq-board">전체 문의 보기</a>
+          {% else %}
+            <h3>첫 문의를 기다리고 있어요</h3>
+            <p>남겨 주신 문의는 확인한 뒤<br>이곳에 답변과 함께 올라와요.</p>
+          {% endif %}
         </div>
-      </article>
-    {% empty %}
-      <div class="cbl-qna-empty">
-        아직 등록된 문의가 없습니다. 오른쪽 상단의 문의하기 버튼으로 첫 질문을 남길 수 있습니다.
-      </div>
-    {% endfor %}
-  </section>
-</main>
-
-{% if user.is_authenticated %}
-<div class="cbl-ask-modal" data-cbl-ask-modal hidden>
-  <div class="cbl-ask-backdrop" data-cbl-ask-close></div>
-  <div class="cbl-ask-dialog" role="dialog" aria-modal="true" aria-labelledby="cblAskTitle">
-    <div class="cbl-ask-dialog-head">
-      <div>
-        <h2 id="cblAskTitle">문의하기</h2>
-        <p>질문, 오류 제보, 프로그램 요청을 남겨주세요.</p>
-      </div>
-      <button type="button" class="cbl-ask-close" data-cbl-ask-close aria-label="닫기">×</button>
+      {% endfor %}
     </div>
+  </section>
 
-    <form method="post" action="{% url 'community' %}" class="cbl-ask-form">
-      {% csrf_token %}
-
-      <div class="cbl-form-row">
-        <label for="cblAskCategory">문의 분류</label>
-        <select id="cblAskCategory" name="category">
-          <option value="question">질문/답변</option>
-          <option value="error">오류 제보</option>
-          <option value="request">프로그램 요청</option>
-          <option value="faq">자주하는 질문</option>
-        </select>
-      </div>
-
-      <div class="cbl-form-row">
-        <label for="cblAskTitleInput">제목</label>
-        <input id="cblAskTitleInput" name="title" type="text" required maxlength="200" placeholder="문의 제목을 입력하세요.">
-      </div>
-
-      <div class="cbl-form-row">
-        <label for="cblAskBody">문의 내용</label>
-        <textarea id="cblAskBody" name="body" required maxlength="5000" placeholder="내용을 자세히 입력하세요."></textarea>
-      </div>
-
-      <div class="cbl-form-grid">
-        <div class="cbl-form-row">
-          <label for="cblAskName">작성자</label>
-          <input id="cblAskName" name="author_name" type="text" maxlength="40" placeholder="익명">
+  {% if user.is_authenticated %}
+  <div class="cq-modal" data-cbl-ask-modal hidden>
+    <div class="cq-backdrop" data-cbl-ask-close></div>
+    <div class="cq-dialog" role="dialog" aria-modal="true" aria-labelledby="cblAskTitle" tabindex="-1">
+      <div class="cq-dialog-head">
+        <div>
+          <h2 id="cblAskTitle">문의하기</h2>
+          <p>{% if user.is_staff %}관리자 글은 등록하면 바로 공개돼요.{% else %}확인한 뒤 공개하고 답변을 달아 드려요.{% endif %}</p>
         </div>
-
-        <div class="cbl-form-row">
-          <label for="cblAskContact">연락처/이메일 선택</label>
-          <input id="cblAskContact" name="contact" type="text" maxlength="120" placeholder="비공개 관리용">
-        </div>
+        <button type="button" class="cq-close" data-cbl-ask-close aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       </div>
 
-      <button type="submit" class="cbl-form-submit">문의 등록하기</button>
-    </form>
+      <form method="post" action="{{ community_url }}" class="cq-form">
+        {% csrf_token %}
+        <div class="cq-fields">
+          <fieldset>
+            <legend>문의 분류</legend>
+            <div class="cq-picks">
+              <label><input type="radio" name="category" value="question" checked><span>질문/답변</span></label>
+              <label><input type="radio" name="category" value="error"><span>오류 제보</span></label>
+              <label><input type="radio" name="category" value="request"><span>프로그램 요청</span></label>
+              <label><input type="radio" name="category" value="faq"><span>자주하는 질문</span></label>
+            </div>
+          </fieldset>
+          <div>
+            <label for="cblAskTitleInput">제목</label>
+            <input id="cblAskTitleInput" name="title" type="text" required maxlength="200" placeholder="한 줄로 적어 주세요">
+          </div>
+          <div>
+            <label for="cblAskBody">문의 내용</label>
+            <textarea id="cblAskBody" name="body" required maxlength="5000" placeholder="쓰던 프로그램과 막힌 부분을 함께 적어 주세요"></textarea>
+          </div>
+          <div class="cq-pair">
+            <div>
+              <label for="cblAskName">작성자 <small>(선택)</small></label>
+              <input id="cblAskName" name="author_name" type="text" maxlength="40" placeholder="비우면 익명">
+            </div>
+            <div>
+              <label for="cblAskContact">연락처나 이메일 <small>(선택)</small></label>
+              <input id="cblAskContact" name="contact" type="text" maxlength="120" placeholder="관리자만 볼 수 있어요">
+            </div>
+          </div>
+          <p class="cq-note">제목과 내용은 공개될 수 있으니 개인정보는 적지 마세요.</p>
+        </div>
+        <div class="cq-form-foot"><button type="submit" class="cq-btn cq-btn-main">문의 등록하기</button></div>
+      </form>
+    </div>
   </div>
+  {% endif %}
 </div>
-{% endif %}
 
 <script>
 (function () {
+  // 휴대폰에서 분류 줄이 화면보다 길면 고른 분류가 보이게 옮긴다.
+  const tabs = document.querySelector('.cq-tabs');
+  const active = tabs && tabs.querySelector('.is-active');
+  if (active) tabs.scrollLeft = active.offsetLeft - tabs.offsetLeft - 16;
+
   const modal = document.querySelector('[data-cbl-ask-modal]');
-  const openBtn = document.querySelector('[data-cbl-ask-open]');
-  const closeEls = document.querySelectorAll('[data-cbl-ask-close]');
+  if (!modal) return;
+  const dialog = modal.querySelector('[role="dialog"]');
+  let opener = null;
 
-  if (!modal || !openBtn) return;
-
-  function openModal() {
+  function openModal(category) {
+    const pick = category && modal.querySelector('input[name="category"][value="' + category + '"]');
+    if (pick) pick.checked = true;
+    opener = document.activeElement;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
-    const first = modal.querySelector('input, textarea, select, button');
-    if (first) setTimeout(() => first.focus(), 50);
+    dialog.focus();
   }
 
   function closeModal() {
     modal.hidden = true;
     document.body.style.overflow = '';
+    if (opener && opener.focus) opener.focus();
   }
 
-  openBtn.addEventListener('click', openModal);
-  closeEls.forEach(el => el.addEventListener('click', closeModal));
-
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  document.querySelectorAll('[data-cbl-ask-open]').forEach(function (button) {
+    button.addEventListener('click', function () { openModal(button.dataset.cblAskOpen); });
+  });
+  modal.querySelectorAll('[data-cbl-ask-close]').forEach(function (el) {
+    el.addEventListener('click', closeModal);
   });
 
-  if (window.location.hash === '#ask') {
-    openModal();
+  document.addEventListener('keydown', function (e) {
+    if (modal.hidden) return;
+    if (e.key === 'Escape') { closeModal(); return; }
+    if (e.key !== 'Tab') return;
+    const items = Array.from(modal.querySelectorAll('button, input:not([type="hidden"]), textarea'));
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  // 로그인하고 돌아온 주소(/community/#ask, #ask-error 등)면 고른 분류로 바로 문의 창을 연다.
+  const asked = window.location.hash.match(/^#ask(?:-(question|error|request|faq))?$/);
+  if (asked) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    openModal(asked[1]);
   }
 })();
 </script>
