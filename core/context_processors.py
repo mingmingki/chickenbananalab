@@ -22,6 +22,7 @@ NO_AD_SCRIPT_PREFIXES = (
     "/upload/",
     "/experience-vault/",
     "/mini-capcut/",
+    "/job/start/",
 )
 NO_AD_SCRIPT_PATTERN = re.compile(r"^/(?:post/\d+/(?:edit|delete)|comments/\d+/delete)/")
 

@@ -249,12 +249,12 @@ class AdScriptOnlyOnContentPagesTests(TestCase):
     def test_path_rules(self):
         from core.context_processors import adsense_script_allowed
 
-        for path in ("/", "/bim/", "/post/slug/revit/", "/post/12/", "/program/download/", "/community/"):
+        for path in ("/", "/bim/", "/post/slug/revit/", "/post/12/", "/program/download/", "/community/", "/job/"):
             self.assertTrue(adsense_script_allowed(path), path)
         for path in (
             "/accounts/login/", "/accounts/google/login/", "/signup/", "/profile/setup/",
             "/post/add/", "/post/12/edit/", "/post/12/delete/", "/comments/3/delete/",
-            "/dashboard/ai-post/", "/admin/", "/experience-vault/", "/mini-capcut/",
+            "/dashboard/ai-post/", "/admin/", "/experience-vault/", "/mini-capcut/", "/job/start/",
         ):
             self.assertFalse(adsense_script_allowed(path), path)
 
