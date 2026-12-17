@@ -104,8 +104,46 @@ class CadDwgSavePropertyTests(_SaveHelpersRunner, SimpleTestCase):
         result = self.run_cases({"drawn": {"base": drawn, "current": drawn}})
         add = result["drawn"]["add"]
         self.assertEqual(add["type"], "add_line")
-        self.assertEqual(add["linetype"], "Continuous")
+        # It follows its layer, as a line drawn in AutoCAD does.
+        self.assertEqual(add["linetype"], "ByLayer")
+        self.assertEqual(add["lineweight"], -1)
         self.assertEqual(add["aci"], 256)
+
+    def test_new_shape_on_a_styled_layer_is_saved_bylayer(self):
+        # A line drawn on a Phantom layer carries the layer's values for drawing
+        # (layer passes copy them on).  It was saved as an explicit Continuous,
+        # or with the layer's linetype and a lineweight in mm or -3 (Default).
+        drawn = {"type": "line", "layId": 20, "x1": 0, "y1": 0, "x2": 10, "y2": 0,
+                 "linetype": "solid", "dash": "Phantom", "lineType": "Phantom", "cblLineType": "Phantom",
+                 "lineWidth": 1.5, "lineWeightLabel": "0.25mm"}
+        after_layer_pass = dict(drawn, cblRawLineType="PHANTOM", lineweight=1, cblLineWeightKind="mm",
+                                cblLineWeightMm=1, lineWidth=4)
+        default_weight = dict(after_layer_pass, lineweight=-3, cblLineWeightKind="default", cblLineWeightMm=None)
+        result = self.run_cases({
+            "drawn": {"base": drawn, "current": drawn},
+            "after_layer_pass": {"base": after_layer_pass, "current": after_layer_pass},
+            "default_weight": {"base": default_weight, "current": default_weight},
+        })
+        for name in ("drawn", "after_layer_pass", "default_weight"):
+            with self.subTest(name=name):
+                add = result[name]["add"]
+                self.assertEqual((add["type"], add["layer"]), ("add_line", "0_STR_OPEN_HID"))
+                self.assertEqual(add["linetype"], "ByLayer")
+                self.assertEqual(add["lineweight"], -1)
+
+    def test_new_shape_keeps_its_own_linetype_and_lineweight(self):
+        # Own values: copied from a DWG entity or set in the property panel.
+        own = {"type": "line", "layId": 20, "x1": 0, "y1": 0, "x2": 10, "y2": 0,
+               "cblRawLinetype": "HID", "cblRawLineType": "HID", "linetype": "dashed", "dash": "dashed",
+               "cblRawLineWeight": 50, "lineweight": -3}
+        own_bylayer = dict(own, cblRawLinetype="ByLayer", cblRawLineType="ByLayer", cblRawLineWeight="-1")
+        result = self.run_cases({"own": {"base": own, "current": own},
+                                 "own_bylayer": {"base": own_bylayer, "current": own_bylayer}})
+        self.assertEqual((result["own"]["add"]["linetype"], result["own"]["add"]["lineweight"]), ("HID", 50))
+        self.assertEqual((result["own_bylayer"]["add"]["linetype"], result["own_bylayer"]["add"]["lineweight"]),
+                         ("ByLayer", -1))
+        # An edit to an opened DWG entity still writes the values it has.
+        self.assertEqual(result["own"]["update"]["linetype"], "HID")
 
 
 def _imported_text(**overrides):
