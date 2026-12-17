@@ -12,10 +12,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .admin_home_views import _admin_required
 from .auto_queue_times import today_done_q
-from . import business_jobs, trade_revenue, business_site_metrics
+from . import business_jobs, trade_revenue, business_site_metrics, business_company
 from .models import AIAutoKeywordQueue, AIAutoWriterSetting, BusinessJob, BusinessJobRun, GeminiUsageLog, Post, TradeRevenueSnapshot
 
 RESULT_LABELS = {
+    "work_created": "신규 업무", "handoffs": "인수인계", "open_tasks": "미완료 업무",
+    "approval_tasks": "승인 대기", "blocked_tasks": "자료 필요", "budget_reserved_krw": "예산 예약 KRW", "feed_fresh": "거래 피드 최신",
     "posts": "전체 콘텐츠", "published": "공개", "drafts": "초안",
     "duplicate_title_groups": "중복 제목 그룹", "duplicate_keyword_groups": "중복 키워드 그룹",
     "missing_title": "제목 누락", "missing_summary": "요약 누락",
@@ -49,6 +51,7 @@ def business_center(request):
         "trade": trade_revenue.display(latest_trade.payload if latest_trade else None),
         "trade_empty_labels": ["오늘 실현 순손익 (KST)", "이번 달 실현 순손익 (KST)", "누적 실현 순손익"],
         "now": now, "jobs": definitions, "history": page,
+        **business_company.dashboard(definitions),
         "sites": [
             {"domain": "www.abchickend.com", "icon": "A", "detail": "ABCHICKEND 메인 DB", "metrics": main_metrics},
             {"domain": "abchickendblog.com", "icon": "B", "detail": "ABCHICKENDBLOG 독립 DB", "metrics": blog_metrics},

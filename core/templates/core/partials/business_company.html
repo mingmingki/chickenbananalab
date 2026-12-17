@@ -1,0 +1,70 @@
+{% load admin_ui %}
+<style>
+.company-section{margin:20px 0;display:grid;gap:14px}.company-section .panel{min-width:0}
+.company-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.company-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.company-card{background:linear-gradient(145deg,#152741,#111c31);border:1px solid #34506a;border-radius:14px;padding:15px;min-width:0}
+.company-card strong{font-size:24px;display:block;color:#edf8ff;margin:5px 0;overflow-wrap:anywhere}
+.company-caption{font-size:12px;color:#9eb2cd;line-height:1.6}.company-accent{color:#62e9d0}
+.company-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.employee{background:#111f33;border:1px solid #34465e;border-radius:13px;padding:14px;min-width:0}
+.employee-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.employee h3{font-size:14px;margin:5px 0;color:#e5f0ff}
+.employee-mark{width:32px;height:32px;background:#1d3d50;border:1px solid #387675;display:grid;place-items:center;border-radius:10px;font-weight:800;color:#81e7da}
+.company-pill{white-space:nowrap;border:1px solid #435971;border-radius:18px;padding:3px 7px;color:#a7bdd7;font-size:11px}.company-pill.on{color:#77efd1;border-color:#36796f}
+.employee p{font-size:12px;margin:8px 0;color:#b5c6da}.company-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.company-actions button,.company-form button{background:#1d3d56;color:#e3f2ff;border:1px solid #436681;border-radius:8px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+.company-actions button:hover,.company-form button:hover{background:#315978}.company-scroll{max-height:475px;overflow:auto}
+.company-table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}.company-table td,.company-table th{padding:9px;border-bottom:1px solid #2b3d53;vertical-align:top}.company-table th{position:sticky;top:0;background:#142238;color:#a3b6d0}
+.company-table a{color:#75d8ea;text-decoration:underline}.company-table td:first-child{max-width:350px;overflow-wrap:anywhere}
+.company-sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.company-source{background:#132137;border:1px solid #30445d;padding:10px;border-radius:9px;color:#b8cbe0;font-size:12px}.company-source b{display:block;color:#e6effb}
+.company-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.company-form label{display:grid;gap:4px;font-size:12px;color:#b8cde2}.company-form input,.company-form select{width:100%;min-width:0;padding:9px;background:#101c2e;color:#ebf1fc;border:1px solid #42536d;border-radius:8px;box-sizing:border-box}
+.company-form .wide{grid-column:span 2}.company-bridge{padding:12px;background:linear-gradient(90deg,#202640,#17383c);border-radius:10px;color:#dceafa;font-size:13px;line-height:1.7}
+@media(max-width:850px){.company-roster,.company-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.company-sources,.company-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:465px){.company-roster,.company-summary{grid-template-columns:1fr}.company-table{min-width:600px}}
+</style>
+<section class="company-section" id="company">
+  <div class="company-head"><div><p class="eyebrow">ABCHICKEND · AI COMPANY</p><h2>AI 조직 운영</h2><p class="company-caption">서버 예약 작업 · 담당자 간 인수인계 · 업무 상태 및 감사 기록</p></div><a href="#company-finance" class="button">재무 장부</a></div>
+  <div class="company-summary">
+    <div class="company-card"><span class="company-caption">AI 담당 조직</span><strong>{{ company_roster|length }}명</strong><span class="company-caption">예약 상태와 실제 실행 결과 아래 표시</span></div>
+    <div class="company-card"><span class="company-caption">승인 대기 / 자료 필요</span><strong>{{ company_counts.review|default:"0" }} / {{ company_counts.blocked|default:"0" }}</strong><span class="company-caption">완료 {{ company_counts.done|default:"0" }}건</span></div>
+    <div class="company-card"><span class="company-caption">{{ company_month|date:"Y년 m월" }} 신규 AI API 한도</span><strong>₩{{ company_budget.cap_krw|default:30000|comma }}</strong><span class="company-caption">예약 ₩{{ company_budget.reserved_krw|default:0|comma }} · 실제 청구와 별도 · 기존 구독/작성기 별도</span></div>
+  </div>
+  <div class="company-bridge"><b class="company-accent">운영 정책</b>　리서치 → 출처 확인 → 콘텐츠 → 편집·검수 → 자체 사이트 공개 기준. 공식 뉴스 자동 작성은 별도 네트워크 예약 작업(4시간마다, 최대 1건)에서 실행되며 리서치·콘텐츠 예약 중지 시 유료 실행이 차단됩니다. 외부 채널은 승인 큐에만 등록됩니다. 자동화가 실제로 한 행동은 실행 기록에서 확인하세요. 거래 주문·전략에는 접근하지 않습니다.</div>
+  <div class="company-roster">
+    {% for agent in company_roster %}
+    <article class="employee">
+      <div class="employee-top"><span class="employee-mark">{{ forloop.counter|stringformat:"02d" }}</span><span class="company-pill {% if agent.job.state == 'active' %}on{% endif %}">{% if agent.job.claim_token %}실행 중{% elif agent.job.state == 'active' %}예약 활성{% else %}일시중지{% endif %}</span></div>
+      <h3>{{ agent.name }}</h3><p>{{ agent.detail }}</p>
+      <p>미완료 <b>{{ agent.count }}</b>건 · {{ agent.job.interval_minutes|default:"—" }}분 간격</p>
+      <div class="company-caption">최근: {% if agent.job.latest %}{{ agent.job.latest.get_status_display }} {{ agent.job.latest.started_at|date:"m/d H:i" }}{% else %}미실행{% endif %}<br>다음: {{ agent.job.next_run_at|date:"m/d H:i"|default:"—" }}</div>
+      {% if agent.job %}<form class="company-actions" method="post" action="{% url 'business_job_action' agent.job.pk %}">{% csrf_token %}<button name="action" value="run">실행 요청</button>{% if agent.job.state == 'active' %}<button name="action" value="pause">중지</button>{% else %}<button name="action" value="resume">예약 시작</button>{% endif %}</form>{% endif %}
+    </article>{% endfor %}
+  </div>
+  <div class="panel"><div class="company-head"><div><h2>부서 협업 · 업무함</h2><p class="company-caption">미완료 우선, 최대 50건. 외부 승인 후에도 실제 게시·결제는 실행되지 않습니다.</p></div></div>
+    <div class="company-scroll"><table class="company-table"><thead><tr><th>업무 / 근거</th><th>담당</th><th>상태</th><th>조치</th></tr></thead><tbody>
+    {% for work in company_tasks %}<tr><td><b>{{ work.title }}</b><div class="company-caption">{{ work.detail }}</div>{% if work.source_url %}<a href="{{ work.source_url }}" target="_blank" rel="noopener noreferrer">원문</a>{% endif %}</td><td>{{ work.get_role_display }}</td><td><span class="company-pill">{{ work.get_status_display }}</span></td><td><form class="company-actions" method="post" action="{% url 'business_work_action' work.pk %}">{% csrf_token %}{% if work.kind == "external" and work.status == "review" %}<button name="action" value="approve">승인 준비</button>{% endif %}<button name="action" value="done">완료 표시</button></form></td></tr>
+    {% empty %}<tr><td colspan="4">예약 작업 실행 후 업무가 표시됩니다.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+</section>
+<section class="company-section" id="company-finance">
+  <div class="company-head"><div><p class="eyebrow">FINANCE · CFO</p><h2>통합 손익 및 지출 장부</h2><p class="company-caption">이번 달 확인된 거래만 집계. 미연결은 미확인, 0이 아님. USDT 거래 손익은 아래 별도 표시합니다.</p></div></div>
+  <div class="company-summary">
+    {% for total in finance_totals %}<div class="company-card"><span class="company-caption">{{ total.currency }} 현금 흐름 (확인분)</span><strong>{% if total.net != None %}{{ total.net|floatformat:2|comma }}{% else %}미확정{% endif %}</strong><span class="company-caption">수익 {% if total.revenue != None %}{{ total.revenue|floatformat:2|comma }}{% else %}미확인{% endif %} / 비용 {% if total.cost != None %}{{ total.cost|floatformat:2|comma }}{% else %}미확인{% endif %}</span></div>{% endfor %}
+    <div class="company-card"><span class="company-caption">ChickenBanana Trader</span><strong class="company-accent">USDT</strong><a href="#trade">실현 순손익·갱신 시각 확인</a><div class="company-caption">투자손익과 영업손익 분리</div></div>
+  </div>
+  <div class="panel"><h2>수익원 · 지출원 연결</h2><p class="company-caption">아래는 장부 확인 상태입니다. AdMob·AdFit·쿠팡·스토어 정산 API는 별도 인증 필요.</p><div class="company-sources">{% for src in finance_sources %}<div class="company-source"><b>{{ src.label }}</b>{% if src.records %}<span class="company-accent">확인 기록 {{ src.records }}건</span>{% else %}미확인 · 자료 필요{% endif %}</div>{% endfor %}</div></div>
+  <div class="panel"><h2>정산 · 청구 내역 등록</h2><p class="company-caption">영수증·정산표의 실제 금액/통화/날짜 및 중복 방지용 증빙 번호를 입력. 예상 금액은 실제 장부와 분리됩니다.</p>
+    <form method="post" action="{% url 'business_finance_record' %}" class="company-form">{% csrf_token %}
+      <label>출처<select name="provider">{% for key,label in finance_providers %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>분류<select name="kind"><option value="cost">비용</option><option value="revenue">수익</option></select></label>
+      <label>통화<select name="currency"><option>KRW</option><option>USD</option></select></label>
+      <label>금액<input name="amount" type="number" min="0.0001" step="0.0001" required></label>
+      <label>거래 날짜<input name="date" type="date" required></label><label>확인 상태<select name="status"><option value="confirmed">실제 확인</option><option value="estimated">예상</option></select></label>
+      <label>증빙 참조<input name="reference" maxlength="140" required></label><label>설명<input name="description" maxlength="240" required></label><button type="submit">장부 기록</button>
+    </form>
+    <div class="company-scroll"><table class="company-table"><thead><tr><th>일자</th><th>출처 / 설명</th><th>분류</th><th>금액</th><th>상태</th></tr></thead><tbody>{% for record in finance_records %}<tr><td>{{ record.date|date:"Y-m-d" }}</td><td>{{ record.get_provider_display }}<div class="company-caption">{{ record.description }}</div></td><td>{{ record.get_kind_display }}</td><td>{{ record.amount|floatformat:2|comma }} {{ record.currency }}</td><td>{{ record.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5">확인된 내역 없음</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</section>

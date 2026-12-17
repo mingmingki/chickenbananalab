@@ -41,7 +41,8 @@ def duplicate_quality():
     }
 
 
-HANDLERS = {"content_inventory": content_inventory, "duplicate_quality": duplicate_quality}
+from .business_company import HANDLERS as COMPANY_HANDLERS
+HANDLERS = {"content_inventory": content_inventory, "duplicate_quality": duplicate_quality, **COMPANY_HANDLERS}
 
 
 def day_bounds(now):
@@ -147,6 +148,7 @@ def execute(run, *, now=None):
             result=result, error_code=error,
             summary=("허용되지 않은 작업으로 차단했습니다." if error == "HANDLER_NOT_ALLOWED" else
                      "내부 점검에 실패했습니다. 오류 코드와 재시도 시각을 확인하세요." if error else
+                     "업무 배정·협업 기록을 갱신했습니다. 외부 쓰기 작업은 실행하지 않았습니다." if job.key.startswith("agent_") else
                      "현재 DB의 메타데이터를 점검했습니다. 콘텐츠와 작성기 큐는 변경하지 않았습니다."))
         BusinessJob.objects.filter(pk=job.pk, claim_token=run.token).update(
             state=job.state, claim_token=None, claimed_at=None, next_run_at=next_run,

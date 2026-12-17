@@ -10,6 +10,7 @@ from .cbl_category_policy import CBL_MODEL_CATEGORY_CHOICES
 # Registered in the core app; kept separate from the legacy writer models.
 from .business_models import BusinessJob, BusinessJobRun  # noqa: F401
 from .trade_revenue_models import TradeRevenueSnapshot  # noqa: F401
+from .business_company_models import BusinessWorkItem, BusinessFinanceRecord, BusinessBudget, BusinessAIReservation  # noqa: F401
 
 
 class Post(models.Model):
