@@ -88,15 +88,31 @@ def google_callback(request):
 @user_passes_test(owner)
 @require_POST
 @csrf_protect
+@sensitive_post_parameters()
+def apple_configure(request):
+    try:
+        if request.POST.get("confirm")!="yes":raise data.DataError("CONFIRM_REQUIRED")
+        f=request.FILES.get("private_key")
+        if not f or f.size>8192:raise data.DataError("INVALID_APPLE_TEAM_KEY")
+        data.configure_apple(request.POST.get("issuer_id","").strip(),request.POST.get("key_id","").strip(),
+                             request.POST.get("vendor_number","").strip(),f.read(8193).decode("ascii"),request.user)
+        messages.success(request,"App Store Connect Sales 팀 키 암호화 등록. 다음 실제 보고서 수집을 기다립니다.")
+    except Exception as exc:return error(request,exc)
+    return redirect("business_connections")
+
+@never_cache
+@user_passes_test(owner)
+@require_POST
+@csrf_protect
 def connection_action(request,provider):
-    if provider not in data.SCOPES:return HttpResponseBadRequest("지원하지 않는 플랫폼입니다.")
+    if provider not in data.REPORT_PROVIDERS:return HttpResponseBadRequest("지원하지 않는 플랫폼입니다.")
     action=request.POST.get("action")
     if action=="disconnect":
         data.disconnect(provider,request.user)
         messages.success(request,"저장된 연동 토큰 삭제 완료. 기존 보고서는 기록으로 유지합니다.")
     elif action=="sync":
         changed=BusinessDataConnection.objects.filter(provider=provider,state__in=["authorized","connected","error"]).exclude(sealed="").update(requested=True)
-        messages.info(request,"다음 워커 실행 시 조회합니다." if changed else "먼저 Google 계정 인증이 필요합니다.")
+        messages.info(request,"다음 워커 실행 시 조회합니다." if changed else "먼저 보고서 전용 인증이 필요합니다.")
     else:return HttpResponseBadRequest("지원하지 않는 동작입니다.")
     return redirect("business_connections")
 
