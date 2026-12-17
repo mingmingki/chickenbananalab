@@ -18,7 +18,7 @@ from .models import AIAutoKeywordQueue, AIAutoWriterSetting, BusinessJob, Busine
 
 RESULT_LABELS = {
     "work_created": "신규 업무", "handoffs": "인수인계", "closed": "자동으로 닫음", "drafts_queued": "맡긴 초안", "open_tasks": "미완료 업무",
-    "approval_tasks": "승인 대기", "blocked_tasks": "자료 필요", "budget_reserved_krw": "예산 예약 KRW", "feed_fresh": "거래 피드 최신",
+    "learning_topics": "학습 주제 표본 그룹", "learning_channels": "성과 수집 채널", "approval_tasks": "승인 대기", "blocked_tasks": "자료 필요", "budget_reserved_krw": "예산 예약 KRW", "feed_fresh": "거래 피드 최신",
     "posts": "전체 콘텐츠", "published": "공개", "drafts": "초안",
     "duplicate_title_groups": "중복 제목 그룹", "duplicate_keyword_groups": "중복 키워드 그룹",
     "missing_title": "제목 누락", "missing_summary": "요약 누락",
@@ -66,13 +66,17 @@ def business_center(request):
     main_metrics = business_site_metrics.main_site_metrics(start, end)
     blog_metrics = business_site_metrics.blog_site_metrics(timezone.localdate(now))
     company = business_company.dashboard(definitions)
+    from .business_ops import context
+    ops = context(definitions)
+    for agent in company["company_roster"]:
+        agent["performance"]=ops["ops_agent_metrics"].get(agent["key"],{})
     return render(request, "core/business_center.html", {
         "revenue_known": any(total["revenue"] is not None for total in company["finance_totals"]),
         "trade": trade_revenue.display(latest_trade.payload if latest_trade else None),
         "trade_empty_labels": ["오늘 실현 순손익 (KST)", "이번 달 실현 순손익 (KST)", "누적 실현 순손익"],
         # 담당자 작업은 위쪽 조직 카드에 있으므로 여기에는 내부 점검만 보인다.
         "now": now, "jobs": [job for job in definitions if not job.key.startswith("agent_")], "history": page,
-        **company, **task_page(request),
+        **company, **ops, **task_page(request),
         "flow_summary": business_flow.summary(now), "flow_actions": business_flow.today_actions(now, limit=5),
         "sites": [
             {"domain": "www.abchickend.com", "icon": "A", "detail": "ABCHICKEND 메인 DB", "metrics": main_metrics},

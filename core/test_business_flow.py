@@ -407,8 +407,8 @@ class AgentTests(FlowCase):
             BusinessPolicy.objects.update_or_create(pk=1, defaults={"auto_publish": allowed})
             work, _ = company.item(f"rss:{'a' * 20}{allowed}", "agent_research", "rss_article", "Group purchases", status="ready",
                                    source_url=f"https://developer.apple.com/news/{allowed}", payload={"evidence": evidence})
-            article = {"title": f"애플 그룹 구매 기능 정리 글 {allowed}", "summary": "애플이 발표한 그룹 구매 기능을 개발자 기준으로 정리했습니다.",
-                       "paragraphs": [{"heading": "소제목", "text": "내용입니다. " * 10, "evidence": 'group purchases for "subscriptions"'}] * 3}
+            article = {"title": f"BIM 앱 애플 그룹 구매 기능 정리 글 {allowed}", "summary": "애플이 발표한 그룹 구매 기능을 개발자 기준으로 정리했습니다.",
+                       "paragraphs": [{"heading": "소제목", "text": "BIM 현장 적용 제안입니다. " * 10, "evidence": 'group purchases for "subscriptions"'}] * 3}
             with patch.object(news, "call_text", side_effect=[article, {"passed": True, "score": 10, "critical": []}]), \
                     patch.object(news, "check_auto_post", return_value=[]):
                 self.assertEqual(news.run_one(client, work), "published" if allowed else "draft_passed")

@@ -164,7 +164,9 @@ PROMO:
 
     def lines(key):
         value = data.get(key)
-        return [str(item).strip()[:300] for item in value if str(item).strip()][:5] if isinstance(value, list) else []
+        if not isinstance(value,list) or any(not isinstance(item,str) for item in value):
+            raise WriterError("AI_REVIEW_UNREADABLE")
+        return [item.strip()[:300] for item in value if item.strip()][:5]
 
     return score, lines("critical"), lines("problems")
 
