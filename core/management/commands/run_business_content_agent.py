@@ -1,5 +1,6 @@
 """Separate network worker: trusted-source briefs, no external publication."""
 import hashlib
+from html import unescape
 import json
 import os
 import re
@@ -44,7 +45,7 @@ def fetch_items():
         title = (node.findtext("title") or "").strip()
         date = parsedate_to_datetime(node.findtext("pubDate") or "")
         raw = node.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or node.findtext("description") or ""
-        source = re.sub(r"\s+", " ", strip_tags(raw)).strip()[:5000]
+        source = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]*>", " ", raw))).strip()[:5000]
         if not trusted(url) or not title or not 250 <= len(source) <= 5000 or not timezone.now()-timedelta(days=7) <= date <= timezone.now()+timedelta(hours=2):
             continue
         key = "rss:"+hashlib.sha256(url.encode()).hexdigest()
@@ -59,24 +60,33 @@ def call_text(client, prompt, max_tokens):
 
 def render_draft(data, source, url):
     title, summary, paragraphs = data.get("title"), data.get("summary"), data.get("paragraphs")
-    if not isinstance(title,str) or not 12<=len(title)<=160 or not isinstance(summary,str) or not 25<=len(summary)<=300 or not isinstance(paragraphs,list) or not 4<=len(paragraphs)<=8:
+    if not isinstance(title,str) or not 12<=len(title)<=160 or not isinstance(summary,str) or not 25<=len(summary)<=300 or not isinstance(paragraphs,list) or not 3<=len(paragraphs)<=8:
         raise ValueError("draft structure")
     content = []
+    evidence_ok = True
+    normalize = lambda x: re.sub(r'\s+', ' ', unescape(x)).strip().casefold()
     for para in paragraphs:
-        if not isinstance(para,dict) or not isinstance(para.get("heading"),str) or not isinstance(para.get("text"),str) or not isinstance(para.get("evidence"),str):
+        if not isinstance(para,dict) or not isinstance(para.get("heading"),str) or not isinstance(para.get("text"),str) or not isinstance(para.get("evidence",""),str):
             raise ValueError("paragraph structure")
-        if not 3<=len(para["heading"])<=70 or not 120<=len(para["text"])<=700 or len(para["evidence"])<20 or para["evidence"] not in source:
-            raise ValueError("paragraph evidence")
+        if not 1<=len(para["heading"])<=100 or not 40<=len(para["text"])<=1000:
+            raise ValueError("paragraph structure")
+        evidence = normalize(para.get("evidence",""))
+        if len(evidence)<20 or evidence not in normalize(source):
+            evidence_ok = False
         content.append("<h2>"+escape(para["heading"])+"</h2><p>"+escape(para["text"])+"</p>")
     content.append('<p>출처: <a href="'+escape(url)+'" rel="noopener noreferrer">Apple Developer 공식 공지</a>. 공식 발표를 바탕으로 정리한 개발 정보입니다.</p>')
-    return title,summary,"".join(content)
+    return title,summary,"".join(content),evidence_ok
 
-def run_one(client, work, draft_only=False):
+def run_one(client, work, draft_only=False, revision=False):
     source = work.payload["evidence"]
     url = work.source_url
     if not trusted(url):
         raise ValueError("source not trusted")
-    if not reserve_ai(work.key, RESERVATION_KRW):
+    old = Post.objects.filter(pk=work.payload.get("post_id"),is_published=False,ai_review_passed=False).first() if revision else None
+    if revision and old is None:
+        return "revision_ineligible"
+    reservation_key=work.key+(":revision1" if revision else "")
+    if not reserve_ai(reservation_key, RESERVATION_KRW):
         return "budget_or_duplicate"
     work.role="agent_content"; work.status="queued"; work.detail="검증 출처로 작성 진행 · 1,500원 비용 보수 예약"
     work.save(update_fields=["role","status","detail","updated_at"])
@@ -86,20 +96,30 @@ def run_one(client, work, draft_only=False):
         "제목과 요약은 자연스럽게, 글은 4~8개 문단으로 약 1500~2200자, 반복·불필요한 분량 금지. "
         "각 문단마다 근거가 되는 원문 20자 이상 그대로 evidence에 넣되 해당 영어 인용은 기사에는 출력하지 않는다. "
         'JSON {"title":"...","summary":"...","paragraphs":[{"heading":"...","text":"...","evidence":"..."}]}. '
-        "내용 부족하면 사실을 늘리지 말고 짧게 쓰세요.\nDATA:\n"+source, 3500)
-    title, summary, html = render_draft(data,source,url)
-    if Post.objects.filter(title__iexact=title).exists():
+        "내용 부족하면 사실을 늘리지 말고 짧게 쓰세요.\nDATA:\n"+source + ("\n이전 초안의 문제를 고쳐라. 피드 근거를 우선. 이전 초안: "+strip_tags(old.content)[:3500]+"\n검수 결과: "+old.ai_review_note[:300] if old else ""), 3500)
+    title, summary, html, evidence_ok = render_draft(data,source,url)
+    if Post.objects.filter(title__iexact=title).exclude(pk=old.pk if old else None).exists():
         work.status="done"; work.detail="동일 제목이 있어 추가 글 작성하지 않음."
         work.save(update_fields=["status","detail","updated_at"])
         return "duplicate"
     # Completed paid call does not imply review passed.
     with transaction.atomic():
-        post = Post.objects.create(title=title, summary=summary, meta_description=summary[:150],
-            category="tech_ai_development",content=html,is_published=False,
-            ai_review_passed=False,ai_review_note="공식 출처 확인 및 편집 검수 진행 중")
+        if old:
+            post=old
+            post.title=title; post.summary=summary; post.meta_description=summary[:150];post.content=html
+            post.ai_review_note="자동 재편집 1회 · 공식 출처 및 편집 검수 중"
+            post.save(update_fields=["title","summary","meta_description","content","ai_review_note"])
+        else:
+            post = Post.objects.create(title=title, summary=summary, meta_description=summary[:150],
+                category="tech_ai_development",content=html,is_published=False,
+                ai_review_passed=False,ai_review_note="공식 출처 확인 및 편집 검수 진행 중")
         work.role="agent_quality";work.status="review";work.payload={**work.payload,"post_id":post.pk}
         work.detail="비공개 초안 저장. 기계 품질/중복 및 독립 근거 검수."
         work.save(update_fields=["role","status","payload","detail","updated_at"])
+    if not evidence_ok:
+        post.ai_review_note="근거 인용 불일치 · 공개 금지 · 편집 재검토"
+        post.save(update_fields=["ai_review_note"])
+        return "evidence_blocked"
     problems = check_auto_post(title,html,existing_posts=recent_posts_for_comparison(post.pk),allow_first_person=False)
     if problems:
         post.ai_review_note="기계 품질 기준 미달: "+" / ".join(problems)
@@ -174,6 +194,20 @@ class Command(BaseCommand):
                 work.status="review" if work.payload.get("post_id") else "blocked"
                 work.detail="작업 실패 또는 검토 필요 ("+type(exc).__name__+"). 중복 유료 호출·자동 공개 없음."
                 work.save(update_fields=["status","detail","updated_at"])
-                self.stdout.write("agent_error:"+type(exc).__name__)
+                self.stdout.write("agent_error:"+type(exc).__name__+(":"+str(exc) if str(exc) in {"draft structure","paragraph structure","source not trusted","prompt too long","invalid thumbnail","image too large"} else ""))
+            return
+        # Only drafts created by this worker; one independently budgeted revision.
+        for work in BusinessWorkItem.objects.filter(kind="rss_article",status="review",payload__post_id__isnull=False).order_by("updated_at")[:20]:
+            if BusinessAIReservation.objects.filter(key=work.key+":revision1").exists():
+                continue
+            if not Post.objects.filter(pk=work.payload["post_id"],is_published=False,ai_review_passed=False).exists():
+                continue
+            try:
+                self.stdout.write(run_one(client,work,draft_only=options["draft_only"],revision=True))
+            except Exception as exc:
+                work.refresh_from_db()
+                work.status="review";work.detail="자동 재편집 미완료. 추가 유료 자동 재시도 없음."
+                work.save(update_fields=["status","detail","updated_at"])
+                self.stdout.write("revision_error:"+type(exc).__name__)
             return
         self.stdout.write("no_new_eligible_source")

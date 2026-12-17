@@ -51,3 +51,9 @@ class CompanyTests(TestCase):
             self.assertFalse(trusted(url))
         with self.assertRaises(ValueError):
             render_draft({"title":"x","summary":"y","paragraphs":[]},"source","https://developer.apple.com/news/item")
+
+    def test_unmatched_evidence_keeps_only_unverified_draft(self):
+        data={"title":"A sufficiently long news title","summary":"A sufficiently descriptive summary of the release.", "paragraphs":[{"heading":"Heading", "text":"This is an adequate paragraph for a private draft, but not verified.", "evidence":"Missing source evidence here."}]*3}
+        title,summary,content,evidence_ok=render_draft(data,"Actual official evidence from the feed.","https://developer.apple.com/news/item")
+        self.assertFalse(evidence_ok)
+        self.assertIn("Apple Developer",content)
