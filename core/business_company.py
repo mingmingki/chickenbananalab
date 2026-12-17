@@ -136,6 +136,9 @@ DESCRIPTIONS = [
 
 def dashboard(jobs):
     month = month_start()
+    from .business_connection_models import BusinessRevenueDaily
+    api_estimates = list(BusinessRevenueDaily.objects.filter(day__gte=month, day__lte=timezone.localdate()).values("provider","currency").annotate(amount=Sum("amount")).order_by("provider","currency"))
+    for estimate in api_estimates: estimate["label"]=dict(PROVIDERS).get(estimate["provider"],estimate["provider"])
     confirmed = BusinessFinanceRecord.objects.filter(date__gte=month, date__lte=timezone.localdate(), status="confirmed")
     totals = []
     for currency in ("KRW","USD"):
@@ -151,4 +154,4 @@ def dashboard(jobs):
         company_counts=dict(BusinessWorkItem.objects.values_list("status").annotate(n=Count("pk"))),
         company_budget=BusinessBudget.objects.filter(month=month).first(),
         company_month=month, finance_totals=totals, finance_records=BusinessFinanceRecord.objects.all()[:30],
-        finance_sources=sources, finance_providers=PROVIDERS)
+        finance_sources=sources, finance_providers=PROVIDERS, api_estimates=api_estimates)
