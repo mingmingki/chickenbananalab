@@ -1,5 +1,6 @@
 """Durable definitions and audit records for the internal operations worker."""
 import uuid
+from .business_company_models import ROLES
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -8,7 +9,7 @@ from django.db import models
 
 class BusinessJob(models.Model):
     KEY_CHOICES = [("content_inventory", "콘텐츠 인벤토리"),
-                   ("duplicate_quality", "중복·품질 메타데이터 점검")]
+                   ("duplicate_quality", "중복·품질 메타데이터 점검")] + ROLES
     key = models.CharField(max_length=50, unique=True, choices=KEY_CHOICES)
     name = models.CharField(max_length=100)
     state = models.CharField(max_length=10, choices=[("paused", "일시중지"), ("active", "예약 활성")], default="paused")

@@ -1,7 +1,7 @@
 from . import quantity_views
 from . import gemini_usage_views
 from . import admin_home_views
-from . import business_center_views
+from . import business_center_views, business_company_views
 from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
@@ -32,6 +32,8 @@ urlpatterns = [
     path("api/business-center/trade-snapshot/", trade_revenue_views.trade_snapshot_ingress, name="trade_snapshot_ingress"),
     path("dashboard/business-center/", business_center_views.business_center, name="business_center"),
     path("dashboard/business-center/jobs/<int:pk>/", business_center_views.business_job_action, name="business_job_action"),
+    path("dashboard/business-center/finance/", business_company_views.finance_record, name="business_finance_record"),
+    path("dashboard/business-center/work/<int:pk>/", business_company_views.work_action, name="business_work_action"),
     path("api/cblcad/v29/open-session/", views.cblcad_oda_removed_api, name="cblcad_v29_open_session"),
     path("api/cblcad/free-dwg-to-dxf/", views.cblcad_free_dwg_local_api, name="cblcad_free_dwg_local_api"),
     path("api/cblcad/free-dwg-native-open/", views.cblcad_free_dwg_native_open_api, name="cblcad_free_dwg_native_open_api"),

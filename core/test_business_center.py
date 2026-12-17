@@ -25,7 +25,7 @@ class SchedulerTests(TestCase):
             state="active", next_run_at=self.now, **changes)
 
     def test_seeded_jobs_are_paused_and_once_does_nothing(self):
-        self.assertEqual(BusinessJob.objects.filter(state="paused").count(), 2)
+        self.assertEqual(BusinessJob.objects.filter(state="paused").count(), 11)
         call_command("run_business_scheduler", once=True, stdout=StringIO())
         self.assertFalse(BusinessJobRun.objects.exists())
 
