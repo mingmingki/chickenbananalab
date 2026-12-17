@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}
+{% extends admin_home_base %}
 {% load admin_ui %}
 
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
@@ -222,4 +222,11 @@
         .ah-bars { gap: 6px; height: 180px; }
     }
 </style>
+{% if open_video_choice %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    if (typeof openVideoUploadChoiceModal === "function") openVideoUploadChoiceModal();
+}, { once: true });
+</script>
+{% endif %}
 {% endblock %}

@@ -88,10 +88,17 @@ class AdminHomeTests(AdminTestCase):
         self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/" data-prerender-on-open>홈페이지 관리</a>', html)
         self.assertNotIn('id="manageModal"', html)
         self.assertNotIn("홈페이지 관리 팝업은 없앴다", html)  # 템플릿 주석이 화면에 새지 않는다
-        # 팝업에만 있던 '동영상/쇼츠 올리기'도 왼쪽 메뉴에서 연다.
+        # 관리 홈은 가벼운 모드에서 시작하고 영상 도구는 클릭할 때 원래 모달을 연다.
         home = self.client.get("/dashboard/home/").content.decode()
         self.assertIn("data-video-upload-open", home)
-        self.assertIn('id="videoUploadChoiceModal"', home)
+        self.assertIn('href="/dashboard/home/?video=1"', home)
+        self.assertNotIn('id="videoUploadChoiceModal"', home)
+        video = self.client.get("/dashboard/home/?video=1")
+        self.assertEqual(video.status_code, 200)
+        self.assertTrue(video.context["open_video_choice"])
+        self.assertContains(video, 'id="videoUploadChoiceModal"')
+        self.assertContains(video, 'id="videoPostUploadModal"')
+        self.assertContains(video, 'id="chickenBananaCutModal"')
 
     def test_account_menu_prerenders_the_admin_home(self):
         # 계정 메뉴에 손이 가면 관리 홈을 미리 그려 둔다(미국 서버라 열 때마다 1초 가까이 걸렸다).

@@ -43,7 +43,14 @@ class StaffToolsHiddenTests(TestCase):
 
     def test_staff_still_get_the_tools(self):
         self.client.login(username="boss", password="pw")
-        for url in ("/", "/about/", "/dashboard/home/"):
+        # The lightweight home retains the staff-only video action, but loads
+        # its original three modals on demand rather than on every entry.
+        home = self.client.get("/dashboard/home/")
+        self.assertContains(home, 'href="/dashboard/home/?video=1"')
+        self.assertNotContains(home, 'id="videoUploadChoiceModal"')
+        for url in ("/", "/about/", "/dashboard/home/?video=1"):
             html = self.client.get(url).content.decode()
             for text in STAFF_ONLY[:3]:
                 self.assertIn(text, html, url)
+        self.client.logout()
+        self.assertEqual(self.client.get("/dashboard/home/?video=1").status_code, 302)
