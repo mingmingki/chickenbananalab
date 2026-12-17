@@ -12,11 +12,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .admin_home_views import _admin_required
 from .auto_queue_times import today_done_q
-from . import business_jobs, trade_revenue, business_site_metrics, business_company
+from . import business_flow, business_jobs, trade_revenue, business_site_metrics, business_company
+from .business_company_models import ROLES, BusinessWorkItem
 from .models import AIAutoKeywordQueue, AIAutoWriterSetting, BusinessJob, BusinessJobRun, GeminiUsageLog, Post, TradeRevenueSnapshot
 
 RESULT_LABELS = {
-    "work_created": "신규 업무", "handoffs": "인수인계", "open_tasks": "미완료 업무",
+    "work_created": "신규 업무", "handoffs": "인수인계", "closed": "자동으로 닫음", "drafts_queued": "맡긴 초안", "open_tasks": "미완료 업무",
     "approval_tasks": "승인 대기", "blocked_tasks": "자료 필요", "budget_reserved_krw": "예산 예약 KRW", "feed_fresh": "거래 피드 최신",
     "posts": "전체 콘텐츠", "published": "공개", "drafts": "초안",
     "duplicate_title_groups": "중복 제목 그룹", "duplicate_keyword_groups": "중복 키워드 그룹",
@@ -24,7 +25,23 @@ RESULT_LABELS = {
     "missing_description": "검색 설명 누락", "review_failed": "기존 AI 검토 미통과",
     "stale_processing": "1시간 이상 처리 중",
 }
+JOB_DETAIL = {
+    "content_inventory": "공개 글·초안과 작성기 큐 상태를 집계합니다.",
+    "duplicate_quality": "중복 제목·키워드, 누락 메타데이터와 지연 큐를 점검합니다.",
+}
 QUEUE_LABELS = {"waiting": "대기", "processing": "처리 중", "done": "완료", "failed": "실패"}
+
+
+def task_page(request):
+    """업무함: 상태와 담당으로 거르고 20건씩 넘긴다."""
+    show = "done" if request.GET.get("tasks") == "done" else "open"
+    role = request.GET.get("role", "")
+    role = role if role in dict(ROLES) else ""
+    rows = BusinessWorkItem.objects.filter(status="done").order_by("-updated_at", "-id") if show == "done" else BusinessWorkItem.objects.exclude(status="done")
+    if role:
+        rows = rows.filter(role=role)
+    return {"task_show": show, "task_role": role, "task_roles": ROLES,
+            "company_tasks": Paginator(rows, 20).get_page(request.GET.get("tpage"))}
 
 
 @never_cache
@@ -37,6 +54,7 @@ def business_center(request):
     definitions = list(BusinessJob.objects.all())
     for job in definitions:
         job.allowed = job.key in business_jobs.HANDLERS
+        job.detail = JOB_DETAIL.get(job.key, "")
         job.today_runs = job.runs.filter(started_at__gte=start, started_at__lt=end).count()
         job.latest = job.runs.first()
     page = Paginator(BusinessJobRun.objects.select_related("job", "requested_by"), 20).get_page(request.GET.get("page"))
@@ -47,11 +65,15 @@ def business_center(request):
     latest_trade = TradeRevenueSnapshot.objects.first()
     main_metrics = business_site_metrics.main_site_metrics(start, end)
     blog_metrics = business_site_metrics.blog_site_metrics(timezone.localdate(now))
+    company = business_company.dashboard(definitions)
     return render(request, "core/business_center.html", {
+        "revenue_known": any(total["revenue"] is not None for total in company["finance_totals"]),
         "trade": trade_revenue.display(latest_trade.payload if latest_trade else None),
         "trade_empty_labels": ["오늘 실현 순손익 (KST)", "이번 달 실현 순손익 (KST)", "누적 실현 순손익"],
-        "now": now, "jobs": definitions, "history": page,
-        **business_company.dashboard(definitions),
+        # 담당자 작업은 위쪽 조직 카드에 있으므로 여기에는 내부 점검만 보인다.
+        "now": now, "jobs": [job for job in definitions if not job.key.startswith("agent_")], "history": page,
+        **company, **task_page(request),
+        "flow_summary": business_flow.summary(now), "flow_actions": business_flow.today_actions(now, limit=5),
         "sites": [
             {"domain": "www.abchickend.com", "icon": "A", "detail": "ABCHICKEND 메인 DB", "metrics": main_metrics},
             {"domain": "abchickendblog.com", "icon": "B", "detail": "ABCHICKENDBLOG 독립 DB", "metrics": blog_metrics},

@@ -125,7 +125,7 @@ def preflight(now):
         return "ROLES_PAUSED"
     if BusinessEditorialRequest.objects.filter(request_id=daily_id(now)).exists():
         return "ALREADY_QUEUED_TODAY"
-    if BusinessEditorialRequest.objects.filter(requester__isnull=True, target="blog", mode="ai", state__in=("queued", "running")).exists():
+    if BusinessEditorialRequest.objects.filter(requester__isnull=True, project__isnull=True, target="blog", mode="ai", state__in=("queued", "running")).exists():
         return "PREVIOUS_AUTO_REQUEST_PENDING"
     budget = BusinessBudget.objects.filter(month=month_start()).first()
     if budget and budget.cap_krw - budget.reserved_krw < RESERVE_KRW:

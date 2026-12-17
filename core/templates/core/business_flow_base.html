@@ -1,0 +1,40 @@
+{% load static admin_ui %}<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="color-scheme" content="dark">
+<title>{% block title %}앱·글·홍보 흐름{% endblock %} | ABCHICKEND</title>
+<link rel="stylesheet" href="{% static 'core/css/business_center.css' %}">
+<style>
+.page{max-width:1440px;margin:0 auto;padding:22px 24px 60px}.page h1{font-size:28px;margin:0}.page h2{font-size:18px}.page h3{font-size:15px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs a,.page .button{font-size:13px;min-height:40px}
+.tabs a{display:inline-flex;align-items:center;padding:8px 14px;border:1px solid #30445d;border-radius:8px;color:#b9c8de}.tabs a.on{background:#1c3153;border-color:#5d82bd;color:#e3edff}
+.msg{padding:11px 14px;background:#17344a;border:1px solid #3d6580;border-radius:9px;margin:0 0 10px;font-size:14px}.msg.warning{background:#3a3018;border-color:#7d6a35}.msg.error{background:#3d2230;border-color:#7a4152}
+.box{padding:18px 20px;margin-bottom:16px}.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.lanes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.lane{background:#0d1728;border:1px solid #25314a;border-radius:11px;padding:11px;min-width:0}.lane-head{display:flex;justify-content:space-between;font-size:13px;color:#b5c6da;margin-bottom:8px}
+.app{display:block;background:#15233a;border:1px solid #30445d;border-radius:9px;padding:11px;margin-top:7px;overflow-wrap:anywhere}.app:hover{border-color:#6688bc}.app b{font-size:14px}.app small{display:block;color:#a0aec6;font-size:12px;margin-top:3px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.grid .wide{grid-column:1/-1}.page label{display:grid;gap:5px;font-size:13px;color:#c4d3e8}
+.page input:not([type=checkbox]),.page select,.page textarea{width:100%;min-width:0;background:#0d1a2d;color:#edf4ff;border:1px solid #42536d;border-radius:8px;padding:10px;font:inherit;font-size:15px}.page textarea{resize:vertical;line-height:1.6}
+.page label.check{display:flex;align-items:center;gap:9px;min-height:40px;font-size:14px}.check input{width:18px;height:18px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.list{list-style:none;padding:0;margin:10px 0 0}.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #25314a;font-size:14px}.list li:last-child{border:0}.list .grow{flex:1;min-width:180px;overflow-wrap:anywhere}.list small{display:block;color:#a0aec6;font-size:12px}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.steps button{min-height:44px;border:1px solid #30445d;background:#0f1b2f;color:#b5c6da;border-radius:8px;font-size:13px}.steps button:hover{border-color:#6688bc}.steps .past{background:#14352f;border-color:#2a6258;color:#8fe5cc}.steps .now:disabled{background:#b4ceff;border-color:#b4ceff;color:#102144;font-weight:700;opacity:1}
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}.nums div{background:#0f1b2f;border:1px solid #25314a;border-radius:9px;padding:10px;text-align:center}.nums b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.nums span{font-size:12px;color:#b5c6da}
+.promo{border-top:1px solid #25314a;padding:14px 0}.promo textarea{min-height:130px;max-height:420px;field-sizing:content}.promo .row{margin-top:8px}.promo code{font-size:13px;color:#8fd8ea;overflow-wrap:anywhere}.promo-title{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:7px}
+.todo{list-style:none;margin:8px 0 0;padding:0}.todo li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #25314a}.todo li:last-child{border:0}.todo .tag-group{flex:none;font-size:12px;color:#8fe5cc;border:1px solid #2a6258;border-radius:5px;padding:2px 7px}.todo .todo-title{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+details.box>summary{cursor:pointer;font-size:16px;font-weight:650}input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #89b3ff;outline-offset:1px}
+@media(max-width:1000px){.lanes{grid-template-columns:repeat(3,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.page{padding:16px 14px 50px}.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.nums{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}.box{padding:15px 14px}.todo li{flex-wrap:wrap}.todo .todo-title{flex-basis:60%}}
+</style></head><body><main class="page">
+<header class="top"><h1>{% block heading %}앱·글·홍보 흐름{% endblock %}</h1><nav class="tabs" aria-label="센터 메뉴"><a href="{% url 'business_center' %}">센터</a><a href="{% url 'business_flow' %}"{% if tab == "board" %} class="on"{% endif %}>앱 보드</a><a href="{% url 'business_editorial' %}">글쓰기</a><a href="{% url 'business_promotions' %}"{% if tab == "promo" %} class="on"{% endif %}>홍보</a></nav></header>
+{% for message in messages %}<p class="msg {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+{% block body %}{% endblock %}
+</main>
+<script>
+document.addEventListener("click", async function (event) {
+  const button = event.target.closest("[data-copy]");
+  if (!button) return;
+  const source = document.getElementById(button.dataset.copy);
+  const text = source.value + (button.dataset.link ? "\n\n" + button.dataset.link : "");
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = "복사됨"; }
+  catch (error) { source.focus(); source.select(); button.textContent = "직접 복사해 주세요"; }
+  setTimeout(function () { button.textContent = label; }, 1600);
+});
+</script></body></html>

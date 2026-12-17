@@ -1,0 +1,21 @@
+{% load admin_ui %}
+<style>
+.flow-strip{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:20px}.flow-box{padding:18px 20px}
+.flow-line{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}.flow-line a{display:block;padding:10px 8px;border:1px solid #30445d;border-radius:9px;background:#0f1b2f;text-align:center}
+.flow-line a:hover{border-color:#6688bc}.flow-line b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.flow-line span{font-size:12px;color:#b5c6da}
+.todo{list-style:none;margin:8px 0 0;padding:0}.todo li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #25314a}.todo li:last-child{border:0}
+.todo .tag-group{flex:none;font-size:12px;color:#8fe5cc;border:1px solid #2a6258;border-radius:5px;padding:2px 7px}.todo .todo-title{flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:600px){.flow-line{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<section class="flow-strip" aria-label="앱·글·홍보 흐름">
+  <div class="panel flow-box"><div class="section-head"><h2>흐름</h2><a href="{% url 'business_flow' %}">앱 보드 열기</a></div>
+    <div class="flow-line">
+      <a href="{% url 'business_flow' %}"><b>{{ flow_summary.apps|comma }}</b><span>앱</span></a>
+      <a href="{% url 'business_editorial' %}"><b>{{ flow_summary.drafts|comma }}</b><span>초안</span></a>
+      <a href="{% url 'business_editorial' %}"><b>{{ flow_summary.published|comma }}</b><span>공개</span></a>
+      <a href="{% url 'business_promotions' %}"><b>{{ flow_summary.waiting|comma }}</b><span>홍보 대기</span></a>
+      <a href="{% url 'business_promotions' %}?state=posted"><b>{{ flow_summary.clicks|comma }}</b><span>7일 클릭</span></a>
+    </div></div>
+  <div class="panel flow-box"><div class="section-head"><h2>오늘 할 일</h2></div>
+    <ul class="todo">{% for action in flow_actions %}<li><span class="tag-group">{{ action.group }}</span><span class="todo-title">{{ action.title }}</span><a class="button" href="{{ action.url }}"{% if action.external %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ action.button }}</a></li>{% empty %}<li><span class="todo-title">지금 밀린 일이 없습니다.</span></li>{% endfor %}</ul></div>
+</section>
