@@ -50,7 +50,8 @@ class EditorialTests(TestCase):
                 payload=json.loads(kw["input"])
                 self.assertEqual(payload["category"],"tech")
                 self.assertFalse(payload["ai"])
-                return Mock(stdout='ABC_EDITORIAL_RESULT:'+json.dumps({"id":123,"title":payload["title"],"slug":payload["slug"]}))
+                self.assertNotIn("slug",payload)
+                return Mock(stdout='ABC_EDITORIAL_RESULT:'+json.dumps({"id":123,"title":payload["title"],"slug":"test"}))
             run.side_effect=fake
             self.assertEqual(ed.process_next(),"DRAFT_SAVED")
         req.refresh_from_db()
@@ -60,10 +61,13 @@ class EditorialTests(TestCase):
         req,_=ed.queue_request(self.owner,uuid.uuid4(),self.values("main","ai"))
         self.assertEqual(ed.process_next(),"NO_QUEUED_REQUEST")
         BusinessJob.objects.filter(key="agent_content").update(state="active")
-        with patch.object(ed,"ai_write",return_value=("AI 초안","설명 및 메모 기반 요약","<p>초안</p>")):
+        with patch.object(ed,"ai_write",return_value=dict(title="AI 초안",summary="설명 및 메모 기반 요약",content="<p>초안</p>",tags="앱",promo={"kakao":"한번 봐 주세요"},review_passed=False,review_note="센터 검수 5/10 미달",image=None)):
             self.assertEqual(ed.process_next(),"DRAFT_SAVED")
         post=Post.objects.get()
         self.assertFalse(post.is_published);self.assertIs(post.ai_review_passed,False)
+        self.assertEqual(post.slug,"ai-초안")
+        self.assertEqual(post.ai_review_note,"센터 검수 5/10 미달")
+        req.refresh_from_db();self.assertEqual(req.promo,{"kakao":"한번 봐 주세요"})
     def test_invalid_cross_site_category_rejected(self):
         data={**self.values("blog"),"category":"construction_work","request_id":uuid.uuid4()}
         self.client.post(reverse("business_editorial_submit"),data)

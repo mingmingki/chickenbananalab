@@ -16,12 +16,18 @@ def item(key, role, kind, title, detail="", status="queued", priority=5, **kwarg
         priority=priority, **kwargs))
     return work, created
 
+def current_budget():
+    from .business_flow_models import BusinessPolicy
+    month = month_start()
+    return (BusinessBudget.objects.filter(month=month).first()
+            or BusinessBudget.objects.get_or_create(month=month, defaults={"cap_krw": BusinessPolicy.current().monthly_cap_krw})[0])
+
 @transaction.atomic
 def reserve_ai(key, amount_krw):
     """Reserve before a paid call. No retry/refund on unknown provider outcome."""
     if not isinstance(amount_krw, int) or not 0 < amount_krw <= 30000:
         return False
-    budget, _ = BusinessBudget.objects.get_or_create(month=month_start())
+    budget = current_budget()
     # First unconditional write locks this budget before testing unique key.
     BusinessBudget.objects.filter(pk=budget.pk).update(updated_at=timezone.now())
     if BusinessAIReservation.objects.filter(key=key).exists():
@@ -42,7 +48,7 @@ def finance():
             count += created
         else:
             BusinessWorkItem.objects.filter(key=f"finance:{month_start()}:{key}", status="blocked").update(status="done", updated_at=timezone.now())
-    BusinessBudget.objects.get_or_create(month=month_start())
+    current_budget()
     return {"work_created": count}
 
 def research():
@@ -65,41 +71,84 @@ def content():
             work.payload = {**work.payload, "post_id": row.generated_post_id}
             work.save(update_fields=["role","status","detail","payload","updated_at"])
             count += 1
-    return {"handoffs": count}
+    from .business_flow import sync_published
+    return {"handoffs": count + sync_published()}
+
+def quality_issues(post):
+    issues = []
+    if post.ai_review_passed is False: issues.append("AI 품질 미통과")
+    if not post.summary: issues.append("요약 누락")
+    if not post.meta_description: issues.append("SEO 설명 누락")
+    if not post.thumbnail: issues.append("썸네일 누락")
+    return issues
+
+QUALITY_FIELDS = ("pk", "title", "is_published", "ai_review_passed", "summary", "meta_description", "thumbnail")
+AUTO_CLOSED = "고쳐진 것을 확인해 자동으로 닫음"
 
 def quality():
-    count = 0
+    """고쳐진 글의 업무는 닫고, 아직 업무가 없는 글을 새로 찾는다."""
+    open_items = {work.payload.get("post_id"): work for work in
+                  BusinessWorkItem.objects.filter(kind="quality").exclude(status="done")}
+    posts = {post.pk: post for post in Post.objects.filter(pk__in=[pk for pk in open_items if pk]).only(*QUALITY_FIELDS)}
+    closed = 0
+    for pk, work in open_items.items():
+        post = posts.get(pk)
+        if post is None or not quality_issues(post):
+            work.status = "done"
+            work.detail = AUTO_CLOSED if post else "글이 지워져 자동으로 닫음"
+            work.save(update_fields=["status", "detail", "updated_at"])
+            closed += 1
     invalid = Post.objects.filter(Q(ai_review_passed=False)|Q(summary="")|Q(meta_description="")|Q(thumbnail="")|Q(thumbnail__isnull=True))
-    for post in invalid.order_by("-created_at").only("pk","title","is_published","ai_review_passed","summary","meta_description","thumbnail")[:20]:
-        issues = []
-        if post.ai_review_passed is False: issues.append("AI 품질 미통과")
-        if not post.summary: issues.append("요약 누락")
-        if not post.meta_description: issues.append("SEO 설명 누락")
-        if not post.thumbnail: issues.append("썸네일 누락")
-        _, created = item(f"quality:{post.pk}", "agent_quality","quality", f"수정 검토: {post.title}",
-            " · ".join(issues)+" / 기존 공개 상태는 건드리지 않음. 수정 후 출처·이미지 권리·품질 재검토.",
-            "review", 3, payload={"post_id":post.pk})
+    # 공개된 글을 먼저 본다. 사람이 완료로 닫은 업무는 다시 열지 않는다.
+    known = {work.payload.get("post_id"): work for work in BusinessWorkItem.objects.filter(kind="quality", status="done")}
+    count = 0
+    for post in invalid.order_by("-is_published", "-created_at").only(*QUALITY_FIELDS):
+        if count >= 20:
+            break
+        detail = " · ".join(quality_issues(post))
+        done = known.get(post.pk)
+        if done is not None:
+            if done.detail == AUTO_CLOSED:
+                done.status, done.detail = "review", detail
+                done.save(update_fields=["status", "detail", "updated_at"])
+                count += 1
+            continue
+        _, created = item(f"quality:{post.pk}", "agent_quality", "quality", f"{'공개 글' if post.is_published else '초안'} 고치기: {post.title}",
+            detail, "review", 3 if post.is_published else 5, payload={"post_id": post.pk})
         count += created
-    return {"work_created": count}
+    return {"work_created": count, "closed": closed}
 
 def distribution():
+    """최근 공개 글마다 채널별 홍보 문구와 추적 링크를 만든다. 올리는 일은 사람이 한다."""
+    from .business_flow import create_promotions, published_post
+    from .business_flow_models import BusinessPromotion
     count = 0
-    # Recent public posts only. One durable draft task per post; not a claim of publication.
-    for post in Post.objects.filter(is_published=True).exclude(ai_review_passed=False).order_by("-created_at").only("id","title","summary","slug")[:10]:
-        _, created = item(f"naver:{post.pk}", "agent_distribution","external", f"네이버 배포 검토: {post.title}",
-            "네이버용 요약 초안: "+(post.summary or "")[:500]+" / 중복·출처·이미지 확인 후 승인. 외부 자동 게시 없음.",
-            "review", 5, source_url="https://www.abchickend.com"+post.get_absolute_url(), payload={"post_id":post.pk,"channel":"naver"})
+    for pk in Post.objects.filter(is_published=True).exclude(ai_review_passed=False).order_by("-created_at").values_list("pk", flat=True)[:10]:
+        post = published_post("main", pk)
+        create_promotions("main", pk, post)
+        _, created = item(f"naver:{pk}", "agent_distribution", "external", f"홍보하기: {post['title']}",
+            "홍보 화면에서 문구를 복사해 올립니다.", "review", 5, source_url=post["url"], payload={"post_id": pk, "channel": "naver"})
         count += created
+    for work in BusinessWorkItem.objects.filter(kind="external").exclude(status="done"):
+        promos = BusinessPromotion.objects.filter(site="main", post_id=work.payload.get("post_id"))
+        if promos.exists() and not promos.filter(state="draft").exists():
+            work.status, work.detail = "done", "채널마다 올렸거나 건너뜀"
+            work.save(update_fields=["status", "detail", "updated_at"])
     return {"work_created": count}
 
 APPS = ["CHESS", "CALCULATOR PRO", "PDF PRO", "CLEANER PRO", "PLANNER PRO", "CAMERA PRO", "BIM", "오늘의 발견"]
 def app():
-    count = 0
-    for name in APPS:
-        _, created = item(f"app:{name}", "agent_app", "app", f"ABCHICKEND {name} 출시·성장",
-            "실제 스토어 출시/심사 상태, 오류, 설치·유료 전환, 광고 상태와 공식 링크를 확인. ASO·홍보 초안 및 다음 개선을 준비합니다. 상태 미검증.", "review", 4)
-        count += created
-    return {"work_created":count}
+    """앱 보드가 비어 있으면 이름만 넣어 둔다. 단계는 확인하지 않았으므로 사장님이 고른다."""
+    from .business_flow import app_agent
+    from .business_flow_models import BusinessProject
+    seeded = 0
+    if not BusinessProject.objects.exists():
+        seeded = len(BusinessProject.objects.bulk_create([BusinessProject(name=name) for name in APPS]))
+    # 예전에 앱마다 하나씩 만들던 막연한 업무는 앱 보드가 대신한다.
+    BusinessWorkItem.objects.filter(key__startswith="app:", role="agent_app").exclude(status="done").update(
+        status="done", detail="앱 보드로 옮김", updated_at=timezone.now())
+    result = app_agent()
+    return {**result, "work_created": result["work_created"] + seeded}
 
 def affiliate():
     _, created = item("affiliate:catalog", "agent_affiliate","affiliate","제휴 상품 비교 콘텐츠",
@@ -119,7 +168,7 @@ def trade():
 
 def ceo():
     counts = dict(BusinessWorkItem.objects.exclude(status="done").values_list("status").annotate(n=Count("pk")))
-    budget, _ = BusinessBudget.objects.get_or_create(month=month_start())
+    budget = current_budget()
     return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
             "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw}
 
@@ -128,9 +177,9 @@ HANDLERS = dict(zip([r[0] for r in ROLES],
 
 DESCRIPTIONS = [
     "업무 병목 · 승인 · 예산 우선순위", "매출 · 청구 · 실제 영수증",
-    "키워드 · 출처 확보", "기존 작성기 결과 인수 · 편집으로 전달",
-    "품질 · 썸네일 · SEO 점검", "네이버 · 외부 채널 승인 큐",
-    "스토어 심사 · 출시 · 성장", "정식 상품 데이터 · 제휴 표시",
+    "키워드 · 출처 확보", "초안 → 공개 → 홍보로 전달",
+    "품질 · 썸네일 · SEO 점검", "채널별 홍보 문구 · 추적 링크",
+    "앱 단계 · 할 일 · 다음 글", "정식 상품 데이터 · 제휴 표시",
     "실현손익 읽기 전용 검증",
 ]
 
@@ -150,7 +199,7 @@ def dashboard(jobs):
     roster = [dict(key=key,name=label,job=by_key.get(key),detail=detail,count=task_counts.get(key,0))
               for (key,label),detail in zip(ROLES,DESCRIPTIONS)]
     sources = [dict(key=key,label=label,records=confirmed.filter(provider=key).count()) for key,label in PROVIDERS if key!="other"]
-    return dict(company_roster=roster, company_tasks=BusinessWorkItem.objects.exclude(status="done")[:50],
+    return dict(company_roster=roster,
         company_counts=dict(BusinessWorkItem.objects.values_list("status").annotate(n=Count("pk"))),
         company_budget=BusinessBudget.objects.filter(month=month).first(),
         company_month=month, finance_totals=totals, finance_records=BusinessFinanceRecord.objects.all()[:30],

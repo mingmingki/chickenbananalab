@@ -31,6 +31,7 @@ EXCLUDE_PATH_PREFIXES = [
     "/favicon.ico",
     "/robots.txt",
     "/sitemap.xml",
+    "/go/",
 ]
 
 

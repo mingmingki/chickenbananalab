@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
@@ -5,10 +6,13 @@ from django.shortcuts import redirect, get_object_or_404
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
+from django.urls import reverse
 from django.utils import timezone
 from django.http import HttpResponseBadRequest
 from .admin_home_views import _admin_required
 from .business_company_models import BusinessFinanceRecord, BusinessWorkItem
+from .business_data_views import owner
+from .business_data import audit
 
 class FinanceForm(forms.ModelForm):
     class Meta:
@@ -34,6 +38,39 @@ def finance_record(request):
     return redirect("business_center")
 
 @never_cache
+@user_passes_test(owner)
+@require_POST
+@csrf_protect
+def finance_edit(request, pk):
+    """잘못 적은 장부를 고치거나 지운다. 바꾸기 전 값은 감사 기록에 남긴다."""
+    record = get_object_or_404(BusinessFinanceRecord, pk=pk)
+    before = f"{record.date} {record.kind} {record.amount} {record.currency} {record.reference}"[:120]
+    action = request.POST.get("action")
+    if action == "delete":
+        audit(record.provider, "ledger_delete", before, request.user)
+        record.delete()
+        messages.success(request, "장부에서 지웠습니다.")
+    elif action == "save":
+        form = FinanceForm(request.POST, instance=record)
+        if form.is_valid():
+            audit(record.provider, "ledger_edit", before, request.user)
+            form.save()
+            messages.success(request, "장부를 고쳤습니다.")
+        else:
+            messages.error(request, "금액·날짜·증빙 번호를 확인하세요.")
+    else:
+        return HttpResponseBadRequest("지원하지 않는 동작입니다.")
+    return redirect(reverse("business_center") + "#company-finance")
+
+def back_to_tasks(request):
+    """보던 목록(상태·담당·쪽)이나 앱 화면으로 돌아간다."""
+    if request.POST.get("project", "").isdecimal():
+        return redirect("business_project", pk=int(request.POST["project"]))
+    query = {key: request.POST.get(key, "") for key in ("tasks", "role", "tpage")}
+    query = {key: value for key, value in query.items() if value and len(value) <= 30}
+    return redirect(reverse("business_center") + ("?" + urlencode(query) if query else "") + "#tasks")
+
+@never_cache
 @user_passes_test(_admin_required)
 @require_POST
 @csrf_protect
@@ -49,5 +86,5 @@ def work_action(request, pk):
     else:
         return HttpResponseBadRequest("허용되지 않은 상태 변경입니다.")
     work.save(update_fields=["status","updated_at"])
-    messages.success(request,"업무 상태를 변경했습니다. 외부 게시·결제·주문은 실행하지 않습니다.")
-    return redirect("business_center")
+    messages.success(request,"업무 상태를 바꿨습니다.")
+    return back_to_tasks(request)

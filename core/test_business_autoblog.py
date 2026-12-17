@@ -52,7 +52,7 @@ class AutoBlogTests(TestCase):
         self.assertEqual(request.source_url,URL)
         self.assertIn(TEXT,request.body)
         self.assertEqual(BusinessBudget.objects.count(),0)
-        with patch.object(ed,"ai_write",return_value=("AI 제목","충분한 길이의 요약","<p>초안</p>")), patch.object(ed,"write_blog",return_value=(42,"AI 제목","test")) as save:
+        with patch.object(ed,"ai_write",return_value=dict(title="AI 제목",summary="충분한 길이의 요약",content="<p>초안</p>",tags="",promo={},review_passed=True,review_note="",image=None)), patch.object(ed,"write_blog",return_value=(42,"AI 제목","test")) as save:
             self.assertEqual(ed.process_next(),"DRAFT_SAVED")
             self.assertTrue(save.call_args.args[0]["ai"])
         request.refresh_from_db()
@@ -70,7 +70,7 @@ class AutoBlogTests(TestCase):
             self.assertEqual(auto.queue_daily(self.now),"ROLES_PAUSED")
             candidate.assert_not_called()
         BusinessJob.objects.filter(key="agent_quality").update(state="active")
-        BusinessBudget.objects.create(month=month_start(), cap_krw=30000, reserved_krw=29500)
+        BusinessBudget.objects.create(month=month_start(), cap_krw=30000, reserved_krw=29600)
         with patch.object(auto,"candidates") as candidate:
             self.assertEqual(auto.queue_daily(self.now),"MONTHLY_BUDGET_BLOCKED")
             candidate.assert_not_called()
