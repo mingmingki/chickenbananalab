@@ -361,6 +361,18 @@ class ScreenTests(FlowCase):
 
 
 class AgentTests(FlowCase):
+    def test_old_drafts_do_not_flood_the_task_list(self):
+        for number in range(30):
+            Post.objects.create(title=f"묵은 초안 {number}", content="<p>글</p>", is_published=False)
+        for _ in range(3):
+            company.quality()
+        tasks = BusinessWorkItem.objects.filter(kind="quality").exclude(status="done")
+        self.assertEqual(tasks.count(), company.QUALITY_LIMIT)
+        post = Post.objects.create(title="나중에 공개된 글", content="<p>글</p>", is_published=True)
+        company.quality()
+        self.assertTrue(tasks.filter(key=f"quality:{post.pk}").exists())
+        self.assertEqual(tasks.count(), company.QUALITY_LIMIT + 1)
+
     def test_quality_closes_fixed_posts_and_respects_people(self):
         post = Post.objects.create(title="글", category="bim", content="본문", is_published=True, thumbnail="a.jpg", ai_review_passed=False)
         company.quality()

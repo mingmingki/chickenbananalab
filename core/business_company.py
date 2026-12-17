@@ -83,6 +83,7 @@ def quality_issues(post):
     return issues
 
 QUALITY_FIELDS = ("pk", "title", "is_published", "ai_review_passed", "summary", "meta_description", "thumbnail")
+QUALITY_LIMIT = 20
 AUTO_CLOSED = "고쳐진 것을 확인해 자동으로 닫음"
 
 def quality():
@@ -99,11 +100,13 @@ def quality():
             work.save(update_fields=["status", "detail", "updated_at"])
             closed += 1
     invalid = Post.objects.filter(Q(ai_review_passed=False)|Q(summary="")|Q(meta_description="")|Q(thumbnail="")|Q(thumbnail__isnull=True))
-    # 공개된 글을 먼저 본다. 사람이 완료로 닫은 업무는 다시 열지 않는다.
+    # 공개된 글은 모두 본다. 초안은 열린 업무가 적을 때만 채워서 묵은 초안으로 목록이 불어나지 않게 한다.
+    # 사람이 완료로 닫은 업무는 다시 열지 않는다.
+    open_count = len(open_items) - closed
     known = {work.payload.get("post_id"): work for work in BusinessWorkItem.objects.filter(kind="quality", status="done")}
     count = 0
     for post in invalid.order_by("-is_published", "-created_at").only(*QUALITY_FIELDS):
-        if count >= 20:
+        if count >= QUALITY_LIMIT or (not post.is_published and open_count + count >= QUALITY_LIMIT):
             break
         detail = " · ".join(quality_issues(post))
         done = known.get(post.pk)
