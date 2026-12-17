@@ -57,6 +57,7 @@ urlpatterns = [
     path("dashboard/business-center/connections/", business_data_views.connections, name="business_connections"),
     path("dashboard/business-center/editorial/", business_editorial_views.editorial, name="business_editorial"),
     path("dashboard/business-center/editorial/submit/", business_editorial_views.editorial_submit, name="business_editorial_submit"),
+    path("dashboard/business-center/connections/apple/configure/", business_data_views.apple_configure, name="business_apple_configure"),
     path("dashboard/business-center/connections/google/configure/", business_data_views.configure, name="business_google_configure"),
     path("dashboard/business-center/connections/google/callback/", business_data_views.google_callback, name="business_google_callback"),
     path("dashboard/business-center/connections/google/<str:provider>/start/", business_data_views.google_start, name="business_google_start"),
