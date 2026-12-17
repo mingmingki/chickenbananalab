@@ -68,14 +68,40 @@ class AppleReportTests(TestCase):
 
     def test_signed_token_has_read_only_scope(self):
         self.assertTrue(callable(getattr(data,"apple_token",None)))
-        token=data.apple_token({"issuer_id":ISSUER,"key_id":KID,"vendor_number":VENDOR,"private_key":self.pem.decode()})
+        token=data.apple_token({"issuer_id":ISSUER,"key_id":KID,"vendor_number":VENDOR,"private_key":self.pem.decode()},{"filter[frequency]":"DAILY"})
         head,payload,sig=token.split(".")
         dec=lambda s:base64.urlsafe_b64decode(s+"="*((-len(s))%4))
         h=json.loads(dec(head));p=json.loads(dec(payload))
         self.assertEqual(h["alg"],"ES256");self.assertEqual(h["kid"],KID)
-        self.assertEqual(p["scope"],["GET /v1/salesReports"]);self.assertEqual(p["iss"],ISSUER)
+        self.assertEqual(p["scope"],["GET /v1/salesReports?filter[frequency]=DAILY"]);self.assertEqual(p["iss"],ISSUER)
         self.assertEqual(p["aud"],"appstoreconnect-v1");self.assertLessEqual(p["exp"]-p["iat"],1200)
         s=dec(sig);self.private.public_key().verify(utils.encode_dss_signature(int.from_bytes(s[:32],"big"),int.from_bytes(s[32:],"big")),(head+"."+payload).encode(),ec.ECDSA(hashes.SHA256()))
+
+    def test_download_token_scope_matches_actual_query(self):
+        from urllib.parse import parse_qs
+        from unittest.mock import MagicMock
+        creds={"issuer_id":ISSUER,"key_id":KID,"vendor_number":VENDOR,"private_key":self.pem.decode()}
+        content=report(self.day,[(2,"0.70","USD")])
+        def respond(method,url,**kwargs):
+            self.assertEqual(method,"GET")
+            self.assertEqual(url,"https://api.appstoreconnect.apple.com/v1/salesReports")
+            self.assertFalse(kwargs["allow_redirects"])
+            payload=kwargs["headers"]["Authorization"].split(" ")[1].split(".")[1]
+            claims=json.loads(base64.urlsafe_b64decode(payload+"="*((-len(payload))%4)))
+            scope=claims["scope"][0]
+            path,_,query=scope.partition("?")
+            self.assertEqual(path,"GET /v1/salesReports")
+            expected={"filter[frequency]":"DAILY","filter[reportType]":"SALES","filter[reportSubType]":"SUMMARY","filter[vendorNumber]":VENDOR,"filter[reportDate]":self.day.isoformat(),"filter[version]":"1_0"}
+            self.assertEqual(kwargs["params"],expected)
+            self.assertEqual(parse_qs(query),{key:[value] for key,value in expected.items()})
+            self.assertEqual(len(claims["scope"]),1)
+            response=MagicMock()
+            response.__enter__.return_value=response
+            response.status_code=200
+            response.iter_content.return_value=[content]
+            return response
+        with patch.object(data.requests,"request",side_effect=respond):
+            self.assertEqual(data.download_apple(creds,self.day),content)
 
     def test_report_sync_only_successful_days_no_double_count(self):
         self.client.force_login(self.owner)

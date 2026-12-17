@@ -283,12 +283,12 @@ def configure_apple(issuer_id,key_id,vendor_number,pem,actor):
         "last_attempt":None,"last_success":None,"account_count":0,"last_message":"Apple team key saved; waiting for real report"})
     audit("apple","configure","OK",actor)
 
-def apple_token(creds):
+def apple_token(creds, params):
     def enc(value):
         return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
     now=int(time.time())
     head=enc(json.dumps({"alg":"ES256","kid":creds["key_id"],"typ":"JWT"},separators=(",",":")).encode())
-    body=enc(json.dumps({"iss":creds["issuer_id"],"iat":now,"exp":now+600,"aud":"appstoreconnect-v1","scope":["GET /v1/salesReports"]},separators=(",",":")).encode())
+    body=enc(json.dumps({"iss":creds["issuer_id"],"iat":now,"exp":now+600,"aud":"appstoreconnect-v1","scope":["GET /v1/salesReports?"+urlencode(params,safe="[]")]},separators=(",",":")).encode())
     message=(head+"."+body).encode("ascii")
     r,s=utils.decode_dss_signature(apple_key(creds["private_key"]).sign(message,ec.ECDSA(hashes.SHA256())))
     return head+"."+body+"."+enc(r.to_bytes(32,"big")+s.to_bytes(32,"big"))
@@ -301,7 +301,7 @@ def download_apple(creds,day):
     params={"filter[frequency]":"DAILY","filter[reportType]":"SALES","filter[reportSubType]":"SUMMARY",
             "filter[vendorNumber]":creds["vendor_number"],"filter[reportDate]":day.isoformat(),"filter[version]":"1_0"}
     try:
-        with requests.request("GET",APPLE_REPORT_URL,headers={"Authorization":"Bearer "+apple_token(creds),"Accept":"application/a-gzip"},
+        with requests.request("GET",APPLE_REPORT_URL,headers={"Authorization":"Bearer "+apple_token(creds,params),"Accept":"application/a-gzip"},
                               params=params,allow_redirects=False,timeout=(5,15),stream=True) as response:
             if response.status_code==404:return None
             if response.status_code in (401,403):raise DataError("APPLE_AUTH_OR_PERMISSION_REQUIRED")
