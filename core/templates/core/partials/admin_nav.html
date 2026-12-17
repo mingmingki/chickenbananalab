@@ -8,6 +8,12 @@
     <div class="adm-side-inner">
         <a class="adm-side-brand" href="{% url 'admin_home' %}">ABCHICKEND <span>관리</span></a>
         <nav class="adm-side-groups">
+            {% if user.is_staff or user.is_superuser %}
+            <div class="adm-side-group">
+                <p class="adm-side-label">비즈니스</p>
+                <a href="{% url 'business_center' %}"{% if active == 'business' %} class="is-active" aria-current="page"{% endif %}>AI 비즈니스 센터</a>
+            </div>
+            {% endif %}
             <div class="adm-side-group">
                 <p class="adm-side-label">글</p>
                 <a href="{% url 'admin_home' %}"{% if active == 'home' %} class="is-active" aria-current="page"{% endif %}>관리 홈</a>

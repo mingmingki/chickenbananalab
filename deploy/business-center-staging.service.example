@@ -1,0 +1,32 @@
+# STAGING TEMPLATE ONLY. Review paths/settings, run checks and migrate staging first.
+[Unit]
+Description=ABCHICKEND staging internal metadata scheduler
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=abchickend-staging
+Group=abchickend-staging
+WorkingDirectory=/srv/abchickend-staging
+Environment=DJANGO_SETTINGS_MODULE=config.staging_settings
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/abchickend-staging/.venv/bin/python manage.py run_business_scheduler --loop --poll-seconds 30 --skip-checks
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=300
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/abchickend-staging/var
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

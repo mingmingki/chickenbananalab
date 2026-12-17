@@ -1289,7 +1289,7 @@
           <div class="account-dropdown" id="accountDropdown">
             <div class="account-info"><strong>{{ user.username }}</strong><span>회원 계정</span></div>
             <button type="button" class="account-dropdown-link" onclick="openAccountModal()">계정관리</button>
-            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}" data-prerender-on-open>홈페이지 관리</a>{% endif %}
+            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}" data-prerender-on-open>홈페이지 관리</a><a class="account-dropdown-link" href="{% url 'business_center' %}">AI 비즈니스 센터</a>{% endif %}
             <form method="post" action="{% url 'logout' %}" class="account-logout-form">{% csrf_token %}<button type="submit">로그아웃</button></form>
           </div>
         </div>
