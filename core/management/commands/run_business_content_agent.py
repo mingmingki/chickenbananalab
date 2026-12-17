@@ -19,7 +19,7 @@ from core.business_company_models import BusinessWorkItem
 from core.models import Post, BusinessJob
 from core.auto_post_quality import check_auto_post, recent_posts_for_comparison
 
-FEED = "https://developer.apple.com/news/rss/news.rss"
+FEED = "https://developer.apple.com/news/rss/"
 MODEL = "gpt-6-luna"
 IMAGE_MODEL = "gpt-image-2.6-flare"
 RESERVATION_KRW = 1500
