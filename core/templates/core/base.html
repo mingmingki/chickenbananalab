@@ -2951,6 +2951,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
 
 
+{# 동영상·쇼츠 올리기와 AB치킨D컷 창은 관리자 도구다. 방문자 페이지 소스에 나가지 않게 관리자에게만 보낸다. #}
+{% if user.is_staff or user.is_superuser %}
 <!-- CBL_CHICKENBANANA_CUT_MODAL_V2_START -->
 <!-- CBL_VIDEO_UPLOAD_STUDIO_V1_START -->
 <style>
@@ -4462,6 +4464,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     });
 </script>
 <!-- CBL_CHICKENBANANA_CUT_MODAL_V2_END -->
+{% endif %}
 
 
 
