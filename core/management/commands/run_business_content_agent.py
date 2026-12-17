@@ -157,7 +157,7 @@ def run_one(client, work, draft_only=False, revision=False):
     from core.business_ops import archive_generated
     scope=r"(?i)(BIM|Revit|Navisworks|건설|건축|물량산출|시공|도면|실행예산)"
     in_scope=bool(re.search(scope,title) and re.search(scope,strip_tags(html)))
-    post.is_published=BusinessPolicy.current().auto_publish and not draft_only and in_scope
+    post.is_published=BusinessPolicy.current().auto_publish and not draft_only and not revision and in_scope
     post.save(update_fields=["thumbnail","content","ai_review_passed","ai_review_note","is_published"])
     archive_generated(image_bytes,title,url,"건설·BIM" if in_scope else "테크·AI")
     work.status="done" if post.is_published else "review"
@@ -197,6 +197,8 @@ class Command(BaseCommand):
         for work in works:
             if work.status!="ready" or BusinessAIReservation.objects.filter(key=work.key).exists():
                 continue
+            if not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출", work.title+" "+str(work.payload.get("evidence",""))):
+                continue
             try:
                 self.stdout.write(run_one(client,work,draft_only=options["draft_only"]))
             except Exception as exc:
@@ -208,6 +210,8 @@ class Command(BaseCommand):
             return
         # Only drafts created by this worker; one independently budgeted revision.
         for work in BusinessWorkItem.objects.filter(kind="rss_article",status="review",payload__post_id__isnull=False).order_by("updated_at")[:20]:
+            if not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출",work.title+" "+str(work.payload.get("evidence",""))):
+                continue
             if BusinessAIReservation.objects.filter(key=work.key+":revision1").exists():
                 continue
             if not Post.objects.filter(pk=work.payload["post_id"],is_published=False,ai_review_passed=False).exists():
