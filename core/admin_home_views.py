@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Count, Q
 from django.shortcuts import render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.utils import timezone
 
 from . import site_stats as stats
@@ -98,6 +99,7 @@ def todo_items(setting, waiting, failures, review_passed, ai_failures_today):
     return items
 
 
+@never_cache
 @user_passes_test(_admin_required)
 def admin_home(request):
     now = timezone.localtime()
@@ -105,8 +107,7 @@ def admin_home(request):
     today_start = _day_start(today)
     month_start = _day_start(today.replace(day=1))
 
-    week_daily, week_visitors = stats.visit_stats(today - timedelta(days=6), today)
-    _month_daily, month_visitors = stats.visit_stats(today - timedelta(days=29), today)
+    week_daily, week_visitors, month_visitors = stats.admin_home_visit_stats(today)
     today_counts = week_daily.get(today, {"visits": 0, "visitors": 0})
 
     week_rows = []
@@ -127,7 +128,13 @@ def admin_home(request):
     ai_month = ai_month_calls(month_start)
     ai_failures_today = GeminiUsageLog.objects.filter(created_at__gte=today_start, is_success=False).count()
 
+    # Only the video studio / explicit legacy view needs the public-site shell.
+    open_video_choice = request.GET.get("video") == "1"
+    full_shell = open_video_choice or request.GET.get("full") == "1"
     return render(request, "core/admin_home.html", {
+        "admin_home_base": "core/base.html" if full_shell else "core/admin_home_fast_base.html",
+        "admin_home_fast_shell": not full_shell,
+        "open_video_choice": open_video_choice,
         "today": today,
         "now": now,
         "today_visits": today_counts["visits"],

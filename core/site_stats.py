@@ -57,3 +57,39 @@ def visit_stats(start_date, end_date):
 
     daily = {day: {"visits": count, "visitors": len(visitors[day])} for day, count in visits.items()}
     return daily, len(everyone)
+
+def admin_home_visit_stats(today):
+    """Exact 7/30-day admin totals without transferring individual visit rows.
+
+    Aggregate in the database using timezone-aware date boundaries and indexed
+    created_at ranges. The distinct 7/30-day totals count each visitor once,
+    independently of the daily counts; bots remain excluded.
+    """
+    tz = timezone.get_current_timezone()
+
+    def boundary(day):
+        return timezone.make_aware(datetime.combine(day, time.min), tz)
+
+    end = boundary(today + timedelta(days=1))
+    week_start = today - timedelta(days=6)
+    month_start = today - timedelta(days=29)
+    people = VisitLog.objects.filter(is_bot=False, created_at__lt=end).order_by()
+    week = people.filter(created_at__gte=boundary(week_start))
+    aggregations = {"week_visitors": Count("visitor_key", distinct=True)}
+    for offset in range(7):
+        day = week_start + timedelta(days=offset)
+        selected = Q(created_at__gte=boundary(day), created_at__lt=boundary(day + timedelta(days=1)))
+        aggregations[f"visits_{offset}"] = Count("pk", filter=selected)
+        aggregations[f"visitors_{offset}"] = Count("visitor_key", distinct=True, filter=selected)
+    week_result = week.aggregate(**aggregations)
+    month_result = people.filter(created_at__gte=boundary(month_start)).aggregate(
+        visitors=Count("visitor_key", distinct=True)
+    )
+    daily = {
+        week_start + timedelta(days=offset): {
+            "visits": week_result[f"visits_{offset}"],
+            "visitors": week_result[f"visitors_{offset}"],
+        }
+        for offset in range(7) if week_result[f"visits_{offset}"]
+    }
+    return daily, week_result["week_visitors"], month_result["visitors"]
