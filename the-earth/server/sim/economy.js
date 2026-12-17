@@ -9,6 +9,7 @@ import { companyName } from './names.js';
 import { rel } from './social.js';
 import { REF_PAY, WORKDAYS, deductions, book, eraPayMul, MIN_WAGE, refMonth, CORP_TAX } from './budget.js';
 import { addFood, condK } from './food.js';
+import { seasonalFood } from './seasons.js';
 
 
 const eraOfAnn = (world, a) => world.countries[a.country]?.era ?? 0;
@@ -507,7 +508,8 @@ export function produce(world, a, dt) {
   a.job.perf = (a.job.perf || 0) + eff * hours;
 
   switch (j.out) {
-    case 'food': addFood(s, j.rate * eff * prod * hours * (era <= 1 ? earlyFood(world, s, a.job.id) : 1), a.job.id); break;
+    // 계절과 남은 짐승·물고기에 따라 (seasons.js): 농사는 일부가 밭의 곡식으로 자라 가을에 거둔다
+    case 'food': addFood(s, seasonalFood(world, s, a.job.id, j.rate * eff * prod * hours * (era <= 1 ? earlyFood(world, s, a.job.id) : 1)), a.job.id); break;
     case 'tech': {
       const pts = j.rate * eff * Math.sqrt(prod) * hours * 0.13 * (0.6 + a.ab.int / 125);
       world.addTech(country, pts, 'job:' + a.job.id);

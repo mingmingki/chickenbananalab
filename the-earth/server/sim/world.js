@@ -2,6 +2,9 @@
 import { onLifeEvent, dailyAchievements, award } from './achieve.js';
 import { challengeHourly } from './challenge.js';
 import { startFirstDay, firstDayTick } from './firstday.js';
+import { seasonDaily, funeral, natureOut } from './seasons.js';
+import { betsDaily } from './bets.js';
+import { seasonOf } from './thoughts.js';
 import { randomUUID } from 'node:crypto';
 import { clamp, rand, pick, chance, gauss, ageOf, dateOf, fmtDate, localHour, YEAR, DAY, ga, neun, reul, wa, ida, fixJosa } from './util.js';
 import { ERAS, DISCOVERIES, BUILDINGS, PUBLIC, JOBS, GOALS, HOME_BY_ERA, SETTLEMENT_LEVELS, INDUSTRIES, SCHOOLS, EDU_NAMES, SHIFTS } from './data.js';
@@ -56,6 +59,7 @@ export class World {
     this.events = [];
     this.chat = [];
     this.creations = new Map();   // 앤들이 지은 노래·이야기·놀이… (culture.js)
+    this.bets = [];               // 예측 대결 (bets.js)
     this.nextEventId = 1;
     this.lastDay = Math.floor(this.clock / DAY);
     this.resetDirty();
@@ -87,6 +91,25 @@ export class World {
     if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
     this.newEvents.push(e);
     return e;
+  }
+  /** 하루에 한 번: 오늘 세상에서 가장 웃기거나 극적인 장면 하나를 골라 모두에게 */
+  bestScene() {
+    const since = this.clock - DAY;
+    const W = { funny: 6, drama: 7, war: 4, tech: 4, town: 2, art: 3, death: 2, family: 1, social: 2, disaster: 3 };
+    let best = null, bs = -1;
+    for (let i = this.events.length - 1; i >= 0; i--) {
+      const e = this.events[i];
+      if (e.t < since) break;
+      if (e.kind === 'best' || W[e.kind] == null || this.bestSeen?.includes(e.id)) continue;
+      const own = e.anns?.some(id => this.anns.get(id)?.owner) ? 3 : 0;
+      const sc = W[e.kind] + e.imp * 1.5 + own + rand() * 3;
+      if (sc > bs) { bs = sc; best = e; }
+    }
+    if (!best || bs < 6) return;
+    this.bestSeen = [...(this.bestSeen || []), best.id].slice(-20);
+    const text = best.text.replace(/^\S+\s/, '');
+    this.news('best', `🎬 오늘의 명장면 — ${text}`, { anns: best.anns, country: best.country, sid: best.sid }, 3);
+    for (const p of Object.values(this.players)) if (p.anns?.length) this.pushNote(p, { t: Math.round(this.clock), ann: best.anns?.[0] ?? null, name: null, text: `오늘의 명장면 — ${text}`, icon: '🎬', lvl: 1, best: true });
   }
   /** 플레이어 알림함 (다시 들어왔을 때 요약, 실시간 알림, 푸시) */
   pushNote(p, n) {
@@ -1239,6 +1262,7 @@ export class World {
         if (chance(0.5)) think(this, b, '미워했지만… 마음이 이상하다.');
       }
     }
+    funeral(this, a);   // 온 마을이 모여 떠나보낸다 (seasons.js)
     const c = this.countries[a.country];
     const title = titleOf(this, a);
     this.news('death', `🕯️ ${title ? title + ' ' : ''}${ga(a.name)} ${age}세로 세상을 떠났다 (${cause})`, { anns: [a.id], country: a.country }, title ? 3 : a.owner ? 2 : 1);
@@ -1252,7 +1276,7 @@ export class World {
     s.need = {};
     s.weather = rollWeather(this, s);
     s.pop = pop;
-    s.food = Math.max(0, s.food * 0.985); // 썩는다
+    s.food = Math.max(0, s.food * (seasonOf(this, s) === '겨울' ? 0.992 : 0.985)); // 썩는다 (겨울엔 덜)
     pantryDaily(s);                         // 곡물·채소·고기·생선… 구성도 오래된 것부터
     const granary = this.findCivic(s, 'granary');
     const cap = 40 + pop * 6 + (granary ? 300 : 0);
@@ -1333,6 +1357,7 @@ export class World {
     this.sinkCache = new Map();
     this.rebuildResidents();
     for (const s of this.settlements.values()) this.settlementDaily(s);
+    for (const s of this.settlements.values()) seasonDaily(this, s);   // 농사 주기·사냥감·가축·의례 (seasons.js)
     for (const a of [...this.anns.values()]) if (a.alive) this.annDaily(a);
     for (const co of this.companies.values()) { companyDaily(this, co); if (!co.dead) kitchenDaily(this, co); }
     for (const c of Object.values(this.countries)) this.countryDaily(c);
@@ -1342,6 +1367,8 @@ export class World {
     let n = 0; for (const a of this.anns.values()) if (a.alive) n++;
     this.alivePop = n;
     dailyAchievements(this);
+    betsDaily(this);
+    this.bestScene();
     if (Math.floor(this.clock / DAY) % 7 === 0) pruneCreations(this);
   }
 
@@ -1375,7 +1402,7 @@ export class World {
     return {
       v: 1, id: this.id, name: this.name, created: this.created, timeScale: this.timeScale, clock: this.clock, nextIdV: this.nextIdV, paused: !!this.paused, worldSeeded: this.worldSeeded, seededFor: this.seededFor,
       nextEventId: this.nextEventId, countries: this.countries, settlements: [...this.settlements.values()], buildings: [...this.buildings.values()],
-      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
+      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
     };
   }
   static fromJSON(o) {
@@ -1388,6 +1415,7 @@ export class World {
     for (const a of o.anns || []) w.anns.set(a.id, a);
     w.players = o.players || {};
     w.creations = new Map((o.creations || []).map(c => [c.id, c]));
+    w.bets = o.bets || [];
     w.events = o.events || [];
     w.chat = o.chat || [];
     w.lastDay = Math.floor(w.clock / DAY);
@@ -1485,7 +1513,7 @@ export class World {
     return {
       id: s.id, name: s.name, country: s.country, tribe: s.tribe || null, lon: s.lon, lat: s.lat, level: s.level, levelName: SETTLEMENT_LEVELS[s.level].name, pop: s.pop, food: Math.round(s.food), founded: s.founded, abandoned: !!s.abandoned, radius: Math.round(s.radius),
       site: s.site, feat: siteFeatures(s), weather: s.weather || null, need: s.needPrev || {}, inst, roads: s.roads || {}, snow: Math.round((s.snow || 0) * 100) / 100,
-      signals: s.signals || {}, culture: townCulture(this, s.id),
+      signals: s.signals || {}, culture: townCulture(this, s.id), nature: natureOut(this, s),
       bus: s.bus ? { open: !!s.bus.open, co: s.bus.co, len: Math.round(s.bus.len), buses: s.bus.buses.length, stops: s.bus.stops.map(st => ({ name: st.name, pos: st.pos, built: !!st.built })) } : null,
       flowTop: Object.entries(s.flowAvg || {}).sort((a, b) => b[1] - a[1]).slice(0, 3),
     };

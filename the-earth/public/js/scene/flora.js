@@ -52,6 +52,7 @@ export class TreeSet {
     const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
     for (const [k, [c, tr]] of Object.entries(this.geo)) {
       this.crowns[k] = new THREE.InstancedMesh(c, cm, n);
+      this.crowns[k].userData.tree = k;   // 누르기용 (나무 종류)
       this.crowns[k].frustumCulled = false; this.crowns[k].count = 0;
       g.add(this.crowns[k]);
       if (tr) {

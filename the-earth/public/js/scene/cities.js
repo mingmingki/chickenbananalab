@@ -930,7 +930,7 @@ export class Cities {
         t.fauna = t.fauna || new Fauna(t.g, t);
         let devR = 0;
         for (const b of t.lastBlds || []) if (b.type !== 'farm') devR = Math.max(devR, Math.hypot(b.x, b.z));
-        t.fauna.spawn({ blds: t.lastBlds || [], era: townEra, biome: t.s.site?.biome, lat: t.s.lat, lon: t.s.lon, T: t.terrain, devR, season: townSea, coast: !!t.s.site?.coast, kind: ty => this.meta.buildings[ty]?.kind });
+        t.fauna.spawn({ blds: t.lastBlds || [], era: townEra, biome: t.s.site?.biome, lat: t.s.lat, lon: t.s.lon, T: t.terrain, devR, season: townSea, coast: !!t.s.site?.coast, kind: ty => this.meta.buildings[ty]?.kind, wildR: t.s.nature?.wildR, herd: t.s.nature?.herd });
         t.fauna.update(time, { night: this.night || 0, rain: WX[t.s.weather?.k]?.rain || 0, P: t.W.P, rot: t.W.rot, hAt: t.hAt, near: dist < 4, close: dist < 0.7 });
       } else if (t.fauna) t.fauna.update(time, { near: false });
       // 신호등 불빛 (빨강 → 초록 → 노랑, 공사 마지막 시험 운영은 노란불 깜빡)
@@ -993,6 +993,40 @@ export class Cities {
         let o = h.object; while (o && o.userData.bid == null) o = o.parent;
         if (o && (!best || h.distance < best.distance)) best = { distance: h.distance, bid: o.userData.bid };
       }
+    }
+    return best;
+  }
+
+  /** 자연 누르기: 짐승(화면에서 가까운 것) · 나무 · 물. { kind, sp, sid } */
+  pickAnimal(camera, x, y, w, h, maxPx = 22) {
+    let best = null, bd = maxPx;
+    const v = new THREE.Vector3();
+    for (const t of this.towns.values()) {
+      if (!t.g.visible || !t.fauna?.shown?.length) continue;
+      for (const a of t.fauna.shown) {
+        v.set(a.x, a.y, a.z).applyMatrix4(t.g.matrix).project(camera);
+        if (v.z > 1) continue;
+        const d = Math.hypot((v.x + 1) / 2 * w - x, (1 - v.y) / 2 * h - y);
+        if (d < bd) { bd = d; best = { kind: 'animal', sp: a.sp, wild: a.wild, sid: t.s.id }; }
+      }
+    }
+    return best;
+  }
+  pickNature(raycaster) {
+    let best = null;
+    for (const t of this.towns.values()) {
+      if (!t.g.visible) continue;
+      const objs = [];
+      if (t.trees) for (const k in t.trees.crowns) if (t.trees.crowns[k].count && t.trees.crowns[k].visible) objs.push(t.trees.crowns[k]);
+      if (t.riverMesh?.visible) objs.push(t.riverMesh);
+      if (t.nature?.water?.visible) objs.push(t.nature.water);
+      if (!objs.length) continue;
+      const hits = raycaster.intersectObjects(objs, false);
+      if (!hits.length) continue;
+      const hit = hits[0], o = hit.object;
+      if (best && hit.distance >= best.distance) continue;
+      if (o.userData.tree) best = { distance: hit.distance, kind: 'tree', sp: o.userData.tree, sid: t.s.id };
+      else best = { distance: hit.distance, kind: 'water', river: o === t.riverMesh, sid: t.s.id };
     }
     return best;
   }

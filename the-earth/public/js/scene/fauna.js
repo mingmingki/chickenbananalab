@@ -194,7 +194,9 @@ export class Fauna {
    */
   spawn(env) {
     const { blds, era, biome, lat, lon, T, season } = env;
-    const key = `${era}|${season}|${blds.length}|${Math.round(env.devR / 40)}`;
+    // 서버가 센 들짐승·가축 (seasons.js): 많이 잡으면 화면에서도 준다
+    const wildMul = Math.max(0.12, Math.min(1.1, env.wildR ?? 1)), herdN = env.herd;
+    const key = `${era}|${season}|${blds.length}|${Math.round(env.devR / 40)}|${Math.round(wildMul * 5)}|${herdN == null ? 'x' : Math.round(Math.log2(1 + herdN))}`;
     if (key === this.key) return;
     this.key = key;
     const seed = this.t.s.id * 7.13;
@@ -215,7 +217,7 @@ export class Fauna {
     const desert = biome === 'desert', snow = biome === 'snow', tropical = biome === 'tropical';
 
     // ── 기르는 짐승: 목장(밭의 일부)과 집 마당 ──
-    if (era >= 1) {
+    if (era >= 1 && (herdN == null ? era >= 2 : herdN > 0)) {
       const herdKinds = desert ? ['camel', 'goat', 'sheep'] : snow ? ['reindeer', 'sheep'] : andes ? ['llama', 'sheep', 'cow'] : rice && tropical ? ['buffalo', 'pig', 'goat'] : rice ? ['cow', 'pig', 'goat', 'cow'] : ['cow', 'sheep', 'pig', 'goat', 'cow'];
       if (era >= 2 && !desert) herdKinds.push('horse');
       let n = 0;
@@ -224,7 +226,7 @@ export class Fauna {
         const hv = R(b.id, 3);
         if (hv < 0.45) {   // 목장
           const sp = pick(herdKinds, R(b.id, 5));
-          const cnt = Math.round((3 + R(b.id, 7) * 9) * cap);
+          const cnt = Math.round((3 + R(b.id, 7) * 9) * cap * (herdN != null ? Math.min(1.2, 0.3 + herdN / 40) : 1));
           for (let i = 0; i < cnt && n < 260 * cap; i++, n++) add(sp, b.x + (r() - 0.5) * b.w * 0.6, b.z + (r() - 0.5) * b.d * 0.6, { rad: Math.min(b.w, b.d) * 0.3 });
         } else if (rice && hv < 0.75) {   // 논: 오리·백로
           for (let i = 0; i < 2 + Math.floor(R(b.id, 9) * 4); i++) add(R(b.id, 11 + i) < 0.5 ? 'duck' : 'egret', b.x + (r() - 0.5) * b.w * 0.7, b.z + (r() - 0.5) * b.d * 0.7, { rad: 6 });
@@ -244,7 +246,7 @@ export class Fauna {
       if (era >= 2 && R(b.id, 29) < 0.25) add('cat', b.x - side * (b.w / 2 + 1.5), b.z, { rad: 6 });
     }
     // ── 들짐승: 마을 밖 숲과 들 ──
-    const wildK = Math.max(0.2, 1 - era * 0.12) * cap;
+    const wildK = Math.max(0.2, 1 - era * 0.12) * cap * wildMul;
     const wild = desert ? [['camel', 3], ['fox', 3]] : snow ? [['reindeer', 4], ['arcticfox', 3], ['wolf', 1], ...(env.coast ? [['polarbear', 1]] : [])]
       : tropical && africa ? [['elephant', 2], ['antelope', 3], ['zebra', 2], ['monkey', 3]]
       : tropical ? [['monkey', 4], ['boar', 2], ...(southAsia ? [['elephant', 2]] : []), ['deer', 2]]
@@ -328,6 +330,7 @@ export class Fauna {
     const bank = new THREE.Quaternion(), zAx = new THREE.Vector3(0, 0, 1);
     const idx = new Map();
     for (const [sp, e] of this.meshes) { idx.set(sp, 0); e.im.visible = near; }
+    this.shown = [];   // 누르기용: 지금 보이는 짐승의 자리 (마을 묶음 좌표)
     if (!near) { if (this.firefly) this.firefly.visible = false; return; }
     for (const a of this.list) {
       const e = this.meshes.get(a.sp);
@@ -372,6 +375,7 @@ export class Fauna {
       m.compose(p, q, s);
       e.im.setMatrixAt(i, m);
       e.im.setColorAt(i, col.set(a.col));
+      if (this.shown.length < 600) this.shown.push({ sp: a.sp, x: wx, y: y + 0.4 * a.size, z: wz, herd: !!a.herd, wild: !!a.herd && !a.fly && !a.bug && !a.ground });
       const glide = SPECIES[a.sp].glide && Math.sin(T0 * 0.3 + a.ph) > 0.2 ? 0.15 : 1;
       e.anim.setXYZ(i, a.ph, a.fly || a.bug ? glide : go, a.peck || a.ground ? (1 - go) * awake : (1 - go) * awake * 0.9);
     }

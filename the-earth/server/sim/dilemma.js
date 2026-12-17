@@ -16,6 +16,7 @@ import { remember, think, feel, lifeEvent, ageStage } from './ann.js';
 import { rel, updateKind, attraction, converse } from './social.js';
 import { seeDoctor } from './illness.js';
 import { addFood } from './food.js';
+import { voidBet } from './bets.js';
 import { JOBS, ERAS, INDUSTRIES, SCHOOLS, BUILDINGS } from './data.js';
 import { openings, apply, leaveJob, jobTitle } from './economy.js';
 import { book, refMonth, perUnit, ERA_MONEY } from './budget.js';
@@ -952,7 +953,7 @@ D('join_raid', {
       O('home', '남아서 마을을 지킨다', x => x.a.tr.N * 0.4 + x.a.val.family * 0.3, x => { if (!pl.hide.includes(x.a.id)) pl.hide.push(x.a.id); return '마을에 남아 아이들과 노인들을 지키기로 했다'; }),
       O('stop', '습격을 말린다', x => x.a.tr.A * 0.6 - x.a.amb * 0.2, x => {
         const win = x.w.influence(x.a) + gauss() * 15 > (L ? x.w.influence(L) : 0) + 10;
-        if (win) { x.w.countries[d.c].raids = (x.w.countries[d.c].raids || []).filter(r => r !== pl); x.rep(5); x.w.news('town', `🕊️ ${ga(x.a.name)} 족장을 설득해 ${tribeLabel(TB(x, d.c, d.foe))} 습격을 막았다`, { anns: [x.a.id], country: d.c }, 2); return { t: '족장을 설득해 습격을 그만두게 했다', v: 1 }; }
+        if (win) { x.w.countries[d.c].raids = (x.w.countries[d.c].raids || []).filter(r => r !== pl); voidBet(x.w, 'raid:' + pl.id); x.rep(5); x.w.news('town', `🕊️ ${ga(x.a.name)} 족장을 설득해 ${tribeLabel(TB(x, d.c, d.foe))} 습격을 막았다`, { anns: [x.a.id], country: d.c }, 2); return { t: '족장을 설득해 습격을 그만두게 했다', v: 1 }; }
         if (L) x.bond(L, -8); return { t: '말렸지만 족장은 듣지 않았다', v: -1 };
       }),
     ];

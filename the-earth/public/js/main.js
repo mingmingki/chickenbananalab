@@ -503,6 +503,12 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
     };
     hud.pollPlay(true);
   }
+  // 예측 대결 (구경꾼도 볼 수 있다)
+  hud.betApi = { get: () => api(`/api/servers/${ctx.server.id}/bets${ctx.session ? `?token=${encodeURIComponent(ctx.session.token)}` : ''}`) };
+  hud.onBet = async (id, k) => {
+    if (!ctx.session) return hud.toast('내 앤이 있어야 맞힐 수 있어요');
+    try { hud.bets = await api(`/api/servers/${ctx.server.id}/bets/${encodeURIComponent(id)}`, { token: ctx.session.token, k }); sound.sfx('click'); hud.toast('골랐어요! 결과가 나오면 알려 드릴게요'); hud.renderLeft(true); } catch (e) { hud.toast(e.message); }
+  };
   hud.onTree = async id => {
     if (!id) return;
     const t = await api(`/api/servers/${ctx.server.id}/tree/${id}`).catch(e => { hud.toast(e.message); return null; });
@@ -519,6 +525,7 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
     const b = state.buildings.get(bid), k = meta.buildings[b?.type]?.kind;
     if (b && (k === 'home' || b.co || k === 'work' || k === 'farm')) hud.showBuilding(bid); else hud.buildingTip(bid, x, y);
   };
+  w3d.onNaturePick = (n, x, y) => hud.natureTip(n, x, y);
   w3d.onTownClick = sid => hud.flyTown(sid);
   w3d.onEmptyClick = () => {};
   w3d.rig.onUserMove = () => { if (hud?.detail) hud.renderAnn(); };
@@ -555,7 +562,7 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
 }
 
 boot().catch(e => { console.error(e); $('#loading').innerHTML = `<p>불러오기 실패: ${esc(e.message)}</p>`; });
-window.__earth = { state, get w3d() { return w3d; }, ctx };
+window.__earth = { state, get w3d() { return w3d; }, get hud() { return hud; }, ctx };
 // 화면이 들여다보는 마을이 바뀌면 서버에 알린다 (그 마을 사람들의 위치만 받는다)
 setInterval(() => {
   const v = w3d?.cities?.viewSids;

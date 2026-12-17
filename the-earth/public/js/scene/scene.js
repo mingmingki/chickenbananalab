@@ -127,7 +127,13 @@ export class World3D {
     if (hit?.annId) return this.onAnnPick?.(hit.annId);
     const near = this.cities.nearestAnnOnScreen(this.state, this.camera, x, y, rect.width, rect.height);
     if (near) return this.onAnnPick?.(near);
+    // 짐승을 누르면 (화면에서 가까운 것) — 건물보다 먼저
+    const an = this.cities.pickAnimal(this.camera, x, y, rect.width, rect.height, e.pointerType === 'mouse' ? 14 : 24);
+    if (an) return this.onNaturePick?.(an, e.clientX, e.clientY);
     if (hit?.bid) return this.onBuildingPick?.(hit.bid, e.clientX, e.clientY);
+    // 나무 · 강 · 바다
+    const nat = this.cities.pickNature(this.ray);
+    if (nat) return this.onNaturePick?.(nat, e.clientX, e.clientY);
     this.onEmptyClick?.();
   }
 

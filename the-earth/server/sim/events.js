@@ -11,6 +11,8 @@ import { fmtMoney } from './dilemma.js';
 import { addFood } from './food.js';
 import { fallIll, seeDoctor } from './illness.js';
 import { leaderTitle } from './tribes.js';
+import { makeCreation } from './culture.js';
+import { fixJosa } from './util.js';
 
 const EV = [];
 /** 사건 정의: id, [최소 나이, 최대 나이), 하루 확률, 조건, 실행, 재발 간격(일) */
@@ -70,8 +72,26 @@ function ctxOf(world, a, base) {
     coworker: () => { const co = a.job?.co && world.companies.get(a.job.co); return co ? pick(near(co.emp.filter(id => id !== a.id))) : null; },
     adult: () => pick(others(b => ageOf(b, now) >= 25)),
     J: (name, josa) => ({ ga, wa, reul, neun }[josa](name)),
+    crush: () => { let best = null; for (const id in a.rels) { const r = a.rels[id]; if (r.r >= 35 && !(a.partner == +id || a.spouse == +id)) { const b = world.anns.get(+id); if (b?.alive && b.sid === a.sid && (!best || r.r > a.rels[best.id].r)) best = b; } } return best; },
+    // 웃긴 일: 연대기·속마음에 남고, 내 앤이면 알림, 가끔은 마을 소식이 된다 ('오늘의 명장면' 후보)
+    funny: (text, icon = '😂', who = []) => {
+      const t = text.replace(/^./, ch => ch);
+      remember(world, a, t, 4, 0.2, who, 'funny');
+      lifeEvent(world, a, t, icon);
+      const p = a.owner && world.players[a.owner];
+      if (p) world.pushNote(p, { t: Math.round(now), ann: a.id, name: a.name, text: t, icon, lvl: 1 });
+      if (a.owner || chance(0.06)) world.news('funny', `${icon} ${ga(a.name)} ${t}`, { anns: [a.id, ...who], country: a.country, sid: a.sid }, a.owner ? 2 : 1);
+    },
+    // 극적인 일 (삼각관계·질투·화해…): 둘 다 기억하고, 내 앤이 얽혀 있으면 알림, 마을 소식
+    drama: (text, who = [], icon = '💥', imp = 1) => {
+      const ids = [a.id, ...who.map(b => b.id)];
+      const own = ids.some(id => world.anns.get(id)?.owner);
+      if (own || chance(0.3)) world.news('drama', `${icon} ${text}`, { anns: ids, country: a.country, sid: a.sid }, own ? 2 : imp);
+      for (const x of [a, ...who]) { const p = x.owner && world.players[x.owner]; if (p) world.pushNote(p, { t: Math.round(now), ann: x.id, name: x.name, text: fixJosaE(text), icon, lvl: 2 }); }
+    },
   };
 }
+const fixJosaE = t => fixJosa(t);
 
 // ═══ 아기 (0~4세) ═══
 E('first_smile', [0, 0.6], 0.04, null, c => { c.life('처음으로 방긋 웃었다', '😊'); const p = c.parent(); c.other(p, `${c.a.name}이(가) 처음으로 웃었다`, 6, 0.9); }, ONCE);
@@ -381,6 +401,67 @@ E('holiday', [0, 120], 0.9, c => c.era >= 1 && holiday(c) && (c.parent() || c.ki
 }, 300);
 
 /** 하루 한 번: 이 앤에게 일어날 수 있는 일 중 하나 */
+// ═══ 웃긴 일 (BitLife 처럼 말하고 싶어지는 순간들) ═══
+const NICK = [['느림보', a => a.tr.C < 35], ['먹보', a => (a.fd?.bmi ?? 22) > 25], ['수다쟁이', a => a.tr.E > 70], ['잠꾸러기', a => a.nd.energy < 40], ['꾀돌이', a => a.ab.int > 70], ['울보', a => a.tr.N > 70], ['장사', a => a.ab.ath > 72], ['멋쟁이', a => a.ab.cha > 72], ['고집쟁이', a => a.tr.A < 30], ['겁쟁이', a => a.tr.N > 60 && a.ab.ath < 45]];
+E('f_mud', [4, 12], 0.006, c => c.era <= 4, c => { c.funny(`${pick(['진흙탕에서 미끄럼을 타다', '논두렁에서 개구리를 쫓다', '비 온 뒤 웅덩이마다 뛰어들다'])} 온몸이 흙투성이가 되어 ${c.a.parents.length ? '엄마에게' : '어른들에게'} 혼났다`, '🐸'); c.fun(20); }, 90);
+E('f_tooth', [5, 9], 0.012, null, c => { c.funny(c.era <= 4 ? '빠진 이를 지붕 위로 던지며 "헌 이 줄게 새 이 다오!" 하고 외쳤다' : '빠진 이를 베개 밑에 넣고 잤다. 아침에 보니 그대로였다', '🦷'); }, ONCE);
+E('f_chicken', [4, 11], 0.005, c => c.era >= 1 && c.era <= 4, c => { c.funny('마당의 닭을 쫓다가 오히려 닭에게 쫓겨 울며 돌아왔다', '🐔'); c.stress(3); }, 200);
+E('f_honey', [4, 12], 0.005, null, c => { const p = c.parent(); c.funny(`몰래 ${c.era <= 2 ? '꿀' : '엿'}을 퍼먹다 입가에 묻은 것 때문에 딱 걸렸다`, '🍯', p ? [p.id] : []); if (p) think(c.w, p, '입가에 다 묻혀 놓고 안 먹었다고… 웃음을 참느라 혼났다.'); }, 200);
+E('f_hiccup', [3, 80], 0.003, null, c => { const b = c.peer(6) || c.parent(); c.funny(`딸꾹질이 멈추지 않아${b ? ` ${ga(b.name)}` : ''} 뒤에서 "왁!" 하고 놀래 주었다. …딸꾹질은 그대로였다`, '😳', b ? [b.id] : []); }, 300);
+E('f_voice', [13, 17], 0.01, c => c.a.gender === 'M' && c.crush(), c => { const b = c.crush(); c.funny(`${b.name} 앞에서 말하다 목소리가 꽥 갈라졌다. 쥐구멍에 숨고 싶었다`, '😖', [b.id]); c.feel(-6, '창피함', b.name); }, ONCE);
+E('f_sleeptalk', [12, 30], 0.006, c => c.crush() && (c.sibling() || c.parent()), c => { const b = c.crush(), w = c.sibling() || c.parent(); c.funny(`잠꼬대로 "${b.name}…" 하고 불렀다. ${ga(w.name)} 다 들었다. 한 달 동안 놀림받았다`, '😴', [w.id]); c.feel(-5, '창피함'); }, 365);
+E('f_showoff', [13, 25], 0.006, c => c.crush(), c => { const b = c.crush(); const what = c.era <= 2 ? pick(['나무에 오르다 바지가 쭉 찢어졌다', '돌을 멀리 던지다 엉덩방아를 찧었다', '물수제비를 뜨다 강에 빠졌다']) : pick(['자전거로 묘기를 부리다 넘어졌다', '농구공을 던지다 얼굴에 맞았다']); c.funny(`${b.name} 앞에서 멋을 부리다 ${what}`, '🙈', [b.id]); if (chance(0.5)) { const r = rel(b, c.a); r.r = clamp((r.r || 0) + 6); c.other(b, `${ga(c.a.name)} 내 앞에서 넘어졌다. 좀 귀여웠다`, 3, 0.5); } }, 120);
+E('f_sneeze', [16, 45], 0.006, c => c.crush() && !c.a.partner && !c.a.spouse, c => { const b = c.crush(); c.funny(`${b.name}에게 고백하려던 바로 그 순간 재채기가 터졌다. 분위기가 날아갔다`, '🤧', [b.id]); if (chance(0.5)) { const r = rel(b, c.a); r.r = clamp((r.r || 0) + 8); c.other(b, `${ga(c.a.name)} 무슨 말을 하려다 재채기를 했다. 웃겨서 자꾸 생각난다`, 3, 0.6); } else c.feel(-6, '민망함', b.name); }, 200);
+E('f_rabbit', [15, 60], 0.006, c => c.a.job?.id === 'hunter' || (c.era <= 1 && c.a.gender === 'M'), c => { c.funny(`사냥에 나섰다가 덤불에서 튀어나온 토끼에 놀라 엉덩방아를 찧었다. 사냥 동무들이 두고두고 놀린다`, '🐇'); c.a.fame = clamp((c.a.fame || 0) + 1, 0, 100); }, 300);
+E('f_river', [6, 70], 0.004, c => c.feat.river || c.feat.lake, c => { c.funny(`징검다리를 건너다 미끄러져 강물에 풍덩 빠졌다${chance(0.4) ? '. 손에는 물고기 한 마리가 들려 있었다' : ''}`, '💦'); c.health(-1); }, 200);
+E('f_fart', [12, 80], 0.003, c => c.era <= 2, c => { const L = c.w.anns.get(c.c.tribes ? Object.values(c.c.tribes).find(t => t && !t.gone && t.sids?.includes(c.s.id))?.chief : c.c.leader); c.funny(`${L && L.id !== c.a.id ? `${leaderTitle(c.c)} ${L.name}이(가) 중요한 말을 하는 사이` : '모두가 숨죽인 순간'} 커다랗게 방귀를 뀌었다. 온 마을이 웃음바다가 되었다. 별명은 '방귀 대장'`, '💨'); c.a.nick = '방귀 대장'; c.a.fame = clamp((c.a.fame || 0) + 1, 0, 100); }, ONCE);
+E('f_wrongname', [25, 80], 0.003, c => { const sp = c.partner(); return c.a.spouse && sp && Object.keys(c.a.rels).some(id => c.a.rels[id].ex); }, c => { const sp = c.partner(), exId = Object.keys(c.a.rels).find(id => c.a.rels[id].ex); const ex = c.w.anns.get(+exId); c.funny(`${sp.name}을(를) 옛 연인 '${ex?.name || '그 사람'}'의 이름으로 불렀다. 사흘 동안 혼자 밥을 먹었다`, '😬', [sp.id]); c.bond(sp, -6, 0); c.other(sp, `${ga(c.a.name)} 나를 옛 연인 이름으로 불렀다!`, 5, -0.5); }, 400);
+E('f_burnt', [14, 80], 0.004, c => (c.a.sk.cooking || 0) < 30, c => { c.funny(`${pick(['죽을 새까맣게 태워', '고기를 숯으로 만들어', '떡을 시커멓게 구워'])} 온 집에 연기가 자욱했다. 식구들은 말없이 먹었다`, '🔥'); }, 200);
+E('f_goat', [8, 80], 0.004, c => c.s.herd > 3, c => { c.funny(`기르던 ${pick(['염소', '양', '소'])}가 ${pick(['널어 둔 빨래를 몽땅 뜯어 먹었다', '지붕에 올라가 내려오질 않았다', '밭의 채소를 싹 먹어 치웠다'])}`, '🐐'); c.stress(4); }, 200);
+E('f_birdpoop', [10, 90], 0.003, null, c => { c.funny(`${pick(['중요한 날', '새 옷을 입은 날', '고백하러 가는 길에'])} 머리에 새똥을 맞았다. 어르신들은 좋은 일이 생길 거라고 했다`, '🐦'); if (chance(0.3)) { c.money(c.wage * 2); c.life('정말로 좋은 일이 생겼다 — 길에서 귀한 것을 주웠다', '🍀'); } }, 300);
+E('f_dance', [12, 50], 0.003, c => c.a.tr.E > 50, c => { const cr = makeCreation(c.w, c.a, 'dance'); c.funny(`잔치에서 춤을 추다 꽈당 넘어졌는데, 다들 그게 새 춤인 줄 알고 따라 했다${cr ? ` — 이름하여 '${cr.name}'` : ''}`, '💃'); c.fun(25); }, 400);
+E('f_nick', [8, 60], 0.004, c => !c.a.nick && NICK.some(([, f]) => f(c.a)), c => { const ok = NICK.filter(([, f]) => f(c.a)); const [n] = pick(ok); c.a.nick = n; c.funny(`'${n}'(이)라는 별명을 얻었다. ${pick(['싫지만 이미 늦었다', '은근히 마음에 든다', '아무리 아니라고 해도 소용없다'])}`, '🏷️'); }, ONCE);
+E('f_snore', [30, 90], 0.003, c => c.a.home, c => { c.funny('코를 너무 심하게 골아 식구들이 마당에 나가서 잤다', '😪'); }, 300);
+E('f_elderstory', [60, 100], 0.004, c => c.grandkid() || c.peer(60), c => { const k = c.grandkid(); c.funny(`${k ? `손주 ${k.name}에게` : '아이들에게'} 옛이야기를 들려주다 결말을 까먹었다. 아이들이 저마다 결말을 지어냈다`, '📜', k ? [k.id] : []); if (k) c.bond(k, 5, 4); }, 200);
+E('f_wrestle', [60, 85], 0.004, c => c.a.ab.ath > 50, c => { const b = c.peer(50); c.funny(`젊은이${b ? ` ${b.name}` : ''}와(과) 씨름을 했는데 이겼다! "나 아직 안 죽었다!" 하고 큰소리쳤다`, '💪', b ? [b.id] : []); c.a.fame = clamp((c.a.fame || 0) + 2, 0, 100); }, 300);
+E('f_drunk', [20, 70], 0.003, c => c.era >= 1, c => { c.funny(`${c.era <= 2 ? '술' : c.era <= 4 ? '막걸리' : '소주'}에 거나하게 취해 ${pick(['지붕 위에 올라가 노래를 불렀다', '남의 집에 들어가 잤다', '나무에게 고백을 했다', '집에 가는 길을 세 번 잃었다'])}`, '🍶'); c.health(-1); }, 200);
+E('f_shoe', [6, 70], 0.003, c => c.era <= 3, c => { c.funny('짚신 한 짝을 잃어버려 하루 종일 한 발로 뛰어다녔다', '👣'); }, 300);
+E('f_sing', [10, 80], 0.003, c => (c.a.sk.art || 0) < 20 && c.a.tr.E > 55, c => { c.funny(`목청껏 노래를 불렀더니 ${pick(['개들이 따라 울었다', '아기가 울음을 터뜨렸다', '새들이 날아가 버렸다'])}. 본인은 아주 만족했다`, '🎤'); c.fun(15); }, 200);
+
+// ═══ 극적인 일: 삼각관계 · 질투 · 비밀 · 앙숙의 화해 ═══
+E('d_triangle', [15, 45], 0.01, c => { const b = c.crush(); if (!b) return false; return c.w.residents(c.s.id).some(x => x.id !== c.a.id && x.id !== b.id && (x.rels[b.id]?.r || 0) >= 40); }, c => {
+  const b = c.crush(); const x = c.w.residents(c.s.id).find(y => y.id !== c.a.id && y.id !== b.id && (y.rels[b.id]?.r || 0) >= 40);
+  for (const [p, q] of [[c.a, x], [x, c.a]]) { const r = rel(p, q); r.a = clamp(r.a - 15, -100, 100); updateKind(c.w, p, q); }
+  c.mem(`${neun(x.name)}도 ${reul(b.name)} 좋아한다는 걸 알아 버렸다`, 7, -0.6, [x.id, b.id]);
+  c.other(x, `${neun(c.a.name)}도 ${reul(b.name)} 좋아한다. 질 수 없다`, 6, -0.4);
+  think(c.w, c.a, `${x.name}… 하필이면.`);
+  c.drama(`삼각관계 — ${wa(c.a.name)} ${neun(x.name)} 둘 다 ${reul(b.name)} 좋아한다. ${b.name}의 마음은?`, [x, b], '💘');
+}, 150);
+E('d_jealous', [17, 70], 0.008, c => { const sp = c.partner(); if (!sp || sp.sid !== c.s.id) return false; return Object.entries(sp.rels).some(([id, r]) => +id !== c.a.id && (r.r || 0) >= 25 && c.w.clock - (r.last || 0) < DAY * 2); }, c => {
+  const sp = c.partner(); const [xid] = Object.entries(sp.rels).find(([id, r]) => +id !== c.a.id && (r.r || 0) >= 25 && c.w.clock - (r.last || 0) < DAY * 2); const x = c.w.anns.get(+xid);
+  if (!x) return;
+  c.bond(sp, -8, 0); const rx = rel(c.a, x); rx.a = clamp(rx.a - 12, -100, 100); updateKind(c.w, c.a, x);
+  c.mem(`${ga(sp.name)} ${wa(x.name)} 웃으며 이야기하는 걸 봤다. 속이 뒤집혔다`, 6, -0.6, [sp.id, x.id]);
+  c.feel(-12, '질투', sp.name); c.stress(10);
+  c.drama(`${ga(c.a.name)} ${ga(sp.name)} ${wa(x.name)} 다정하게 이야기하는 걸 보고 질투가 폭발했다 — 둘은 크게 다퉜다`, [sp, x], '😤');
+}, 120);
+E('d_secret', [12, 30], 0.006, c => c.crush() && c.friend(), c => {
+  const b = c.crush(), f = c.friend();
+  if (!f || f.id === b.id) return;
+  c.bond(f, -10, 0); const rb = rel(b, c.a); rb.r = clamp((rb.r || 0) + 10); rb.f = clamp(rb.f + 5);
+  c.mem(`${ga(f.name)} 내 짝사랑을 ${b.name}에게 말해 버렸다!`, 6, -0.5, [f.id, b.id]);
+  c.other(b, `${ga(c.a.name)} 나를 좋아한대… 정말?`, 5, 0.5);
+  c.drama(`${ga(f.name)} ${c.a.name}의 짝사랑을 ${b.name}에게 말해 버렸다! ${neun(c.a.name)} 얼굴이 새빨개졌고, ${neun(b.name)}… 싫지 않은 눈치다`, [f, b], '🤫');
+}, 365);
+E('d_rivals', [10, 80], 0.0015, c => Object.entries(c.a.rels).some(([id, r]) => r.a <= -25 && c.w.anns.get(+id)?.alive && c.w.anns.get(+id)?.sid === c.s.id), c => {
+  const [id] = Object.entries(c.a.rels).find(([i, r]) => r.a <= -25 && c.w.anns.get(+i)?.alive && c.w.anns.get(+i)?.sid === c.s.id); const b = c.w.anns.get(+id);
+  const how = c.era <= 2 ? pick(['함께 멧돼지에게 쫓기다', '불어난 강물에 같이 휩쓸릴 뻔하다', '사냥터에서 길을 잃고 하룻밤을 같이 지새우다']) : pick(['정전된 엘리베이터에 같이 갇혔다가', '폭우에 같은 처마 밑에 서 있다가', '같은 날 같은 사람에게 차였다는 걸 알고']);
+  for (const [p, q] of [[c.a, b], [b, c.a]]) { const r = rel(p, q); r.a = clamp(r.a + 45, -100, 100); r.f = clamp(r.f + 10); updateKind(c.w, p, q); }
+  c.mem(`앙숙이던 ${wa(b.name)} ${how} 친구가 되었다`, 7, 0.8, [b.id]);
+  c.other(b, `${wa(c.a.name)} ${how} 친구가 되었다. 사람 일은 모른다`, 6, 0.7);
+  c.drama(`앙숙이던 ${wa(c.a.name)} ${b.name} — ${how} 친구가 되었다`, [b], '🤝');
+}, 400);
+
 export function runEvents(world, a, base) {
   if (a.travel) return;
   const age = base.age;
@@ -471,16 +552,7 @@ function settlementEvents(world, s, w, f) {
     world.news('disaster', `☀️ 가뭄: ${s.name}에 한 달 가까이 비가 오지 않는다`, { sid: s.id, country: s.country }, 1);
   }
   if (s.droughtUntil && world.clock < s.droughtUntil) s.food = Math.max(0, s.food - res.length * 0.4);
-  // 풍년
-  if (w.season === '가을' && d.day === 15 && d.month === (s.lat < 0 ? 4 : 10)) {
-    const farms = s.buildings.filter(id => world.buildings.get(id)?.type === 'farm').length;
-    if (farms && !(s.droughtUntil && world.clock - s.droughtUntil < DAY * 60)) {
-      addFood(s, farms * 40, 'farmer');
-      everyone(world, s, `풍년이다! ${s.name}에 추수 잔치가 열렸다`, 5, 0.8);
-      for (let i = 0; i < Math.min(12, res.length); i++) { const a = pick(res), b = pick(res); if (a !== b) { const r = rel(a, b), rb = rel(b, a); r.f = clamp(r.f + 3); rb.f = clamp(rb.f + 3); r.a = clamp(r.a + 3, -100, 100); rb.a = clamp(rb.a + 3, -100, 100); } }
-      world.news('town', `🌾 ${s.name} 추수 잔치 — 풍년`, { sid: s.id, country: s.country }, 1);
-    }
-  }
+  // 풍년·흉년은 가을걷이에서 (seasons.js)
   // 지진 (산이 많은 곳, 드물게)
   if (f.mountain && chance(0.00025)) {
     let lost = 0;

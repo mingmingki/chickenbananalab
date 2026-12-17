@@ -9,7 +9,7 @@ const FEEL = { yes: ['내켜 함', 'yes'], meh: ['그럭저럭', 'meh'], no: ['�
 const KIND = { song: '노래', story: '이야기', game: '놀이', dish: '음식', tool: '도구', saying: '속담', dance: '춤' };
 
 /** 남은 시간 (게임 분 → 현실 분) */
-function realLeft(gameMin, scale) {
+export function realLeft(gameMin, scale) {
   const sec = Math.max(0, gameMin) * 60 / Math.max(1, scale || 24);
   if (sec < 60) return '곧';
   const m = Math.round(sec / 60);
@@ -143,4 +143,40 @@ export function treeSheet(sheet, t, { myId, onAnn } = {}) {
     <p class="sub small" style="margin-top:10px">노란 테두리는 내 앤, 보라는 다른 플레이어의 앤이에요. 누르면 그 사람에게 날아가요.</p>
     <div class="acts"><button class="btn ghost" data-m="close">닫기</button></div>`;
   return sheet(html, (a, ctx) => { if (a.startsWith('ann:')) { ctx.close(); onAnn?.(+a.slice(4)); } }, { wide: true });
+}
+
+/** 예측 대결: 소식 탭 맨 위 */
+export function betsHTML(b, { now, scale, canPick }) {
+  if (!b || (!b.open.length && !b.waiting.length && !b.done.length)) return '';
+  const card = (x, mode) => {
+    const res = x.result ? x.opts.find(o => o.k === x.result)?.t : null;
+    const hit = x.result && x.mine ? x.mine === x.result : null;
+    return `<div class="bet-card ${mode}"><div class="bt">${x.icon} ${esc(x.title)}</div>
+      <div class="bopts">${x.opts.map(o => `<button class="bopt ${x.mine === o.k ? 'on' : ''} ${x.result === o.k ? 'win' : ''}" data-bet="${x.id}" data-k="${o.k}" ${mode !== 'open' || !canPick ? 'disabled' : ''}><span>${esc(o.t)}</span><small>${x.n ? x.share[o.k] + '%' : ''}</small></button>`).join('')}</div>
+      <div class="sub small bmeta">${mode === 'open' ? `마감 ${realLeft(x.closes - now, scale)} · ${x.n}명이 골랐어요${x.mine ? ' · 내 선택 ✓' : canPick ? '' : ' · 내 앤이 있으면 맞힐 수 있어요'}` : mode === 'wait' ? '마감 — 결과를 기다리는 중' : `결과: ${esc(res || '')}${hit === true ? ' · 🎯 맞혔다!' : hit === false ? ' · 빗나감' : ''}`}</div></div>`;
+  };
+  return `<div class="sec">🎯 맞혀 보세요 ${b.me?.n ? `<span class="chip">맞힌 판 ${b.me.ok}/${b.me.n}${b.me.streak >= 2 ? ` · ${b.me.streak}연속` : ''}</span>` : ''}</div>
+    ${b.open.map(x => card(x, 'open')).join('')}${b.waiting.map(x => card(x, 'wait')).join('')}
+    ${b.done.length ? `<details class="bet-done"><summary class="sub small">지난 판 ${b.done.length}개</summary>${b.done.map(x => card(x, 'done')).join('')}</details>` : ''}
+    ${!b.open.length ? '<p class="sub small" style="margin:2px 2px 8px">지금 열린 판이 없어요. 부족이 습격 채비를 하거나 전쟁이 나면 열려요.</p>' : ''}`;
+}
+
+/** 마을 창: 철따라 (농사·곳간·들짐승·물고기·가축) */
+export function natureTownHTML(n, { now, scale }) {
+  if (!n) return '';
+  const G = { good: ['🌾', '풍년'], ok: ['🌾', '평년'], bad: ['🥀', '흉년'] };
+  const pct = (a, b) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
+  const wild = n.wild.filter(w => w.k > 0).sort((a, b) => b.k - a.k);
+  let h = `<div class="sec">철따라 · ${esc(n.season)}</div>`;
+  const farm = [];
+  if (n.crop) farm.push(`🌱 밭에서 자라는 곡식 <b>${n.crop}</b>${n.hurt ? ` <span class="sub">(날씨로 ${n.hurt}% 상함)</span>` : ''}`);
+  if (n.harvestAt && n.harvestAt > now) farm.push(`🧺 가을걷이 ${realLeft(n.harvestAt - now, scale)}`);
+  if (n.store) farm.push(`🏺 곳간 <b>${n.store}</b>`);
+  if (n.last) farm.push(`${G[n.last.grade][0]} 지난 가을걷이: <b>${G[n.last.grade][1]}</b> (한 사람에 ${n.last.per})${n.last.why ? ` — ${esc(n.last.why)}` : ''}`);
+  if (n.herd != null) farm.push(`🐐 기르는 짐승 <b>${n.herd}</b>마리`);
+  if (farm.length) h += farm.map(x => `<div class="mem">${x}</div>`).join('');
+  if (wild.length) h += `<div class="nature-wild">${wild.map(w => `<div class="nw"><span>${esc(w.name)}</span><div class="bar"><i style="width:${pct(w.n, w.k)}%"></i></div><b>${w.n}</b><small class="sub">${w.hunted ? `올해 ${w.hunted} 잡음` : ''}</small></div>`).join('')}
+    ${n.fish ? `<div class="nw"><span>물고기</span><div class="bar"><i style="width:${pct(n.fish.n, n.fish.k)}%"></i></div><b>${n.fish.n}</b><small class="sub">${n.fish.caught ? `올해 ${n.fish.caught} 잡음` : ''}</small></div>` : ''}</div>
+    <p class="sub small" style="margin:2px 2px 6px">사냥·고기잡이를 많이 하면 줄고, 봄에 새끼를 쳐서 다시 는다.</p>`;
+  return h;
 }

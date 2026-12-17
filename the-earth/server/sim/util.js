@@ -84,7 +84,7 @@ export const callName = (name, culture) => {
 };
 
 /** '…이(가)', '…을(를)', '…(으)로' 같은 자리표시 조사를 앞 글자 받침에 맞게 고친다 (따옴표·괄호 건너뜀) */
-const JOSA_RE = /([^\s'"」』)\]])(['"」』)\]]*)(이\(가\)|을\(를\)|은\(는\)|와\(과\)|\(으\)로|\(이\)다)/g;
+const JOSA_RE = /([^\s'"」』)\]])(['"」』)\]]*)(이\(가\)|을\(를\)|은\(는\)|와\(과\)|\(으\)로|\(이\)다|\(이\)라)/g;
 export function fixJosa(text) {
   return text.replace(JOSA_RE, (m, ch, q, j) => {
     const bat = hasBatchim(ch);
@@ -95,6 +95,7 @@ export function fixJosa(text) {
       case '은(는)': out = bat ? '은' : '는'; break;
       case '와(과)': out = bat ? '과' : '와'; break;
       case '(으)로': out = bat && !rieul(ch) ? '으로' : '로'; break;
+      case '(이)라': out = bat ? '이라' : '라'; break;
       default: out = bat ? '이다' : '다';
     }
     return ch + q + out;

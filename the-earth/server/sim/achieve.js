@@ -33,6 +33,8 @@ export const ACHIEVEMENTS = {
   whisper10: { icon: '💬', name: '마음의 목소리', desc: '내 앤이 속삭임을 열 번 따랐다' },
   ch5: { icon: '🎯', name: '도전자', desc: '도전을 다섯 번 이뤘다' },
   ch20: { icon: '🏅', name: '인생 고수', desc: '도전을 스무 번 이뤘다' },
+  oracle5: { icon: '🎯', name: '예언자', desc: '부족 싸움·전쟁의 결과를 다섯 번 맞혔다' },
+  oracle3: { icon: '🔮', name: '족집게', desc: '세 번 연달아 결과를 맞혔다' },
   ...Object.fromEntries(ERAS.slice(1).map((e, i) => [`era${i + 1}`, { icon: '🌅', name: e.name, desc: `내 나라가 ${e.name} 시대를 열었다` }])),
 };
 

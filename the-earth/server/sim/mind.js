@@ -21,6 +21,7 @@ import { seeDoctor, symptom } from './illness.js';
 import { pickShow, watched, isStar } from './media.js';
 import { worshipWindow, homePrayer, worshipped, FAITHS } from './religion.js';
 import { whisperBias, whisperChosen, whisperEnd } from './whisper.js';
+import { seasonalFood } from './seasons.js';
 
 export const ACTS = {
   sleep: { label: '잠', emoji: '💤' },
@@ -883,7 +884,7 @@ function onTick(world, a, act, dt) {
       break;
     case 'forage': {
       const s = world.settlements.get(a.sid);
-      addFood(s, 1.6 * (0.5 + a.sk.farming / 100) * world.prod(a) * hours * condK(world, a), act.fishing ? 'fish' : { fruit: 0.35, veg: 0.45, meat: 0.2 });
+      addFood(s, seasonalFood(world, s, act.fishing ? 'fish' : 'forage', 1.6 * (0.5 + a.sk.farming / 100) * world.prod(a) * hours * condK(world, a)), act.fishing ? 'fish' : { fruit: 0.35, veg: 0.45, meat: 0.2 });
       a.sk.farming = clamp(a.sk.farming + 0.04 * hours);
       break;
     }
@@ -1044,7 +1045,7 @@ function finishAct(world, a, interrupted) {
     case 'forage':
       if (act.fishing) {
         const s = world.settlements.get(a.sid);
-        addFood(s, 1.5, 'fish');
+        addFood(s, seasonalFood(world, s, 'fish', 1.5), 'fish');
         if (chance(0.35)) remember(world, a, `물가에서 ${pick(['붕어', '잉어', '송어', '조개', '고등어', '메기'])}을(를) 잡아 왔다`, 2, 0.4, [], 'work');
         world.first(world.countries[a.country], 'fish', `첫 고기잡이 — ${a.name}`, '🐟');
       } else if (chance(0.3)) remember(world, a, pick(['숲에서 열매와 버섯을 따 왔다', '들에서 먹을 풀뿌리를 캐 왔다', '덫에 걸린 토끼를 가져왔다']), 2, 0.3, [], 'work');

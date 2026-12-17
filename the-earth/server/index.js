@@ -22,6 +22,7 @@ import { recap, ACHIEVEMENTS } from './sim/achieve.js';
 import { whisper, whisperOut } from './sim/whisper.js';
 import { challengesOut, rerollChallenge, fameBoard } from './sim/challenge.js';
 import { firstDayOut } from './sim/firstday.js';
+import { betsOut, pickBet } from './sim/bets.js';
 import { resolveAsk, ASK_MODES, DILEMMA_COUNT } from './sim/dilemma.js';
 import { ERA_MONEY, perUnit, INS_RATE, WON, eraF } from './sim/budget.js';
 import { listedSalary } from './sim/economy.js';
@@ -459,6 +460,19 @@ app.post('/api/servers/:id/challenge/reroll', whisperLimit, (req, res) => {
   const r = rerollChallenge(w, p, +req.body?.i || 0);
   if (r.error) return res.status(400).json({ error: r.error, ...playOut(w, p) });
   res.json(playOut(w, p));
+});
+// 예측 대결: 열린 판 (구경꾼도 볼 수 있고, 고르는 건 플레이어만)
+app.get('/api/servers/:id/bets', (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  res.json(betsOut(w, playerOf(w, req)));
+});
+app.post('/api/servers/:id/bets/:bid', whisperLimit, (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  const p = playerOf(w, req);
+  if (!p) return res.status(404).json({ error: '플레이어만 맞힐 수 있어요' });
+  const r = pickBet(w, p, String(req.params.bid), String(req.body?.k || ''));
+  if (r.error) return res.status(400).json({ error: r.error, ...betsOut(w, p) });
+  res.json(betsOut(w, p));
 });
 // 가계도 (구경꾼도)
 app.get('/api/servers/:id/tree/:annId', (req, res) => {

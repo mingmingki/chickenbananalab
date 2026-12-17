@@ -993,3 +993,26 @@ svg.gl.t-blue { color: #2f80ed; } svg.gl.t-violet { color: #8e4ec6; } svg.gl.t-m
 .tp:active { transform: translate(2px, 2px); box-shadow: none; }
 .tline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
 .tline .arr { color: var(--muted); }
+/* 예측 대결 · 웃음·드라마 소식 · 철따라 (ui/play.js) */
+.bet-card { padding: 10px 11px; border-radius: 14px; border: var(--bw) solid var(--k); background: var(--surface); box-shadow: var(--hard-xs); margin: 0 0 8px; }
+.bet-card.wait, .bet-card.done { box-shadow: none; opacity: .9; }
+.bet-card .bt { font-weight: 700; font-size: 14px; margin-bottom: 7px; line-height: 1.4; }
+.bopts { display: flex; flex-wrap: wrap; gap: 6px; }
+.bopt { flex: 1 1 40%; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 11px; border: 2px solid var(--k); background: var(--paper-2); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.bopt small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bopt.on { background: var(--y); color: var(--k); }
+.bopt.on small { color: var(--k); }
+.bopt.win { background: var(--m); color: var(--k); }
+.bopt:disabled { cursor: default; }
+.bopt:not(:disabled):active { transform: translate(1px, 1px); }
+.bmeta { margin: 6px 0 0 !important; }
+.bet-done summary { cursor: pointer; margin: 2px 2px 6px; }
+.feed-item.kind-best { background: var(--y-l); border: 2px solid var(--k); border-radius: 12px; font-weight: 600; }
+.feed-item.kind-funny { border-left: 4px solid var(--pk, #ffc9de); }
+.feed-item.kind-drama { border-left: 4px solid var(--l); }
+.feed-item[data-ann] { cursor: pointer; }
+.nature-wild { display: grid; gap: 4px; margin: 4px 0; }
+.nw { display: grid; grid-template-columns: 58px 1fr 38px auto; gap: 6px; align-items: center; font-size: 12.5px; }
+.nw .bar { height: 7px; border: 1.5px solid var(--k); background: var(--surface); }
+.nw .bar > i { background: var(--m); }
+.nw b { text-align: right; font-variant-numeric: tabular-nums; }

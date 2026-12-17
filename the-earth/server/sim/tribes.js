@@ -13,6 +13,7 @@ import { makeSettlement } from './settlement.js';
 import { getCountry, randomLandPoint, seaNear } from '../geo.js';
 import { leaveJob, setJob } from './economy.js';
 import { consult } from './dilemma.js';
+import { openBet, resolveBet, voidBet } from './bets.js';
 import { INDUSTRIES, BUILDINGS } from './data.js';
 
 // ── 땅 이름: 나라가 서기 전에는 땅을 지형으로 부른다 ──
@@ -324,8 +325,9 @@ export function learn(world, c, t, d) {
 // ── 부족 사이 ──
 function hungry(world, t) {
   let food = 0, pop = 0;
-  for (const sid of t.sids) { const s = world.settlements.get(sid); if (s) { food += s.food; pop += s.pop; } }
-  return pop > 0 && food < pop * 3;
+  let famine = false;
+  for (const sid of t.sids) { const s = world.settlements.get(sid); if (s) { food += s.food + (s.store || 0) * 0.2; pop += s.pop; if (s.famine > world.clock) famine = true; } }
+  return pop > 0 && (food < pop * 3 || famine);   // 흉년이 든 해에도 (seasons.js)
 }
 /** 싸울 사람들: 나서겠다는 사람(want)이 먼저, 숨기로 한 사람(skip)은 빼고, 힘센 순으로 */
 function fighters(world, t, share = 0.35, want = null, skip = null) {
@@ -427,6 +429,8 @@ export function planRaid(world, c, att, def) {
   const plan = { id: world.newId(), att: att.id, def: def.id, at: Math.round(world.clock + DAY * (0.5 + rand() * 0.4)), join: [], hide: [], guard: [], warned: false };
   c.raids.push(plan);
   world.news('war', `🔥 ${tribeLabel(att)}이(가) ${reul(tribeLabel(def))} 칠 채비를 한다`, { country: c.code, sid: att.home }, 2);
+  // 예측 대결: 누가 이길까 (bets.js)
+  openBet(world, { key: 'raid:' + plan.id, kind: 'raid', country: c.code, icon: '⚔️', title: `${tribeLabel(att)}이(가) ${reul(tribeLabel(def))} 치러 간다 — 누가 이길까?`, opts: [{ k: 'att', t: `${tribeLabel(att)}이(가) 이긴다` }, { k: 'def', t: `${tribeLabel(def)}이(가) 막아 낸다` }], closes: plan.at - 30 });
   for (const a of tribePeople(world, att)) { const g = ageOf(a, world.clock); if (a.owner && g >= 16 && g <= 50 && a.id !== att.chief) consult(world, a, 'join_raid', { c: c.code, plan: plan.id, foe: def.id }); }
   for (const a of tribePeople(world, def)) if (a.owner && ageOf(a, world.clock) >= 13 && chance(0.7)) consult(world, a, 'raid_warn', { c: c.code, plan: plan.id, foe: att.id });
   return plan;
@@ -438,9 +442,10 @@ function raidsDaily(world, c) {
     if (world.clock < plan.at) continue;
     c.raids = c.raids.filter(r => r !== plan);
     const att = c.tribes[plan.att], def = c.tribes[plan.def];
-    if (!att || !def || att.gone || def.gone) continue;
+    if (!att || !def || att.gone || def.gone) { voidBet(world, 'raid:' + plan.id); continue; }
     const res = clash(world, c, att, def, '습격', { join: new Set(plan.join), hide: new Set(plan.hide), guard: new Set(plan.guard), warned: plan.warned });
-    if (!res) continue;
+    if (!res) { voidBet(world, 'raid:' + plan.id); continue; }
+    resolveBet(world, 'raid:' + plan.id, res.win ? 'att' : 'def');
     const r = clamp((att.rel[def.id] ?? 0) - 15 - rand() * 12, -100, 100);
     att.rel[def.id] = def.rel[att.id] = r;
     const loot = res.win ? moveFood(world, def, att, 0.25 + rand() * 0.15) : 0;
@@ -729,6 +734,8 @@ function endWar(world, A, B, war, why) {
     world.dirtyCountries.add(n.code);
   }
   world.news('war', `🕊️ ${text}`, { country: A.code }, 3);
+  const wk = winner ? (winner === att ? 'att' : 'def') : 'peace';
+  resolveBet(world, 'war:' + war.name + war.since, wk); resolveBet(world, 'war:' + war.name + war.since + ':d', wk);
 }
 export function declareWar(world, att, def) {
   att.wars = att.wars || {}; def.wars = def.wars || {};
@@ -738,6 +745,7 @@ export function declareWar(world, att, def) {
   att.wars[def.code] = w; def.wars[att.code] = w;
   for (const n of [att, def]) n.history.push({ t: Math.round(world.clock), text: `${ga(att.name)} ${def.name}에 전쟁을 선포했다`, icon: '⚔️' });
   world.news('war', `⚔️ ${ga(att.name)} ${def.name}에 전쟁을 선포했다!`, { country: att.code }, 4);
+  for (const code of [att.code, def.code]) openBet(world, { key: 'war:' + name + w.since + (code === def.code ? ':d' : ''), kind: 'war', country: code, icon: '🏹', title: `${name} — 어느 나라가 이길까?`, opts: [{ k: 'att', t: `${ga(att.name)} 이긴다` }, { k: 'def', t: `${ga(def.name)} 이긴다` }, { k: 'peace', t: '승자 없이 강화' }], closes: world.clock + DAY });
   for (const a of world.anns.values()) if (a.alive && (a.country === att.code || a.country === def.code) && ageOf(a, world.clock) >= 12) {
     if (chance(0.6)) { remember(world, a, `${ga(att.name)} ${def.name}에 전쟁을 선포했다`, 7, -0.5, [], 'war'); feel(a, -10, '불안', '전쟁'); }
     // 플레이어의 앤: 싸우러 나갈지 묻는다

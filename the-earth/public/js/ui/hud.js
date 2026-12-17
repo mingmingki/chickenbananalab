@@ -5,7 +5,8 @@ import { avatarHTML } from './avatar.js';
 import { icon } from './icons.js';
 import { homeDesign } from '../scene/homes.js';
 import { shareCard, annLink } from './share.js';
-import { playCardsHTML } from './play.js';
+import { playCardsHTML, betsHTML, natureTownHTML } from './play.js';
+import { FAUNA_NAMES } from '../scene/fauna.js';
 // 공유할 만한 순간 (연대기의 아이콘)
 const NOTABLE = new Set(['👑', '🏯', '⚔️', '💍', '💒', '👶', '🎵', '📜', '🪀', '💡', '🌟', '🏆', '🕯️', '🌱', '🎨', '🛠️', '💃', '🍲', '🏳️', '🤝', '🧭', '🎓', '🏢', '💞', '🔥', '🌾', '🛖', '🏠']);
 
@@ -28,6 +29,29 @@ const STEM = ['새', '큰', '솔', '달', '해', '별', '꽃', '샘'];
 const crossName = node => { const [i, j] = String(node).split(',').map(Number); return `${j === 0 ? '중앙로' : `${STEM[Math.abs(j) % 8]}${j > 0 ? '남' : '북'}로`}·${i === 0 ? '관청로' : `${STEM[(Math.abs(i) + 3) % 8]}${i > 0 ? '동' : '서'}길`} 사거리`; };
 const mhFmt = v => `${Math.round(v).toLocaleString()}인시`;
 const ago = (now, t) => { const m = now - t; if (m < 60) return '방금'; if (m < 1440) return `${Math.floor(m / 60)}시간 전`; if (m < 1440 * 30) return `${Math.floor(m / 1440)}일 전`; return fmtDate(t); };
+
+// 자연 누르기에 쓰는 설명
+const DOMESTIC = new Set(['cow', 'buffalo', 'pig', 'sheep', 'goat', 'horse', 'llama', 'dog', 'cat', 'chicken', 'duck']);
+const BIRDS = new Set(['chicken', 'duck', 'egret', 'pigeon', 'sparrow', 'magpie', 'crow', 'gull', 'swallow', 'goose', 'hawk', 'parrot']);
+const BUGS = new Set(['butterfly', 'bee', 'dragonfly']);
+const ANIMAL_INFO = {
+  deer: '풀과 나뭇잎을 먹고 무리 지어 다닌다. 겁이 많다. 고기와 가죽을 주고, 뿔은 도구가 된다.', boar: '밤에 돌아다니며 땅을 파헤친다. 성나면 사람도 들이받는다.',
+  rabbit: '풀숲에 산다. 새끼를 많이 쳐서 금방 는다.', fox: '꾀가 많다. 밤에 닭장을 노린다.', bear: '힘이 아주 세다. 겨울엔 굴에서 잠을 잔다.',
+  wolf: '무리 지어 사냥한다. 밤이면 울음소리가 들린다.', squirrel: '가을이면 도토리를 모아 숨겨 둔다. 숨긴 곳을 잊어 숲이 넓어진다.', reindeer: '추운 땅에 산다. 이끼를 먹는다.',
+  arcticfox: '털이 눈처럼 하얗다.', polarbear: '얼음 위에서 물범을 사냥한다.', elephant: '땅에서 가장 큰 짐승. 무리를 할머니가 이끈다.', zebra: '줄무늬는 사람마다 다른 손금 같다.',
+  antelope: '아주 빠르다. 넓은 들에 무리 지어 산다.', monkey: '나무를 타며 열매를 먹는다. 사람 흉내를 낸다.', camel: '물 없이 오래 버틴다. 혹에는 기름이 들어 있다.',
+  cow: '논밭을 갈고 젖을 준다. 집안의 큰 재산이다.', buffalo: '물을 좋아한다. 무논을 간다.', pig: '아무거나 잘 먹는다. 잔칫날 고기가 된다.', sheep: '털을 깎아 옷을 짓는다.',
+  goat: '젖과 고기를 준다. 가파른 곳도 잘 오른다.', horse: '멀리, 빨리 간다. 수레를 끈다.', llama: '높은 산에서 짐을 나른다.', dog: '집을 지키고 사냥에 따라간다. 사람의 오랜 친구.',
+  cat: '쥐를 잡는다. 제멋대로다.', chicken: '알을 낳는다. 새벽마다 운다.', duck: '논에서 벌레를 잡아먹는다.', egret: '논과 물가에서 물고기를 노린다.',
+  pigeon: '사람 사는 곳 어디에나 있다.', sparrow: '추수 때 곡식을 쪼아 먹어 미움을 받는다.', magpie: '울면 반가운 손님이 온다는 길조.', crow: '영리하다. 먹이를 숨겨 둔다.',
+  gull: '바닷가 하늘을 빙빙 돈다.', swallow: '봄에 와서 처마에 집을 짓고, 가을에 남쪽으로 간다.', goose: '가을이면 V자로 날아와 겨울을 난다.', hawk: '높이 떠서 들쥐와 토끼를 노린다.',
+  parrot: '알록달록하다. 사람 말을 흉내 낸다.', butterfly: '꽃을 옮겨 다닌다.', bee: '꽃가루를 옮기고 꿀을 모은다. 건드리면 쏜다.', dragonfly: '모기를 잡아먹는다. 가을엔 고추잠자리.',
+};
+const TREE_INFO = {
+  pine: ['소나무', '사철 푸르다. 송진은 불쏘시개, 솔잎은 떡을 찔 때 깐다.'], broad: ['참나무', '단단해서 집 기둥과 땔감으로 쓴다.'],
+  birch: ['자작나무', '하얀 껍질은 불이 잘 붙어 불쏘시개가 된다.'], poplar: ['버드나무', '물가를 좋아한다. 가지로 바구니를 엮는다.'],
+  palm: ['야자나무', '열매 속 달콤한 물을 마신다. 잎으로 지붕을 인다.'], bush: ['덤불', '작은 새와 토끼가 숨어 산다.'],
+};
 
 export class Hud {
   constructor({ state, w3d, live, me, meta, onDeployMore, onExit, onInbox, onSettings, onReport, fetchBuilding, modal, serverId, serverName }) {
@@ -136,6 +160,8 @@ export class Hud {
       if (act === 'whisper') this.onWhisper?.();
       if (act === 'ch-reroll') this.onReroll?.(+t.closest('[data-act]').dataset.i);
       if (act === 'fame') this.onFame?.();
+      const bt = t.closest('[data-bet]');
+      if (bt && !bt.disabled) { this.onBet?.(bt.dataset.bet, bt.dataset.k); return; }
       if (act === 'tree' && !e.target.closest('#right')) this.onTree?.(+(t.closest('[data-act]').dataset.id || this.mainId));
       if (act === 'settings') this.onSettings?.();
       if (act === 'report' && this.detail) this.onReport?.(this.detail);
@@ -222,6 +248,7 @@ export class Hud {
         ${(() => { const cl = [...st.companies.values()].filter(co => co.sid === sid).sort((x, y) => y.emp - x.emp); return cl.length ? `<div class="sec">일터 (${cl.reduce((t, co) => t + co.emp, 0)}명 근무)</div>` + cl.map(co => `<div class="row" style="display:flex;justify-content:space-between;font-size:13px;padding:3px 2px"><span>${co.pub ? '🏛️' : '🏢'} ${esc(co.name)} <span class="sub small">${esc(co.indName)}</span></span><b>${co.emp}${co.cap ? '/' + co.cap : ''}명${co.sites ? ` · 현장 ${co.sites}` : ''}</b></div>`).join('') : ''; })()}
         ${roadHtml}
         <div class="sec">없어서 아쉬운 것</div>${needs.length ? needs.map(x => `<div class="mem neg">${esc(x)}</div>`).join('') : '<p class="sub">지금은 큰 불편이 없다.</p>'}
+        ${natureTownHTML(s.nature, { now: st.now(), scale: st.scale })}
         ${(s.culture || []).length ? `<div class="sec">이 마을 사람들이 즐겨 하는 것</div>${s.culture.map(c => `<div class="mem">${c.icon} ${esc(c.kindName)} <b>'${esc(c.name)}'</b> <span class="sub small">— ${esc(c.by)} 지음 · 이 마을 ${c.here}명이 안다</span></div>`).join('')}` : ''}
         <div class="sec">사는 사람들 (${people.length})</div>${people.map(a => this.annRow(a)).join('')}
       </div></div>`;
@@ -284,6 +311,7 @@ export class Hud {
     if (this.asks) this.asks.onNotes(notes);
     // 속삭임 결과·도전 성공·첫날 소식이 오면 '내 앤' 카드를 바로 새로
     if (notes.some(n => n.wh || n.ch || n.fd)) this.pollPlay(true);
+    if (notes.some(n => n.bet)) this.pollBets(true);
     const rest = this.asks ? notes.filter(n => !this.asks.handles(n)) : notes;
     this.setUnread(this.unread + notes.length);
     const top = rest.slice().sort((a, b) => b.lvl - a.lvl)[0];
@@ -380,6 +408,14 @@ export class Hud {
     if (this.playBusy || (!force && now - (this.playAt || 0) < 6000)) return;
     this.playBusy = true;
     this.playApi.get().then(r => this.setPlay(r)).catch(() => {}).finally(() => { this.playBusy = false; this.playAt = performance.now(); });
+  }
+  /** 예측 대결 판 (소식 탭을 볼 때 몇 초마다) */
+  pollBets(force = false) {
+    if (!this.betApi) return;
+    const now = performance.now();
+    if (this.betBusy || (!force && now - (this.betAt || 0) < 8000)) return;
+    this.betBusy = true;
+    this.betApi.get().then(r => { this.bets = r; if (this.tab === 'news') this.renderLeft(true); }).catch(() => {}).finally(() => { this.betBusy = false; this.betAt = performance.now(); });
   }
   setPlay(r) {
     if (!r?.wh) return;
@@ -510,17 +546,21 @@ export class Hud {
     } else if (this.tab === 'news') {
       const nf = this.newsFilter;
       let items = [];
+      const FUN = new Set(['funny', 'drama', 'best']);
       if (nf !== 'chat') for (const e of st.events) {
         const mine = this.me && e.anns?.some(id => st.anns.get(id)?.o === this.me.id);
         if (nf === 'mine' && !mine) continue;
-        items.push({ t: e.t, html: `<div class="feed-item imp${e.imp} ${mine ? 'mine' : ''}"><time>${fmtDateTime(e.t)}</time>${esc(e.text)}</div>` });
+        if (nf === 'fun' && !FUN.has(e.kind)) continue;
+        items.push({ t: e.t, html: `<div class="feed-item imp${e.imp} ${mine ? 'mine' : ''} kind-${e.kind || ''}" ${e.anns?.[0] ? `data-ann="${e.anns[0]}"` : ''}><time>${fmtDateTime(e.t)}</time>${esc(e.text)}</div>` });
       }
       if (nf === 'chat' || nf === 'all') for (const c of st.chat) {
         items.push({ t: c.t, html: `<div class="feed-item chat"><time>${fmtDateTime(c.t)} · 💬</time>${esc(c.line)}</div>` });
       }
       items.sort((a, b) => b.t - a.t);
-      html = `<div class="inner-tabs">${[['all', '전체'], ['mine', '내 앤'], ['chat', '대화']].map(([k, n]) => `<button data-nf="${k}" class="${nf === k ? 'on' : ''}">${n}</button>`).join('')}</div>` +
-        (items.slice(0, 150).map(i => i.html).join('') || '<p class="empty">아직 소식이 없습니다.</p>');
+      this.pollBets();
+      html = (nf !== 'chat' ? betsHTML(this.bets, { now: st.now(), scale: st.scale, canPick: !!this.me }) : '') +
+        `<div class="inner-tabs">${[['all', '전체'], ['fun', '웃음·드라마'], ['mine', '내 앤'], ['chat', '대화']].map(([k, n]) => `<button data-nf="${k}" class="${nf === k ? 'on' : ''}">${n}</button>`).join('')}</div>` +
+        (items.slice(0, 150).map(i => i.html).join('') || `<p class="empty">${nf === 'fun' ? '아직 웃긴 일이 없어요. 곧 생길 거예요.' : '아직 소식이 없습니다.'}</p>`);
     }
     if (html === this.lastLeftHtml && !keepFocus) return;
     this.lastLeftHtml = html;
@@ -942,6 +982,41 @@ export class Hud {
         ${d.memories.length ? d.memories.map(m => `<div class="mem">🏠 ${esc(m.text)} <span class="sub small">${fmtDate(m.t)}</span></div>`).join('') : ''}
         ${d.today.length ? `<div class="sec">오늘 이 집 사람들</div>${d.today.map(e => `<div class="life"><span>${e.e || '•'}</span><div><b>${esc(e.who)}</b> ${esc(e.x)}<time>${fmtH(e.h)}</time></div></div>`).join('')}` : ''}
       </div></div>`;
+  }
+
+  /** 자연을 누르면: 짐승 · 나무 · 물 (마을의 들짐승·물고기 수는 서버가 센 것) */
+  natureTip(n, x, y) {
+    const s = this.state.settlements.get(n.sid), N = s?.nature;
+    const season = N?.season || s?.weather?.season || '';
+    let h = '';
+    if (n.kind === 'animal') {
+      const name = FAUNA_NAMES[n.sp] || '짐승';
+      const tame = DOMESTIC.has(n.sp);
+      h = `<b>${esc(name)}</b> <span class="sub small">${tame ? '기르는 짐승' : BIRDS.has(n.sp) ? '새' : BUGS.has(n.sp) ? '벌레' : '들짐승'}</span><br>${esc(ANIMAL_INFO[n.sp] || '')}`;
+      const w = N?.wild?.find(v => v.sp === n.sp);
+      if (w && !tame) {
+        const pct = w.k ? Math.round(w.n / w.k * 100) : 100;
+        h += `<br>🐾 ${esc(s.name)} 둘레에 약 <b>${w.n}</b>마리 ${pct < 40 ? '— <b>많이 줄었다</b>' : pct < 75 ? '— 조금 줄었다' : '— 넉넉하다'}${w.hunted ? ` · 올해 ${w.hunted}마리 잡음` : ''}`;
+      } else if (tame && N?.herd != null && !['dog', 'cat', 'chicken', 'duck'].includes(n.sp)) h += `<br>🐐 ${esc(s.name)}에서 기르는 짐승 <b>${N.herd}</b>마리`;
+    } else if (n.kind === 'tree') {
+      const [nm, info] = TREE_INFO[n.sp] || ['나무', ''];
+      const extra = n.sp === 'broad' && season === '가을' ? ' 지금은 도토리가 떨어진다 — 묵을 쑤어 먹는다.' : n.sp === 'bush' && (season === '여름' || season === '가을') ? ' 지금은 산딸기·머루가 열렸다.' : season === '겨울' && n.sp !== 'pine' && n.sp !== 'palm' ? ' 겨울이라 잎이 졌다.' : season === '봄' ? ' 새순이 돋는다.' : '';
+      h = `<b>${esc(nm)}</b> <span class="sub small">${esc(season)}</span><br>${esc(info + extra)}`;
+    } else {
+      const f = s?.feat || {};
+      const nm = n.river ? '강' : f.sea ? '바다' : f.lake ? '호수' : '물';
+      h = `<b>${nm}</b><br>${n.river ? '마실 물과 물고기를 준다. 큰비가 오면 넘친다.' : '물고기와 조개를 준다.'}${season === '겨울' ? ' 겨울엔 물이 차서 고기잡이가 어렵다.' : ''}`;
+      if (N?.fish) { const pct = Math.round(N.fish.n / N.fish.k * 100); h += `<br>🐟 물고기 약 <b>${N.fish.n}</b>마리 ${pct < 40 ? '— 많이 줄었다' : pct < 75 ? '— 조금 줄었다' : '— 넉넉하다'}${N.fish.caught ? ` · 올해 ${N.fish.caught}마리 잡음` : ''}`; }
+    }
+    const tip = document.getElementById('bld-tip');
+    tip.innerHTML = h;
+    tip.classList.remove('hidden');
+    const tw = tip.offsetWidth || 260, th = tip.offsetHeight || 120;
+    tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tw - 8)) + 'px';
+    tip.style.top = Math.max(8, Math.min(y + 14, innerHeight - th - 8)) + 'px';
+    tip.style.transform = 'none';
+    clearTimeout(this.tipT);
+    this.tipT = setTimeout(() => tip.classList.add('hidden'), 5000);
   }
 
   buildingTip(bid, x, y) {

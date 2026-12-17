@@ -187,7 +187,7 @@ export function fameBoard(world, me) {
     rows.push({
       pid: p.id, name: p.name, color: p.color, me: p.id === me?.id,
       ann: main ? { id: main.id, name: main.name } : null,
-      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
+      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, oracle: p.oracle?.ok || 0, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
     });
   }
   const top = (k, n = 10) => rows.filter(r => r[k] > 0).sort((x, y) => y[k] - x[k]).map((r, i) => ({ ...r, rank: i + 1, v: r[k] })).filter((r, i) => i < n || r.me);
@@ -202,6 +202,7 @@ export function fameBoard(world, me) {
       { k: 'spread', name: '퍼진 작품', unit: '명이 앎', rows: top('spread') },
       { k: 'fame', name: '명성', unit: '', rows: top('fame') },
       { k: 'ach', name: '업적', unit: '개', rows: top('ach') },
+      { k: 'oracle', name: '예언 (맞힌 판)', unit: '번', rows: top('oracle') },
     ],
     works, people, players: rows.length,
   };
