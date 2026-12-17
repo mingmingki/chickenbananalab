@@ -18,7 +18,7 @@
         <nav>
             <a class="selected" href="{% url 'business_center' %}" aria-current="page"><span aria-hidden="true">◈</span> 운영 개요</a>
             <a href="#company"><span aria-hidden="true">◎</span> AI 조직·업무</a>
-            {% if user.is_superuser %}<a href="{% url 'business_connections' %}"><span aria-hidden="true">⌁</span> 계정·데이터 연동</a>{% endif %}
+            {% if user.is_superuser %}<a href="{% url 'business_editorial' %}"><span aria-hidden="true">✎</span> 통합 글쓰기</a><a href="{% url 'business_connections' %}"><span aria-hidden="true">⌁</span> 계정·데이터 연동</a>{% endif %}
             <a href="#company-finance"><span aria-hidden="true">₩</span> 통합 재무</a>
             <a href="#trade"><span aria-hidden="true">₮</span> 거래 손익</a>
             <a href="#jobs"><span aria-hidden="true">◷</span> 내부 작업</a>

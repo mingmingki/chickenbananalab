@@ -12,6 +12,7 @@ from .business_models import BusinessJob, BusinessJobRun  # noqa: F401
 from .trade_revenue_models import TradeRevenueSnapshot  # noqa: F401
 from .business_company_models import BusinessWorkItem, BusinessFinanceRecord, BusinessBudget, BusinessAIReservation  # noqa: F401
 from .business_connection_models import BusinessDataConnection, BusinessRevenueDaily, BusinessDataAudit  # noqa: F401
+from .business_editorial_models import BusinessEditorialRequest  # noqa: F401
 
 
 class Post(models.Model):
