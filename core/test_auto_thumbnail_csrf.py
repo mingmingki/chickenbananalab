@@ -42,8 +42,9 @@ class VideoThumbnailCsrfTests(TestCase):
             content_type="image/png",
         )
 
-    def _csrf_token(self):
-        self.client.get("/")
+    def _csrf_token(self, page="/"):
+        # 비회원 홈에는 폼이 없어 토큰도 없다. 비회원은 로그인 창이 있는 페이지에서 받는다.
+        self.client.get(page)
         return self.client.cookies["csrftoken"].value
 
     def test_thumbnail_post_without_csrf_is_rejected(self):
@@ -71,7 +72,7 @@ class VideoThumbnailCsrfTests(TestCase):
         self.assertEqual(data["redirect_url"], post.get_absolute_url())
 
     def test_anonymous_thumbnail_upload_is_rejected(self):
-        token = self._csrf_token()
+        token = self._csrf_token("/job/")
         response = self.client.post(
             self.url,
             {**self.payload, "thumbnail": self._image(), "csrfmiddlewaretoken": token},
