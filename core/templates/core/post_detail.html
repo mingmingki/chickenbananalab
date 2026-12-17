@@ -785,7 +785,11 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!button) return;
     var status = document.getElementById("cbl-index-url-status");
     button.addEventListener("click", async function () {
-        var url = new URL(button.dataset.postUrl, window.location.origin).href;
+        // 주소창에서 복사한 것처럼 한글은 한글로 둡니다. 공백·% 같은 영문 기호 코드는 풀면 주소가 깨지므로 그대로 둡니다.
+        var url = new URL(button.dataset.postUrl, window.location.origin).href
+            .replace(/(?:%[89A-F][0-9A-F])+/gi, function (code) {
+                try { return decodeURIComponent(code); } catch (error) { return code; }
+            });
         var copied = false;
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
