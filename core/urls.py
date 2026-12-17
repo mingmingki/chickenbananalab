@@ -29,9 +29,15 @@ from django.urls import path as cbl_path
 from . import views as cbl_views
 from . import views as cbl_views_v21_2
 
+from . import business_ops_views
+
 urlpatterns = [
     path("api/business-center/trade-snapshot/", trade_revenue_views.trade_snapshot_ingress, name="trade_snapshot_ingress"),
     path("dashboard/business-center/", business_center_views.business_center, name="business_center"),
+    path("dashboard/business-center/control/", business_ops_views.control, name="business_ops_control"),
+    path("dashboard/business-center/assets/", business_ops_views.assets, name="business_assets"),
+    path("dashboard/business-center/assets/upload/", business_ops_views.asset_upload, name="business_asset_upload"),
+    path("dashboard/business-center/assets/<int:pk>/image/", business_ops_views.asset_image, name="business_asset_image"),
     path("dashboard/business-center/jobs/<int:pk>/", business_center_views.business_job_action, name="business_job_action"),
     path("dashboard/business-center/finance/", business_company_views.finance_record, name="business_finance_record"),
     path("dashboard/business-center/work/<int:pk>/", business_company_views.work_action, name="business_work_action"),

@@ -105,7 +105,7 @@ def quality():
     open_count = len(open_items) - closed
     known = {work.payload.get("post_id"): work for work in BusinessWorkItem.objects.filter(kind="quality", status="done")}
     count = 0
-    for post in invalid.order_by("-is_published", "-created_at").only(*QUALITY_FIELDS):
+    for post in invalid.order_by("-is_published", "-views", "-created_at").only(*QUALITY_FIELDS):
         if count >= QUALITY_LIMIT or (not post.is_published and open_count + count >= QUALITY_LIMIT):
             break
         detail = " · ".join(quality_issues(post))
@@ -172,8 +172,11 @@ def trade():
 def ceo():
     counts = dict(BusinessWorkItem.objects.exclude(status="done").values_list("status").annotate(n=Count("pk")))
     budget = current_budget()
+    from .business_ops import learn
+    observation=learn()
     return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
-            "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw}
+            "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw,
+            "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
 
 HANDLERS = dict(zip([r[0] for r in ROLES],
     [ceo,finance,research,content,quality,distribution,app,affiliate,trade]))

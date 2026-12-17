@@ -121,6 +121,9 @@ def daily_id(now):
 
 
 def preflight(now):
+    from .business_flow_models import BusinessPolicy
+    if not BusinessPolicy.current().auto_draft:
+        return "AUTO_DRAFT_PAUSED"
     if BusinessJob.objects.filter(key__in=ROLES, state="active").count() != len(ROLES):
         return "ROLES_PAUSED"
     if BusinessEditorialRequest.objects.filter(request_id=daily_id(now)).exists():
@@ -135,7 +138,8 @@ def preflight(now):
 
 def candidates(now):
     attempts = 0
-    for title, url, date in feed_entries(fetch(FEED, 300_000), now):
+    from .business_ops import rank_sources
+    for title, url, date in rank_sources(feed_entries(fetch(FEED, 300_000), now), now):
         if already_used(url):
             continue
         attempts += 1

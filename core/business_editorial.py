@@ -103,12 +103,24 @@ def make_payload(req):
         draft=ai_write(req)
         req.promo=draft["promo"]
         BusinessEditorialRequest.objects.filter(pk=req.pk).update(promo=draft["promo"])
+        image = ""
+        if draft["image"]:
+            try:
+                from .business_ops import normalize_image
+                data,width,height=normalize_image(draft["image"])
+                if width>=1000 and height>=500:
+                    image=base64.b64encode(data).decode()
+                    draft["content"]+="<p><small>대표 이미지: AI가 생성한 설명용 이미지이며 실제 제품·발표 현장 사진이 아닙니다.</small></p>"
+                else:
+                    draft["review_note"]+=" · 사진 해상도 미달"
+            except Exception:
+                draft["review_note"]+=" · 사진 형식 확인 실패"
         return {"title":draft["title"],"summary":draft["summary"],"content":draft["content"],"category":req.category,"tags":draft["tags"],
                 "ai":True,"passed":draft["review_passed"],"note":draft["review_note"],"name":"center-"+req.request_id.hex[:12]+".jpg",
-                "image":base64.b64encode(draft["image"]).decode() if draft["image"] else ""}
+                "image":image,"publish":False}
     if req.mode!="manual":raise EditorialError("INVALID_MODE")
     return {"title":req.title,"summary":re.sub(r"\s+"," ",req.body).strip()[:300],"content":plain_html(req.body,req.source_url),
-            "category":req.category,"tags":"","ai":False,"passed":None,"note":"","name":"","image":""}
+            "category":req.category,"tags":"","ai":False,"passed":None,"note":"","name":"","image":"","publish":False}
 
 # 두 사이트가 같은 방식으로 저장한다. 주소(slug)는 각 사이트의 Post.save()가 제목으로 만든다.
 def write_main(payload):
@@ -133,14 +145,16 @@ from core.models import Post
 assert settings.DATABASES["default"]["ENGINE"]=="django.db.backends.sqlite3"
 assert Path(settings.DATABASES["default"]["NAME"]).resolve()==Path("/srv/abchickend-blog/db.sqlite3")
 p=json.loads(sys.stdin.read(9000000))
-assert set(p)=={"title","summary","content","category","tags","ai","passed","note","name","image"}
+assert set(p)=={"title","summary","content","category","tags","ai","passed","note","name","image","publish"}
+assert type(p["publish"]) is bool
+assert not p["publish"] or (p["ai"] and p["passed"] is True and p["image"] and p["category"]=="tech" and "https://blog.google/" in p["content"])
 assert p["category"] in dict(Post.CATEGORY_CHOICES)
 assert 1<=len(p["title"])<=180 and len(p["summary"])<=300 and 1<=len(p["content"])<=60000 and len(p["tags"])<=300
 assert type(p["ai"]) is bool and (p["passed"] is None or type(p["passed"]) is bool) and (p["ai"] or p["passed"] is None)
 assert not p["image"] or re.fullmatch(r"center-[a-f0-9]{12}\.jpg",p["name"])
 with transaction.atomic():
     post=Post(title=p["title"],category=p["category"],summary=p["summary"],meta_description=p["summary"][:150],
-        content=p["content"],tags=p["tags"],is_published=False,ai_review_passed=p["passed"],ai_review_note=p["note"])
+        content=p["content"],tags=p["tags"],is_published=p["publish"],ai_review_passed=p["passed"],ai_review_note=p["note"])
     if p["image"]:
         post.thumbnail.save(p["name"],ContentFile(base64.b64decode(p["image"])),save=False)
     post.save()
@@ -188,6 +202,23 @@ def finish(req,state,note,post=None):
             upsert_task(req,"review" if state=="saved" else "blocked","agent_quality" if state=="saved" else "agent_content",
                         ("비공개 초안 저장 · "+req.get_target_display()+" · 글 번호 "+str(post[0])+" · "+note) if post else note)
 
+def eligible_auto_blog(req,payload):
+    """Only newly created, source-grounded daily system blog drafts. Fail closed."""
+    from .business_flow_models import BusinessPolicy
+    from .business_autoblog import source_allowed,daily_id,ROLES
+    try:
+        score=re.match(r"센터 검수 (\d+(?:\.\d+)?)/10 통과",payload["note"])
+        return bool(req.target=="blog" and req.mode=="ai" and req.project_id is None and req.requester_id is None
+                    and req.category=="tech" and req.request_id==daily_id(req.created_at)
+                    and req.body.startswith("Google 공식 기술 블로그 자료 / 발표 시각: ")
+                    and source_allowed(req.source_url) and req.source_url in payload["content"]
+                    and payload["passed"] is True and score and float(score.group(1))>=9
+                    and payload["image"] and payload["summary"]
+                    and BusinessPolicy.current().auto_publish
+                    and BusinessJob.objects.filter(key__in=ROLES,state="active").count()==len(ROLES))
+    except (ValueError,TypeError,KeyError):
+        return False
+
 def process_next():
     # Never retry an interrupted paid call. A stale claim is reported, not re-queued.
     cutoff=timezone.now()-timedelta(minutes=12)
@@ -202,8 +233,19 @@ def process_next():
         return "ALREADY_CLAIMED"
     try:
         payload=make_payload(req)
+        payload["publish"]=eligible_auto_blog(req,payload)
         post=write_main(payload) if req.target=="main" else write_blog(payload)
-        finish(req,"saved",(payload["note"] or "비공개 초안 저장")[:240],post)
+        note=(payload["note"] or "비공개 초안 저장")
+        finish(req,"saved",("자동 공개 완료 · "+note if payload["publish"] else note)[:240],post)
+        if payload["ai"] and payload["image"]:
+            from .business_ops import archive_generated
+            archive_generated(base64.b64decode(payload["image"]),payload["title"],req.source_url)
+        if payload["publish"]:
+            from .business_flow import sync_published
+            # Already saved in target ORM. Promotion handoff can also be retried by regular content agent.
+            try:sync_published()
+            except Exception:pass
+            return "ARTICLE_PUBLISHED"
         return "DRAFT_SAVED"
     except EditorialError as exc:
         code=str(exc)
