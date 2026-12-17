@@ -388,6 +388,7 @@ class VisitLog(models.Model):
             models.Index(fields=["created_at"]),
             models.Index(fields=["visitor_key"]),
             models.Index(fields=["path"]),
+            models.Index(fields=["created_at", "is_bot", "visitor_key"], name="visit_time_bot_visitor_idx"),
         ]
 
     def __str__(self):
