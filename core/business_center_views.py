@@ -1,0 +1,92 @@
+"""Staff operations UI. Requests queue work; web requests never run a handler."""
+from django.contrib import messages
+from django.contrib.auth.decorators import user_passes_test
+from django.core.paginator import Paginator
+from django.db.models import Count, Q, Sum
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_GET, require_POST
+
+from .admin_home_views import _admin_required
+from .auto_queue_times import today_done_q
+from . import business_jobs, trade_revenue, business_site_metrics
+from .models import AIAutoKeywordQueue, AIAutoWriterSetting, BusinessJob, BusinessJobRun, GeminiUsageLog, Post, TradeRevenueSnapshot
+
+RESULT_LABELS = {
+    "posts": "전체 콘텐츠", "published": "공개", "drafts": "초안",
+    "duplicate_title_groups": "중복 제목 그룹", "duplicate_keyword_groups": "중복 키워드 그룹",
+    "missing_title": "제목 누락", "missing_summary": "요약 누락",
+    "missing_description": "검색 설명 누락", "review_failed": "기존 AI 검토 미통과",
+    "stale_processing": "1시간 이상 처리 중",
+}
+QUEUE_LABELS = {"waiting": "대기", "processing": "처리 중", "done": "완료", "failed": "실패"}
+
+
+@never_cache
+@user_passes_test(_admin_required)
+@require_GET
+def business_center(request):
+    now = timezone.now()
+    start, end = business_jobs.day_bounds(now)
+    queue = dict(AIAutoKeywordQueue.objects.values_list("status").annotate(n=Count("pk")))
+    definitions = list(BusinessJob.objects.all())
+    for job in definitions:
+        job.allowed = job.key in business_jobs.HANDLERS
+        job.today_runs = job.runs.filter(started_at__gte=start, started_at__lt=end).count()
+        job.latest = job.runs.first()
+    page = Paginator(BusinessJobRun.objects.select_related("job", "requested_by"), 20).get_page(request.GET.get("page"))
+    for run in page:
+        run.metrics = [(label, run.result[key]) for key, label in RESULT_LABELS.items() if key in run.result]
+        run.queue_metrics = [(label, run.result.get("queue", {}).get(key, 0)) for key, label in QUEUE_LABELS.items()] if "queue" in run.result else []
+        run.duration = round((run.finished_at - run.started_at).total_seconds(), 2) if run.finished_at else None
+    latest_trade = TradeRevenueSnapshot.objects.first()
+    main_metrics = business_site_metrics.main_site_metrics(start, end)
+    blog_metrics = business_site_metrics.blog_site_metrics(timezone.localdate(now))
+    return render(request, "core/business_center.html", {
+        "trade": trade_revenue.display(latest_trade.payload if latest_trade else None),
+        "trade_empty_labels": ["오늘 실현 순손익 (KST)", "이번 달 실현 순손익 (KST)", "누적 실현 순손익"],
+        "now": now, "jobs": definitions, "history": page,
+        "sites": [
+            {"domain": "www.abchickend.com", "icon": "A", "detail": "ABCHICKEND 메인 DB", "metrics": main_metrics},
+            {"domain": "abchickendblog.com", "icon": "B", "detail": "ABCHICKENDBLOG 독립 DB", "metrics": blog_metrics},
+            {"domain": "www.chickenbananalab.com", "icon": "C", "detail": "메인 도메인 별칭 · 중복 합산하지 않음", "alias": True},
+        ],
+        "totals": main_metrics, "blog_metrics": blog_metrics,
+        "queue_rows": [{"label": label, "count": queue.get(key, 0), "key": key} for key, label in QUEUE_LABELS.items()],
+        "writer_setting": AIAutoWriterSetting.objects.filter(pk=1).first(),
+        "writer_done_today": AIAutoKeywordQueue.objects.filter(today_done_q(now)).count(),
+        "ai_today": GeminiUsageLog.objects.filter(created_at__gte=start, created_at__lt=end).aggregate(calls=Count("pk"), failures=Count("pk", filter=Q(is_success=False)), tokens=Sum("total_tokens")),
+    })
+
+
+@never_cache
+@user_passes_test(_admin_required)
+@require_POST
+@csrf_protect
+def business_job_action(request, pk):
+    action = request.POST.get("action")
+    if action not in {"run", "pause", "resume"}:
+        return HttpResponseBadRequest("허용되지 않은 작업입니다.")
+    get_object_or_404(BusinessJob, pk=pk)
+    if action == "run":
+        code = business_jobs.request_run(pk, user=request.user)
+    else:
+        code = business_jobs.set_paused(pk, action == "pause")
+    labels = {
+        "QUEUED": "내부 점검을 요청했습니다. worker가 실행하며 예약 상태는 유지됩니다.",
+        "UPDATED": "예약 상태를 변경했습니다. 진행 중인 점검은 완료 후 종료됩니다.",
+        "RUNNING": "이미 실행 중입니다. 중복 실행하지 않습니다.",
+        "ALREADY_PENDING": "이미 실행 대기 중입니다.",
+        "DAILY_LIMIT": "오늘 실행 한도에 도달했습니다. 재시도와 수동 실행도 한도에 포함됩니다.",
+        "BACKOFF": "재시도 대기 중입니다. 다음 실행 시각까지 기다려 주세요.",
+        "HANDLER_NOT_ALLOWED": "이 작업은 실행 허용 목록에 없습니다.",
+        "NOT_FOUND": "작업을 찾을 수 없습니다.",
+    }
+    if code in {"QUEUED", "UPDATED"}:
+        messages.success(request, labels[code])
+    else:
+        messages.warning(request, labels[code])
+    return redirect("business_center")
