@@ -1,7 +1,7 @@
 from . import quantity_views
 from . import gemini_usage_views
 from . import admin_home_views
-from . import business_center_views, business_company_views, business_data_views
+from . import business_center_views, business_company_views, business_data_views, business_editorial_views
 from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
@@ -35,6 +35,8 @@ urlpatterns = [
     path("dashboard/business-center/finance/", business_company_views.finance_record, name="business_finance_record"),
     path("dashboard/business-center/work/<int:pk>/", business_company_views.work_action, name="business_work_action"),
     path("dashboard/business-center/connections/", business_data_views.connections, name="business_connections"),
+    path("dashboard/business-center/editorial/", business_editorial_views.editorial, name="business_editorial"),
+    path("dashboard/business-center/editorial/submit/", business_editorial_views.editorial_submit, name="business_editorial_submit"),
     path("dashboard/business-center/connections/google/configure/", business_data_views.configure, name="business_google_configure"),
     path("dashboard/business-center/connections/google/callback/", business_data_views.google_callback, name="business_google_callback"),
     path("dashboard/business-center/connections/google/<str:provider>/start/", business_data_views.google_start, name="business_google_start"),

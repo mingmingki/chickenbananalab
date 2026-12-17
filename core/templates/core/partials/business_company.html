@@ -25,7 +25,7 @@
 @media(max-width:465px){.company-roster,.company-summary{grid-template-columns:1fr}.company-table{min-width:600px}}
 </style>
 <section class="company-section" id="company">
-  <div class="company-head"><div><p class="eyebrow">ABCHICKEND · AI COMPANY</p><h2>AI 조직 운영</h2><p class="company-caption">서버 예약 작업 · 담당자 간 인수인계 · 업무 상태 및 감사 기록</p></div><a href="#company-finance" class="button">재무 장부</a></div>
+  <div class="company-head"><div><p class="eyebrow">ABCHICKEND · AI COMPANY</p><h2>AI 조직 운영</h2>{% if user.is_superuser %}<a class="button" href="{% url 'business_editorial' %}">ABCHICKEND · BLOG 통합 글쓰기</a>{% endif %}<p class="company-caption">서버 예약 작업 · 담당자 간 인수인계 · 업무 상태 및 감사 기록</p></div><a href="#company-finance" class="button">재무 장부</a></div>
   <div class="company-summary">
     <div class="company-card"><span class="company-caption">AI 담당 조직</span><strong>{{ company_roster|length }}명</strong><span class="company-caption">예약 상태와 실제 실행 결과 아래 표시</span></div>
     <div class="company-card"><span class="company-caption">승인 대기 / 자료 필요</span><strong>{{ company_counts.review|default:"0" }} / {{ company_counts.blocked|default:"0" }}</strong><span class="company-caption">완료 {{ company_counts.done|default:"0" }}건</span></div>
