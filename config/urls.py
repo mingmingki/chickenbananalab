@@ -10,13 +10,14 @@ from django.views.generic.base import RedirectView
 from django.contrib.sitemaps.views import sitemap
 from core import indexnow
 from core.feeds import LatestPostsFeed
-from core.sitemaps import StaticViewSitemap, PostSitemap
+from core.sitemaps import CalcSitemap, StaticViewSitemap, PostSitemap
 from core.views import robots_txt
 
 
 sitemaps = {
     "static": StaticViewSitemap,
     "posts": PostSitemap,
+    "calc": CalcSitemap,
 }
 
 

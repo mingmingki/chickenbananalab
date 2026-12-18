@@ -1,0 +1,15 @@
+{% if site_lang == "en" %}
+<p class="calc-formula">Slab: width × depth + perimeter × thickness<br>Column: perimeter × height<br>Beam: (width + (depth − slab thickness) × 2) × length<br>Wall: (length × height − openings) × 2 sides<br>Footing: perimeter × height</p>
+{% else %}
+<p class="calc-formula">슬래브 = 가로 × 세로 + 둘레 × 두께<br>기둥 = 둘레 × 높이<br>보 = (보 폭 + (보 춤 − 슬래브 두께) × 2) × 길이<br>벽 = (길이 × 높이 − 개구부) × 2 (양면)<br>기초 = 둘레 × 높이 (옆면)</p>
+
+<h3>예시</h3>
+<p>600×600 기둥 8개(높이 3m)는 (0.6 + 0.6) × 2 × 3 × 8 = 57.6㎡입니다. 400×700 보 6개(길이 6m, 슬래브 두께 150)는 (0.4 + 0.55 × 2) × 6 × 6 = 54㎡이고, 합계는 111.6㎡입니다.</p>
+
+<h3>넣을 때 볼 것</h3>
+<ul>
+  <li>기둥 높이는 슬래브 아래까지, 보 길이는 기둥과 기둥 사이 안목 길이로 넣으면 겹치지 않습니다.</li>
+  <li>보 옆면은 슬래브가 덮는 두께만큼 빼고 계산합니다. 그래서 슬래브 두께를 함께 넣습니다.</li>
+  <li>벽 개구부를 뺄지는 현장 기준을 따릅니다. 보통 1㎡ 이하 작은 개구부는 빼지 않습니다.</li>
+</ul>
+{% endif %}

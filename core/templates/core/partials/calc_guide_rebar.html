@@ -1,0 +1,36 @@
+{% if site_lang == "en" %}
+<p class="calc-formula">Weight = unit weight (kg/m) × length (m) × count<br>Unit weight = nominal area (cm²) × 0.785</p>
+{% else %}
+<p class="calc-formula">철근 중량 = 단위중량(kg/m) × 길이(m) × 개수<br>단위중량 = 공칭 단면적(㎠) × 0.785 &nbsp;(강재 7,850kg/㎥)<br>할증 포함 = 정미 중량 × (1 + 할증률 ÷ 100)</p>
+
+<h3>예시</h3>
+<p>D13 철근 6m짜리 100개는 0.995 × 6 × 100 = 597kg입니다. D22 8m짜리 24개는 3.04 × 8 × 24 = 583.68kg이고, 합계 1,180.68kg에 할증 3%를 더하면 1,216.1kg(약 1.216톤)입니다.</p>
+
+<h3>넣을 때 볼 것</h3>
+<ul>
+  <li>길이에는 이음과 정착 길이를 더해서 넣습니다. 계산기는 넣은 길이 그대로 계산합니다.</li>
+  <li>처음 할증률 3%는 표준품셈의 이형철근 할증률입니다. 현장 기준이 다르면 바꿔 넣으세요.</li>
+  <li>1톤은 1,000kg입니다.</li>
+</ul>
+{% endif %}
+
+<h3>{% if site_lang == "en" %}Unit weights (KS D 3504){% else %}규격별 단위중량 (KS D 3504){% endif %}</h3>
+<div class="calc-table-scroll">
+  <table class="calc-table">
+    <thead><tr><th scope="col">{% if site_lang == "en" %}Size{% else %}규격{% endif %}</th><th scope="col">{% if site_lang == "en" %}Nominal diameter{% else %}공칭 지름{% endif %}</th><th scope="col">{% if site_lang == "en" %}Unit weight{% else %}단위중량{% endif %}</th></tr></thead>
+    <tbody>
+      <tr><td>D10</td><td>9.53 mm</td><td>0.560 kg/m</td></tr>
+      <tr><td>D13</td><td>12.7 mm</td><td>0.995 kg/m</td></tr>
+      <tr><td>D16</td><td>15.9 mm</td><td>1.56 kg/m</td></tr>
+      <tr><td>D19</td><td>19.1 mm</td><td>2.25 kg/m</td></tr>
+      <tr><td>D22</td><td>22.2 mm</td><td>3.04 kg/m</td></tr>
+      <tr><td>D25</td><td>25.4 mm</td><td>3.98 kg/m</td></tr>
+      <tr><td>D29</td><td>28.6 mm</td><td>5.04 kg/m</td></tr>
+      <tr><td>D32</td><td>31.8 mm</td><td>6.23 kg/m</td></tr>
+      <tr><td>D35</td><td>34.9 mm</td><td>7.51 kg/m</td></tr>
+      <tr><td>D38</td><td>38.1 mm</td><td>8.95 kg/m</td></tr>
+      <tr><td>D41</td><td>41.3 mm</td><td>10.5 kg/m</td></tr>
+      <tr><td>D51</td><td>50.8 mm</td><td>15.9 kg/m</td></tr>
+    </tbody>
+  </table>
+</div>

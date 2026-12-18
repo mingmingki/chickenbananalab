@@ -1,0 +1,346 @@
+{% comment %}무료 건설 계산기의 계산. 값은 브라우저 안에서만 쓰고, 처음 숫자를 바꿨을 때 "사용 1회"만 서버에 보낸다.{% endcomment %}
+<script>
+(function () {
+  var holder = document.getElementById('calc-data');
+  var form = document.getElementById('calcForm');
+  var out = document.getElementById('calcResult');
+  if (!holder || !form || !out) return;
+  var D = JSON.parse(holder.textContent);
+  var t = D.t, LOC = D.locale;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function num(v) {
+    var s = String(v == null ? '' : v).replace(/,/g, '').trim();
+    if (s === '') return 0;
+    var n = Number(s);
+    return isFinite(n) && n >= 0 ? n : NaN;
+  }
+  function fix(n) { return Math.round(n * 1e6) / 1e6; }
+  function fmt(n, digits) { return Number(fix(n)).toLocaleString(LOC, { maximumFractionDigits: digits == null ? 2 : digits }); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function loss(s) { var v = num(s.opt.loss); return isNaN(v) ? 0 : v; }
+
+  var LABEL = {
+    w: t.w, d: t.d, h: t.h, dia: t.dia, thick: t.thick, ht: t.col_h, bw: t.beam_b, bd: t.beam_d,
+    st: t.slab_t, len: t.len, wh: t.wall_h, open: t.opening, length: t.length, size: t.size, tb: t.wall_thick, n: t.count,
+    m2: t.m2_input, py: t.py_input, kind: t.brick_kind
+  };
+  var SELECTS = { size: Object.keys(D.rebar), tb: Object.keys(D.bricks) };
+
+  var TOOLS = {
+    concrete: {
+      label: true,
+      types: {
+        box: { name: t.box, fields: ['w', 'd', 'h'], calc: function (r) { return r.w * r.d * r.h; } },
+        cyl: { name: t.cyl, fields: ['dia', 'h'], calc: function (r) { return Math.PI / 4 * r.dia * r.dia * r.h; } }
+      },
+      rows: [
+        { type: 'box', label: t.slab, w: '10', d: '8', h: '0.15', n: '1' },
+        { type: 'box', label: t.column, w: '0.6', d: '0.6', h: '3', n: '8' }
+      ],
+      options: { loss: '1', truck: '6' },
+      optionFields: [['loss', t.loss], ['truck', t.truck]],
+      unit: t.m3,
+      result: function (s, net) {
+        var total = net * (1 + loss(s) / 100);
+        var cap = num(s.opt.truck);
+        var trucks = cap > 0 ? Math.ceil(fix(total) / cap) : 0;
+        var truckText = trucks ? trucks + ' ' + t.truck_unit + ' · ' + t.last_truck + ' ' + fmt(total - (trucks - 1) * cap) + ' ' + t.m3 : '0 ' + t.truck_unit;
+        return {
+          big: [t.with_loss, fmt(total), t.m3],
+          lines: [[t.net, fmt(net) + ' ' + t.m3], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total) + ' ' + t.m3], [t.trucks, truckText]]
+        };
+      }
+    },
+    'rebar-weight': {
+      label: false,
+      types: { bar: { name: '', fields: ['size', 'length'], calc: function (r) { return (D.rebar[r.size] || 0) * r.length; } } },
+      rows: [
+        { type: 'bar', size: 'D13', length: '6', n: '100' },
+        { type: 'bar', size: 'D22', length: '8', n: '24' }
+      ],
+      blank: { type: 'bar', size: 'D10', length: '', n: '1' },
+      options: { loss: '3' },
+      optionFields: [['loss', t.loss]],
+      unit: t.kg,
+      result: function (s, net) {
+        var total = net * (1 + loss(s) / 100);
+        var groups = {};
+        s.rows.forEach(function (row) {
+          var r = parsed(row);
+          if (!groups[row.size]) groups[row.size] = { len: 0, kg: 0 };
+          groups[row.size].len += r.length * r.n;
+          groups[row.size].kg += (D.rebar[row.size] || 0) * r.length * r.n;
+        });
+        var lines = [[t.net, fmt(net) + ' ' + t.kg], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total) + ' ' + t.kg],
+                     [t.with_loss, fmt(total / 1000, 3) + ' ' + t.ton]];
+        SELECTS.size.forEach(function (size) {
+          var g = groups[size];
+          if (g) lines.push([size + ' · ' + fmt(D.rebar[size], 3) + ' kg/m', fmt(g.len) + ' m · ' + fmt(g.kg) + ' ' + t.kg]);
+        });
+        return { big: [t.with_loss, fmt(total), t.kg], lines: lines };
+      }
+    },
+    formwork: {
+      label: true,
+      types: {
+        slab: { name: t.slab, fields: ['w', 'd', 'thick'], calc: function (r) { return r.w * r.d + 2 * (r.w + r.d) * r.thick; } },
+        column: { name: t.column, fields: ['w', 'd', 'ht'], calc: function (r) { return 2 * (r.w + r.d) * r.ht; } },
+        beam: { name: t.beam, fields: ['bw', 'bd', 'st', 'len'], calc: function (r) { return (r.bw + 2 * Math.max(r.bd - r.st, 0)) * r.len; } },
+        wall: { name: t.wall, fields: ['len', 'wh', 'open'], calc: function (r) { return Math.max(r.len * r.wh - r.open, 0) * 2; } },
+        footing: { name: t.footing, fields: ['w', 'd', 'ht'], calc: function (r) { return 2 * (r.w + r.d) * r.ht; } }
+      },
+      rows: [
+        { type: 'column', label: '', w: '0.6', d: '0.6', ht: '3', n: '8' },
+        { type: 'beam', label: '', bw: '0.4', bd: '0.7', st: '0.15', len: '6', n: '6' }
+      ],
+      options: {},
+      optionFields: [],
+      unit: t.m2,
+      result: function (s, net) {
+        var byType = {};
+        s.rows.forEach(function (row) { byType[row.type] = (byType[row.type] || 0) + rowValue(row); });
+        var lines = [];
+        Object.keys(TOOL.types).forEach(function (key) {
+          if (byType[key] !== undefined) lines.push([TOOL.types[key].name, fmt(byType[key]) + ' ' + t.m2]);
+        });
+        return { big: [t.result, fmt(net), t.m2], lines: lines };
+      }
+    },
+    brick: {
+      label: true,
+      types: {
+        wall: {
+          name: '', fields: ['len', 'wh', 'open', 'tb'],
+          calc: function (r) { return Math.max(r.len * r.wh - r.open, 0) * (D.bricks[r.tb] || 0); }
+        }
+      },
+      rows: [{ type: 'wall', label: '', len: '10', wh: '2.7', open: '1.8', tb: '1.0B', n: '1' }],
+      blank: { type: 'wall', label: '', len: '', wh: '', open: '0', tb: '1.0B', n: '1' },
+      options: { kind: 'cement', loss: '5' },
+      optionFields: [['kind', t.brick_kind], ['loss', t.loss]],
+      unit: t.piece, rowDigits: 0,
+      result: function (s, net) {
+        var area = 0;
+        s.rows.forEach(function (row) { var r = parsed(row); area += Math.max(r.len * r.wh - r.open, 0) * r.n; });
+        var plain = Math.ceil(fix(net));
+        var total = Math.ceil(fix(net * (1 + loss(s) / 100)));
+        return {
+          big: [t.with_loss, fmt(total, 0), t.piece],
+          lines: [[t.wall_area, fmt(area) + ' ' + t.m2], [t.net, fmt(plain, 0) + ' ' + t.piece], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total, 0) + ' ' + t.piece]]
+        };
+      }
+    },
+    area: {
+      label: true, convert: true,
+      types: { room: { name: '', fields: ['w', 'd'], calc: function (r) { return r.w * r.d; } } },
+      rows: [
+        { type: 'room', label: t.living, w: '5', d: '4', n: '1' },
+        { type: 'room', label: t.bedroom, w: '3.6', d: '3.3', n: '1' }
+      ],
+      options: {},
+      optionFields: [],
+      unit: t.m2,
+      result: function (s, net) {
+        return { big: [t.area_total, fmt(net / D.pyeong), t.pyeong], lines: [[t.area_total, fmt(net) + ' ' + t.m2]] };
+      }
+    }
+  };
+
+  var TOOL = TOOLS[D.slug];
+  if (!TOOL) return;
+  var start = { rows: clone(TOOL.rows), opt: clone(TOOL.options), m2: '84', py: '' };
+  var state = clone(start);
+
+  function blankRow(type) {
+    if (TOOL.blank) return clone(TOOL.blank);
+    var row = { type: type || Object.keys(TOOL.types)[0], label: '', n: '1' };
+    TOOL.types[row.type].fields.forEach(function (k) { row[k] = ''; });
+    return row;
+  }
+  function parsed(row) {
+    var r = { n: num(row.n) };
+    TOOL.types[row.type].fields.forEach(function (k) { r[k] = SELECTS[k] ? row[k] : num(row[k]); });
+    return r;
+  }
+  function rowValue(row) {
+    var r = parsed(row);
+    var bad = Object.keys(r).some(function (k) { return typeof r[k] === 'number' && isNaN(r[k]); });
+    return bad ? 0 : TOOL.types[row.type].calc(r) * r.n;
+  }
+
+  function input(key, value, attrs) {
+    return '<label>' + esc(LABEL[key] || key) + '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" ' + attrs + ' value="' + esc(value) + '"></label>';
+  }
+  function select(key, value, choices, attrs) {
+    var html = '<label>' + esc(LABEL[key] || key) + '<select ' + attrs + '>';
+    choices.forEach(function (c) { html += '<option value="' + esc(c[0]) + '"' + (c[0] === value ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; });
+    return html + '</select></label>';
+  }
+
+  function render() {
+    var html = '<p class="calc-note">' + esc(t.example) + '</p>';
+    if (TOOL.convert) {
+      html += '<div class="calc-convert">' + input('m2', state.m2, 'data-conv="m2"') +
+        '<span aria-hidden="true">⇄</span>' + input('py', state.py, 'data-conv="py"') + '</div>' +
+        '<p class="calc-sub">' + esc(t.rooms) + '</p>';
+    }
+    var typeKeys = Object.keys(TOOL.types);
+    state.rows.forEach(function (row, i) {
+      var type = TOOL.types[row.type];
+      html += '<div class="calc-row" data-row="' + i + '"><div class="calc-row-head">';
+      if (typeKeys.length > 1) {
+        html += '<select data-key="type" aria-label="' + esc(t.type) + '">';
+        typeKeys.forEach(function (k) { html += '<option value="' + k + '"' + (k === row.type ? ' selected' : '') + '>' + esc(TOOL.types[k].name) + '</option>'; });
+        html += '</select>';
+      }
+      if (TOOL.label) html += '<input class="calc-name" data-key="label" value="' + esc(row.label || '') + '" placeholder="' + esc(t.label) + '" aria-label="' + esc(t.label) + '" maxlength="40">';
+      else html += '<span class="calc-name"></span>';
+      html += '<span class="calc-row-sum" data-sum></span>';
+      if (state.rows.length > 1) html += '<button type="button" class="calc-x" data-remove>' + esc(t.remove) + '</button>';
+      html += '</div><div class="calc-fields">';
+      type.fields.forEach(function (k) {
+        if (SELECTS[k]) html += select(k, row[k], SELECTS[k].map(function (v) { return [v, v]; }), 'data-key="' + k + '"');
+        else html += input(k, row[k], 'data-key="' + k + '"');
+      });
+      html += input('n', row.n, 'data-key="n" inputmode="numeric"') + '</div></div>';
+    });
+    html += '<button type="button" class="calc-add" data-add>' + esc(t.add) + '</button>';
+    if (TOOL.optionFields.length) {
+      html += '<div class="calc-options">';
+      TOOL.optionFields.forEach(function (o) {
+        if (o[0] === 'kind') html += select('kind', state.opt.kind, [['cement', t.cement_brick + ' (5%)'], ['red', t.red_brick + ' (3%)']], 'data-opt="kind"');
+        else html += '<label>' + esc(o[1]) + '<input type="text" inputmode="decimal" autocomplete="off" data-opt="' + o[0] + '" value="' + esc(state.opt[o[0]]) + '"></label>';
+      });
+      html += '</div>';
+    }
+    form.innerHTML = html;
+    if (TOOL.convert) convert('m2');
+    update();
+  }
+
+  function update() {
+    var net = 0;
+    form.querySelectorAll('.calc-row').forEach(function (el) {
+      var row = state.rows[+el.dataset.row];
+      var value = rowValue(row);
+      net += value;
+      el.querySelector('[data-sum]').textContent = fmt(value, TOOL.rowDigits) + ' ' + TOOL.unit;
+    });
+    form.querySelectorAll('input[data-key]:not([data-key="label"]), input[data-opt], input[data-conv]').forEach(function (el) {
+      el.setAttribute('aria-invalid', isNaN(num(el.value)) ? 'true' : 'false');
+    });
+    var r = TOOL.result(state, net);
+    var html = '<p class="calc-big">' + esc(r.big[0]) + '<b>' + esc(r.big[1]) + '<small>' + esc(r.big[2]) + '</small></b></p><dl class="calc-lines">';
+    r.lines.forEach(function (line) { html += '<div><dt>' + esc(line[0]) + '</dt><dd>' + esc(line[1]) + '</dd></div>'; });
+    out.querySelector('[data-out]').innerHTML = html + '</dl>';
+    lastText = copyText(r);
+  }
+
+  function convert(from) {
+    var m2 = form.querySelector('[data-conv="m2"]'), py = form.querySelector('[data-conv="py"]');
+    if (!m2 || !py) return;
+    if (from === 'm2') { var a = num(m2.value); py.value = isNaN(a) || m2.value.trim() === '' ? '' : String(fix(Math.round(a / D.pyeong * 100) / 100)); state.py = py.value; }
+    else { var b = num(py.value); m2.value = isNaN(b) || py.value.trim() === '' ? '' : String(fix(Math.round(b * D.pyeong * 100) / 100)); state.m2 = m2.value; }
+  }
+
+  var lastText = '';
+  function copyText(r) {
+    var lines = [document.title.split('|')[0].trim()];
+    state.rows.forEach(function (row) {
+      var parts = [];
+      if (Object.keys(TOOL.types).length > 1) parts.push(TOOL.types[row.type].name);
+      if (row.label) parts.push(row.label);
+      TOOL.types[row.type].fields.forEach(function (k) { parts.push((LABEL[k] || k).replace(/\s*\(.*\)$/, '') + ' ' + row[k]); });
+      parts.push('× ' + row.n);
+      lines.push('- ' + parts.join(' · ') + ' = ' + fmt(rowValue(row), TOOL.rowDigits) + ' ' + TOOL.unit);
+    });
+    lines.push(r.big[0] + ': ' + r.big[1] + ' ' + r.big[2]);
+    r.lines.forEach(function (line) { lines.push(line[0] + ': ' + line[1]); });
+    lines.push(location.origin + location.pathname);
+    return lines.join('\n');
+  }
+
+  var used = false;
+  function sendUse() {
+    if (used) return;
+    used = true;
+    var key = 'calc-used-' + D.slug + '-' + new Date().toISOString().slice(0, 10);
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) {}
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    try {
+      fetch(D.event_url, {
+        method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': m ? decodeURIComponent(m[1]) : '' },
+        body: JSON.stringify({ tool: D.slug })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function onEdit(event) {
+    var el = event.target;
+    if (el.dataset.conv) { sendUse(); convert(el.dataset.conv); return; }
+    if (el.dataset.opt) {
+      sendUse();
+      state.opt[el.dataset.opt] = el.value;
+      if (el.dataset.opt === 'kind') { state.opt.loss = el.value === 'red' ? '3' : '5'; render(); return; }
+      update();
+      return;
+    }
+    var key = el.dataset.key;
+    var rowEl = el.closest('.calc-row');
+    if (!key || !rowEl) return;
+    var row = state.rows[+rowEl.dataset.row];
+    if (key !== 'label') sendUse();
+    if (key === 'type') {
+      var fresh = blankRow(el.value);
+      fresh.label = row.label; fresh.n = row.n;
+      TOOL.types[el.value].fields.forEach(function (k) { if (row[k] !== undefined) fresh[k] = row[k]; });
+      state.rows[+rowEl.dataset.row] = fresh;
+      render();
+      return;
+    }
+    row[key] = el.value;
+    update();
+  }
+  form.addEventListener('input', function (event) { if (event.target.tagName !== 'SELECT') onEdit(event); });
+  form.addEventListener('change', function (event) { if (event.target.tagName === 'SELECT') onEdit(event); });
+  form.addEventListener('click', function (event) {
+    if (event.target.closest('[data-add]')) {
+      var last = state.rows[state.rows.length - 1];
+      state.rows.push(blankRow(last ? last.type : null));
+      render();
+      var rows = form.querySelectorAll('.calc-row');
+      var first = rows[rows.length - 1].querySelector('.calc-fields input');
+      if (first) first.focus();
+      return;
+    }
+    var remove = event.target.closest('[data-remove]');
+    if (remove) {
+      state.rows.splice(+remove.closest('.calc-row').dataset.row, 1);
+      render();
+    }
+  });
+
+  var copyButton = document.getElementById('calcCopy');
+  copyButton.addEventListener('click', function () {
+    var label = t.copy;
+    function done(ok) { copyButton.textContent = ok ? t.copied : t.copy_fail; setTimeout(function () { copyButton.textContent = label; }, 1600); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastText).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var area = document.createElement('textarea');
+      area.value = lastText; document.body.appendChild(area); area.select();
+      try { done(document.execCommand('copy')); } catch (e) { done(false); }
+      document.body.removeChild(area);
+    }
+  });
+  document.getElementById('calcReset').addEventListener('click', function () { state = clone(start); render(); });
+
+  render();
+})();
+</script>

@@ -3,6 +3,7 @@ from . import gemini_usage_views
 from . import admin_home_views
 from . import business_center_views, business_company_views, business_data_views, business_editorial_views
 from . import business_flow_views
+from . import calc_views
 from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
@@ -53,6 +54,8 @@ urlpatterns = [
     path("dashboard/business-center/flow/app/<int:pk>/save/", business_flow_views.project_save, name="business_project_save"),
     path("dashboard/business-center/flow/app/<int:pk>/action/", business_flow_views.project_action, name="business_project_action"),
     path("dashboard/business-center/promotions/", business_flow_views.promotions, name="business_promotions"),
+    path("dashboard/business-center/tools/", calc_views.tools_page, name="business_tools"),
+    path("dashboard/business-center/tools/lead/<int:pk>/", calc_views.lead_action, name="business_lead_action"),
     path("dashboard/business-center/promotions/<int:pk>/", business_flow_views.promotion_action, name="business_promotion_action"),
     path("dashboard/business-center/finance/<int:pk>/", business_company_views.finance_edit, name="business_finance_edit"),
     path("dashboard/business-center/connections/", business_data_views.connections, name="business_connections"),
@@ -261,7 +264,11 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("post/<int:pk>/naver-thumbnail/", naver_views.post_naver_thumbnail, name="post_naver_thumbnail"),
     path("post/<int:pk>/translate-en/", views.post_translate_english, name="post_translate_english"),
     path("about/", views.about, name="about"),
-    path("contact/", views.contact, name="contact"),
+    path("contact/", calc_views.contact, name="contact"),
+    path("calc/", calc_views.calc_hub, name="calc_hub"),
+    path("calc/<slug:slug>/", calc_views.calc_tool, name="calc_tool"),
+    path("calc/<slug:slug>/to/<str:target>/", calc_views.calc_go, name="calc_go"),
+    path("api/calc/event/", calc_views.calc_event, name="calc_event"),
 
     path("dashboard/", views.admin_dashboard, name="admin_dashboard"),
     path("dashboard/home/", admin_home_views.admin_home, name="admin_home"),

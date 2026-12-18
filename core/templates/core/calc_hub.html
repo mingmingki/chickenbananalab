@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ t.hub_title }} | ABCHICKEND{% endblock %}
+{% block meta_description %}{{ t.hub_meta }}{% endblock %}
+{% block og_title %}{{ t.hub_title }}{% endblock %}
+{% block og_description %}{{ t.hub_meta }}{% endblock %}
+
+{% block content %}
+{% include "core/partials/calc_style.html" %}
+<div class="calc" data-no-translate>
+  <section class="calc-hero">
+    <div class="calc-wrap">
+      <h1>{{ t.hub }}</h1>
+      <p class="calc-lead">{{ t.hub_lead }}</p>
+    </div>
+  </section>
+
+  <div class="calc-wrap">
+    <div class="calc-tools">
+      {% for item in tools %}<a class="calc-tool" href="{{ item.url }}"><i aria-hidden="true">{{ item.icon }}</i><span><b>{{ item.name }}</b><small>{{ item.lead }}</small></span></a>{% endfor %}
+    </div>
+  </div>
+
+  <div class="calc-wrap calc-ctas">
+    <a class="calc-cta main" href="{% url 'quantity_main' %}">
+      <strong>{{ t.q_title }}<span class="calc-badge">{{ t.beta }}</span></strong>
+      <p>{{ t.q_text }}</p>
+      <span class="go">{{ t.q_button }} →</span>
+    </a>
+    <a class="calc-cta" href="{% url 'contact' %}?topic=automation&amp;from=calc-hub#ask">
+      <strong>{{ t.c_title }}</strong>
+      <p>{{ t.c_text }}</p>
+      <span class="go">{{ t.c_button }} →</span>
+    </a>
+  </div>
+</div>
+{% endblock %}

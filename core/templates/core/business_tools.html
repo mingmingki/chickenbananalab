@@ -1,0 +1,41 @@
+{% extends "core/business_flow_base.html" %}
+{% load admin_ui %}
+{% block title %}도구·문의{% endblock %}
+{% block heading %}도구·문의{% endblock %}
+{% block body %}
+<style>
+.tools-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.tools-table th,.tools-table td{padding:10px 8px;border-bottom:1px solid #25314a;text-align:right;white-space:nowrap}.tools-table th:first-child,.tools-table td:first-child{text-align:left}
+.tools-table th{color:#b5c6da;font-weight:600;font-size:13px}.tools-table small{display:block;color:#8fa1ba;font-size:12px}.scroll{overflow-x:auto}
+.lead{border-top:1px solid #25314a;padding:14px 0}.lead:first-of-type{border-top:0}.lead-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+.lead-head b{font-size:16px}.lead-meta{color:#a0aec6;font-size:13px}.lead-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.7;margin:8px 0;background:#0d1a2d;border:1px solid #25314a;border-radius:9px;padding:11px 13px}
+.lead-contact{font-size:14px;color:#8fd8ea;overflow-wrap:anywhere}.tag{font-size:12px;color:#8fe5cc;border:1px solid #2a6258;border-radius:5px;padding:2px 7px}
+</style>
+
+<section class="panel box" id="leads">
+  <div class="section-head"><h2>문의</h2></div>
+  <nav class="tabs" aria-label="문의 상태">{% for key, label, count in tabs %}<a href="?state={{ key }}#leads"{% if key == state %} class="on"{% endif %}>{{ label }} {{ count }}</a>{% endfor %}</nav>
+  {% for lead in leads %}
+  <article class="lead">
+    <div class="lead-head"><b>{{ lead.name }}</b><span class="lead-meta"><span class="tag">{{ lead.get_topic_display }}</span> · {{ lead.source_label }} · {{ lead.created_at|date:"m.d H:i" }}</span></div>
+    <p class="lead-contact">{% if lead.is_email %}<a href="mailto:{{ lead.contact }}">{{ lead.contact }}</a>{% elif lead.phone_digits %}<a href="tel:{{ lead.phone_digits }}">{{ lead.contact }}</a>{% else %}{{ lead.contact }}{% endif %}</p>
+    <div class="lead-body">{{ lead.message }}</div>
+    <form method="post" action="{% url 'business_lead_action' lead.pk %}" class="row">{% csrf_token %}<input type="hidden" name="back" value="{{ state }}">
+      {% for key, label in buttons %}{% if key != lead.state %}<button class="button{% if key == 'replied' %} primary{% endif %}" name="state" value="{{ key }}">{{ label }}</button>{% endif %}{% endfor %}
+    </form>
+  </article>
+  {% empty %}<p class="muted">{% if state == "new" %}새 문의가 없습니다.{% else %}없습니다.{% endif %}</p>{% endfor %}
+</section>
+
+<section class="panel box" id="calc">
+  <div class="section-head"><h2>무료 건설 계산기</h2><a href="{% url 'calc_hub' %}" target="_blank" rel="noopener">계산기 열기 ↗</a></div>
+  <div class="scroll"><table class="tools-table">
+    <thead><tr><th scope="col">계산기</th><th scope="col">방문자</th><th scope="col">계산</th><th scope="col">수량산출 클릭</th><th scope="col">문의 클릭</th></tr></thead>
+    <tbody>{% for row in stats %}<tr><td><a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.name }}</a></td>
+      <td>{{ row.month.visitors|comma }}<small>7일 {{ row.week.visitors|comma }}</small></td>
+      <td>{{ row.month.uses|comma }}<small>7일 {{ row.week.uses|comma }}</small></td>
+      <td>{{ row.month.quantity|comma }}<small>7일 {{ row.week.quantity|comma }}</small></td>
+      <td>{{ row.month.contact|comma }}<small>7일 {{ row.week.contact|comma }}</small></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted">큰 숫자는 30일, 작은 숫자는 7일입니다. 사장님·운영진과 봇은 세지 않습니다.</p>
+</section>
+{% endblock %}

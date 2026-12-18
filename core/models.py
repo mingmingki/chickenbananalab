@@ -15,6 +15,7 @@ from .business_connection_models import BusinessDataConnection, BusinessRevenueD
 from .business_editorial_models import BusinessEditorialRequest  # noqa: F401
 from .business_flow_models import BusinessPolicy, BusinessProject, BusinessPromotion, BusinessPromotionDay  # noqa: F401
 from .business_ops_models import BusinessAsset, BusinessLearningDay  # noqa: F401
+from .calc_models import BusinessLead, CalcDailyStat  # noqa: F401
 
 
 class Post(models.Model):

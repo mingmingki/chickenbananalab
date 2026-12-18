@@ -1,0 +1,63 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ tool.title }} | ABCHICKEND{% endblock %}
+{% block meta_description %}{{ tool.meta }}{% endblock %}
+{% block og_title %}{{ tool.title }}{% endblock %}
+{% block og_description %}{{ tool.meta }}{% endblock %}
+
+{% block content %}
+{% include "core/partials/calc_style.html" %}
+<div class="calc" data-no-translate>
+  <section class="calc-hero">
+    <div class="calc-wrap">
+      <nav class="calc-crumbs" aria-label="{{ t.hub }}"><a href="{% url 'calc_hub' %}">{{ t.hub }}</a> <span aria-hidden="true">›</span> {{ tool.short }}</nav>
+      <h1>{{ tool.name }}</h1>
+      <p class="calc-lead">{{ tool.lead }}</p>
+    </div>
+  </section>
+
+  <div class="calc-wrap calc-main">
+    <section class="calc-card" aria-label="{{ t.inputs }}">
+      <div id="calcForm"><noscript><p class="calc-note">{{ t.noscript }}</p></noscript></div>
+    </section>
+    <aside class="calc-card calc-result" id="calcResult" aria-label="{{ t.result }}">
+      <div data-out aria-live="polite"></div>
+      <div class="calc-result-actions">
+        <button type="button" class="calc-btn" id="calcCopy">{{ t.copy }}</button>
+        <button type="button" class="calc-btn ghost" id="calcReset">{{ t.reset }}</button>
+      </div>
+    </aside>
+  </div>
+
+  <div class="calc-wrap calc-ctas">
+    <a class="calc-cta main" href="{% url 'calc_go' tool.slug 'quantity' %}" rel="nofollow">
+      <strong>{{ t.q_title }}<span class="calc-badge">{{ t.beta }}</span></strong>
+      <p>{{ t.q_text }}</p>
+      <span class="go">{{ t.q_button }} →</span>
+    </a>
+    <a class="calc-cta" href="{% url 'calc_go' tool.slug 'contact' %}" rel="nofollow">
+      <strong>{{ t.c_title }}</strong>
+      <p>{{ t.c_text }}</p>
+      <span class="go">{{ t.c_button }} →</span>
+    </a>
+  </div>
+
+  <section class="calc-wrap calc-guide">
+    <h2>{{ t.how }}</h2>
+    {% if tool.slug == "concrete" %}{% include "core/partials/calc_guide_concrete.html" %}
+    {% elif tool.slug == "rebar-weight" %}{% include "core/partials/calc_guide_rebar.html" %}
+    {% elif tool.slug == "formwork" %}{% include "core/partials/calc_guide_formwork.html" %}
+    {% elif tool.slug == "brick" %}{% include "core/partials/calc_guide_brick.html" %}
+    {% elif tool.slug == "area" %}{% include "core/partials/calc_guide_area.html" %}{% endif %}
+  </section>
+
+  <section class="calc-wrap calc-more">
+    <h2>{{ t.more }}</h2>
+    <div class="calc-tools">
+      {% for item in others %}<a class="calc-tool" href="{{ item.url }}"><i aria-hidden="true">{{ item.icon }}</i><span><b>{{ item.name }}</b><small>{{ item.lead }}</small></span></a>{% endfor %}
+    </div>
+  </section>
+</div>
+{{ calc_data|json_script:"calc-data" }}
+{% include "core/partials/calc_script.html" %}
+{% endblock %}
