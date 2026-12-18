@@ -20,6 +20,8 @@ from core.business_company_models import BusinessWorkItem
 from core.business_flow_models import BusinessPolicy
 from core.models import Post, BusinessJob
 from core.auto_post_quality import check_auto_post, recent_posts_for_comparison
+from core.business_global_sources import (collect_global, source_label, global_duplicate,
+                                          global_paid_today, discover_promotions)
 
 FEED = "https://developer.apple.com/news/rss/"
 MODEL = "gpt-6-luna"
@@ -27,8 +29,13 @@ IMAGE_MODEL = "gpt-image-2.6-flare"
 RESERVATION_KRW = 500
 # Any future model/size/price change requires revisiting this conservative reservation.
 def trusted(url):
-    u = urlparse(url)
-    return u.scheme == "https" and u.netloc == "developer.apple.com" and u.path.startswith("/news/") and not u.query and not u.fragment
+    try:
+        u = urlparse(url)
+        return bool(source_label(url) or (u.scheme == "https" and u.netloc == "developer.apple.com"
+                    and u.path.startswith("/news/") and not u.query and not u.fragment
+                    and not any(part in (".", "..") for part in u.path.split("/"))))
+    except (TypeError, ValueError):
+        return False
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -77,7 +84,8 @@ def render_draft(data, source, url):
         if len(evidence)<20 or evidence not in normalize(source):
             evidence_ok = False
         content.append("<h2>"+escape(para["heading"])+"</h2><p>"+escape(para["text"])+"</p>")
-    content.append('<p>출처: <a href="'+escape(url)+'" rel="noopener noreferrer">Apple Developer 공식 공지</a>. 공식 발표를 바탕으로 정리한 개발 정보입니다.</p>')
+    publisher = source_label(url) or "Apple Developer"
+    content.append('<p>출처: <a href="'+escape(url)+'" rel="noopener noreferrer">'+escape(publisher)+' 공식 공지</a>. 공식 자료를 바탕으로 정리한 실무 정보입니다.</p>')
     return title,summary,"".join(content),evidence_ok
 
 def run_one(client, work, draft_only=False, revision=False):
@@ -115,7 +123,7 @@ def run_one(client, work, draft_only=False, revision=False):
             post.save(update_fields=["title","summary","meta_description","content","ai_review_note"])
         else:
             post = Post.objects.create(title=title, summary=summary, meta_description=summary[:150],
-                category="tech_ai_development",content=html,is_published=False,
+                category="bim" if source_label(url) else "tech_ai_development",content=html,is_published=False,
                 ai_review_passed=False,ai_review_note="공식 출처 확인 및 편집 검수 진행 중")
         work.role="agent_quality";work.status="review";work.payload={**work.payload,"post_id":post.pk}
         work.detail="비공개 초안 저장. 기계 품질/중복 및 독립 근거 검수."
@@ -155,7 +163,7 @@ def run_one(client, work, draft_only=False, revision=False):
     post.ai_review_note="공식 출처·근거·기계 품질·독립 편집 검수·원본 생성 이미지 확인"
     # 사장님이 센터에서 '검수 통과 글 자동 공개'를 켰을 때만 공개한다(기본 꺼짐).
     from core.business_ops import archive_generated
-    scope=r"(?i)(BIM|Revit|Navisworks|건설|건축|물량산출|시공|도면|실행예산)"
+    scope=r"(?i)(BIM|IFC|Revit|Navisworks|Archicad|LOD|건설|건축|물량산출|시공|도면|실행예산)"
     in_scope=bool(re.search(scope,title) and re.search(scope,strip_tags(html)))
     post.is_published=BusinessPolicy.current().auto_publish and not draft_only and not revision and in_scope
     post.save(update_fields=["thumbnail","content","ai_review_passed","ai_review_note","is_published"])
@@ -166,23 +174,40 @@ def run_one(client, work, draft_only=False, revision=False):
     return "published" if post.is_published else "draft_passed"
 
 class Command(BaseCommand):
-    help="Fetch official Apple Developer news and process at most one new source; no external posting."
+    help="Fetch global official AEC sources and Apple news; prepare free promotion drafts without external posting."
     def add_arguments(self, parser):
         parser.add_argument("--draft-only",action="store_true")
         parser.add_argument("--discover-only",action="store_true")
+        parser.add_argument("--promotion-only",action="store_true")
     def handle(self,*args,**options):
         from core.business_company_models import BusinessAIReservation
+        if not options["discover_only"]:
+            try:
+                self.stdout.write("global_promotion_drafts:"+str(discover_promotions()))
+            except Exception as exc:
+                self.stdout.write("promotion_error:"+type(exc).__name__)
+        if options["promotion_only"]:
+            return
         if not BusinessJob.objects.filter(key='agent_research',state='active').exists():
             self.stdout.write('research_paused'); return
+        entries, health = collect_global()
+        self.stdout.write("global_feed_health:"+json.dumps(health,ensure_ascii=False))
+        apple_ok = False
         try:
-            entries=list(fetch_items())
+            entries.extend(fetch_items())
+            apple_ok = True
         except Exception as exc:
+            self.stdout.write("apple_feed_error:"+type(exc).__name__)
+        if not apple_ok and all(value=="unavailable" for value in health.values()):
             item("rss:connection","agent_research","connection","공식 뉴스 RSS 연결 확인","공식 피드 수신 실패. 임의 출처나 유료 검색으로 대체하지 않음.","blocked",2)
-            self.stdout.write("feed_error:"+type(exc).__name__);return
+            self.stdout.write("feed_error:all_sources_unavailable");return
         BusinessWorkItem.objects.filter(key="rss:connection",status="blocked").update(status="done")
         works=[]
         for key,title,url,date,source in entries:
-            work,_=item(key,"agent_research","rss_article",title,"Apple Developer 공식 RSS 출처 확보. 작성 담당자 대기.","ready",4,
+            label=source_label(url)
+            if label and global_duplicate(title,url):
+                continue
+            work,_=item(key,"agent_research","rss_article",title,(label or "Apple Developer")+" 공식 RSS 출처 확보. 작성 담당자 대기.","ready",4,
                 source_url=url,payload={"evidence":source,"published_at":date})
             works.append(work)
         self.stdout.write("verified_sources:"+str(len(works)))
@@ -197,7 +222,9 @@ class Command(BaseCommand):
         for work in works:
             if work.status!="ready" or BusinessAIReservation.objects.filter(key=work.key).exists():
                 continue
-            if not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출", work.title+" "+str(work.payload.get("evidence",""))):
+            if source_label(work.source_url) and (global_paid_today() or global_duplicate(work.title,work.source_url)):
+                continue
+            if not source_label(work.source_url) and not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출", work.title+" "+str(work.payload.get("evidence",""))):
                 continue
             try:
                 self.stdout.write(run_one(client,work,draft_only=options["draft_only"]))
@@ -210,7 +237,9 @@ class Command(BaseCommand):
             return
         # Only drafts created by this worker; one independently budgeted revision.
         for work in BusinessWorkItem.objects.filter(kind="rss_article",status="review",payload__post_id__isnull=False).order_by("updated_at")[:20]:
-            if not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출",work.title+" "+str(work.payload.get("evidence",""))):
+            if source_label(work.source_url) and global_paid_today():
+                continue
+            if not source_label(work.source_url) and not re.search(r"(?i)\b(BIM|Revit|Navisworks|Autodesk|construction|building information modeling|quantity takeoff)\b|건설|건축|물량산출",work.title+" "+str(work.payload.get("evidence",""))):
                 continue
             if BusinessAIReservation.objects.filter(key=work.key+":revision1").exists():
                 continue
