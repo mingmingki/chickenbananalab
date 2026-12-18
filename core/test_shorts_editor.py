@@ -235,6 +235,43 @@ class MainShortsEditorTests(TestCase):
         card = home[home.index(f'data-cbl-video-id="{data["post_id"]}"'):]
         self.assertIn("SHORTS", card[:card.index("</a>")])
 
+    def test_staff_can_fix_or_delete_published_short(self):
+        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
+                                      content="<p>본문</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
+                                      shorts_cover="shorts_covers/s.jpg")
+        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
+        video = Post.objects.get(pk=data["post_id"])
+        editor_url = reverse("mini_capcut_editor", args=[article.pk])
+        self.assertEqual(shorts_maker.shorts_source(video), article)
+        self.assertEqual(shorts_maker.shorts_source(self.cut), self.cut)
+        self.assertIsNone(shorts_maker.shorts_source(Post(post_type="video", video_file="post_videos/clip.mp4")))
+        # 관리자: 영상 창 데이터에 편집기·삭제 주소, 영상 글 화면에 버튼
+        item = self.client.get(reverse("video_library_api"), {"id": video.pk}).json()["items"][0]
+        self.assertEqual(item["editor_url"], editor_url)
+        self.assertTrue(item["delete_url"])
+        page = self.client.get(video.get_absolute_url())
+        self.assertContains(page, editor_url)
+        self.assertContains(page, "cbl-video-post-delete")
+        self.assertContains(self.client.get(reverse("home")), 'id="cblVideoViewerActions"')
+        # 방문자: 아무 버튼도 없다
+        visitor = self.client_class()
+        item = visitor.get(reverse("video_library_api"), {"id": video.pk}).json()["items"][0]
+        self.assertNotIn("editor_url", item)
+        self.assertNotContains(visitor.get(video.get_absolute_url()), "cbl-video-post-delete")
+        self.assertNotContains(visitor.get(reverse("home")), 'id="cblVideoViewerActions"')
+        # 지우면 영상 글과 올리며 만든 파일만 없어지고, 원래 글의 쇼츠는 남아 다시 올릴 수 있다
+        files = [Path(TEMP_MEDIA) / video.video_file.name, Path(TEMP_MEDIA) / video.thumbnail.name]
+        self.assertTrue(all(path.exists() for path in files))
+        self.assertEqual(visitor.post(reverse("video_library_delete_api", args=[video.pk])).status_code, 302)
+        self.assertTrue(self.client.post(reverse("video_library_delete_api", args=[video.pk])).json()["ok"])
+        self.assertFalse(Post.objects.filter(pk=video.pk).exists())
+        self.assertFalse(any(path.exists() for path in files))
+        self.assertTrue((Path(TEMP_MEDIA) / "shorts" / "s.mp4").exists())
+        self.assertEqual(self.client.get(editor_url).status_code, 200)
+        again = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
+        self.assertTrue(again["ok"], again)
+        self.assertNotEqual(again["post_id"], video.pk)
+
     def test_publish_needs_video_and_title(self):
         empty = Post.objects.create(category="bim", title="빈 글", content="<p>x</p>")
         self.assertEqual(self._json("shorts_editor_publish", {"title": "t", "visibility": "public"}, pk=empty.pk).status_code, 400)

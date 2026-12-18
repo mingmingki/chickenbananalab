@@ -95,6 +95,27 @@ def is_cut_draft(post):
     return CUT_SCRIPT_MARK in str(getattr(post, "content", "") or "")
 
 
+SOURCE_VIDEO = re.compile(r"^post_videos/shorts_(\d+)_")
+
+
+def shorts_source(post):
+    """이 영상 글을 AB치킨D컷 편집기에서 고칠 때 열 글(쇼츠가 붙은 글). 없으면 None.
+
+    쇼츠 초안이 영상 글이 됐으면 그 글이고, 일반 글의 쇼츠를 따로 올린 영상 글이면
+    파일 이름(post_videos/shorts_<원래 글 번호>_...)으로 원래 글을 찾는다.
+    """
+    if getattr(post, "shorts_video", None):
+        return post
+    video = getattr(post, "video_file", None)
+    match = SOURCE_VIDEO.match(str(video.name or "") if video else "")
+    if not match:
+        return None
+    from .models import Post
+
+    source = Post.objects.filter(pk=int(match.group(1))).first()
+    return source if source is not None and source.shorts_video else None
+
+
 def editor_pictures(post):
     """편집기에서 바꿔 끼울 수 있는 글 사진(쓸 수 있는 것만)."""
     return shorts_engine.usable_pictures(source_for_post(post).pictures, limit=shorts_engine.MAX_EDIT_PICTURES)

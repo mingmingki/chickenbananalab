@@ -14,6 +14,15 @@ def shorts_info(post):
 
 
 @register.filter
+def shorts_editor_url(post):
+    """영상 글을 고칠 AB치킨D컷 편집기 주소(쇼츠가 아니면 "")."""
+    from django.urls import reverse
+
+    source = shorts_maker.shorts_source(post)
+    return reverse("mini_capcut_editor", args=[source.pk]) if source else ""
+
+
+@register.filter
 def shorts_youtube_text(post):
     return shorts_maker.youtube_text(shorts_info(post))
 
