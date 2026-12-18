@@ -383,12 +383,16 @@ def delete_file_safely(file_name):
 
 
 def cbl_video_post_q():
-    """실제 재생 가능한 영상/쇼츠가 연결된 게시글만 판별합니다."""
+    """실제 재생 가능한 영상/쇼츠가 연결된 게시글만 판별합니다.
+
+    일반 글에 만든 쇼츠(shorts_video)만으로는 영상 글로 치지 않는다. 쇼츠는 AB치킨D컷
+    편집기에서 고친 뒤 '영상 글로 올리기'를 눌러야 따로 공개된다. 예전처럼 여기서 세면
+    만들자마자 홈 동영상 칸에 먼저 공개되고, 원래 글은 글 목록에서 빠졌다.
+    """
     return (
         Q(post_type="video")
         | (Q(youtube_url__isnull=False) & ~Q(youtube_url=""))
         | (Q(video_file__isnull=False) & ~Q(video_file=""))
-        | (Q(shorts_video__isnull=False) & ~Q(shorts_video=""))
     )
 
 
@@ -7679,8 +7683,13 @@ def _cbl_video_payload(post):
     elif file_url:
         source_type = "file"
         source_url = file_url
-        video_kind = "VIDEO"
-        kind = "video"
+        # 쇼츠 편집기에서 올린 세로 영상(post_videos/shorts_*)은 쇼츠 모양으로 띄운다.
+        if "post_videos/shorts_" in (post.video_file.name or ""):
+            video_kind = "SHORTS"
+            kind = "shorts"
+        else:
+            video_kind = "VIDEO"
+            kind = "video"
     elif embed_url:
         source_type = "youtube"
         source_url = embed_url

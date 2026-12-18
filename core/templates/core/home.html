@@ -11674,7 +11674,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
           {% endif %}
           <span>{% if post.category == 'bim' or post.category == 'dynamo_automation' or post.category == 'four_d_five_d' %}BIM{% elif post.category == 'tech' or post.category == 'tech_ai_development' or post.category == 'tech_data_security' or post.category == 'tech_server_software' %}테크{% elif post.category == 'program' or post.category == 'tool_recommend' %}프로그램{% else %}건설{% endif %}</span>
           <i class="cbl-second-play"></i>
-          <em class="cbl-second-time">{% if post.shorts_video %}SHORTS{% else %}VIDEO{% endif %}</em>
+          <em class="cbl-second-time">{% if post.shorts_video or "post_videos/shorts_" in post.video_file.name %}SHORTS{% else %}VIDEO{% endif %}</em>
         </div>
         <div class="cblx-post-body">
           <h3>{{ post.title|striptags|truncatechars:46 }}</h3>

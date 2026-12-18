@@ -178,6 +178,8 @@ class MainShortsEditorTests(TestCase):
         self.assertIn("전체 글: https://www.abchickend.com/post/", made["youtube"]["text"])
         page = self.client.get(self.cut.get_absolute_url())
         self.assertContains(page, self.cut.video_file.url)
+        # 플레이어 모양(세로 쇼츠가 화면 밖으로 넘치지 않게)은 영상 글에만 붙는다
+        self.assertContains(page, "core/css/video_post.css")
         # 같은 영상으로 다시 누르면 파일을 또 만들지 않는다
         first = self.cut.video_file.name
         self._json("shorts_editor_publish", {"title": "철근 검측 30초 정리", "visibility": "private"})
@@ -196,6 +198,7 @@ class MainShortsEditorTests(TestCase):
         self.assertEqual(video.post_type, "video")
         self.assertEqual(video.category, article.category)
         self.assertIn(article.get_absolute_url(), video.content)
+        self.assertNotContains(self.client.get(article.get_absolute_url()), "core/css/video_post.css")
         article.refresh_from_db()
         self.assertEqual(article.post_type, "article")
         self.assertEqual(article.title, "철근 검측 체크포인트")
@@ -212,6 +215,25 @@ class MainShortsEditorTests(TestCase):
         self.assertEqual((Path(TEMP_MEDIA) / video.video_file.name).read_bytes(), b"new")
         self.assertFalse(old_file.exists())
         self.assertEqual(Post.objects.filter(post_type="video").count(), 1)
+
+    def test_article_short_stays_off_the_site_until_published(self):
+        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
+                                      content="<p>본문</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
+                                      shorts_cover="shorts_covers/s.jpg")
+        visitor = self.client_class()
+        # 쇼츠를 만들기만 한 글은 영상 목록에 먼저 나가지 않고, 글 목록에 그대로 남는다
+        self.assertEqual(visitor.get(reverse("video_library_api"), {"id": article.pk}).json()["items"], [])
+        self.assertContains(visitor.get(reverse("content_list")), "철근 검측 체크포인트")
+        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
+        self.assertTrue(data["ok"], data)
+        # 올린 영상 글은 세로 쇼츠로 뜬다(작은 가로 상자가 아니라)
+        items = visitor.get(reverse("video_library_api"), {"id": data["post_id"]}).json()["items"]
+        self.assertEqual([(item["kind"], item["video_kind"]) for item in items], [("shorts", "SHORTS")])
+        self.assertEqual(visitor.get(reverse("video_library_api"), {"id": article.pk}).json()["items"], [])
+        self.assertContains(visitor.get(reverse("content_list")), "철근 검측 체크포인트")
+        home = visitor.get(reverse("home")).content.decode()
+        card = home[home.index(f'data-cbl-video-id="{data["post_id"]}"'):]
+        self.assertIn("SHORTS", card[:card.index("</a>")])
 
     def test_publish_needs_video_and_title(self):
         empty = Post.objects.create(category="bim", title="빈 글", content="<p>x</p>")
