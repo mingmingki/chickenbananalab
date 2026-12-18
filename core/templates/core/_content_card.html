@@ -6,7 +6,7 @@
       <img src="{{ post.thumbnail.url }}" alt="" loading="lazy" decoding="async">
     {% endif %}
     {% if post.display_category %}<span class="cbl-list-chip">{{ post.display_category }}</span>{% endif %}
-    {% if show_video_badge %}<em class="cbl-list-badge">{% if post.shorts_video %}SHORTS{% else %}VIDEO{% endif %}</em>{% endif %}
+    {% if show_video_badge %}<em class="cbl-list-badge">{% if post.shorts_video or "post_videos/shorts_" in post.video_file.name %}SHORTS{% else %}VIDEO{% endif %}</em>{% endif %}
   </div>
   <div class="cbl-list-body">
     <h3>{{ post.title|striptags }}</h3>
