@@ -91,3 +91,22 @@ class MarketTest(TestCase):
             p,new=propose(key)
             self.assertTrue(new);self.assertTrue(build_product(p.pk));p.refresh_from_db()
             self.assertTrue(verified_artifact(p));self.assertEqual(p.state,"review")
+
+    def test_market_proposal_preserves_source_not_demand(self):
+        from .business_market import market_product_proposal,prepare_market_product
+        from .business_digital_models import BusinessDigitalProduct
+        self.assertEqual(market_product_proposal("study-tracker"),(None,False))
+        now=timezone.now()
+        with patch("core.business_market.fetch_chart",side_effect=lambda c,t:self.fixture(c,t,now)):
+            scan("us",now)
+        BusinessJob.objects.filter(key="agent_ceo").update(state="paused")
+        self.assertEqual(prepare_market_product(),0)
+        BusinessJob.objects.filter(key="agent_ceo").update(state="active")
+        self.assertEqual(prepare_market_product(),1)
+        self.assertEqual(prepare_market_product(),0)
+        p=BusinessDigitalProduct.objects.get(key="study-tracker")
+        self.assertEqual(p.state,"draft")
+        self.assertIsNone(p.demand["total"])
+        self.assertEqual(p.demand["market_reference"]["evidence"][0]["source"],chart_url("us","top-free"))
+        self.assertEqual(market_product_proposal("study-tracker")[1],False)
+        self.assertEqual(market_product_proposal("household-budget"),(None,False))

@@ -183,9 +183,14 @@ def ceo():
     growth_drafts=prepare_growth_drafts()
     from .business_digital import prepare_products
     digital_drafts=prepare_products()
+    from .business_market import prepare_market_product
+    market_drafts=prepare_market_product() if not digital_drafts else 0
+    from .business_pilot import prepare_initial, review_due as review_pilots
+    pilot_drafts=prepare_initial()
+    pilot_reviews=review_pilots()
     return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
             "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw,
-            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "digital_drafts":digital_drafts, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
+            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "digital_drafts":digital_drafts, "market_drafts":market_drafts, "pilot_drafts":pilot_drafts, "pilot_reviews":pilot_reviews, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
 
 HANDLERS = dict(zip([r[0] for r in ROLES],
     [ceo,finance,research,content,quality,distribution,app,affiliate,trade]))

@@ -124,6 +124,8 @@ OPPORTUNITIES = [
     ("생활 계획", ("생활","생산성"), "플래너", "일정·습관 기록 중 반복 사용 기능 확인"),
     ("개인 가계 기록", ("금융·가계",), "월간 예산·지출 기록", "자체 오프라인 예산 도구의 이용 가능성 검증"),
 ]
+MARKET_PRODUCT_KEYS={"학습 관리":"study-tracker","소상공인 관리":"seller-inventory","개인 가계 기록":"household-budget"}
+
 def opportunity_signals(markets,now=None):
     today=timezone.localdate(now or timezone.now())
     result=[]
@@ -144,6 +146,38 @@ def opportunity_signals(markets,now=None):
                 if matches:
                     best=min(matches,key=lambda app:app["rank"])
                     evidence.append({"market":market["name"],"chart":chart["label"],"date":data["date"],
-                                     "count":len(matches),"best":best})
-        result.append({"title":title,"fit":fit,"next_step":next_step,"evidence":evidence})
+                                     "count":len(matches),"best":best,"source":chart["source"],"published":data["published"]})
+        result.append({"title":title,"fit":fit,"next_step":next_step,"evidence":evidence,"product_key":MARKET_PRODUCT_KEYS.get(title)})
     return result
+
+def market_product_proposal(key,now=None):
+    """Fresh chart evidence can seed a private hypothesis, never a purchase count."""
+    from .business_digital import CATALOG,demand_snapshot
+    from .business_digital_models import BusinessDigitalProduct
+    if key not in MARKET_PRODUCT_KEYS.values():
+        return None,False
+    now=now or timezone.now()
+    signal=next((o for o in opportunity_signals(latest_charts(),now) if o["product_key"]==key),None)
+    if not signal or not signal["evidence"]:
+        return None,False
+    config=CATALOG[key]
+    demand=demand_snapshot(key,now)
+    demand["market_reference"]={"observed_at":now.isoformat(),"category":signal["title"],
+        "evidence":signal["evidence"],"interpretation":"외부 차트 카테고리 참고 근거 · 구매 수요 아님"}
+    return BusinessDigitalProduct.objects.get_or_create(key=key,defaults=dict(
+        title=config["title"],audience=config["audience"],hypothesis=config["hypothesis"],
+        demand=demand,suggested_price_krw=config["price"]))
+
+def prepare_market_product():
+    """One private market hypothesis at most, only while CEO is active."""
+    from .models import BusinessJob
+    from .business_digital_models import BusinessDigitalProduct
+    if not BusinessJob.objects.filter(key="agent_ceo",state="active").exists():
+        return 0
+    for key in MARKET_PRODUCT_KEYS.values():
+        if BusinessDigitalProduct.objects.filter(key=key).exists():
+            continue
+        _,created=market_product_proposal(key)
+        if created:
+            return 1
+    return 0
