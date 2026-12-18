@@ -1,0 +1,99 @@
+{% extends "core/base.html" %}
+{% load static %}
+{# 가로 영상 보기(/videos/<번호>/): 유튜브처럼 영상 → 제목 → 채널 줄 → 접힌 설명. 글 화면 도구·태그·광고 없음. #}
+
+{% block title %}{{ video.title }} | ABCHICKEND{% endblock %}
+{% block meta_description %}{{ summary }}{% endblock %}
+{% block robots %}<meta name="robots" content="{% if video.is_public %}index, follow{% else %}noindex, nofollow{% endif %}">{% endblock %}
+{% block og_title %}{{ video.title }}{% endblock %}
+{% block og_description %}{{ summary }}{% endblock %}
+{% block og_type %}video.other{% endblock %}
+{% block og_image %}{% if video.cover_url %}<meta property="og:image" content="{{ origin }}{{ video.cover_url }}">{% endif %}{% endblock %}
+{% block adsense_script %}{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh2">
+<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
+<script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "name": "{{ video.title|escapejs }}",
+    "description": "{{ summary|escapejs }}",
+    {% if video.cover_url %}"thumbnailUrl": ["{{ origin }}{{ video.cover_url }}"],{% endif %}
+    "uploadDate": "{{ video.published_at|default:video.created_at|date:'c' }}",
+    {% if iso_duration %}"duration": "{{ iso_duration }}",{% endif %}
+    {% if video.video_url %}"contentUrl": "{{ origin }}{{ video.video_url }}",{% endif %}
+    "embedUrl": "{{ origin }}{{ video.get_absolute_url }}"
+}</script>
+{% endblock %}
+
+{% block content %}
+<div class="vh-page">
+    <div class="vw-layout">
+        <main class="vw-main">
+            <div class="vw-player">
+                {% if video.video_url %}
+                <video src="{{ video.video_url }}" {% if video.cover_url %}poster="{{ video.cover_url }}"{% endif %} controls playsinline preload="metadata"></video>
+                {% elif video.youtube_embed_url %}
+                <iframe src="{{ video.youtube_embed_url }}" title="{{ video.title }}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
+                {% endif %}
+            </div>
+            <h1 class="vw-title">{{ video.title }}</h1>
+            <div class="vw-channel">
+                <img src="{% static 'core/img/cbl_logo_icon_only.svg' %}" alt="">
+                <b>ABCHICKEND</b>
+                <span>조회수 {{ video.views }}회 · {{ video.created_at|date:"Y.m.d" }}{% if video.length %} · {{ video.length }}{% endif %}</span>
+                {% if video.label %}<span class="vs-chip">{{ video.label }}</span>{% endif %}
+                {% if not video.is_public %}<span class="vs-chip is-private">비공개</span>{% endif %}
+            </div>
+            <div class="vw-actions">
+                <button type="button" class="vh-btn" data-cbl-shorts-share="{{ video.get_absolute_url }}" data-cbl-shorts-title="{{ video.title }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg>공유</button>
+                {% if item.article_url %}<a class="vh-btn" href="{{ item.article_url }}">원래 글 읽기</a>{% endif %}
+                {% if staff %}<a class="vh-btn is-dark" href="{% url 'video_studio' %}?edit={{ video.pk }}">영상 관리</a>{% endif %}
+            </div>
+            {% if lines %}
+            <details class="vw-desc">
+                <summary><span>{{ lines.0 }}</span><b class="vw-more">더보기</b><b class="vw-less">접기</b></summary>
+                {% for line in lines|slice:"1:" %}<p>{{ line }}</p>{% endfor %}
+            </details>
+            {% endif %}
+        </main>
+
+        <aside class="vw-side">
+            {% if more %}
+            <h2>다른 영상</h2>
+            <div class="vh-grid">
+                {% for other in more %}
+                <a class="vh-card" href="{{ other.get_absolute_url }}">
+                    <span class="vh-thumb">
+                        {% if other.cover_url %}<img src="{{ other.cover_url }}" alt="{{ other.title }}" loading="lazy" decoding="async">{% endif %}
+                        {% if other.length %}<em>{{ other.length }}</em>{% endif %}
+                    </span>
+                    <span class="vh-card-body">
+                        <strong>{{ other.title }}</strong>
+                        <small>조회수 {{ other.views }}회 · {{ other.created_at|date:"Y.m.d" }}</small>
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if shorts %}
+            <h2 style="margin-top:20px">쇼츠</h2>
+            <div class="cbl-shorts-shelf">
+                {% for short in shorts|slice:":6" %}
+                <a class="cbl-shorts-card"
+                   data-cbl-shorts-open="{{ short.pk }}"
+                   data-cbl-shorts-src="{{ short.video_url }}"
+                   data-cbl-shorts-poster="{{ short.cover_url }}"
+                   data-cbl-shorts-title="{{ short.title }}"
+                   href="{{ short.get_absolute_url }}">
+                    {% if short.cover_url %}<img src="{{ short.cover_url }}" alt="{{ short.title }}" loading="lazy" decoding="async">{% endif %}
+                    <span class="cbl-shorts-card-text"><strong>{{ short.title|truncatechars:40 }}</strong><small>조회수 {{ short.views }}회</small></span>
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% include "core/partials/shorts_player.html" %}
+{% endblock %}

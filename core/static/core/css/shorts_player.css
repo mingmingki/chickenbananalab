@@ -332,6 +332,7 @@ html.csp-lock body {
     left: 50%;
     bottom: 0;
     z-index: 21;
+    box-sizing: border-box;
     width: min(100%, 560px);
     max-height: 72%;
     overflow-y: auto;
@@ -416,6 +417,100 @@ html.csp-lock body {
     font-size: 14px;
     font-weight: 700;
 }
+
+/* 손으로 누르기 전에는 소리 없이 튼다(쇼츠 화면). 유튜브처럼 '소리 켜기'를 위에 띄운다. */
+.csp-unmute {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 14px);
+    left: 50%;
+    z-index: 25;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px 9px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0f172a;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    transform: translateX(-50%);
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.csp-unmute svg { width: 20px; height: 20px; fill: currentColor; }
+.csp-unmute.is-show { display: inline-flex; }
+.csp.has-sheet .csp-unmute { display: none; }
+
+/* 다른 곳에 올리기(직원): 유튜브·틱톡·네이버 클립에 붙여 넣을 글 */
+.cvs { display: grid; gap: 12px; margin-top: 14px; color: #0f172a; text-align: left; }
+.cvs-send { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.cvs button,
+.cvs a {
+    font: inherit;
+    text-decoration: none !important;
+    cursor: pointer;
+}
+.cvs-main,
+.cvs-ghost,
+.cvs-small {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 800;
+}
+.cvs-main { border-color: #0aa394; background: #0aa394; color: #fff; }
+.cvs-main:disabled { opacity: 0.6; cursor: default; }
+.cvs-small { min-height: 38px; padding: 0 12px; font-size: 13px; }
+.cvs-small.is-main { border-color: #0f172a; background: #0f172a; color: #fff; }
+.cvs-tip { margin: 0; color: #475569; font-size: 13px; line-height: 1.5; }
+.cvs-pf {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+}
+.cvs-pf header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cvs-pf header b { font-size: 15px; }
+.cvs-state { color: #94a3b8; font-size: 12px; font-weight: 700; }
+.cvs-state.is-done { color: #0a8a7d; }
+.cvs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cvs-input {
+    flex: 1 1 160px;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+    font-size: 14px;
+}
+.cvs-text {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #334155;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+}
+.cvs-hint { color: #64748b; font-size: 12px; line-height: 1.5; }
 
 /* 홈 동영상 칸의 쇼츠 줄: 유튜브 쇼츠처럼 세로 카드에 제목·조회수만 */
 .cbl-shorts-shelf {

@@ -1,21 +1,19 @@
-"""AB치킨D컷 편집기 — AI 쇼츠 화면: 자동으로 만든 쇼츠를 띄워 고치고, 다시 만들고, 영상 글로 올린다.
+"""AB치킨D컷 편집기 — AI 쇼츠 화면: 자동으로 만든 쇼츠를 띄워 고치고, 다시 만들고, 영상으로 올린다.
 
     /mini-capcut/post/<글>/                  편집기. 쇼츠가 있거나 만드는 중이면 이 화면(타임라인은 ?mode=timeline)
     /mini-capcut/post/<글>/shorts/save/      고친 대본 저장(render=true면 다시 만들기 대기열, fresh=true면 AI로 새로)
     /mini-capcut/post/<글>/shorts/status/    만드는 중인지(화면이 4초마다 묻는다)
-    /mini-capcut/post/<글>/shorts/publish/   영상 글로 올리기(= 예전 '동영상 올리기'와 같은 영상 글)
+    /mini-capcut/post/<글>/shorts/publish/   영상으로 올리기(영상 관리 /dashboard/videos/ 에 들어가는 쇼츠)
     /mini-capcut/shorts/upload/              장면에 넣을 사진 올리기
 
 공개하기:
-- AB치킨D컷 초안(본문이 대본 목록)이나 이미 영상 글이면 그 글을 영상 글로 바꿔 올린다.
-- 보통 글이면 원래 글은 그대로 두고, 이 쇼츠로 영상 글을 하나 따로 만든다(다시 누르면 그 영상 글을 고친다).
-영상 파일은 post_videos/ 에 하드 링크로 둔다(쇼츠를 다시 만들어도 올린 글 영상이 사라지지 않고, 디스크도 안 는다).
+- 원래 글은 그대로 두고, 이 쇼츠로 영상(core.models.Video, 글 목록과 따로)을 하나 만든다.
+  다시 누르면 그 영상을 고친다(글 하나에 쇼츠 영상 하나).
+영상 파일은 videos/ 에 하드 링크로 둔다(쇼츠를 다시 만들어도 올린 영상이 사라지지 않고, 디스크도 안 는다).
 """
 
-import html
 import json
 import os
-import shutil
 import uuid
 
 from django.conf import settings
@@ -29,7 +27,8 @@ from django.views.decorators.http import require_POST
 from PIL import Image, UnidentifiedImageError
 
 from . import shorts_edit, shorts_maker, shorts_runs
-from .models import Post
+from . import videos as video_tools
+from .models import Post, Video
 from .shorts_engine import ShortsError
 
 ACCENT = "#0aa394"
@@ -60,12 +59,9 @@ def _public_url(post):
     return f"https://{domain}/post/{post.pk}/"
 
 
-def _published_target(post, info):
-    """이 쇼츠를 올려 둔 영상 글(없으면 None)."""
-    if shorts_maker.is_cut_draft(post) or post.post_type == "video":
-        return post if post.video_file else None
-    pk = info.get("published_post_id")
-    return Post.objects.filter(pk=pk).first() if pk else None
+def _published_target(post, info=None):
+    """이 쇼츠를 올려 둔 영상(없으면 None)."""
+    return video_tools.published_for(post)
 
 
 def _made_text(info, post):
@@ -95,17 +91,12 @@ def editor_context(post):
             "made_text": _made_text(info, post),
         }
     target = _published_target(post, info)
-    own = shorts_maker.is_cut_draft(post) or post.post_type == "video"
-    if own:
-        note = "이 글이 영상 글(영상 + 설명 + 장면 내용)로 바뀌어 올라가요."
-        title = post.title
-    else:
-        note = "원래 글은 그대로 두고, 이 쇼츠로 영상 글을 따로 올려요(원래 글 링크 포함)."
-        title = target.title if target else ((info.get("youtube") or {}).get("title") or post.title)
+    note = "원래 글은 그대로 두고, 이 쇼츠를 영상으로 따로 올려요. 올린 영상은 '영상 관리'에서 공개·수정·공유해요."
+    title = target.title if target else ((info.get("youtube") or {}).get("title") or post.title)
     if target:
-        note += f" 지금 올라간 영상 글: {'공개' if target.is_published else '비공개'}."
+        note += f" 지금 올라간 영상: {'공개' if target.is_public else '비공개'}."
         if info.get("published_video") and post.shorts_video and info.get("published_video") != post.shorts_video.name:
-            note += " 영상을 다시 만들었으면 '공개하기'를 한 번 더 눌러야 올린 글 영상도 바뀌어요."
+            note += " 영상을 다시 만들었으면 '영상으로 올리기'를 한 번 더 눌러야 올린 영상도 바뀌어요."
     return {
         "accent": ACCENT,
         "post": {"id": post.pk, "title": post.title, "public_url": _public_url(post), "is_published": post.is_published},
@@ -117,19 +108,20 @@ def editor_context(post):
         "publish": {
             "title": title,
             "title_editable": True,
-            "title_label": "영상 글 제목",
+            "title_label": "영상 제목",
             "visibility": "public",
-            "button": "영상 글로 올리기",
-            "url": target.get_absolute_url() if target and target.is_published else "",
+            "button": "영상으로 올리기",
+            "url": target.get_absolute_url() if target and target.is_public else "",
+            "studio_url": reverse("video_studio") + (f"?edit={target.pk}" if target else ""),
             "note": note,
-            "confirm": "abchickend.com에 영상 글로 공개할까요?",
+            "confirm": "abchickend.com 쇼츠로 공개할까요?",
         },
         "urls": {
             "save": reverse("shorts_editor_save", args=[post.pk]),
             "status": reverse("shorts_editor_status", args=[post.pk]),
             "publish": reverse("shorts_editor_publish", args=[post.pk]),
             "upload": reverse("shorts_editor_upload"),
-            "back": "/dashboard/",
+            "back": reverse("video_studio"),
             "timeline": reverse("mini_capcut_editor", args=[post.pk]) + "?mode=timeline",
         },
     }
@@ -180,37 +172,10 @@ def shorts_editor_status(request, post_id):
     return JsonResponse({"ok": True, "status": post.shorts_status, "error": (post.shorts_error or "")[:500]})
 
 
-def _video_content(description, scenes, article=None):
-    parts = [f"<p>{html.escape(line)}</p>" for line in str(description or "").split("\n") if line.strip()]
-    lines = [scene.get("narration", "") for scene in scenes or [] if scene.get("narration")]
-    if lines:
-        parts.append("<h2>영상 내용</h2>")
-        parts.append("<ol>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ol>")
-    if article is not None and article.is_published:
-        parts.append(f'<p>전체 글: <a href="{html.escape(article.get_absolute_url())}">{html.escape(article.title)}</a></p>')
-    return "\n".join(parts) or "<p>영상으로 정리했습니다.</p>"
-
-
-def _link_or_copy(src_name, folder, stem, ext):
-    """media 안 파일을 folder에 하드 링크로(안 되면 복사) 둔다. 새 이름(media 기준)."""
-    src = os.path.join(settings.MEDIA_ROOT, src_name)
-    name = f"{folder}/{stem}_{timezone.localtime():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}{ext}"
-    dest = os.path.join(settings.MEDIA_ROOT, name)
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    try:
-        os.link(src, dest)
-    except OSError:
-        shutil.copyfile(src, dest)
-    return name
-
-
-def _ours(name, folder):
-    return bool(name) and str(name).startswith(f"{folder}/shorts_")
-
-
 @staff_only
 @require_POST
 def shorts_editor_publish(request, post_id):
+    """이 쇼츠를 영상(Video)으로 올린다. 글 목록에는 들어가지 않고 영상 관리·쇼츠 화면에만 보인다."""
     post = get_object_or_404(Post, pk=post_id)
     data = _json_body(request)
     if data is None:
@@ -223,63 +188,54 @@ def shorts_editor_publish(request, post_id):
         return JsonResponse({"ok": False, "error": "영상 파일이 없어요. '영상 다시 만들기'를 눌러 주세요."}, status=400)
     title = " ".join(str(data.get("title") or "").split())[:200]
     if not title:
-        return JsonResponse({"ok": False, "error": "영상 글 제목을 넣어 주세요."}, status=400)
+        return JsonResponse({"ok": False, "error": "영상 제목을 넣어 주세요."}, status=400)
     want_public = data.get("visibility") == "public"
 
     info = shorts_maker.made(post)
     info = shorts_edit.apply_youtube(info, data.get("youtube"), _public_url(post)) if info else {}
     youtube = info.get("youtube") or {}
-    own = shorts_maker.is_cut_draft(post) or post.post_type == "video"
-    target = post if own else _published_target(post, info)
-    if target is None:
-        target = Post(category=post.category, post_type="video", title=title, content="")
+    target = _published_target(post, info) or Video(kind="shorts", source_post=post)
 
-    target.post_type = "video"
+    target.kind = "shorts"
     target.title = title
-    target.content = _video_content(youtube.get("description"), info.get("scenes"), None if own else post)
-    target.summary = ""
-    target.meta_description = ""
-    tags = [tag.lstrip("#") for tag in youtube.get("hashtags") or [] if tag != "#Shorts"]
+    description = str(youtube.get("description") or "").strip()
+    if description or not target.description:
+        target.description = description
+    tags = [tag.lstrip("#") for tag in youtube.get("hashtags") or [] if tag.lstrip("#").lower() != "shorts"]
     if tags:
-        target.tags = ",".join(dict.fromkeys(tags))[:300]
-    elif not target.tags:
-        target.tags = post.tags
+        target.hashtags = ",".join(dict.fromkeys(tags))[:300]
+    elif not target.hashtags:
+        target.hashtags = str(post.tags or "")[:300]
+    if not target.category:
+        target.category = post.category or ""
+    target.duration = float(info.get("duration") or target.duration or 0)
 
     old_video = target.video_file.name if target.video_file else ""
     old_thumb = target.thumbnail.name if target.thumbnail else ""
     new_video = not old_video or info.get("published_video") != post.shorts_video.name
     if new_video:
-        target.video_file = _link_or_copy(post.shorts_video.name, "post_videos", f"shorts_{post.pk}", ".mp4")
-    # 표지: 직접 넣은 썸네일은 그대로 두고, 없거나 예전에 쇼츠 표지로 넣은 것만 바꾼다.
-    if post.shorts_cover and (not old_thumb or (new_video and _ours(old_thumb, "post_thumbnails"))):
-        target.thumbnail = _link_or_copy(post.shorts_cover.name, "post_thumbnails", f"shorts_{post.pk}", ".jpg")
-
-    if want_public and target.ai_review_passed is False:
-        from .auto_post_quality import review_saved_post
-
-        passed, note = review_saved_post(target)
-        if not passed:
-            return JsonResponse({"ok": False, "error": f"AI 검토를 통과하지 못해 공개하지 않았어요: {note[:200]}"})
-    target.is_published = want_public
+        target.video_file = video_tools.link_or_copy(post.shorts_video.name, "videos", f"shorts_{post.pk}", ".mp4")
+    # 표지: 직접 넣은 표지는 그대로 두고, 없거나 예전에 쇼츠 표지로 넣은 것만 바꾼다.
+    if post.shorts_cover and (not old_thumb or (new_video and video_tools.is_own_file(old_thumb))):
+        target.thumbnail = video_tools.link_or_copy(post.shorts_cover.name, "video_thumbnails", f"shorts_{post.pk}", ".jpg")
+    target.status = "public" if want_public else "private"
+    if want_public and not target.published_at:
+        target.published_at = timezone.now()
     target.save()
-    for name, folder, now in ((old_video, "post_videos", target.video_file.name), (old_thumb, "post_thumbnails", target.thumbnail.name)):
-        if name and name != now and _ours(name, folder):
-            try:
-                default_storage.delete(name)
-            except OSError:
-                pass
+    now = (target.video_file.name if target.video_file else "", target.thumbnail.name if target.thumbnail else "")
+    video_tools.delete_files([name for name in (old_video, old_thumb) if name and name not in now], target.pk)
 
     if info:
-        info.update(published_post_id=target.pk, published_video=post.shorts_video.name,
+        info.update(published_video_id=target.pk, published_video=post.shorts_video.name,
                     published_at=timezone.now().isoformat(timespec="seconds"))
+        info.pop("published_post_id", None)
         shorts_maker.save_made(post, info)
-    if want_public and not target.is_published:
-        return JsonResponse({"ok": False, "error": "AI 검토를 통과하지 못한 글이라 공개하지 않았어요."})
     return JsonResponse({
         "ok": True,
-        "message": "영상 글로 공개했어요." if want_public else "영상 글을 비공개로 저장했어요.",
+        "message": "쇼츠로 공개했어요." if want_public else "비공개 영상으로 저장했어요.",
         "url": target.get_absolute_url(),
-        "post_id": target.pk,
+        "studio_url": reverse("video_studio") + f"?saved={target.pk}",
+        "video_id": target.pk,
     })
 
 

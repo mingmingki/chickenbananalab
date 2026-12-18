@@ -34,7 +34,7 @@ class AdminHomeLatencyTests(TestCase):
         r=self.client.get(url)
         self.assertEqual(r.status_code,200)
         self.assertContains(r,"기존 화면")
-        self.assertContains(r,url+"?video=1")
+        self.assertContains(r,'href="/dashboard/videos/"')  # 영상은 '영상 관리'에서 따로
         self.assertContains(r,"AI 비즈니스 센터")
         self.assertNotContains(r,'id="videoUploadChoiceModal"')
         self.assertLess(len(r.content),50000)

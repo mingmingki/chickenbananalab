@@ -1,0 +1,316 @@
+{% extends "core/base.html" %}
+{% load static %}
+{# 영상 관리(/dashboard/videos/): 글과 따로 영상만. 쇼츠 만들기 → AB치킨D컷에서 고치기 → 올리기, 공개·수정·삭제, 다른 곳에 올리기. #}
+
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}영상 관리 | ABCHICKEND{% endblock %}
+{% block adsense_script %}{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh2">
+<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
+{% endblock %}
+
+{% block content %}
+{% include "core/partials/admin_nav.html" with active="videos" %}
+
+<div class="vs-page">
+    <header class="vs-head">
+        <div>
+            <h1>영상 관리</h1>
+            <p>쇼츠와 동영상은 글과 따로 여기서 관리해요. 글 목록에는 들어가지 않아요.</p>
+        </div>
+        <div class="vh-head-actions">
+            <a class="vh-btn" href="{% url 'shorts_feed' %}" target="_blank" rel="noopener">쇼츠 화면 보기</a>
+            <a class="vh-btn" href="{% url 'video_home' %}" target="_blank" rel="noopener">영상 모음 보기</a>
+            <button type="button" class="vh-btn is-dark" onclick="if (typeof openVideoPostUploadModal === 'function') openVideoPostUploadModal();">영상 파일 올리기</button>
+        </div>
+    </header>
+
+    <section class="vs-card" aria-labelledby="vs-make">
+        <h2 id="vs-make">쇼츠 만들기</h2>
+        <p>글을 고르면 AI가 대본·목소리·자막을 붙여 40초 안팎 쇼츠를 만들어요(1~3분, GPT 약 20~40원). 다 되면 AB치킨D컷에서 고치고 올려요.</p>
+        <p class="vs-presenter">AI 진행자 {% if presenter_on %}<b class="is-on">켜짐</b> 쇼츠 아래쪽에 AI 사람이 나와 목소리에 맞춰 설명해요(쇼츠 1개 약 3,000원, 몇 분 더 걸려요).{% else %}<b>꺼짐</b> HeyGen 계정과 키를 서버에 넣으면 쇼츠에 AI 사람이 나와 설명해요.{% endif %}</p>
+
+        {% if making %}
+        <ul class="vs-list" data-vs-making>
+            {% for post in making %}
+            <li class="vs-row" data-vs-making-id="{{ post.pk }}">
+                <span class="vs-row-title"><b>{{ post.title }}</b><small><span class="vs-chip is-making" data-vs-state>만드는 중</span></small></span>
+                <span class="vs-row-actions"><a class="vh-btn is-small" href="{% url 'mini_capcut_editor' post.pk %}">편집기 열기</a></span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if made %}
+        <h3 style="margin:14px 0 8px;font-size:14px">다 만들었고 아직 안 올린 쇼츠</h3>
+        <ul class="vs-list">
+            {% for post in made %}
+            <li class="vs-row">
+                <span class="vs-row-title"><b>{{ post.title }}</b><small><span class="vs-chip is-done">만들기 끝</span> {{ post.shorts_created_at|date:"m.d H:i" }}</small></span>
+                <span class="vs-row-actions"><a class="vh-btn is-small is-teal" href="{% url 'mini_capcut_editor' post.pk %}">AB치킨D컷에서 고치고 올리기</a></span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        <form class="vs-search" method="get" style="margin-top:14px">
+            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+            <input type="search" name="q" value="{{ query }}" placeholder="쇼츠로 만들 글 찾기(제목·태그)" aria-label="글 찾기">
+            <button class="vh-btn is-small" type="submit">찾기</button>
+        </form>
+        <ul class="vs-list">
+            {% for post in articles %}
+            <li class="vs-row">
+                <span class="vs-row-title"><b>{{ post.title }}</b><small>{{ post.created_at|date:"Y.m.d" }}{% if post.shorts_video %} · 쇼츠 있음{% endif %}</small></span>
+                <span class="vs-row-actions">
+                    {% if post.shorts_status == "queued" or post.shorts_status == "processing" %}
+                    <a class="vh-btn is-small" href="{% url 'mini_capcut_editor' post.pk %}">만드는 중 · 편집기</a>
+                    {% else %}
+                    <button type="button" class="vh-btn is-small is-teal" data-vs-make="{{ post.pk }}" data-vs-title="{{ post.title }}">{% if post.shorts_video %}쇼츠 다시 만들기{% else %}쇼츠 만들기{% endif %}</button>
+                    {% if post.shorts_video %}<a class="vh-btn is-small" href="{% url 'mini_capcut_editor' post.pk %}">편집기</a>{% endif %}
+                    {% endif %}
+                </span>
+            </li>
+            {% empty %}
+            <li class="vh-empty">찾는 글이 없어요.</li>
+            {% endfor %}
+        </ul>
+        {% if failed %}
+        <details style="margin-top:12px">
+            <summary style="cursor:pointer;font-size:13px;font-weight:800;color:#b91c1c">만들다 실패한 글 {{ failed|length }}개</summary>
+            <ul class="vs-list" style="margin-top:8px">
+                {% for post in failed %}
+                <li class="vs-row">
+                    <span class="vs-row-title"><b>{{ post.title }}</b><small>{{ post.shorts_error|truncatechars:120 }}</small></span>
+                    <span class="vs-row-actions"><button type="button" class="vh-btn is-small" data-vs-make="{{ post.pk }}" data-vs-title="{{ post.title }}">다시 만들기</button></span>
+                </li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    </section>
+
+    <section class="vs-card" aria-labelledby="vs-list">
+        <h2 id="vs-list">올린 영상</h2>
+        <nav class="vh-tabs" aria-label="영상 거르기">
+            <a href="{% url 'video_studio' %}" class="{% if not status %}is-active{% endif %}">전체 {{ counts.all }}</a>
+            <a href="?status=public" class="{% if status == 'public' %}is-active{% endif %}">공개 {{ counts.public }}</a>
+            <a href="?status=private" class="{% if status == 'private' %}is-active{% endif %}">비공개 {{ counts.private }}</a>
+            <a href="?status=shorts" class="{% if status == 'shorts' %}is-active{% endif %}">쇼츠 {{ counts.shorts }}</a>
+            <a href="?status=long" class="{% if status == 'long' %}is-active{% endif %}">가로 영상 {{ counts.long }}</a>
+        </nav>
+        {% if videos %}
+        <ul class="vs-videos">
+            {% for video in videos %}
+            <li class="vs-video{% if saved_id == video.pk|stringformat:'s' %} is-saved{% endif %}" id="video-{{ video.pk }}" data-vs-video="{{ video.pk }}">
+                <div class="vs-video-main{% if video.kind != 'shorts' %} is-long{% endif %}">
+                    <a class="vs-cover" href="{{ video.get_absolute_url }}" {% if video.kind == 'shorts' and video.video_url %}data-cbl-shorts-open="{{ video.pk }}" data-cbl-shorts-src="{{ video.video_url }}" data-cbl-shorts-poster="{{ video.cover_url }}" data-cbl-shorts-title="{{ video.title }}"{% endif %}>
+                        {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="" loading="lazy">{% endif %}
+                        {% if video.length %}<em>{{ video.length }}</em>{% endif %}
+                    </a>
+                    <div class="vs-video-info">
+                        <strong data-vs-title>{{ video.title }}</strong>
+                        <div class="vs-meta">
+                            <span class="vs-chip {% if video.is_public %}is-public{% else %}is-private{% endif %}" data-vs-status>{% if video.is_public %}공개{% else %}비공개{% endif %}</span>
+                            <span class="vs-chip">{{ video.get_kind_display }}</span>
+                            {% if video.label %}<span>{{ video.label }}</span>{% endif %}
+                            <span>조회 {{ video.views }}</span>
+                            <span>{{ video.created_at|date:"Y.m.d H:i" }}</span>
+                            {% if video.source_post %}<a href="{{ video.source_post.get_absolute_url }}" target="_blank" rel="noopener">원래 글</a>{% endif %}
+                        </div>
+                        <div class="vs-shared" data-vs-shared></div>
+                        <div class="vs-video-actions">
+                            <a class="vh-btn is-small" href="{{ video.get_absolute_url }}" target="_blank" rel="noopener">보기</a>
+                            <button type="button" class="vh-btn is-small" data-vs-toggle>{% if video.is_public %}비공개로{% else %}공개하기{% endif %}</button>
+                            <button type="button" class="vh-btn is-small" data-vs-open="edit">제목·설명</button>
+                            <button type="button" class="vh-btn is-small is-teal" data-vs-open="share">유튜브·틱톡·클립에 올리기</button>
+                            {% if video.source_post and video.source_post.shorts_video %}<a class="vh-btn is-small" href="{% url 'mini_capcut_editor' video.source_post.pk %}">AB치킨D컷</a>{% endif %}
+                            <button type="button" class="vh-btn is-small" data-vs-file>영상·표지 바꾸기</button>
+                            <button type="button" class="vh-btn is-small is-danger" data-vs-delete>삭제</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="vs-panel" data-vs-panel="edit" hidden>
+                    <form class="vs-form" data-vs-form>
+                        <label>제목<input name="title" maxlength="200" value="{{ video.title }}" required></label>
+                        <label>설명<textarea name="description" maxlength="5000">{{ video.description }}</textarea></label>
+                        <div class="vs-form-row">
+                            <label>해시태그<input name="hashtags" value="{{ video.hashtag_list|join:' ' }}" placeholder="띄어쓰기로 구분"></label>
+                            <label>분류
+                                <select name="category">
+                                    <option value="">고르지 않음</option>
+                                    {% for key, label in category_choices %}<option value="{{ key }}"{% if video.category == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                                </select>
+                            </label>
+                            <label>종류
+                                <select name="kind">
+                                    <option value="shorts"{% if video.kind == 'shorts' %} selected{% endif %}>쇼츠(세로)</option>
+                                    <option value="long"{% if video.kind == 'long' %} selected{% endif %}>가로 영상</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="vs-form-actions">
+                            <button type="submit" class="vh-btn is-dark is-small">저장</button>
+                            <button type="button" class="vh-btn is-small" data-vs-close>닫기</button>
+                        </div>
+                        <p class="vs-note" data-vs-note></p>
+                    </form>
+                </div>
+                <div class="vs-panel" data-vs-panel="share" hidden></div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="vh-empty">{% if status %}이 조건의 영상이 없어요.{% else %}아직 올린 영상이 없어요. 위에서 쇼츠를 만들거나 영상 파일을 올려 보세요.{% endif %}</p>
+        {% endif %}
+    </section>
+</div>
+<div class="vs-toast" data-vs-toast hidden role="status"></div>
+{{ items|json_script:"video-studio-items" }}
+{% include "core/partials/shorts_player.html" %}
+<script>
+(function () {
+    "use strict";
+    var items = JSON.parse(document.getElementById("video-studio-items").textContent || "{}");
+    var toastEl = document.querySelector("[data-vs-toast]");
+    var toastTimer = 0;
+    var MAKE_URL = "{% url 'video_studio_make' %}";
+    var STATUS_URL = "{% url 'video_studio_status' %}";
+
+    function toast(text) {
+        toastEl.textContent = text;
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.hidden = true; }, 1800);
+    }
+    function csrf() {
+        return decodeURIComponent((document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "");
+    }
+    function post(url, body) {
+        return fetch(url, {
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" },
+            body: JSON.stringify(body || {})
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+                if (!r.ok || !d.ok) throw new Error(d.error || "처리하지 못했어요.");
+                return d;
+            });
+        });
+    }
+    var LABELS = { youtube: "유튜브", tiktok: "틱톡", naver_clip: "네이버 클립" };
+    function sharedMarks(row, item) {
+        var box = row.querySelector("[data-vs-shared]");
+        if (!box) return;
+        box.textContent = "";
+        Object.keys(LABELS).forEach(function (key) {
+            var s = (item.shares || {})[key];
+            var span = document.createElement(s && s.url ? "a" : "span");
+            span.textContent = (s && s.url ? "✓ " : "– ") + LABELS[key];
+            if (s && s.url) { span.href = s.url; span.target = "_blank"; span.rel = "noopener"; span.className = "is-done"; span.style.fontSize = "12px"; span.style.fontWeight = "700"; }
+            box.appendChild(span);
+        });
+    }
+    function statusUi(row, item) {
+        var chip = row.querySelector("[data-vs-status]");
+        var btn = row.querySelector("[data-vs-toggle]");
+        var pub = item.status === "public";
+        chip.textContent = pub ? "공개" : "비공개";
+        chip.className = "vs-chip " + (pub ? "is-public" : "is-private");
+        btn.textContent = pub ? "비공개로" : "공개하기";
+    }
+    function openPanel(row, name) {
+        var item = items[row.getAttribute("data-vs-video")];
+        row.querySelectorAll("[data-vs-panel]").forEach(function (p) {
+            var show = p.getAttribute("data-vs-panel") === name && p.hidden;
+            p.hidden = !show;
+            if (show && name === "share" && !p.firstChild && typeof window.cblVideoSharePanel === "function") {
+                p.appendChild(window.cblVideoSharePanel(item));
+            }
+        });
+    }
+
+    document.querySelectorAll("[data-vs-video]").forEach(function (row) {
+        var item = items[row.getAttribute("data-vs-video")];
+        if (!item) return;
+        sharedMarks(row, item);
+        row.addEventListener("click", function (e) {
+            var opener = e.target.closest("[data-vs-open]");
+            if (opener) { openPanel(row, opener.getAttribute("data-vs-open")); return; }
+            if (e.target.closest("[data-vs-close]")) { openPanel(row, ""); return; }
+            if (e.target.closest("[data-vs-toggle]")) {
+                var next = item.status === "public" ? "private" : "public";
+                if (next === "public" && !confirm("이 영상을 사이트에 공개할까요?")) return;
+                post(item.save_url, { status: next }).then(function (d) {
+                    Object.assign(item, d.item);
+                    statusUi(row, item);
+                    toast(next === "public" ? "공개했어요" : "비공개로 바꿨어요");
+                }).catch(function (err) { alert(err.message); });
+                return;
+            }
+            if (e.target.closest("[data-vs-file]")) {
+                if (typeof window.openVideoPostEditModal === "function") window.openVideoPostEditModal(item.edit_data_url, item.update_url);
+                return;
+            }
+            if (e.target.closest("[data-vs-delete]")) {
+                if (!confirm("'" + item.title + "' 영상을 삭제할까요? 되돌릴 수 없어요.")) return;
+                post(item.delete_url, {}).then(function () { row.remove(); toast("삭제했어요"); })
+                    .catch(function (err) { alert(err.message); });
+            }
+        });
+        var form = row.querySelector("[data-vs-form]");
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var note = form.querySelector("[data-vs-note]");
+            var data = {
+                title: form.title.value, description: form.description.value, hashtags: form.hashtags.value,
+                category: form.category.value, kind: form.kind.value
+            };
+            post(item.save_url, data).then(function (d) {
+                Object.assign(item, d.item);
+                row.querySelector("[data-vs-title]").textContent = item.title;
+                var share = row.querySelector('[data-vs-panel="share"]');
+                if (share) share.textContent = "";  // 올릴 글을 새 제목·설명으로 다시 만든다
+                note.className = "vs-note";
+                note.textContent = "저장했어요.";
+            }).catch(function (err) { note.className = "vs-note is-bad"; note.textContent = err.message; });
+        });
+    });
+
+    // 쇼츠 만들기
+    document.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-vs-make]");
+        if (!btn) return;
+        var title = btn.getAttribute("data-vs-title") || "";
+        if (!confirm("'" + title + "' 글로 쇼츠를 만들까요? 1~3분 걸리고 GPT 비용이 약 20~40원 들어요.")) return;
+        btn.disabled = true;
+        btn.textContent = "시작하는 중…";
+        post(MAKE_URL, { post_id: Number(btn.getAttribute("data-vs-make")) }).then(function (d) {
+            toast(d.message || "만들기 시작했어요");
+            if (d.editor_url) window.location.href = d.editor_url;
+        }).catch(function (err) { btn.disabled = false; btn.textContent = "쇼츠 만들기"; alert(err.message); });
+    });
+
+    // 만드는 중인 쇼츠: 6초마다 상태를 보고, 끝나면 새로 고친다.
+    var making = Array.prototype.map.call(document.querySelectorAll("[data-vs-making-id]"), function (li) { return li.getAttribute("data-vs-making-id"); });
+    if (making.length) {
+        var timer = setInterval(function () {
+            fetch(STATUS_URL + "?ids=" + making.join(","), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+                var busy = (d.items || []).some(function (it) { return it.status === "queued" || it.status === "processing"; });
+                if (!busy) { clearInterval(timer); window.location.reload(); }
+            }).catch(function () {});
+        }, 6000);
+    }
+
+    // ?edit=번호 → 그 영상의 제목·설명 칸을 연다.
+    var editId = "{{ edit_id|escapejs }}";
+    var target = editId && document.querySelector('[data-vs-video="' + editId + '"]');
+    if (target) {
+        target.scrollIntoView({ block: "center" });
+        openPanel(target, "edit");
+    }
+    if ("{{ saved_id|escapejs }}") toast("저장했어요");
+})();
+</script>
+{% endblock %}

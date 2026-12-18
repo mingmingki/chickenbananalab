@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
 
-from .models import Post
+from .models import Video
 
 
 def _png(color):
@@ -25,14 +25,15 @@ class VideoPostEditThumbnailTests(TestCase):
             is_staff=True,
         )
         self.client = Client(enforce_csrf_checks=True)
-        self.post = Post.objects.create(
-            post_type="video",
+        # 영상은 글과 따로(Video). 예전 '동영상 올리기' 창은 같은 칸으로 영상을 고친다.
+        self.post = Video.objects.create(
+            kind="long",
+            status="public",
             category="construction_work",
             title="기존 자동글쓰기 게시글",
-            content="기존 본문",
+            description="기존 본문",
             youtube_url="https://www.youtube.com/watch?v=existing",
             thumbnail=SimpleUploadedFile("old.png", _png((220, 20, 20)), content_type="image/png"),
-            is_published=True,
         )
         self.edit_data_url = f"/api/videos/{self.post.pk}/edit-data/"
         self.update_url = f"/api/videos/{self.post.pk}/update/"
@@ -46,7 +47,7 @@ class VideoPostEditThumbnailTests(TestCase):
             "post_type": "video",
             "category": "construction_work",
             "title": self.post.title,
-            "content": self.post.content,
+            "content": self.post.description,
             "youtube_url": self.post.youtube_url,
             "is_published": "on",
             "csrfmiddlewaretoken": token,
@@ -103,7 +104,7 @@ class VideoPostEditThumbnailTests(TestCase):
             HTTP_REFERER="/",
         )
         self.assertEqual(response.status_code, 302)
-        self.assertTrue(response["Location"].startswith("/post/"))
+        self.assertEqual(response["Location"], f"/videos/{self.post.pk}/")
 
     def test_edit_without_thumbnail_preserves_existing_file(self):
         self.client.force_login(self.user)

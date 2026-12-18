@@ -106,7 +106,11 @@ def _page_links(page):
 
 
 def content_list(request):
-    kind = "video" if request.GET.get("type") == "video" else "post"
+    if request.GET.get("type") == "video":  # 영상은 글 목록과 따로: 영상 모음으로
+        from django.shortcuts import redirect
+
+        return redirect("video_home")
+    kind = "post"
     group = request.GET.get("cat") if request.GET.get("cat") in GROUPS else "all"
     page = Paginator(list_posts(kind, group), PER_PAGE).get_page(request.GET.get("page"))
     _with_labels(page.object_list)

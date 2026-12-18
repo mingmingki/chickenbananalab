@@ -122,6 +122,9 @@ def info_from_result(result, media_root):
         "duration": result.get("duration"),
         "seconds": result.get("seconds"),
         "srt": result.get("srt"),
+        "look": result.get("look", ""),
+        # AI 진행자: 썼는지, 못 썼으면 이유, 추정 비용(USD)
+        "presenter": result.get("presenter") or {},
         "made_at": now_stamp(),
         "headline": plan.get("headline"),
         "highlight": plan.get("highlight", ""),

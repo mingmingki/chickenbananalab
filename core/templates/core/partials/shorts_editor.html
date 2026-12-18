@@ -98,7 +98,7 @@
       <div class="se-box se-publish" id="sePublishBox">
         <div class="se-box-head"><h2>공개하기</h2></div>
         <p class="se-tip">{{ shorts_editor.publish.note }}</p>
-        <label class="se-field">{{ shorts_editor.publish.title_label|default:"올릴 글 제목" }}
+        <label class="se-field">{{ shorts_editor.publish.title_label|default:"영상 제목" }}
           <input type="text" class="se-input" id="sePubTitle" maxlength="200" value="{{ shorts_editor.publish.title }}"{% if not shorts_editor.publish.title_editable %} readonly{% endif %}>
         </label>
         <div class="se-radio" role="radiogroup" aria-label="공개 상태">
@@ -106,7 +106,7 @@
           <label><input type="radio" name="se-visibility" value="private"{% if shorts_editor.publish.visibility == "private" %} checked{% endif %}> 비공개로 저장</label>
         </div>
         <button type="button" class="se-btn se-primary se-wide" id="sePublishBtn">{{ shorts_editor.publish.button|default:"공개하기" }}</button>
-        <div class="se-result" id="sePubResult">{% if shorts_editor.publish.url %}<span>지금 올라가 있는 글:</span> <a href="{{ shorts_editor.publish.url }}" target="_blank" rel="noopener">보기 →</a>{% endif %}</div>
+        <div class="se-result" id="sePubResult">{% if shorts_editor.publish.url %}<span>지금 올라가 있는 영상:</span> <a href="{{ shorts_editor.publish.url }}" target="_blank" rel="noopener">보기 →</a>{% endif %}{% if shorts_editor.publish.studio_url %} <a href="{{ shorts_editor.publish.studio_url }}">영상 관리 →</a>{% endif %}</div>
       </div>
 
       <div class="se-box se-more">
@@ -133,4 +133,4 @@
     </div>
   </div>
 </div>
-<script src="{% static 'core/js/shorts_editor.js' %}?v=se1" defer></script>
+<script src="{% static 'core/js/shorts_editor.js' %}?v=se2" defer></script>

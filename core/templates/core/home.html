@@ -2,7 +2,7 @@
 {% load static %}
 {% load shorts_tags %}
 {% block home_head %}
-<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp1">
+<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
 <!-- CBL_WEBCAD_AD_STYLE_START -->
 <style>
 .cbl-webcad-ad-card-wrap{
@@ -11663,68 +11663,54 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
           <button type="button" data-cbl-video-filter="program">프로그램</button>
         </div>
       </div>
-      <a class="cbl-second-more cbl-video-more-button" href="{% url 'content_list' %}?type=video&amp;cat=all" data-cbl-video-more>더보기 <span>→</span></a>
-      <script>
-      // 동영상 탭을 바꾸면 더보기도 같은 분류의 동영상/쇼츠 전체 목록으로 간다.
-      document.addEventListener('click',function(e){
-        var tab=e.target.closest('[data-cbl-video-filter]');
-        var more=document.querySelector('[data-cbl-video-more]');
-        if(!tab||!more) return;
-        more.href="{% url 'content_list' %}?type=video&cat="+encodeURIComponent(tab.getAttribute('data-cbl-video-filter')||'all');
-      });
-      </script>
+      <a class="cbl-second-more cbl-video-more-button" href="{% url 'video_home' %}" data-cbl-video-more>더보기 <span>→</span></a>
     </div>
 
     {% if home_shorts_posts %}
-    {# 유튜브 쇼츠처럼: 세로 카드에 제목만, 누르면 전체 화면 쇼츠 플레이어(위아래로 넘김) #}
+    {# 유튜브 쇼츠처럼: 세로 카드에 제목만, 누르면 전체 화면 쇼츠 플레이어(위아래로 넘김). 영상은 글과 따로(Video). #}
     <div class="cbl-shorts-shelf" aria-label="쇼츠">
-      {% for post in home_shorts_posts %}
-      {% with cover=post.shorts_cover|default:post.thumbnail %}
+      {% for video in home_shorts_posts %}
       <a class="cbl-shorts-card"
         data-cbl-video-card
         data-cbl-video-kind="all"
-        data-cbl-video-id="{{ post.pk }}"
-        data-cbl-video-cat="{% if post.category == 'bim' or post.category == 'dynamo_automation' or post.category == 'four_d_five_d' %}bim{% elif post.category == 'tech' or post.category == 'tech_ai_development' or post.category == 'tech_data_security' or post.category == 'tech_server_software' %}tech{% elif post.category == 'program' or post.category == 'tool_recommend' %}program{% else %}architecture{% endif %}"
-        data-cbl-shorts-open="{{ post.pk }}"
-        data-cbl-shorts-src="{{ post|video_src }}"
-        data-cbl-shorts-poster="{% if cover %}{{ cover.url }}{% endif %}"
-        data-cbl-shorts-title="{{ post.title|striptags }}"
-        href="{{ post.get_absolute_url }}">
-        {% if cover %}<img src="{{ cover.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
-        <span class="cbl-shorts-card-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>SHORTS</span>
+        data-cbl-video-id="{{ video.pk }}"
+        data-cbl-video-cat="{{ video.group }}"
+        data-cbl-shorts-open="{{ video.pk }}"
+        data-cbl-shorts-src="{{ video.video_url }}"
+        data-cbl-shorts-poster="{{ video.cover_url }}"
+        data-cbl-shorts-title="{{ video.title }}"
+        href="{{ video.get_absolute_url }}">
+        {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
         <span class="cbl-shorts-card-text">
-          <strong>{{ post.title|striptags|truncatechars:44 }}</strong>
-          <small>조회수 {{ post.views }}회</small>
+          <strong>{{ video.title|truncatechars:44 }}</strong>
+          <small>조회수 {{ video.views }}회</small>
         </span>
       </a>
-      {% endwith %}
       {% endfor %}
     </div>
     {% endif %}
 
     {% if home_long_videos or not home_shorts_posts %}
     <div class="cbl-second-video-grid cbl-landscape-video-grid" data-cbl-video-grid="all">
-      {% for post in home_long_videos %}
+      {% for video in home_long_videos %}
       <a class="cblx-post-card"
         data-cbl-video-card
         data-cbl-video-kind="all"
-        data-cbl-video-id="{{ post.pk }}"
-        data-cbl-video-cat="{% if post.category == 'bim' or post.category == 'dynamo_automation' or post.category == 'four_d_five_d' %}bim{% elif post.category == 'tech' or post.category == 'tech_ai_development' or post.category == 'tech_data_security' or post.category == 'tech_server_software' %}tech{% elif post.category == 'program' or post.category == 'tool_recommend' %}program{% else %}architecture{% endif %}"
-        href="{{ post.get_absolute_url }}">
+        data-cbl-video-id="{{ video.pk }}"
+        data-cbl-video-cat="{{ video.group }}"
+        href="{{ video.get_absolute_url }}">
         <div class="cblx-thumb cbl-second-video-thumb cbl-landscape-thumb">
-          {% if post.shorts_cover %}
-            <img src="{{ post.shorts_cover.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">
-          {% elif post.thumbnail %}
-            <img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">
+          {% if video.cover_url %}
+            <img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">
           {% endif %}
-          <span>{% if post.category == 'bim' or post.category == 'dynamo_automation' or post.category == 'four_d_five_d' %}BIM{% elif post.category == 'tech' or post.category == 'tech_ai_development' or post.category == 'tech_data_security' or post.category == 'tech_server_software' %}테크{% elif post.category == 'program' or post.category == 'tool_recommend' %}프로그램{% else %}건설{% endif %}</span>
+          <span>{% if video.group == 'bim' %}BIM{% elif video.group == 'tech' %}테크{% elif video.group == 'program' %}프로그램{% else %}건설{% endif %}</span>
           <i class="cbl-second-play"></i>
-          <em class="cbl-second-time">{% if post.shorts_video or "post_videos/shorts_" in post.video_file.name %}SHORTS{% else %}VIDEO{% endif %}</em>
+          <em class="cbl-second-time">VIDEO</em>
         </div>
         <div class="cblx-post-body">
-          <h3>{{ post.title|striptags|truncatechars:46 }}</h3>
-          <p>{{ post.content|striptags|truncatechars:62 }}</p>
-          <small>{{ post.created_at|date:"Y.m.d" }} <b>◉ {{ post.views }}</b></small>
+          <h3>{{ video.title|truncatechars:46 }}</h3>
+          <p>{{ video.description|truncatechars:62 }}</p>
+          <small>{{ video.created_at|date:"Y.m.d" }} <b>◉ {{ video.views }}</b></small>
         </div>
       </a>
       {% empty %}

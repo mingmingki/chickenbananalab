@@ -1,4 +1,6 @@
-"""AB치킨D컷 편집기 — AI 쇼츠 화면(abchickend.com): 띄우기, 고친 대본 저장·다시 만들기, 영상 글로 올리기."""
+"""AB치킨D컷 편집기 — AI 쇼츠 화면(abchickend.com): 띄우기, 고친 대본 저장·다시 만들기, 영상으로 올리기.
+
+영상(쇼츠·가로 영상)은 글과 따로 관리한다(Video, /shorts/, /videos/, /dashboard/videos/)."""
 
 import io
 import json
@@ -19,7 +21,7 @@ from PIL import Image
 
 from . import shorts_edit, shorts_maker
 from . import shorts_engine as E
-from .models import Post
+from .models import Post, Video
 
 TEMP_ROOT = tempfile.mkdtemp(prefix="abc-main-shorts-edit-")
 TEMP_MEDIA = str(Path(TEMP_ROOT) / "media")
@@ -86,7 +88,7 @@ class MainShortsEditorTests(TestCase):
         self.assertContains(response, "AB치킨D컷 편집기")
         self.assertContains(response, 'id="shorts-editor-data"')
         self.assertContains(response, "/media/shorts/s.mp4")
-        self.assertContains(response, "영상 글로 올리기")
+        self.assertContains(response, "영상으로 올리기")
         self.assertContains(response, "?mode=timeline")
         self.assertNotContains(response, "mini_capcut_editor.js")
         data = response.context["shorts_editor"]
@@ -155,164 +157,284 @@ class MainShortsEditorTests(TestCase):
         self.assertEqual(made["published_post_id"], 123)
         self.assertIsNone(shorts_edit.load_draft(TEMP_ROOT, self.cut.pk))
 
-    def test_publish_cut_draft_becomes_video_post(self):
+    def _article(self, title="철근 검측 체크포인트", video="shorts/s.mp4"):
+        return Post.objects.create(category="construction_work", title=title, is_published=True,
+                                   content="<p>본문 첫 줄입니다.</p>" * 5, shorts_status="done", shorts_video=video,
+                                   shorts_cover="shorts_covers/s.jpg", tags="철근,검측")
+
+    def test_publish_cut_draft_makes_a_video_not_a_post(self):
         response = self._json("shorts_editor_publish", {
             "title": "철근 검측 30초 정리", "visibility": "public",
             "youtube": {"title": "철근 검측 체크", "description": "현장 순서를 정리했어요.", "hashtags": "#철근 #검측"},
         })
         data = response.json()
         self.assertTrue(data["ok"], data)
+        video = Video.objects.get(pk=data["video_id"])
+        self.assertEqual((video.kind, video.status, video.title), ("shorts", "public", "철근 검측 30초 정리"))
+        self.assertEqual(video.source_post, self.cut)
+        self.assertEqual(video.description, "현장 순서를 정리했어요.")
+        self.assertEqual(video.hashtags, "철근,검측")
+        self.assertEqual(video.duration, 21.0)
+        self.assertTrue(video.video_file.name.startswith("videos/shorts_"))
+        self.assertTrue(video.thumbnail.name.startswith("video_thumbnails/shorts_"))
+        self.assertTrue((Path(TEMP_MEDIA) / video.video_file.name).exists())
+        self.assertIsNotNone(video.published_at)
+        self.assertEqual(data["url"], f"/shorts/{video.pk}/")
+        # 초안 글은 글로 남고(비공개), 영상 글로 바뀌지 않는다
         self.cut.refresh_from_db()
-        self.assertEqual(self.cut.post_type, "video")
-        self.assertTrue(self.cut.is_published)
-        self.assertEqual(self.cut.title, "철근 검측 30초 정리")
-        self.assertTrue(self.cut.video_file.name.startswith("post_videos/shorts_"))
-        self.assertTrue(self.cut.thumbnail.name.startswith("post_thumbnails/shorts_"))
-        self.assertTrue((Path(TEMP_MEDIA) / self.cut.video_file.name).exists())
-        self.assertIn("영상 내용", self.cut.content)
-        self.assertIn("현장 순서를 정리했어요.", self.cut.content)
-        self.assertNotIn(shorts_maker.CUT_SCRIPT_MARK, self.cut.content)
-        self.assertEqual(self.cut.tags, "철근,검측")
+        self.assertEqual((self.cut.post_type, self.cut.is_published), ("article", False))
+        self.assertEqual(Post.objects.filter(post_type="video").count(), 0)
         made = shorts_maker.made(self.cut)
-        self.assertEqual(made["published_post_id"], self.cut.pk)
-        self.assertIn("전체 글: https://www.abchickend.com/post/", made["youtube"]["text"])
-        page = self.client.get(self.cut.get_absolute_url())
-        self.assertContains(page, self.cut.video_file.url)
-        # 플레이어 모양(세로 쇼츠가 화면 밖으로 넘치지 않게)은 영상 글에만 붙는다
-        self.assertContains(page, "core/css/video_post.css")
+        self.assertEqual(made["published_video_id"], video.pk)
+        self.assertNotIn("published_post_id", made)
+        page = self.client_class().get(video.get_absolute_url())
+        self.assertContains(page, video.video_file.url)
+        self.assertEqual(page.context["items"][0]["article_url"], "")  # 초안은 '원래 글'이 아니다
         # 같은 영상으로 다시 누르면 파일을 또 만들지 않는다
-        first = self.cut.video_file.name
+        first = video.video_file.name
         self._json("shorts_editor_publish", {"title": "철근 검측 30초 정리", "visibility": "private"})
-        self.cut.refresh_from_db()
-        self.assertEqual(self.cut.video_file.name, first)
-        self.assertFalse(self.cut.is_published)
+        video.refresh_from_db()
+        self.assertEqual(video.video_file.name, first)
+        self.assertEqual(video.status, "private")
+        self.assertEqual(Video.objects.count(), 1)
 
-    def test_publish_article_makes_separate_video_post_once(self):
-        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
-                                      content="<p>본문</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
-                                      shorts_cover="shorts_covers/s.jpg")
+    def test_publish_article_makes_one_video_and_updates_it(self):
+        article = self._article()
         data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
         self.assertTrue(data["ok"], data)
-        video = Post.objects.get(pk=data["post_id"])
-        self.assertNotEqual(video.pk, article.pk)
-        self.assertEqual(video.post_type, "video")
+        video = Video.objects.get(pk=data["video_id"])
         self.assertEqual(video.category, article.category)
-        self.assertIn(article.get_absolute_url(), video.content)
-        self.assertNotContains(self.client.get(article.get_absolute_url()), "core/css/video_post.css")
         article.refresh_from_db()
-        self.assertEqual(article.post_type, "article")
-        self.assertEqual(article.title, "철근 검측 체크포인트")
-        # 다시 만든 영상을 또 올리면 같은 영상 글을 고치고, 예전 링크 파일은 지운다
+        self.assertEqual((article.post_type, article.title), ("article", "철근 검측 체크포인트"))
+        # 다시 만든 영상을 또 올리면 같은 영상을 고치고, 예전 링크 파일은 지운다
         old_file = Path(TEMP_MEDIA) / video.video_file.name
         _file("shorts/u.mp4", b"new")
         info = shorts_maker.made(article)
         (Path(TEMP_MEDIA) / "shorts" / "u.json").write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
         Post.objects.filter(pk=article.pk).update(shorts_video="shorts/u.mp4")
         data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠 2", "visibility": "public"}, pk=article.pk).json()
-        self.assertEqual(data["post_id"], video.pk)
+        self.assertEqual(data["video_id"], video.pk)
         video.refresh_from_db()
         self.assertEqual(video.title, "철근 검측 쇼츠 2")
         self.assertEqual((Path(TEMP_MEDIA) / video.video_file.name).read_bytes(), b"new")
         self.assertFalse(old_file.exists())
-        self.assertEqual(Post.objects.filter(post_type="video").count(), 1)
+        self.assertEqual(Video.objects.count(), 1)
+        # 편집기는 올린 영상과 영상 관리를 알려 준다
+        editor = self.client.get(reverse("mini_capcut_editor", args=[article.pk])).context["shorts_editor"]
+        self.assertEqual(editor["publish"]["url"], video.get_absolute_url())
+        self.assertIn(f"?edit={video.pk}", editor["publish"]["studio_url"])
 
-    def test_article_short_stays_off_the_site_until_published(self):
-        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
-                                      content="<p>본문</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
-                                      shorts_cover="shorts_covers/s.jpg")
+    def test_videos_stay_out_of_post_lists(self):
+        article = self._article()
         visitor = self.client_class()
         # 쇼츠를 만들기만 한 글은 영상 목록에 먼저 나가지 않고, 글 목록에 그대로 남는다
-        self.assertEqual(visitor.get(reverse("video_library_api"), {"id": article.pk}).json()["items"], [])
-        self.assertContains(visitor.get(reverse("content_list")), "철근 검측 체크포인트")
-        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
-        self.assertTrue(data["ok"], data)
-        # 올린 영상 글은 세로 쇼츠로 뜬다(작은 가로 상자가 아니라)
-        items = visitor.get(reverse("video_library_api"), {"id": data["post_id"]}).json()["items"]
-        self.assertEqual([(item["kind"], item["video_kind"]) for item in items], [("shorts", "SHORTS")])
-        self.assertEqual(visitor.get(reverse("video_library_api"), {"id": article.pk}).json()["items"], [])
-        self.assertContains(visitor.get(reverse("content_list")), "철근 검측 체크포인트")
+        self.assertEqual(visitor.get(reverse("video_library_api")).json()["items"], [])
+        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠 영상", "visibility": "public"}, pk=article.pk).json()
+        items = visitor.get(reverse("video_library_api"), {"kind": "shorts"}).json()["items"]
+        self.assertEqual([(i["id"], i["kind"], i["video_kind"]) for i in items], [(data["video_id"], "shorts", "SHORTS")])
+        self.assertEqual(items[0]["article_url"], article.get_absolute_url())
+        self.assertEqual(items[0]["detail_url"], f"/shorts/{data['video_id']}/")
+        latest = visitor.get(reverse("content_list")).content.decode()
+        self.assertIn("철근 검측 체크포인트", latest)
+        self.assertNotIn("철근 검측 쇼츠 영상", latest)
+        self.assertRedirects(visitor.get(reverse("content_list"), {"type": "video"}), reverse("video_home"),
+                             fetch_redirect_response=False)
+        self.assertNotContains(self.client.get("/dashboard/"), "철근 검측 쇼츠 영상")
         home = visitor.get(reverse("home")).content.decode()
-        card = home[home.index(f'data-cbl-video-id="{data["post_id"]}"'):]
-        self.assertIn("SHORTS", card[:card.index("</a>")])
+        shelf = home[home.index('class="cbl-shorts-shelf"'):]
+        shelf = shelf[:shelf.index("</div>")]
+        self.assertIn(f'data-cbl-shorts-open="{data["video_id"]}"', shelf)
+        self.assertIn(f'href="/shorts/{data["video_id"]}/"', shelf)
+        self.assertIn('href="/videos/" data-cbl-video-more', home)
+        self.assertIn(f'/shorts/{data["video_id"]}/', visitor.get("/sitemap.xml").content.decode())
 
-    def test_staff_can_fix_or_delete_published_short(self):
-        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
-                                      content="<p>본문</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
-                                      shorts_cover="shorts_covers/s.jpg")
-        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
-        video = Post.objects.get(pk=data["post_id"])
+    def test_shorts_and_video_pages(self):
+        article = self._article()
+        data = self._json("shorts_editor_publish", {
+            "title": "철근 검측 쇼츠", "visibility": "public",
+            "youtube": {"description": "현장 순서를 정리했어요.\n둘째 줄", "hashtags": "#철근"},
+        }, pk=article.pk).json()
+        short = Video.objects.get(pk=data["video_id"])
+        _file("videos/wide.mp4")
+        wide = Video.objects.create(kind="long", status="public", title="가로 영상", description="가로 영상 설명",
+                                    category="program", video_file="videos/wide.mp4", duration=125)
+        hidden = Video.objects.create(kind="shorts", status="private", title="숨긴 쇼츠", video_file="videos/hidden.mp4")
+        visitor = self.client_class()
+        # 쇼츠 화면: 플레이어만(사이트 글·광고 없음), 검색용 정보는 있다
+        page = visitor.get(f"/shorts/{short.pk}/")
+        html = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("<title>철근 검측 쇼츠 | ABCHICKEND 쇼츠</title>", html)
+        self.assertIn('"@type": "VideoObject"', html)
+        self.assertIn('property="og:video"', html)
+        self.assertIn('id="cbl-shorts-items"', html)
+        self.assertIn("core/js/shorts_player.js", html)
+        self.assertNotIn("adsbygoogle.js", html)
+        self.assertNotIn("site-header", html)
+        self.assertEqual([item["id"] for item in page.context["items"]], [short.pk])
+        self.assertEqual(visitor.get("/shorts/").context["items"][0]["id"], short.pk)
+        self.assertEqual(visitor.get(f"/shorts/{hidden.pk}/").status_code, 404)
+        staff_page = self.client.get(f"/shorts/{hidden.pk}/")
+        self.assertContains(staff_page, '<meta name="robots" content="noindex, nofollow">')
+        self.assertRedirects(visitor.get(f"/shorts/{wide.pk}/"), f"/videos/{wide.pk}/", fetch_redirect_response=False)
+        # 가로 영상 화면: 영상 → 제목 하나 → 접힌 설명. 광고 없음. 방문자가 보면 조회수가 오른다
+        html = visitor.get(f"/videos/{wide.pk}/").content.decode()
+        self.assertEqual(html.count("<h1"), 1)
+        self.assertIn('<video src="/media/videos/wide.mp4"', html)
+        self.assertIn("2:05", html)
+        self.assertNotIn("adsbygoogle.js", html)
+        wide.refresh_from_db()
+        self.assertEqual(wide.views, 1)
+        # 쇼츠는 화면에서 2초 넘게 본 것만 센다
+        self.assertTrue(visitor.post(reverse("video_view_beacon", args=[short.pk])).json()["ok"])
+        visitor.post(reverse("video_view_beacon", args=[hidden.pk]))
+        short.refresh_from_db()
+        hidden.refresh_from_db()
+        self.assertEqual((short.views, hidden.views), (1, 0))
+        # 영상 모음
+        html = visitor.get("/videos/").content.decode()
+        self.assertIn(f'data-cbl-shorts-open="{short.pk}"', html)
+        self.assertIn(f'href="/videos/{wide.pk}/"', html)
+        self.assertNotIn("숨긴 쇼츠", html)
+
+    def test_staff_manage_share_and_delete(self):
+        article = self._article()
+        data = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public",
+                                                    "youtube": {"description": "현장 순서", "hashtags": "#철근 #검측"}},
+                          pk=article.pk).json()
+        video = Video.objects.get(pk=data["video_id"])
         editor_url = reverse("mini_capcut_editor", args=[article.pk])
-        self.assertEqual(shorts_maker.shorts_source(video), article)
-        self.assertEqual(shorts_maker.shorts_source(self.cut), self.cut)
-        self.assertIsNone(shorts_maker.shorts_source(Post(post_type="video", video_file="post_videos/clip.mp4")))
-        # 관리자: 영상 창 데이터에 편집기·삭제 주소, 영상 글 화면에 버튼
+        visitor = self.client_class()
+        # 관리자에게만 편집기·삭제·올릴 글
         item = self.client.get(reverse("video_library_api"), {"id": video.pk}).json()["items"][0]
         self.assertEqual(item["editor_url"], editor_url)
-        self.assertTrue(item["delete_url"])
-        page = self.client.get(video.get_absolute_url())
-        self.assertContains(page, editor_url)
-        self.assertContains(page, "cbl-video-post-delete")
-        self.assertContains(self.client.get(reverse("home")), 'id="cblVideoViewerActions"')
-        # 방문자: 아무 버튼도 없다
-        visitor = self.client_class()
-        item = visitor.get(reverse("video_library_api"), {"id": video.pk}).json()["items"][0]
-        self.assertNotIn("editor_url", item)
-        self.assertNotContains(visitor.get(video.get_absolute_url()), "cbl-video-post-delete")
-        self.assertNotContains(visitor.get(reverse("home")), 'id="cblVideoViewerActions"')
-        # 지우면 영상 글과 올리며 만든 파일만 없어지고, 원래 글의 쇼츠는 남아 다시 올릴 수 있다
+        self.assertTrue(item["delete_url"] and item["share_url"] and item["download_url"])
+        captions = item["captions"]
+        self.assertEqual(captions["youtube"]["title"], "철근 검측 쇼츠 #Shorts")
+        self.assertIn("#Shorts #철근 #검측", captions["youtube"]["text"])
+        self.assertIn(f"https://www.abchickend.com{article.get_absolute_url()}", captions["youtube"]["text"])
+        self.assertIn("#철근 #검측", captions["tiktok"]["text"])
+        self.assertIn("네이버 클립", captions["naver_clip"]["label"])
+        public_item = visitor.get(reverse("video_library_api"), {"id": video.pk}).json()["items"][0]
+        self.assertNotIn("editor_url", public_item)
+        self.assertNotIn("captions", public_item)
+        # 영상 관리 화면
+        studio = self.client.get(reverse("video_studio"))
+        self.assertContains(studio, "철근 검측 쇼츠")
+        self.assertContains(studio, "쇼츠 만들기")
+        self.assertContains(studio, editor_url)
+        self.assertEqual(visitor.get(reverse("video_studio")).status_code, 302)
+        # 고치기·공개 상태·올린 주소
+        save = reverse("video_save_api", args=[video.pk])
+        self.assertEqual(visitor.post(save, "{}", content_type="application/json").status_code, 302)
+        saved = self.client.post(save, json.dumps({"title": "철근 검측 순서", "status": "private", "hashtags": "#철근 피복"}),
+                                 content_type="application/json").json()
+        self.assertTrue(saved["ok"], saved)
+        video.refresh_from_db()
+        self.assertEqual((video.title, video.status, video.hashtags), ("철근 검측 순서", "private", "철근,피복"))
+        self.assertEqual(visitor.get(reverse("video_library_api"), {"id": video.pk}).json()["items"], [])
+        share = reverse("video_share_api", args=[video.pk])
+        bad = self.client.post(share, json.dumps({"platform": "youtube", "url": "youtube.com/x"}), content_type="application/json")
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.post(share, json.dumps({"platform": "youtube", "url": "https://youtube.com/shorts/abc"}),
+                              content_type="application/json").json()
+        self.assertEqual(ok["shares"]["youtube"]["url"], "https://youtube.com/shorts/abc")
+        download = self.client.get(reverse("video_download", args=[video.pk]))
+        self.assertEqual(download.status_code, 200)
+        self.assertIn("attachment", download["Content-Disposition"])
+        self.assertEqual(visitor.get(reverse("video_download", args=[video.pk])).status_code, 302)
+        # 지우면 영상과 올리며 만든 파일만 없어지고, 원래 글의 쇼츠는 남아 다시 올릴 수 있다
         files = [Path(TEMP_MEDIA) / video.video_file.name, Path(TEMP_MEDIA) / video.thumbnail.name]
         self.assertTrue(all(path.exists() for path in files))
         self.assertEqual(visitor.post(reverse("video_library_delete_api", args=[video.pk])).status_code, 302)
         self.assertTrue(self.client.post(reverse("video_library_delete_api", args=[video.pk])).json()["ok"])
-        self.assertFalse(Post.objects.filter(pk=video.pk).exists())
+        self.assertFalse(Video.objects.filter(pk=video.pk).exists())
         self.assertFalse(any(path.exists() for path in files))
         self.assertTrue((Path(TEMP_MEDIA) / "shorts" / "s.mp4").exists())
-        self.assertEqual(self.client.get(editor_url).status_code, 200)
         again = self._json("shorts_editor_publish", {"title": "철근 검측 쇼츠", "visibility": "public"}, pk=article.pk).json()
         self.assertTrue(again["ok"], again)
-        self.assertNotEqual(again["post_id"], video.pk)
+        self.assertNotEqual(again["video_id"], video.pk)
 
-    def test_shorts_look_like_youtube_shorts(self):
-        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
-                                      content="<p>본문 첫 줄입니다.</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
-                                      shorts_cover="shorts_covers/s.jpg")
-        data = self._json("shorts_editor_publish", {
-            "title": "철근 검측 쇼츠", "visibility": "public",
-            "youtube": {"description": "현장 순서를 정리했어요.", "hashtags": "#철근"},
-        }, pk=article.pk).json()
-        short = Post.objects.get(pk=data["post_id"])
-        _file("post_videos/wide.mp4")
-        wide = Post.objects.create(category="program", title="가로 영상", post_type="video", is_published=True,
-                                   content="<p>가로 영상 설명</p>", video_file="post_videos/wide.mp4")
-        self.assertTrue(shorts_maker.is_shorts_post(short))
-        self.assertFalse(shorts_maker.is_shorts_post(wide))
-        self.assertFalse(shorts_maker.is_shorts_post(article))
+    def test_studio_starts_making_a_short(self):
+        article = Post.objects.create(category="bim", title="레빗 패밀리 정리", is_published=True, content="<p>본문</p>")
+        with mock.patch("core.shorts_runs.queue", return_value=True) as queue:
+            data = self.client.post(reverse("video_studio_make"), json.dumps({"post_id": article.pk}),
+                                    content_type="application/json").json()
+        self.assertTrue(data["ok"], data)
+        queue.assert_called_once()
+        self.assertEqual(data["editor_url"], reverse("mini_capcut_editor", args=[article.pk]))
+        Post.objects.filter(pk=article.pk).update(shorts_status="processing")
+        status = self.client.get(reverse("video_studio_status"), {"ids": str(article.pk)}).json()
+        self.assertEqual(status["items"], [{"id": article.pk, "status": "processing", "error": ""}])
+        self.assertContains(self.client.get(reverse("video_studio")), "만드는 중")
+
+    def test_studio_tells_whether_the_ai_presenter_is_on(self):
+        with mock.patch.dict(os.environ, {"SHORTS_PRESENTER": "", "HEYGEN_API_KEY": "", "SHORTS_PRESENTER_ID": ""}):
+            page = self.client.get(reverse("video_studio")).content.decode()
+        self.assertIn("AI 진행자 <b>꺼짐</b>", page)
+        env = {"SHORTS_PRESENTER": "heygen", "HEYGEN_API_KEY": "secret-test-key-123", "SHORTS_PRESENTER_ID": "avatar-1"}
+        with mock.patch.dict(os.environ, env):
+            page = self.client.get(reverse("video_studio")).content.decode()
+        self.assertIn('<b class="is-on">켜짐</b>', page)
+        self.assertNotIn("secret-test-key-123", page)
+
+    def test_upload_window_makes_a_video(self):
+        upload = SimpleUploadedFile("현장.mp4", b"not really a video", content_type="video/mp4")
+        response = self.client.post(reverse("video_post_upload"), {
+            "title": "현장 브리핑", "category": "bim", "content": "첫 줄\n둘째 줄", "tags": "BIM, Revit",
+            "is_published": "on", "video_file": upload,
+        }, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        data = response.json()
+        self.assertTrue(data["ok"], data)
+        video = Video.objects.get(pk=data["video_id"])
+        self.assertEqual((video.title, video.status, video.category, video.hashtags), ("현장 브리핑", "public", "bim", "BIM,Revit"))
+        self.assertTrue(video.video_file.name.startswith("videos/"))
+        self.assertEqual(Post.objects.filter(title="현장 브리핑").count(), 0)
+        edit = self.client.get(reverse("video_post_edit_data_api", args=[video.pk])).json()
+        self.assertEqual((edit["title"], edit["content"], edit["tags"], edit["is_published"]), ("현장 브리핑", "첫 줄\n둘째 줄", "BIM, Revit", True))
+        response = self.client.post(reverse("video_post_update_api", args=[video.pk]), {
+            "title": "현장 브리핑 2", "category": "bim", "content": "", "tags": "", "youtube_url": "",
+        }, HTTP_REFERER="https://www.abchickend.com/dashboard/videos/")
+        self.assertRedirects(response, reverse("video_studio") + f"?saved={video.pk}", fetch_redirect_response=False)
+        video.refresh_from_db()
+        self.assertEqual((video.title, video.status), ("현장 브리핑 2", "private"))
+        missing = self.client.post(reverse("video_post_upload"), {"title": "빈 영상"}, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(missing.status_code, 400)
+
+    def test_old_video_posts_move_to_videos(self):
+        import glob
+        import importlib
+
+        from django.apps import apps
+
+        article = self._article()
+        _file(f"post_videos/shorts_{article.pk}_20261218_141411_aaaaaa.mp4")
+        legacy = Post.objects.create(
+            category="construction_work", title="예전 쇼츠 영상 글", post_type="video", is_published=True, views=12,
+            content="<p>설명 첫 줄</p><h2>영상 내용</h2><ol><li>장면 하나</li></ol><p>전체 글: <a href='/post/1/'>x</a></p>",
+            video_file=f"post_videos/shorts_{article.pk}_20261218_141411_aaaaaa.mp4", tags="철근",
+        )
+        long_post = Post.objects.create(category="bim", title="예전 가로 영상", post_type="video", is_published=True,
+                                        content="<p>다이나모 설명</p>", video_file="post_videos/dynamo.mp4")
+        name = sorted(glob.glob(str(Path(__file__).parent / "migrations" / "*_video.py")))[-1]
+        migration = importlib.import_module("core.migrations." + Path(name).stem)
+        migration.copy_video_posts(apps, None)
+        short = Video.objects.get(legacy_post_id=legacy.pk)
+        self.assertEqual((short.kind, short.status, short.views, short.source_post), ("shorts", "public", 12, article))
+        self.assertEqual(short.description, "설명 첫 줄")
+        self.assertEqual(short.duration, 21.0)
+        wide = Video.objects.get(legacy_post_id=long_post.pk)
+        self.assertEqual((wide.kind, wide.video_file.name), ("long", "post_videos/dynamo.mp4"))
+        legacy.refresh_from_db()
+        self.assertFalse(legacy.is_published)
+        # 예전 글 주소는 영상으로 보낸다(검색·공유 링크가 끊기지 않게)
         visitor = self.client_class()
-        # 홈: 쇼츠는 세로 카드 줄(누르면 전체 화면 플레이어), 가로 영상은 원래 카드
-        home = visitor.get(reverse("home")).content.decode()
-        shelf = home[home.index('class="cbl-shorts-shelf"'):]
-        shelf = shelf[:shelf.index("</div>")]
-        self.assertIn(f'data-cbl-shorts-open="{short.pk}"', shelf)
-        self.assertIn(f'data-cbl-shorts-src="{short.video_file.url}"', shelf)
-        self.assertNotIn(f'data-cbl-video-id="{wide.pk}"', shelf)
-        self.assertIn(f'data-cbl-video-id="{wide.pk}"', home)
-        self.assertIn("core/js/shorts_player.js", home)
-        # 쇼츠 영상 글 화면: 영상이 먼저, 제목 하나, 설명은 '더보기'에 한 번만
-        page = visitor.get(short.get_absolute_url()).content.decode()
-        self.assertIn('class="cbl-shorts-watch"', page)
-        self.assertEqual(page.count("<h1"), 1)
-        self.assertEqual(page.count("<h2>영상 내용</h2>"), 1)
-        self.assertNotIn("영상 해설·정보", page)
-        self.assertIn(article.get_absolute_url(), page)
-        self.assertIn(f'data-cbl-shorts-open="{short.pk}"', page)
-        wide_page = visitor.get(wide.get_absolute_url()).content.decode()
-        self.assertNotIn('class="cbl-shorts-watch"', wide_page)
-        self.assertIn("cbl-video-post-player", wide_page)
-        # 플레이어 목록: 쇼츠는 원래 글 주소를 같이 준다
-        items = {item["id"]: item for item in visitor.get(reverse("video_library_api")).json()["items"]}
-        self.assertEqual(items[short.pk]["article_url"], article.get_absolute_url())
-        self.assertEqual(items[wide.pk]["article_url"], "")
-        self.assertEqual([i["id"] for i in visitor.get(reverse("video_library_api"), {"kind": "shorts"}).json()["items"]], [short.pk])
+        self.assertRedirects(visitor.get(f"/post/{legacy.pk}/"), f"/shorts/{short.pk}/", status_code=301, fetch_redirect_response=False)
+        if legacy.slug:
+            self.assertRedirects(visitor.get(legacy.get_absolute_url()), f"/shorts/{short.pk}/", status_code=301, fetch_redirect_response=False)
+        self.assertRedirects(visitor.get(f"/post/{long_post.pk}/"), f"/videos/{wide.pk}/", status_code=301, fetch_redirect_response=False)
+        migration.copy_video_posts(apps, None)  # 두 번 돌려도 하나씩
+        self.assertEqual(Video.objects.count(), 2)
 
     def test_publish_needs_video_and_title(self):
         empty = Post.objects.create(category="bim", title="빈 글", content="<p>x</p>")

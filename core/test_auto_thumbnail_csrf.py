@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
 
-from .models import Post
+from .models import Video
 
 
 def _png_1x1():
@@ -51,7 +51,7 @@ class VideoThumbnailCsrfTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.post(self.url, {**self.payload, "thumbnail": self._image()})
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(Post.objects.filter(title=self.payload["title"]).exists())
+        self.assertFalse(Video.objects.filter(title=self.payload["title"]).exists())
 
     def test_authenticated_multipart_thumbnail_upload_succeeds_with_csrf(self):
         self.client.force_login(self.user)
@@ -66,10 +66,10 @@ class VideoThumbnailCsrfTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
         self.assertTrue(data["ok"])
-        post = Post.objects.get(pk=data["post_id"])
-        self.assertTrue(post.thumbnail.name)
-        self.assertTrue(post.thumbnail.storage.exists(post.thumbnail.name))
-        self.assertEqual(data["redirect_url"], post.get_absolute_url())
+        video = Video.objects.get(pk=data["video_id"])  # 영상은 글과 따로(Video)
+        self.assertTrue(video.thumbnail.name)
+        self.assertTrue(video.thumbnail.storage.exists(video.thumbnail.name))
+        self.assertEqual(data["redirect_url"], video.get_absolute_url())
 
     def test_anonymous_thumbnail_upload_is_rejected(self):
         token = self._csrf_token("/job/")
@@ -79,7 +79,7 @@ class VideoThumbnailCsrfTests(TestCase):
             HTTP_X_CSRFTOKEN=token,
         )
         self.assertIn(response.status_code, {302, 403})
-        self.assertFalse(Post.objects.filter(title=self.payload["title"]).exists())
+        self.assertFalse(Video.objects.filter(title=self.payload["title"]).exists())
 
     def test_non_image_thumbnail_is_rejected(self):
         self.client.force_login(self.user)
@@ -91,4 +91,4 @@ class VideoThumbnailCsrfTests(TestCase):
             HTTP_X_CSRFTOKEN=token,
         )
         self.assertEqual(response.status_code, 400)
-        self.assertFalse(Post.objects.filter(title=self.payload["title"]).exists())
+        self.assertFalse(Video.objects.filter(title=self.payload["title"]).exists())
