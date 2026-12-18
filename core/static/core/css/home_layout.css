@@ -1,5 +1,5 @@
 /* 홈 레이아웃 정리.
-   1) 주요 서비스 카드 4개: 같은 구조(아이콘 → 제목 → 설명 → 버튼, 오른쪽 아래 그림)와 같은 크기 체계.
+   1) 주요 서비스 카드 4개(+ BIM PRO는 AI수량산출 카드 바로 아래): 같은 구조(아이콘 → 제목 → 설명 → 버튼, 오른쪽 아래 그림)와 같은 크기 체계.
    2) 홈의 모든 줄(배너, 카테고리, 서비스, 최신 콘텐츠, 둘째 줄)이 같은 폭을 쓴다. */
 @media (min-width: 1101px) {
   body[data-cbl-url-name="home"] main.cblx-home > .cblx-main-row,
@@ -34,6 +34,8 @@
 .cbl-svc-card--quantity { border-color: transparent; background: linear-gradient(135deg, #0b8a7e 0%, #05665d 100%); color: #fff; }
 .cbl-svc-card--job { border-color: #f1e2ae; background: linear-gradient(135deg, #fffaf0 0%, #fde9a8 100%); }
 .cbl-svc-card--cad { border-color: #e1e6f8; background: linear-gradient(135deg, #f8f9ff 0%, #eceffe 100%); }
+/* BIM PRO는 AI수량산출 카드(첫 칸) 바로 아래 — 4열·2열·1열 모두 1열 2행에 고정하고 나머지 카드는 자동으로 채운다 */
+.cbl-svc-card--bim { grid-column: 1; grid-row: 2; border-color: #17324a; background: linear-gradient(135deg, #0d2236 0%, #08141f 100%); color: #fff; }
 
 .cbl-svc-icon {
   position: relative;
@@ -49,6 +51,7 @@
   box-shadow: 0 8px 20px rgba(15, 23, 42, .08);
 }
 .cbl-svc-icon svg { display: block; width: 30px; height: 30px; }
+.cbl-svc-icon--bim { background: #0b1a29; box-shadow: 0 0 0 1px rgba(25, 194, 179, .45), 0 8px 20px rgba(0, 0, 0, .25); }
 .cbl-svc-icon--cad {
   background: linear-gradient(135deg, #6d7ff2, #4f46e5);
   color: #fff;
@@ -113,6 +116,8 @@
 .cbl-svc-card .cbl-svc-btn:focus-visible { outline: 3px solid rgba(9, 129, 119, .45); outline-offset: 2px; }
 .cbl-svc-card--quantity .cbl-svc-btn { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .12); color: #fff; }
 .cbl-svc-card--quantity .cbl-svc-btn:hover { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .8); }
+.cbl-svc-card--bim .cbl-svc-btn { border-color: rgba(25, 194, 179, .65); background: rgba(25, 194, 179, .14); color: #fff; }
+.cbl-svc-card--bim .cbl-svc-btn:hover { background: rgba(25, 194, 179, .28); border-color: #19c2b3; }
 
 .cbl-svc-art {
   position: absolute;
@@ -126,6 +131,7 @@
 }
 .cbl-svc-art svg { display: block; width: 100%; height: auto; }
 .cbl-svc-card--quantity .cbl-svc-art { width: 40%; bottom: 0; opacity: .75; }
+.cbl-svc-card--bim .cbl-svc-art { width: 40%; bottom: -2px; opacity: .9; }
 
 @media (max-width: 1180px) {
   .cbl-svc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
