@@ -48,3 +48,14 @@ class BusinessLead(models.Model):
     def phone_digits(self):
         digits = "".join(ch for ch in self.contact if ch.isdigit() or ch == "+")
         return digits if len(digits) >= 8 else ""
+
+
+class FormDownloadStat(models.Model):
+    """건설실무 양식 내려받기 하루 집계 (양식 · 파일 형식별)."""
+    form = models.CharField(max_length=40)
+    fmt = models.CharField(max_length=8)
+    day = models.DateField(db_index=True)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["form", "fmt", "day"], name="form_download_daily_unique")]

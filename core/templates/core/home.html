@@ -1299,7 +1299,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
     </div>
   </section>
 <!-- CBL_CATEGORY_ICON_V2_START -->
-  <section class="cblx-categories cbl-cat-hard-reset{% if not latest_tech %} cbl-cat-five{% endif %}" aria-label="주요 카테고리">
+  <section class="cblx-categories cbl-cat-hard-reset{% if latest_tech %} cbl-cat-seven{% endif %}" aria-label="주요 카테고리">
     <a href="{% url 'architecture' %}">
       <span class="cblx-category-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48"><path d="M8 42h32M12 42V10h15v32M27 19h9v23M17 16h5M17 23h5M17 30h5M31 25h2M31 31h2M31 37h2"></path></svg>
@@ -1349,6 +1349,14 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
       <span class="cblx-category-copy"><strong>소개</strong><small>연혁, 미션, 멤버,<br>이용 안내, 연락처</small></span>
       <em>바로가기 →</em>
     </a>
+
+    <a href="{% url 'worksite_tools' %}">
+      <span class="cblx-category-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><rect x="10" y="7" width="28" height="35" rx="2"></rect><path d="M18 7V4h12v3M16 18h16M16 25h16M16 32h9"></path><path d="m29 33 3 3 6-7"></path></svg>
+      </span>
+      <span class="cblx-category-copy"><strong>실무도구</strong><small>건설 계산기, 수량산출,<br>현장 양식 PDF·한글·Word</small></span>
+      <em>바로가기 →</em>
+    </a>
   </section>
   <!-- CBL_CATEGORY_ICON_V2_END -->
 
@@ -1367,10 +1375,11 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset {
   box-sizing: border-box !important;
 }
 
-/* 테크 글이 없어 테크 칸을 뺀 날은 넓은 화면에서 5칸으로 맞춘다. */
+/* 테크 글이 있어 테크 칸까지 7칸인 날: 넓은 화면 7칸, 중간 화면 4칸. */
 @media (min-width: 1281px) {
-  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-five {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-seven {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    column-gap: 18px !important;
   }
 }
 
@@ -1388,6 +1397,12 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     column-gap: 16px !important;
     row-gap: 16px !important;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1280px) {
+  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-seven {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
 
@@ -1414,10 +1429,10 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     if (!cat) return;
 
     var w = window.innerWidth;
-    // 칸 수만큼 나눈다(테크 칸이 빠지면 5칸).
-    var count = Math.min(cat.children.length, 6) || 6;
+    // 칸 수만큼 나눈다(실무도구 포함 6칸, 테크 칸이 있으면 7칸).
+    var count = Math.min(cat.children.length, 7) || 6;
     var columns = 'repeat(' + count + ', minmax(0, 1fr))';
-    var gap = '26px';
+    var gap = count > 6 ? '18px' : '26px';
     var height = '154px';
 
     if (w <= 820) {
@@ -1425,7 +1440,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
       gap = '12px';
       height = '136px';
     } else if (w <= 1280) {
-      columns = 'repeat(3, minmax(0, 1fr))';
+      columns = 'repeat(' + (count > 6 ? 4 : 3) + ', minmax(0, 1fr))';
       gap = '16px';
       height = '154px';
     }
@@ -1441,7 +1456,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     cat.style.setProperty('box-sizing', 'border-box', 'important');
 
     Array.prototype.forEach.call(cat.children, function (item, index) {
-      if (index >= 6) {
+      if (index >= 7) {
         item.style.setProperty('display', 'none', 'important');
         return;
       }

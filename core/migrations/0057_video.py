@@ -79,7 +79,7 @@ def restore_video_posts(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0055_calc_tools_and_leads'),
+        ('core', '0056_worksite_form_downloads'),
     ]
 
     operations = [

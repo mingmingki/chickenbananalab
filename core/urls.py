@@ -4,6 +4,7 @@ from . import admin_home_views
 from . import business_center_views, business_company_views, business_data_views, business_editorial_views
 from . import business_flow_views
 from . import calc_views
+from . import worksite_views
 from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
@@ -270,6 +271,11 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("post/<int:pk>/translate-en/", views.post_translate_english, name="post_translate_english"),
     path("about/", views.about, name="about"),
     path("contact/", calc_views.contact, name="contact"),
+    path("tools/", worksite_views.worksite_tools, name="worksite_tools"),
+    path("tools/forms/", worksite_views.form_index, name="worksite_forms"),
+    path("tools/forms/<slug:slug>/", worksite_views.form_page, name="worksite_form"),
+    path("tools/forms/<slug:slug>/preview.jpg", worksite_views.form_preview, name="worksite_form_preview"),
+    path("tools/forms/<slug:slug>/<str:fmt>/", worksite_views.form_download, name="worksite_form_download"),
     path("calc/", calc_views.calc_hub, name="calc_hub"),
     path("calc/<slug:slug>/", calc_views.calc_tool, name="calc_tool"),
     path("calc/<slug:slug>/to/<str:target>/", calc_views.calc_go, name="calc_go"),

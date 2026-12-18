@@ -1,0 +1,22 @@
+{% comment %}실무도구 탭. 위: 건설계산 | 건설양식, 아래: 계산기나 양식 하나하나. 스타일은 calc_style.html.{% endcomment %}
+<nav class="wt-switch" aria-label="{{ sw.labels.home }}">
+  <div class="wt-seg">
+    <a class="wt-home" href="{{ sw.home_url }}">{{ sw.labels.home }}</a>
+    <span class="wt-seg-sep" aria-hidden="true">›</span>
+    <a class="wt-seg-tab{% if sw.section == 'calc' %} is-on{% endif %}" href="{{ sw.calc_url }}"{% if sw.section == 'calc' %} aria-current="true"{% endif %}>{{ sw.labels.calc }}</a>
+    <a class="wt-seg-tab{% if sw.section == 'forms' %} is-on{% endif %}" href="{{ sw.forms_url }}"{% if sw.section == 'forms' %} aria-current="true"{% endif %}>{{ sw.labels.forms }}</a>
+  </div>
+  <div class="wt-tabs" data-wt-tabs>
+    {% for tab in sw.tabs %}<a href="{{ tab.url }}" class="{% if tab.slug == sw.active %}is-on{% endif %}{% if tab.extra %} is-extra{% endif %}"{% if tab.slug == sw.active %} aria-current="page"{% endif %}>{{ tab.name }}{% if tab.extra %}<span aria-hidden="true"> ↗</span>{% endif %}</a>{% endfor %}
+  </div>
+</nav>
+<script>
+(function () {
+  var bar = document.currentScript && document.currentScript.previousElementSibling;
+  var tabs = bar && bar.querySelector("[data-wt-tabs]");
+  var on = tabs && tabs.querySelector(".is-on");
+  if (on && tabs.scrollWidth > tabs.clientWidth) {
+    tabs.scrollLeft = Math.max(0, on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2);
+  }
+})();
+</script>
