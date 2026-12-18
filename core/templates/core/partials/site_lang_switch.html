@@ -1,0 +1,50 @@
+{# Header language switch: left = 한국어, right = English. Stored in the cbl_lang cookie (core/site_language.py). #}
+<div class="cbl-lang-switch{% if site_lang == 'en' %} is-en{% endif %}" role="group" aria-label="Language / 언어" data-cbl-lang-switch data-no-translate>
+  <span class="cbl-lang-thumb" aria-hidden="true"></span>
+  <button type="button" data-lang="ko" lang="ko" aria-pressed="{% if site_lang == 'en' %}false{% else %}true{% endif %}" title="한국어로 보기"><span class="cbl-lang-full">한국어</span><span class="cbl-lang-short" aria-hidden="true">KO</span></button>
+  <button type="button" data-lang="en" lang="en" aria-pressed="{% if site_lang == 'en' %}true{% else %}false{% endif %}" title="View in English"><span class="cbl-lang-full">English</span><span class="cbl-lang-short" aria-hidden="true">EN</span></button>
+</div>
+<style>
+.cbl-lang-switch{position:relative!important;display:inline-grid!important;grid-template-columns:1fr 1fr!important;align-items:stretch!important;flex:0 0 auto!important;height:34px!important;padding:3px!important;margin:0!important;border:1px solid #d6e4e1!important;border-radius:999px!important;background:#eef5f4!important;box-sizing:border-box!important;white-space:nowrap!important;-webkit-tap-highlight-color:transparent}
+.cbl-lang-switch button{position:relative!important;z-index:1!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important;height:auto!important;margin:0!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:#55666b!important;font-family:inherit!important;font-size:13px!important;font-weight:800!important;line-height:1!important;letter-spacing:-.01em!important;cursor:pointer!important;transition:color .2s ease!important}
+.cbl-lang-switch button[aria-pressed="true"]{color:#fff!important;cursor:default!important}
+.cbl-lang-switch button[aria-pressed="false"]:hover{color:#0a7f74!important}
+.cbl-lang-switch button:focus-visible{outline:2px solid #0a8f82!important;outline-offset:2px!important}
+.cbl-lang-thumb{position:absolute!important;z-index:0!important;top:3px!important;bottom:3px!important;left:3px!important;width:calc(50% - 3px)!important;border-radius:999px!important;background:#0a9d8f!important;box-shadow:0 2px 6px rgba(10,143,130,.32)!important;transition:transform .22s cubic-bezier(.3,.7,.4,1)!important}
+.cbl-lang-switch.is-en .cbl-lang-thumb{transform:translateX(100%)!important}
+.cbl-lang-short{display:none!important}
+@media (max-width:820px){
+  .cbl-lang-switch{height:30px!important}
+  .cbl-lang-switch button{padding:0 9px!important;font-size:12px!important}
+}
+@media (max-width:520px){
+  .cbl-lang-switch{height:26px!important;padding:2px!important}
+  .cbl-lang-thumb{top:2px!important;bottom:2px!important;left:2px!important;width:calc(50% - 2px)!important}
+  .cbl-lang-switch button{padding:0 7px!important;font-size:10.5px!important;letter-spacing:.02em!important}
+  .cbl-lang-full{display:none!important}
+  .cbl-lang-short{display:inline!important}
+}
+@media (prefers-reduced-motion:reduce){.cbl-lang-thumb{transition:none!important}}
+</style>
+<script>
+(function () {
+  var box = document.currentScript && document.currentScript.previousElementSibling && document.currentScript.previousElementSibling.previousElementSibling;
+  if (!box || !box.hasAttribute('data-cbl-lang-switch')) box = document.querySelector('[data-cbl-lang-switch]');
+  if (!box) return;
+  box.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-lang]');
+    if (!btn) return;
+    var next = btn.getAttribute('data-lang');
+    var current = box.classList.contains('is-en') ? 'en' : 'ko';
+    if (next === current) return;
+    box.classList.toggle('is-en', next === 'en');
+    box.querySelectorAll('button[data-lang]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+    });
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = 'cbl_lang=' + next + '; Path=/; Max-Age=31536000; SameSite=Lax' + secure;
+    // Let the knob finish sliding, then open the same address again in the chosen language.
+    setTimeout(function () { location.replace(location.href.split('#')[0]); }, 240);
+  });
+})();
+</script>

@@ -1,9 +1,10 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="{% block html_lang %}ko{% endblock %}">
+<html lang="{% block html_lang %}{{ site_lang|default:"ko" }}{% endblock %}">
 <head>
     <meta charset="UTF-8">
     <title>{% block title %}ABCHICKEND{% endblock %}</title>
+    {% include "core/partials/site_lang_head.html" %}
 
     <!-- Google AdSense: the account tag is on every page; the ad script is left
          out of login, write and staff screens and of empty pages (no content). -->
@@ -1281,6 +1282,7 @@
     </a>
 
     <div class="cbl-header-v7-account">
+      {% include "core/partials/site_lang_switch.html" %}
       {% if user.is_authenticated %}
         <div class="account-menu">
           <button type="button" class="account-avatar-btn" id="accountMenuButton" aria-label="회원 메뉴">

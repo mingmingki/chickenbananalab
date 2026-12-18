@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% load naver_copy %}
 
-{% block html_lang %}{% if is_english %}en{% else %}ko{% endif %}{% endblock %}
+{% block html_lang %}{% if is_english or site_lang == "en" %}en{% else %}ko{% endif %}{% endblock %}
 
 {% block title %}{{ post.title }} - ABCHICKEND{% endblock %}
 {% comment %}
@@ -908,6 +908,7 @@ document.addEventListener("DOMContentLoaded", function () {
         {% include "core/partials/coupang_disclosure.html" %}
         {% include "core/partials/coupang_ad.html" with placement="top" %}
         {% endif %}
+        {% if not is_english %}{% include "core/partials/site_lang_korean_note.html" %}{% endif %}
         <div class="post-content editor-output">
             {% if post.post_type == "video" %}
                 <span class="cbl-video-post-label">영상 해설·정보</span>

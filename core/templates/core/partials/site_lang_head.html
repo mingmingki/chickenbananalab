@@ -1,0 +1,132 @@
+{% if site_lang == "en" %}{# English chosen with the header switch: swap Korean interface texts while the page is drawn. Table: core/site_language.py #}
+{{ site_lang_table|json_script:"cbl-lang-table" }}
+<script>
+(function () {
+  var holder = document.getElementById('cbl-lang-table');
+  if (!holder || !window.MutationObserver) return;
+  var data;
+  try { data = JSON.parse(holder.textContent); } catch (e) { return; }
+  var TEXT = data.text || {};
+  var PATTERNS = (data.patterns || []).map(function (p) { return [new RegExp(p[0]), p[1]]; });
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var HANGUL = /[가-힣]/;
+  var ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
+  // Post bodies, comments and form fields keep the writer's own words.
+  var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEXTAREA: 1, CODE: 1, PRE: 1 };
+  var SKIP_SELECTOR = '[data-no-translate], .post-content, .editor-output, [contenteditable="true"]';
+  var has = Object.prototype.hasOwnProperty;
+
+  function squeeze(s) { return s.replace(/\s+/g, ' ').trim(); }
+
+  function lookup(key, depth) {
+    if (has.call(TEXT, key)) return TEXT[key];
+    depth = depth || 0;
+    if (depth > 2) return null;
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = key.match(PATTERNS[i][0]);
+      if (!m) continue;
+      var out = PATTERNS[i][1].replace(/([$@%])(\d)/g, function (_, kind, n) {
+        var g = m[+n] || '';
+        if (kind === '@') { var month = parseInt(g, 10); return MONTHS[month - 1] || g; }
+        if (kind === '%') { var t = lookup(g, depth + 1); return t === null ? g : t; }
+        return g;
+      });
+      if (out !== key) return out;
+    }
+    return null;
+  }
+
+  function skipped(el) {
+    return !el || SKIP_TAGS[el.tagName] || (el.closest && el.closest(SKIP_SELECTOR));
+  }
+
+  function doText(node) {
+    var raw = node.nodeValue;
+    if (!raw || !HANGUL.test(raw)) return;
+    var el = node.parentElement;
+    if (skipped(el)) return;
+    var en = lookup(squeeze(raw));
+    if (en === null) return;
+    var lead = raw.match(/^\s*/)[0];
+    var tail = raw.match(/\s*$/)[0];
+    node.nodeValue = lead + en + tail;
+  }
+
+  function doAttrs(el) {
+    if (!el.getAttribute || SKIP_TAGS[el.tagName]) return;
+    for (var i = 0; i < ATTRS.length; i++) {
+      var v = el.getAttribute(ATTRS[i]);
+      if (v && HANGUL.test(v)) {
+        var en = lookup(squeeze(v));
+        if (en !== null) el.setAttribute(ATTRS[i], en);
+      }
+    }
+    if (el.tagName === 'INPUT' && (el.type === 'submit' || el.type === 'button') && HANGUL.test(el.value)) {
+      var ev = lookup(squeeze(el.value));
+      if (ev !== null) el.value = ev;
+    }
+  }
+
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { doText(root); return; }
+    if (root.nodeType !== 1 || SKIP_TAGS[root.tagName]) return;
+    if (root.matches && root.matches(SKIP_SELECTOR)) return;
+    if (root.closest && root.parentElement && root.parentElement.closest(SKIP_SELECTOR)) return;
+    doAttrs(root);
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (n.nodeType === 1 && (SKIP_TAGS[n.tagName] || (n.matches && n.matches(SKIP_SELECTOR)))) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var list = [];
+    var n;
+    while ((n = walker.nextNode())) list.push(n);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].nodeType === 3) {
+        var p = list[i].parentElement;
+        if (p && p.tagName !== 'TITLE' && SKIP_TAGS[p.tagName]) continue;
+        doText(list[i]);
+      } else {
+        doAttrs(list[i]);
+      }
+    }
+  }
+
+  // Watch the page from the start, so texts are swapped before they are painted,
+  // and keep watching for windows and lists that scripts build later.
+  var observer = new MutationObserver(function (records) {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.type === 'childList') {
+        for (var j = 0; j < r.addedNodes.length; j++) walk(r.addedNodes[j]);
+      } else if (r.type === 'characterData') {
+        doText(r.target);
+      } else if (r.type === 'attributes') {
+        doAttrs(r.target);
+      }
+    }
+  });
+  observer.observe(document.documentElement, {
+    childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: ATTRS.concat(['value'])
+  });
+
+  function full() {
+    walk(document.body);
+    if (document.title && HANGUL.test(document.title)) {
+      var t = lookup(squeeze(document.title));
+      if (t !== null) document.title = t;
+    }
+  }
+  document.addEventListener('DOMContentLoaded', full);
+  window.addEventListener('load', full);
+  window.cblTranslateNow = full;
+})();
+</script>
+<style>
+/* English is longer than Korean in a few fixed-width buttons. */
+.cblx-actions a{white-space:nowrap!important}
+</style>
+{% endif %}
