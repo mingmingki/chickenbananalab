@@ -27,9 +27,31 @@
   var LABEL = {
     w: t.w, d: t.d, h: t.h, dia: t.dia, thick: t.thick, ht: t.col_h, bw: t.beam_b, bd: t.beam_d,
     st: t.slab_t, len: t.len, wh: t.wall_h, open: t.opening, length: t.length, size: t.size, tb: t.wall_thick, n: t.count,
-    m2: t.m2_input, py: t.py_input, kind: t.brick_kind
+    m2: t.m2_input, py: t.py_input, kind: t.brick_kind,
+    area: t.area_m2, tmm: t.thick_mm, vol: t.vol_m3, pyv: t.py_input, dep: t.depth
   };
-  var SELECTS = { size: Object.keys(D.rebar), tb: Object.keys(D.bricks) };
+  var WALL = {}, SOIL = {}, TRUCK = {}, METHOD = {};
+  D.walls.forEach(function (w) { WALL[w.key] = w; });
+  D.soils.forEach(function (x) { SOIL[x.key] = x; });
+  D.trucks.forEach(function (x) { TRUCK[x.key] = x; });
+  D.tile_methods.forEach(function (x) { METHOD[x.key] = x; });
+  function mid(range) { return range ? String(fix(Math.round((range[0] + range[1]) / 2 * 1000) / 1000)) : ''; }
+  function mixLines(v, mixKey, lines) {
+    var mix = D.mortar_mix[mixKey];
+    lines.push([t.cement, kgText(v * mix[0]) + ' · ' + bagsText(v * mix[0], D.cement_bag)]);
+    lines.push([t.sand, fmt(v * mix[1], 3) + ' ' + t.m3]);
+  }
+  function bagsText(kg, bag) { return fmt(Math.ceil(fix(kg / bag)), 0) + t.bag_unit + ' (' + fmt(bag, 0) + 'kg)'; }
+  function kgText(kg) { return fmt(kg, 0) + ' kg'; }
+  function tonText(kg) { return fmt(kg / 1000, 2) + ' ' + t.ton; }
+  function spareOf(s) { var v = num(s.opt.spare); return isNaN(v) ? 0 : v; }
+  function mixChoices() { return Object.keys(D.mortar_mix).map(function (k) { return [k, k + ' · ' + (D.mortar_use[k] || '')]; }); }
+  function remitalChoices() { return Object.keys(D.remital).map(function (k) { return [k, t['rk_' + k] + ' · ' + fmt(D.remital[k], 0) + 'kg/㎥']; }); }
+  var WEIGHT = {};
+  D.unit_weights.forEach(function (w) { WEIGHT[w.key] = w; });
+  var SELECTS = { size: Object.keys(D.rebar), tb: D.walls.map(function (w) { return w.key; }) };
+  var SELECT_NAMES = { tb: {} };
+  D.walls.forEach(function (w) { SELECT_NAMES.tb[w.key] = w.name; });
 
   var TOOLS = {
     concrete: {
@@ -42,18 +64,25 @@
         { type: 'box', label: t.slab, w: '10', d: '8', h: '0.15', n: '1' },
         { type: 'box', label: t.column, w: '0.6', d: '0.6', h: '3', n: '8' }
       ],
-      options: { loss: '1', truck: '6' },
-      optionFields: [['loss', t.loss], ['truck', t.truck]],
+      options: { loss: '1', truck: '6', site: '' },
+      optionFields: [['loss', t.loss], ['truck', t.truck],
+                     ['site', t.site_mix, function () { return [['', t.site_none]].concat(Object.keys(D.site_mix).map(function (k) { return [k, t.site_hand + ' ' + k]; })); }]],
       unit: t.m3,
       result: function (s, net) {
         var total = net * (1 + loss(s) / 100);
         var cap = num(s.opt.truck);
         var trucks = cap > 0 ? Math.ceil(fix(total) / cap) : 0;
         var truckText = trucks ? trucks + ' ' + t.truck_unit + ' · ' + t.last_truck + ' ' + fmt(total - (trucks - 1) * cap) + ' ' + t.m3 : '0 ' + t.truck_unit;
-        return {
-          big: [t.with_loss, fmt(total), t.m3],
-          lines: [[t.net, fmt(net) + ' ' + t.m3], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total) + ' ' + t.m3], [t.trucks, truckText]]
-        };
+        var lines = [[t.net, fmt(net) + ' ' + t.m3], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total) + ' ' + t.m3], [t.trucks, truckText]];
+        var mix = D.site_mix[s.opt.site];
+        if (mix) {
+          // 옛 품셈 표값에 할증이 들어 있으므로 정미량에 곱한다.
+          lines.push([t.site_head + ' ' + s.opt.site]);
+          lines.push([t.cement, kgText(net * mix[0]) + ' · ' + bagsText(net * mix[0], D.cement_bag)]);
+          lines.push([t.sand, fmt(net * mix[1], 2) + ' ' + t.m3]);
+          lines.push([t.gravel, fmt(net * mix[2], 2) + ' ' + t.m3]);
+        }
+        return { big: [t.with_loss, fmt(total), t.m3], lines: lines };
       }
     },
     'rebar-weight': {
@@ -116,23 +145,231 @@
       types: {
         wall: {
           name: '', fields: ['len', 'wh', 'open', 'tb'],
-          calc: function (r) { return Math.max(r.len * r.wh - r.open, 0) * (D.bricks[r.tb] || 0); }
+          calc: function (r) { var w = WALL[r.tb]; return Math.max(r.len * r.wh - r.open, 0) * (w ? w.per : 0); }
         }
       },
-      rows: [{ type: 'wall', label: '', len: '10', wh: '2.7', open: '1.8', tb: '1.0B', n: '1' }],
+      rows: [
+        { type: 'wall', label: t.ex_brick_wall, len: '10', wh: '2.7', open: '1.8', tb: '1.0B', n: '1' },
+        { type: 'wall', label: t.ex_block_wall, len: '6', wh: '2.4', open: '0', tb: 'B190', n: '1' }
+      ],
       blank: { type: 'wall', label: '', len: '', wh: '', open: '0', tb: '1.0B', n: '1' },
       options: { kind: 'cement', loss: '5' },
-      optionFields: [['kind', t.brick_kind], ['loss', t.loss]],
+      optionFields: [['kind', t.brick_kind, [['cement', t.cement_brick + ' (5%)'], ['red', t.red_brick + ' (3%)']]], ['loss', t.loss]],
+      onOption: function (key, value, s) { if (key !== 'kind') return false; s.opt.loss = value === 'red' ? '3' : '5'; return true; },
       unit: t.piece, rowDigits: 0,
+      rowUnit: function (row) { return (WALL[row.tb] || {}).kind === 'block' ? t.block_unit : t.piece; },
       result: function (s, net) {
-        var area = 0;
-        s.rows.forEach(function (row) { var r = parsed(row); area += Math.max(r.len * r.wh - r.open, 0) * r.n; });
-        var plain = Math.ceil(fix(net));
-        var total = Math.ceil(fix(net * (1 + loss(s) / 100)));
+        var area = 0, bricks = 0, blocks = 0, mortar = 0;
+        s.rows.forEach(function (row) {
+          var r = parsed(row), w = WALL[row.tb];
+          if (!w || [r.len, r.wh, r.open, r.n].some(isNaN)) return;
+          var a = Math.max(r.len * r.wh - r.open, 0) * r.n;
+          area += a;
+          mortar += a * w.mortar;
+          if (w.kind === 'block') blocks += a * w.per; else bricks += a * w.per;
+        });
+        var brickTotal = Math.ceil(fix(bricks * (1 + loss(s) / 100)));
+        var blockTotal = Math.ceil(fix(blocks * (1 + D.block_loss / 100)));
+        var lines = [[t.wall_area, fmt(area) + ' ' + t.m2]];
+        if (bricks > 0) {
+          lines.push([t.wall_bricks + ' ' + t.net, fmt(Math.ceil(fix(bricks)), 0) + ' ' + t.piece]);
+          lines.push([t.wall_bricks + ' ' + t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(brickTotal, 0) + ' ' + t.piece]);
+        }
+        if (blocks > 0) {
+          lines.push([t.wall_blocks + ' ' + t.net, fmt(Math.ceil(fix(blocks)), 0) + ' ' + t.block_unit]);
+          lines.push([t.wall_blocks + ' ' + t.with_loss + ' (' + fmt(D.block_loss) + '%)', fmt(blockTotal, 0) + ' ' + t.block_unit]);
+        }
+        lines.push([t.lay_mortar]);
+        lines.push([t.mortar_vol, fmt(mortar, 3) + ' ' + t.m3]);
+        mixLines(mortar, '1:3', lines);
+        lines.push([t.lay_remital, kgText(mortar * D.remital.masonry) + ' · ' + bagsText(mortar * D.remital.masonry, 40)]);
+        var big = bricks > 0 ? [t.wall_bricks + ' ' + t.with_loss, fmt(brickTotal, 0), t.piece] : [t.wall_blocks + ' ' + t.with_loss, fmt(blockTotal, 0), t.block_unit];
+        return { big: big, lines: lines };
+      }
+    },
+    mortar: {
+      label: true,
+      types: {
+        area: { name: t.t_area, fields: ['area', 'tmm'], calc: function (r) { return r.area * r.tmm / 1000; } },
+        box: { name: t.t_box, fields: ['w', 'd', 'tmm'], calc: function (r) { return r.w * r.d * r.tmm / 1000; } },
+        vol: { name: t.t_vol, fields: ['vol'], calc: function (r) { return r.vol; } }
+      },
+      rows: [
+        { type: 'area', label: t.ex_wall, area: '40', tmm: '18', n: '1' },
+        { type: 'box', label: t.ex_floor, w: '5', d: '4', tmm: '24', n: '1' }
+      ],
+      options: { mix: '1:3', kind: 'plaster', bag: '40', spare: '5' },
+      optionFields: [['mix', t.mix, mixChoices], ['kind', t.remital_kind, remitalChoices],
+                     ['bag', t.bag, [['40', '40kg'], ['25', '25kg']]], ['spare', t.spare]],
+      unit: t.m3, rowDigits: 3,
+      result: function (s, net) {
+        var mix = D.mortar_mix[s.opt.mix] || D.mortar_mix['1:3'];
+        var per = D.remital[s.opt.kind] || D.remital.plaster;
+        var bag = num(s.opt.bag) || 40;
+        var cement = net * mix[0], sand = net * mix[1];
+        var rem = net * (1 + spareOf(s) / 100) * per;
         return {
-          big: [t.with_loss, fmt(total, 0), t.piece],
-          lines: [[t.wall_area, fmt(area) + ' ' + t.m2], [t.net, fmt(plain, 0) + ' ' + t.piece], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total, 0) + ' ' + t.piece]]
+          big: [t.mortar_vol, fmt(net, 3), t.m3],
+          lines: [
+            [t.by_mix + ' ' + s.opt.mix],
+            [t.cement, kgText(cement) + ' · ' + bagsText(cement, D.cement_bag)],
+            [t.sand, fmt(sand, 2) + ' ' + t.m3 + ' · ' + t.approx + ' ' + fmt(sand * D.sand_t, 1) + ' ' + t.ton],
+            [t.by_remital + ' · ' + t['rk_' + s.opt.kind] + ' · ' + t.spare_short + ' ' + fmt(spareOf(s)) + '%'],
+            [t.remital, kgText(rem) + ' · ' + bagsText(rem, bag)],
+            [t.remital_bulk, tonText(rem)]
+          ]
         };
+      }
+    },
+    'floor-screed': {
+      label: true,
+      types: {
+        box: { name: t.t_room_box, fields: ['w', 'd'], calc: function (r) { return r.w * r.d; } },
+        area: { name: t.t_room_area, fields: ['area'], calc: function (r) { return r.area; } },
+        py: { name: t.t_room_py, fields: ['pyv'], calc: function (r) { return r.pyv * D.pyeong; } }
+      },
+      rows: [
+        { type: 'box', label: t.living, w: '5', d: '4', n: '1' },
+        { type: 'box', label: t.bedroom, w: '3.6', d: '3.3', n: '1' },
+        { type: 'py', label: t.ex_rooms, pyv: '6', n: '1' }
+      ],
+      options: { foam_mm: '40', grade: '0.5', screed_mm: '40', spare: '5', agent: '' },
+      optionFields: [['foam_mm', t.foam_mm],
+                     ['grade', t.foam_grade, function () { return Object.keys(D.foam).map(function (k) { return [k, k + t.grade_unit + ' · ' + D.foam[k] + 'kg/㎥']; }); }],
+                     ['screed_mm', t.screed_mm], ['spare', t.spare], ['agent', t.agent]],
+      unit: t.m2,
+      result: function (s, area) {
+        var f = 1 + spareOf(s) / 100;
+        var foamMm = num(s.opt.foam_mm) || 0, screedMm = num(s.opt.screed_mm) || 0;
+        var foamKgM3 = D.foam[s.opt.grade] || D.foam['0.5'];
+        var foamV = area * foamMm / 1000 * f;
+        var foamKg = foamV * foamKgM3;
+        var screedNet = area * screedMm / 1000;
+        var order = screedNet * f;
+        var rem = order * D.remital.floor;
+        var mix = D.mortar_mix['1:3'];
+        var lines = [[t.floor_py, fmt(area / D.pyeong) + ' ' + t.pyeong]];
+        lines.push([t.foam + ' · ' + s.opt.grade + t.grade_unit + ' · ' + fmt(foamMm) + 'mm']);
+        lines.push([t.foam_vol, fmt(foamV, 2) + ' ' + t.m3]);
+        lines.push([t.binder, kgText(foamKg) + ' · ' + tonText(foamKg)]);
+        lines.push([t.binder_bags, bagsText(foamKg, D.cement_bag)]);
+        lines.push([t.per_m2, fmt(foamKgM3 * foamMm / 1000, 1) + ' kg/㎡']);
+        var agent = num(s.opt.agent);
+        if (agent > 0) lines.push([t.agent_total, fmt(foamV * agent, 1) + ' L']);
+        lines.push([t.screed + ' · ' + fmt(screedMm) + 'mm']);
+        lines.push([t.screed_order, fmt(order, 2) + ' ' + t.m3]);
+        lines.push([t.screed_remital, kgText(rem) + ' · ' + bagsText(rem, 40) + ' · ' + tonText(rem)]);
+        lines.push([t.screed_mix, t.cement + ' ' + bagsText(screedNet * mix[0], D.cement_bag) + ' · ' + t.sand + ' ' + fmt(screedNet * mix[1], 2) + ' ' + t.m3]);
+        return { big: [t.floor_area, fmt(area), t.m2], lines: lines };
+      }
+    },
+    tile: {
+      label: true,
+      types: {
+        box: { name: t.t_room_box, fields: ['w', 'd'], calc: function (r) { return r.w * r.d; } },
+        area: { name: t.t_room_area, fields: ['area'], calc: function (r) { return r.area; } }
+      },
+      rows: [
+        { type: 'box', label: t.ex_bath_floor, w: '2.4', d: '1.8', n: '1' },
+        { type: 'area', label: t.ex_bath_wall, area: '22', n: '1' }
+      ],
+      options: { tw: '300', th: '600', joint: '2', method: 'press_wall_6', loss: String(D.tile_loss), box: '' },
+      optionFields: [['tw', t.tile_w], ['th', t.tile_h], ['joint', t.joint],
+                     ['method', t.tile_method, D.tile_methods.map(function (m) { return [m.key, m.name + ' (' + m.mix + ')']; })],
+                     ['loss', t.loss], ['box', t.tile_box]],
+      unit: t.m2,
+      result: function (s, area) {
+        var tw = num(s.opt.tw), th = num(s.opt.th), j = num(s.opt.joint) || 0;
+        var per = tw > 0 && th > 0 ? 1e6 / ((tw + j) * (th + j)) : 0;
+        var net = area * per;
+        var total = Math.ceil(fix(net * (1 + loss(s) / 100)));
+        var m = METHOD[s.opt.method] || D.tile_methods[0];
+        var bed = area * m.per, jv = area * m.joint;
+        var lines = [[t.tile_area, fmt(area) + ' ' + t.m2], [t.per_m2_tiles, fmt(per, 2) + ' ' + t.piece],
+                     [t.net, fmt(Math.ceil(fix(net)), 0) + ' ' + t.piece], [t.with_loss + ' (' + fmt(loss(s)) + '%)', fmt(total, 0) + ' ' + t.piece]];
+        var box = num(s.opt.box);
+        if (box > 0) lines.push([t.boxes, fmt(Math.ceil(fix(total / box)), 0) + ' ' + t.box_unit]);
+        lines.push([t.bed_mortar + ' · ' + m.name + ' · ' + m.mix]);
+        lines.push([t.mortar_vol, fmt(bed, 3) + ' ' + t.m3]);
+        mixLines(bed, m.mix, lines);
+        lines.push([t.joint_mortar]);
+        lines.push([t.mortar_vol, fmt(jv, 3) + ' ' + t.m3]);
+        mixLines(jv, '1:1', lines);
+        return { big: [t.with_loss, fmt(total, 0), t.piece], lines: lines };
+      }
+    },
+    earthwork: {
+      label: true,
+      types: {
+        box: { name: t.t_dig_box, fields: ['w', 'd', 'dep'], calc: function (r) { return r.w * r.d * r.dep; } },
+        vol: { name: t.t_vol, fields: ['vol'], calc: function (r) { return r.vol; } }
+      },
+      rows: [{ type: 'box', label: t.ex_dig, w: '20', d: '12', dep: '1.5', n: '1' }],
+      options: { soil: 'sandy', basis: 'bank', L: mid(D.soils[1].L), C: mid(D.soils[1].C), g: mid(D.soils[1].g), truck: '15' },
+      optionFields: [['soil', t.soil, D.soils.map(function (x) { return [x.key, x.name + ' · L ' + x.L.join('~') + ' · C ' + x.C.join('~')]; })],
+                     ['basis', t.basis, [['bank', t.basis_bank], ['fill', t.basis_fill]]],
+                     ['L', t.L_label], ['C', t.C_label], ['g', t.gamma],
+                     ['truck', t.truck_kind, D.trucks.map(function (x) { return [x.key, x.name]; })]],
+      onOption: function (key, value, s) {
+        if (key !== 'soil') return false;
+        var x = SOIL[value];
+        if (!x) return false;
+        s.opt.L = mid(x.L); s.opt.C = mid(x.C); s.opt.g = mid(x.g);
+        return true;
+      },
+      unit: t.m3,
+      result: function (s, v) {
+        var L = num(s.opt.L) || 1, C = num(s.opt.C) || 1, g = num(s.opt.g);
+        var truck = TRUCK[s.opt.truck] || D.trucks[0];
+        var bank = s.opt.basis === 'fill' ? v / C : v;
+        var loose = bank * L, comp = bank * C;
+        var byWeight = g > 0 ? truck.ton / g * L : Infinity;
+        var q = Math.min(byWeight, truck.box);
+        var trips = q > 0 ? Math.ceil(fix(loose / q)) : 0;
+        var lines = [];
+        if (s.opt.basis === 'fill') lines.push([t.need_fill, fmt(v, 2) + ' ' + t.m3]);
+        lines.push([t.bank, fmt(bank, 2) + ' ' + t.m3]);
+        lines.push([t.loose, fmt(loose, 2) + ' ' + t.m3]);
+        if (s.opt.basis !== 'fill') lines.push([t.compacted, fmt(comp, 2) + ' ' + t.m3]);
+        lines.push([t.weight, g > 0 ? fmt(bank * g, 1) + ' ' + t.ton : t.no_gamma]);
+        lines.push([truck.name]);
+        lines.push([t.load, fmt(q, 2) + ' ' + t.m3 + ' (' + (byWeight < truck.box ? t.by_weight : t.by_box) + ')']);
+        lines.push([t.trips, fmt(trips, 0) + ' ' + t.trip_unit]);
+        return { big: [t.trips, fmt(trips, 0), t.trip_unit], lines: lines };
+      }
+    },
+    units: {
+      pairs: [
+        { key: 'weight', title: t.u_weight, choiceLabel: t.u_material, a: t.u_ton, b: t.u_m3, ua: t.ton, ub: t.m3, digits: 3,
+          choices: D.unit_weights.map(function (w) { return [w.key, w.name + ' · ' + fmt(w.t, 2) + ' t/㎥']; }),
+          factor: function (c) { return 1 / ((WEIGHT[c] || {}).t || 1); },
+          note: function (c) { var w = WEIGHT[c] || { t: 1 }; return '1㎥ = ' + fmt(w.t, 2) + t.ton + ' · 1' + t.ton + ' = ' + fmt(1 / w.t, 3) + '㎥'; } },
+        { key: 'cement', title: t.u_cement, choiceLabel: t.u_bag, a: t.u_bags, b: 'kg', ua: t.bag_unit, ub: 'kg', digits: 1, digitsA: 2,
+          choices: [['40', '40kg ' + t.bag_unit], ['25', '25kg ' + t.bag_unit]],
+          factor: function (c) { return num(c) || 40; },
+          note: function (c, f, st) { var kg = num(st.b); return isNaN(kg) || !kg ? '' : t.u_tonnes + ' ' + fmt(kg / 1000, 3) + t.ton; } },
+        { key: 'rebar', title: t.u_rebar, choiceLabel: t.size, a: t.u_ton, b: t.u_len, ua: t.ton, ub: 'm', digits: 1, digitsA: 3,
+          choices: Object.keys(D.rebar).map(function (k) { return [k, k + ' · ' + fmt(D.rebar[k], 3) + ' kg/m']; }),
+          factor: function (c) { return 1000 / (D.rebar[c] || 1); },
+          note: function (c, f, st) {
+            var m = num(st.b);
+            if (isNaN(m) || !m) return '';
+            return t.u_8m + ' ' + fmt(Math.ceil(fix(m / 8)), 0) + t.u_pcs + ' · ' + t.u_12m + ' ' + fmt(Math.ceil(fix(m / 12)), 0) + t.u_pcs;
+          } },
+        { key: 'area', title: t.u_area, a: t.m2_input, b: t.py_input, ua: t.m2, ub: t.pyeong, digits: 2,
+          factor: function () { return 1 / D.pyeong; } }
+      ],
+      pairStart: { weight: { c: 'sand_dry', a: '10', b: '' }, cement: { c: '40', a: '20', b: '' }, rebar: { c: 'D13', a: '1', b: '' }, area: { c: '', a: '84', b: '' } },
+      result: function (s) {
+        var lines = [];
+        this.pairs.forEach(function (p) {
+          var st = s.pairs[p.key];
+          if (String(st.a).trim() === '' || String(st.b).trim() === '') return;
+          var name = p.title + (p.choices ? ' · ' + (p.key === 'weight' ? (WEIGHT[st.c] || {}).name : p.key === 'cement' ? st.c + 'kg ' + t.bag_unit : st.c) : '');
+          lines.push([name, fmt(num(st.a), 3) + ' ' + p.ua + ' = ' + fmt(num(st.b), 3) + ' ' + p.ub]);
+        });
+        var w = s.pairs.weight;
+        return { big: [(WEIGHT[w.c] || {}).name + ' ' + fmt(num(w.a), 3) + t.ton, fmt(num(w.b), 3), t.m3], lines: lines };
       }
     },
     area: {
@@ -153,7 +390,7 @@
 
   var TOOL = TOOLS[D.slug];
   if (!TOOL) return;
-  var start = { rows: clone(TOOL.rows), opt: clone(TOOL.options), m2: '84', py: '' };
+  var start = { rows: clone(TOOL.rows || []), opt: clone(TOOL.options || {}), m2: '84', py: '', pairs: clone(TOOL.pairStart || {}) };
   var state = clone(start);
 
   function blankRow(type) {
@@ -176,13 +413,51 @@
   function input(key, value, attrs) {
     return '<label>' + esc(LABEL[key] || key) + '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" ' + attrs + ' value="' + esc(value) + '"></label>';
   }
-  function select(key, value, choices, attrs) {
-    var html = '<label>' + esc(LABEL[key] || key) + '<select ' + attrs + '>';
+  function select(key, value, choices, attrs, label) {
+    var html = '<label>' + esc(label || LABEL[key] || key) + '<select ' + attrs + '>';
     choices.forEach(function (c) { html += '<option value="' + esc(c[0]) + '"' + (c[0] === value ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; });
     return html + '</select></label>';
   }
 
+  // 두 칸 맞바꾸기(단위 환산): 한쪽을 고치면 다른 쪽이 바로 바뀐다.
+  function pairField(key, side, label, value) {
+    return '<label>' + esc(label) + '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-pair="' +
+      key + '" data-side="' + side + '" value="' + esc(value) + '"></label>';
+  }
+  function pairFactor(pair) {
+    var f = pair.factor(state.pairs[pair.key].c);
+    return isFinite(f) && f > 0 ? f : 0;
+  }
+  function pairConvert(key, from) {
+    var pair = TOOL.pairs.filter(function (p) { return p.key === key; })[0];
+    var box = form.querySelector('[data-pair-box="' + key + '"]');
+    if (!pair || !box) return;
+    var st = state.pairs[key], f = pairFactor(pair);
+    var a = box.querySelector('[data-side="a"]'), b = box.querySelector('[data-side="b"]');
+    var digits = pair.digits == null ? 3 : pair.digits;
+    function round(n, d) { var m = Math.pow(10, d); return String(fix(Math.round(n * m) / m)); }
+    if (from === 'a') { var x = num(st.a); st.b = isNaN(x) || String(st.a).trim() === '' || !f ? '' : round(x * f, digits); b.value = st.b; }
+    else { var y = num(st.b); st.a = isNaN(y) || String(st.b).trim() === '' || !f ? '' : round(y / f, pair.digitsA == null ? digits : pair.digitsA); a.value = st.a; }
+    st.from = from;
+  }
+  function renderPairs() {
+    var html = '<p class="calc-note">' + esc(t.example) + '</p>';
+    TOOL.pairs.forEach(function (pair) {
+      var st = state.pairs[pair.key];
+      html += '<div class="calc-row calc-pair" data-pair-box="' + pair.key + '"><p class="calc-sub">' + esc(pair.title) + '</p>';
+      if (pair.choices) html += '<div class="calc-pair-choice">' + select(pair.key, st.c, pair.choices, 'data-pair-choice="' + pair.key + '"', pair.choiceLabel) + '</div>';
+      html += '<div class="calc-convert">' + pairField(pair.key, 'a', pair.a, st.a) + '<span aria-hidden="true">⇄</span>' +
+        pairField(pair.key, 'b', pair.b, st.b) + '</div>';
+      if (pair.note) html += '<p class="calc-pair-note" data-pair-note></p>';
+      html += '</div>';
+    });
+    form.innerHTML = html;
+    TOOL.pairs.forEach(function (pair) { pairConvert(pair.key, state.pairs[pair.key].from || 'a'); });
+    update();
+  }
+
   function render() {
+    if (TOOL.pairs) { renderPairs(); return; }
     var html = '<p class="calc-note">' + esc(t.example) + '</p>';
     if (TOOL.convert) {
       html += '<div class="calc-convert">' + input('m2', state.m2, 'data-conv="m2"') +
@@ -204,7 +479,7 @@
       if (state.rows.length > 1) html += '<button type="button" class="calc-x" data-remove>' + esc(t.remove) + '</button>';
       html += '</div><div class="calc-fields">';
       type.fields.forEach(function (k) {
-        if (SELECTS[k]) html += select(k, row[k], SELECTS[k].map(function (v) { return [v, v]; }), 'data-key="' + k + '"');
+        if (SELECTS[k]) html += select(k, row[k], SELECTS[k].map(function (v) { return [v, (SELECT_NAMES[k] || {})[v] || v]; }), 'data-key="' + k + '"');
         else html += input(k, row[k], 'data-key="' + k + '"');
       });
       html += input('n', row.n, 'data-key="n" inputmode="numeric"') + '</div></div>';
@@ -213,7 +488,8 @@
     if (TOOL.optionFields.length) {
       html += '<div class="calc-options">';
       TOOL.optionFields.forEach(function (o) {
-        if (o[0] === 'kind') html += select('kind', state.opt.kind, [['cement', t.cement_brick + ' (5%)'], ['red', t.red_brick + ' (3%)']], 'data-opt="kind"');
+        var choices = typeof o[2] === 'function' ? o[2](state) : o[2];
+        if (choices) html += select(o[0], state.opt[o[0]], choices, 'data-opt="' + o[0] + '"', o[1]);
         else html += '<label>' + esc(o[1]) + '<input type="text" inputmode="decimal" autocomplete="off" data-opt="' + o[0] + '" value="' + esc(state.opt[o[0]]) + '"></label>';
       });
       html += '</div>';
@@ -224,19 +500,36 @@
   }
 
   function update() {
+    if (TOOL.pairs) {
+      TOOL.pairs.forEach(function (pair) {
+        var box = form.querySelector('[data-pair-box="' + pair.key + '"]');
+        if (!box) return;
+        box.querySelectorAll('input[data-pair]').forEach(function (el) { el.setAttribute('aria-invalid', isNaN(num(el.value)) ? 'true' : 'false'); });
+        var note = box.querySelector('[data-pair-note]');
+        if (note) note.textContent = pair.note(state.pairs[pair.key].c, pairFactor(pair), state.pairs[pair.key]);
+      });
+      showResult(TOOL.result(state, 0));
+      return;
+    }
     var net = 0;
     form.querySelectorAll('.calc-row').forEach(function (el) {
       var row = state.rows[+el.dataset.row];
       var value = rowValue(row);
       net += value;
-      el.querySelector('[data-sum]').textContent = fmt(value, TOOL.rowDigits) + ' ' + TOOL.unit;
+      el.querySelector('[data-sum]').textContent = fmt(value, TOOL.rowDigits) + ' ' + (TOOL.rowUnit ? TOOL.rowUnit(row) : TOOL.unit);
     });
     form.querySelectorAll('input[data-key]:not([data-key="label"]), input[data-opt], input[data-conv]').forEach(function (el) {
       el.setAttribute('aria-invalid', isNaN(num(el.value)) ? 'true' : 'false');
     });
-    var r = TOOL.result(state, net);
+    showResult(TOOL.result(state, net));
+  }
+
+  function showResult(r) {
     var html = '<p class="calc-big">' + esc(r.big[0]) + '<b>' + esc(r.big[1]) + '<small>' + esc(r.big[2]) + '</small></b></p><dl class="calc-lines">';
-    r.lines.forEach(function (line) { html += '<div><dt>' + esc(line[0]) + '</dt><dd>' + esc(line[1]) + '</dd></div>'; });
+    r.lines.forEach(function (line) {
+      if (line.length === 1) html += '<div class="is-head"><dt>' + esc(line[0]) + '</dt></div>';
+      else html += '<div><dt>' + esc(line[0]) + '</dt><dd>' + esc(line[1]) + '</dd></div>';
+    });
     out.querySelector('[data-out]').innerHTML = html + '</dl>';
     lastText = copyText(r);
   }
@@ -255,12 +548,12 @@
       var parts = [];
       if (Object.keys(TOOL.types).length > 1) parts.push(TOOL.types[row.type].name);
       if (row.label) parts.push(row.label);
-      TOOL.types[row.type].fields.forEach(function (k) { parts.push((LABEL[k] || k).replace(/\s*\(.*\)$/, '') + ' ' + row[k]); });
+      TOOL.types[row.type].fields.forEach(function (k) { parts.push((LABEL[k] || k).replace(/\s*\(.*\)$/, '') + ' ' + ((SELECT_NAMES[k] || {})[row[k]] || row[k])); });
       parts.push('× ' + row.n);
-      lines.push('- ' + parts.join(' · ') + ' = ' + fmt(rowValue(row), TOOL.rowDigits) + ' ' + TOOL.unit);
+      lines.push('- ' + parts.join(' · ') + ' = ' + fmt(rowValue(row), TOOL.rowDigits) + ' ' + (TOOL.rowUnit ? TOOL.rowUnit(row) : TOOL.unit));
     });
     lines.push(r.big[0] + ': ' + r.big[1] + ' ' + r.big[2]);
-    r.lines.forEach(function (line) { lines.push(line[0] + ': ' + line[1]); });
+    r.lines.forEach(function (line) { lines.push(line.length === 1 ? '[' + line[0] + ']' : line[0] + ': ' + line[1]); });
     lines.push(location.origin + location.pathname);
     return lines.join('\n');
   }
@@ -284,10 +577,25 @@
   function onEdit(event) {
     var el = event.target;
     if (el.dataset.conv) { sendUse(); convert(el.dataset.conv); return; }
+    if (el.dataset.pair) {
+      sendUse();
+      state.pairs[el.dataset.pair][el.dataset.side] = el.value;
+      pairConvert(el.dataset.pair, el.dataset.side);
+      update();
+      return;
+    }
+    if (el.dataset.pairChoice) {
+      sendUse();
+      var ps = state.pairs[el.dataset.pairChoice];
+      ps.c = el.value;
+      pairConvert(el.dataset.pairChoice, ps.from || 'a');
+      update();
+      return;
+    }
     if (el.dataset.opt) {
       sendUse();
       state.opt[el.dataset.opt] = el.value;
-      if (el.dataset.opt === 'kind') { state.opt.loss = el.value === 'red' ? '3' : '5'; render(); return; }
+      if (TOOL.onOption && TOOL.onOption(el.dataset.opt, el.value, state)) { render(); return; }
       update();
       return;
     }

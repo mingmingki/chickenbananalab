@@ -38,12 +38,48 @@
   .wf-parts b { display: block; font-size: 14.5px; font-weight: 850; }
   .wf-parts span { display: block; margin-top: 2px; color: var(--c-sub); font-size: 13.5px; line-height: 1.55; }
   .calc-hero h1 small { margin-left: 8px; color: var(--c-soft); font-size: .5em; font-weight: 800; letter-spacing: 0; }
+  .wf-zoom { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .wf-zoom img { margin: 0 auto; }
+  .wf-zoom-tag {
+    position: absolute; right: 10px; bottom: 10px; padding: 7px 12px; border-radius: 999px; background: rgba(17, 24, 39, .82);
+    color: #fff; font-size: 13px; font-weight: 800; pointer-events: none;
+  }
+  .wf-quick { display: none; }
+  .wf-viewer { position: fixed; inset: 0; z-index: 1000; display: none; flex-direction: column; background: #1f2933; }
+  .wf-viewer.is-open { display: flex; }
+  .wf-viewer-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); color: #fff; }
+  .wf-viewer-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 850; }
+  .wf-viewer-bar button, .wf-viewer-bar a {
+    flex: none; height: 40px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 10px;
+    background: rgba(255, 255, 255, .08); color: #fff; font-size: 14px; font-weight: 800; display: inline-flex; align-items: center; cursor: pointer;
+  }
+  .wf-viewer-bar a { background: #098177; border-color: #098177; }
+  .wf-viewer-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; touch-action: pan-x pan-y pinch-zoom; }
+  .wf-viewer-body img { display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto; background: #fff; }
+  .wf-viewer.is-big .wf-viewer-body img { width: 200%; max-width: none; }
+  html.wf-lock, html.wf-lock body { overflow: hidden; }
   @media (max-width: 900px) {
     .wf-main { grid-template-columns: minmax(0, 1fr); }
     .wf-side { position: static; }
     .wf-sheet { padding: 14px; }
     .wf-sheet img { width: auto; max-width: 100%; max-height: 62vh; }
     .wf-sheet.is-landscape img { width: 100%; max-height: none; }
+    /* 폰: 받기 버튼을 제목 바로 아래에 한 줄로, 아래쪽 큰 받기 목록은 숨긴다 */
+    .wf-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+    .wf-quick a {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 58px;
+      border-radius: 12px; color: #fff; font-size: 15px; font-weight: 900;
+    }
+    .wf-quick a small { font-size: 11.5px; font-weight: 700; opacity: .88; }
+    .wf-quick .is-pdf { background: #e5484d; }
+    .wf-quick .is-hwpx { background: #2f6fe4; }
+    .wf-quick .is-docx { background: #2b579a; }
+    .wf-quick a.wf-quick-old {
+      grid-column: 1 / -1; justify-self: start; display: inline; height: auto; color: var(--c-soft); background: none;
+      font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .wf-side .wf-dl, .wf-side .wf-old { display: none; }
+    .wf-side .wf-parts { margin-top: 14px; }
   }
 </style>
 <div class="calc">
@@ -52,12 +88,19 @@
       {% include "core/partials/worksite_switch.html" %}
       <h1>{{ form.title }} 양식{% if form.subtitle %}<small>{{ form.subtitle }}</small>{% endif %}</h1>
       <p class="calc-lead">{{ form.summary }}</p>
+      <div class="wf-quick" aria-label="바로 받기">
+        {% for file in form.buttons %}<a class="is-{{ file.fmt }}" href="{{ file.url }}" download>{{ file.label }}<small>{{ file.note }} 받기</small></a>{% endfor %}
+        <a class="wf-quick-old" href="{{ form.hwp_url }}" download>예전 한글용 HWP</a>
+      </div>
     </div>
   </section>
 
   <div class="calc-wrap wf-main">
     <figure class="calc-card wf-sheet{% if form.orientation == 'landscape' %} is-landscape{% endif %}">
-      <img src="{{ form.preview }}" alt="{{ form.title }} 양식 미리보기" width="{% if form.orientation == 'landscape' %}1404{% else %}993{% endif %}" height="{% if form.orientation == 'landscape' %}993{% else %}1404{% endif %}">
+      <button type="button" class="wf-zoom" data-wf-open aria-label="{{ form.title }} 양식 크게 보기">
+        <img src="{{ form.preview }}" alt="{{ form.title }} 양식 미리보기" width="{% if form.orientation == 'landscape' %}1404{% else %}993{% endif %}" height="{% if form.orientation == 'landscape' %}993{% else %}1404{% endif %}">
+        <span class="wf-zoom-tag" aria-hidden="true">눌러서 크게 보기</span>
+      </button>
     </figure>
 
     <aside class="calc-card wf-side" aria-label="내려받기">
@@ -95,4 +138,41 @@
     </a>
   </div>
 </div>
+<div class="wf-viewer" data-wf-viewer role="dialog" aria-modal="true" aria-label="{{ form.title }} 양식 크게 보기" hidden>
+  <div class="wf-viewer-bar">
+    <b>{{ form.title }} 양식</b>
+    <button type="button" data-wf-big>더 크게</button>
+    <a href="{{ form.buttons.0.url }}" download>PDF 받기</a>
+    <button type="button" data-wf-close>닫기</button>
+  </div>
+  <div class="wf-viewer-body"><img src="{{ form.preview }}" alt="{{ form.title }} 양식 크게 보기" width="{% if form.orientation == 'landscape' %}1404{% else %}993{% endif %}" height="{% if form.orientation == 'landscape' %}993{% else %}1404{% endif %}" loading="lazy"></div>
+</div>
+<script>
+(function () {
+  var viewer = document.querySelector('[data-wf-viewer]');
+  var open = document.querySelector('[data-wf-open]');
+  if (!viewer || !open) return;
+  var big = viewer.querySelector('[data-wf-big]');
+  var lastFocus = null;
+  function show() {
+    lastFocus = document.activeElement;
+    viewer.hidden = false; viewer.classList.add('is-open'); viewer.classList.remove('is-big');
+    big.textContent = '더 크게';
+    document.documentElement.classList.add('wf-lock');
+    viewer.querySelector('[data-wf-close]').focus();
+  }
+  function hide() {
+    viewer.classList.remove('is-open'); viewer.hidden = true;
+    document.documentElement.classList.remove('wf-lock');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  open.addEventListener('click', show);
+  viewer.querySelector('[data-wf-close]').addEventListener('click', hide);
+  big.addEventListener('click', function () {
+    var on = viewer.classList.toggle('is-big');
+    big.textContent = on ? '화면에 맞추기' : '더 크게';
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && viewer.classList.contains('is-open')) hide(); });
+})();
+</script>
 {% endblock %}

@@ -54,8 +54,9 @@ def calc_tool(request, slug):
     return render(request, "core/calc_tool.html", {
         "t": t, "tool": calc.tool_view(tool, lang), "others": others, "lang": lang,
         "sw": worksite_nav.switch("calc", slug, lang),
-        "calc_data": {"slug": slug, "t": t, "rebar": calc.REBAR_KG_PER_M, "bricks": calc.BRICKS_PER_M2,
-                      "pyeong": calc.PYEONG_M2, "event_url": reverse("calc_event"), "locale": "en-US" if lang == "en" else "ko-KR"},
+        "guide": f"core/partials/calc_guide_{tool.get('guide', slug)}.html",
+        "calc_data": {"slug": slug, "t": t, **calc.page_data(lang),
+                      "event_url": reverse("calc_event"), "locale": "en-US" if lang == "en" else "ko-KR"},
     })
 
 

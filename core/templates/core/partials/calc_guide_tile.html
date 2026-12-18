@@ -1,0 +1,34 @@
+{% if site_lang == "en" %}
+<p class="calc-formula">Tiles per m² = 1,000,000 ÷ ((width + joint) × (length + joint)), sizes in mm<br>Tiles = area × tiles per m² × (1 + waste ÷ 100), rounded up<br>Mortar = area × m³ per m² of the method (standard guide, waste included)</p>
+<p>Default waste for ceramic and porcelain tiles is 3% (standard guide 1-3-1). Bedding mortar per m²: thin-set floor 5/6/7 mm 0.005/0.006/0.007 m³ (1:2), wall 0.006/0.007/0.008 m³; buttering on walls 12/15/18/24 mm 0.014/0.017/0.020/0.026 m³ (1:3). Joint mortar 0.001 m³ (thin-set) or 0.005 m³ (buttering) per m², 1:1.</p>
+{% else %}
+<p class="calc-formula">㎡당 장수 = 1,000,000 ÷ ((가로 + 줄눈) × (세로 + 줄눈)), 단위 mm<br>타일 장수 = 면적 × ㎡당 장수 × (1 + 할증률 ÷ 100), 올림<br>붙임 몰탈 = 면적 × 공법별 ㎡당 몰탈(표준품셈, 할증 포함)</p>
+
+<h3>공법별 ㎡당 몰탈 (표준품셈 3-1-2·3-2-1·3-2-2)</h3>
+<div class="calc-table-scroll">
+  <table class="calc-table">
+    <thead><tr><th scope="col">공법</th><th scope="col">두께</th><th scope="col">바닥</th><th scope="col">벽</th><th scope="col">배합</th></tr></thead>
+    <tbody>
+      <tr><td>압착 붙이기</td><td>5 / 6 / 7mm</td><td>0.005 / 0.006 / 0.007㎥</td><td>0.006 / 0.007 / 0.008㎥</td><td>1:2</td></tr>
+      <tr><td>떠붙이기 (벽)</td><td>12 / 15 / 18 / 24mm</td><td>-</td><td>0.014 / 0.017 / 0.020 / 0.026㎥</td><td>1:3</td></tr>
+      <tr><td>줄눈 몰탈</td><td>-</td><td colspan="2">압착 0.001㎥ · 떠붙이기 0.005㎥</td><td>1:1</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>예시</h3>
+<p>욕실 바닥 2.4 × 1.8m(4.32㎡)와 벽 22㎡에 300×600 타일을 줄눈 2mm로 붙이면 ㎡당 5.5장, 26.32㎡에 정미 145장입니다. 할증 3%를 더하면 150장입니다. 1박스 장수를 넣으면 박스 수도 나옵니다.</p>
+
+<h3>넣을 때 볼 것</h3>
+<ul>
+  <li>할증률 처음 값 3%는 표준품셈의 도기·자기·모자이크 타일 값입니다. 벽에 굴곡·돌출이 많으면 옛 품셈은 5%까지 더 잡게 했습니다. 큰 타일을 많이 자르는 현장도 더 잡으세요.</li>
+  <li>바닥과 벽의 붙이는 방법이 다르면 줄을 나눠 따로 계산하세요.</li>
+  <li>요즘 많이 쓰는 압착 시멘트·타일 접착제는 제품마다 ㎡당 양(흙손 6mm에 약 1.6~2.1kg)이 달라서 포장지 값을 따르세요.</li>
+</ul>
+
+<h3>근거</h3>
+<ul>
+  <li>국토교통부 2026 건설공사 표준품셈 3-1-2 줄눈, 3-2-1 떠붙이기, 3-2-2 압착 붙이기, 1-3-1 재료의 할증, 9-1-1 모르타르 배합</li>
+  <li>옛 표준품셈(2009) 줄눈 크기와 타일 매수 표(정미)</li>
+</ul>
+{% endif %}

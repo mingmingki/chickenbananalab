@@ -44,11 +44,7 @@
 
   <section class="calc-wrap calc-guide">
     <h2>{{ t.how }}</h2>
-    {% if tool.slug == "concrete" %}{% include "core/partials/calc_guide_concrete.html" %}
-    {% elif tool.slug == "rebar-weight" %}{% include "core/partials/calc_guide_rebar.html" %}
-    {% elif tool.slug == "formwork" %}{% include "core/partials/calc_guide_formwork.html" %}
-    {% elif tool.slug == "brick" %}{% include "core/partials/calc_guide_brick.html" %}
-    {% elif tool.slug == "area" %}{% include "core/partials/calc_guide_area.html" %}{% endif %}
+    {% include guide %}
   </section>
 
   <section class="calc-wrap calc-more">
