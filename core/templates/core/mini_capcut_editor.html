@@ -8,6 +8,10 @@
 {% block title %}AB치킨D컷 쇼츠 편집기{% endblock %}
 
 {% block content %}
+{% if shorts_editor %}
+{# 자동으로 만든 쇼츠: AI 쇼츠 화면(장면 고치기 → 영상 다시 만들기 → 영상 글로 올리기) #}
+{% include "core/partials/shorts_editor.html" %}
+{% else %}
 <link rel="stylesheet" href="{% static 'core/css/mini_capcut_editor.css' %}?v=text_style_panel_top_2">
 
 {% csrf_token %}
@@ -26,6 +30,7 @@
         </div>
 
         <div class="mc-actions">
+            {% if post and shorts_mode_url %}<a class="mc-btn mc-btn-ghost" href="{{ shorts_mode_url }}">AI 쇼츠 화면</a>{% endif %}
             <button type="button" class="mc-btn mc-btn-ghost" id="mcPlaySelectedBtn">미리보기</button>
             <button type="button" class="mc-btn mc-btn-ghost" id="mcSaveBtn">프로젝트 저장</button>
             <button type="button" class="mc-btn mc-btn-primary" id="mcExportBtn">영상 저장</button>
@@ -229,4 +234,5 @@ window.MINI_CAPCUT_URLS = {
 };
 </script>
 <script src="{% static 'core/js/mini_capcut_editor.js' %}?v=text_style_panel_top_2"></script>
+{% endif %}
 {% endblock %}

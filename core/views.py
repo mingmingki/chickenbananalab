@@ -2596,69 +2596,35 @@ def ai_auto_writer_manage(request):
     }
 
     return render(request, "core/ai_auto_writer_manage.html", context)
-from .shorts_maker import make_shorts_for_post
-
 def shorts_admin_required(user):
     return user.is_authenticated and user.is_staff
 
 
 @user_passes_test(shorts_admin_required)
 def post_generate_shorts(request, post_id):
+    """쇼츠 v2(GPT 대본 + AI 목소리 + 자막)를 대기열에 넣는다. 실제 제작은 manage.py make_shorts(1~3분)."""
+    from . import shorts_runs
+
     post = get_object_or_404(Post, pk=post_id)
 
     if request.method != "POST":
         return redirect("/dashboard/")
 
-    try:
-        post.shorts_status = "processing"
-        post.shorts_error = ""
-        post.save(update_fields=["shorts_status", "shorts_error"])
+    if post.shorts_status in ("queued", "processing"):
+        messages.info(request, "이미 쇼츠를 만드는 중이에요. 잠시 뒤 글 목록을 새로고침해 보세요.")
+    else:
+        from . import shorts_edit
 
-        result = make_shorts_for_post(post)
+        shorts_edit.clear_draft(settings.BASE_DIR, post.pk)  # 새로 만들면 예전 대본으로 고친 초안은 버린다
+        started = shorts_runs.queue(post)
+        if started:
+            # 만드는 동안 AB치킨D컷 편집기를 띄워 둔다. 다 되면 영상이 뜨고, 거기서 고치고 올린다.
+            return redirect("mini_capcut_editor", post_id=post.pk)
+        messages.warning(request, "쇼츠를 대기열에 넣었지만 제작을 시작하지 못했어요. 다른 쇼츠를 만들 때 함께 만들어요.")
 
-        if isinstance(result, dict):
-            video_path = result.get("video") or ""
-            cover_path = result.get("cover") or ""
-        else:
-            video_path = str(result) if result else ""
-            cover_path = ""
-
-        if not video_path:
-            raise RuntimeError("생성된 쇼츠 영상 경로가 비어 있습니다.")
-
-        post.shorts_video.name = video_path
-
-        update_fields = [
-            "shorts_video",
-            "shorts_status",
-            "shorts_error",
-            "shorts_created_at",
-        ]
-
-        if hasattr(post, "shorts_cover") and cover_path:
-            post.shorts_cover.name = cover_path
-            update_fields.append("shorts_cover")
-
-        post.shorts_status = "done"
-        post.shorts_error = ""
-        post.shorts_created_at = timezone.now()
-        post.save(update_fields=update_fields)
-
-        messages.success(request, "쇼츠 영상 생성이 완료되었습니다.")
-
-    except Exception as e:
-        post.shorts_status = "failed"
-
-        try:
-            err_msg = str(e)
-        except Exception:
-            err_msg = repr(e)
-
-        post.shorts_error = err_msg[:2000]
-        post.save(update_fields=["shorts_status", "shorts_error"])
-
-        messages.error(request, f"쇼츠 영상 생성 실패: {err_msg[:300]}")
-
+    next_url = request.POST.get("next", "")
+    if next_url.startswith("/") and not next_url.startswith("//"):
+        return redirect(next_url)
     return redirect("/dashboard/")
 
 
@@ -2810,6 +2776,18 @@ def mini_capcut_editor(request, post_id):
     from .models import Post, MiniCapcutProject
 
     post = get_object_or_404(Post, id=post_id)
+
+    # 자동으로 만든 쇼츠(또는 만드는 중)가 있으면 AI 쇼츠 화면으로 연다: 장면 말·자막·사진·제목을 고치고
+    # '영상 다시 만들기' → '영상 글로 올리기'. 예전 타임라인 편집기는 ?mode=timeline.
+    from . import shorts_editor_views
+
+    if request.GET.get("mode") != "timeline" and (request.GET.get("mode") == "shorts" or shorts_editor_views.wants_editor(post)):
+        return render(
+            request,
+            "core/mini_capcut_editor.html",
+            {"post": post, "shorts_editor": shorts_editor_views.editor_context(post)},
+        )
+
     project = MiniCapcutProject.objects.filter(post=post).order_by("-updated_at").first()
 
     if project and isinstance(project.data, dict):
@@ -2830,6 +2808,7 @@ def mini_capcut_editor(request, post_id):
                 "postId": post.id,
                 "projectId": project.id if project else None,
             },
+            "shorts_mode_url": reverse("mini_capcut_editor", args=[post.id]) + "?mode=shorts",
         },
     )
 
@@ -6031,10 +6010,12 @@ def chickenbanana_cut_generate(request):
 
     content_lines.extend([
         "</ol>",
-        "<p>이 글은 AB치킨D컷 자동 생성 초안입니다. 편집기에서 이미지 컷, 자막, 음성 클립을 조정한 뒤 영상으로 저장하세요.</p>",
+        "<p>이 글은 AB치킨D컷 자동 생성 초안입니다. 대본 한 줄이 쇼츠의 한 장면(AI 목소리 + 자막)이 됩니다.</p>",
     ])
 
-    is_draft = bool(request.POST.get("save_draft", "on"))
+    # 대본 목록뿐인 얇은 글이라 공개하지 않고 늘 비공개 초안으로 둔다(예전과 같음).
+    is_draft = True
+    keyword = str(request.POST.get("keyword") or "").strip()[:80]
 
     post = Post.objects.create(
         category=category,
@@ -6042,7 +6023,7 @@ def chickenbanana_cut_generate(request):
         content="\n".join(content_lines),
         summary=f"{category_label} AB치킨D컷 쇼츠 초안입니다.",
         meta_description=f"{category_label} 주제로 생성한 AB치킨D컷 쇼츠 대본 및 편집 초안입니다.",
-        tags=f"AB치킨D컷,쇼츠,자동영상,{category_label},{keyword}",
+        tags=",".join(dict.fromkeys(t for t in ("AB치킨D컷", "쇼츠", "자동영상", category_label, keyword) if t)),
         is_published=not is_draft,
     )
 
@@ -6059,6 +6040,14 @@ def chickenbanana_cut_generate(request):
         data=state,
     )
 
+    if request.POST.get("open_editor"):
+        return redirect(reverse("mini_capcut_editor", args=[post.id]) + "?mode=timeline")
+
+    # 대본 그대로 쇼츠 v2(AI 목소리 + 자막)를 만들고, 바로 AB치킨D컷 편집기(AI 쇼츠 화면)를 연다.
+    # 다 만들어지면 편집기에 영상이 뜨고, 거기서 마지막 손질 → 영상 글로 올리기.
+    from . import shorts_runs
+
+    shorts_runs.queue(post)
     return redirect("mini_capcut_editor", post_id=post.id)
 # CBL_CHICKENBANANA_CUT_GENERATE_VIEW_END
 
@@ -6195,8 +6184,6 @@ def _cbc_ai_parse_json_text(text):
 def chickenbanana_cut_ai_script(request):
     from django.http import JsonResponse
     import json
-    import os
-    import urllib.request
 
     if request.method != "POST":
         return JsonResponse({"ok": False, "error": "POST only"}, status=405)
@@ -6211,89 +6198,42 @@ def chickenbanana_cut_ai_script(request):
 
     fallback = _cbc_ai_fallback_scripts(keyword, category)
 
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    from . import gpt_ai
 
-    if not api_key:
+    if not gpt_ai.is_configured():
         fallback["ok"] = True
-        fallback["message"] = "OPENAI_API_KEY가 없어 기본 대본으로 생성했습니다."
+        fallback["message"] = "OPENAI_BLOG_API_KEY가 없어 기본 대본으로 채웠어요."
         return JsonResponse(fallback)
 
-    model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
-
-    system_prompt = (
-        "너는 한국어 쇼츠 영상 대본 작가이자 건설/BIM/업무자동화 콘텐츠 편집자다. "
-        "사용자가 선택한 키워드를 그대로 베끼지 말고, 쇼츠용으로 제목과 대본을 정리한다. "
-        "반드시 JSON만 반환한다. 마크다운, 코드블록, 설명문은 쓰지 않는다."
+    prompt = (
+        f"한국어 건설·BIM·업무자동화 블로그 ABCHICKEND의 {category_label} 쇼츠(35~45초) 대본을 쓴다.\n"
+        f"주제 키워드: {keyword}\n"
+        + (f"참고 내용: {source_text[:1500]}\n" if source_text else "")
+        + "- title: 30자 안팎, 검색창에 칠 법한 말로.\n"
+        "- scripts: 정확히 10줄. 한 줄이 한 장면이고 AI 목소리로 읽힌다. 한 줄은 20~40자 한두 문장, 친근한 존댓말 구어체.\n"
+        "- 1줄: 시선을 끄는 질문이나 사실(인사 금지), 2~9줄: 현장 상황·자주 하는 실수·체크포인트·적용 방법, "
+        "10줄: 한 줄 정리.\n"
+        "- 키워드를 그대로 베끼지 말고 실무 해설형으로. 확인되지 않은 수치·날짜·과장·투자 조언은 쓰지 않는다.\n"
+        "- 괄호, 이모지, 특수기호는 쓰지 않는다.\n"
     )
-
-    user_prompt = {
-        "category": category_label,
-        "category_slug": category,
-        "keyword": keyword,
-        "source_text": source_text,
-        "task": "15~45초 쇼츠 편집용 제목과 대본 10개를 생성",
-        "rules": [
-            "한국어로 작성",
-            "대본은 정확히 10개",
-            "각 대본은 1~2문장, 너무 길지 않게",
-            "1번은 강한 후킹",
-            "2번은 문제 제기",
-            "3번은 현장/업무 상황",
-            "4번은 자주 하는 실수",
-            "5~6번은 체크포인트",
-            "7번은 적용 방법",
-            "8번은 기대 효과",
-            "9번은 핵심 요약",
-            "10번은 마무리 행동 유도",
-            "과장, 투자 조언, 확인되지 않은 수치 금지",
-            "뉴스 키워드라도 사실 단정하지 말고 실무 해설형으로 정리",
-        ],
-        "return_schema": {
-            "title": "쇼츠 제목",
-            "category": category,
-            "category_label": category_label,
-            "scripts": ["대본1", "대본2", "대본3", "대본4", "대본5", "대본6", "대본7", "대본8", "대본9", "대본10"],
-        },
-    }
-
-    payload = {
-        "model": model,
-        "input": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": json.dumps(user_prompt, ensure_ascii=False)},
-        ],
-        "max_output_tokens": 1600,
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"title": {"type": "string"}, "scripts": {"type": "array", "items": {"type": "string"}}},
+        "required": ["title", "scripts"],
     }
 
     try:
-        req = urllib.request.Request(
-            "https://api.openai.com/v1/responses",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
+        raw = gpt_ai.generate_structured(
+            [{"role": "user", "content": prompt}], schema=schema, name="cut_script", timeout=90, max_output_tokens=4000,
         )
+        parsed = json.loads(raw)
 
-        with urllib.request.urlopen(req, timeout=45) as response:
-            response_data = json.loads(response.read().decode("utf-8"))
-
-        output_text = _cbc_ai_extract_response_text(response_data)
-        parsed = _cbc_ai_parse_json_text(output_text)
-
-        if not isinstance(parsed, dict):
-            raise ValueError("OpenAI 응답 JSON 파싱 실패")
-
-        title = str(parsed.get("title") or keyword).strip()
-        scripts = parsed.get("scripts") or []
-
-        scripts = [str(s or "").strip() for s in scripts if str(s or "").strip()]
-        scripts = scripts[:10]
+        title = " ".join(str(parsed.get("title") or keyword).split())[:120]
+        scripts = [" ".join(str(s or "").split()) for s in parsed.get("scripts") or [] if str(s or "").strip()][:10]
 
         if len(scripts) < 10:
-            fallback_scripts = fallback["scripts"]
-            for script in fallback_scripts:
+            for script in fallback["scripts"]:
                 if len(scripts) >= 10:
                     break
                 if script not in scripts:
@@ -6309,9 +6249,9 @@ def chickenbanana_cut_ai_script(request):
         })
 
     except Exception as error:
-        print("[CBC_OPENAI_SCRIPT_ERROR]", type(error).__name__, str(error))
+        print("[CBC_GPT_SCRIPT_ERROR]", type(error).__name__, str(error)[:300])
         fallback["ok"] = True
-        fallback["message"] = f"OpenAI 호출 실패로 기본 대본을 사용했습니다: {type(error).__name__}"
+        fallback["message"] = f"AI 대본을 만들지 못해 기본 대본으로 채웠어요: {type(error).__name__}"
         return JsonResponse(fallback)
 # CBL_CHICKENBANANA_CUT_OPENAI_SCRIPT_END
 
