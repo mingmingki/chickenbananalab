@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load shorts_tags %}
 
 {% block robots %}
     <meta name="robots" content="noindex, nofollow">
@@ -532,7 +533,7 @@
                                 {% if post.ai_review_passed %}<span class="adm-chip is-passed">검토 통과</span>{% elif post.ai_review_passed is False %}<span class="adm-chip is-failed" title="{{ post.ai_review_note|truncatechars:200 }}">검토 미통과</span>{% endif %}
                             {% endif %}
                             <span class="adm-chip">{{ post.get_category_display }}</span>
-                            {% if post.shorts_status == "processing" %}<span class="adm-chip is-draft">쇼츠 제작중</span>{% elif post.shorts_status == "failed" %}<span class="adm-chip is-failed">쇼츠 실패</span>{% elif post.shorts_video %}<span class="adm-chip">쇼츠 있음</span>{% endif %}
+                            {% if post.shorts_status == "processing" or post.shorts_status == "queued" %}<span class="adm-chip is-draft">쇼츠 제작중</span>{% elif post.shorts_status == "failed" %}<span class="adm-chip is-failed" title="{{ post.shorts_error|truncatechars:200 }}">쇼츠 실패</span>{% elif post.shorts_video %}<span class="adm-chip">쇼츠 있음</span>{% endif %}
                         </div>
                         <a href="{{ post.get_absolute_url }}" class="adm-post-title">{{ post.title }}</a>
                         <p class="adm-post-meta">
@@ -561,13 +562,22 @@
                         <details class="adm-more">
                             <summary class="adm-btn" aria-label="더 보기">⋯</summary>
                             <div class="adm-more-menu">
+                                {% if post.shorts_status != "queued" and post.shorts_status != "processing" %}
                                 <form method="post" action="{% url 'post_generate_shorts' post.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" onclick="return confirm('이 글로 쇼츠 영상을 제작할까요? 제작 중에는 잠시 시간이 걸릴 수 있습니다.');">쇼츠 영상 제작</button>
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <button type="submit" onclick="return confirm('이 글로 쇼츠 영상(GPT 대본 + AI 목소리 + 자막, 약 40초)을 만들까요? 1~3분 걸리고 GPT 비용이 약 20~40원 들어요. 만드는 동안 AB치킨D컷 편집기가 열려요.');">{% if post.shorts_video %}쇼츠 다시 만들기{% else %}쇼츠 영상 제작{% endif %}</button>
                                 </form>
+                                {% endif %}
                                 {% if post.shorts_video %}
                                     <a href="{{ post.shorts_video.url }}" download>쇼츠 다운로드</a>
-                                    <a href="{% url 'mini_capcut_editor' post.id %}" onclick="window.open(this.href, 'miniCapcutEditor', 'width=1380,height=900,scrollbars=yes,resizable=yes'); return false;">쇼츠 영상 수정</a>
+                                    {% with srt=post|shorts_srt_url yt=post|shorts_youtube_text %}
+                                    {% if srt %}<a href="{{ srt }}" download>자막(SRT) 다운로드</a>{% endif %}
+                                    {% if yt %}<button type="button" class="adm-copy-youtube" data-copy="{{ yt }}">유튜브용 제목·설명 복사</button>{% endif %}
+                                    {% endwith %}
+                                {% endif %}
+                                {% if post.shorts_status != "none" %}
+                                    <a href="{% url 'mini_capcut_editor' post.id %}">AB치킨D컷 편집기에서 고치기·올리기</a>
                                 {% endif %}
                                 <form method="post" action="{% url 'post_translate_english' post.pk %}" onsubmit="return showEnglishTranslateLoading(this);">
                                     {% csrf_token %}
@@ -1344,6 +1354,28 @@
 </script>
 <!-- CBL_MULTILANG_AI_UI_PATCH_END -->
 
-
+<style>
+    .adm-more-menu .adm-copy-youtube { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 12px; font: inherit; cursor: pointer; }
+    .adm-more-menu .adm-copy-youtube:hover { background: #f1f5f3; }
+</style>
+<script>
+(function () {
+    // 쇼츠 v2: 유튜브에 올릴 제목·설명·해시태그를 클립보드로
+    document.querySelectorAll(".adm-copy-youtube[data-copy]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var text = btn.getAttribute("data-copy"), label = btn.textContent;
+            var done = function () { btn.textContent = "복사했어요"; setTimeout(function () { btn.textContent = label; }, 1600); };
+            var fallback = function () {
+                var area = document.createElement("textarea");
+                area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+                document.body.appendChild(area); area.select();
+                try { document.execCommand("copy"); done(); } catch (e) {}
+                document.body.removeChild(area);
+            };
+            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, fallback); } else { fallback(); }
+        });
+    });
+})();
+</script>
 
 {% endblock %}

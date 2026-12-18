@@ -3220,7 +3220,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
             <button type="button" class="cbl-video-choice" onclick="openShortsAutoCreateModal()">
                 <span class="cbl-video-choice-icon">🎬</span>
                 <strong>쇼츠 자동생성</strong>
-                <p>기존 AB치킨D컷으로 대본과 이미지를 만들고 쇼츠를 편집합니다.</p>
+                <p>AB치킨D컷 대본으로 AI 목소리·자막이 들어간 쇼츠를 만들고, 편집기에서 마지막으로 고쳐 바로 올립니다.</p>
             </button>
         </div>
 
@@ -3879,7 +3879,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
                 </div>
 
                 <div class="cbc-field">
-                    <label for="cbc-image-count">이미지 생성 매수</label>
+                    <label for="cbc-image-count">편집기 컷 수</label>
                     <select id="cbc-image-count" name="image_count">
                         <option value="5">5장</option>
                         <option value="8">8장</option>
@@ -3916,25 +3916,25 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
                 <div id="cbcScriptList" class="cbc-script-list"></div>
 
                 <p class="cbc-help">
-                    기본 대본은 10개입니다. 대본 1개가 AB치킨D컷 편집기의 자막/음성 클립 1개로 들어갑니다.
+                    기본 대본은 10개입니다. 대본 1줄이 쇼츠의 한 장면이 되고, AI 목소리가 읽고 자막이 함께 나옵니다.
                 </p>
             </div>
 
             <div class="cbc-option-box">
                 <label>
-                    <input type="checkbox" name="save_draft" checked>
+                    <input type="checkbox" checked disabled>
                     비공개 초안으로 저장
                 </label>
 
                 <label>
-                    <input type="checkbox" checked disabled>
-                    생성 후 AB치킨D컷 편집기 열기
+                    <input type="checkbox" name="open_editor">
+                    영상은 만들지 않고 타임라인 편집기만 열기
                 </label>
             </div>
 
             <div class="site-modal-actions">
                 <button type="button" class="modal-light-btn" onclick="closeChickenBananaCutModal()">취소</button>
-                <button type="submit" class="modal-dark-btn">비공개 초안 만들고 편집기 열기</button>
+                <button type="submit" class="modal-dark-btn">쇼츠 만들고 편집기 열기</button>
             </div>
         </form>
     </div>

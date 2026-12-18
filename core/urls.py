@@ -7,6 +7,7 @@ from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
 from . import naver_views
+from . import shorts_editor_views
 from .ip_tools import ip_lookup_api
 from django.urls import path
 from . import views
@@ -206,6 +207,11 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("mini-capcut/upload/", views.mini_capcut_upload, name="mini_capcut_upload"),
     path("mini-capcut/save/", views.mini_capcut_save, name="mini_capcut_save"),
     path("mini-capcut/export/", views.mini_capcut_export, name="mini_capcut_export"),
+    # AB치킨D컷 편집기 — AI 쇼츠 화면(자동으로 만든 쇼츠 고치기 → 다시 만들기 → 영상 글로 올리기)
+    path("mini-capcut/shorts/upload/", shorts_editor_views.shorts_editor_upload, name="shorts_editor_upload"),
+    path("mini-capcut/post/<int:post_id>/shorts/save/", shorts_editor_views.shorts_editor_save, name="shorts_editor_save"),
+    path("mini-capcut/post/<int:post_id>/shorts/status/", shorts_editor_views.shorts_editor_status, name="shorts_editor_status"),
+    path("mini-capcut/post/<int:post_id>/shorts/publish/", shorts_editor_views.shorts_editor_publish, name="shorts_editor_publish"),
 
     path("tools/ip-lookup/", ip_lookup_api, name="ip_lookup_api"),
     path("", views.home, name="home"),
