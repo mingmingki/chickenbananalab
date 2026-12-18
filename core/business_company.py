@@ -174,9 +174,12 @@ def ceo():
     budget = current_budget()
     from .business_ops import learn
     observation=learn()
+    from .business_growth import review_due, prepare_candidates
+    growth_reviews=review_due()
+    growth_drafts=prepare_candidates()
     return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
             "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw,
-            "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
+            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
 
 HANDLERS = dict(zip([r[0] for r in ROLES],
     [ceo,finance,research,content,quality,distribution,app,affiliate,trade]))

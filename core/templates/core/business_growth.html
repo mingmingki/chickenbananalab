@@ -1,0 +1,53 @@
+{% extends "core/business_flow_base.html" %}
+{% block title %}수익화 실험실{% endblock %}
+{% block heading %}수익화 실험실{% endblock %}
+{% block body %}
+<style>
+.growth-top{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}.growth-case{border:1px solid #30445d;border-radius:10px;padding:12px;margin:10px 0}.growth-case a{font-weight:bold}.growth-page p{line-height:1.6}.exp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.exp-grid .box{margin:0}.progress{height:8px;border-radius:5px;background:#26374b;overflow:hidden}.progress span{display:block;background:#75d9cb;height:100%}.metric-line{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}.metric-line b{font-size:24px}.exp-grid h3{overflow-wrap:anywhere}.badge-line{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.faint{color:#a0aec6}.growth-page .button{cursor:pointer}.evidence{overflow-wrap:anywhere}
+@media(max-width:800px){.growth-top,.exp-grid{grid-template-columns:1fr}}
+</style>
+<div class="growth-page">
+<p class="muted">출시 확인된 상품의 수요·유입·결제 실험을 운영합니다. 실험 시작은 측정 기간만 시작하며 게시, 결제, 유료 AI 실행은 하지 않습니다. 데이터가 없으면 미확인으로 표시합니다.</p>
+<div class="growth-top">
+<section class="panel box"><h2>새 실험</h2>
+{% if projects %}
+<form method="post" action="{% url 'business_growth_create' %}" class="grid">{% csrf_token %}
+<label class="wide">출시 확인된 상품<select name="project" required>{% for p in projects %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></label>
+<label>채널<select name="channel" required>{% for key,label in channels %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label>측정 지표<select name="metric" required>{% for key,label in metrics %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+<label class="wide">실험명<input name="title" maxlength="180" required placeholder="예: 영어 App Store 부제목 개선"></label>
+<label class="wide">가설·실행할 업무<textarea name="hypothesis" maxlength="2000" rows="3" required placeholder="어떤 고객에게 무슨 가치를 제공하며, 어떻게 검증할지 기록하세요."></textarea></label>
+<label class="wide">시장 근거 HTTPS 링크<input name="source_url" type="url" maxlength="700" required placeholder="https://..."></label>
+<label>기간 내 누적 목표<input name="target" type="number" min="1" max="1000000" value="10" required></label>
+<label>측정 기간(일)<input name="days" type="number" min="1" max="30" value="7" required></label>
+<div class="wide"><button class="button primary" type="submit">비공개 초안 저장</button></div></form>
+{% else %}<p>출시가 확인된 상품이 없습니다. 앱 보드에서 공개 가능한 기능과 실제 출시 링크를 먼저 확인하세요.</p><a class="button" href="{% url 'business_flow' %}">앱 보드에서 확인</a>{% endif %}
+</section>
+<section class="panel box"><h2>해외 검증 사례</h2><p class="muted">다음 자료는 실험 가설을 만드는 참고 사례입니다. 우리 매출이나 성공 보장은 아닙니다.</p>
+{% for name,summary,url,application in cases %}<article class="growth-case"><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }} ↗</a><p>{{ summary }}</p><small class="faint">적용: {{ application }}</small></article>{% endfor %}
+<p class="muted">공식 도구·실측 결과부터 확인. 미출시 기능 홍보, 대량 댓글·메시지, 허위 리뷰·방문자 생성을 하지 않습니다.</p></section></div>
+
+<section class="panel box"><h2>해외 무료 등록 후보 → 실험</h2>
+<p class="muted">기존 글로벌 담당자가 App Store 소유권과 무료 등록 조건을 확인한 내부 후보입니다. CEO 운영이 켜져 있으면 하루가 아닌 실행당 최대 2건의 비공개 초안으로 정리하며, 외부 등록은 하지 않습니다.</p>
+{% for w in candidates %}<div class="list"><div class="row"><strong>{{ w.title }}</strong><a href="{{ w.source_url }}" target="_blank" rel="noopener noreferrer">등록 정책 ↗</a><form method="post" action="{% url 'business_growth_candidate' w.pk %}">{% csrf_token %}<button class="button">실험 초안 만들기</button></form></div></div>{% empty %}<p class="muted">새로 전환할 검증 후보가 없습니다. 기존 글로벌 조사 결과가 쌓이면 표시합니다.</p>{% endfor %}
+</section><h2>실험 및 성과</h2><div class="exp-grid">
+{% for row in rows %}{% with e=row.exp %}
+<article class="panel box"><div class="badge-line"><span class="pill">{{ e.get_state_display }}</span><span class="faint">{{ e.project.name }} · {{ e.get_channel_display }}</span></div>
+<h3 style="margin-top:10px">{{ e.title }}</h3><p>{{ e.hypothesis|linebreaksbr }}</p><a href="{{ e.source_url }}" rel="noopener noreferrer" target="_blank">근거 확인 ↗</a>
+<div class="metric-line"><span>{{ e.get_metric_display }}<br><small class="faint">목표 {{ e.target }}</small></span><b>{% if row.result.known %}{{ row.result.value }}{% else %}미확인{% endif %}</b></div>
+{% if row.result.known %}<div class="progress" role="progressbar" aria-label="목표 대비 달성률" aria-valuenow="{{ row.result.percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ row.result.percent }}%"></span></div>
+<p class="evidence"><small>최근 {{ row.latest.observed_on|date:"Y.m.d" }} · {{ row.latest.evidence }} · {% if row.result.met %}목표 도달{% else %}목표 미달{% endif %}</small></p>{% endif %}
+<p class="muted">{{ e.days }}일 · {% if e.review_at %}검토 {{ e.review_at|date:"Y.m.d H:i" }}{% else %}측정 시작 전{% endif %}{% if row.due and e.state == "running" %} · 검토 시각 도래{% endif %} · 증빙 {{ e.observation_count }}건</p>
+{% if e.state == "running" or e.state == "review" %}
+<details><summary>실측값 기록</summary><form method="post" action="{% url 'business_growth_action' e.pk %}" class="grid">{% csrf_token %}
+<label>실험 시작 이후 누적값<input name="value" type="number" min="0" max="10000000" required></label><label>측정일<input name="observed_on" type="date" max="{{ today|date:'Y-m-d' }}" value="{{ today|date:'Y-m-d' }}" required></label>
+<label class="wide">증빙(보고서 이름, 링크, 기간·단위 등)<input name="evidence" maxlength="500" minlength="8" required placeholder="실제 확인한 공식 보고서 또는 추적 로그"></label>
+<div class="wide"><button class="button" name="action" value="observe">실측 저장</button></div></form></details>{% endif %}
+<div class="action-row">
+{% if e.state == "draft" or e.state == "running" or e.state == "review" %}<form method="post" action="{% url 'business_growth_action' e.pk %}">{% csrf_token %}
+{% if e.state == "draft" and row.eligible %}<button name="action" value="start" class="button primary">측정 시작</button>{% endif %}
+{% if row.due and row.result.known and e.state != "draft" %}<button name="action" value="complete" class="button primary">측정 완료</button>{% endif %}
+<button name="action" value="stop" class="button">중단</button></form>{% endif %}</div></article>{% endwith %}{% empty %}<p class="panel box">실험이 없습니다. 먼저 출시된 상품과 확인 가능한 지표를 선택하세요.</p>{% endfor %}</div>
+{% if page.has_other_pages %}<nav class="action-row">{% if page.has_previous %}<a class="button" href="?page={{ page.previous_page_number }}">이전</a>{% endif %}<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="button" href="?page={{ page.next_page_number }}">다음</a>{% endif %}</nav>{% endif %}
+<p class="faint">실험 관측값은 운영자가 입력한 증빙 있는 성과이며, 사업 재무는 통합 재무 장부에서 별도로 확인합니다. CEO가 가동 중일 때 기한 도래 실험을 내부 검토 업무로 등록합니다.</p></div>
+{% endblock %}
