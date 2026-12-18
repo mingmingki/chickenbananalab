@@ -57,6 +57,7 @@ tools/cbl_acadsharp_poc/runtime/CblAcadSharpPoc.bin
 
 # Quantity state and local test logs
 /var/quantity/
+/var/bim/
 /quantity-*.log
 
 # Worktree Python environment symlink

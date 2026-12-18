@@ -1,4 +1,5 @@
 from . import quantity_views
+from . import bim_views
 from . import gemini_usage_views
 from . import admin_home_views
 from . import business_center_views, business_company_views, business_data_views, business_editorial_views
@@ -86,6 +87,23 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("api/cblcad/dwg-to-best-dxf/", views.cblcad_oda_removed_api, name="cblcad_dwg_to_best_dxf_v1"),
     # CBL CAD DWG BEST DXF URLS V1 END
 
+    # ABCHICKEND BIM PRO
+    path("bim-pro/", bim_views.bim_pro, name="bim_pro"),
+    path("api/bim/projects/", bim_views.api_projects, name="bim_api_projects"),
+    path("api/bim/projects/<int:pid>/action/", bim_views.api_project_action, name="bim_api_project_action"),
+    path("api/bim/projects/<int:pid>/upload/", bim_views.api_upload, name="bim_api_upload"),
+    path("api/bim/projects/<int:pid>/prices/", bim_views.api_prices, name="bim_api_prices"),
+    path("api/bim/projects/<int:pid>/prices/import/", bim_views.api_prices_import, name="bim_api_prices_import"),
+    path("api/bim/prices/template/", bim_views.api_prices_template, name="bim_api_prices_template"),
+    path("api/bim/versions/<int:vid>/status/", bim_views.api_version_status, name="bim_api_version_status"),
+    path("api/bim/versions/<int:vid>/action/", bim_views.api_version_action, name="bim_api_version_action"),
+    path("api/bim/versions/<int:vid>/result/", bim_views.api_result, name="bim_api_result"),
+    path("api/bim/versions/<int:vid>/geometry/<str:kind>/", bim_views.api_geometry, name="bim_api_geometry"),
+    path("api/bim/versions/<int:vid>/props/<str:key>/", bim_views.api_props, name="bim_api_props"),
+    path("api/bim/versions/<int:vid>/takeoff/", bim_views.api_takeoff, name="bim_api_takeoff"),
+    path("api/bim/versions/<int:vid>/adjust/", bim_views.api_adjust, name="bim_api_adjust"),
+    path("api/bim/versions/<int:vid>/compare/", bim_views.api_compare, name="bim_api_compare"),
+    path("api/bim/versions/<int:vid>/excel/", bim_views.api_excel, name="bim_api_excel"),
     path('quantity/', quantity_views.quantity_main, name='quantity_main'),
     path('quantity/start/', quantity_views.quantity_start, name='quantity_start'),
     path('api/quantity/check-zip/', quantity_views.api_check_zip, name='api_check_zip'),

@@ -1,0 +1,243 @@
+{% load static %}<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ABCHICKEND BIM PRO | IFC 수량산출 작업공간</title>
+  <meta name="description" content="IFC 모델을 불러와 층별·부재별 콘크리트·거푸집·철근을 산출 근거와 함께 확인하는 BIM 수량산출 작업공간">
+  <meta name="robots" content="noindex">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
+  <link rel="stylesheet" href="{% static 'core/bim/bim_pro.css' %}">
+</head>
+<body class="bp" data-auth="{{ is_authenticated|yesno:'1,0' }}" data-max-mb="{{ max_upload_mb }}"
+      data-three="{% static 'core/vendor/three-r128.min.js' %}">
+
+<header class="bp-top">
+  <a class="bp-brand" href="/" title="ABCHICKEND 홈으로">
+    <span class="bp-logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32"><path d="M16 3 28 10v12L16 29 4 22V10z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M16 3v26M4 10l12 7 12-7" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/></svg>
+    </span>
+    <span class="bp-brand-text"><b>ABCHICKEND</b> BIM PRO</span>
+    <span class="bp-beta">BETA</span>
+  </a>
+  <div class="bp-top-mid" id="bpTopMid" hidden>
+    <label class="bp-sel"><span>프로젝트</span><select id="bpProject"></select></label>
+    <button class="bp-icon-btn" id="bpNewProject" title="새 프로젝트" aria-label="새 프로젝트">＋</button>
+    <label class="bp-sel"><span>모델</span><select id="bpVersion"></select></label>
+    <button class="bp-icon-btn" id="bpManage" title="프로젝트·모델 관리" aria-label="프로젝트·모델 관리">⋯</button>
+    <span class="bp-status" id="bpStatus" hidden></span>
+  </div>
+  <div class="bp-top-right">
+    <button class="bp-btn bp-btn-accent" id="bpUploadBtn" hidden>IFC 불러오기</button>
+    <button class="bp-btn" id="bpExcelBtn" hidden disabled>Excel</button>
+    <button class="bp-btn bp-btn-ghost" id="bpScopeBtn" title="구현 범위와 한계">구현 현황</button>
+  </div>
+</header>
+
+<main class="bp-main" id="bpMain">
+  <div class="bp-scrim" id="bpScrim" hidden></div>
+  <aside class="bp-left" id="bpLeft" aria-label="프로젝트·층·부재">
+    <div class="bp-panel-tabs" role="tablist">
+      <button class="is-on" data-ltab="tree" role="tab">층·부재</button>
+      <button data-ltab="issues" role="tab">검증 <em id="bpIssueCount"></em></button>
+      <button class="bp-drawer-close bp-tool" data-drawer-close title="닫기" aria-label="닫기">✕</button>
+    </div>
+    <div class="bp-panel-body" data-lpane="tree">
+      <input class="bp-search" id="bpTreeSearch" type="search" placeholder="부재 이름·타입·GlobalId 검색">
+      <div class="bp-tree" id="bpTree"><p class="bp-muted">모델을 불러오면 층·부재 트리가 나타납니다.</p></div>
+    </div>
+    <div class="bp-panel-body" data-lpane="issues" hidden>
+      <div id="bpIssues"><p class="bp-muted">검증 결과가 없습니다.</p></div>
+    </div>
+  </aside>
+
+  <section class="bp-center" aria-label="3D IFC 뷰어">
+    <div class="bp-toolbar" id="bpToolbar">
+      <div class="bp-tool-group">
+        <button class="bp-tool bp-only-narrow" data-act="toggle-left" title="층·부재 트리">☰</button>
+        <button class="bp-tool" data-act="fit" title="전체 보기">⤢</button>
+        <button class="bp-tool" data-view="iso" title="등각">ISO</button>
+        <button class="bp-tool" data-view="top" title="평면">평면</button>
+        <button class="bp-tool" data-view="front" title="정면">정면</button>
+        <button class="bp-tool" data-view="right" title="우측면">우측</button>
+      </div>
+      <div class="bp-tool-group">
+        <button class="bp-tool" data-act="hide" title="선택 숨김 (H)">숨김</button>
+        <button class="bp-tool" data-act="isolate" title="선택 격리 (I)">격리</button>
+        <button class="bp-tool" data-act="showall" title="모두 표시 (A)">모두</button>
+        <button class="bp-tool" data-act="clear" title="선택 해제 (Esc)">해제</button>
+      </div>
+      <div class="bp-tool-group">
+        <button class="bp-tool" data-act="section" title="단면">단면</button>
+        <label class="bp-tool bp-tool-select" title="색상 기준">
+          <select id="bpColorMode">
+            <option value="cat">색: 부재</option>
+            <option value="mat">색: 재질 판정</option>
+            <option value="storey">색: 층</option>
+            <option value="issue">색: 검증</option>
+            <option value="diff">색: 설계변경</option>
+          </select>
+        </label>
+        <button class="bp-tool" data-act="rebar" id="bpRebarBtn" title="IFC 철근 표시" disabled>철근</button>
+        <button class="bp-tool bp-only-narrow" data-act="toggle-right" title="속성">ⓘ</button>
+      </div>
+    </div>
+    <div class="bp-section-bar" id="bpSectionBar" hidden>
+      <span>단면</span>
+      <div class="bp-seg" id="bpSecAxis">
+        <button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z" class="is-on">Z</button><button data-axis="box">선택 상자</button>
+      </div>
+      <input type="range" id="bpSecRange" min="0" max="1000" value="600" aria-label="단면 위치">
+      <button class="bp-tool" id="bpSecFlip" title="방향 뒤집기">⇅</button>
+      <span class="bp-muted" id="bpSecVal"></span>
+      <button class="bp-tool" id="bpSecOff">끄기</button>
+    </div>
+    <div class="bp-viewport" id="bpViewport">
+      <canvas id="bpCanvas"></canvas>
+      <div class="bp-axes" aria-hidden="true"><span class="ax-x">X</span><span class="ax-y">Y</span><span class="ax-z">Z</span></div>
+      <div class="bp-overlay" id="bpOverlay">
+        {% if is_authenticated %}
+        <div class="bp-empty">
+          <h1>BIM 수량산출 작업공간</h1>
+          <p>IFC 모델을 불러오면 층별·부재별 콘크리트·거푸집·철근을 <b>산출 근거와 계산식</b>까지 함께 보여 줍니다.</p>
+          <ol>
+            <li>프로젝트를 만들고 <b>IFC 불러오기</b>로 .ifc 파일을 올립니다 (최대 {{ max_upload_mb }}MB).</li>
+            <li>서버에서 형상·재질·개구부·철근을 해석합니다 (모델 크기에 따라 수십 초~수 분).</li>
+            <li>3D에서 부재를 고르고, 아래 표에서 수량·검증·수동 조정·Excel을 확인합니다.</li>
+          </ol>
+          <button class="bp-btn bp-btn-accent" id="bpEmptyUpload">IFC 불러오기</button>
+        </div>
+        {% else %}
+        <div class="bp-empty">
+          <h1>로그인 후 IFC를 불러올 수 있습니다</h1>
+          <p>올린 IFC와 산출 결과는 본인 계정에서만 볼 수 있습니다.</p>
+          <div class="bp-row">
+            <a class="bp-btn bp-btn-accent" href="{{ google_login_url }}">Google로 로그인</a>
+            <a class="bp-btn" href="{{ login_url }}">아이디로 로그인</a>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      <div class="bp-progress" id="bpProgress" hidden>
+        <div class="bp-progress-bar"><i id="bpProgressBar"></i></div>
+        <span id="bpProgressText"></span>
+      </div>
+      <div class="bp-hover" id="bpHover" hidden></div>
+    </div>
+  </section>
+
+  <aside class="bp-right" id="bpRight" aria-label="객체 속성">
+    <div class="bp-panel-tabs" role="tablist">
+      <button class="is-on" data-rtab="obj" role="tab">객체·산출근거</button>
+      <button data-rtab="props" role="tab">IFC 속성</button>
+      <button class="bp-drawer-close bp-tool" data-drawer-close title="닫기" aria-label="닫기">✕</button>
+    </div>
+    <div class="bp-panel-body" data-rpane="obj" id="bpObj"><p class="bp-muted">3D나 트리에서 부재를 선택하세요.<br>Shift/Ctrl+클릭으로 여러 개 선택.</p></div>
+    <div class="bp-panel-body" data-rpane="props" id="bpProps" hidden><p class="bp-muted">선택한 객체의 IFC 속성이 여기에 나옵니다.</p></div>
+  </aside>
+</main>
+
+<section class="bp-bottom" id="bpBottom" aria-label="수량산출 및 실행예산">
+  <div class="bp-bottom-head">
+    <button class="bp-grip" id="bpGrip" title="패널 크기" aria-label="패널 높이 조절"></button>
+    <div class="bp-panel-tabs bp-btabs" role="tablist">
+      <button class="is-on" data-btab="summary">수량 집계</button>
+      <button data-btab="elements">객체별</button>
+      <button data-btab="rebar">철근</button>
+      <button data-btab="checks">검증</button>
+      <button data-btab="adjust">수동 조정</button>
+      <button data-btab="compare">설계변경 비교</button>
+      <button data-btab="budget">단가·실행예산</button>
+    </div>
+    <button class="bp-icon-btn" id="bpBottomToggle" title="접기/펼치기" aria-label="하단 패널 접기">▾</button>
+  </div>
+  <div class="bp-bottom-body">
+    <div data-bpane="summary"><p class="bp-muted">모델을 불러오면 층별·부재별 수량이 나타납니다.</p></div>
+    <div data-bpane="elements" hidden></div>
+    <div data-bpane="rebar" hidden></div>
+    <div data-bpane="checks" hidden></div>
+    <div data-bpane="adjust" hidden></div>
+    <div data-bpane="compare" hidden></div>
+    <div data-bpane="budget" hidden></div>
+  </div>
+</section>
+
+<dialog class="bp-dialog" id="bpUploadDlg">
+  <form method="dialog" id="bpUploadForm">
+    <h2>IFC 불러오기</h2>
+    <label class="bp-field"><span>IFC 파일 (.ifc, 최대 {{ max_upload_mb }}MB)</span><input type="file" id="bpFile" accept=".ifc" required></label>
+    <label class="bp-field"><span>모델 이름 (예: 설계변경 전, Rev.1)</span><input type="text" id="bpLabel" maxlength="80"></label>
+    <p class="bp-muted">IFC2X3·IFC4·IFC4X3을 지원합니다. 원본과 결과는 본인 계정에만 저장됩니다.</p>
+    <p class="bp-error" id="bpUploadErr" hidden></p>
+    <div class="bp-row bp-end">
+      <button type="button" class="bp-btn bp-btn-ghost" data-close>취소</button>
+      <button type="submit" class="bp-btn bp-btn-accent" id="bpUploadGo">올리고 해석하기</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="bp-dialog bp-dialog-wide" id="bpScopeDlg">
+  <div>
+    <h2>구현 현황과 한계</h2>
+    <p class="bp-muted">BIM PRO는 단계적으로 만들고 있습니다. 아래 표시는 이 버전에서 실제로 동작하는 범위입니다.</p>
+    <table class="bp-table bp-scope">
+      <thead><tr><th>기능</th><th>상태</th><th>설명</th></tr></thead>
+      <tbody id="bpScopeBody"></tbody>
+    </table>
+    <div class="bp-row bp-end"><button class="bp-btn" data-close>닫기</button></div>
+  </div>
+</dialog>
+
+<dialog class="bp-dialog" id="bpAdjDlg">
+  <form method="dialog" id="bpAdjForm">
+    <h2>수동 조정</h2>
+    <p id="bpAdjTarget" class="bp-muted"></p>
+    <label class="bp-field"><span>항목</span>
+      <select id="bpAdjField">
+        <option value="include">콘크리트 산출 포함/제외</option>
+        <option value="concrete_m3">콘크리트(㎥) 값</option>
+        <option value="formwork_m2">거푸집(㎡) 값</option>
+        <option value="rebar_kg">철근(kg) 값</option>
+      </select>
+    </label>
+    <label class="bp-field" id="bpAdjIncWrap"><span>포함 여부</span>
+      <select id="bpAdjInc"><option value="1">포함</option><option value="0">제외</option></select>
+    </label>
+    <label class="bp-field" id="bpAdjValWrap" hidden><span>값</span><input type="number" id="bpAdjVal" step="0.001" min="0"></label>
+    <label class="bp-field"><span>사유 (산출서에 남습니다)</span><input type="text" id="bpAdjReason" maxlength="255" required placeholder="예: 구조도 확인 결과 현장타설 RC 벽"></label>
+    <p class="bp-error" id="bpAdjErr" hidden></p>
+    <div class="bp-row bp-end">
+      <button type="button" class="bp-btn bp-btn-ghost" data-close>취소</button>
+      <button type="submit" class="bp-btn bp-btn-accent">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="bp-dialog" id="bpManageDlg">
+  <div>
+    <h2>프로젝트·모델 관리</h2>
+    <p class="bp-muted" id="bpManageInfo"></p>
+    <div class="bp-field"><span>선택한 모델</span>
+      <div class="bp-row">
+        <button class="bp-btn bp-btn-sm" data-manage="label">이름 바꾸기</button>
+        <button class="bp-btn bp-btn-sm" data-manage="reprocess">다시 해석</button>
+        <button class="bp-btn bp-btn-sm" data-manage="delete-version">모델 삭제</button>
+      </div>
+    </div>
+    <div class="bp-field"><span>프로젝트</span>
+      <div class="bp-row">
+        <button class="bp-btn bp-btn-sm" data-manage="rename-project">이름 바꾸기</button>
+        <button class="bp-btn bp-btn-sm" data-manage="delete-project">프로젝트 삭제</button>
+      </div>
+    </div>
+    <p class="bp-muted">삭제하면 올린 IFC 원본과 산출 결과·수동 조정 이력이 함께 지워지며 되돌릴 수 없습니다.</p>
+    <div class="bp-row bp-end"><button class="bp-btn" data-close>닫기</button></div>
+  </div>
+</dialog>
+
+<div class="bp-toast" id="bpToast" hidden></div>
+
+<script src="{% static 'core/bim/bim_pro.js' %}" defer></script>
+</body>
+</html>
