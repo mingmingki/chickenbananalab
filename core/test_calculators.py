@@ -60,6 +60,33 @@ class CalculatorPageTests(TestCase):
         self.assertEqual(data["slug"], "rebar-weight")
         self.assertEqual(data["rebar"]["D22"], 3.04)
 
+    def test_mortar_foam_and_site_values_match_sources(self):
+        # 표준품셈 9-1-1 (할증 포함), 한일 레미탈 표준사용량, KS F 4039 기포 품별 결합재.
+        self.assertEqual(calc.MORTAR_MIX["1:3"], [510, 1.10])
+        self.assertEqual(calc.MORTAR_MIX["1:2"], [680, 0.98])
+        self.assertEqual(calc.CEMENT_BAG_KG, 40)
+        self.assertEqual(calc.REMITAL_KG_PER_M3["floor"], 1950)
+        self.assertEqual(calc.REMITAL_KG_PER_M3["plaster"], 1750)
+        self.assertEqual(calc.FOAM_KG_PER_M3, {"0.4": 300, "0.5": 400, "0.6": 500})
+        walls = {w[0]: w for w in calc.WALL_TYPES}
+        self.assertEqual(walls["1.0B"][2:4], (149, 0.049))
+        self.assertEqual(walls["B190"][2:4], (12.5, 0.010))
+        soils = {s[0]: s for s in calc.SOILS}
+        self.assertEqual(soils["sandy"][1:4], ((1.20, 1.30), (0.85, 0.90), (1.7, 1.9)))
+        self.assertIsNone(soils["hard_rock"][3])
+        for slug in ("mortar", "floor-screed", "tile", "earthwork", "units"):
+            html = self.client.get(f"/calc/{slug}/").content.decode()
+            data = json.loads(html.split('id="calc-data" type="application/json">')[1].split("</script>")[0])
+            self.assertEqual(data["slug"], slug)
+            self.assertEqual(data["remital"]["floor"], 1950)
+            self.assertEqual(data["foam"]["0.5"], 400)
+            self.assertIn("근거", html, slug)
+
+    def test_worksite_tabs_have_short_names_and_full_titles(self):
+        html = self.client.get("/calc/floor-screed/").content.decode()
+        self.assertIn('title="방통·기포 계산기"', html)
+        self.assertIn(">몰탈·레미탈<", html)
+
     def test_english_switch_shows_english_calculator(self):
         self.client.cookies["cbl_lang"] = "en"
         html = self.client.get("/calc/concrete/").content.decode()

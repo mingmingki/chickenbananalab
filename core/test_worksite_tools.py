@@ -64,7 +64,7 @@ class WorksitePageTests(TestCase):
         html = self.client.get("/calc/rebar-weight/").content.decode("utf-8")
         self.assertIn('class="wt-seg-tab is-on" href="/calc/concrete/" aria-current="true">건설계산</a>', html)
         self.assertIn('class="wt-seg-tab" href="/tools/forms/daily-report/">건설양식</a>', html)
-        self.assertIn('href="/calc/rebar-weight/" class="is-on" aria-current="page">철근 중량</a>', html)
+        self.assertIn('href="/calc/rebar-weight/" class="is-on" aria-current="page" title="철근 중량 계산기">철근</a>', html)
         self.assertIn('href="/quantity/" class=" is-extra">AI 수량산출', html)
         hub = self.client.get("/calc/").content.decode("utf-8")
         self.assertIn("wt-seg-tab is-on", hub)

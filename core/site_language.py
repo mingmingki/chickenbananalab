@@ -794,7 +794,7 @@ EN_TEXT.update({
     "건설양식 사용하기": "Use the forms",
     "건설계산 프로그램": "Construction calculators",
     "위쪽 탭에서 계산기를 바꿔 가며 써요.": "Switch calculators with the tabs at the top.",
-    "콘크리트 · 철근 · 거푸집 · 벽돌 · 평수 계산기가 있어요.": "Concrete, rebar, formwork, brick and pyeong calculators.",
+    "콘크리트 · 철근 · 몰탈·레미탈 · 방통·기포 · 타일 · 토량 등 10가지가 있어요.": "Ten calculators: concrete, rebar, mortar, floor screed and foam, tile, earthwork and more.",
     "도면이 있으면 AI 수량산출 탭으로 넘어가요.": "Have drawings? Use the AI takeoff tab.",
     "작업일보부터 검측 요청서까지": "From daily reports to inspection requests,",
     "위쪽 탭에서 양식을 바꿔 가며 미리 봐요.": "Switch forms with the tabs at the top and preview them.",
