@@ -368,6 +368,16 @@ class MainShortsEditorTests(TestCase):
         self.assertEqual(status["items"], [{"id": article.pk, "status": "processing", "error": ""}])
         self.assertContains(self.client.get(reverse("video_studio")), "만드는 중")
 
+    def test_studio_tells_whether_the_ai_presenter_is_on(self):
+        with mock.patch.dict(os.environ, {"SHORTS_PRESENTER": "", "HEYGEN_API_KEY": "", "SHORTS_PRESENTER_ID": ""}):
+            page = self.client.get(reverse("video_studio")).content.decode()
+        self.assertIn("AI 진행자 <b>꺼짐</b>", page)
+        env = {"SHORTS_PRESENTER": "heygen", "HEYGEN_API_KEY": "secret-test-key-123", "SHORTS_PRESENTER_ID": "avatar-1"}
+        with mock.patch.dict(os.environ, env):
+            page = self.client.get(reverse("video_studio")).content.decode()
+        self.assertIn('<b class="is-on">켜짐</b>', page)
+        self.assertNotIn("secret-test-key-123", page)
+
     def test_upload_window_makes_a_video(self):
         upload = SimpleUploadedFile("현장.mp4", b"not really a video", content_type="video/mp4")
         response = self.client.post(reverse("video_post_upload"), {

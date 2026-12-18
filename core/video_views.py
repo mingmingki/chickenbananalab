@@ -214,7 +214,11 @@ def video_studio(request):
         Post.objects.filter(shorts_status="failed", is_published=True)
         .only("id", "title", "shorts_error").order_by("-id")[:10]
     )
+    from . import shorts_presenter
+
+    presenter, _reason = shorts_presenter.from_env()  # 켜졌는지만 본다(키 값은 쓰지 않음)
     return render(request, "core/video_studio.html", {
+        "presenter_on": presenter is not None,
         "videos": videos,
         "items": items,
         "counts": counts,

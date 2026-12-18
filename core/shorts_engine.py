@@ -1,27 +1,28 @@
-"""자동 쇼츠 엔진 v2 — abchickend.com과 abchickendblog.com에 같은 파일을 둔다.
+"""자동 쇼츠 엔진 v3 — abchickend.com과 abchickendblog.com에 같은 파일을 둔다(진행자는 shorts_presenter.py).
 
-v1(shorts_maker)은 사진 한 장 위에 글자만 바뀌는 소리 없는 슬라이드였다. v2는:
-
-1) 대본: GPT가 글을 읽고 장면 5~8개(내레이션·이름표·강조어·사진 번호), 화면 맨 위 제목 2줄,
+1) 대본: GPT가 글을 읽고 장면 5~8개(내레이션·장면 이름·강조어·사진 번호), 첫 2초 훅 제목 2줄,
    유튜브 제목·설명·해시태그를 쓴다. 글에 있는 사실만 쓴다. GPT를 못 쓰면 소제목·문장으로 만든다.
    AB치킨D컷 대본(줄 목록)이 있으면 그 줄을 그대로 읽는다.
 2) 목소리: 장면마다 gpt-4o-mini-tts로 읽힌다(PCM 24kHz). 앞뒤 무음을 잘라 길이를 재고,
    그 길이로 장면·자막 시간을 정한다. 목소리를 못 만들면 글자 수로 시간을 정하고 소리 없이 만든다.
-3) 그림: Pillow로 한 프레임씩 그려 ffmpeg에 넘긴다. 가운데 사진이 천천히 확대·이동하고(세로 사진은
-   위에서 아래로 훑는다), 장면이 바뀔 때 사진이 부드럽게 겹쳐 바뀌고, 자막은 말에 맞춰 바뀐다.
-   유튜브 쇼츠의 아래(제목·채널, 약 1500px 아래)와 오른쪽 버튼 자리에는 글자를 두지 않는다.
-4) 배경음: media/shorts_bgm/ 에 음원(mp3·m4a·wav)을 넣어 두면 작게 깔고, 말할 때는 더 줄인다.
+3) 그림(v3, 유튜브 쇼츠처럼 글자를 줄였다): 사진이 화면을 가득 채우고 천천히 움직인다(넓은 사진은 옆으로,
+   긴 세로 사진은 위아래로 훑고, 나머지는 다가가거나 물러난다. 도식은 자르지 않고 통째로).
+   글자는 첫 2.5초 훅 제목과, 말에 맞춰 한 줄씩 크게 바뀌는 자막(강조어 노랑)뿐이다. 이름표·진행 막대·
+   맨 위 사이트 이름은 없앴고, 왼쪽 위에 흐린 사이트 이름, 오른쪽 위에 사진 출처(AI 생성 이미지 등)를 작게 둔다.
+   끝 1.5초는 '자세한 내용은 사이트 주소' 카드. 유튜브 쇼츠의 아래(약 1500px 아래)에는 글자를 두지 않는다.
+4) AI 진행자(선택): 환경 변수로 켜면(shorts_presenter.from_env) HeyGen 아바타가 우리 목소리에 입을 맞춘
+   영상을 받아 초록 바탕을 빼고 화면 아래쪽에 겹친다. 자막은 진행자 머리 위로 옮긴다. 안 되면 진행자 없이.
+5) 배경음: media/shorts_bgm/ 에 음원(mp3·m4a·wav)을 넣어 두면 작게 깔고, 말할 때는 더 줄인다.
    저작권이 확인된 음원만 넣는다. 없으면 목소리만 넣는다.
 
-외부 사이트 그림(유튜브 표지·쿠팡 상품 그림 등)은 쓰지 않는다. 사진 설명에 출처(CC BY, AI 생성 등)가
-있으면 그 사진이 나오는 동안 작게 표시한다.
+외부 사이트 그림(유튜브 표지·쿠팡 상품 그림 등)은 쓰지 않는다.
 
-5) 편집기: AB치킨D컷 편집기에서 장면 말·이름표·강조어·사진·순서, 위 제목, 유튜브 글을 고치면
+6) 편집기: AB치킨D컷 편집기에서 장면 말·이름·강조어·사진·순서, 훅 제목, 유튜브 글을 고치면
    그 대본(edited_plan)으로 다시 만든다. GPT 대본은 다시 쓰지 않고, 말이 그대로인 장면은 전에 만든
-   목소리(cache_dir)를 다시 쓴다. 사진 번호가 -1인 장면은 사진 대신 글자 카드로 보여 준다.
+   목소리(cache_dir)와 진행자 영상을 다시 쓴다. 사진 번호가 -1인 장면은 사진 대신 글자 카드(장면 이름)로 보여 준다.
 
-웹 요청 안에서 부르지 않는다(한 편에 1~3분). 사이트별 연결은 shorts_maker.make_for_post가 한다.
-서버 Python이 3.10이라 그 문법만 쓴다.
+웹 요청 안에서 부르지 않는다(한 편에 1~3분, 진행자를 쓰면 HeyGen을 기다리는 몇 분 더).
+사이트별 연결은 shorts_maker.make_for_post가 한다. 서버 Python이 3.10이라 그 문법만 쓴다.
 """
 
 import array
@@ -45,18 +46,26 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 logger = logging.getLogger(__name__)
 
-ENGINE_VERSION = 2
+ENGINE_VERSION = 3
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 COVER_SIZE = (900, 1600)
 
-# 화면 배치(1080×1920). 유튜브 쇼츠 아래 가림 영역(약 1500px 아래)에는 글자를 두지 않는다.
-BAR_Y = 52
-WORDMARK_Y = 92
-HEADLINE_TOP, HEADLINE_BOTTOM = 190, 500
-BAND_Y, BAND_H = 540, 720
-CAPTION_TOP = 1300
-CAPTION_MAX_W = 880
+# 화면 배치 v3(1080×1920). 사진이 화면을 가득 채우고, 글자는 첫 제목(2.5초)과 자막 한 줄뿐.
+# 유튜브 쇼츠 아래 가림 영역(약 1500px 아래)과 오른쪽 버튼 자리에는 글자를 두지 않는다.
+CORNER_Y = 170                 # 왼쪽 위 흐린 사이트 이름, 오른쪽 위 사진 출처
+HOOK_TOP = 300                 # 첫 제목 위치
+HOOK_SECONDS, HOOK_FADE = 2.5, 0.35
+CAPTION_MAX_W = 940
+CAPTION_FONT_MAX = 96          # 짧은 자막은 이 크기로 한 줄
+CAPTION_FONT_ONE_LINE_MIN = 72 # 이보다 작아져야 한 줄에 들어가면 두 줄로
+CAPTION_FONT_TWO_LINES = 80
+END_CARD_SECONDS = 1.5         # 끝 안내 카드 '자세한 내용은 사이트에서'
+# 진행자(AI 사람)가 나올 때: 화면 아래쪽에 진행자, 자막은 진행자 머리 위
+PRESENTER_H = 1150
+PRESENTER_X = 30
+PRESENTER_CAPTION_CENTER = 790
 SAFE_BOTTOM = 1500
+CAPTION_CHARS = 13             # 자동으로 자막을 나눌 때 한 조각 글자 수(대략)
 
 TTS_RATE = 24000  # gpt-4o-mini-tts pcm = 24kHz 16bit mono
 SCENE_GAP = 0.24  # 장면 사이 숨 고르기(초)
@@ -424,13 +433,13 @@ def plan_prompt(source, brand):
         + ("- 글에 글쓴이가 직접 겪은 내용이 있으니 그 내용에 한해 1인칭으로 말해도 된다.\n" if first_person else
            "- 직접 가 보거나 먹어 보거나 써 본 척하지 않는다.\n")
         + "- 말투: 친근한 존댓말 구어체(~요, ~죠). 짧은 문장. 괄호, 이모지, 특수기호는 쓰지 않는다.\n"
-        "- captions: 그 장면 narration을 앞에서부터 그대로 잘라 만든 화면 자막 조각들. 한 조각 5~15자, "
+        "- captions: 그 장면 narration을 앞에서부터 그대로 잘라 만든 화면 자막 조각들(한 번에 한 줄씩 크게 뜬다). 한 조각 4~13자, "
         "구·절 같은 뜻 단위로 끊는다(낱말 중간, '엄지 / 휠'처럼 붙어 다니는 말 사이, 영어 제품명 중간에서 끊지 않는다). "
         "조각을 모두 이으면 narration과 글자가 같아야 한다(띄어쓰기·문장부호만 달라도 된다).\n"
-        "- label: 화면 이름표 2~7자(예: 충전, 맥 호환, 가격, 결론). 1장면 label은 주제를 한 단어로.\n"
+        "- label: 장면 이름 2~7자(예: 충전, 맥 호환, 가격, 결론). 사진이 없는 장면의 글자 카드 제목으로만 쓴다. 1장면 label은 주제를 한 단어로.\n"
         "- emphasis: 그 장면 narration 안에 글자 그대로 들어 있는 2~8자 핵심어 하나(자막에서 색을 바꾼다). 없으면 빈 문자열.\n"
         "- picture: 그 장면 내용에 가장 맞는 그림 번호. 같은 번호를 연달아 쓰지 않는다(그림이 하나뿐이면 0).\n"
-        "- headline: 영상 내내 맨 위에 떠 있는 제목 2줄. 한 줄 4~12자. 두 줄을 이어 읽으면 자연스러운 한 문장이나 구가 되게 "
+        "- headline: 영상 첫 2초 동안 사진 위에 크게 뜨는 훅 제목 2줄(표지에도 쓴다). 한 줄 4~11자. 두 줄을 이어 읽으면 자연스러운 한 문장이나 구가 되게 "
         "(예: '맥에서 쓰기 좋은' / 'MX Master 3S'). 제품·장소 이름은 자르지 않는다. "
         "highlight는 headline 안에 글자 그대로 들어 있는 핵심어 하나.\n"
         "- youtube_title: 40자 이내, 검색될 말을 앞쪽에. #Shorts는 붙이지 않는다.\n"
@@ -591,11 +600,11 @@ def script_extra_prompt(source, lines):
         f"쇼츠 대본 {len(lines)}줄이 있다. 대본 글자는 바꾸지 않고, 화면에 띄울 것만 정한다.\n"
         f"[제목] {source.title}\n[카테고리] {source.category}\n[대본]\n{numbered}\n\n"
         f"- scenes: 대본 줄마다 하나씩, 정확히 {len(lines)}개, 순서 그대로.\n"
-        "- label: 그 줄의 화면 이름표 2~7자(예: 자주 하는 실수, 체크포인트, 결론). 1줄은 주제를 한 단어로.\n"
+        "- label: 그 줄의 장면 이름 2~7자(예: 자주 하는 실수, 체크포인트, 결론). 사진 없는 장면의 글자 카드 제목. 1줄은 주제를 한 단어로.\n"
         "- emphasis: 그 줄 안에 글자 그대로 들어 있는 2~8자 핵심어 하나. 없으면 빈 문자열.\n"
-        "- captions: 그 줄을 앞에서부터 그대로 잘라 만든 자막 조각들. 한 조각 5~15자, 뜻 단위로 끊고, "
+        "- captions: 그 줄을 앞에서부터 그대로 잘라 만든 자막 조각들(한 번에 한 줄). 한 조각 4~13자, 뜻 단위로 끊고, "
         "이으면 그 줄과 글자가 같아야 한다.\n"
-        "- headline: 영상 내내 맨 위에 뜨는 제목 2줄. 한 줄 4~12자. 이어 읽으면 자연스러운 구. "
+        "- headline: 영상 첫 2초에 크게 뜨는 훅 제목 2줄(표지에도 쓴다). 한 줄 4~11자. 이어 읽으면 자연스러운 구. "
         "highlight는 headline 안에 글자 그대로 들어 있는 핵심어.\n"
         "- youtube_title 40자 이내(#Shorts 빼고), description 2문장, hashtags 3~5개('#'로 시작, 띄어쓰기 없이).\n"
     )
@@ -842,13 +851,17 @@ def voice_track(plan, gpt, voice, work, cache_dir=None, require_voice=False):
         else:
             speech = b""
             speech_sec = min(6.0, max(2.2, len(scene["narration"].replace(" ", "")) / 7.0))
-        tail = SCENE_GAP + (0.9 if index == len(plan["scenes"]) - 1 else 0.0)
+        tail = SCENE_GAP + (0.45 if index == len(plan["scenes"]) - 1 else 0.0)
         scene["start"] = round(t, 3)
         scene["speech_start"] = round(t + lead, 3)
         scene["speech_end"] = round(t + lead + speech_sec, 3)
         scene["duration"] = round(lead + speech_sec + tail, 3)
         t += scene["duration"]
         out += silence(lead) + (speech or silence(speech_sec)) + silence(tail)
+    # 끝 안내 카드('자세한 내용은 사이트에서') 동안은 조용히
+    plan["end_card"] = round(t, 3)
+    out += silence(END_CARD_SECONDS)
+    t += END_CARD_SECONDS
     path = work / "voice.wav"
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
@@ -902,7 +915,7 @@ def _split_sentence(words, max_chars):
     return list(reversed(pieces))
 
 
-def caption_chunks(narration, max_chars=15):
+def caption_chunks(narration, max_chars=CAPTION_CHARS):
     """내레이션을 화면 자막 조각으로(GPT 조각이 없을 때). 문장마다 뜻 단위로 나눈다."""
     out = []
     for sentence in re.split(r"(?<=[.!?。])\s+", narration.strip()):
@@ -917,11 +930,24 @@ def caption_chunks(narration, max_chars=15):
     return [chunk for chunk in cleaned if chunk] or [narration]
 
 
+def short_lines(chunks, limit=CAPTION_CHARS + 3):
+    """자막은 한 번에 한 줄(12~14자 안팎). GPT·편집기 조각이 길면 뜻 단위로 한 번 더 나눈다."""
+    out = []
+    for chunk in chunks:
+        words = str(chunk).split()
+        if len(chunk) <= limit or len(words) < 2:
+            out.append(chunk)
+        else:
+            out.extend(_split_sentence(words, CAPTION_CHARS))
+    return out
+
+
 def caption_timeline(plan):
     """[(시작, 끝, 글자, 장면번호, 강조어)] — 장면의 말하는 구간을 글자 수 비율로 나눈다."""
     items = []
     for index, scene in enumerate(plan["scenes"]):
         chunks = scene.get("captions") or caption_chunks(scene["narration"])
+        chunks = short_lines(chunks)
         weights = [len(_bare(c)) + 1.5 for c in chunks]
         total = sum(weights) or 1
         start, end = scene["speech_start"], scene["speech_end"]
@@ -968,22 +994,11 @@ def _cover_fit(img, w, h):
     return img.crop((left, top, left + w, top + h))
 
 
-def backdrop(first_image, tint):
-    """영상 내내 같은 배경: 첫 그림을 크게 흐리고 어둡게."""
-    if first_image is None:
-        base = Image.new("RGB", (WIDTH, HEIGHT), tint)
-    else:
-        small = _cover_fit(first_image, WIDTH // 4, HEIGHT // 4).filter(ImageFilter.GaussianBlur(14))
-        base = small.resize((WIDTH, HEIGHT), Image.BILINEAR)
-        base = Image.blend(base, Image.new("RGB", (WIDTH, HEIGHT), tint), 0.72)
-    # 위·아래를 조금 더 어둡게(글자가 잘 읽히게)
-    shade = Image.new("L", (1, HEIGHT))
-    for y in range(HEIGHT):
-        t = y / HEIGHT
-        shade.putpixel((0, y), int(110 * max(0.0, 1 - t / 0.35) + 90 * max(0.0, (t - 0.7) / 0.3)))
-    shade = shade.resize((WIDTH, HEIGHT))
-    base.paste(Image.new("RGB", (WIDTH, HEIGHT), BLACK), (0, 0), shade)
-    return base
+def _blurred_fill(image, darken=0.5, tint=BLACK):
+    """그림을 작게 줄여 흐리게 한 화면 가득 배경(그림이 화면보다 작을 때 남는 곳)."""
+    small = _cover_fit(image, WIDTH // 6, HEIGHT // 6).filter(ImageFilter.GaussianBlur(9))
+    fill = small.resize((WIDTH, HEIGHT), Image.BILINEAR)
+    return Image.blend(fill, Image.new("RGB", (WIDTH, HEIGHT), tint), darken)
 
 
 def _fit_font(draw, lines, max_w, start, smallest, stroke=0):
@@ -994,33 +1009,6 @@ def _fit_font(draw, lines, max_w, start, smallest, stroke=0):
             return font
         size -= 4
     return _font(smallest)
-
-
-def static_layer(base, brand, plan, category):
-    """배경 + 맨 위 브랜드·제목(영상 내내 같음)."""
-    frame = base.copy()
-    draw = ImageDraw.Draw(frame)
-    # 브랜드 글자
-    small = _font(34)
-    x = 60
-    for text, color in brand.wordmark:
-        draw.text((x, WORDMARK_Y), text, font=small, fill=color)
-        x += _text_w(draw, text, small)
-    if category:
-        cat_font = _font(30)
-        label = _limit(category, 12)
-        w = _text_w(draw, label, cat_font)
-        draw.rounded_rectangle((WIDTH - 60 - w - 36, WORDMARK_Y - 6, WIDTH - 60, WORDMARK_Y + 44), radius=25,
-                               outline=(255, 255, 255), width=2)
-        draw.text((WIDTH - 60 - w - 18, WORDMARK_Y + 1), label, font=cat_font, fill=WHITE)
-    # 제목 2줄
-    lines = plan["headline"]
-    stroke = 4
-    font = _fit_font(draw, lines, WIDTH - 120, 108, 64, stroke)
-    img = _rich_lines_image(lines, font, plan.get("highlight", ""), WHITE, brand.highlight, stroke, 14, WIDTH)
-    y = HEADLINE_TOP + max(0, (HEADLINE_BOTTOM - HEADLINE_TOP - img.height) // 2)
-    frame.paste(img, (0, y), img)
-    return frame
 
 
 def _pill(text, font, fill, fg=WHITE, pad_x=26, pad_y=12):
@@ -1044,152 +1032,251 @@ def is_diagram(image):
 
 
 def needs_contain(image):
-    """자르면 안 되는 그림: 도식이거나, 띠(3:2)에 넣으면 너무 많이 잘리는 아주 길쭉한 그림."""
+    """화면 가득 자르면 안 되는 그림: 도식이거나, 세로 화면에 넣으면 대부분 잘리는 아주 넓은 그림."""
     ratio = image.width / max(1, image.height)
-    return is_diagram(image) or ratio > 2.1 or ratio < 0.42
+    return is_diagram(image) or ratio > 2.1
 
 
-def contain_card(image):
-    """그림 전체가 띠 안에 들어오게 띠 크기 카드를 만든다. 도식은 가장자리 색, 사진은 흐린 사진으로 남는 곳을 채운다."""
-    w, h = WIDTH, BAND_H
-    pad = 28
-    scale = min((w - pad * 2) / image.width, (h - pad * 2) / image.height, 2.0)
+@dataclass
+class Layout:
+    """글자·그림 자리(1080×1920). 진행자가 나오면 자막을 진행자 머리 위로 올린다."""
+    caption_center: int = 1235      # 자막 한가운데. 유튜브 아래 가림 영역(약 1500px 아래)보다 위
+    contain_center: int = 700       # 자르지 않는 그림(도식)의 한가운데(자막 위, 아래 그늘에 덜 걸리게)
+    contain_max_h: int = 900
+    card_top: int = 560             # 글자 카드(사진 없는 장면)의 'POINT' 줄 위치
+    presenter_h: int = 0            # 진행자 영상 높이(0이면 진행자 없음)
+    presenter_x: int = 0
+    presenter_y: int = 0
+
+
+def layout_for(presenter):
+    if not presenter:
+        return Layout()
+    height = PRESENTER_H
+    return Layout(caption_center=PRESENTER_CAPTION_CENTER, contain_center=470, contain_max_h=560, card_top=300,
+                  presenter_h=height, presenter_x=PRESENTER_X, presenter_y=HEIGHT - height)
+
+
+def contain_frame(image, layout):
+    """그림 전체가 보이게 폭에 맞춰 넣고, 남는 곳은 그 그림을 흐리게 깔아 채운 화면 한 장."""
+    pad = 40
+    scale = min((WIDTH - pad * 2) / image.width, layout.contain_max_h / image.height, 2.2)
     fitted = image.resize((max(1, int(image.width * scale)), max(1, int(image.height * scale))), Image.LANCZOS)
-    if is_diagram(image):
-        corners = [image.getpixel(xy) for xy in ((0, 0), (image.width - 1, 0), (0, image.height - 1), (image.width - 1, image.height - 1))]
-        card = Image.new("RGB", (w, h), tuple(int(sum(c[i] for c in corners) / 4) for i in range(3)))
-    else:
-        card = _cover_fit(image, w // 4, h // 4).filter(ImageFilter.GaussianBlur(10)).resize((w, h), Image.BILINEAR)
-        card = Image.blend(card, Image.new("RGB", (w, h), (0, 0, 0)), 0.35)
-    card.paste(fitted, ((w - fitted.width) // 2, (h - fitted.height) // 2))
+    card = _blurred_fill(image, darken=0.55)
+    top = int(min(max(layout.contain_center - fitted.height / 2, 200), HEIGHT - fitted.height - 40))
+    card.paste(fitted, ((WIDTH - fitted.width) // 2, top))
     return card
 
 
 class Motion:
-    """가운데 사진 한 장의 천천히 움직이는 모습(Ken Burns)."""
+    """사진 한 장을 화면 가득(1080×1920) 천천히 움직인다(Ken Burns). 원본에서 바로 잘라 키워 기억을 덜 쓴다.
 
-    MARGIN = 1.10
+    넓은 사진은 옆으로 훑고, 길쭉한 세로 사진은 위아래로 훑고, 그 사이는 천천히 다가가거나 물러난다.
+    도식처럼 자르면 안 되는 그림은 contain_frame으로 통째로 넣고 4%만 다가간다.
+    """
 
-    def __init__(self, image, pattern, gentle=False):
-        bw, bh = WIDTH, BAND_H
-        self.gentle = gentle  # 도식·카드: 자르지 않고 살짝만 다가간다
-        self.portrait = not gentle and image.width / image.height < 1.15
-        if self.portrait:
-            # 세로·정사각 사진: 폭을 맞추고 위→아래(또는 아래→위)로 훑는다
-            scale = bw * 1.04 / image.width
-            self.base = image.resize((int(math.ceil(image.width * scale)), int(math.ceil(image.height * scale))), Image.LANCZOS)
-        else:
-            scale = max(bw * self.MARGIN / image.width, bh * self.MARGIN / image.height)
-            self.base = image.resize((int(math.ceil(image.width * scale)), int(math.ceil(image.height * scale))), Image.LANCZOS)
+    def __init__(self, image, pattern, contain=False, layout=None, gentle=False):
         self.pattern = pattern
+        if contain:
+            self.image = contain_frame(image, layout or Layout())
+            self.mode = "gentle"
+        elif gentle:  # 이미 화면 크기로 만든 카드(글자 카드)
+            self.image = image
+            self.mode = "gentle"
+        else:
+            self.image = image
+            ratio = image.width / max(1, image.height)
+            self.mode = "hpan" if ratio > 0.8 else ("vpan" if ratio < 0.5 else "zoom")
+
+    def box(self, progress):
+        p = progress * progress * (3 - 2 * progress)  # 부드럽게 시작·끝
+        W, H = self.image.size
+        aspect = WIDTH / HEIGHT
+        forward = self.pattern % 2 == 0
+        if self.mode == "gentle":
+            z, cx, cy = 1.0 + 0.04 * p, 0.5, 0.5
+            vis_w, vis_h = W / z, H / z
+        elif self.mode == "hpan":
+            z = 1.04 + 0.04 * p
+            vis_h = H / z
+            vis_w = vis_h * aspect
+            span = 0.55  # 쓸 수 있는 좌우 거리의 이만큼만 움직인다
+            cx = 0.5 + (span / 2) * ((2 * p - 1) if forward else (1 - 2 * p))
+            cy = 0.5
+        elif self.mode == "vpan":
+            z = 1.03
+            vis_w = W / z
+            vis_h = vis_w / aspect
+            cx = 0.5
+            cy = 0.5 + 0.38 * ((2 * p - 1) if forward else (1 - 2 * p))
+        else:
+            kind = self.pattern % 3
+            z = (1.0 + 0.11 * p) if kind == 0 else ((1.11 - 0.11 * p) if kind == 1 else 1.05 + 0.04 * p)
+            cover = min(W / aspect, H)  # 화면 비율로 가장 크게 볼 때의 높이
+            vis_h = cover / z
+            vis_w = vis_h * aspect
+            cx = 0.5 + (0.04 * (p - 0.5) if kind == 2 else 0.0)
+            cy = 0.47
+        vis_w, vis_h = min(vis_w, W), min(vis_h, H)
+        left = min(max(cx * W - vis_w / 2, 0.0), W - vis_w)
+        top = min(max(cy * H - vis_h / 2, 0.0), H - vis_h)
+        return left, top, left + vis_w, top + vis_h
 
     def frame(self, progress):
-        p = progress * progress * (3 - 2 * progress)  # 부드럽게 시작·끝
-        bw, bh = WIDTH, BAND_H
-        W, H = self.base.size
-        if self.portrait:
-            s = W / (bw * 1.02)  # 화면 1px에 해당하는 원본 픽셀(폭을 거의 다 보여 준다)
-            vis_w, vis_h = bw * s, bh * s
-            travel = max(0.0, H - vis_h)
-            top = travel * (0.12 + 0.76 * (p if self.pattern % 2 == 0 else 1 - p))
-            left = (W - vis_w) / 2
-        else:
-            fit = min(W / bw, H / bh)  # 화면 1px에 해당하는 원본 픽셀(가장 넓게 볼 때)
-            zoom_lo, zoom_hi = 1.0, self.MARGIN
-            kind = self.pattern % 4
-            if self.gentle:    # 통째로 보여 주고 4%만 다가가기
-                z = 1.0 + 0.04 * p
-                cx, cy = 0.5, 0.5
-            elif kind == 0:    # 천천히 다가가기
-                z = zoom_lo + (zoom_hi - zoom_lo) * 0.9 * p
-                cx, cy = 0.5, 0.48
-            elif kind == 1:    # 왼쪽 → 오른쪽
-                z = 1.07
-                cx, cy = 0.44 + 0.12 * p, 0.5
-            elif kind == 2:    # 천천히 물러나기
-                z = zoom_hi - (zoom_hi - zoom_lo) * 0.9 * p
-                cx, cy = 0.5, 0.52
-            else:              # 오른쪽 → 왼쪽, 살짝 다가가기
-                z = 1.04 + 0.05 * p
-                cx, cy = 0.56 - 0.12 * p, 0.5
-            s = fit / z
-            vis_w, vis_h = bw * s, bh * s
-            left = min(max(cx * W - vis_w / 2, 0), W - vis_w)
-            top = min(max(cy * H - vis_h / 2, 0), H - vis_h)
-        left, top = max(0.0, left), max(0.0, top)
-        right, bottom = min(float(W), left + vis_w), min(float(H), top + vis_h)
-        # 소수점 상자로 잘라 줄이기: affine transform보다 2~3배 빠르고 계단 현상이 적다.
-        return self.base.resize((bw, bh), Image.BILINEAR, box=(left, top, right, bottom))
+        # 소수점 상자로 잘라 바로 키운다: affine transform보다 빠르고 계단 현상이 적다.
+        return self.image.resize((WIDTH, HEIGHT), Image.BILINEAR, box=self.box(progress))
 
 
-def text_card(label, index, total, brand):
-    """사진이 없는 장면: 이름표를 크게 쓴 카드(가운데 띠 크기)."""
-    w, h = WIDTH, BAND_H
-    dark = tuple(max(0, int(c * 0.28)) for c in brand.accent)
+def text_card(label, index, total, brand, top=560):
+    """사진이 없는 장면(편집기에서 '글자 카드'): 화면 가득 이름표를 크게 쓴 카드."""
+    w, h = WIDTH, HEIGHT
+    dark = tuple(max(0, int(c * 0.22)) for c in brand.accent)
     card = Image.new("RGB", (w, h), dark)
     draw = ImageDraw.Draw(card)
-    for y in range(h):  # 위는 브랜드 색, 아래는 어둡게
+    for y in range(0, h, 2):  # 위는 브랜드 색, 아래는 어둡게
         t = y / h
-        color = tuple(int(a * (1 - t) * 0.75 + b * (0.25 + 0.75 * t)) for a, b in zip(brand.accent, dark))
-        draw.line((0, y, w, y), fill=color)
-    big = _font(300)
+        color = tuple(int(a * max(0.0, 0.8 - t) + b * min(1.0, 0.2 + t)) for a, b in zip(brand.accent, dark))
+        draw.rectangle((0, y, w, y + 1), fill=color)
+    big = _font(420)
     number = f"{index + 1:02d}"
     nw = _text_w(draw, number, big)
-    draw.text((w - nw - 40, h - 330), number, font=big, fill=tuple(min(255, c + 28) for c in dark))
-    small = _font(40)
-    draw.text((72, 70), f"POINT {index + 1:02d} / {total:02d}", font=small, fill=brand.highlight)
-    draw.rectangle((72, 130, 172, 138), fill=brand.highlight)
-    lines = _wrap_words(draw, label, _font(120), w - 160)[:2]
-    font = _fit_font(draw, lines, w - 160, 132, 72)
-    y = 210
+    draw.text((w - nw - 30, 1380), number, font=big, fill=tuple(min(255, c + 22) for c in dark))
+    small = _font(44)
+    draw.text((84, top), f"POINT {index + 1:02d} / {total:02d}", font=small, fill=brand.highlight)
+    draw.rectangle((84, top + 68, 200, top + 77), fill=brand.highlight)
+    lines = _wrap_words(draw, label, _font(130), w - 168)[:2]
+    font = _fit_font(draw, lines, w - 168, 140, 80)
+    y = top + 130
     for line in lines:
-        draw.text((72, y), line, font=font, fill=WHITE)
-        y += font.getmetrics()[0] + font.getmetrics()[1] + 10
+        draw.text((84, y), line, font=font, fill=WHITE)
+        y += font.getmetrics()[0] + font.getmetrics()[1] + 12
+    return card
+
+
+def _vertical_mask(stops):
+    """세로 그라데이션 마스크(검게 덮을 정도). stops: [(y, 0~255), ...]."""
+    column = Image.new("L", (1, HEIGHT))
+    stops = sorted(stops)
+    for y in range(HEIGHT):
+        value = 0
+        for (y0, a0), (y1, a1) in zip(stops, stops[1:]):
+            if y0 <= y <= y1:
+                value = a0 + (a1 - a0) * ((y - y0) / max(1, y1 - y0))
+                break
+        column.putpixel((0, y), int(max(0, min(255, value))))
+    return column.resize((WIDTH, HEIGHT))
+
+
+def _scaled_alpha(img, factor):
+    if factor >= 0.999:
+        return img
+    alpha = img.getchannel("A").point(lambda v: int(v * factor))
+    faded = img.copy()
+    faded.putalpha(alpha)
+    return faded
+
+
+def caption_image(text, emphasis, brand):
+    """자막 한 조각: 되도록 한 줄로 크게(글자 수에 맞춰 줄이고), 그래도 길면 두 줄."""
+    probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    stroke = 9
+    size = CAPTION_FONT_MAX
+    while size >= CAPTION_FONT_ONE_LINE_MIN:
+        font = _font(size)
+        if _text_w(probe, text, font, stroke) <= CAPTION_MAX_W:
+            return _rich_lines_image([text], font, emphasis, WHITE, brand.highlight, stroke, 12, WIDTH)
+        size -= 4
+    font = _font(CAPTION_FONT_TWO_LINES)
+    lines = _wrap_words(probe, text, font, CAPTION_MAX_W, stroke)[:2]
+    font = _fit_font(probe, lines, CAPTION_MAX_W, CAPTION_FONT_TWO_LINES, 56, stroke)
+    return _rich_lines_image(lines, font, emphasis, WHITE, brand.highlight, stroke, 12, WIDTH)
+
+
+def hook_image(plan, brand):
+    lines = [line for line in plan.get("headline") or [] if line][:2]
+    if not lines:
+        return None
+    probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    stroke = 7
+    font = _fit_font(probe, lines, WIDTH - 110, 120, 72, stroke)
+    return _rich_lines_image(lines, font, plan.get("highlight", ""), WHITE, brand.highlight, stroke, 16, WIDTH)
+
+
+def corner_mark(brand):
+    """왼쪽 위에 아주 흐린 사이트 이름(워터마크)."""
+    text = "".join(part for part, _color in brand.wordmark) or brand.domain
+    font = _font(30)
+    probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    img = Image.new("RGBA", (_text_w(probe, text, font) + 8, 48), (0, 0, 0, 0))
+    ImageDraw.Draw(img).text((2, 4), text, font=font, fill=(255, 255, 255, 120), stroke_width=1, stroke_fill=(0, 0, 0, 90))
+    return img
+
+
+def end_card(base, brand):
+    """마지막 1.5초: '자세한 내용은 사이트에서'. base는 마지막 장면 그림."""
+    card = Image.blend(base.filter(ImageFilter.GaussianBlur(18)), Image.new("RGB", (WIDTH, HEIGHT), BLACK), 0.62)
+    draw = ImageDraw.Draw(card)
+    mark = _font(70)
+    total_w = sum(_text_w(draw, text, mark) for text, _ in brand.wordmark)
+    x = (WIDTH - total_w) / 2
+    for text, color in brand.wordmark:
+        draw.text((x, 700), text, font=mark, fill=color)
+        x += _text_w(draw, text, mark)
+    lead = _font(62)
+    line = "자세한 내용은"
+    draw.text(((WIDTH - _text_w(draw, line, lead, 5)) / 2, 850), line, font=lead, fill=WHITE, stroke_width=5, stroke_fill=BLACK)
+    domain = _font(84)
+    draw.text(((WIDTH - _text_w(draw, brand.domain, domain, 6)) / 2, 950), brand.domain, font=domain,
+              fill=brand.highlight, stroke_width=6, stroke_fill=BLACK)
+    draw.rounded_rectangle(((WIDTH - 140) / 2, 1090, (WIDTH + 140) / 2, 1100), radius=5, fill=brand.accent)
     return card
 
 
 class Renderer:
-    def __init__(self, source, brand, plan, timeline):
+    """v3 화면: 사진이 화면을 가득 채우고 천천히 움직인다. 글자는 첫 2.5초 제목과 말에 맞춘 자막 한 줄뿐.
+
+    오른쪽 위에 사진 출처(AI 생성 이미지 등)를 작게, 왼쪽 위에 흐린 사이트 이름, 끝에 1.5초 안내 카드.
+    진행자 영상은 ffmpeg에서 겹치므로(encode) 여기서는 자막 자리만 진행자 위로 옮긴다.
+    """
+
+    def __init__(self, source, brand, plan, timeline, layout=None):
         self.source, self.brand, self.plan, self.timeline = source, brand, plan, timeline
+        self.layout = layout or Layout()
         # source.pictures와 같은 순서(장면의 사진 번호가 가리키는 자리). 열지 못한 사진은 None.
         self.images = [(_open_rgb(pic.path), pic) for pic in source.pictures]
         if not any(img is not None for img, _ in self.images) and brand.fallback_image:
             img = _open_rgb(brand.fallback_image)
             if img is not None:
                 self.images = [(img, Picture(brand.fallback_image))]
-        self.cards = not any(img is not None for img, _ in self.images)  # 사진이 하나도 없으면 장면마다 이름표 카드
-        first = next((img for img, _ in self.images if img is not None), None)
-        self.static = static_layer(backdrop(first, brand.backdrop_tint), brand, plan, source.category)
+        self.cards = not any(img is not None for img, _ in self.images)  # 사진이 하나도 없으면 장면마다 글자 카드
         self.motions = []
-        self.labels = []
         self.credits = []
-        label_font, credit_font = _font(40), _font(24)
+        credit_font = _font(26)
         total = len(plan["scenes"])
-        prepared = {}
+        contain = {}
         for index, scene in enumerate(plan["scenes"]):
             key = scene.get("picture")
             key = key % len(self.images) if isinstance(key, int) and key >= 0 and self.images else -1
             if self.cards or key < 0 or self.images[key][0] is None:
-                # 사진이 없거나 편집기에서 "글자 카드"를 고른 장면
-                img, pic = text_card(scene["label"], index, total, brand), Picture("")
+                img, pic = text_card(scene["label"], index, total, brand, top=self.layout.card_top), Picture("")
                 self.motions.append(Motion(img, 0, gentle=True))
-                self.labels.append(Image.new("RGBA", (1, 1), (0, 0, 0, 0)))  # 카드에 이미 이름표가 크다
             else:
                 img, pic = self.images[key]
-                if key not in prepared:
-                    prepared[key] = contain_card(img) if needs_contain(img) else None
-                card = prepared[key]
-                self.motions.append(Motion(card, index, gentle=True) if card is not None else Motion(img, index))
-                self.labels.append(_pill(scene["label"], label_font, brand.accent))
-            self.credits.append(_pill(pic.credit, credit_font, (0, 0, 0, 150), pad_x=14, pad_y=6) if pic.credit else None)
-        cap_font = _font(78)
-        probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-        self.captions = []
-        for start, end, text, scene_index, emphasis in timeline:
-            lines = _wrap_words(probe, text, cap_font, CAPTION_MAX_W, 7)[:3]
-            img = _rich_lines_image(lines, cap_font, emphasis, WHITE, self.brand.highlight, 7, 10, WIDTH)
-            self.captions.append((start, end, img))
-        self.band_mask = Image.new("L", (WIDTH, BAND_H), 255)
+                if key not in contain:
+                    contain[key] = needs_contain(img)
+                self.motions.append(Motion(img, index, contain=contain[key], layout=self.layout))
+            self.credits.append(_pill(pic.credit, credit_font, (0, 0, 0, 120), pad_x=14, pad_y=6) if pic.credit else None)
+        self.captions = [(start, end, caption_image(text, emphasis, brand)) for start, end, text, _i, emphasis in timeline]
+        self.hook = hook_image(plan, brand)
+        self.mark = corner_mark(brand)
+        self.black = Image.new("RGB", (WIDTH, HEIGHT), BLACK)
+        center = self.layout.caption_center
+        # 자막 둘레와 화면 아래(유튜브 제목 자리)를 살짝 어둡게, 위는 제목이 뜰 때만 어둡게
+        self.shade = _vertical_mask([(0, 70), (240, 0), (center - 330, 0), (center - 120, 70), (center + 140, 110),
+                                     (HEIGHT, 150)])
+        self.hook_shade = _vertical_mask([(0, 190), (640, 120), (900, 0), (HEIGHT, 0)])
+        self.end_start = float(plan.get("end_card") or 0) or None
+        self._end = None
 
     def _scene_at(self, t):
         for index, scene in enumerate(self.plan["scenes"]):
@@ -1197,60 +1284,64 @@ class Renderer:
                 return index
         return len(self.plan["scenes"]) - 1
 
-    def _band(self, index, t):
+    def _picture(self, index, t):
         scene = self.plan["scenes"][index]
         progress = min(1.0, max(0.0, (t - scene["start"]) / max(scene["duration"], 0.1)))
         return self.motions[index].frame(progress)
 
-    def _progress_bar(self, draw, index, t):
-        scenes = self.plan["scenes"]
-        gap, left, right = 8, 60, WIDTH - 60
-        seg_w = (right - left - gap * (len(scenes) - 1)) / len(scenes)
-        for i, scene in enumerate(scenes):
-            x0 = int(left + i * (seg_w + gap))
-            draw.rounded_rectangle((x0, BAR_Y, int(x0 + seg_w), BAR_Y + 8), radius=4, fill=(90, 90, 96))
-            if i < index:
-                fill_w = seg_w
-            elif i == index:
-                fill_w = seg_w * min(1.0, max(0.0, (t - scene["start"]) / max(scene["duration"], 0.1)))
-            else:
-                fill_w = 0
-            if fill_w > 8:
-                draw.rounded_rectangle((x0, BAR_Y, int(x0 + fill_w), BAR_Y + 8), radius=4, fill=WHITE)
+    def _end_card(self):
+        if self._end is None:
+            last = len(self.plan["scenes"]) - 1
+            self._end = end_card(self.motions[last].frame(1.0), self.brand)
+        return self._end
 
     def frame(self, n, with_caption=True):
         t = n / FPS
+        if self.end_start is not None and t >= self.end_start:
+            last = len(self.plan["scenes"]) - 1
+            fade = min(1.0, (t - self.end_start) / 0.25)
+            card = self._end_card()
+            return card if fade >= 1.0 else Image.blend(self._picture(last, t), card, fade)
         index = self._scene_at(t)
         scene = self.plan["scenes"][index]
-        frame = self.static.copy()
-        band = self._band(index, t)
+        frame = self._picture(index, t)
         since = t - scene["start"]
         if index > 0 and since < CROSSFADE_FRAMES / FPS:
-            prev = self._band(index - 1, scene["start"] - 0.001)
-            band = Image.blend(prev, band, min(1.0, since * FPS / CROSSFADE_FRAMES))
-        frame.paste(band, (0, BAND_Y))
-        label = self.labels[index]
-        frame.paste(label, (48, BAND_Y - label.height // 2), label)  # 띠 위쪽 경계에 걸쳐 그림을 덜 가린다
+            prev = self._picture(index - 1, scene["start"] - 0.001)
+            frame = Image.blend(prev, frame, min(1.0, since * FPS / CROSSFADE_FRAMES))
+        frame.paste(self.black, (0, 0), self.shade)
+        if self.hook is not None and t < HOOK_SECONDS:
+            fade = min(1.0, (HOOK_SECONDS - t) / HOOK_FADE)
+            shade = self.hook_shade if fade >= 0.999 else self.hook_shade.point(lambda v: int(v * fade))
+            frame.paste(self.black, (0, 0), shade)
+            hook = _scaled_alpha(self.hook, fade)
+            frame.paste(hook, (0, HOOK_TOP), hook)
+        frame.paste(self.mark, (40, CORNER_Y), self.mark)
         credit = self.credits[index]
         if credit is not None:
-            frame.paste(credit, (WIDTH - credit.width - 24, BAND_Y + BAND_H - credit.height - 18), credit)
-        draw = ImageDraw.Draw(frame)
-        self._progress_bar(draw, index, t)
+            frame.paste(credit, (WIDTH - credit.width - 36, CORNER_Y), credit)
         if with_caption:
             for start, end, img in self.captions:
                 if start <= t < end:
                     k = (t - start) * FPS
                     if k < POP_FRAMES:
-                        scale = 0.86 + 0.14 * (k / POP_FRAMES)
+                        scale = 0.88 + 0.12 * (k / POP_FRAMES)
                         img = img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.BILINEAR)
                     x = (WIDTH - img.width) // 2
-                    frame.paste(img, (x, CAPTION_TOP + (0 if k >= POP_FRAMES else 6)), img)
+                    frame.paste(img, (x, self.layout.caption_center - img.height // 2), img)
                     break
         return frame
 
     def cover(self):
-        frame = self.static.copy()
-        frame.paste(self.motions[0].frame(0.0), (0, BAND_Y))
+        """표지(썸네일): 첫 장면 사진 + 제목 크게."""
+        frame = self.motions[0].frame(0.0)
+        frame.paste(self.black, (0, 0), self.shade)
+        if self.hook is not None:
+            frame.paste(self.black, (0, 0), self.hook_shade)
+            frame.paste(self.hook, (0, HOOK_TOP), self.hook)
+        credit = self.credits[0]
+        if credit is not None:
+            frame.paste(credit, (WIDTH - credit.width - 36, CORNER_Y), credit)
         return frame
 
 
@@ -1274,7 +1365,18 @@ def pick_bgm(media_root, key):
     return files[digest % len(files)]
 
 
-def encode(renderer, voice_path, total, out_path, bgm=None, has_voice=True):
+def presenter_filter(index, layout, until):
+    """진행자 영상(초록 바탕)에서 바탕을 빼고 화면 아래쪽에 겹치는 ffmpeg 필터. 끝 안내 카드 때는 숨긴다."""
+    enable = f":enable='lt(t,{until:.3f})'" if until else ""
+    return (
+        # 세로(9:16)가 아니게 오면 가운데를 세로로 잘라 쓴다
+        f"[{index}:v]fps={FPS},crop=w='min(iw,ih*9/16)':h=ih,chromakey=0x00FF00:0.17:0.07,despill=type=green,"
+        f"scale=-2:{layout.presenter_h},format=yuva420p[pk];"
+        f"[0:v][pk]overlay={layout.presenter_x}:{layout.presenter_y}:eof_action=pass{enable}[v];"
+    )
+
+
+def encode(renderer, voice_path, total, out_path, bgm=None, has_voice=True, presenter=None):
     binary = ffmpeg_bin()
     if not binary:
         raise ShortsError("서버에 ffmpeg가 없어요.")
@@ -1282,12 +1384,18 @@ def encode(renderer, voice_path, total, out_path, bgm=None, has_voice=True):
     cmd = [binary, "-hide_banner", "-loglevel", "error", "-y",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(FPS), "-i", "-",
            "-i", str(voice_path)]
+    video_map, video_filter = "0:v", ""
+    if presenter:
+        cmd += ["-i", str(presenter)]
+        video_filter = presenter_filter(2, renderer.layout, renderer.end_start)
+        video_map = "[v]"
+    bgm_index = 3 if presenter else 2
     if bgm:
         fade_at = max(0.0, total - 1.8)
         cmd += ["-stream_loop", "-1", "-i", str(bgm)]
         audio = (
             "[1:a]aresample=48000,asplit=2[v1][v2];"
-            f"[2:a]aresample=48000,volume=0.22,afade=t=out:st={fade_at:.2f}:d=1.8[b];"
+            f"[{bgm_index}:a]aresample=48000,volume=0.22,afade=t=out:st={fade_at:.2f}:d=1.8[b];"
             "[b][v1]sidechaincompress=threshold=0.015:ratio=12:attack=20:release=400[bd];"
             "[v2][bd]amix=inputs=2:duration=first:dropout_transition=0,"
             "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]"
@@ -1296,7 +1404,7 @@ def encode(renderer, voice_path, total, out_path, bgm=None, has_voice=True):
         audio = "[1:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]"
     else:
         audio = "[1:a]aresample=48000[a]"
-    cmd += ["-filter_complex", audio, "-map", "0:v", "-map", "[a]",
+    cmd += ["-filter_complex", video_filter + audio, "-map", video_map, "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-threads", "2",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", f"{total:.3f}",
             "-movflags", "+faststart", str(out_path)]
@@ -1322,7 +1430,28 @@ def encode(renderer, voice_path, total, out_path, bgm=None, has_voice=True):
 
 # ------------------------------------------------------------------ 바깥에서 부르는 함수
 
-def make_video(source, brand, media_root, gpt=None, out_dir=None, use_bgm=True, plan=None, cache_dir=None):
+def _presenter_clip(presenter, voice_path, total, work, cache_dir):
+    """(진행자 영상 PresenterClip 또는 None, info에 남길 dict). 실패해도 쇼츠는 진행자 없이 만든다."""
+    from . import shorts_presenter
+
+    if presenter is False:
+        return None, {"used": False, "reason": "이번 영상은 진행자 없이"}
+    if presenter is None:
+        presenter, reason = shorts_presenter.from_env()
+        if presenter is None:
+            return None, {"used": False, "reason": reason}
+    try:
+        clip = shorts_presenter.make_clip(presenter, voice_path, total, work, cache_dir=cache_dir)
+    except Exception as error:  # 진행자가 안 돼도 영상은 만든다.
+        message = str(error) or type(error).__name__
+        logger.warning("쇼츠 진행자 실패, 진행자 없이 만든다: %s", message[:300])
+        return None, {"used": False, "provider": getattr(presenter, "name", ""), "reason": message[:300]}
+    return clip, {"used": True, "provider": clip.provider, "avatar": clip.avatar, "seconds": clip.seconds,
+                  "cost_usd": clip.cost_usd, "cached": clip.cached}
+
+
+def make_video(source, brand, media_root, gpt=None, out_dir=None, use_bgm=True, plan=None, cache_dir=None,
+               presenter=None):
     """쇼츠 한 편을 만든다.
 
     결과 dict: video·cover·srt(media 기준 경로), plan(장면·시간), method(gpt|script|fallback|edited),
@@ -1331,6 +1460,8 @@ def make_video(source, brand, media_root, gpt=None, out_dir=None, use_bgm=True, 
     plan을 주면(편집기에서 고친 대본) 대본을 새로 쓰지 않고 그대로 만든다. 사진 번호는 source.pictures 기준.
     cache_dir를 주면 장면 목소리를 거기에 두고, 말이 같은 장면은 다음에 다시 쓴다.
     out_dir를 주면 그 폴더에 파일을 두고 경로도 그 폴더 기준으로 돌려준다(시험용).
+    presenter: None이면 환경 변수대로(shorts_presenter.from_env), False면 진행자 없이, 진행자 객체면 그걸로.
+    진행자는 목소리가 있을 때만 나온다. 결과 presenter에 썼는지·이유·추정 비용을 남긴다.
     """
     started = time.monotonic()
     if not has_korean_font():
@@ -1359,11 +1490,18 @@ def make_video(source, brand, media_root, gpt=None, out_dir=None, use_bgm=True, 
                                             require_voice=method == "edited")
         stages["voice"] = round(time.monotonic() - tick, 1)
         tick = time.monotonic()
+        if has_voice:
+            clip, presenter_info = _presenter_clip(presenter, voice_path, plan["total"], work, cache_dir)
+        else:
+            clip, presenter_info = None, {"used": False, "reason": "목소리가 없어 진행자 없이"}
+        stages["presenter"] = round(time.monotonic() - tick, 1)
+        tick = time.monotonic()
         timeline = caption_timeline(plan)
-        renderer = Renderer(source, brand, plan, timeline)
+        renderer = Renderer(source, brand, plan, timeline, layout=layout_for(clip))
         renderer.cover().resize(COVER_SIZE, Image.LANCZOS).save(cover_path, quality=90)
         bgm = pick_bgm(media_root, source.key) if use_bgm else None
-        encode(renderer, voice_path, plan["total"], video_path, bgm=bgm, has_voice=has_voice)
+        encode(renderer, voice_path, plan["total"], video_path, bgm=bgm, has_voice=has_voice,
+               presenter=clip.path if clip else None)
         srt_path.write_text(srt_text(timeline), encoding="utf-8")
         stages["render"] = round(time.monotonic() - tick, 1)
     except Exception:
@@ -1405,4 +1543,6 @@ def make_video(source, brand, media_root, gpt=None, out_dir=None, use_bgm=True, 
         "pictures": [{"path": pic.path, "caption": pic.caption, "credit": pic.credit} for pic in source.pictures],
         "seconds": round(time.monotonic() - started, 1),
         "stages": stages,
+        "presenter": presenter_info,
+        "look": "v3",
     }

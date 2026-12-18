@@ -6,7 +6,7 @@
 {% block title %}영상 관리 | ABCHICKEND{% endblock %}
 {% block adsense_script %}{% endblock %}
 {% block head_extra %}
-<link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh1">
+<link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh2">
 <link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
 {% endblock %}
 
@@ -29,6 +29,7 @@
     <section class="vs-card" aria-labelledby="vs-make">
         <h2 id="vs-make">쇼츠 만들기</h2>
         <p>글을 고르면 AI가 대본·목소리·자막을 붙여 40초 안팎 쇼츠를 만들어요(1~3분, GPT 약 20~40원). 다 되면 AB치킨D컷에서 고치고 올려요.</p>
+        <p class="vs-presenter">AI 진행자 {% if presenter_on %}<b class="is-on">켜짐</b> 쇼츠 아래쪽에 AI 사람이 나와 목소리에 맞춰 설명해요(쇼츠 1개 약 3,000원, 몇 분 더 걸려요).{% else %}<b>꺼짐</b> HeyGen 계정과 키를 서버에 넣으면 쇼츠에 AI 사람이 나와 설명해요.{% endif %}</p>
 
         {% if making %}
         <ul class="vs-list" data-vs-making>
