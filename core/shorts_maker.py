@@ -116,6 +116,24 @@ def shorts_source(post):
     return source if source is not None and source.shorts_video else None
 
 
+def is_shorts_post(post):
+    """세로 쇼츠 영상 글인지: 쇼츠가 붙은 영상 글이거나, 쇼츠 편집기에서 올린 영상 파일."""
+    if getattr(post, "post_type", "") != "video":
+        return False
+    if getattr(post, "shorts_video", None):
+        return True
+    video = getattr(post, "video_file", None)
+    return bool(video) and str(video.name or "").startswith("post_videos/shorts_")
+
+
+def shorts_article(post):
+    """영상 글과 따로 있는 원래 글(공개된 것만). 쇼츠 초안이 영상 글이 된 경우는 None."""
+    source = shorts_source(post)
+    if source is None or source.pk == post.pk or not source.is_published:
+        return None
+    return source
+
+
 def editor_pictures(post):
     """편집기에서 바꿔 끼울 수 있는 글 사진(쓸 수 있는 것만)."""
     return shorts_engine.usable_pictures(source_for_post(post).pictures, limit=shorts_engine.MAX_EDIT_PICTURES)

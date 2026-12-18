@@ -587,6 +587,11 @@ def home(request):
     home_video_posts = list(
         published.filter(cbl_video_post_q()).distinct()[:8]
     )
+    # 홈 동영상 칸: 세로 쇼츠는 유튜브처럼 세로 카드 줄로, 가로 영상은 원래 카드로 나눠 보인다.
+    from . import shorts_maker
+
+    home_shorts_posts = [post for post in home_video_posts if shorts_maker.is_shorts_post(post)]
+    home_long_videos = [post for post in home_video_posts if not shorts_maker.is_shorts_post(post)]
 
     return render(request, "core/home.html", {
         "latest_posts": latest_all,
@@ -599,6 +604,8 @@ def home(request):
         "resource_posts": resource_posts,
         "recent_comments": recent_comments,
         "home_video_posts": home_video_posts,
+        "home_shorts_posts": home_shorts_posts,
+        "home_long_videos": home_long_videos,
     })
 
 
@@ -7701,6 +7708,10 @@ def _cbl_video_payload(post):
         video_kind = "VIDEO"
         kind = "video"
 
+    from . import shorts_maker
+
+    article = shorts_maker.shorts_article(post) if kind == "shorts" else None
+
     cover_url = _cbl_video_file_url(getattr(post, "shorts_cover", None))
     if not cover_url:
         cover_url = _cbl_video_file_url(getattr(post, "thumbnail", None))
@@ -7722,6 +7733,9 @@ def _cbl_video_payload(post):
         "views": int(getattr(post, "views", 0) or 0),
         "detail_url": post.get_absolute_url(),
         "youtube_url": youtube_url,
+        # 쇼츠를 따로 올린 영상 글이면 원래 글(쇼츠 플레이어의 '원래 글' 버튼)
+        "article_url": article.get_absolute_url() if article else "",
+        "article_title": article.title if article else "",
     }
 
 

@@ -23,6 +23,26 @@ def shorts_editor_url(post):
 
 
 @register.filter
+def is_shorts_post(post):
+    return shorts_maker.is_shorts_post(post)
+
+
+@register.filter
+def shorts_article(post):
+    return shorts_maker.shorts_article(post)
+
+
+@register.filter
+def video_src(post):
+    """영상 글에서 재생할 파일 주소."""
+    for name in ("video_file", "shorts_video"):
+        field = getattr(post, name, None)
+        if field:
+            return field.url
+    return ""
+
+
+@register.filter
 def shorts_youtube_text(post):
     return shorts_maker.youtube_text(shorts_info(post))
 

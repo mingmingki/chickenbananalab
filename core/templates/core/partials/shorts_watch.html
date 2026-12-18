@@ -1,0 +1,35 @@
+{% load static shorts_tags %}{# 쇼츠 영상 글 화면: 유튜브 쇼츠처럼 영상이 먼저, 글은 제목·채널 한 줄, 설명은 '더보기'에 접어 둔다. #}
+{% with article=post|shorts_article src=post|video_src %}
+<div class="cbl-shorts-watch">
+    <div class="cbl-shorts-watch-stage">
+        <video controls playsinline preload="metadata" poster="{% if post.thumbnail %}{{ post.thumbnail.url }}{% elif post.shorts_cover %}{{ post.shorts_cover.url }}{% endif %}">
+            <source src="{{ src }}" type="video/mp4">
+            {% if is_english %}Your browser does not support this video.{% else %}현재 브라우저에서 이 동영상을 재생할 수 없습니다.{% endif %}
+        </video>
+    </div>
+    <div class="cbl-shorts-watch-info">
+        <h1>{{ post.title }}</h1>
+        <div class="cbl-shorts-watch-channel">
+            <img src="{% static 'core/img/cbl_logo_icon_only.svg' %}" alt="" width="34" height="34">
+            <a class="post-byline" href="{% url 'about' %}">ABCHICKEND</a>
+            <span>{% if is_english %}{{ post.views|default:0 }} views · {{ post.created_at|date:"Y.m.d" }}{% else %}조회수 {{ post.views|default:0 }}회 · {{ post.created_at|date:"Y.m.d" }}{% endif %}</span>
+            <span class="cbl-shorts-watch-chip">{{ category_label }}</span>
+        </div>
+        <div class="cbl-shorts-watch-actions">
+            <button type="button" class="is-main"
+                    data-cbl-shorts-open="{{ post.pk }}"
+                    data-cbl-shorts-src="{{ src }}"
+                    data-cbl-shorts-poster="{% if post.thumbnail %}{{ post.thumbnail.url }}{% elif post.shorts_cover %}{{ post.shorts_cover.url }}{% endif %}"
+                    data-cbl-shorts-title="{{ post.title }}"
+                    data-cbl-shorts-url="{{ post.get_absolute_url }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>{% if is_english %}Watch Shorts{% else %}쇼츠로 보기{% endif %}</button>
+            <button type="button" data-cbl-shorts-share="{{ post.get_absolute_url }}" data-cbl-shorts-title="{{ post.title }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg>{% if is_english %}Share{% else %}공유{% endif %}</button>
+            {% if article %}<a href="{{ article.get_absolute_url }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>{% if is_english %}Read the article{% else %}원래 글 읽기{% endif %}</a>{% endif %}
+        </div>
+        <details class="cbl-shorts-watch-desc">
+            <summary><span>{{ content_html|striptags|truncatechars:90 }}</span><b class="more">{% if is_english %}more{% else %}더보기{% endif %}</b><b class="less">{% if is_english %}less{% else %}접기{% endif %}</b></summary>
+            <div class="cbl-shorts-watch-text editor-output">{{ content_html|safe }}</div>
+        </details>
+    </div>
+</div>
+{% endwith %}
+{% include "core/partials/shorts_player.html" %}

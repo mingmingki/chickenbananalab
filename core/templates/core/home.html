@@ -1,6 +1,8 @@
 {% extends "core/base.html" %}
 {% load static %}
+{% load shorts_tags %}
 {% block home_head %}
+<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp1">
 <!-- CBL_WEBCAD_AD_STYLE_START -->
 <style>
 .cbl-webcad-ad-card-wrap{
@@ -11658,8 +11660,36 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
       </script>
     </div>
 
+    {% if home_shorts_posts %}
+    {# 유튜브 쇼츠처럼: 세로 카드에 제목만, 누르면 전체 화면 쇼츠 플레이어(위아래로 넘김) #}
+    <div class="cbl-shorts-shelf" aria-label="쇼츠">
+      {% for post in home_shorts_posts %}
+      {% with cover=post.shorts_cover|default:post.thumbnail %}
+      <a class="cbl-shorts-card"
+        data-cbl-video-card
+        data-cbl-video-kind="all"
+        data-cbl-video-id="{{ post.pk }}"
+        data-cbl-video-cat="{% if post.category == 'bim' or post.category == 'dynamo_automation' or post.category == 'four_d_five_d' %}bim{% elif post.category == 'tech' or post.category == 'tech_ai_development' or post.category == 'tech_data_security' or post.category == 'tech_server_software' %}tech{% elif post.category == 'program' or post.category == 'tool_recommend' %}program{% else %}architecture{% endif %}"
+        data-cbl-shorts-open="{{ post.pk }}"
+        data-cbl-shorts-src="{{ post|video_src }}"
+        data-cbl-shorts-poster="{% if cover %}{{ cover.url }}{% endif %}"
+        data-cbl-shorts-title="{{ post.title|striptags }}"
+        href="{{ post.get_absolute_url }}">
+        {% if cover %}<img src="{{ cover.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
+        <span class="cbl-shorts-card-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>SHORTS</span>
+        <span class="cbl-shorts-card-text">
+          <strong>{{ post.title|striptags|truncatechars:44 }}</strong>
+          <small>조회수 {{ post.views }}회</small>
+        </span>
+      </a>
+      {% endwith %}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if home_long_videos or not home_shorts_posts %}
     <div class="cbl-second-video-grid cbl-landscape-video-grid" data-cbl-video-grid="all">
-      {% for post in home_video_posts %}
+      {% for post in home_long_videos %}
       <a class="cblx-post-card"
         data-cbl-video-card
         data-cbl-video-kind="all"
@@ -11686,6 +11716,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
       <div class="cbl-video-empty-state">아직 등록된 동영상/쇼츠가 없습니다.</div>
       {% endfor %}
     </div>
+    {% endif %}
   </section>
 
   <section class="cbl-second-right">
@@ -18138,6 +18169,8 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
   </section>
 </div>
 
+{% include "core/partials/shorts_player.html" %}
+
 <script>
 (function () {
   const apiUrl = "/api/videos/";
@@ -18294,7 +18327,13 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
     try {
       const data = await fetchVideos({ id: id });
       if (!data.items.length) throw new Error("재생할 영상을 찾지 못했습니다.");
-      renderViewer(data.items[0]);
+      const found = data.items[0];
+      if (found.kind === "shorts" && typeof window.openCblShorts === "function") {
+        window.closeCblVideoViewer();
+        window.openCblShorts(found.id, { src: found.source_url, poster: found.cover_url, title: found.title, url: found.detail_url });
+        return;
+      }
+      renderViewer(found);
     } catch (error) {
       stage.innerHTML = '<span style="color:#fecaca;font-weight:800">'
         + escapeHtml(error.message) + "</span>";
@@ -18422,6 +18461,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
       return;
     }
     const homeCard = event.target.closest("[data-cbl-video-card]");
+    if (homeCard && homeCard.hasAttribute("data-cbl-shorts-open")) return;
     if (homeCard) {
       const id = homeCard.dataset.cblVideoId;
       if (id) {
