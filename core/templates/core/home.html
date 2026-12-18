@@ -17861,6 +17861,30 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
     font-size: 12px;
     font-weight: 700;
   }
+  /* 관리자만: 보고 있는 영상을 바로 고치거나 지운다 */
+  .cbl-video-viewer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .cbl-video-viewer-actions[hidden] { display: none; }
+  .cbl-video-viewer-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .cbl-video-viewer-action.is-main { border-color: #0aa394; background: #0aa394; color: #fff; }
+  .cbl-video-viewer-action.is-danger { border-color: #fecaca; color: #dc2626; }
   .cbl-video-description {
     margin-top: 20px;
     color: #334155;
@@ -18075,6 +18099,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
         <span id="cblVideoViewerChip" class="cbl-video-chip">동영상</span>
         <h3 id="cblVideoViewerTitle">영상을 불러오는 중입니다.</h3>
         <div id="cblVideoViewerMeta" class="cbl-video-meta"></div>
+        {% if request.user.is_staff or request.user.is_superuser %}<div id="cblVideoViewerActions" class="cbl-video-viewer-actions" hidden></div>{% endif %}
         <div id="cblVideoViewerDescription" class="cbl-video-description"></div>
       </aside>
     </div>
@@ -18230,6 +18255,24 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
       (item.created_at || "") + "  ·  조회 " + Number(item.views || 0).toLocaleString();
     document.getElementById("cblVideoViewerDescription").textContent =
       item.description || "등록된 영상 설명이 없습니다.";
+    const actions = document.getElementById("cblVideoViewerActions");
+    if (actions) {
+      if (item.can_manage) {
+        const id = Number(item.id);
+        actions.innerHTML = (item.editor_url
+            ? '<a class="cbl-video-viewer-action is-main" href="' + escapeHtml(item.editor_url) + '">AB치킨D컷에서 고치기</a>'
+            : "")
+          + '<button type="button" class="cbl-video-viewer-action" data-cbl-video-edit="' + id
+          + '" data-cbl-video-edit-data-url="' + escapeHtml(item.edit_data_url || "")
+          + '" data-cbl-video-update-url="' + escapeHtml(item.update_url || "") + '">제목·설명 수정</button>'
+          + '<button type="button" class="cbl-video-viewer-action is-danger" data-cbl-video-delete="' + id
+          + '" data-cbl-video-delete-url="' + escapeHtml(item.delete_url || "") + '">삭제</button>';
+        actions.hidden = false;
+      } else {
+        actions.innerHTML = "";
+        actions.hidden = true;
+      }
+    }
   }
 
   async function fetchVideos(params) {
@@ -18352,7 +18395,15 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
       const token = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
       fetch(deleteButton.dataset.cblVideoDeleteUrl, { method: "POST", headers: { "X-CSRFToken": decodeURIComponent(token), "X-Requested-With": "XMLHttpRequest" } })
         .then(function (response) { return response.json().then(function (data) { if (!response.ok || !data.ok) throw new Error(data.error || "삭제에 실패했습니다."); return data; }); })
-        .then(function () { loadLibrary(); })
+        .then(function () {
+          // 보던 영상 창에서 지웠으면 창을 닫고 홈을 새로 불러 카드도 없앤다.
+          if (viewer && viewer.classList.contains("active")) {
+            window.closeCblVideoViewer();
+            window.location.reload();
+          } else {
+            loadLibrary();
+          }
+        })
         .catch(function (error) { window.alert(error.message); });
       return;
     }
@@ -18361,6 +18412,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
       event.preventDefault();
       event.stopPropagation();
       window.closeCblVideoLibrary();
+      window.closeCblVideoViewer();
       if (typeof window.openVideoPostEditModal === "function") {
         window.openVideoPostEditModal(
           editButton.dataset.cblVideoEditDataUrl,

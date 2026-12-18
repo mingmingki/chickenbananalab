@@ -7762,6 +7762,10 @@ def video_library_api(request):
             payload["edit_data_url"] = reverse("video_post_edit_data_api", kwargs={"pk": post.pk})
             payload["update_url"] = reverse("video_post_update_api", kwargs={"pk": post.pk})
             payload["delete_url"] = reverse("video_library_delete_api", kwargs={"pk": post.pk})
+            from . import shorts_maker
+
+            source = shorts_maker.shorts_source(post)
+            payload["editor_url"] = reverse("mini_capcut_editor", args=[source.pk]) if source else ""
         if kind != "all" and payload["kind"] != kind:
             continue
         if category != "all" and payload["category_group"] != category:
@@ -7788,7 +7792,17 @@ def video_library_delete_api(request, pk):
     post = get_object_or_404(Post, pk=pk)
     if not Post.objects.filter(cbl_video_post_q(), pk=pk).exists():
         return JsonResponse({"ok": False, "error": "동영상/쇼츠 게시글이 아닙니다."}, status=400)
+    # 쇼츠 편집기에서 올리며 만든 파일(post_videos/shorts_*, post_thumbnails/shorts_*)은 이 글만 쓰므로 같이 지운다.
+    ours = [
+        field.name for field, folder in ((post.video_file, "post_videos/shorts_"), (post.thumbnail, "post_thumbnails/shorts_"))
+        if field and str(field.name or "").startswith(folder)
+    ]
     post.delete()
+    for name in ours:
+        try:
+            default_storage.delete(name)
+        except OSError:
+            pass
     return JsonResponse({"ok": True, "id": pk})
 
 

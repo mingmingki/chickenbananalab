@@ -1,6 +1,7 @@
 {% extends "core/base.html" %}
 {% load naver_copy %}
 {% load static %}
+{% load shorts_tags %}
 
 {% block html_lang %}{% if is_english or site_lang == "en" %}en{% else %}ko{% endif %}{% endblock %}
 
@@ -397,7 +398,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block og_image %}{% if post.thumbnail %}<meta property="og:image" content="{{ site_origin }}{{ post.thumbnail.url }}">{% endif %}{% endblock %}
 
 {% block head_extra %}
-{% if post.post_type == "video" %}<link rel="stylesheet" href="{% static 'core/css/video_post.css' %}?v=vp1">{% endif %}
+{% if post.post_type == "video" %}<link rel="stylesheet" href="{% static 'core/css/video_post.css' %}?v=vp3">{% endif %}
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"{{ post.title|escapejs }}","description":"{{ post.meta_description|default:post.summary|striptags|truncatechars:150|escapejs }}","datePublished":"{{ post.created_at|date:'c' }}","dateModified":"{{ post.updated_at|date:'c' }}","articleSection":"{{ category_label|escapejs }}",{% if post.thumbnail %}"image":["{{ site_origin }}{{ post.thumbnail.url }}"],{% endif %}"mainEntityOfPage":"{{ site_origin }}{{ post.get_absolute_url }}","publisher":{"@type":"Organization","name":"{{ site_name|escapejs }}"},"author":{"@type":"Organization","name":"{{ site_name|escapejs }}"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"{{ site_name|escapejs }}","item":"{{ site_origin }}/"},{% if category_url %}{"@type":"ListItem","position":2,"name":"{{ category_label|escapejs }}","item":"{{ site_origin }}{{ category_url }}"},{% endif %}{"@type":"ListItem","position":{% if category_url %}3{% else %}2{% endif %},"name":"{{ post.title|escapejs }}","item":"{{ site_origin }}{{ post.get_absolute_url }}"}]}</script>
 {% endblock %}
@@ -776,6 +777,28 @@ document.addEventListener("DOMContentLoaded", function () {
                 <a href="{% url 'post_update' post.pk %}" class="save-btn">
                     {% if is_english %}Edit{% else %}수정하기{% endif %}
                 </a>
+                {% if post.post_type == "video" %}
+                    {% with editor_url=post|shorts_editor_url %}{% if editor_url %}
+                    <a href="{{ editor_url }}" class="save-btn cbl-video-staff-btn">{% if is_english %}Edit in AB치킨D컷{% else %}AB치킨D컷에서 고치기{% endif %}</a>
+                    {% endif %}{% endwith %}
+                    <button type="button" class="save-btn cbl-video-staff-btn is-danger" id="cbl-video-post-delete"
+                            data-delete-url="{% url 'video_library_delete_api' post.pk %}">{% if is_english %}Delete{% else %}삭제{% endif %}</button>
+                    <script>
+(function () {
+    var button = document.getElementById("cbl-video-post-delete");
+    if (!button) return;
+    button.addEventListener("click", function () {
+        if (!window.confirm("이 영상 글을 삭제할까요? 삭제하면 되돌릴 수 없어요.")) return;
+        var token = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || "";
+        button.disabled = true;
+        fetch(button.dataset.deleteUrl, { method: "POST", headers: { "X-CSRFToken": decodeURIComponent(token), "X-Requested-With": "XMLHttpRequest" } })
+            .then(function (response) { return response.json().then(function (data) { if (!response.ok || !data.ok) throw new Error(data.error || "삭제하지 못했어요."); }); })
+            .then(function () { window.location.href = "/"; })
+            .catch(function (error) { button.disabled = false; window.alert(error.message); });
+    });
+})();
+                    </script>
+                {% endif %}
             {% endif %}
 
             {# CBL_POST_COPY_BUTTONS_START #}
