@@ -1,6 +1,7 @@
 """Evidence-backed growth experiments. No external posting, payments or AI calls."""
 from django.db import models
 from django.conf import settings
+import uuid
 from .business_flow_models import BusinessProject
 
 CHANNELS = [('store','App Store 최적화'),('community','관련 커뮤니티'),('directory','해외 앱 디렉터리'),('website','자체 홈페이지'),('newsletter','뉴스레터'),('digital','디지털 상품')]
@@ -40,3 +41,20 @@ class BusinessGrowthObservation(models.Model):
     class Meta:
         ordering = ['-observed_on','-pk']
         constraints = [models.UniqueConstraint(fields=['experiment','observed_on'], name='bc_growth_one_observation_day')]
+
+class BusinessGrowthLink(models.Model):
+    """One immutable App Store destination per explicitly started click experiment."""
+    experiment = models.OneToOneField(BusinessGrowthExperiment,on_delete=models.PROTECT,related_name='tracking_link')
+    token = models.UUIDField(default=uuid.uuid4,unique=True,editable=False)
+    store_id = models.CharField(max_length=12,editable=False)
+    clicks = models.PositiveBigIntegerField(default=0)
+    last_counted_at = models.DateTimeField(null=True,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class BusinessGrowthClickDay(models.Model):
+    link = models.ForeignKey(BusinessGrowthLink,on_delete=models.PROTECT,related_name='days')
+    day = models.DateField()
+    clicks = models.PositiveBigIntegerField(default=0)
+    class Meta:
+        ordering = ['-day']
+        constraints = [models.UniqueConstraint(fields=['link','day'],name='bc_growth_click_day_once')]

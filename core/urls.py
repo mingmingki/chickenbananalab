@@ -50,6 +50,7 @@ urlpatterns = [
     path("dashboard/business-center/jobs/<int:pk>/", business_center_views.business_job_action, name="business_job_action"),
     path("dashboard/business-center/finance/", business_company_views.finance_record, name="business_finance_record"),
     path("dashboard/business-center/work/<int:pk>/", business_company_views.work_action, name="business_work_action"),
+    path("go/growth/<uuid:token>/", business_growth_views.go, name="business_growth_go"),
     path("go/<slug:code>/", business_flow_views.go, name="business_go"),
     path("api/business-center/app-status/", business_flow_views.status_ingress, name="business_status_ingress"),
     path("dashboard/business-center/flow/", business_flow_views.board, name="business_flow"),
