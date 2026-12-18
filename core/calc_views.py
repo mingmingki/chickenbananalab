@@ -185,12 +185,14 @@ def contact(request):
 @owner_only
 @require_GET
 def tools_page(request):
+    from .worksite_views import download_stats
+
     state = request.GET.get("state", "new")
     if state not in dict(LEAD_STATES):
         state = "new"
     counts = calc.lead_counts()
     return render(request, "core/business_tools.html", {
-        "tab": "tools", "stats": calc.tool_stats(), "state": state, "states": LEAD_STATES,
+        "tab": "tools", "stats": calc.tool_stats(), "form_stats": download_stats(), "state": state, "states": LEAD_STATES,
         "tabs": [(key, label, counts[key]) for key, label in LEAD_STATES],
         "buttons": list(calc.LEAD_BUTTONS.items()),
         "leads": [setattr(lead, "source_label", calc.source_label(lead.source)) or lead

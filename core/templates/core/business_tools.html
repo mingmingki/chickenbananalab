@@ -38,4 +38,15 @@
   </table></div>
   <p class="muted">큰 숫자는 30일, 작은 숫자는 7일입니다. 사장님·운영진과 봇은 세지 않습니다.</p>
 </section>
+
+<section class="panel box" id="forms">
+  <div class="section-head"><h2>현장 양식 내려받기</h2><a href="{% url 'worksite_tools' %}#qi-forms" target="_blank" rel="noopener">실무도구 열기 ↗</a></div>
+  <div class="scroll"><table class="tools-table">
+    <thead><tr><th scope="col">양식</th><th scope="col">합계</th><th scope="col">PDF</th><th scope="col">한글</th><th scope="col">Word</th><th scope="col">HWP</th></tr></thead>
+    <tbody>{% for row in form_stats %}<tr><td>{{ row.title }}</td>
+      <td>{{ row.month.total|comma }}<small>7일 {{ row.week.total|comma }}</small></td>
+      <td>{{ row.month.pdf|comma }}</td><td>{{ row.month.hwpx|comma }}</td><td>{{ row.month.docx|comma }}</td><td>{{ row.month.hwp|comma }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted">30일 기준, 많이 받은 순서입니다. 형식별 칸도 30일입니다.</p>
+</section>
 {% endblock %}

@@ -259,7 +259,7 @@ def notify_lead(lead):
 def source_label(source):
     if source.startswith("calc-") and source[5:] in BY_SLUG:
         return BY_SLUG[source[5:]]["ko"]["name"]
-    return {"calc-hub": "건설 계산기 목록", "contact": "문의하기 화면"}.get(source, source or "문의하기 화면")
+    return {"calc-hub": "건설 계산기 목록", "contact": "문의하기 화면", "tools": "건설실무 도구 페이지"}.get(source, source or "문의하기 화면")
 
 
 LEAD_BUTTONS = {"new": "새 문의로 되돌리기", "replied": "답장했어요", "done": "끝냈어요", "spam": "스팸"}
