@@ -14,6 +14,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST, require_safe
 
 from . import calculators as calc
+from . import worksite_nav
 from .business_flow import LINK_BOTS
 from .business_flow_views import owner_only
 from .calc_models import LEAD_STATES, LEAD_TOPICS, BusinessLead
@@ -37,7 +38,8 @@ def counted(request):
 @require_safe
 def calc_hub(request):
     lang = site_lang(request)
-    return render(request, "core/calc_hub.html", {"t": calc.UI[lang], "tools": calc.all_tools(lang)})
+    return render(request, "core/calc_hub.html", {"t": calc.UI[lang], "tools": calc.all_tools(lang),
+                                                  "sw": worksite_nav.switch("calc", "", lang)})
 
 
 @ensure_csrf_cookie
@@ -51,6 +53,7 @@ def calc_tool(request, slug):
     others = [item for item in calc.all_tools(lang) if item["slug"] != slug]
     return render(request, "core/calc_tool.html", {
         "t": t, "tool": calc.tool_view(tool, lang), "others": others, "lang": lang,
+        "sw": worksite_nav.switch("calc", slug, lang),
         "calc_data": {"slug": slug, "t": t, "rebar": calc.REBAR_KG_PER_M, "bricks": calc.BRICKS_PER_M2,
                       "pyeong": calc.PYEONG_M2, "event_url": reverse("calc_event"), "locale": "en-US" if lang == "en" else "ko-KR"},
     })

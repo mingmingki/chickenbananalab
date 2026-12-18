@@ -22,19 +22,58 @@ def body(response):
 
 @override_settings(SITE_DOMAIN="www.chickenbananalab.com")
 class WorksitePageTests(TestCase):
-    def test_page_lists_programs_and_every_form(self):
+    def test_landing_has_two_entries(self):
         response = self.client.get(reverse("worksite_tools"))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode("utf-8")
-        self.assertIn('href="/calc/"', html)
-        self.assertIn('href="/calc/concrete/"', html)
-        self.assertIn('href="/quantity/"', html)
+        self.assertIn('href="/calc/concrete/">시작하기</a>', html)
+        self.assertIn('href="/tools/forms/daily-report/">사용하기</a>', html)
+        self.assertIn("건설계산 시작하기", html)
+        self.assertIn("건설양식 사용하기", html)
         for form in wf.FORMS:
-            self.assertIn(form["title"], html)
-            self.assertIn(f'data-wt-open="{form["slug"]}"', html)
-            self.assertIn(reverse("worksite_form_download", args=[form["slug"], "pdf"]), html)
-        self.assertIn('id="wtFormModal"', html)
+            self.assertIn(f'href="/tools/forms/{form["slug"]}/"', html)
         self.assertIn("from=tools#ask", html)
+
+    def test_form_page_has_tabs_preview_and_downloads(self):
+        for form in wf.FORMS:
+            response = self.client.get(reverse("worksite_form", args=[form["slug"]]))
+            self.assertEqual(response.status_code, 200, form["slug"])
+            html = response.content.decode("utf-8")
+            self.assertIn(f"<h1>{form['title']} 양식", html)
+            self.assertIn(f'href="/tools/forms/{form["slug"]}/" class="is-on" aria-current="page"', html)
+            self.assertEqual(html.count('aria-current="page"'), 1)
+            for other in wf.FORMS:
+                self.assertIn(f'href="/tools/forms/{other["slug"]}/"', html)
+            self.assertIn(reverse("worksite_form_preview", args=[form["slug"]]), html)
+            for fmt in wf.FORMAT_KEYS:
+                self.assertIn(reverse("worksite_form_download", args=[form["slug"], fmt]), html)
+            self.assertIn("양식 구성", html)
+            self.assertIn(f"from=form-{form['slug']}#ask", html)
+
+    def test_form_page_lists_check_items(self):
+        html = self.client.get(reverse("worksite_form", args=["rebar-inspection"])).content.decode("utf-8")
+        self.assertIn("피복두께, 스페이서 설치", html)
+        self.assertIn("시공자 · 검측자 · 감리 · 감독", html)
+
+    def test_forms_index_redirects_to_first_form(self):
+        response = self.client.get("/tools/forms/")
+        self.assertRedirects(response, "/tools/forms/daily-report/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/tools/forms/no-such-form/").status_code, 404)
+
+    def test_calculator_pages_have_the_same_tabs(self):
+        html = self.client.get("/calc/rebar-weight/").content.decode("utf-8")
+        self.assertIn('class="wt-seg-tab is-on" href="/calc/concrete/" aria-current="true">건설계산</a>', html)
+        self.assertIn('class="wt-seg-tab" href="/tools/forms/daily-report/">건설양식</a>', html)
+        self.assertIn('href="/calc/rebar-weight/" class="is-on" aria-current="page">철근 중량</a>', html)
+        self.assertIn('href="/quantity/" class=" is-extra">AI 수량산출', html)
+        hub = self.client.get("/calc/").content.decode("utf-8")
+        self.assertIn("wt-seg-tab is-on", hub)
+        self.assertNotIn('aria-current="page"', hub)
+
+    def test_inquiry_from_a_form_page_gets_a_readable_label(self):
+        from core.calculators import source_label
+
+        self.assertEqual(source_label("form-tbm-log"), "TBM 일지 양식 화면")
 
     def test_home_has_tools_card_and_footer_link(self):
         html = self.client.get("/").content.decode("utf-8")
@@ -45,7 +84,10 @@ class WorksitePageTests(TestCase):
     def test_sitemap_lists_tools_page(self):
         xml = self.client.get("/sitemap.xml").content.decode("utf-8")
         self.assertIn("/tools/</loc>", xml)
-        self.assertNotIn("/tools/forms/", xml)
+        for form in wf.FORMS:
+            self.assertIn(f"/tools/forms/{form['slug']}/</loc>", xml)
+        self.assertNotIn("/preview.jpg", xml)
+        self.assertNotIn("/pdf/</loc>", xml)
 
 
 class FormFileTests(TestCase):

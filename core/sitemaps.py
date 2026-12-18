@@ -83,3 +83,16 @@ class CalcSitemap(SiteSitemap):
 
     def location(self, item):
         return reverse("calc_tool", args=[item])
+
+
+class WorksiteFormSitemap(SiteSitemap):
+    """건설양식 페이지(/tools/forms/<slug>/)."""
+    changefreq = "monthly"
+    priority = 0.7
+
+    def items(self):
+        from .worksite_forms import FORMS
+        return [form["slug"] for form in FORMS]
+
+    def location(self, item):
+        return reverse("worksite_form", args=[item])

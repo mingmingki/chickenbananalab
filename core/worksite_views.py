@@ -5,13 +5,14 @@ from pathlib import Path
 from django.db import transaction
 from django.db.models import F, Sum
 from django.http import FileResponse, Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from . import calculators as calc
 from . import worksite_forms as wf
+from . import worksite_nav
 from .calc_models import FormDownloadStat
 from .calc_views import counted, site_lang
 
@@ -31,18 +32,67 @@ def form_view(form):
             {"fmt": key, "label": label, "url": reverse("worksite_form_download", args=[form["slug"], key])}
             for key, label, _mime in wf.FORMATS
         ],
+        # 화면에 보이는 받기 버튼 순서: PDF · 한글(HWPX) · Word. 예전 한글용 HWP는 아래 링크로.
+        "buttons": [
+            {"fmt": key, "label": label, "note": note, "url": reverse("worksite_form_download", args=[form["slug"], key])}
+            for key, label, note in (("pdf", "PDF", "바로 인쇄"), ("hwpx", "한글", "HWPX"), ("docx", "Word", "DOCX"))
+        ],
+        "hwp_url": reverse("worksite_form_download", args=[form["slug"], "hwp"]),
     }
+
+
+def form_sections(form):
+    """양식 화면 옆에 보여 줄 구성: 블록 제목과 칸 이름."""
+    out = []
+    if form.get("approval"):
+        out.append({"title": "결재란", "detail": " · ".join(form["approval"])})
+    seen_info = set()
+    for kind, data in form["blocks"]:
+        if kind == "info":
+            labels = tuple(label for row in data for label, _ in row)
+            if labels in seen_info:
+                continue
+            seen_info.add(labels)
+            out.append({"title": "기본 정보", "detail": " · ".join(labels)})
+        elif kind == "grid":
+            rows = data["rows"]
+            if isinstance(rows, int):
+                detail = " · ".join(name for name, _ in data["cols"])
+            else:
+                detail = " · ".join(rows)
+            out.append({"title": data["title"], "detail": detail})
+        elif kind == "box":
+            out.append({"title": data["title"], "detail": "자유 기록 칸"})
+    return out
 
 
 @require_safe
 def worksite_tools(request):
     lang = site_lang(request)
-    forms = [form_view(form) for form in wf.FORMS]
     return render(request, "core/worksite_tools.html", {
         "calc_tools": calc.all_tools(lang),
-        "forms": forms,
-        "groups": [(group, sum(1 for f in forms if f["group"] == group)) for group in wf.GROUPS],
-        "form_count": len(forms),
+        "forms": [form_view(form) for form in wf.FORMS],
+        "form_count": len(wf.FORMS),
+        "calc_start": reverse("calc_tool", args=[calc.TOOLS[0]["slug"]]),
+        "forms_start": reverse("worksite_form", args=[wf.FORMS[0]["slug"]]),
+    })
+
+
+@require_safe
+def form_index(request):
+    return redirect("worksite_form", slug=wf.FORMS[0]["slug"])
+
+
+@require_safe
+def form_page(request, slug):
+    form = wf.FORM_BY_SLUG.get(slug)
+    if form is None:
+        raise Http404
+    return render(request, "core/worksite_form.html", {
+        "form": form_view(form),
+        "sections": form_sections(form),
+        "sw": worksite_nav.switch("forms", slug, "ko"),
+        "form_count": len(wf.FORMS),
     })
 
 

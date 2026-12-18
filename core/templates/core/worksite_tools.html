@@ -9,108 +9,37 @@
 {% block content %}
 {% comment %}
 건설실무 도구 페이지. AI건설 구인구직(job_intro.html)과 같은 틀·스타일(quantity_intro.css·js)을 쓴다.
-프로그램은 시작하기로 해당 화면에 가고, 양식은 사용하기를 누르면 창이 떠서 PDF·한글·Word로 받는다.
+건설계산은 시작하기로 계산기 화면(/calc/…), 건설양식은 사용하기로 양식 화면(/tools/forms/…)에 간다. 두 화면 모두 위쪽 탭으로 바꿔 가며 쓴다.
 양식 파일은 tools/worksite_forms/build_forms.py 로 만든다.
 {% endcomment %}
 <link rel="stylesheet" href="{% static 'core/css/quantity_intro.css' %}">
 <style>
-  .wt-programs { display: grid; gap: 10px; margin-top: 16px; }
-  .wt-programs a {
+  .wt-list { display: grid; gap: 10px; margin-top: 16px; }
+  .wt-list a {
     display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px;
     padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .14);
     border: 1px solid rgba(255, 255, 255, .22); color: #fff; transition: background-color .15s ease;
   }
-  .wt-programs a:hover { background: rgba(255, 255, 255, .24); }
-  .wt-programs i {
+  .wt-list a:hover { background: rgba(255, 255, 255, .24); }
+  .wt-list i {
     display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px;
     background: rgba(255, 255, 255, .9); color: #098177; font-style: normal; font-weight: 900; font-size: 17px;
   }
-  .wt-programs b { display: block; font-size: 14.5px; font-weight: 800; }
-  .wt-programs small { display: block; margin-top: 2px; font-size: 12px; opacity: .82; }
-  .wt-programs em { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: #fff; color: #05665d; white-space: nowrap; }
-
-  .wt-forms { background: #fff; padding: 112px 0 40px; scroll-margin-top: 72px; }
-  .wt-forms-sub { margin-top: 14px; text-align: center; color: var(--qi-sub); font-size: 16px; }
-  .wt-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 32px; }
-  .wt-chips button {
-    min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #d6dcdc; background: #fff;
-    color: var(--qi-ink); font-size: 14px; font-weight: 800; cursor: pointer;
+  .wt-list b { display: block; font-size: 14.5px; font-weight: 800; }
+  .wt-list small { display: block; margin-top: 2px; font-size: 12px; opacity: .82; }
+  .wt-list em { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: #fff; color: #05665d; white-space: nowrap; }
+  .wt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .wt-chips a {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px;
+    background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .26); color: #fff;
+    font-size: 13.5px; font-weight: 800; transition: background-color .15s ease;
   }
-  .wt-chips button span { margin-left: 4px; color: var(--qi-soft); font-weight: 700; }
-  .wt-chips button.is-on { background: var(--qi-teal); border-color: var(--qi-teal); color: #fff; }
-  .wt-chips button.is-on span { color: rgba(255, 255, 255, .8); }
-  .wt-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin-top: 32px; }
-  .wt-card {
-    display: flex; flex-direction: column; border-radius: 12px; background: #fff; border: 1px solid var(--qi-line);
-    box-shadow: 0 10px 30px rgba(15, 61, 56, .06); overflow: hidden; transition: transform .2s ease, box-shadow .2s ease;
-  }
-  .wt-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(15, 61, 56, .12); }
-  .wt-card[hidden] { display: none; }
-  .wt-thumb {
-    display: flex; align-items: center; justify-content: center; height: 210px; padding: 16px;
-    background: var(--qi-bg); border: 0; border-bottom: 1px solid var(--qi-line); cursor: pointer;
-  }
-  .wt-thumb img { display: block; max-width: 100%; max-height: 100%; box-shadow: 0 6px 18px rgba(17, 24, 39, .14); background: #fff; }
-  .wt-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 16px 16px 18px; }
-  .wt-tag { color: var(--qi-teal); font-size: 12px; font-weight: 900; }
-  .wt-card-body h3 { font-size: 17px; font-weight: 900; letter-spacing: -.02em; }
-  .wt-card-body h3 small { margin-left: 4px; color: var(--qi-soft); font-size: 12px; font-weight: 700; }
-  .wt-card-body p { color: var(--qi-sub); font-size: 13.5px; line-height: 1.5; }
-  .wt-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; }
-  .wt-fmts { color: var(--qi-soft); font-size: 12px; font-weight: 700; }
-  .wt-use { min-height: 40px; padding: 0 18px; border-radius: 8px; font-size: 14px; }
-
-  .wt-modal .qi-modal-card.wt-modal-card { width: min(820px, 100%); padding: 32px; text-align: left; }
-  .wt-modal-body { display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; align-items: start; }
-  .wt-sheet { display: flex; align-items: center; justify-content: center; min-height: 300px; padding: 14px; border-radius: 12px; background: var(--qi-bg); }
-  .wt-sheet img { display: block; max-width: 100%; max-height: min(62vh, 520px); box-shadow: 0 8px 22px rgba(17, 24, 39, .16); background: #fff; }
-  .wt-modal-info { padding-top: 10px; }
-  .wt-modal-info .wt-tag { font-size: 13px; }
-  .wt-modal-info h2 { margin-top: 8px; font-size: 24px; font-weight: 900; letter-spacing: -.03em; }
-  .wt-modal-summary { margin-top: 10px; color: var(--qi-sub); font-size: 15px; line-height: 1.6; }
-  .wt-modal-meta { margin-top: 6px; color: var(--qi-soft); font-size: 13px; font-weight: 700; }
-  .wt-dl { display: grid; gap: 10px; margin-top: 24px; }
-  .wt-dl a {
-    display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px;
-    border-radius: 12px; border: 1px solid #dfe5e5; background: #fff; color: var(--qi-ink);
-    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-  }
-  .wt-dl a:hover { border-color: var(--qi-mint); transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15, 61, 56, .1); }
-  .wt-dl i {
-    display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 10px;
-    color: #fff; font-style: normal; font-size: 12px; font-weight: 900; letter-spacing: .02em;
-  }
-  .wt-dl .is-pdf i { background: #e5484d; }
-  .wt-dl .is-hwpx i { background: #2f6fe4; }
-  .wt-dl .is-docx i { background: #2b579a; }
-  .wt-dl b { display: block; font-size: 15px; font-weight: 900; }
-  .wt-dl small { display: block; margin-top: 2px; color: var(--qi-soft); font-size: 12.5px; }
-  .wt-dl em { font-style: normal; color: var(--qi-teal); font-size: 13px; font-weight: 900; }
-  .wt-old { display: inline-block; margin-top: 14px; color: var(--qi-soft); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-
-  @media (max-width: 1100px) { .wt-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 960px) {
-    .wt-forms { padding: 72px 0 32px; }
-    .wt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .wt-modal-body { grid-template-columns: 1fr; gap: 16px; }
-    .wt-sheet { min-height: 0; }
-    .wt-sheet img { max-height: 38vh; }
-    .wt-modal-info { padding-top: 0; }
-  }
-  @media (max-width: 520px) {
-    .wt-thumb { height: 150px; padding: 10px; }
-    .wt-card-body { padding: 12px 12px 14px; }
-    .wt-card-body h3 { font-size: 15px; }
-    .wt-card-body h3 small { display: block; margin: 2px 0 0; }
-    .wt-card-body p { display: none; }
-    .wt-card-foot { flex-direction: column; align-items: stretch; }
-    .wt-fmts { display: none; }
-    .wt-use { width: 100%; }
-    .wt-modal .qi-modal-card.wt-modal-card { padding: 22px 16px 18px; }
-    .wt-modal-info h2 { font-size: 20px; }
-    .wt-dl { margin-top: 16px; }
-    .wt-dl a { padding: 10px 12px; }
-  }
+  .wt-chips a:hover { background: rgba(255, 255, 255, .26); }
+  .wt-chips small { font-size: 11px; font-weight: 800; opacity: .75; }
+  .wt-fmt { display: flex; gap: 8px; margin-top: 16px; }
+  .wt-fmt span { flex: 1; padding: 10px 0; border-radius: 10px; background: #fff; text-align: center; font-size: 13.5px; font-weight: 900; }
+  .wt-fmt .pdf { color: #e5484d; } .wt-fmt .hwp { color: #2f6fe4; } .wt-fmt .doc { color: #2b579a; }
+  @media (max-width: 520px) { .wt-chips a { padding: 8px 10px; font-size: 13px; } }
 </style>
 
 <div class="qi" id="qi">
@@ -125,8 +54,8 @@
         </h1>
         <p class="qi-hero-sub">콘크리트 · 철근 계산부터 작업일보 · TBM 일지까지, <br>로그인 없이 쓰고 PDF · 한글 · Word로 받아요.</p>
         <div class="qi-hero-actions">
-          <a class="qi-btn qi-btn-dark" href="#qi-programs">시작하기</a>
-          <a class="qi-btn qi-btn-line" href="#qi-forms">양식 보기</a>
+          <a class="qi-btn qi-btn-dark" href="{{ calc_start }}">건설계산 시작하기</a>
+          <a class="qi-btn qi-btn-line" href="{{ forms_start }}">건설양식 사용하기</a>
         </div>
       </div>
 
@@ -219,86 +148,28 @@
         </svg>
       </div>
     </div>
-    <a class="qi-scroll" href="#qi-steps"><span aria-hidden="true"></span>SCROLL DOWN</a>
+    <a class="qi-scroll" href="#qi-calc"><span aria-hidden="true"></span>SCROLL DOWN</a>
   </section>
 
-  <section class="qi-steps" id="qi-steps">
-    <div class="qi-wrap">
-      <h2 class="qi-section-title qi-reveal"><span class="qi-highlight">건설실무 도구</span> 이렇게 써요</h2>
-      <ol class="qi-step-cards">
-        <li class="qi-reveal">
-          <a href="#qi-programs" class="qi-step-card">
-            <span class="qi-step-no">STEP 1</span>
-            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
-              <rect x="22" y="14" width="52" height="68" rx="12" fill="#e6f5f2"/>
-              <rect x="30" y="22" width="36" height="16" rx="5" fill="#139b8c"/>
-              <g fill="#5fd0bf"><rect x="30" y="46" width="10" height="10" rx="3"/><rect x="43" y="46" width="10" height="10" rx="3"/><rect x="56" y="46" width="10" height="10" rx="3"/><rect x="30" y="60" width="10" height="10" rx="3"/><rect x="43" y="60" width="10" height="10" rx="3"/></g>
-              <rect x="56" y="60" width="10" height="10" rx="3" fill="#f3d95e"/>
-            </svg>
-            <strong>계산기로 물량 계산</strong>
-          </a>
-        </li>
-        <li class="qi-reveal">
-          <a href="#qi-quantity" class="qi-step-card">
-            <span class="qi-step-no">STEP 2</span>
-            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
-              <rect x="16" y="18" width="64" height="52" rx="10" fill="#e6f5f2"/>
-              <path d="M28 58V34l12 10 10-14 14 18v10z" fill="#5fd0bf"/>
-              <rect x="54" y="56" width="30" height="22" rx="6" fill="#139b8c"/>
-              <text x="69" y="71" font-family="sans-serif" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">AI</text>
-            </svg>
-            <strong>도면은 AI 수량산출</strong>
-          </a>
-        </li>
-        <li class="qi-reveal">
-          <a href="#qi-forms" class="qi-step-card">
-            <span class="qi-step-no">STEP 3</span>
-            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
-              <rect x="22" y="12" width="52" height="72" rx="8" fill="#e6f5f2"/>
-              <rect x="30" y="22" width="36" height="8" rx="4" fill="#139b8c"/>
-              <g fill="none" stroke="#5fd0bf" stroke-width="3"><rect x="30" y="38" width="36" height="36" rx="3"/><path d="M30 50h36M30 62h36M44 38v36"/></g>
-            </svg>
-            <strong>현장 양식 고르기</strong>
-          </a>
-        </li>
-        <li class="qi-reveal">
-          <a href="#qi-forms" class="qi-step-card">
-            <span class="qi-step-no">STEP 4</span>
-            <svg class="qi-step-icon" viewBox="0 0 96 96" aria-hidden="true">
-              <rect x="14" y="24" width="30" height="20" rx="5" fill="#e5484d"/>
-              <text x="29" y="38" font-family="sans-serif" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">PDF</text>
-              <rect x="52" y="24" width="30" height="20" rx="5" fill="#2f6fe4"/>
-              <text x="67" y="38" font-family="sans-serif" font-size="9" font-weight="900" fill="#ffffff" text-anchor="middle">한글</text>
-              <rect x="33" y="50" width="30" height="20" rx="5" fill="#2b579a"/>
-              <text x="48" y="64" font-family="sans-serif" font-size="8.5" font-weight="900" fill="#ffffff" text-anchor="middle">Word</text>
-              <path d="M48 74v10M42 79l6 6 6-6" fill="none" stroke="#139b8c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <strong>PDF · 한글 · Word 받기</strong>
-          </a>
-        </li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="qi-detail" id="qi-programs">
+  <section class="qi-detail" id="qi-calc">
     <div class="qi-wrap qi-detail-inner">
       <div class="qi-detail-copy qi-reveal">
-        <p class="qi-detail-label">건설 계산기</p>
+        <p class="qi-detail-label">건설계산 프로그램</p>
         <h3>부재 크기만 넣으면 <br><strong>물량과 무게가 <br>바로 나와요.</strong></h3>
         <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
         <ul class="qi-points">
-          <li>콘크리트 물량과 레미콘 차량 대수를 계산해요.</li>
-          <li>철근 중량(D10~D51), 거푸집 면적, 벽돌 수량도 있어요.</li>
-          <li>평수와 ㎡를 서로 바꿔 볼 수 있어요.</li>
+          <li>위쪽 탭에서 계산기를 바꿔 가며 써요.</li>
+          <li>콘크리트 · 철근 · 거푸집 · 벽돌 · 평수 계산기가 있어요.</li>
+          <li>도면이 있으면 AI 수량산출 탭으로 넘어가요.</li>
         </ul>
-        <a class="qi-btn qi-btn-dark" href="{% url 'calc_hub' %}">시작하기</a>
+        <a class="qi-btn qi-btn-dark" href="{{ calc_start }}">시작하기</a>
       </div>
       <div class="qi-preview qi-reveal">
         <div class="qi-preview-card">
           <div class="qi-q-head"><span>계산 프로그램 <b>{{ calc_tools|length }}</b></span><span class="qi-q-head-sub">무료 · 로그인 없음</span></div>
-          <nav class="wt-programs" aria-label="건설 계산기">
+          <nav class="wt-list" aria-label="건설계산 프로그램">
             {% for tool in calc_tools %}
-            <a href="{{ tool.url }}"><i aria-hidden="true">{{ tool.icon }}</i><span><b>{{ tool.name }}</b><small>{{ tool.lead }}</small></span><em>사용하기</em></a>
+            <a href="{{ tool.url }}"><i aria-hidden="true">{{ tool.icon }}</i><span><b>{{ tool.name }}</b><small>{{ tool.lead }}</small></span><em>시작하기</em></a>
             {% endfor %}
           </nav>
         </div>
@@ -306,167 +177,38 @@
     </div>
   </section>
 
-  <section class="qi-detail qi-detail-alt" id="qi-quantity">
+  <section class="qi-detail qi-detail-alt" id="qi-forms">
     <div class="qi-wrap qi-detail-inner">
       <div class="qi-detail-copy qi-reveal">
-        <p class="qi-detail-label">AI 수량산출</p>
-        <h3>구조도면을 올리면 <br><strong>AI가 부재를 읽고 <br>엑셀로 정리해요.</strong></h3>
-        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 도면 양에 따라 달라요</span>
+        <p class="qi-detail-label">건설양식</p>
+        <h3>작업일보부터 검측 요청서까지 <br><strong>{{ form_count }}종을 PDF · 한글 · <br>Word로 받아요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
         <ul class="qi-points">
-          <li>DWG 묶음 ZIP과 구조도면 합본 PDF를 함께 올려요.</li>
-          <li>AI가 읽은 부재를 도면 근거와 함께 검토해요.</li>
-          <li>콘크리트 · 거푸집 · 철근 수량을 엑셀로 받아요.</li>
+          <li>위쪽 탭에서 양식을 바꿔 가며 미리 봐요.</li>
+          <li>모두 A4 한 장, 결재란이 들어 있어요.</li>
+          <li>받은 파일은 회사에 맞게 고쳐 써도 돼요.</li>
         </ul>
-        <a class="qi-btn qi-btn-dark" href="{% url 'quantity_main' %}">시작하기</a>
+        <a class="qi-btn qi-btn-dark" href="{{ forms_start }}">사용하기</a>
       </div>
-      <div class="qi-preview qi-reveal" aria-hidden="true">
+      <div class="qi-preview qi-reveal">
         <div class="qi-preview-card">
-          <div class="qi-q-head"><span>수량산출 결과</span><span class="qi-q-head-sub">예시 화면</span></div>
-          <table class="qi-table">
-            <thead><tr><th>부재</th><th>콘크리트</th><th>거푸집</th><th>철근</th></tr></thead>
-            <tbody>
-              <tr><td>기둥</td><td>■■■</td><td>■■</td><td>■■■</td></tr>
-              <tr><td>보</td><td>■■</td><td>■■■</td><td>■■</td></tr>
-              <tr><td>슬래브</td><td>■■■■</td><td>■■■</td><td>■■■</td></tr>
-              <tr><td>벽</td><td>■■</td><td>■■■■</td><td>■■</td></tr>
-            </tbody>
-          </table>
-          <div class="qi-excel">엑셀 내려받기</div>
+          <div class="qi-q-head"><span>현장 양식 <b>{{ form_count }}</b></span><span class="qi-q-head-sub">무료 · 로그인 없음</span></div>
+          <nav class="wt-chips" aria-label="건설양식">
+            {% for form in forms %}<a href="{% url 'worksite_form' form.slug %}">{{ form.title }}<small>{{ form.group }}</small></a>{% endfor %}
+          </nav>
+          <div class="wt-fmt" aria-hidden="true"><span class="pdf">PDF</span><span class="hwp">한글</span><span class="doc">Word</span></div>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wt-forms" id="qi-forms">
-    <div class="qi-wrap">
-      <h2 class="qi-section-title qi-reveal"><span class="qi-highlight">현장 양식</span> {{ form_count }}종</h2>
-      <p class="wt-forms-sub">사용하기를 누르면 PDF · 한글 · Word로 받아요.</p>
-      <div class="wt-chips" role="group" aria-label="양식 분류">
-        <button type="button" class="is-on" data-wt-group="" aria-pressed="true">전체<span>{{ form_count }}</span></button>
-        {% for group, count in groups %}
-        <button type="button" data-wt-group="{{ group }}" aria-pressed="false">{{ group }}<span>{{ count }}</span></button>
-        {% endfor %}
-      </div>
-      <div class="wt-grid">
-        {% for form in forms %}
-        <article class="wt-card" data-wt-card data-group="{{ form.group }}">
-          <button type="button" class="wt-thumb" data-wt-open="{{ form.slug }}" aria-label="{{ form.title }} 미리보기">
-            <img src="{{ form.preview }}" alt="{{ form.title }} 양식" loading="lazy" decoding="async">
-          </button>
-          <div class="wt-card-body">
-            <span class="wt-tag">{{ form.group }}</span>
-            <h3>{{ form.title }}{% if form.subtitle %}<small>{{ form.subtitle }}</small>{% endif %}</h3>
-            <p>{{ form.summary }}</p>
-            <div class="wt-card-foot">
-              <span class="wt-fmts">PDF · 한글 · Word</span>
-              <a class="qi-btn qi-btn-dark wt-use" href="{{ form.files.0.url }}" data-wt-open="{{ form.slug }}">사용하기</a>
-            </div>
-          </div>
-        </article>
-        {% endfor %}
       </div>
     </div>
   </section>
 
   <section class="qi-notice">
     <div class="qi-wrap">
-      <p><b>무료 양식</b> 회사에 맞게 고쳐 써도 돼요. 필요한 양식이나 업무 자동화가 있으면 알려 주세요.</p>
+      <p><b>무료</b> 필요한 계산기나 회사 양식, 업무 자동화가 있으면 알려 주세요.</p>
       <a class="qi-btn qi-btn-dark" href="{% url 'contact' %}?topic=automation&amp;from=tools#ask">문의하기</a>
     </div>
   </section>
-
-  <div class="qi-modal wt-modal" id="wtFormModal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="wtFormTitle">
-    <div class="qi-modal-backdrop" data-wt-close></div>
-    <div class="qi-modal-card wt-modal-card">
-      <button type="button" class="qi-modal-x" data-wt-close aria-label="닫기">×</button>
-      <div class="wt-modal-body">
-        <div class="wt-sheet"><img id="wtFormImg" alt=""></div>
-        <div class="wt-modal-info">
-          <span class="wt-tag" id="wtFormGroup"></span>
-          <h2 id="wtFormTitle"></h2>
-          <p class="wt-modal-summary" id="wtFormSummary"></p>
-          <p class="wt-modal-meta" id="wtFormMeta"></p>
-          <div class="wt-dl">
-            <a class="is-pdf" data-wt-fmt="pdf" href="#" download><i>PDF</i><span><b>PDF</b><small>바로 인쇄</small></span><em>받기</em></a>
-            <a class="is-hwpx" data-wt-fmt="hwpx" href="#" download><i>한글</i><span><b>한글</b><small>HWPX</small></span><em>받기</em></a>
-            <a class="is-docx" data-wt-fmt="docx" href="#" download><i>Word</i><span><b>Word</b><small>DOCX</small></span><em>받기</em></a>
-          </div>
-          <a class="wt-old" data-wt-fmt="hwp" href="#" download>예전 한글용 HWP 받기</a>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
-{{ forms|json_script:"wt-forms-data" }}
 <script src="{% static 'core/js/quantity_intro.js' %}" defer></script>
-<script>
-(function () {
-  "use strict";
-  var data = JSON.parse(document.getElementById("wt-forms-data").textContent);
-  var bySlug = {};
-  data.forEach(function (form) { bySlug[form.slug] = form; });
-  var modal = document.getElementById("wtFormModal");
-  var img = document.getElementById("wtFormImg");
-  var lastFocus = null;
-
-  function open(slug) {
-    var form = bySlug[slug];
-    if (!form || !modal) return false;
-    lastFocus = document.activeElement;
-    img.src = form.preview;
-    img.alt = form.title + " 양식";
-    document.getElementById("wtFormGroup").textContent = form.group;
-    document.getElementById("wtFormTitle").textContent = form.title + (form.subtitle ? " (" + form.subtitle + ")" : "");
-    document.getElementById("wtFormSummary").textContent = form.summary;
-    document.getElementById("wtFormMeta").textContent = "A4 " + (form.orientation === "landscape" ? "가로" : "세로") + " · 1쪽";
-    var urls = {};
-    form.files.forEach(function (file) { urls[file.fmt] = file.url; });
-    modal.querySelectorAll("[data-wt-fmt]").forEach(function (link) {
-      link.href = urls[link.getAttribute("data-wt-fmt")] || "#";
-    });
-    modal.hidden = false;
-    modal.setAttribute("aria-hidden", "false");
-    document.body.classList.add("qi-modal-open");
-    window.setTimeout(function () {
-      var first = modal.querySelector(".wt-dl a");
-      if (first) first.focus();
-    }, 30);
-    return true;
-  }
-
-  function close() {
-    if (!modal || modal.hidden) return;
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("qi-modal-open");
-    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
-  }
-
-  document.querySelectorAll("[data-wt-open]").forEach(function (el) {
-    el.addEventListener("click", function (event) {
-      if (open(el.getAttribute("data-wt-open"))) event.preventDefault();
-    });
-  });
-  document.querySelectorAll("[data-wt-close]").forEach(function (el) { el.addEventListener("click", close); });
-  document.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
-
-  var chips = document.querySelectorAll("[data-wt-group]");
-  var cards = document.querySelectorAll("[data-wt-card]");
-  chips.forEach(function (chip) {
-    chip.addEventListener("click", function () {
-      var group = chip.getAttribute("data-wt-group");
-      chips.forEach(function (c) {
-        var on = c === chip;
-        c.classList.toggle("is-on", on);
-        c.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      cards.forEach(function (card) { card.hidden = Boolean(group) && card.getAttribute("data-group") !== group; });
-    });
-  });
-
-  var wanted = (window.location.hash.match(/^#form-([a-z0-9-]+)$/) || [])[1];
-  if (wanted) open(wanted);
-})();
-</script>
 {% endblock %}

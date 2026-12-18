@@ -1,0 +1,98 @@
+{% extends "core/base.html" %}
+
+{% block title %}{{ form.title }} 양식 무료 다운로드 · PDF 한글 Word | ABCHICKEND{% endblock %}
+{% block meta_description %}{{ form.title }} 양식을 무료로 받으세요. {{ form.summary }}. A4 한 장, PDF · 한글(HWPX · HWP) · Word 파일.{% endblock %}
+{% block og_title %}{{ form.title }} 양식 무료 다운로드 · PDF 한글 Word{% endblock %}
+{% block og_description %}{{ form.summary }}. PDF · 한글 · Word로 바로 받아요.{% endblock %}
+
+{% block content %}
+{% comment %}건설양식 화면. 위 탭에서 양식을 고르고, 미리보기 옆 버튼으로 PDF · 한글 · Word를 받는다.{% endcomment %}
+{% include "core/partials/calc_style.html" %}
+<style>
+  .wf-main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .wf-sheet { display: flex; align-items: center; justify-content: center; padding: 22px; background: #f3f7f6; }
+  .wf-sheet img { display: block; width: 100%; height: auto; max-width: 560px; background: #fff; box-shadow: 0 10px 26px rgba(17, 24, 39, .14); }
+  .wf-sheet.is-landscape img { max-width: 100%; }
+  .wf-side { position: sticky; top: 88px; }
+  .wf-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wf-meta span { padding: 4px 10px; border-radius: 999px; background: var(--c-tint); color: var(--c-teal-dark); font-size: 13px; font-weight: 800; }
+  .wf-dl { display: grid; gap: 10px; margin-top: 16px; }
+  .wf-dl a {
+    display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px;
+    border-radius: 12px; border: 1px solid var(--c-line); background: #fff;
+    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+  }
+  .wf-dl a:hover { border-color: var(--c-mint); transform: translateY(-1px); box-shadow: 0 8px 18px rgba(15, 61, 56, .1); }
+  .wf-dl i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 11px; color: #fff; font-style: normal; font-size: 12.5px; font-weight: 900; }
+  .wf-dl .is-pdf i { background: #e5484d; }
+  .wf-dl .is-hwpx i { background: #2f6fe4; }
+  .wf-dl .is-docx i { background: #2b579a; }
+  .wf-dl b { display: block; font-size: 16px; font-weight: 900; }
+  .wf-dl small { display: block; margin-top: 2px; color: var(--c-soft); font-size: 13px; }
+  .wf-dl em { font-style: normal; padding: 7px 12px; border-radius: 8px; background: var(--c-teal); color: #fff; font-size: 13.5px; font-weight: 850; }
+  .wf-old { display: inline-block; margin-top: 12px; color: var(--c-soft); font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .wf-parts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--c-line); }
+  .wf-parts h2 { font-size: 16px; font-weight: 900; margin-bottom: 10px; }
+  .wf-parts li { padding: 9px 0; border-bottom: 1px solid #eef3f2; }
+  .wf-parts li:last-child { border-bottom: 0; }
+  .wf-parts b { display: block; font-size: 14.5px; font-weight: 850; }
+  .wf-parts span { display: block; margin-top: 2px; color: var(--c-sub); font-size: 13.5px; line-height: 1.55; }
+  .calc-hero h1 small { margin-left: 8px; color: var(--c-soft); font-size: .5em; font-weight: 800; letter-spacing: 0; }
+  @media (max-width: 900px) {
+    .wf-main { grid-template-columns: minmax(0, 1fr); }
+    .wf-side { position: static; }
+    .wf-sheet { padding: 14px; }
+    .wf-sheet img { width: auto; max-width: 100%; max-height: 62vh; }
+    .wf-sheet.is-landscape img { width: 100%; max-height: none; }
+  }
+</style>
+<div class="calc">
+  <section class="calc-hero">
+    <div class="calc-wrap">
+      {% include "core/partials/worksite_switch.html" %}
+      <h1>{{ form.title }} 양식{% if form.subtitle %}<small>{{ form.subtitle }}</small>{% endif %}</h1>
+      <p class="calc-lead">{{ form.summary }}</p>
+    </div>
+  </section>
+
+  <div class="calc-wrap wf-main">
+    <figure class="calc-card wf-sheet{% if form.orientation == 'landscape' %} is-landscape{% endif %}">
+      <img src="{{ form.preview }}" alt="{{ form.title }} 양식 미리보기" width="{% if form.orientation == 'landscape' %}1404{% else %}993{% endif %}" height="{% if form.orientation == 'landscape' %}993{% else %}1404{% endif %}">
+    </figure>
+
+    <aside class="calc-card wf-side" aria-label="내려받기">
+      <div class="wf-meta"><span>{{ form.group }}</span><span>A4 {% if form.orientation == 'landscape' %}가로{% else %}세로{% endif %} · 1쪽</span><span>무료</span></div>
+      <div class="wf-dl">
+        {% for file in form.buttons %}
+        <a class="is-{{ file.fmt }}" href="{{ file.url }}" download>
+          <i>{{ file.label }}</i>
+          <span><b>{{ file.label }}</b><small>{{ file.note }}</small></span>
+          <em>받기</em>
+        </a>
+        {% endfor %}
+      </div>
+      <a class="wf-old" href="{{ form.hwp_url }}" download>예전 한글용 HWP 받기</a>
+
+      <div class="wf-parts">
+        <h2>양식 구성</h2>
+        <ul>
+          {% for part in sections %}<li><b>{{ part.title }}</b><span>{{ part.detail }}</span></li>{% endfor %}
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <div class="calc-wrap calc-ctas">
+    <a class="calc-cta main" href="{% url 'quantity_main' %}">
+      <strong>구조도면이 있다면 한 번에<span class="calc-badge">베타</span></strong>
+      <p>CAD · PDF 구조도면을 올리면 콘크리트 · 거푸집 · 철근 수량을 엑셀로 정리합니다.</p>
+      <span class="go">AI 수량산출 보기 →</span>
+    </a>
+    <a class="calc-cta" href="{% url 'contact' %}?topic=automation&amp;from=form-{{ form.slug }}#ask">
+      <strong>회사 양식도 자동으로</strong>
+      <p>쓰는 양식이 따로 있으면 알려 주세요. 회사 방식에 맞춰 양식과 자동 작성 기능을 만들어 드립니다.</p>
+      <span class="go">문의하기 →</span>
+    </a>
+  </div>
+</div>
+{% endblock %}
