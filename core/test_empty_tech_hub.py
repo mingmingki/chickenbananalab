@@ -23,7 +23,9 @@ class EmptyTechHubTests(TestCase):
         html = self.client.get("/").content.decode("utf-8")
         self.assertNotIn('data-cbl-latest-tab="tech"', html)
         self.assertNotIn('href="/tech/"', html)
-        self.assertIn('cbl-cat-hard-reset cbl-cat-five"', html)
+        # 테크 칸이 빠지면 실무도구 칸까지 6칸이 된다.
+        self.assertIn('class="cblx-categories cbl-cat-hard-reset" ', html)
+        self.assertIn('href="/tools/"', html)
         self.assertIn('data-cbl-latest-tab="bim"', html)
 
     def test_home_shows_tech_again_once_a_tech_post_is_public(self):
@@ -31,7 +33,7 @@ class EmptyTechHubTests(TestCase):
         html = self.client.get("/").content.decode("utf-8")
         self.assertIn('data-cbl-latest-tab="tech"', html)
         self.assertIn('href="/tech/"', html)
-        self.assertNotIn('cbl-cat-hard-reset cbl-cat-five"', html)
+        self.assertIn('cbl-cat-hard-reset cbl-cat-seven"', html)
 
     def test_latest_list_hides_empty_group_tabs(self):
         html = self.client.get("/latest/").content.decode("utf-8")

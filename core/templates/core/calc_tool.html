@@ -10,7 +10,7 @@
 <div class="calc" data-no-translate>
   <section class="calc-hero">
     <div class="calc-wrap">
-      <nav class="calc-crumbs" aria-label="{{ t.hub }}"><a href="{% url 'calc_hub' %}">{{ t.hub }}</a> <span aria-hidden="true">›</span> {{ tool.short }}</nav>
+      {% include "core/partials/worksite_switch.html" %}
       <h1>{{ tool.name }}</h1>
       <p class="calc-lead">{{ tool.lead }}</p>
     </div>

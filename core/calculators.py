@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .calc_models import BusinessLead, CalcDailyStat
+from .worksite_forms import FORM_BY_SLUG
 
 TOOLS = [
     {
@@ -115,6 +116,7 @@ UI = {
         "living": "거실", "bedroom": "안방",
         "example": "예시 값이 들어 있어요. 바꿔서 계산하세요.",
         "noscript": "계산하려면 브라우저에서 JavaScript를 켜 주세요.",
+        "sw_home": "실무도구", "sw_calc": "건설계산", "sw_forms": "건설양식", "sw_quantity": "AI 수량산출",
     },
     "en": {
         "hub": "Construction calculators", "hub_title": "Construction calculators · concrete, rebar, formwork, brick, pyeong",
@@ -141,6 +143,7 @@ UI = {
         "living": "Living room", "bedroom": "Bedroom",
         "example": "Example values are filled in. Change them to calculate.",
         "noscript": "Turn on JavaScript to use the calculator.",
+        "sw_home": "Worksite tools", "sw_calc": "Calculators", "sw_forms": "Site forms", "sw_quantity": "AI takeoff",
     },
 }
 
@@ -259,7 +262,9 @@ def notify_lead(lead):
 def source_label(source):
     if source.startswith("calc-") and source[5:] in BY_SLUG:
         return BY_SLUG[source[5:]]["ko"]["name"]
-    return {"calc-hub": "건설 계산기 목록", "contact": "문의하기 화면"}.get(source, source or "문의하기 화면")
+    if source.startswith("form-") and source[5:] in FORM_BY_SLUG:
+        return f"{FORM_BY_SLUG[source[5:]]['title']} 양식 화면"
+    return {"calc-hub": "건설 계산기 목록", "contact": "문의하기 화면", "tools": "건설실무 도구 페이지"}.get(source, source or "문의하기 화면")
 
 
 LEAD_BUTTONS = {"new": "새 문의로 되돌리기", "replied": "답장했어요", "done": "끝냈어요", "spam": "스팸"}

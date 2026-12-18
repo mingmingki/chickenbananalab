@@ -1,0 +1,214 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}건설실무 도구 · 계산기와 현장 양식 | ABCHICKEND{% endblock %}
+{% block meta_description %}콘크리트·철근·거푸집 계산기와 AI 수량산출, 작업일보·TBM 일지·위험성평가표·검측 요청서 등 현장 양식 {{ form_count }}종을 무료로 쓰고 PDF·한글·Word 파일로 받으세요.{% endblock %}
+{% block og_title %}건설실무 도구 · 계산기와 현장 양식 | ABCHICKEND{% endblock %}
+{% block og_description %}현장 계산은 계산기로, 작업일보·TBM 일지·검측 요청서는 PDF·한글·Word 양식으로 바로 받아요.{% endblock %}
+
+{% block content %}
+{% comment %}
+건설실무 도구 페이지. AI건설 구인구직(job_intro.html)과 같은 틀·스타일(quantity_intro.css·js)을 쓴다.
+건설계산은 시작하기로 계산기 화면(/calc/…), 건설양식은 사용하기로 양식 화면(/tools/forms/…)에 간다. 두 화면 모두 위쪽 탭으로 바꿔 가며 쓴다.
+양식 파일은 tools/worksite_forms/build_forms.py 로 만든다.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'core/css/quantity_intro.css' %}">
+<style>
+  .wt-list { display: grid; gap: 10px; margin-top: 16px; }
+  .wt-list a {
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .22); color: #fff; transition: background-color .15s ease;
+  }
+  .wt-list a:hover { background: rgba(255, 255, 255, .24); }
+  .wt-list i {
+    display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(255, 255, 255, .9); color: #098177; font-style: normal; font-weight: 900; font-size: 17px;
+  }
+  .wt-list b { display: block; font-size: 14.5px; font-weight: 800; }
+  .wt-list small { display: block; margin-top: 2px; font-size: 12px; opacity: .82; }
+  .wt-list em { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: #fff; color: #05665d; white-space: nowrap; }
+  .wt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .wt-chips a {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px;
+    background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .26); color: #fff;
+    font-size: 13.5px; font-weight: 800; transition: background-color .15s ease;
+  }
+  .wt-chips a:hover { background: rgba(255, 255, 255, .26); }
+  .wt-chips small { font-size: 11px; font-weight: 800; opacity: .75; }
+  .wt-fmt { display: flex; gap: 8px; margin-top: 16px; }
+  .wt-fmt span { flex: 1; padding: 10px 0; border-radius: 10px; background: #fff; text-align: center; font-size: 13.5px; font-weight: 900; }
+  .wt-fmt .pdf { color: #e5484d; } .wt-fmt .hwp { color: #2f6fe4; } .wt-fmt .doc { color: #2b579a; }
+  @media (max-width: 520px) { .wt-chips a { padding: 8px 10px; font-size: 13px; } }
+</style>
+
+<div class="qi" id="qi">
+
+  <section class="qi-hero">
+    <div class="qi-wrap qi-hero-inner">
+      <div class="qi-hero-copy">
+        <p class="qi-kicker">건설실무 도구 <span class="qi-beta">FREE</span></p>
+        <h1 class="qi-hero-title">
+          <span class="qi-mint">현장 계산과 양식</span>은<br>
+          AB치킨D <span class="qi-mint">실무도구</span>로 바로!
+        </h1>
+        <p class="qi-hero-sub">콘크리트 · 철근 계산부터 작업일보 · TBM 일지까지, <br>로그인 없이 쓰고 PDF · 한글 · Word로 받아요.</p>
+        <div class="qi-hero-actions">
+          <a class="qi-btn qi-btn-dark" href="{{ calc_start }}">건설계산 시작하기</a>
+          <a class="qi-btn qi-btn-line" href="{{ forms_start }}">건설양식 사용하기</a>
+        </div>
+      </div>
+
+      <div class="qi-hero-art" aria-hidden="true">
+        <svg viewBox="0 0 560 440" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="wtPaper" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff"/>
+              <stop offset="1" stop-color="#eef6f5"/>
+            </linearGradient>
+            <linearGradient id="wtMint" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#5fd0bf"/>
+              <stop offset="1" stop-color="#139b8c"/>
+            </linearGradient>
+            <linearGradient id="wtYellow" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff3a6"/>
+              <stop offset="1" stop-color="#f3d95e"/>
+            </linearGradient>
+            <filter id="wtShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0f3d38" flood-opacity=".16"/>
+            </filter>
+          </defs>
+
+          <rect x="40" y="380" width="480" height="34" rx="17" fill="#dbe9e7"/>
+
+          <!-- 양식 종이 -->
+          <g filter="url(#wtShadow)">
+            <rect x="150" y="34" width="250" height="330" rx="14" fill="url(#wtPaper)"/>
+          </g>
+          <rect x="172" y="58" width="132" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5"/>
+          <text x="238" y="81" font-family="sans-serif" font-size="15" font-weight="900" fill="#111827" text-anchor="middle">작 업 일 보</text>
+          <rect x="310" y="58" width="68" height="34" rx="4" fill="#e6f4f1" stroke="#9ca3af" stroke-width="1.5"/>
+          <path d="M333 58v34M356 58v34M310 70h68" stroke="#9ca3af" stroke-width="1.2"/>
+          <g fill="none" stroke="#9ca3af" stroke-width="1.3">
+            <rect x="172" y="104" width="206" height="40" rx="3"/>
+            <path d="M172 124h206M214 104v40M275 104v40M316 104v40"/>
+            <rect x="172" y="160" width="206" height="108" rx="3"/>
+            <path d="M172 178h206M172 196h206M172 214h206M172 232h206M172 250h206M210 160v108M248 160v108M340 160v108"/>
+            <rect x="172" y="284" width="206" height="58" rx="3"/>
+          </g>
+          <rect x="172" y="104" width="42" height="40" fill="#e6f4f1" opacity=".9"/>
+          <rect x="275" y="104" width="41" height="40" fill="#e6f4f1" opacity=".9"/>
+          <rect x="172" y="160" width="206" height="18" fill="#e6f4f1" opacity=".9"/>
+          <path d="M186 296h120M186 312h150M186 328h90" stroke="#cfe9e5" stroke-width="6" stroke-linecap="round"/>
+
+          <!-- 계산기 카드 -->
+          <g class="qi-float-b" filter="url(#wtShadow)">
+            <rect x="18" y="170" width="160" height="196" rx="20" fill="url(#wtMint)"/>
+            <rect x="34" y="188" width="128" height="46" rx="10" fill="#ffffff" opacity=".92"/>
+            <text x="150" y="219" font-family="sans-serif" font-size="19" font-weight="900" fill="#05665d" text-anchor="end">20.85 ㎥</text>
+            <g fill="#ffffff" opacity=".85">
+              <rect x="34" y="246" width="36" height="28" rx="7"/><rect x="80" y="246" width="36" height="28" rx="7"/><rect x="126" y="246" width="36" height="28" rx="7"/>
+              <rect x="34" y="282" width="36" height="28" rx="7"/><rect x="80" y="282" width="36" height="28" rx="7"/><rect x="126" y="282" width="36" height="28" rx="7"/>
+              <rect x="34" y="318" width="82" height="28" rx="7"/>
+            </g>
+            <rect x="126" y="318" width="36" height="28" rx="7" fill="#f3d95e"/>
+            <text x="144" y="337" font-family="sans-serif" font-size="15" font-weight="900" fill="#5c4b00" text-anchor="middle">=</text>
+          </g>
+
+          <!-- 파일 형식 -->
+          <g class="qi-float-a" filter="url(#wtShadow)">
+            <rect x="404" y="40" width="120" height="46" rx="14" fill="#ffffff"/>
+            <rect x="416" y="51" width="38" height="24" rx="6" fill="#e5484d"/>
+            <text x="435" y="68" font-family="sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">PDF</text>
+            <rect x="462" y="56" width="50" height="7" rx="3.5" fill="#e5e7eb"/>
+            <rect x="462" y="67" width="34" height="7" rx="3.5" fill="#f1f5f9"/>
+          </g>
+          <g class="qi-float-c" filter="url(#wtShadow)">
+            <rect x="420" y="112" width="120" height="46" rx="14" fill="#ffffff"/>
+            <rect x="432" y="123" width="38" height="24" rx="6" fill="#2f6fe4"/>
+            <text x="451" y="140" font-family="sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">한글</text>
+            <rect x="478" y="128" width="50" height="7" rx="3.5" fill="#e5e7eb"/>
+            <rect x="478" y="139" width="34" height="7" rx="3.5" fill="#f1f5f9"/>
+          </g>
+          <g class="qi-float-b" filter="url(#wtShadow)">
+            <rect x="404" y="184" width="120" height="46" rx="14" fill="#ffffff"/>
+            <rect x="416" y="195" width="38" height="24" rx="6" fill="#2b579a"/>
+            <text x="435" y="212" font-family="sans-serif" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">Word</text>
+            <rect x="462" y="200" width="50" height="7" rx="3.5" fill="#e5e7eb"/>
+            <rect x="462" y="211" width="34" height="7" rx="3.5" fill="#f1f5f9"/>
+          </g>
+
+          <!-- 안전모 -->
+          <g class="qi-float-c" filter="url(#wtShadow)">
+            <circle cx="452" cy="306" r="58" fill="url(#wtYellow)"/>
+            <path d="M414 318c0-26 17-44 38-44s38 18 38 44z" fill="#ffffff"/>
+            <rect x="406" y="316" width="92" height="12" rx="6" fill="#ffffff"/>
+            <path d="M452 274v22" stroke="#f3d95e" stroke-width="6" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <a class="qi-scroll" href="#qi-calc"><span aria-hidden="true"></span>SCROLL DOWN</a>
+  </section>
+
+  <section class="qi-detail" id="qi-calc">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">건설계산 프로그램</p>
+        <h3>부재 크기만 넣으면 <br><strong>물량과 무게가 <br>바로 나와요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
+        <ul class="qi-points">
+          <li>위쪽 탭에서 계산기를 바꿔 가며 써요.</li>
+          <li>콘크리트 · 철근 · 거푸집 · 벽돌 · 평수 계산기가 있어요.</li>
+          <li>도면이 있으면 AI 수량산출 탭으로 넘어가요.</li>
+        </ul>
+        <a class="qi-btn qi-btn-dark" href="{{ calc_start }}">시작하기</a>
+      </div>
+      <div class="qi-preview qi-reveal">
+        <div class="qi-preview-card">
+          <div class="qi-q-head"><span>계산 프로그램 <b>{{ calc_tools|length }}</b></span><span class="qi-q-head-sub">무료 · 로그인 없음</span></div>
+          <nav class="wt-list" aria-label="건설계산 프로그램">
+            {% for tool in calc_tools %}
+            <a href="{{ tool.url }}"><i aria-hidden="true">{{ tool.icon }}</i><span><b>{{ tool.name }}</b><small>{{ tool.lead }}</small></span><em>시작하기</em></a>
+            {% endfor %}
+          </nav>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-detail qi-detail-alt" id="qi-forms">
+    <div class="qi-wrap qi-detail-inner">
+      <div class="qi-detail-copy qi-reveal">
+        <p class="qi-detail-label">건설양식</p>
+        <h3>작업일보부터 검측 요청서까지 <br><strong>{{ form_count }}종을 PDF · 한글 · <br>Word로 받아요.</strong></h3>
+        <span class="qi-time"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>소요시간 | 1분</span>
+        <ul class="qi-points">
+          <li>위쪽 탭에서 양식을 바꿔 가며 미리 봐요.</li>
+          <li>모두 A4 한 장, 결재란이 들어 있어요.</li>
+          <li>받은 파일은 회사에 맞게 고쳐 써도 돼요.</li>
+        </ul>
+        <a class="qi-btn qi-btn-dark" href="{{ forms_start }}">사용하기</a>
+      </div>
+      <div class="qi-preview qi-reveal">
+        <div class="qi-preview-card">
+          <div class="qi-q-head"><span>현장 양식 <b>{{ form_count }}</b></span><span class="qi-q-head-sub">무료 · 로그인 없음</span></div>
+          <nav class="wt-chips" aria-label="건설양식">
+            {% for form in forms %}<a href="{% url 'worksite_form' form.slug %}">{{ form.title }}<small>{{ form.group }}</small></a>{% endfor %}
+          </nav>
+          <div class="wt-fmt" aria-hidden="true"><span class="pdf">PDF</span><span class="hwp">한글</span><span class="doc">Word</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="qi-notice">
+    <div class="qi-wrap">
+      <p><b>무료</b> 필요한 계산기나 회사 양식, 업무 자동화가 있으면 알려 주세요.</p>
+      <a class="qi-btn qi-btn-dark" href="{% url 'contact' %}?topic=automation&amp;from=tools#ask">문의하기</a>
+    </div>
+  </section>
+</div>
+
+<script src="{% static 'core/js/quantity_intro.js' %}" defer></script>
+{% endblock %}

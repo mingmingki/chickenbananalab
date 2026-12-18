@@ -91,6 +91,30 @@
   .calc-tool b { display: block; font-size: 16px; font-weight: 850; }
   .calc-tool small { display: block; margin-top: 2px; color: var(--c-soft); font-size: 13.5px; line-height: 1.5; }
 
+  /* 실무도구 탭 (partials/worksite_switch.html) */
+  .wt-switch { margin-bottom: 20px; }
+  .wt-seg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .wt-home { font-size: 14px; font-weight: 800; color: var(--c-teal); }
+  .wt-home:hover { text-decoration: underline; }
+  .wt-seg-sep { margin: 0 6px 0 2px; color: var(--c-soft); }
+  .wt-seg-tab {
+    display: inline-flex; align-items: center; height: 42px; padding: 0 20px; border-radius: 999px;
+    font-size: 16px; font-weight: 850; color: var(--c-sub); background: rgba(255, 255, 255, .7); border: 1px solid #d3e6e2;
+  }
+  .wt-seg-tab:hover { color: var(--c-teal-dark); border-color: var(--c-mint); }
+  .wt-seg-tab.is-on { background: var(--c-ink); border-color: var(--c-ink); color: #fff; }
+  .wt-tabs {
+    position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px;
+    border-top: 1px solid #d3e6e2;
+  }
+  .wt-tabs a {
+    flex: none; display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border-radius: 10px;
+    background: #fff; border: 1px solid var(--c-line); color: var(--c-sub); font-size: 14.5px; font-weight: 750; white-space: nowrap;
+  }
+  .wt-tabs a:hover { border-color: var(--c-mint); color: var(--c-teal-dark); }
+  .wt-tabs a.is-on { background: var(--c-teal); border-color: var(--c-teal); color: #fff; font-weight: 850; }
+  .wt-tabs a.is-extra { background: var(--c-tint); border-color: #bfe3dc; color: var(--c-teal-dark); }
+
   @media (max-width: 900px) {
     .calc-main { grid-template-columns: minmax(0, 1fr); }
     .calc-result { position: static; }
@@ -101,5 +125,11 @@
     .calc-card { padding: 16px 14px; }
     .calc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .calc-big b { font-size: 32px; }
+    .wt-seg-tab { height: 40px; padding: 0 16px; font-size: 15px; }
+    .wt-tabs {
+      flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding-right: 14px; padding-bottom: 2px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .wt-tabs::-webkit-scrollbar { display: none; }
   }
 </style>
