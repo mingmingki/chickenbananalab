@@ -178,6 +178,8 @@ class MainShortsEditorTests(TestCase):
         self.assertIn("전체 글: https://www.abchickend.com/post/", made["youtube"]["text"])
         page = self.client.get(self.cut.get_absolute_url())
         self.assertContains(page, self.cut.video_file.url)
+        # 플레이어 모양(세로 쇼츠가 화면 밖으로 넘치지 않게)은 영상 글에만 붙는다
+        self.assertContains(page, "core/css/video_post.css")
         # 같은 영상으로 다시 누르면 파일을 또 만들지 않는다
         first = self.cut.video_file.name
         self._json("shorts_editor_publish", {"title": "철근 검측 30초 정리", "visibility": "private"})
@@ -196,6 +198,7 @@ class MainShortsEditorTests(TestCase):
         self.assertEqual(video.post_type, "video")
         self.assertEqual(video.category, article.category)
         self.assertIn(article.get_absolute_url(), video.content)
+        self.assertNotContains(self.client.get(article.get_absolute_url()), "core/css/video_post.css")
         article.refresh_from_db()
         self.assertEqual(article.post_type, "article")
         self.assertEqual(article.title, "철근 검측 체크포인트")
