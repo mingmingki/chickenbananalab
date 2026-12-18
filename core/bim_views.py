@@ -1,8 +1,9 @@
 """ABCHICKEND BIM PRO — 작업공간 페이지와 API.
 
 * 페이지(/bim/)는 누구나 열 수 있고, 프로젝트·업로드·산출은 로그인한 본인 것만 다룬다.
-* IFC 해석은 요청과 분리된 백그라운드 스레드에서 돈다(동시에 BIM_MAX_CONCURRENT개, 기본 1개 —
-  나머지는 '대기'로 순서를 기다린다). 큰 모델은 형상 계산에 1GB 가까운 메모리를 쓸 수 있다.
+* IFC 해석은 웹 프로세스 밖의 자식 프로세스(`manage.py bim_analyze`)에서 돈다. 동시에 BIM_MAX_CONCURRENT개
+  (기본 1개 — 나머지는 '대기'). 큰 모델은 형상 계산에 1GB 가까운 메모리를 쓸 수 있어, 메모리가 모자라면
+  웹(gunicorn) 대신 이 자식 프로세스가 먼저 정리되도록 OOM 우선 대상으로 둔다.
 * 원본·결과 파일은 공개 media가 아닌 BIM_DATA_DIR에 둔다.
 """
 from __future__ import annotations
@@ -93,43 +94,39 @@ def _mark_stale(v: BimModelVersion):
 # ─────────────────────────────────────────────
 # 백그라운드 해석
 # ─────────────────────────────────────────────
-def _process(version_id: int):
-    close_old_connections()
+def run_analysis(version_id: int):
+    """모델 하나를 해석해 결과 파일을 쓰고 상태를 기록한다.
+
+    운영에서는 `manage.py bim_analyze <id>` 자식 프로세스 안에서 돈다(_process 참고).
+    """
     try:
         v = BimModelVersion.objects.get(pk=version_id)
     except BimModelVersion.DoesNotExist:
         return
-    with _running_lock:
-        _running.add(version_id)
     try:
-        v.status, v.progress, v.message, v.error = v.STATUS_QUEUED, 0, "처리 순서를 기다리는 중", ""
-        v.save(update_fields=["status", "progress", "message", "error", "updated_at"])
-        with _slots:
-            v.status = v.STATUS_PROCESSING
-            v.save(update_fields=["status", "updated_at"])
-            last = {"t": 0.0}
+        last = {"t": 0.0}
 
-            def progress(pct, msg):
-                now = time.time()
-                if now - last["t"] < 0.8 and pct < 100:
-                    return
-                last["t"] = now
-                BimModelVersion.objects.filter(pk=version_id).update(
-                    progress=min(99, pct), message=msg[:250], updated_at=timezone.now())
+        def progress(pct, msg):
+            now = time.time()
+            if now - last["t"] < 0.8 and pct < 100:
+                return
+            last["t"] = now
+            BimModelVersion.objects.filter(pk=version_id).update(
+                progress=min(99, pct), message=msg[:250], updated_at=timezone.now())
 
-            out = version_dir(v)
-            src = os.path.join(out, "model.ifc")
-            result, props, geo, rgeo = be.analyze_ifc(src, progress=progress, threads=GEOMETRY_THREADS)
-            be.write_outputs(out, result, props, geo, rgeo)
-            v.refresh_from_db()
-            v.status = v.STATUS_READY
-            v.progress = 100
-            v.message = f"완료 ({result['meta']['seconds']}초)"
-            v.schema = result["meta"]["schema"] or ""
-            v.engine_version = result["engine"]
-            v.element_count = result["meta"]["counts"]["elements"]
-            v.processed_at = timezone.now()
-            v.save()
+        out = version_dir(v)
+        src = os.path.join(out, "model.ifc")
+        result, props, geo, rgeo = be.analyze_ifc(src, progress=progress, threads=GEOMETRY_THREADS)
+        be.write_outputs(out, result, props, geo, rgeo)
+        v.refresh_from_db()
+        v.status = v.STATUS_READY
+        v.progress = 100
+        v.message = f"완료 ({result['meta']['seconds']}초)"
+        v.schema = result["meta"]["schema"] or ""
+        v.engine_version = result["engine"]
+        v.element_count = result["meta"]["counts"]["elements"]
+        v.processed_at = timezone.now()
+        v.save()
     except ImportError as exc:
         BimModelVersion.objects.filter(pk=version_id).update(
             status=BimModelVersion.STATUS_ERROR, message="해석 실패", updated_at=timezone.now(),
@@ -137,11 +134,74 @@ def _process(version_id: int):
     except be.BimEngineError as exc:
         BimModelVersion.objects.filter(pk=version_id).update(
             status=BimModelVersion.STATUS_ERROR, error=str(exc)[:2000], message="해석 실패", updated_at=timezone.now())
+    except MemoryError:
+        BimModelVersion.objects.filter(pk=version_id).update(
+            status=BimModelVersion.STATUS_ERROR, message="해석 실패", updated_at=timezone.now(),
+            error="서버 메모리가 부족해 이 모델을 해석하지 못했습니다. 모델을 층·동별로 나눈 IFC로 올려 주세요.")
     except Exception as exc:  # noqa: BLE001 — 사용자에게 실패를 그대로 알린다
         log.exception("BIM PRO 해석 실패 version=%s", version_id)
         BimModelVersion.objects.filter(pk=version_id).update(
             status=BimModelVersion.STATUS_ERROR, error=f"해석 중 오류: {type(exc).__name__}: {str(exc)[:1500]}",
             message="해석 실패", updated_at=timezone.now())
+
+
+ANALYSIS_TIMEOUT_SECONDS = int(getattr(settings, "BIM_ANALYSIS_TIMEOUT_SECONDS", 1800))
+
+
+def _run_child(version_id: int):
+    """웹 프로세스 밖(자식 프로세스)에서 해석한다.
+
+    형상 계산은 큰 모델에서 1GB 가까이 쓸 수 있다. 웹 프로세스 안에서 돌면 메모리가 모자랄 때
+    사이트 전체(gunicorn)가 죽을 수 있으니, 자식 프로세스가 스스로 OOM 우선 대상(oom_score_adj=1000)이
+    되고 우선순위도 낮춘다. 자식이 죽어도 웹은 그대로이고 모델은 '오류'로 표시된다.
+    """
+    import subprocess
+    import sys
+
+    manage = os.path.join(str(settings.BASE_DIR), "manage.py")
+    try:
+        proc = subprocess.run([sys.executable, manage, "bim_analyze", str(version_id)], cwd=str(settings.BASE_DIR),
+                              timeout=ANALYSIS_TIMEOUT_SECONDS, capture_output=True, text=True)
+        code = proc.returncode
+        tail = (proc.stderr or "")[-1500:]
+    except subprocess.TimeoutExpired:
+        code, tail = "timeout", ""
+    v = BimModelVersion.objects.filter(pk=version_id).first()
+    if v is None or v.status in (v.STATUS_READY, v.STATUS_ERROR):
+        return
+    if code == "timeout":
+        msg = f"해석이 {ANALYSIS_TIMEOUT_SECONDS // 60}분 안에 끝나지 않아 멈췄습니다. 모델을 나눠 올려 주세요."
+    elif code in (-9, 137):
+        msg = "서버 메모리가 부족해 해석이 중단되었습니다. 모델을 층·동별로 나눈 IFC로 올려 주세요."
+    else:
+        log.error("BIM PRO 자식 프로세스 실패 version=%s code=%s %s", version_id, code, tail)
+        msg = f"해석 프로세스가 비정상 종료되었습니다(코드 {code})."
+    BimModelVersion.objects.filter(pk=version_id).update(
+        status=BimModelVersion.STATUS_ERROR, message="해석 실패", error=msg, updated_at=timezone.now())
+
+
+def _process(version_id: int):
+    close_old_connections()
+    if not BimModelVersion.objects.filter(pk=version_id).exists():
+        return
+    with _running_lock:
+        _running.add(version_id)
+    try:
+        BimModelVersion.objects.filter(pk=version_id).update(
+            status=BimModelVersion.STATUS_QUEUED, progress=0, message="처리 순서를 기다리는 중", error="",
+            updated_at=timezone.now())
+        with _slots:
+            BimModelVersion.objects.filter(pk=version_id).update(
+                status=BimModelVersion.STATUS_PROCESSING, updated_at=timezone.now())
+            if getattr(settings, "BIM_PROCESS_INLINE", False):
+                run_analysis(version_id)
+            else:
+                _run_child(version_id)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("BIM PRO 처리 시작 실패 version=%s", version_id)
+        BimModelVersion.objects.filter(pk=version_id).update(
+            status=BimModelVersion.STATUS_ERROR, error=f"해석을 시작하지 못했습니다: {exc}", message="해석 실패",
+            updated_at=timezone.now())
     finally:
         with _running_lock:
             _running.discard(version_id)

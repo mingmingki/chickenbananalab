@@ -341,3 +341,61 @@ class BimApiTests(TestCase):
             self.assertIn(name, wb.sheetnames)
         tmpl = self.client.get("/api/bim/prices/template/")
         self.assertEqual(tmpl.status_code, 200)
+
+
+@skipUnless(HAS_IFC, "ifcopenshell 없음")
+class BimChildProcessTests(TestCase):
+    """운영에서는 해석이 웹 밖 자식 프로세스(manage.py bim_analyze)에서 돈다."""
+
+    def setUp(self):
+        from .bim_models import BimModelVersion, BimProject
+        from .bim_testkit import build_sample_ifc
+
+        self.tmp = tempfile.mkdtemp()
+        self._ov = override_settings(BIM_DATA_DIR=self.tmp)
+        self._ov.enable()
+        user = get_user_model().objects.create_user(username="bim-child", password="pw-12345")
+        p = BimProject.objects.create(owner=user, name="p")
+        self.v = BimModelVersion.objects.create(project=p, original_name="m.ifc", status="processing")
+        from .bim_views import version_dir
+
+        os.makedirs(version_dir(self.v), exist_ok=True)
+        build_sample_ifc(os.path.join(version_dir(self.v), "model.ifc"))
+
+    def tearDown(self):
+        self._ov.disable()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_management_command_analyzes_the_model(self):
+        from django.core.management import call_command
+
+        call_command("bim_analyze", str(self.v.id))
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, "ready", self.v.error)
+        self.assertEqual(self.v.schema, "IFC4")
+
+    def test_child_killed_for_memory_marks_error_and_keeps_web(self):
+        import subprocess
+        from unittest import mock
+
+        from . import bim_views
+
+        done = subprocess.CompletedProcess(args=[], returncode=-9, stdout="", stderr="")
+        with mock.patch("subprocess.run", return_value=done) as run:
+            bim_views._run_child(self.v.id)
+        self.assertIn("bim_analyze", run.call_args[0][0])
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, "error")
+        self.assertIn("메모리", self.v.error)
+
+    def test_child_timeout_marks_error(self):
+        import subprocess
+        from unittest import mock
+
+        from . import bim_views
+
+        with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="x", timeout=1)):
+            bim_views._run_child(self.v.id)
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, "error")
+        self.assertIn("끝나지 않아", self.v.error)
