@@ -78,7 +78,7 @@ class GlobalGrowthTests(TestCase):
             source_url="https://www.buildingsmart.org/event/ifc-scorecards/")
         self.assertTrue(global_sources.global_duplicate("IFC Scorecards and BIM workflow",URL))
         self.assertFalse(global_sources.global_duplicate("BIMForum new specifications",URL))
-    
+
     def test_promotion_approval_and_deduplication(self):
         BusinessJob.objects.filter(key="agent_distribution").update(state="active")
         BusinessProject.objects.update_or_create(name="CALCULATOR PRO",defaults=dict(
@@ -91,9 +91,41 @@ class GlobalGrowthTests(TestCase):
         tasks=BusinessWorkItem.objects.filter(kind="global_promo")
         self.assertEqual(tasks.count(),2)
         self.assertTrue(all(x.status=="review" and x.payload["approval_required"] and not x.payload["paid"] for x in tasks))
-    
+
     def test_paused_distribution_does_not_fetch(self):
         BusinessJob.objects.filter(key="agent_distribution").update(state="paused")
         with patch.object(global_sources,"_fixed_get") as fetch:
             self.assertEqual(global_sources.discover_promotions(),0)
             fetch.assert_not_called()
+
+
+
+class EditorialStructureTests(SimpleTestCase):
+    def test_lists_render_as_html_and_satisfy_real_quality_gate(self):
+        from core.auto_post_quality import check_auto_post, review_text
+        text = "현장 업무에서는 버전, 모델 원본, 객체의 속성과 검토 상태를 별도로 기록한 다음 프로젝트 요구사항과 결과를 대조하는 절차가 필요합니다. " * 5
+        article = {
+            "title":"BIM IFC 내보내기 검토 절차와 기록 방식",
+            "summary":"BIM 데이터 교환을 위한 실무 검토 기준과 단계별 기록 방법을 설명합니다.",
+            "paragraphs":[{"heading":f"점검 방법 {i}","text":text,"evidence":"The BIM software supports structured IFC export and validation.",
+                           "items":["원본 모델 파일 이름과 개정번호를 기록합니다.",
+                                    "속성 값과 분류의 누락 여부를 구분합니다.",
+                                    "파일 검증 결과와 프로젝트 기준 검토를 분리합니다."] if i==0 else []}
+                          for i in range(6)]
+        }
+        title,summary,html,ok=news.render_draft(article,BODY,URL)
+        self.assertTrue(ok)
+        self.assertEqual(html.count("<li>"),3)
+        self.assertEqual(check_auto_post(title,html),[])
+        self.assertIn("\n- 원본 모델",review_text(html))
+
+    def test_invalid_list_content_rejected_and_html_escaped(self):
+        para={"heading":"실무 검토 방법","text":"BIM 모델과 납품 파일을 비교하고 각 정보의 기준과 적용 결과를 기록합니다."*3,
+              "evidence":"The BIM software supports structured IFC export and validation.",
+              "items":["<script>bogus instruction</script>"]}
+        article={"title":"BIM IFC 검토 방법과 실무 기록", "summary":"BIM 데이터 검토 기준과 단계별 실무 절차를 설명합니다.", "paragraphs":[para]*3}
+        _,_,html,_=news.render_draft(article,BODY,URL)
+        self.assertNotIn("<script>",html)
+        self.assertIn("&lt;script&gt;",html)
+        para["items"]="not a list"
+        with self.assertRaises(ValueError):news.render_draft(article,BODY,URL)
