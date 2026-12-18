@@ -162,6 +162,146 @@ ABCHICKEND 문의 페이지입니다. 건설 실무, BIM, IT 자동화 콘텐츠
         transform: translateY(-2px);
     }
 
+    .contact-ask {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 24px;
+        padding: 32px 34px;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.07);
+        margin-bottom: 36px;
+        scroll-margin-top: 90px;
+    }
+
+    .contact-ask h2 {
+        margin: 0 0 6px;
+        font-size: 26px;
+        font-weight: 950;
+        color: #0f172a;
+    }
+
+    .contact-ask-lead {
+        margin: 0 0 20px;
+        color: #64748b;
+        font-size: 15.5px;
+        line-height: 1.7;
+    }
+
+    .contact-form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 16px;
+    }
+
+    .contact-form label {
+        display: grid;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 800;
+        color: #334155;
+    }
+
+    .contact-form .wide {
+        grid-column: 1 / -1;
+    }
+
+    .contact-form input[type="text"],
+    .contact-form select,
+    .contact-form textarea {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #d6dce4;
+        border-radius: 12px;
+        padding: 12px 14px;
+        font: inherit;
+        font-size: 16px;
+        color: #0f172a;
+        background: #fff;
+    }
+
+    .contact-form textarea {
+        min-height: 150px;
+        resize: vertical;
+        line-height: 1.65;
+    }
+
+    .contact-form input:focus,
+    .contact-form select:focus,
+    .contact-form textarea:focus {
+        outline: none;
+        border-color: #f97316;
+        box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18);
+    }
+
+    .contact-agree {
+        grid-column: 1 / -1;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #f8fafc;
+        color: #475569;
+        font-size: 13.5px;
+        line-height: 1.7;
+    }
+
+    .contact-agree label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+
+    .contact-agree input {
+        width: 20px;
+        height: 20px;
+        accent-color: #f97316;
+    }
+
+    .contact-trap {
+        position: absolute;
+        left: -10000px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .contact-submit {
+        grid-column: 1 / -1;
+        justify-self: start;
+        height: 52px;
+        padding: 0 30px;
+        border: 0;
+        border-radius: 999px;
+        background: #f97316;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 950;
+        cursor: pointer;
+        box-shadow: 0 12px 28px rgba(249, 115, 22, 0.32);
+    }
+
+    .contact-submit:hover {
+        background: #ea580c;
+    }
+
+    .contact-note {
+        margin: 0 0 16px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        font-weight: 800;
+        line-height: 1.55;
+    }
+
+    .contact-note.ok {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .contact-note.bad {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+
     @media (max-width: 900px) {
         .contact-page {
             padding: 50px 16px 70px;
@@ -172,6 +312,14 @@ ABCHICKEND 문의 페이지입니다. 건설 실무, BIM, IT 자동화 콘텐츠
         }
 
         .contact-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .contact-ask {
+            padding: 26px 20px;
+        }
+
+        .contact-form {
             grid-template-columns: 1fr;
         }
 
@@ -192,9 +340,40 @@ ABCHICKEND 문의 페이지입니다. 건설 실무, BIM, IT 자동화 콘텐츠
 
         <p>
             ABCHICKEND는 건설 실무, BIM, IT 자동화 정보와 직접 만든 업무용 프로그램을 공유하는 개인 사이트입니다.
-            콘텐츠 제안, 오류 수정 요청, 광고 및 제휴 문의는 아래 이메일로 연락해주세요.
+            업무 자동화 의뢰, 프로그램 문의, 콘텐츠 제안, 광고 및 제휴 문의는 아래 양식이나 이메일로 연락해주세요.
         </p>
     </div>
+
+    <section class="contact-ask" id="ask">
+        <h2>바로 문의하기</h2>
+        <p class="contact-ask-lead">회사 업무 자동화, 자동 수량산출, CAD, 광고·제휴 무엇이든 남겨 주세요. 적어 주신 연락처로 답장드립니다.</p>
+        {% if sent %}<p class="contact-note ok" role="status">문의를 받았습니다. 확인하고 연락드리겠습니다.</p>{% endif %}
+        {% if error %}<p class="contact-note bad" role="alert">{{ error }}</p>{% endif %}
+        <form class="contact-form" method="post" action="{% url 'contact' %}#ask">
+            {% csrf_token %}
+            <label>문의 분야
+                <select name="topic">{% for key, label in topics %}<option value="{{ key }}"{% if form.topic.value == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            </label>
+            <label>이름 또는 회사명
+                <input type="text" name="name" maxlength="60" autocomplete="name" required value="{{ form.name.value|default_if_none:'' }}">
+            </label>
+            <label class="wide">연락처 (이메일 또는 전화번호)
+                <input type="text" name="contact" maxlength="120" autocomplete="email" required value="{{ form.contact.value|default_if_none:'' }}">
+            </label>
+            <label class="wide">문의 내용
+                <textarea name="message" maxlength="3000" required placeholder="예: 회사에서 쓰는 물량 집계 엑셀을 도면에서 자동으로 채우고 싶어요.">{{ form.message.value|default_if_none:'' }}</textarea>
+            </label>
+            <div class="contact-agree">
+                <label><input type="checkbox" name="agree" value="1" required{% if form.agree.value %} checked{% endif %}> 개인정보 수집·이용에 동의합니다 (필수)</label>
+                수집 항목: 이름 또는 회사명, 연락처, 문의 내용 · 목적: 문의 답변과 상담 · 보유 기간: 받은 날부터 1년 뒤 파기<br>
+                동의하지 않으셔도 되지만, 그 경우 양식 대신 이메일로 문의해 주세요.
+            </div>
+            <input type="hidden" name="source" value="{{ form.source.value|default_if_none:'' }}">
+            <input type="hidden" name="started" value="{{ started }}">
+            <div class="contact-trap" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+            <button type="submit" class="contact-submit">문의 보내기</button>
+        </form>
+    </section>
 
     <div class="contact-grid">
 

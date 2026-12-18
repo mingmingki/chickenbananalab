@@ -17,7 +17,7 @@
         <p class="nav-label">관리 메뉴</p>
         <nav>
             <a class="selected" href="{% url 'business_center' %}" aria-current="page"><span aria-hidden="true">◈</span> 운영 개요</a>
-            {% if user.is_superuser %}<a href="{% url 'business_assets' %}"><span aria-hidden="true">▧</span> 사진 자료실</a><a href="{% url 'business_flow' %}"><span aria-hidden="true">▦</span> 앱·글·홍보 흐름</a><a href="{% url 'business_promotions' %}"><span aria-hidden="true">➚</span> 홍보 문구</a>{% endif %}
+            {% if user.is_superuser %}<a href="{% url 'business_assets' %}"><span aria-hidden="true">▧</span> 사진 자료실</a><a href="{% url 'business_flow' %}"><span aria-hidden="true">▦</span> 앱·글·홍보 흐름</a><a href="{% url 'business_promotions' %}"><span aria-hidden="true">➚</span> 홍보 문구</a><a href="{% url 'business_tools' %}"><span aria-hidden="true">✉</span> 도구·문의</a>{% endif %}
             <a href="#company"><span aria-hidden="true">◎</span> AI 조직·업무</a>
             {% if user.is_superuser %}<a href="{% url 'business_editorial' %}"><span aria-hidden="true">✎</span> 통합 글쓰기</a><a href="{% url 'business_connections' %}"><span aria-hidden="true">⌁</span> 계정·데이터 연동</a>{% endif %}
             <a href="#company-finance"><span aria-hidden="true">₩</span> 통합 재무</a>

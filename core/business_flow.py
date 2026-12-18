@@ -339,6 +339,10 @@ def today_actions(now=None, limit=7):
     def add(group, title, url, button):
         actions.append(dict(group=group, title=title, url=url, button=button, external=url.startswith("http")))
 
+    from .calc_models import BusinessLead
+    leads = BusinessLead.objects.filter(state="new").count()
+    if leads:
+        add("문의", f"새 문의 {leads}건 답장하기", reverse("business_tools") + "#leads", "보기")
     left = budget_left()
     if left < RESERVE_KRW:
         add("예산", "이번 달 AI 한도를 다 써서 새 글을 쓰지 못합니다", flow + "#policy", "한도 보기")

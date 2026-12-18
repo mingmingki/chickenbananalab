@@ -1157,7 +1157,9 @@ def about(request):
 
 
 def contact(request):
-    return render(request, "core/contact.html")
+    """예전 문의 화면. /contact/는 이제 calc_views.contact(문의 양식)가 맡는다."""
+    from .calc_views import contact as lead_contact
+    return lead_contact(request)
 
 
 @user_passes_test(admin_required)

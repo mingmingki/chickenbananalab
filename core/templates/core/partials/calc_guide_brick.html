@@ -1,0 +1,27 @@
+{% if site_lang == "en" %}
+<p class="calc-formula">Wall area = length × height − openings<br>Bricks = wall area × bricks per m² (rounded up)<br>Standard brick 190×90×57, 10 mm joints: 0.5B 75, 1.0B 149, 1.5B 224, 2.0B 298 per m²</p>
+{% else %}
+<p class="calc-formula">벽 면적 = 길이 × 높이 − 개구부<br>벽돌 장수 = 벽 면적 × 1㎡당 장수 (올림)<br>할증 포함 = 정미 장수 × (1 + 할증률 ÷ 100)</p>
+
+<h3>1㎡당 장수 (표준형 190×90×57, 줄눈 10mm)</h3>
+<div class="calc-table-scroll">
+  <table class="calc-table">
+    <thead><tr><th scope="col">쌓기 두께</th><th scope="col">1㎡당 정미 장수</th></tr></thead>
+    <tbody>
+      <tr><td>0.5B</td><td>75장</td></tr>
+      <tr><td>1.0B</td><td>149장</td></tr>
+      <tr><td>1.5B</td><td>224장</td></tr>
+      <tr><td>2.0B</td><td>298장</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>예시</h3>
+<p>길이 10m, 높이 2.7m 벽에 창문 1.8㎡가 있으면 벽 면적은 27 − 1.8 = 25.2㎡입니다. 1.0B로 쌓으면 25.2 × 149 = 3,755장이고, 시멘트벽돌 할증 5%를 더하면 3,943장입니다.</p>
+
+<h3>넣을 때 볼 것</h3>
+<ul>
+  <li>처음 할증률은 시멘트벽돌 5%, 붉은벽돌 3%입니다. 벽돌을 바꾸면 할증률도 같이 바뀌고, 직접 고칠 수도 있습니다.</li>
+  <li>모르타르와 쌓기 품은 계산하지 않습니다.</li>
+</ul>
+{% endif %}

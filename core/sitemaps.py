@@ -31,6 +31,7 @@ class StaticViewSitemap(SiteSitemap):
         "tech",
         "program",
         "program_download_page",
+        "calc_hub",
         "about",
         "contact",
         "terms",
@@ -68,3 +69,16 @@ class PostSitemap(SiteSitemap):
 
     def location(self, obj):
         return obj.get_absolute_url()
+
+
+class CalcSitemap(SiteSitemap):
+    """무료 건설 계산기 페이지(/calc/<slug>/)."""
+    changefreq = "monthly"
+    priority = 0.8
+
+    def items(self):
+        from .calculators import SLUGS
+        return list(SLUGS)
+
+    def location(self, item):
+        return reverse("calc_tool", args=[item])
