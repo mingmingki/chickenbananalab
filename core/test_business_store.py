@@ -1,4 +1,5 @@
-import base64,json
+import base64,hashlib,json
+from urllib.parse import urlsplit,parse_qs
 from unittest.mock import patch,MagicMock
 from django.contrib.auth import get_user_model
 from django.test import Client,TestCase,override_settings
@@ -11,8 +12,9 @@ from .business_company_models import BusinessFinanceRecord,BusinessAIReservation
 from .models import BusinessJob
 from . import business_store as store
 from . import business_store_gateway as gateway
+from . import business_store_views as views
 
-TEST_CONFIG=dict(ABC_STORE_TEST_ENABLED=True,ABC_STORE_TEST_CLIENT_KEY="test_ck_fakevalue123",ABC_STORE_TEST_SECRET_KEY="test_sk_fakevalue123",ABC_STORE_TEST_ORIGIN="https://www.abchickend.com",SITE_DOMAIN="www.abchickend.com")
+TEST_CONFIG=dict(ABC_STORE_NICE_SANDBOX_ENABLED=True,ABC_STORE_NICE_SANDBOX_CLIENT_KEY="S2_fakeclient1234567890",ABC_STORE_NICE_SANDBOX_SECRET_KEY="fakesecret1234567890",ABC_STORE_NICE_SANDBOX_ORIGIN="https://www.abchickend.com",SITE_DOMAIN="www.abchickend.com")
 @override_settings(**TEST_CONFIG)
 class StoreTests(TestCase):
     def setUp(self):
@@ -35,21 +37,30 @@ class StoreTests(TestCase):
         l=self.listing()
         o,new=store.make_order(l.pk,self.owner);self.assertTrue(new)
         return o
-    def payment(self,o,key="test_payment_key",status="DONE",balance=None,**kwargs):
+    def payment(self,o,key="TestPaymentTid001",status="paid",balance=None,**kwargs):
         if balance is None:balance=o.amount_krw
-        return dict(paymentKey=key,orderId=o.order_id,totalAmount=o.amount_krw,
-                    currency="KRW",type="NORMAL",status=status,balanceAmount=balance,**kwargs)
+        edi="2026-12-19T12:00:00+09:00"
+        signature=hashlib.sha256((key+str(o.amount_krw)+edi+TEST_CONFIG["ABC_STORE_NICE_SANDBOX_SECRET_KEY"]).encode()).hexdigest()
+        return dict(resultCode="0000",tid=key,orderId=o.order_id,amount=o.amount_krw,
+                    currency="KRW",payMethod="card",status=status,balanceAmt=balance,ediDate=edi,signature=signature,**kwargs)
+    def auth(self,o):
+        token="FAKEAUTHTOKEN"
+        client=TEST_CONFIG["ABC_STORE_NICE_SANDBOX_CLIENT_KEY"]
+        amount=str(o.amount_krw)
+        sign=hashlib.sha256((token+client+amount+TEST_CONFIG["ABC_STORE_NICE_SANDBOX_SECRET_KEY"]).encode()).hexdigest()
+        return dict(authResultCode="0000",clientId=client,authToken=token,signature=sign,
+                    orderId=o.order_id,amount=amount,tid="TestPaymentTid001",mallReserved=views.sign_state(o))
     def test_config_fail_closed(self):
         self.assertIsNotNone(gateway.config())
         with self.assertRaises(gateway.GatewayError):
             gateway._request("https://other.example/confirm","POST",{})
-        for overrides in ({"ABC_STORE_TEST_ENABLED":False},{"ABC_STORE_TEST_SECRET_KEY":"live_sk_not_allowed"},
-                          {"ABC_STORE_TEST_CLIENT_KEY":"live_ck_not_allowed"},
-                          {"ABC_STORE_TEST_ORIGIN":"https://other.example"},{"ABC_STORE_TEST_ORIGIN":"https://www.abchickend.com/path"}):
+        for overrides in ({"ABC_STORE_NICE_SANDBOX_ENABLED":False},{"ABC_STORE_NICE_SANDBOX_SECRET_KEY":"live_sk_not_allowed"},
+                          {"ABC_STORE_NICE_SANDBOX_CLIENT_KEY":"live_ck_not_allowed"},
+                          {"ABC_STORE_NICE_SANDBOX_ORIGIN":"https://other.example"},{"ABC_STORE_NICE_SANDBOX_ORIGIN":"https://www.abchickend.com/path"}):
             with self.settings(**overrides):self.assertIsNone(gateway.config())
-        with self.settings(ABC_STORE_TEST_ENABLED=False):
+        with self.settings(ABC_STORE_NICE_SANDBOX_ENABLED=False):
             with self.assertRaises(gateway.GatewayError):
-                gateway._request(gateway.API+"/confirm","POST",{})
+                gateway._request(gateway.API+"/TestPaymentTid001","POST",{})
             l=self.listing();self.assertEqual(store.make_order(l.pk,self.owner),(None,False))
     def test_listing_only_approved_snapshot(self):
         self.assertEqual(store.prepare_listing(self.product.pk),(None,False))
@@ -68,23 +79,23 @@ class StoreTests(TestCase):
         o=self.order()
         self.assertEqual(store.make_order(o.listing_id,self.owner),(o,False))
         with patch("core.business_store.gateway.confirm") as confirm:
-            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"1","test_payment_key"))
-            self.assertFalse(store.verify_order(o.pk,self.owner,"another","6600","test_payment_key"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"1","TestPaymentTid001"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,"another","6600","TestPaymentTid001"))
             self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","http://bad"))
             confirm.assert_not_called()
         with patch("core.business_store.gateway.confirm",return_value=self.payment(o)) as confirm:
-            self.assertTrue(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
-            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
+            self.assertTrue(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
             confirm.assert_called_once()
         o.refresh_from_db();self.assertEqual(o.state,"approved")
-        self.assertEqual(o.payment_key,"test_payment_key")
+        self.assertEqual(o.payment_key,"TestPaymentTid001")
         self.assertEqual(store.metrics(self.owner)["simulated"],6600)
         self.assertEqual(BusinessFinanceRecord.objects.count(),0)
     def test_provider_mismatch_and_unknown_never_grant(self):
         o=self.order()
-        invalid=self.payment(o);invalid["totalAmount"]=1
+        invalid=self.payment(o);invalid["amount"]=1
         with patch("core.business_store.gateway.confirm",return_value=invalid):
-            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
         o.refresh_from_db();self.assertEqual(o.state,"pending")
         with patch("core.business_store.gateway.lookup",side_effect=gateway.GatewayError()):
             self.assertIsNone(store.download(o.pk,self.owner))
@@ -94,8 +105,8 @@ class StoreTests(TestCase):
     def test_timeout_recovered_by_lookup_only(self):
         o=self.order()
         with patch("core.business_store.gateway.confirm",side_effect=gateway.GatewayError()) as confirm:
-            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
-            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
             confirm.assert_called_once()
         o.refresh_from_db();self.assertEqual(o.state,"pending")
         with patch("core.business_store.gateway.lookup",return_value=self.payment(o)) as lookup:
@@ -105,8 +116,8 @@ class StoreTests(TestCase):
     def test_revoked_and_partial_cancel(self):
         o=self.order()
         with patch("core.business_store.gateway.confirm",return_value=self.payment(o)):
-            self.assertTrue(store.verify_order(o.pk,self.owner,o.order_id,"6600","test_payment_key"))
-        with patch("core.business_store.gateway.lookup",return_value=self.payment(o,status="PARTIAL_CANCELED",balance=100)):
+            self.assertTrue(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
+        with patch("core.business_store.gateway.lookup",return_value=self.payment(o,status="partialCancelled",balance=100)):
             self.assertIsNone(store.download(o.pk,self.owner))
         o.refresh_from_db();self.assertEqual(o.state,"revoked")
         with patch("core.business_store.gateway.lookup",return_value=self.payment(o)) as lookup:
@@ -118,27 +129,40 @@ class StoreTests(TestCase):
         callback=reverse("business_test_return",args=[o.token])
         action=reverse("business_test_order_action",args=[o.token])
         dl=reverse("business_test_download",args=[o.token])
-        data={"orderId":o.order_id,"amount":"6600","paymentKey":"test_payment_key"}
+        data=self.auth(o)
         self.assertEqual(Client().get(url).status_code,404)
         other=get_user_model().objects.create_superuser("other","other@example.test","unused")
         c=Client();c.force_login(other);self.assertEqual(c.get(url).status_code,404)
         self.assertEqual(c.post(dl).status_code,404)
         self.assertEqual(self.client.get(dl).status_code,405)
         response=self.client.get(url)
-        self.assertContains(response,"test_ck_fakevalue123")
-        self.assertNotContains(response,"test_sk_fakevalue123")
+        self.assertContains(response,"S2_fakeclient1234567890")
+        self.assertNotContains(response,"fakesecret1234567890")
         self.assertEqual(response["Referrer-Policy"],"no-referrer")
+        self.assertContains(response,"https://sandbox-pay.nicepay.co.kr/v1/js/")
+        self.assertNotContains(response,"tosspayments")
         with patch("core.business_store.gateway.confirm") as confirm:
-            self.assertContains(self.client.get(callback,data),"아직 결제 승인이 아닙니다")
-            self.assertEqual(self.client.get(callback,{**data,"amount":"1"}).status_code,400)
+            self.assertEqual(self.client.get(callback,data).status_code,405)
+            self.assertEqual(self.client.post(callback,"amount=1",content_type="application/x-www-form-urlencoded").status_code,400)
+            from urllib.parse import urlencode
+            no_session=Client(enforce_csrf_checks=True)
+            for bad in ({"signature":"0"*64},{"mallReserved":"invalid"},{"clientId":"other"},{"orderId":"other"},{"tid":"../"}):
+                self.assertEqual(no_session.post(callback,urlencode({**data,**bad}),content_type="application/x-www-form-urlencoded").status_code,400)
+            returned=no_session.post(callback,urlencode(data),content_type="application/x-www-form-urlencoded")
+            self.assertEqual(returned.status_code,303)
+            ticket=parse_qs(urlsplit(returned["Location"]).query)["auth"][0]
+            self.assertContains(self.client.get(returned["Location"]),"아직 결제 승인이 아닙니다")
+            self.assertEqual(c.get(returned["Location"]).status_code,404)
             confirm.assert_not_called()
         o.refresh_from_db();self.assertEqual(o.state,"created")
         csrf=Client(enforce_csrf_checks=True);csrf.force_login(self.owner)
-        self.assertEqual(csrf.post(action,{"action":"confirm",**data}).status_code,403)
+        action_data={"action":"confirm","test_only":"yes","auth_ticket":ticket}
+        self.assertEqual(csrf.post(action,action_data).status_code,403)
         self.assertEqual(self.client.post(action,{"action":"confirm",**data}).status_code,400)
+        self.assertEqual(self.client.post(action,{**action_data,"auth_ticket":"tampered"}).status_code,400)
         before=list(BusinessJob.objects.values_list("pk","state","run_requested"))
         with patch("core.business_store.gateway.confirm",return_value=self.payment(o)):
-            self.assertRedirects(self.client.post(action,{"action":"confirm","test_only":"yes",**data}),url)
+            self.assertRedirects(self.client.post(action,action_data),url)
         with patch("core.business_store.gateway.lookup",return_value=self.payment(o)):
             self.assertEqual(self.client.post(dl).status_code,200)
             self.assertEqual(c.post(dl).status_code,404)
@@ -146,18 +170,30 @@ class StoreTests(TestCase):
         self.assertEqual(BusinessAIReservation.objects.count(),0)
         self.assertEqual(BusinessFinanceRecord.objects.count(),0)
     def test_gateway_request_shape_no_live_key(self):
-        o=self.order();o.payment_key="test_payment_key"
-        mock=MagicMock();mock.__enter__.return_value.geturl.return_value=gateway.API+"/confirm"
+        o=self.order();o.payment_key="TestPaymentTid001"
+        mock=MagicMock();mock.__enter__.return_value.geturl.return_value=gateway.API+"/TestPaymentTid001"
         mock.__enter__.return_value.read.return_value=json.dumps(self.payment(o)).encode()
         with patch("core.business_store_gateway.build_opener") as opener:
             opener.return_value.open.return_value=mock
-            self.assertEqual(gateway.confirm(o)["status"],"DONE")
+            self.assertEqual(gateway.confirm(o)["status"],"paid")
             request=opener.return_value.open.call_args.args[0]
             self.assertEqual(request.get_method(),"POST")
-            self.assertEqual(request.full_url,gateway.API+"/confirm")
-            self.assertEqual(json.loads(request.data),{"paymentKey":"test_payment_key","amount":6600,"orderId":o.order_id})
-            self.assertEqual(request.get_header("Authorization"),"Basic "+base64.b64encode(b"test_sk_fakevalue123:").decode())
-            self.assertEqual(request.get_header("Idempotency-key"),o.order_id)
+            self.assertEqual(request.full_url,gateway.API+"/TestPaymentTid001")
+            self.assertEqual(json.loads(request.data),{"amount":6600})
+            self.assertEqual(request.get_header("Authorization"),"Basic "+base64.b64encode(b"S2_fakeclient1234567890:fakesecret1234567890").decode())
+            self.assertIsNone(request.get_header("Idempotency-key"))
+    def test_legacy_toss_configuration_rejected(self):
+        with self.settings(ABC_STORE_NICE_SANDBOX_ENABLED=False,ABC_STORE_TEST_ENABLED=True,
+                           ABC_STORE_TEST_CLIENT_KEY="test_ck_fakevalue123",ABC_STORE_TEST_SECRET_KEY="test_sk_fakevalue123"):
+            self.assertIsNone(gateway.config())
+    def test_signature_required_for_provider_result(self):
+        o=self.order()
+        response=self.payment(o);response["signature"]="0"*64
+        with patch("core.business_store.gateway.confirm",return_value=response):
+            self.assertFalse(store.verify_order(o.pk,self.owner,o.order_id,"6600","TestPaymentTid001"))
+        o.refresh_from_db();self.assertEqual(o.state,"pending")
+        with patch("core.business_store.gateway.lookup",return_value=response):
+            self.assertIsNone(store.download(o.pk,self.owner))
     def test_board_and_listing_owner_only(self):
         page=reverse("business_test_store")
         self.assertEqual(Client().get(page).status_code,302)
@@ -169,6 +205,6 @@ class StoreTests(TestCase):
         self.assertEqual(self.client.post(action,{"action":"enable"}).status_code,400)
         self.assertRedirects(self.client.post(action,{"action":"enable","test_only":"yes"}),page)
         self.assertContains(self.client.get(page),"가상 승인액")
-        with self.settings(ABC_STORE_TEST_ENABLED=False):
+        with self.settings(ABC_STORE_NICE_SANDBOX_ENABLED=False):
             self.assertContains(self.client.get(page),"결제 테스트 비활성화")
             self.assertEqual(self.client.post(reverse("business_test_order_create",args=[l.pk]),{"test_only":"yes"}).status_code,400)

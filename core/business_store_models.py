@@ -32,7 +32,7 @@ class BusinessTestOrder(models.Model):
     updated_at=models.DateTimeField(auto_now=True)
     @property
     def order_id(self):
-        return "abc_test_"+self.token.hex
+        return "abc_nice_test_"+self.token.hex
     class Meta:
         ordering=["-created_at"]
         constraints=[models.CheckConstraint(condition=models.Q(amount_krw__gte=100,amount_krw__lte=1000000),name="bc_test_order_amount"),

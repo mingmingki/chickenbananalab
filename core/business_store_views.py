@@ -4,9 +4,10 @@ from django.contrib.auth.decorators import user_passes_test
 from django.http import Http404,HttpResponse,HttpResponseBadRequest
 from django.shortcuts import get_object_or_404,redirect,render
 from django.urls import reverse
-from django.utils.crypto import salted_hmac
+from django.core import signing
+from urllib.parse import urlencode
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_protect,csrf_exempt
 from django.views.decorators.http import require_GET,require_POST
 from .business_digital_models import BusinessDigitalProduct
 from .business_store_models import BusinessTestListing,BusinessTestOrder
@@ -68,30 +69,65 @@ def own_order(request,token):
     return get_object_or_404(BusinessTestOrder.objects.select_related("listing__product").defer(
         "listing__artifact","listing__product__artifact"),token=token,buyer=request.user)
 
+# Cross-site payment authentication cannot rely on a SameSite session cookie.
+# The provider signature and time-limited signed order state are checked on POST.
+# No database mutation/approval happens until the owner logs in and explicitly confirms.
+AUTH_SALT="abc.store.nice.auth.v1"
+STATE_SALT="abc.store.nice.state.v1"
+
+def state_payload(order):
+    return {"token":str(order.token),"buyer":order.buyer_id,"order":order.order_id,"amount":order.amount_krw}
+
+def sign_state(order):
+    return signing.dumps(state_payload(order),salt=STATE_SALT)
+
+def valid_state(order,value):
+    try:return signing.loads(value,salt=STATE_SALT,max_age=1800)==state_payload(order)
+    except (signing.BadSignature,TypeError,ValueError):return False
+
+def auth_ticket(order,tid):
+    return signing.dumps({**state_payload(order),"tid":tid},salt=AUTH_SALT)
+
+def ticket_tid(order,value):
+    try:
+        payload=signing.loads(value,salt=AUTH_SALT,max_age=900)
+        if not isinstance(payload,dict):return None
+        tid=payload.pop("tid",None)
+        return tid if payload==state_payload(order) and gateway.key_valid(tid) else None
+    except (signing.BadSignature,TypeError,ValueError):return None
+
 @never_cache
 @require_GET
 def order_page(request,token):
     order=own_order(request,token)
     cfg=gateway.config()
     checkout=None
+    ticket=request.GET.get("auth","")
+    if cfg and order.state=="created" and ticket_tid(order,ticket):
+        return headers(render(request,"core/business_test_checkout.html",dict(order=order,price=f"{order.amount_krw:,}",returned=True,auth_ticket=ticket)))
     if cfg and order.state=="created" and order.listing.enabled and store.matches_candidate(order.listing):
-        checkout=dict(clientKey=cfg["client"],customerKey=salted_hmac("abc.store.test.customer",str(request.user.pk)).hexdigest(),
-            amount=order.amount_krw,orderId=order.order_id,orderName=order.listing.title,
-            successUrl=cfg["origin"]+reverse("business_test_return",args=[token]),
-            failUrl=cfg["origin"]+reverse("business_test_failure",args=[token]))
+        checkout=dict(clientId=cfg["client"],method="card",amount=order.amount_krw,orderId=order.order_id,
+            goodsName=order.listing.title.encode("utf-8")[:40].decode("utf-8","ignore"),returnUrl=cfg["origin"]+reverse("business_test_return",args=[token]),
+            mallReserved=sign_state(order))
     return headers(render(request,"core/business_test_checkout.html",dict(order=order,checkout=checkout,
        gateway_ready=bool(cfg),price=f"{order.amount_krw:,}")))
 
+@csrf_exempt
 @never_cache
-@require_GET
+@require_POST
 def payment_return(request,token):
-    order=own_order(request,token)
-    # GET callback is informational only. No automatic server payment approval.
-    if order.state!="created":return headers(redirect("business_test_order",token=token))
-    if not gateway.config() or not store.valid_return(order,request.GET.get("orderId"),request.GET.get("amount"),request.GET.get("paymentKey")):
-        return headers(HttpResponseBadRequest("테스트 주문번호·금액·인증 키를 확인하세요. 승인하지 않았습니다."))
-    return headers(render(request,"core/business_test_checkout.html",dict(order=order,price=f"{order.amount_krw:,}",
-        returned=True,return_key=request.GET["paymentKey"])))
+    # NICEPAY sends application/x-www-form-urlencoded POST from a separate origin.
+    # This narrowly exempt endpoint cannot approve or alter any order.
+    if request.content_type!="application/x-www-form-urlencoded" or not gateway.config():
+        return headers(HttpResponseBadRequest("테스트 인증 요청이 아닙니다."))
+    order=get_object_or_404(BusinessTestOrder.objects.filter(state="created"),token=token)
+    data=request.POST
+    if not (valid_state(order,data.get("mallReserved","")) and gateway.valid_auth(data) and
+            store.valid_return(order,data.get("orderId"),data.get("amount"),data.get("tid"))):
+        return headers(HttpResponseBadRequest("테스트 인증 검증 실패. 승인하지 않았습니다."))
+    response=redirect(reverse("business_test_order",args=[token])+"?"+urlencode({"auth":auth_ticket(order,data["tid"])}))
+    response.status_code=303
+    return headers(response)
 
 @never_cache
 @require_GET
@@ -108,7 +144,9 @@ def order_action(request,token):
     op=request.POST.get("action")
     if op=="confirm":
         if request.POST.get("test_only")!="yes":return HttpResponseBadRequest("테스트 승인 확인이 필요합니다.")
-        ok=store.verify_order(order.pk,request.user,request.POST.get("orderId"),request.POST.get("amount"),request.POST.get("paymentKey"))
+        tid=ticket_tid(order,request.POST.get("auth_ticket",""))
+        if not tid:return HttpResponseBadRequest("유효한 나이스페이 인증 결과가 필요합니다.")
+        ok=store.verify_order(order.pk,request.user,order.order_id,str(order.amount_krw),tid)
         messages.info(request,"서버 테스트 승인 확인 완료." if ok else "승인 미확인. 재승인 대신 결제 상태 조회를 사용하세요.")
     elif op=="lookup":
         ok=store.reconcile(order.pk,request.user)
