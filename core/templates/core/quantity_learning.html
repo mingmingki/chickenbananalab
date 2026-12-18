@@ -1,0 +1,194 @@
+{% extends "core/base.html" %}
+
+{% block robots %}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block title %}수량산출 학습 현황 | ABCHICKEND{% endblock %}
+
+{% block content %}
+{% include "core/partials/admin_nav.html" with active="quantity_learning" %}
+
+<section class="ql-page">
+    <header class="ql-head">
+        <span class="ql-label">QUANTITY LEARNING</span>
+        <h1>수량산출 학습 현황</h1>
+        <p>검토 화면에서 사람이 확인하고 고친 답이 여기 쌓여요. 모든 현장의 답을 합쳐서, 다음에 올라오는 어떤 도면에도 씁니다.</p>
+    </header>
+
+    <div class="ql-cards">
+        <div class="ql-card primary"><span>쌓인 답</span><strong>{{ summary.events }}</strong><p>사람이 확인·고친 기록</p></div>
+        <div class="ql-card"><span>현장(작업)</span><strong>{{ summary.jobs }}</strong><p>답이 나온 작업 수</p></div>
+        <div class="ql-card"><span>답한 사람</span><strong>{{ summary.owners }}</strong><p>관리자 계정 수</p></div>
+        <div class="ql-card"><span>새 도면에 쓰는 레이어 이름</span><strong>{{ names_used }}</strong><p>알고 있는 이름 {{ names_total }}개 중</p></div>
+        <div class="ql-card"><span>기준 현장</span><strong>{{ seed_jobs }}</strong><p>손 산출과 맞춰 본 현장 (코드에 포함)</p></div>
+    </div>
+    {% if summary.events %}
+    <p class="ql-muted">첫 기록 {{ summary.first }} · 마지막 기록 {{ summary.last }}
+        {% for k in kinds %} · {{ k.label }} {{ k.count }}{% endfor %}</p>
+    {% else %}
+    <p class="ql-empty">아직 쌓인 답이 없어요. 수량산출 검토 화면에서 레이어를 확인하거나, 임의로 정한 값을 고치면 여기부터 쌓입니다.</p>
+    {% endif %}
+
+    <details class="ql-rules">
+        <summary>어떻게 배우나요?</summary>
+        <ul>
+            <li>레이어 이름: 현장 {{ rules.name_jobs }}개 이상에서 {{ rules.name_share }}% 넘게 같은 답이면 새 도면에서 그 역할로 읽어요 (도면 모양과 어긋나면 쓰지 않아요).</li>
+            <li>레이어 이름 속 단어(CONC, 벽체 등): 답 {{ rules.word_votes }}개 이상, {{ rules.word_share }}% 넘게 같으면 모양만으로 정하기 어려울 때 힌트로 써요.</li>
+            <li>숫자(슬래브 두께, 보 춤, 기초 두께 등): 다른 현장에서 넣은 값의 중앙값으로 시작해요.</li>
+            <li>선택값(강종, 배근 표기, 지하외벽 바깥면 거푸집): 현장 {{ rules.choice_jobs }}개 이상에서 {{ rules.choice_share }}% 넘게 같으면 도면에 없을 때 그 값으로 시작해요. 굴착 방식·외벽 마감처럼 현장마다 다른 것은 그 현장에만 써요.</li>
+            <li>도면에 적힌 값과 사람이 직접 넣은 값이 언제나 먼저예요. 배운 값은 화면에 "(다른 현장 입력값)"으로 표시돼요.</li>
+        </ul>
+    </details>
+
+    <div class="ql-grid">
+        <section class="ql-box">
+            <h2>배운 숫자</h2>
+            {% if values %}
+            <table class="ql-table">
+                <thead><tr><th>항목</th><th>새 도면 시작값</th><th>현장 수</th></tr></thead>
+                <tbody>
+                {% for v in values %}<tr><td>{{ v.label }}</td><td><b>{{ v.value }}</b></td><td>{{ v.jobs }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+            {% else %}<p class="ql-muted">아직 없어요.</p>{% endif %}
+        </section>
+
+        <section class="ql-box">
+            <h2>배운 선택값</h2>
+            {% if choices %}
+            <table class="ql-table">
+                <thead><tr><th>항목</th><th>가장 많은 답</th><th>현장</th><th>상태</th></tr></thead>
+                <tbody>
+                {% for c in choices %}<tr><td>{{ c.label }}</td><td><b>{{ c.value }}</b></td><td>{{ c.jobs }}/{{ c.total }}</td>
+                    <td><span class="ql-tag{% if c.used %} on{% endif %}">{{ c.status }}</span></td></tr>{% endfor %}
+                </tbody>
+            </table>
+            {% else %}<p class="ql-muted">아직 없어요.</p>{% endif %}
+        </section>
+    </div>
+
+    <section class="ql-box">
+        <h2>레이어 이름 <small>{{ names_used }}개 사용 중 / {{ names_total }}개</small></h2>
+        {% if names %}
+        <div class="ql-scroll">
+        <table class="ql-table">
+            <thead><tr><th>레이어 이름</th><th>역할</th><th>현장 수</th><th>같은 답</th><th>상태</th></tr></thead>
+            <tbody>
+            {% for n in names %}<tr><td class="ql-mono">{{ n.name }}</td><td class="ql-nowrap">{{ n.role }}</td><td>{{ n.jobs }}</td><td>{{ n.share }}%</td>
+                <td><span class="ql-tag{% if n.used %} on{% endif %}">{{ n.status }}</span></td></tr>{% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}<p class="ql-muted">아직 없어요.</p>{% endif %}
+    </section>
+
+    <section class="ql-box">
+        <h2>레이어 이름 속 단어 <small>힌트로 쓰는 단어 {{ words_used }}개</small></h2>
+        {% if words %}
+        <div class="ql-words">
+            {% for w in words %}<span class="ql-word{% if w.used %} on{% endif %}" title="답 {{ w.total }}개 중 {{ w.votes }}개 ({{ w.share }}%)">{{ w.word }} → {{ w.role }}</span>{% endfor %}
+        </div>
+        {% else %}<p class="ql-muted">아직 없어요.</p>{% endif %}
+    </section>
+
+    <section class="ql-box">
+        <h2>최근 답 <small>최신 {{ shown_limit }}개까지</small></h2>
+        <nav class="ql-filter">
+            <a href="?"{% if not kind %} class="on"{% endif %}>전체</a>
+            {% for k in kind_options %}<a href="?kind={{ k.kind }}"{% if kind == k.kind %} class="on"{% endif %}>{{ k.label }}</a>{% endfor %}
+        </nav>
+        {% if events %}
+        <div class="ql-scroll">
+        <table class="ql-table ql-events">
+            <thead><tr><th><input type="checkbox" id="ql-all" aria-label="모두 고르기"></th><th>시각</th><th>종류</th><th>작업</th><th>사람</th><th>내용</th></tr></thead>
+            <tbody>
+            {% for e in events %}<tr><td><input type="checkbox" class="ql-pick" value="{{ e.id }}" aria-label="기록 {{ e.id }} 고르기"></td>
+                <td class="ql-nowrap">{{ e.at }}</td><td><span class="ql-kind ql-kind-{{ e.kind }}">{{ e.kind_label }}</span></td>
+                <td class="ql-nowrap">{{ e.job }}</td><td class="ql-nowrap">{{ e.owner }}</td><td>{{ e.text }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div class="ql-actions">
+            <button type="button" id="ql-forget" disabled>고른 답 지우기</button>
+            <span id="ql-msg" class="ql-muted">틀린 답만 골라 지우세요. 지운 답은 다시 배울 때 빠지고, 되돌릴 수 없어요.</span>
+        </div>
+        {% else %}<p class="ql-muted">아직 없어요.</p>{% endif %}
+    </section>
+</section>
+
+<script>
+(function () {
+    var button = document.getElementById("ql-forget");
+    if (!button) return;
+    var all = document.getElementById("ql-all");
+    var picks = Array.prototype.slice.call(document.querySelectorAll(".ql-pick"));
+    function chosen() { return picks.filter(function (p) { return p.checked; }).map(function (p) { return Number(p.value); }); }
+    function refresh() { var n = chosen().length; button.disabled = !n; button.textContent = n ? "고른 답 " + n + "개 지우기" : "고른 답 지우기"; }
+    picks.forEach(function (p) { p.addEventListener("change", refresh); });
+    if (all) all.addEventListener("change", function () { picks.forEach(function (p) { p.checked = all.checked; }); refresh(); });
+    function csrf() { var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
+    button.addEventListener("click", function () {
+        var ids = chosen();
+        if (!ids.length || !window.confirm("고른 답 " + ids.length + "개를 지울까요? 되돌릴 수 없어요.")) return;
+        button.disabled = true;
+        fetch("{% url 'api_quantity_learning_forget' %}", {
+            method: "POST", credentials: "same-origin",
+            headers: {"Content-Type": "application/json", "X-CSRFToken": csrf()},
+            body: JSON.stringify({ids: ids})
+        }).then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+          .then(function (res) {
+              if (!res.ok) { document.getElementById("ql-msg").textContent = res.d.error || "지우지 못했어요."; refresh(); return; }
+              window.location.reload();
+          })
+          .catch(function () { document.getElementById("ql-msg").textContent = "지우지 못했어요. 다시 해 주세요."; refresh(); });
+    });
+})();
+</script>
+
+<style>
+.ql-page { max-width: 1120px; margin: 0 auto; padding: 28px 24px 60px; box-sizing: border-box; }
+.ql-head h1 { margin: 6px 0 8px; font-size: 26px; color: #10302a; }
+.ql-head p { margin: 0 0 20px; color: #4d5f59; line-height: 1.6; }
+.ql-label { font-size: 12px; letter-spacing: .12em; color: #2f9e83; font-weight: 700; }
+.ql-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.ql-card { background: #fff; border: 1px solid #e1e7e4; border-radius: 14px; padding: 16px; }
+.ql-card span { display: block; font-size: 13px; color: #4d5f59; }
+.ql-card strong { display: block; font-size: 28px; margin: 6px 0 2px; color: #10302a; }
+.ql-card p { margin: 0; font-size: 12px; color: #7a8a85; }
+.ql-card.primary { background: #e9f7f2; border-color: #bfe6d8; }
+.ql-muted { color: #7a8a85; font-size: 13px; }
+.ql-empty { background: #fff8e6; border: 1px solid #f2dfae; border-radius: 12px; padding: 12px 14px; color: #6b5a2a; }
+.ql-rules { background: #fff; border: 1px solid #e1e7e4; border-radius: 14px; padding: 12px 16px; margin: 14px 0; }
+.ql-rules summary { cursor: pointer; font-weight: 700; color: #10302a; }
+.ql-rules li { margin: 6px 0; color: #3d4f49; line-height: 1.55; font-size: 14px; }
+.ql-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.ql-box { background: #fff; border: 1px solid #e1e7e4; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+.ql-box h2 { font-size: 17px; margin: 0 0 12px; color: #10302a; }
+.ql-box h2 small { font-size: 12px; font-weight: 400; color: #7a8a85; margin-left: 6px; }
+.ql-scroll { max-height: 520px; overflow: auto; -webkit-overflow-scrolling: touch; }
+.ql-scroll .ql-table { min-width: 560px; }
+.ql-scroll .ql-events { min-width: 860px; }
+.ql-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ql-table th { text-align: left; color: #4d5f59; font-weight: 600; border-bottom: 1px solid #e1e7e4; padding: 6px 8px; position: sticky; top: 0; background: #fff; }
+.ql-table td { border-bottom: 1px solid #f0f3f2; padding: 6px 8px; vertical-align: top; color: #23352f; }
+.ql-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; max-width: 260px; }
+.ql-nowrap { white-space: nowrap; }
+.ql-tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #f0f3f2; color: #5c6d67; white-space: nowrap; }
+.ql-tag.on { background: #dff4ec; color: #1d7a62; font-weight: 600; }
+.ql-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.ql-word { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #f0f3f2; color: #5c6d67; }
+.ql-word.on { background: #dff4ec; color: #1d7a62; font-weight: 600; }
+.ql-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ql-filter a { font-size: 13px; padding: 4px 11px; border-radius: 999px; border: 1px solid #e1e7e4; color: #3d4f49; text-decoration: none; }
+.ql-filter a.on { background: #10302a; border-color: #10302a; color: #fff; }
+.ql-kind { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #f0f3f2; white-space: nowrap; }
+.ql-kind-correct { background: #fde9e4; color: #a2402a; }
+.ql-kind-confirm { background: #e4f1fb; color: #24618f; }
+.ql-kind-value, .ql-kind-choice { background: #eef0fd; color: #4450a0; }
+.ql-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.ql-actions button { border: 0; border-radius: 10px; padding: 9px 16px; background: #c8452c; color: #fff; font-weight: 700; cursor: pointer; }
+.ql-actions button:disabled { background: #d9dfdc; color: #7a8a85; cursor: default; }
+@media (max-width: 720px) { .ql-page { padding: 18px 12px 40px; } .ql-head h1 { font-size: 22px; } }
+</style>
+{% endblock %}

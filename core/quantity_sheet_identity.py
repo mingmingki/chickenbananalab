@@ -34,6 +34,7 @@ OTHER_LABEL = re.compile(
 MAX_TEXTS = 20000
 MAX_INSERTS = 5000
 MAX_BLOCK_TEXTS = 20000
+MAX_DIMENSIONS = 5000
 MAX_BLOCK_DEPTH = 8
 INDEX_TITLE = re.compile(r"도면목록|DRAWINGINDEX|DRAWINGLIST|SHEETINDEX|SHEETLIST", re.I)
 SCALE_LIKE = re.compile(r"^(?:NONE|N\.?S\.?|\d+\s*/\s*\d+|1\s*:\s*\d+|A\d\s*[:=].*)$", re.I)
@@ -202,6 +203,99 @@ def _placed_texts(insert, rows):
     return placed
 
 
+def _xref_reference(insert, block, decode):
+    """The file an xref insert names and its XCLIP window (drawing coordinates), when it has one:
+    a sheet often inserts one site-wide xref per frame, each clipped to its own part."""
+    found = {}
+    try:
+        path = decode(block.block.dxf.get("xref_path", "") or "")
+        if path:
+            found["xref_file"] = block_key(path)
+    except Exception:
+        pass
+    try:
+        from ezdxf import xclip
+        clip = xclip.XClip(insert)
+        if clip.has_clipping_path and clip.is_clipping_enabled:
+            points = [(float(v.x), float(v.y)) for v in clip.get_wcs_clipping_path().vertices]
+            if len(points) == 2:
+                (ax, ay), (bx, by) = points
+                points = [(ax, ay), (bx, ay), (bx, by), (ax, by)]
+            if len(points) >= 3:
+                found["clip"] = points
+                found["clip_inverted"] = bool(getattr(clip, "is_inverted_clip", False))
+    except Exception:
+        pass
+    return found
+
+
+def _point_in(polygon, x, y):
+    hit, j = False, len(polygon) - 1
+    for i, (xi, yi) in enumerate(polygon):
+        xj, yj = polygon[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-12) + xi:
+            hit = not hit
+        j = i
+    return hit
+
+
+def _xref_files(evidence_by_file):
+    """{comparable name: file} of the drawings that can stand in for an xref insert."""
+    return {block_key(name): name for name in evidence_by_file}
+
+
+def file_geometry(file, evidence_by_file, names=None):
+    """Member lines of one drawing with those of the xrefs it inserts (placed and clipped as drawn):
+    plan sets often keep the whole framing in one xref and give each sheet only the labels. A
+    family the drawing draws itself is never taken from an xref as well."""
+    evidence = evidence_by_file.get(file) or {}
+    own = evidence.get("geometry") or {}
+    segments, paths = list(own.get("segments") or []), list(own.get("paths") or [])
+    names = names if names is not None else _xref_files(evidence_by_file)
+    own_families = {s[4] for s in segments}
+    added = False
+    for insert in evidence.get("inserts") or []:
+        if not insert.get("xref"):
+            continue
+        source = names.get(insert.get("xref_file") or "") or names.get(insert.get("name") or "")
+        if not source or source == file:
+            continue
+        other = evidence_by_file.get(source) or {}
+        geometry = other.get("geometry") or {}
+        if not geometry.get("segments"):
+            continue
+        bx, by = (other.get("base") or (0.0, 0.0))[:2]
+        angle = math.radians(insert.get("rotation") or 0.0)
+        cos, sin = math.cos(angle), math.sin(angle)
+        sx, sy = insert.get("sx") or 1.0, insert.get("sy") or insert.get("sx") or 1.0
+        ix, iy = insert["x"], insert["y"]
+        clip, inverted = insert.get("clip"), bool(insert.get("clip_inverted"))
+
+        def place(x, y):
+            x, y = (x - bx) * sx, (y - by) * sy
+            return ix + x * cos - y * sin, iy + x * sin + y * cos
+
+        def kept(x, y):
+            return not clip or _point_in(clip, x, y) != inverted
+
+        for ax, ay, cx, cy, family in geometry["segments"]:
+            if family in own_families:
+                continue
+            (px, py), (qx, qy) = place(ax, ay), place(cx, cy)
+            if kept((px + qx) / 2, (py + qy) / 2):
+                segments.append((px, py, qx, qy, family))
+                added = True
+        for family, points in geometry.get("paths") or []:
+            if family in own_families:
+                continue
+            moved = [place(x, y) for x, y in points]
+            if any(kept(x, y) for x, y in moved):
+                paths.append((family, moved))
+    if not added:
+        return own
+    return {"segments": segments, "paths": paths, "truncated": bool(own.get("truncated"))}
+
+
 def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
     """Compact title-block evidence of one drawing; resolved across files later.
 
@@ -221,7 +315,7 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
         if template:
             templates.append(dict(template, name=block_key(block.name)))
             form_blocks.add(block.name)
-    inserts, texts, block_texts, cache = [], [], [], {}
+    inserts, texts, block_texts, cache, dimensions = [], [], [], {}, []
     for entity in msp:
         kind = entity.dxftype()
         if kind == "INSERT" and len(inserts) < MAX_INSERTS:
@@ -232,6 +326,8 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
                             "x": float(entity.dxf.insert.x), "y": float(entity.dxf.insert.y),
                             "sx": float(entity.dxf.get("xscale", 1) or 1), "sy": float(entity.dxf.get("yscale", 1) or 1),
                             "rotation": float(entity.dxf.get("rotation", 0) or 0)})
+            if inserts[-1]["xref"]:
+                inserts[-1].update(_xref_reference(entity, block, decode))
             for attrib in entity.attribs:
                 if len(texts) < MAX_TEXTS:
                     texts.append({"text": _entity_text(attrib, decode), "x": float(attrib.dxf.insert.x),
@@ -251,15 +347,20 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
             if text:
                 texts.append({"text": text, "x": float(entity.dxf.insert.x), "y": float(entity.dxf.insert.y),
                               "h": _height(entity), "layer": entity.dxf.get("layer"), "handle": entity.dxf.get("handle")})
+        elif kind == "DIMENSION" and len(dimensions) < MAX_DIMENSIONS:
+            found = _dimension(entity)
+            if found:
+                dimensions.append(found)
     from . import quantity_geometry
     try:
         geometry = quantity_geometry.collect_segments(doc, skip_blocks=form_blocks)
     except Exception as exc:  # member lengths are extra evidence; identity must not depend on them
         logger.warning("quantity_geometry_collect_failed error=%s", str(exc)[:200])
         geometry = {"segments": [], "paths": [], "truncated": False}
-    return {"version": 2, "source_member_sha": source_member_sha,
+    return {"version": 2, "source_member_sha": source_member_sha, "base": [float(base[0]), float(base[1])],
             "self_template": _template(msp, decode, base), "templates": templates,
             "inserts": inserts, "texts": texts, "block_texts": block_texts, "geometry": geometry,
+            "dimensions": dimensions,
             "truncated": len(inserts) >= MAX_INSERTS or len(texts) >= MAX_TEXTS,
             "block_texts_truncated": len(block_texts) >= MAX_BLOCK_TEXTS}
 
@@ -348,17 +449,144 @@ def normalize_mark(text):
     return value
 
 
-def frame_texts(sheet, evidence):
-    """Texts inside one frame, model space and block contents, without its own title-block values."""
+def _dimension(entity):
+    """A linear dimension as {value, x, y, axis}: where its number sits, and "x" when it measures
+    across (a column section's width) or "y" when it measures up (its depth)."""
+    try:
+        value = entity.dxf.get("actual_measurement")
+        if value is None:
+            value = entity.get_measurement()
+        value = float(getattr(value, "magnitude", value))
+        a, b = entity.dxf.get("defpoint2"), entity.dxf.get("defpoint3")
+        middle = entity.dxf.get("text_midpoint")
+    except Exception:
+        return None
+    if a is None or b is None or not value > 0:
+        return None
+    if middle is None:
+        middle = ((a.x + b.x) / 2, (a.y + b.y) / 2)
+    angle = float(entity.dxf.get("angle", 0) or 0) % 180.0
+    if entity.dxf.get("dimtype", 0) & 7 == 1:  # aligned: measured along its own points
+        angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x)) % 180.0
+    axis = "x" if min(angle, 180.0 - angle) < 10 else "y" if abs(angle - 90.0) < 10 else None
+    if axis is None:
+        return None
+    return {"value": round(value, 1), "x": float(middle[0]), "y": float(middle[1]), "axis": axis}
+
+
+FRAME_MARGIN = 0.02  # tables and notes drawn a little past the form's border still belong to its sheet
+
+
+def _box_distance(box, x, y):
+    x0, y0, x1, y1 = box
+    return math.hypot(max(x0 - x, 0.0, x - x1), max(y0 - y, 0.0, y - y1))
+
+
+def _in_frame(sheet, others, x, y):
+    """Inside the frame, or just past its border and nearer to it than to any other frame."""
+    box = sheet["frame_bbox"]
+    gap = _box_distance(box, x, y)
+    if gap == 0:
+        return True
+    reach = FRAME_MARGIN * max(box[2] - box[0], box[3] - box[1])
+    if gap > reach:
+        return False
+    return all(_box_distance(other["frame_bbox"], x, y) > gap for other in others or ()
+               if other is not sheet and other.get("frame_bbox"))
+
+
+def frame_dimensions(sheet, evidence, others=()):
+    """Dimensions whose number sits inside one frame (or just past its border, see frame_texts)."""
     if not sheet.get("frame_bbox"):
         return []
-    x0, y0, x1, y1 = sheet["frame_bbox"]
+    return [d for d in evidence.get("dimensions") or [] if _in_frame(sheet, others, d["x"], d["y"])]
+
+
+def frame_texts(sheet, evidence, others=()):
+    """Texts inside one frame, model space and block contents, without its own title-block values.
+    With ``others`` (the file's other frames), texts just past the border that no other frame is
+    nearer to count too: a schedule's first column often starts a little left of the form."""
+    if not sheet.get("frame_bbox"):
+        return []
     own = set(sheet.get("text_handles") or [])
     rows = [dict(text, source="model_space") for text in evidence.get("texts", [])
-            if x0 <= text["x"] <= x1 and y0 <= text["y"] <= y1 and text.get("handle") not in own]
+            if _in_frame(sheet, others, text["x"], text["y"]) and text.get("handle") not in own]
     rows += [dict(text, source="block") for text in evidence.get("block_texts", [])
-             if x0 <= text["x"] <= x1 and y0 <= text["y"] <= y1]
+             if _in_frame(sheet, others, text["x"], text["y"])]
     return rows
+
+
+PLAIN_LABEL_LAYER = re.compile(r"^0?$|TEXT|TXT|TEX|NAME|MARK|TAG", re.I)
+
+
+def plain_label_layer(layer):
+    """A layer that says nothing of the member ("0", "TEXT", "D 0 TEXT"): a mark written on it is
+    read by what the schedules define it as."""
+    return bool(PLAIN_LABEL_LAYER.search(str(layer or "").strip()))
+
+
+SPLIT_PIECE = re.compile(r"^-?[A-Z0-9]{1,3}$")
+SPLIT_LETTERS = re.compile(r"^[A-Z]{1,3}$")
+
+
+def join_split_marks(texts):
+    """Marks typed as separate texts side by side ("B" "G" "1A" → "BG1A", "1r" "G" "1" → "1RG1"):
+    some schedules write the level prefix, the member letters and the number in their own text
+    sizes. Pieces on one baseline, each starting within one letter of the end of the one before,
+    join when they read [prefix] letters number and the whole is a mark; everything else is kept."""
+    pieces = []
+    for index, text in enumerate(texts):
+        key = re.sub(r"\s+", "", _norm(text.get("text"))).upper()
+        if SPLIT_PIECE.match(key) and text.get("h"):
+            pieces.append((index, key))
+    if len(pieces) < 2:
+        return texts
+    pieces.sort(key=lambda item: (texts[item[0]]["y"], texts[item[0]]["x"]))
+    rows, current = [], []
+    for item in pieces:
+        text = texts[item[0]]
+        if current and abs(text["y"] - texts[current[-1][0]]["y"]) > 0.3 * max(text["h"], texts[current[-1][0]]["h"]):
+            rows.append(current)
+            current = []
+        current.append(item)
+    if current:
+        rows.append(current)
+    joined, used = [], set()
+    for row in rows:
+        row.sort(key=lambda item: texts[item[0]]["x"])
+        chains, chain = [], [row[0]]
+        for item in row[1:]:
+            last, text = texts[chain[-1][0]], texts[item[0]]
+            end = last["x"] + 0.75 * last["h"] * len(chain[-1][1])
+            if 0 < text["x"] - last["x"] and text["x"] - end <= 0.9 * max(last["h"], text["h"]):
+                chain.append(item)
+            else:
+                chains.append(chain)
+                chain = [item]
+        chains.append(chain)
+        for chain in chains:
+            keys = [key for _i, key in chain]
+            for start in range(len(keys)):
+                for stop in (start + 3, start + 2):
+                    part = keys[start:stop]
+                    if stop > len(keys) or len(part) < 2:
+                        continue
+                    letters = 1 if len(part) == 3 else 0
+                    if not (SPLIT_LETTERS.match(part[letters]) and part[-1][:1].isdigit()):
+                        continue
+                    mark = normalize_mark("".join(part))
+                    indexes = [i for i, _k in chain[start:stop]]
+                    if mark and not used.intersection(indexes):
+                        first, letter, last = texts[indexes[0]], texts[indexes[letters]], texts[indexes[-1]]
+                        height = max(texts[i]["h"] for i in indexes)
+                        middle = (first["x"] + last["x"] + 0.75 * last["h"] * len(part[-1])) / 2
+                        # placed so its middle is where the pieces' middle was: tables pair marks by x
+                        joined.append(dict(letter, text=mark, x=middle - 0.375 * height * len(mark), y=first["y"],
+                                           h=height, joined=len(indexes)))
+                        used.update(indexes)
+    if not joined:
+        return texts
+    return [text for index, text in enumerate(texts) if index not in used] + joined
 
 
 def sheet_marks(sheet, evidence, texts=None):
@@ -379,22 +607,141 @@ def sheet_marks(sheet, evidence, texts=None):
     return rows[:MAX_SHEET_MARKS]
 
 
+def schedule_families(sheets):
+    """{mark: "walls" | "beams"} of the marks the schedule tables define as one of them: labels
+    drawn on a plain layer (inside a block of marks on layer 0) are read by what their schedule says."""
+    found = {}
+    for rows in sheets.values():
+        for sheet in rows:
+            for table in sheet.get("tables") or []:
+                if table.get("category") in ("walls", "beams") and table.get("mark"):
+                    found.setdefault(table["mark"], set()).add(table["category"])
+    return {mark: next(iter(kinds)) for mark, kinds in found.items() if len(kinds) == 1}
+
+
+CAPTION_REFERENCE = re.compile(r"참\s*조|참\s*고|REFER|SEE\s", re.I)
+CAPTION_PLAN = re.compile(r"평면도|주심도")
+CAPTION_TITLE_SHARE = 0.4  # a plan caption is set in type at least this share of the title block's
+
+
+def plan_captions(sheet, evidence, texts):
+    """Captions of the plans drawn in one floor-plan frame ("101동 지하1층 구조평면도"): plan titles
+    naming floors, in type at least CAPTION_TITLE_SHARE of the title block's, notes referring to
+    another plan left out. [{"text", "x" (middle), "y", "h", "levels"}]."""
+    from .quantity_member_links import parse_sheet_scope
+    if parse_sheet_scope(sheet.get("drawing_title"))["kind"] != "floor_plan":
+        return []
+    own = set(sheet.get("text_handles") or [])
+    title_h = max((t.get("h") or 0 for t in evidence.get("texts", []) if t.get("handle") in own), default=0)
+    found, seen = [], set()
+    for text in texts:
+        value = re.sub(r"\s+", " ", _norm(text.get("text"))).strip()
+        height = float(text.get("h") or 0)
+        if not CAPTION_PLAN.search(value) or CAPTION_REFERENCE.search(value) or height < CAPTION_TITLE_SHARE * title_h:
+            continue
+        levels = parse_sheet_scope(value)["levels"]
+        key = (value, round(float(text["x"])), round(float(text["y"])))
+        if not levels or key in seen:
+            continue
+        seen.add(key)
+        found.append({"text": value, "x": float(text["x"]) + len(value) * 0.4 * height, "y": float(text["y"]),
+                      "h": height, "levels": tuple(levels)})
+    return found
+
+
+def _caption_bands(captions, frame, below):
+    """One box per caption: the plan over it (``below``: captions under their drawings) up to the
+    next caption over it, or under it down to the next caption under it; captions side by side
+    share the width at the midpoints between them."""
+    tall = 3.0 * max([c["h"] for c in captions] + [1.0])
+    boxes = []
+    for caption in captions:
+        row = sorted((c for c in captions if abs(c["y"] - caption["y"]) <= tall), key=lambda c: c["x"])
+        at = next(i for i, c in enumerate(row) if c is caption)
+        left = (row[at - 1]["x"] + caption["x"]) / 2.0 if at > 0 else frame[0]
+        right = (caption["x"] + row[at + 1]["x"]) / 2.0 if at + 1 < len(row) else frame[2]
+        pad = 2.0 * (caption["h"] or 1.0)
+        if below:
+            over = [c["y"] for c in captions if c["y"] > caption["y"] + tall and left <= c["x"] <= right]
+            boxes.append([left, caption["y"] - pad, right, (min(over) - pad) if over else frame[3]])
+        else:
+            under = [c["y"] for c in captions if c["y"] < caption["y"] - tall and left <= c["x"] <= right]
+            boxes.append([left, (max(under) + pad) if under else frame[1], right, caption["y"] + pad])
+    return boxes
+
+
+def plan_parts(sheet, evidence, texts):
+    """Parts of a frame drawing plans of different floors under their own captions (a basement
+    plan over the ground floor's, the second floor beside the typical floor): [{"frame_bbox",
+    "drawing_title", "texts"}], [] when the frame draws one floor. Captions sit under their
+    drawings on most sheets, over them on some: the side keeping more member marks in the parts
+    is the sheet's."""
+    captions = plan_captions(sheet, evidence, texts)
+    if len({c["levels"] for c in captions}) < 2 or not sheet.get("frame_bbox"):
+        return []
+    marks = [t for t in texts if normalize_mark(t.get("text"))]
+    best = None
+    for below in (True, False):
+        boxes = _caption_bands(captions, sheet["frame_bbox"], below)
+        kept = sum(1 for t in marks if any(b[0] <= t["x"] <= b[2] and b[1] <= t["y"] <= b[3] for b in boxes))
+        if best is None or kept > best[0]:
+            best = (kept, boxes)
+    building = re.search(r"\d{2,4}\s*동", _norm(sheet.get("drawing_title") or ""))
+    parts = []
+    for caption, box in zip(captions, best[1]):
+        title = caption["text"]
+        if building and not re.search(r"\d{2,4}\s*동", title):
+            title = re.sub(r"\s+", "", building.group(0)) + " " + title
+        inside = [t for t in texts if box[0] <= t["x"] <= box[2] and box[1] <= t["y"] <= box[3]]
+        parts.append({"frame_bbox": [round(v, 3) for v in box], "drawing_title": title, "texts": inside})
+    return parts
+
+
 def attach_sheet_identity(parsed, evidence_by_file):
-    """Store per-file sheets (with mark labels, tables and notes) and index rows on the parse result."""
+    """Store per-file sheets (with mark labels, tables and notes) and index rows on the parse result.
+    A frame drawing plans of several floors under their own captions also gets ``parts``: one
+    sheet per caption with its own marks, measures and levels (the frame itself stays whole for
+    the sheet registry)."""
     from . import quantity_geometry, quantity_levels, quantity_schedules
 
     sheets = resolve_cad_sheets(evidence_by_file)
+    frame_text = {}
     for file, rows in sheets.items():
         for sheet in rows:
-            texts = frame_texts(sheet, evidence_by_file[file])
+            texts = frame_text[id(sheet)] = join_split_marks(frame_texts(sheet, evidence_by_file[file], rows))
             sheet["marks"] = sheet_marks(sheet, evidence_by_file[file], texts)
             try:
-                sheet.update(quantity_schedules.read_sheet_content(texts, sheet.get("drawing_title")))
+                sheet.update(quantity_schedules.read_sheet_content(texts, sheet.get("drawing_title"),
+                                                                   frame_dimensions(sheet, evidence_by_file[file], rows)))
             except Exception as exc:  # tables are extra evidence; identity must not depend on them
                 logger.warning("quantity_sheet_content_failed file=%s error=%s", file, str(exc)[:200])
                 sheet.update(tables=[], notes=[], specs=[])
             try:
-                measured = quantity_geometry.measure_sheet(sheet, evidence_by_file[file].get("geometry"), texts, normalize_mark)
+                parts = plan_parts(sheet, evidence_by_file[file], texts)
+            except Exception as exc:  # a frame left whole only loses the floor split
+                logger.warning("quantity_plan_parts_failed file=%s error=%s", file, str(exc)[:200])
+                parts = []
+            if parts:
+                sheet["parts"] = []
+                for part in parts:
+                    piece = {k: v for k, v in sheet.items() if k not in ("marks", "tables", "parts", "geometry", "levels")}
+                    piece.update(frame_bbox=part["frame_bbox"], drawing_title=part["drawing_title"],
+                                 split_from=sheet.get("drawing_title"), tables=[])
+                    piece["marks"] = sheet_marks(piece, evidence_by_file[file], part["texts"])
+                    frame_text[id(piece)] = part["texts"]
+                    sheet["parts"].append(piece)
+    hints = schedule_families(sheets)
+    names = _xref_files(evidence_by_file)
+    for file, rows in sheets.items():
+        try:
+            geometry = file_geometry(file, evidence_by_file, names)
+        except Exception as exc:
+            logger.warning("quantity_xref_geometry_failed file=%s error=%s", file, str(exc)[:200])
+            geometry = evidence_by_file[file].get("geometry")
+        for sheet in [s for row in rows for s in [row] + list(row.get("parts") or [])]:
+            texts = frame_text[id(sheet)]
+            try:
+                measured = quantity_geometry.measure_sheet(sheet, geometry, texts, normalize_mark, hints)
             except Exception as exc:
                 logger.warning("quantity_geometry_measure_failed file=%s error=%s", file, str(exc)[:200])
                 measured = None
@@ -459,12 +806,38 @@ def resolve_cad_sheets(evidence_by_file):
                 claimed.update(row["text_handles"])
                 rows.append(row)
         _complete_frames(rows, evidence, texts)
+        rows = _drop_nested_frames(rows)
         if not rows:
             rows = _fallback_rows(file, evidence, texts, groups)
         _prefer_floor_titles(rows, texts)
         rows.sort(key=lambda row: (natural_key(row["drawing_number"]), row["frame_bbox"] or [0, 0]))
         result[file] = rows
     return result
+
+
+NESTED_SHARE = 0.3  # a guessed frame this much inside a form's frame is a block within that sheet
+
+
+def _overlap(a, b):
+    return max(min(a[2], b[2]) - max(a[0], b[0]), 0.0) * max(min(a[3], b[3]) - max(a[1], b[1]), 0.0)
+
+
+def _drop_nested_frames(rows):
+    """Frames guessed from a repeated block (not a known form) lying mostly inside a frame placed
+    from a known form: a block repeated within the sheets (a key plan's box, a level note), whose
+    'title' is a caption of the sheet's own drawings and 'number' a nearby note ("FSL-50")."""
+    known = [r["frame_bbox"] for r in rows if r.get("method") == "template_labels" and r.get("frame_bbox")]
+    if not known:
+        return rows
+    kept = []
+    for row in rows:
+        box = row.get("frame_bbox")
+        if row.get("method") != "template_labels" and box:
+            area = (box[2] - box[0]) * (box[3] - box[1])
+            if area > 0 and any(_overlap(box, other) >= NESTED_SHARE * area for other in known):
+                continue
+        kept.append(row)
+    return kept
 
 
 FLOOR_WORDS = re.compile(r"\d+\s*층|지하|지상|지붕|옥탑|기초|기준층|PIT|피트", re.I)
@@ -733,11 +1106,17 @@ def build_sheet_registry(sheets_by_file, evidence_by_file=None, index_entries=No
     else:
         entries = parse_drawing_index(sheets_by_file, evidence_by_file) if evidence_by_file else []
     sequence = {}
+    index_numbers = {s["drawing_number"] for s in sheets if s["drawing_number"] and INDEX_TITLE.search(_compact(s.get("drawing_title")))}
     prefixes = {number_prefix(s["drawing_number"]) for s in sheets if s["drawing_number"]}
     prefixes |= {number_prefix(e["drawing_number"]) for e in entries}
     for prefix in sorted(prefixes):
         frames = [s for s in sheets if s["drawing_number"] and number_prefix(s["drawing_number"]) == prefix]
         listed = [e for e in entries if number_prefix(e["drawing_number"]) == prefix]
+        if listed and all(e["drawing_number"] in index_numbers for e in listed) and len(frames) > len(listed):
+            # an index read as nothing but its own number (the list itself is drawn as blocks or a
+            # picture) cannot define the set: every other frame would be left out
+            issues.append({"reason": "drawing_index_unread", "prefix": prefix, "listed": len(listed), "frames": len(frames)})
+            listed = []
         sequence[prefix] = _sequence_from_index(listed, frames, issues) if listed else _sequence_numeric(frames)
     return {"sheets": sheets, "sequence": sequence, "index_entries": entries, "issues": issues}
 

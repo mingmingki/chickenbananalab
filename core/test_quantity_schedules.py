@@ -407,3 +407,158 @@ class PipelineTests(SimpleTestCase):
         self.assertTrue(any(r[1] == "G1" and r[2] == "다른 영역 참고 표기(합계 제외)" for r in placements))
         for name in ("일람표 정의", "도면 주기·문구"):
             self.assertTrue(all(cell.data_type != "f" for row in workbook[name] for cell in row))
+
+
+def _t(text, x, y, h=120.0):
+    return {"text": text, "x": x, "y": y, "h": h}
+
+
+class ColumnSectionScheduleTests(SimpleTestCase):
+    """A column schedule (as drawn for 오정613) whose row labels are spread out with spaces and repeated left of every
+    entry, a location row per entry, and the section drawn with dimension lines (no size text)."""
+
+    def texts(self):
+        rows = []
+        for x0, mark, location, bars in ((0, "C201", "지상2층~지상15층", "16-HD 25"), (5400, "TC202", "지하2층~지상1층", "20-HD 25")):
+            rows += [_t("부          호", x0 - 2960, 0), _t(mark, x0, 0),
+                     _t("단             면", x0 - 2911, -1554, 90),
+                     _t("위             치", x0 - 2911, -3053, 90), _t(location, x0 - 349, -3050, 90),
+                     _t("주             근", x0 - 2911, -3291, 90), _t(bars, x0 - 109, -3290, 90),
+                     _t("띠철근(단   부)", x0 - 2937, -3529, 90), _t("HD10@200", x0 - 150, -3525, 90),
+                     _t("띠철근(중앙부)", x0 - 2937, -3769, 90), _t("HD10@300", x0 - 150, -3765, 90)]
+        return rows
+
+    def dims(self):
+        return [{"value": 500.0, "x": 141, "y": -660, "axis": "x"}, {"value": 700.0, "x": -664, "y": -1565, "axis": "y"},
+                {"value": 50.0, "x": 100, "y": -900, "axis": "x"},  # a cover dimension, too short to be the size
+                {"value": 600.0, "x": 5541, "y": -660, "axis": "x"}]  # a square column dimensioned once
+
+    def test_spaced_labels_location_rows_and_dimensioned_sections(self):
+        found = {t["mark"]: t for t in qs.read_tables(self.texts(), dimensions=self.dims())}
+        c201 = found["C201"]["rows"][0]
+        self.assertEqual(found["C201"]["category"], "columns")
+        self.assertEqual(c201["values"], {"main_bar": "16-HD 25", "hoop_end": "HD10@200", "hoop_mid": "HD10@300",
+                                          "size": "500 X 700"})
+        self.assertEqual(c201["levels"], [str(n) for n in range(2, 16)])
+        tc202 = found["TC202"]["rows"][0]
+        self.assertEqual((tc202["values"]["size"], tc202["levels"]), ("600 X 600", ["B2", "B1", "1"]))
+        # without dimensions the sizes stay unknown, the bars are read all the same
+        plain = {t["mark"]: t for t in qs.read_tables(self.texts())}
+        self.assertNotIn("size", plain["C201"]["rows"][0]["values"])
+        self.assertEqual(plain["C201"]["rows"][0]["values"]["main_bar"], "16-HD 25")
+
+    def test_basement_to_ground_ranges(self):
+        self.assertEqual(qs.parse_level_text("지하2층~지상1층"), ["B2", "B1", "1"])
+        self.assertEqual(qs.parse_level_text("지하2층~지하1층"), ["B2", "B1"])
+
+    def test_dimensions_are_kept_with_where_their_numbers_sit(self):
+        doc = ezdxf.new()
+        msp = doc.modelspace()
+        msp.add_linear_dim(base=(0, 500), p1=(0, 0), p2=(500, 0)).render()
+        msp.add_linear_dim(base=(-300, 0), p1=(0, 0), p2=(0, 700), angle=90).render()
+        found = sid.extract_sheet_evidence(doc)["dimensions"]
+        self.assertEqual(sorted((d["axis"], d["value"]) for d in found), [("x", 500.0), ("y", 700.0)])
+
+
+class WallSectionScheduleTests(SimpleTestCase):
+    """지하외벽 일람표 drawn as sections (as 오정613's S03-401): the mark over per-level blocks of
+    bars tagged (INT.)/(EXT.), grouped by VER./HOR. on the right, THK on the left, a level label under."""
+
+    def texts(self):
+        out = []
+        for x0, mark in ((7008, "RW1"), (17808, "RW2")):
+            t = lambda text, dx, y, h=210.0: out.append({"text": text, "x": x0 + dx, "y": y, "h": h})
+            t(mark, 0, 16920, 300.0)
+            t("VER.", 3877, 12517); t("HD 16 @ 200 (INT.)", 565, 12498); t("HD 19 @ 200 (EXT.)", 565, 12051)
+            t("HOR.", 3877, 11358); t("HD 13 @ 300 (INT.)", 565, 11338); t("HD 13 @ 300 (EXT.)", 565, 10891)
+            t("THK:400mm", -2684, 10967); t("HD 19 @ 200 (EXT.VER) : ADD BAR", 566, 10218); t("B1", 701, 9560)
+            t("VER.", 3877, 8250); t("HD 16 @ 200 (INT.)", 565, 8214); t("HD 22 @ 200 (EXT.)", 565, 7783)
+            t("HOR.", 3877, 7436); t("HD 13 @ 200 (INT.)", 565, 7387); t("HD 13 @ 200 (EXT.)", 565, 7011)
+            t("THK:500mm", -2684, 7594); t("HD 25 @ 200 (EXT.VER) : ADD BAR", 566, 6582); t("B2", 701, 5959)
+        return out
+
+    def test_each_level_block_gives_a_row_with_both_faces(self):
+        found = {t["mark"]: t for t in qs.read_tables(self.texts())}
+        self.assertEqual(set(found), {"RW1", "RW2"})
+        rows = {r["levels_text"]: r for r in found["RW1"]["rows"]}
+        self.assertEqual(found["RW1"]["category"], "walls")
+        self.assertEqual(rows["B1"]["values"], {"vertical_bar": "HD16@200", "vertical_bar_ext": "HD19@200",
+                                                "horizontal_bar": "HD13@300", "horizontal_bar_ext": "HD13@300",
+                                                "add_bar": "HD19@200", "thickness": "400"})
+        self.assertEqual((rows["B2"]["values"]["vertical_bar_ext"], rows["B2"]["values"]["add_bar"], rows["B2"]["levels"]),
+                         ("HD22@200", "HD25@200", ["B2"]))
+
+    def test_detail_headers_side_by_side_give_a_row_per_storey_band(self):
+        """구미공단4 S-656~658: "BASEWALL DETAIL BW1 (THK:400mm)" over each section, floor labels down the
+        section, per band one row of vertical bars (one per face) then one of horizontal bars."""
+        out = []
+        for x0, head in ((0, "BASEWALL DETAIL BW1 (THK:400mm)"), (5850, "BASEWALL DETAIL rW2 (THK:1,000mm)")):
+            t = lambda text, dx, y, h=120.0: out.append({"text": text, "x": x0 + dx, "y": y, "h": h})
+            t(head, 0, 9000, 150.0)
+            t("GL", 3700, 7550, 150.0); t("1F", 545, 6130, 150.0)
+            t("UHD19@200", 865, 4880); t("UHD19@200", 2560, 4880); t("HD13@200", 745, 4450); t("HD13@200", 2680, 4450)
+            t("HD13@200(ADD.BAR)", 2580, 3010); t("HD10@200(V)x200(H)", 2550, 2770)
+            if x0 == 0:
+                t("B1", 545, 2330, 150.0)
+            t("HD16@200", 865, 1110); t("HD16@200", 2560, 1110); t("HD13@200", 745, 770); t("HD13@200", 2680, 770)
+            t("B2", 545, -1170, 150.0)
+        found = {t["mark"]: t for t in qs.read_tables(out)}
+        self.assertEqual(set(found), {"BW1", "RW2"})
+        rows = {r["levels_text"]: r for r in found["BW1"]["rows"]}
+        self.assertEqual(set(rows), {"B1", "B2"})
+        self.assertEqual(rows["B1"]["values"], {"vertical_bar": "UHD19@200", "vertical_bar_ext": "UHD19@200",
+                                                "horizontal_bar": "HD13@200", "horizontal_bar_ext": "HD13@200",
+                                                "add_bar": "HD13@200", "thickness": "400"})
+        self.assertEqual((rows["B2"]["values"]["vertical_bar"], rows["B2"]["levels"]), ("HD16@200", ["B2"]))
+        # no B1 label: one wall from the 1F slab down to B2, its first bars on both storeys
+        (rw2,) = found["RW2"]["rows"]
+        self.assertEqual((rw2["levels"], rw2["values"]["vertical_bar"], rw2["values"]["thickness"]),
+                         (["B2", "B1"], "UHD19@200", "1000"))
+
+    def test_plain_layer_labels_are_read_by_their_schedule(self):
+        sheets = {"a.dwg": [{"tables": [{"mark": "RW1", "category": "walls"}, {"mark": "G1", "category": "beams"},
+                                        {"mark": "C1", "category": "columns"}]}],
+                  "b.dwg": [{"tables": [{"mark": "X1", "category": "walls"}, {"mark": "X1", "category": "beams"}]}]}
+        self.assertEqual(sid.schedule_families(sheets), {"RW1": "walls", "G1": "beams"})  # X1 is both: unread
+
+
+class SplitMarkScheduleTests(SimpleTestCase):
+    """Parking schedules (as 구미공단4's S-651~654) typing each mark as three texts: the level prefix and
+    the number small, the member letter large ("B" "G" "1A"); a mark written at the left of its cell."""
+
+    def mark(self, prefix, letter, number, x, y):
+        return [_t(prefix, x, y, 84.0), _t(letter, x + 150, y, 120.0), _t(number, x + 300, y, 84.0)]
+
+    def test_split_marks_join_where_their_pieces_stood(self):
+        texts = self.mark("B", "G", "1A", 2770, 0) + self.mark("1r", "G", "1", 5570, 0) + [
+            _t("W1", 9000, 0), _t("단 부", 3124, -500), _t("8", 12000, 0, 84.0), _t("X", 12150, 0)]
+        joined = {t["text"]: t for t in sid.join_split_marks(texts)}
+        self.assertTrue({"BG1A", "1RG1", "W1", "단 부", "8", "X"} <= set(joined))
+        self.assertNotIn("G", joined)
+        middle = qs._center(joined["BG1A"])
+        self.assertAlmostEqual(middle, (2770 + 3070 + 0.75 * 84 * 2) / 2, delta=1)
+
+    def test_end_and_centre_columns_stay_with_a_mark_written_left_in_its_cell(self):
+        texts = [_t("부  호", 2079, 15270)] + self.mark("B", "G", "1", 2770, 15270) + self.mark("B", "G", "1A", 5570, 15270)
+        texts += [_t("단 부", 3124, 13524), _t("중앙부", 4470, 13524), _t("전단면", 5870, 13524),
+                  _t("크  기", 2079, 13284), _t("400 x 600", 3740, 13284, 90.0), _t("400 x 600", 5840, 13284, 90.0),
+                  _t("상부근", 2055, 13044), _t("8-UHD19", 3057, 13044, 90.0), _t("3-UHD19", 4457, 13044, 90.0),
+                  _t("3-UHD19", 5857, 13044, 90.0),
+                  _t("늑  근", 2079, 12564), _t("HD10@150", 2999, 12564, 90.0), _t("HD10@250", 4399, 12564, 90.0),
+                  _t("HD10@200", 5799, 12564, 90.0)]
+        found = {t["mark"]: t for t in qs.read_tables(sid.join_split_marks(texts))}
+        self.assertEqual([(r["position"], r["values"].get("top_bar")) for r in found["BG1"]["rows"]],
+                         [("단 부", "8-UHD19"), ("중앙부", "3-UHD19")])
+        self.assertEqual([(r["position"], r["values"]["stirrup"]) for r in found["BG1A"]["rows"]], [("전단면", "HD10@200")])
+
+    def test_column_labels_close_to_the_first_mark_and_their_hoop_zones(self):
+        texts = [_t("층수", 2658, 15116), _t("부  호", 3049, 15116), _t("BC1", 3733, 15116), _t("BC1A", 5413, 15116),
+                 _t("크  기", 3049, 13223), _t("500 x 700", 4150, 13223, 90.0), _t("600 x 800", 5830, 13223, 90.0),
+                 _t("주  근", 3049, 12983), _t("20-UHD22", 4132, 12983, 90.0), _t("28-UHD22", 5812, 12983, 90.0),
+                 _t("주대근", 3025, 12743), _t("HD10@250", 4106, 12743, 90.0), _t("HD13@250", 5786, 12743, 90.0),
+                 _t("T/B근", 3065, 12503), _t("HD10@150", 4106, 12503, 90.0), _t("HD13@150", 5786, 12503, 90.0)]
+        found = {t["mark"]: t for t in qs.read_tables(texts)}
+        self.assertEqual(found["BC1"]["category"], "columns")
+        self.assertEqual(found["BC1"]["rows"][0]["values"], {"size": "500 x 700", "main_bar": "20-UHD22",
+                                                             "hoop_mid": "HD10@250", "hoop_end": "HD10@150"})
+        self.assertEqual(found["BC1A"]["rows"][0]["values"]["hoop_end"], "HD13@150")

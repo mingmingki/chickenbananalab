@@ -161,3 +161,50 @@ class PipelineIntegrationTests(SimpleTestCase):
         self.assertIn("CAD 비교", sources[0])
         self.assertTrue(any("C3" in r and "AI·CAD 개수 다름" in r for r in sources))
         self.assertTrue(all(cell.data_type != "f" for row in workbook["부재 배치 근거"] for cell in row))
+
+
+class PlanPartTests(SimpleTestCase):
+    """A frame drawing two floors under their own captions links each floor's marks to its own plan."""
+
+    def upload(self, captions, marks):
+        plans = xref_host([("S-204", "101동 지하1층 구조평면도")])
+        msp = plans.modelspace()
+        for text, y in captions:
+            msp.add_text(text, dxfattribs={"insert": (250, y), "height": 4, "layer": "0_STR_TEXT"})
+        for mark, ys in marks:
+            for i, y in enumerate(ys):
+                msp.add_text(mark, dxfattribs={"insert": (120 + 40 * i, y), "height": 3, "layer": "0_STR_GIRDER_NAME-APT"})
+        ev = evidence(**{"XR-FORM-A(A3).dxf": form_doc()}, plans=plans)
+        parsed = {name: {"source_member_sha": "sha-" + name} for name in ev}
+        sid.attach_sheet_identity(parsed, ev)
+        return parsed
+
+    def occurrences(self, parsed):
+        matrix = links.build_member_links(parsed)
+        plans = matrix["plans"]
+        found = {}
+        for row in matrix["marks"]:
+            for occ in row["occurrences"]:
+                found[row["mark"]] = (plans[occ["plan"]]["levels"], occ["count"])
+        return [p["levels"] for p in plans if p["drawing_number"] == "S-204"], found
+
+    def test_captions_under_their_plans(self):
+        parsed = self.upload([("101동 지하1층 구조평면도", 330), ("101동 1층 구조평면도", 60)],
+                             [("BTG1", [400, 420, 440, 460, 480]), ("1TG1", [150, 200, 250])])
+        sheet = parsed["plans"]["sheets"][0]
+        self.assertEqual([p["drawing_title"] for p in sheet["parts"]], ["101동 지하1층 구조평면도", "101동 1층 구조평면도"])
+        levels, found = self.occurrences(parsed)
+        self.assertEqual(levels, [["B1"], ["1"]])
+        self.assertEqual(found, {"BTG1": (["B1"], 5), "1TG1": (["1"], 3)})
+
+    def test_captions_over_their_plans(self):
+        parsed = self.upload([("101동 지하1층 구조평면도", 560), ("101동 1층 구조평면도", 290)],
+                             [("BTG1", [400, 420, 440, 460, 480]), ("1TG1", [150, 200, 250])])
+        _levels, found = self.occurrences(parsed)
+        self.assertEqual(found, {"BTG1": (["B1"], 5), "1TG1": (["1"], 3)})
+
+    def test_one_floor_per_frame_has_no_parts(self):
+        parsed = self.upload([("101동 지하1층 구조평면도", 330), ("1층 구조평면도 참조", 60)], [("BTG1", [400, 420])])
+        self.assertNotIn("parts", parsed["plans"]["sheets"][0])
+        levels, found = self.occurrences(parsed)
+        self.assertEqual(levels, [["B1"]])

@@ -32,6 +32,7 @@
                 <p class="adm-side-label">운영</p>
                 <a href="{% url 'site_stats' %}"{% if active == 'stats' %} class="is-active" aria-current="page"{% endif %}>사이트 통계</a>
                 <a href="{% url 'member_manage' %}"{% if active == 'members' %} class="is-active" aria-current="page"{% endif %}>회원 관리</a>
+                <a href="{% url 'quantity_learning' %}"{% if active == 'quantity_learning' %} class="is-active" aria-current="page"{% endif %}>수량산출 학습</a>
             </div>
             <div class="adm-side-group adm-side-tools">
                 <p class="adm-side-label">도구</p>

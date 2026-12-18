@@ -171,6 +171,42 @@ class FloorRuleTests(SimpleTestCase):
         self.assertAlmostEqual(one["concrete"]["beam"], expected_beams, places=2)
         self.assertTrue(any("춤이 도면에 없어" in n for n in one["notes"]))
 
+    def test_beam_bottoms_lie_in_the_slab_soffit(self):
+        links = {
+            "plans": [{"drawing_number": "S-3", "kind": "floor_plan", "section": "101동"},
+                      {"drawing_number": "S-2", "kind": "floor_plan", "section": "101동"}],
+            "schedule_rows": [[{"values": {"size": "500 X 1,300"}}]],
+            "marks": [{"category": "beams", "mark": "TG1", "specs": [{"rows": 0}],
+                       "occurrences": [{"plan": 0, "count": 1, "measured": {"widths": {"500": 10000}}}]}],
+        }
+        one = self.rows(links)["1"]
+        sides = 2 * (1.3 - 0.21) * 10  # the bottom (0.5 x 10 m) is in the 460 - 30 m² soffit
+        self.assertAlmostEqual(one["formwork"]["al_horizontal"], 460 - 30, places=1)
+        self.assertAlmostEqual(one["formwork"]["al_vertical"], 60 * 2.64 + sides, places=1)
+
+    def test_basement_outer_walls_are_cast_against_the_shoring(self):
+        b1 = lambda take: next(r for r in take["buildings"][0]["rows"] if r["key"] == "B1")  # noqa: E731
+        wall_h = 3.5 - 0.21
+        shored = ft.build_takeoff(self.model(), excavation="CIP등 흙막이공사")
+        self.assertAlmostEqual(b1(shored)["formwork"]["euro"], (100 - 40) * wall_h, places=1)  # 40 m outer face: no form
+        self.assertTrue(any("합벽" in n for n in b1(shored)["notes"]))
+        item = next(a for a in shored["assumed"] if a["key"] == "basement_outer_form")
+        self.assertEqual(item["edit"]["value"], "한 면 (흙막이 합벽)")
+        self.assertAlmostEqual(item["amount"], 40 * wall_h, places=1)
+        open_cut = ft.build_takeoff(self.model(), excavation="오픈컷")
+        self.assertAlmostEqual(b1(open_cut)["formwork"]["euro"], 100 * wall_h, places=1)
+        person = ft.build_takeoff(self.model(), excavation="CIP등 흙막이공사", overrides={"basement_outer_form": "양면"})
+        self.assertAlmostEqual(b1(person)["formwork"]["euro"], 100 * wall_h, places=1)
+        # what enough other jobs chose is used where the method leaves it open, never over an open cut
+        learned = ft.build_takeoff(self.model(), excavation="CIP등 흙막이공사", learned={"override:basement_outer_form": "양면"})
+        self.assertAlmostEqual(b1(learned)["formwork"]["euro"], 100 * wall_h, places=1)
+        self.assertIn("다른 현장 입력값", next(a for a in learned["assumed"] if a["key"] == "basement_outer_form")["value"])
+        open_learned = ft.build_takeoff(self.model(), excavation="오픈컷", learned={"override:basement_outer_form": "한 면 (흙막이 합벽)"})
+        self.assertAlmostEqual(b1(open_learned)["formwork"]["euro"], 100 * wall_h, places=1)
+        take = person["buildings"][0]
+        self.assertAlmostEqual(take["approximate_totals"]["formwork"]["total"],
+                               sum(r["formwork"]["total"] for r in take["rows"] if r["approximate"]), places=0)
+
     def test_openings_add_the_wall_above_and_below_and_stairs_are_estimated(self):
         model = self.model()
         model["buildings"][0]["plans"][1]["measure"].update(window_gaps=20.0, window_gap_area=4.0)
@@ -181,6 +217,60 @@ class FloorRuleTests(SimpleTestCase):
         self.assertAlmostEqual(one["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2, places=2)
         self.assertAlmostEqual(one["formwork"]["stair"], 10 * ft.STAIR_FORM_PER_M2, places=2)
         self.assertTrue(any("개구부" in n for n in one["notes"]))
+
+    def test_a_floor_without_stair_lines_takes_the_nearest_drawn_stair(self):
+        rows = {r["key"]: r for r in ft.build_takeoff(self.model())["buildings"][0]["rows"]}
+        # floor 2 draws no stair; floor 1's 10 m² stacks above it
+        self.assertAlmostEqual(rows["2"]["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2, places=2)
+        self.assertTrue(any("계단 선이 없어" in n for n in rows["2"]["notes"]))
+        self.assertEqual(rows["B1"]["concrete"]["stair"], 0)  # basements keep to their own plans
+
+    def test_the_window_schedule_height_replaces_the_assumed_opening_height(self):
+        model = self.model()
+        model["buildings"][0]["plans"][1]["measure"].update(window_gaps=20.0, window_gap_area=4.0)
+        listed = ft.build_takeoff(model, opening_heights={("101동", "1"): 1.5})
+        one = {r["key"]: r for r in listed["buildings"][0]["rows"]}["1"]
+        self.assertAlmostEqual(one["concrete"]["wall"], 30 * 2.64 + 4.0 * (2.64 - 1.5), places=2)
+        self.assertTrue(any("개구부 높이 1.5m 창호일람표" in n for n in one["notes"]))
+        self.assertNotIn("window_height", {a["key"] for a in listed["assumed"]})
+        # the building's own height serves its storeys without an architectural plan
+        whole = ft.build_takeoff(model, opening_heights={("101동", None): 1.2})
+        one = {r["key"]: r for r in whole["buildings"][0]["rows"]}["1"]
+        self.assertAlmostEqual(one["concrete"]["wall"], 30 * 2.64 + 4.0 * (2.64 - 1.2), places=2)
+        # a height a person set wins over the schedule
+        person = ft.build_takeoff(model, overrides={"window_height": 2.0}, opening_heights={("101동", "1"): 1.5})
+        one = {r["key"]: r for r in person["buildings"][0]["rows"]}["1"]
+        self.assertAlmostEqual(one["concrete"]["wall"], 30 * 2.64 + 4.0 * (2.64 - 2.0), places=2)
+
+    def test_columns_labelled_only_on_the_column_layout_sheets(self):
+        # 구미공단4: 지하1층 구조평면도 labels the beams, the 주심도 set (whole floor + enlarged parts) the columns
+        links = {
+            "plans": [{"drawing_number": "S-2", "kind": "floor_plan", "section": "101동", "levels": ["1"]},
+                      {"drawing_number": "S-608", "kind": "floor_plan", "section": "101동", "levels": ["1"],
+                       "drawing_title": "지상1층 주심도"},
+                      {"drawing_number": "S-609", "kind": "floor_plan", "section": "101동", "levels": ["1"],
+                       "drawing_title": "지상1층 상세주심도-1"},
+                      {"drawing_number": "S-610", "kind": "floor_plan", "section": "101동", "levels": ["1"],
+                       "drawing_title": "지상1층 상세주심도-2"},
+                      {"drawing_number": "S-611", "kind": "floor_plan", "section": "102동", "levels": ["1"],
+                       "drawing_title": "102동 지상1층 주심도"}],
+            "schedule_rows": [[{"values": {"size": "400 X 900"}}]],
+            "marks": [{"category": "columns", "mark": "C1", "specs": [{"rows": 0}],
+                       "occurrences": [{"plan": 1, "count": 3}, {"plan": 2, "count": 2}, {"plan": 3, "count": 2},
+                                       {"plan": 4, "count": 9}]}],
+        }
+        # the enlarged parts overlap at their edges: the whole-floor sheet counts each column once
+        self.assertEqual(ft.column_layout_sheets(links, "101동", "S-2", "1"), ["S-608"])
+        one = self.rows(links)["1"]
+        self.assertAlmostEqual(one["concrete"]["column"], 3 * 0.4 * 0.9 * 2.64, places=1)
+        self.assertEqual(one["columns_from"]["sheets"], ["S-608"])
+        self.assertTrue(any("기둥 배치 도면(S-608)" in n for n in one["notes"]))
+        # a whole-floor sheet labelling only a few columns gives way to its enlarged parts
+        links["marks"][0]["occurrences"][0]["count"] = 1
+        self.assertEqual(ft.column_layout_sheets(links, "101동", "S-2", "1"), ["S-609", "S-610"])
+        # another structure's 주심도 (the entrance gate's) never stands in for the building's
+        self.assertTrue(ft._other_structure("주출입문주 주심도, 지붕층 구조 평면도"))
+        self.assertFalse(ft._other_structure("102동  지하2층 상세 주심도"))
 
     def test_schedule_sizes_read_millimetres(self):
         self.assertEqual(ft._size("500 X 1,300"), (0.5, 1.3))
@@ -219,11 +309,113 @@ class PodiumSplitTests(SimpleTestCase):
         self.assertFalse(podium["approximate"])
         self.assertAlmostEqual(tower["concrete"]["slab"], 600 * 0.21, places=1)  # the tower's own ground floor
 
+    def test_the_tower_mat_is_its_part_of_the_deck_unless_the_deck_stops_at_it(self):
+        model = self.model()
+        model["buildings"][0]["plans"][0] = plan(640, 60)  # the tower's own closed basement outline
+        foundation = {b["name"]: b["rows"][0] for b in ft.build_takeoff(model)["buildings"]}
+        self.assertAlmostEqual(foundation["101동"]["foundation"]["area"], 650.0, places=1)  # the deck under it
+        model["buildings"][1]["plans"][0]["measure"]["regions"][0]["slab_area"] = 40.0  # the deck stops at the tower
+        foundation = {b["name"]: b["rows"][0] for b in ft.build_takeoff(model)["buildings"]}
+        self.assertAlmostEqual(foundation["101동"]["foundation"]["area"], 640.0, places=1)
+        self.assertAlmostEqual(foundation["주차장"]["foundation"]["area"], 3000 - 40, places=1)
+
     def test_without_a_matching_outline_basements_stay_approximate(self):
         model = self.model()
         model["buildings"][0]["plans"][1]["hull_area"] = 5000.0
         take = {b["name"]: b for b in ft.build_takeoff(model)["buildings"]}
         self.assertTrue(take["101동"]["rows"][0]["approximate"])
+
+    def test_an_open_podium_roof_outline_takes_the_storey_below_less_the_towers(self):
+        model = self.model()
+        podium = model["buildings"][1]
+        region = dict(podium["plans"][0]["measure"]["regions"][0])
+        podium["plans"][1] = plan(2000, 10, approximate=True)  # the roof sheet leaves its outline open
+        podium["plans"][1]["measure"]["regions"] = [region]
+        take = {b["name"]: {r["key"]: r for r in b["rows"]} for b in ft.build_takeoff(model)["buildings"]}
+        roof_slab = take["주차장"]["B1"]["measures"]["slab_area"]
+        self.assertAlmostEqual(roof_slab, 3000 - 600, places=1)  # the tower part is capped at its ground slab
+        self.assertTrue(any("지붕 외곽이 열려" in n for n in take["주차장"]["B1"]["notes"]))
+
+    def test_the_podium_roof_leaves_the_tower_walls_drawn_on_it_to_the_towers(self):
+        model = self.model()
+        podium = model["buildings"][1]
+        region = dict(podium["plans"][0]["measure"]["regions"][0], area=4.0, faces=20.0)
+        podium["plans"][1]["measure"]["regions"] = [region]
+        take = {b["name"]: {r["key"]: r for r in b["rows"]} for b in ft.build_takeoff(model)["buildings"]}
+        self.assertAlmostEqual(take["주차장"]["R"]["measures"]["vertical_area"], 10 - 4, places=1)
+        self.assertTrue(any("각 동 1층에서" in n for n in take["주차장"]["R"]["notes"]))
+
+
+def podium_links():
+    """A podium and two towers: 102동's enlarged ground-floor plan also draws the podium's G1; the
+    podium roof plan draws B201 inside the tower outline. B201 is in 102동's own schedule, G1 in
+    the podium's (unsectioned) one, S1 is drawn twice with one number (B1 and ground floor)."""
+    return {
+        "plans": [{"drawing_number": "T-2", "kind": "floor_plan", "section": "102동", "levels": ["1"]},
+                  {"drawing_number": "P-2", "kind": "floor_plan", "section": "주차장", "levels": ["R"]},
+                  {"drawing_number": "T-9", "kind": "schedule", "section": "102동"},
+                  {"drawing_number": "P-9", "kind": "schedule", "section": None},
+                  {"drawing_number": "S1", "kind": "floor_plan", "section": "101동", "levels": ["B1"]},
+                  {"drawing_number": "S1", "kind": "floor_plan", "section": "101동", "levels": ["1"]},
+                  {"drawing_number": "T-8", "kind": "schedule", "section": "101동"}],
+        "schedule_rows": [[{"values": {"size": "500 X 900"}}], [{"values": {"size": "400 X 700"}}]],
+        "marks": [
+            {"category": "beams", "mark": "B201", "definitions": [{"plan": 2}], "specs": [{"plan": 2, "rows": 0}],
+             "occurrences": [{"plan": 0, "count": 2, "measured": {"widths": {"500": 10000}}},
+                             {"plan": 1, "count": 2, "measured": {"widths": {"500": 9000}}}]},
+            {"category": "beams", "mark": "G1", "definitions": [{"plan": 3}], "specs": [{"plan": 3, "rows": 1}],
+             "occurrences": [{"plan": 0, "count": 5, "measured": {"widths": {"400": 30000}}},
+                             {"plan": 1, "count": 9, "measured": {"widths": {"400": 60000}}}]},
+            {"category": "beams", "mark": "B101", "definitions": [{"plan": 6}], "specs": [{"plan": 6, "rows": 0}],
+             "occurrences": [{"plan": 4, "count": 1, "measured": {"widths": {"500": 4000}}},
+                             {"plan": 5, "count": 3, "measured": {"widths": {"500": 12000}}}]},
+        ],
+    }
+
+
+class PodiumBeamTests(SimpleTestCase):
+    def test_one_number_on_two_frames_is_told_apart_by_level(self):
+        links = podium_links()
+        self.assertEqual(ft.sheet_plans(links, "101동", "S1"), {4, 5})
+        self.assertEqual(ft.sheet_plans(links, "101동", "S1", "1"), {5})
+        self.assertEqual(ft.sheet_plans(links, "101동", "S1", "3"), {4, 5})  # no frame names it: both
+        self.assertEqual(sum(b["length"] for b in ft._link_members(links, "101동", "S1", "1")["beams"]), 12.0)
+
+    def test_beams_belong_to_the_building_whose_schedule_defines_them(self):
+        links = podium_links()
+        towers = ["101동", "102동"]
+        self.assertEqual(ft.beam_owner(links, links["marks"][0], towers), "102동")
+        self.assertIsNone(ft.beam_owner(links, links["marks"][1], towers))
+        self.assertTrue(ft.podium_owners(links, towers))
+        tower = ft.beam_members(links, {"building": "102동", "sheet": "T-2", "level": "1", "owner": "102동", "towers": towers})
+        self.assertEqual([(b["mark"], b["length"]) for b in tower["beams"]], [("B201", 10.0)])
+        podium = ft.beam_members(links, {"building": "주차장", "sheet": "P-2", "level": "R", "owner": ft.PODIUM, "towers": towers})
+        self.assertEqual([(b["mark"], b["length"]) for b in podium["beams"]], [("G1", 60.0)])
+        half = ft.beam_members(links, {"building": "주차장", "sheet": "P-2", "level": "R", "share": 0.5})
+        self.assertEqual(sum(b["length"] for b in half["beams"]), (9 + 60) / 2)
+
+    def test_a_mark_takes_the_schedule_entry_of_its_level(self):
+        links = podium_links()
+        links["schedule_rows"].append([{"values": {"size": "400 X 600"}}])
+        links["marks"][1]["specs"] = [{"plan": 3, "rows": 1, "schedule_mark": "2G1", "levels": ["2"]},
+                                      {"plan": 3, "rows": 0, "schedule_mark": "1G1", "levels": ["1"]},
+                                      {"plan": 3, "rows": 2, "schedule_mark": "-1G1", "levels": ["B1"]}]
+        # the deck's roof plan says "R"; with no storey above ground on the deck, its schedules call it "1"
+        self.assertEqual(ft.level_aliases(links, "주차장", "R"), ["R", "1"])
+        self.assertEqual(ft.level_aliases(links, "102동", "R"), ["R"])
+        roof = ft._link_members(links, "주차장", "P-2", "R")
+        self.assertEqual({(b["b"], b["h"]) for b in roof["beams"] if b["mark"] == "G1"}, {(0.5, 0.9)})
+        links["plans"][1]["levels"] = ["B1"]
+        lower = ft._link_members(links, "주차장", "P-2", "B1")
+        self.assertEqual({(b["b"], b["h"]) for b in lower["beams"] if b["mark"] == "G1"}, {(0.4, 0.6)})
+        self.assertEqual({b["rows"] for b in lower["beams"] if b["mark"] == "G1"}, {2})  # rebar reads the same entry
+
+    def test_without_schedules_of_their_own_towers_take_beams_by_slab_share(self):
+        links = podium_links()
+        for plan_ in links["plans"]:
+            if plan_["kind"] == "schedule":
+                plan_["section"] = None
+        self.assertFalse(ft.podium_owners(links, ["101동", "102동"]))
 
 
 class SlabThicknessTests(SimpleTestCase):
@@ -263,9 +455,11 @@ class SlabThicknessTests(SimpleTestCase):
         self.assertAlmostEqual(rows["1"]["concrete"]["wall"], 30 * (2.85 - 0.21), places=1)
         links["plans"][0]["drawing_number"] = "S-2"
         b1 = {r["key"]: r for r in ft.build_takeoff(model, links)["buildings"][0]["rows"]}["B1"]
-        # the slab on top of B1 is drawn on the floor-1 plan: prefix "1", so only RAS1 (250) is known
-        self.assertAlmostEqual(b1["concrete"]["wall"], 50 * (3.5 - 0.25), places=1)
-        self.assertTrue(any("250mm" in n for n in b1["notes"]))
+        # the slab on top of B1 is drawn on the floor-1 plan: prefix "1", so only RAS1 (250) is known;
+        # the three S2 the schedules do not list for that floor keep the assumed 210, and so do the
+        # 16 more panels its 400 m² holds unlabelled
+        self.assertAlmostEqual(b1["concrete"]["wall"], 50 * (3.5 - round((250 + 19 * 210) / 20 / 1000, 3)), places=1)
+        self.assertTrue(any("212mm" in n and "일람표에 없는 슬래브는 210mm" in n for n in b1["notes"]))
 
 
 class _Shim:
@@ -334,11 +528,12 @@ class TakeoffPageTests(SimpleTestCase):
         html = HOME.read_text()
         finish = html.index("async function finishQuantityAnalysisFlow(data, cancelRequestedFlag) {")
         body = html[finish:finish + 5000]
-        self.assertLess(body.index("await showMassStage();"), body.index("await showFloorTakeoff(data);"))
-        self.assertLess(body.index("data.results.floor_takeoff = takeoff"), body.index("lastAnalysisResults = data.results || {};"))
+        self.assertLess(body.index("massSteps(false)"), body.index("takeoffStep(aiFlow)"))
+        self.assertLess(body.index("takeoffStep(aiFlow)"), body.index("lastAnalysisResults = data.results || {};"))
+        self.assertIn("if (takeoff) results.floor_takeoff = takeoff; else delete results.floor_takeoff;", html)
         self.assertIn('fetch("/api/quantity/floor-takeoff/"', html)
-        self.assertIn("quantity_mass3d.js' %}?v=20261112-tools2", html)
-        self.assertIn("quantity_deck.css' %}?v=20261213-profile", html)
+        self.assertIn("quantity_mass3d.js' %}?v=20261120-review", html)
+        self.assertIn("quantity_deck.css' %}?v=20261212-profile", html)
 
     def test_the_3d_view_puts_the_slab_of_plan_n_plus_1_on_top_of_storey_n(self):
         js = Path(__file__).with_name("static").joinpath("core", "js", "quantity_mass3d.js").read_text()
@@ -378,3 +573,62 @@ class LearnedFoundationTests(SimpleTestCase):
         row = {r["key"]: r for r in ft.build_takeoff(model, learned={"foundation:tower": 1.4})["buildings"][0]["rows"]}["FT"]
         self.assertEqual((row["foundation"]["source"], row["foundation"]["thickness"]), ("learned", 1.4))
         self.assertTrue(row["approximate"])  # still to be confirmed for this drawing
+
+
+class SlabScheduleFormTests(SimpleTestCase):
+    """Slab schedules as 오정613 draws them: a SLAB NO. column with "THK.(mm)", cells naming two
+    marks or a note in brackets, a deck slab list with "150mm" beside the mark and a note per mark."""
+
+    def texts(self):
+        t = lambda text, x, y, h=120.0: {"text": text, "x": x, "y": y, "h": h}
+        return [t("SLAB NO.", 1554, 11370), t("THK.(mm)", 3336, 11370), t("TYPE", 5021, 11370),
+                t("RS1 (근생)", 1490, 10771), t("150", 3559, 10770), t("B", 5146, 10770), t("HD10@400", 6108, 10770),
+                t("1S1", 1755, 9871), t("200", 3559, 9870), t("1S5", 1755, 8671), t("150", 3559, 8670),
+                t("-1LS1, 1LS1", 1406, 7471), t("150", 3559, 7470),
+                t("DS1", 22307, 11760, 90.0), t("150mm", 22874, 11760, 90.0), t("N10085-120", 23489, 11760, 78.0),
+                t("DS2", 22307, 11340, 90.0), t("150mm", 22874, 11340, 90.0),
+                t("SS1: THK 150 (B1 ~ 1F)", 5319, 5735, 150.0)]
+
+    def test_slab_no_columns_deck_lists_and_mark_notes(self):
+        from core import quantity_schedules as qs
+        found = qs.read_slab_thickness(self.texts())
+        self.assertEqual(found["marks"], {"RS1": 150, "1S1": 200, "1S5": 150, "-1LS1": 150, "1LS1": 150,
+                                          "DS1": 150, "DS2": 150, "SS1": 150})
+        self.assertIsNone(found["default"])
+        for title in ("슬라브 일람표(RC)", "데크상세도 및 슬래브 배근도"):
+            self.assertIn("slab_thickness", qs.read_sheet_content(self.texts(), title))
+
+    def test_a_parking_roof_takes_the_ground_floor_marks(self):
+        links = {"slab_thickness": {"marks": {"1S1": 200, "RS1": 150}},
+                 "plans": [{"drawing_number": "P-1", "kind": "floor_plan", "section": "주차장", "levels": ["B1"]},
+                           {"drawing_number": "P-R", "kind": "floor_plan", "section": "주차장", "levels": ["R"]},
+                           {"drawing_number": "T-R", "kind": "floor_plan", "section": "101동", "levels": ["R"]},
+                           {"drawing_number": "T-3", "kind": "floor_plan", "section": "101동", "levels": ["3"]}],
+                 "marks": [{"category": "slabs", "mark": "S1", "occurrences": [{"plan": 1, "count": 4}, {"plan": 2, "count": 2}]}]}
+        self.assertEqual(ft.slab_thickness_for(links, "주차장", "P-R", "R")[0], 0.2)
+        self.assertEqual(ft.slab_thickness_for(links, "101동", "T-R", "R")[0], 0.15)
+
+    def test_stair_slabs_do_not_set_a_floor_and_unlisted_marks_keep_the_default(self):
+        links = {"slab_thickness": {"marks": {"SS1": 150, "2S1": 180}},
+                 "plans": [{"drawing_number": "T-3", "kind": "floor_plan", "section": "101동", "levels": ["3"]},
+                           {"drawing_number": "T-2", "kind": "floor_plan", "section": "101동", "levels": ["2"]}],
+                 "marks": [{"category": "slabs", "mark": "SS1", "occurrences": [{"plan": 0, "count": 2}, {"plan": 1, "count": 2}]},
+                           {"category": "slabs", "mark": "S1", "occurrences": [{"plan": 0, "count": 6}, {"plan": 1, "count": 3}]},
+                           {"category": "slabs", "mark": "S2", "occurrences": [{"plan": 1, "count": 1}]}]}
+        self.assertIsNone(ft.slab_thickness_for(links, "101동", "T-3", "3", 210))  # only the stair slab is listed
+        t, note = ft.slab_thickness_for(links, "101동", "T-2", "2", 210)
+        self.assertAlmostEqual(t, round((3 * 180 + 210) / 4 / 1000, 3))
+        self.assertIn("일람표에 없는 슬래브는 210mm", note)
+        self.assertAlmostEqual(ft.slab_thickness_for(links, "101동", "T-2", "2")[0], 0.18)  # no fallback: listed marks only
+
+    def test_a_plan_labelling_a_few_panels_leaves_the_rest_at_the_fallback(self):
+        links = {"slab_thickness": {"marks": {"ES1": 150}},
+                 "plans": [{"drawing_number": "T-3", "kind": "floor_plan", "section": "101동", "levels": ["3"]}],
+                 "marks": [{"category": "slabs", "mark": "ES1", "occurrences": [{"plan": 0, "count": 4}]}]}
+        # 400 m² of slab holds about 20 panels; the 4 lift hall panels are 150, the other 16 stay 210
+        t, note = ft.slab_thickness_for(links, "101동", "T-3", "3", 210, 400.0)
+        self.assertAlmostEqual(t, (4 * 150 + 16 * 210) / 20 / 1000, places=3)
+        self.assertIn("일람표에 없는 슬래브는 210mm", note)
+        # a deck labelling every panel keeps the listed thickness
+        links["marks"][0]["occurrences"][0]["count"] = 25
+        self.assertEqual(ft.slab_thickness_for(links, "101동", "T-3", "3", 210, 400.0)[0], 0.15)

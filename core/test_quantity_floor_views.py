@@ -216,9 +216,11 @@ class FloorViewJobTests(TestCase):
         return SimpleUploadedFile(name, data, content_type="application/octet-stream")
 
     def test_the_check_starts_the_floor_job_with_plans_xrefs_and_structural_sheets(self):
-        # structural schedules ride along: the CAD-only takeoff links them to the plans without AI
+        # structural schedules and the window and finish schedules ride along: the CAD-only takeoff reads
+        # them without AI; other architectural sheets stay out
         files = [self.upload("A-401~419 주동 평면도.dwg", b"plan"), self.upload("XR-주동 평면도.dwg", b"xref"),
-                 self.upload("S-301 아파트 기둥 일람표.dwg", b"schedule"), self.upload("A-501 창호도.dwg", b"window")]
+                 self.upload("S-301 아파트 기둥 일람표.dwg", b"schedule"), self.upload("A-501 창호도.dwg", b"window"),
+                 self.upload("A-701 실내재료마감표.dwg", b"finish"), self.upload("A-801 계단 상세도.dwg", b"stair")]
         with patch.object(views, "_build_cad_precheck", return_value={"scan": {"cad_count": 3}}), \
                 patch.object(views.threading, "Thread", _NoThread):
             response = self.client.post("/api/quantity/check-zip/", {"cad_files": files, "floor_views_job_id": "fv-1"})
@@ -227,7 +229,8 @@ class FloorViewJobTests(TestCase):
         job_id, inputs = _NoThread.started[-1]
         self.assertEqual(job_id, "fv-1")
         self.assertEqual(sorted(name for name, _data in inputs),
-                         ["A-401~419 주동 평면도.dwg", "S-301 아파트 기둥 일람표.dwg", "XR-주동 평면도.dwg"])
+                         ["A-401~419 주동 평면도.dwg", "A-501 창호도.dwg", "A-701 실내재료마감표.dwg", "S-301 아파트 기둥 일람표.dwg",
+                          "XR-주동 평면도.dwg"])
         self.assertEqual(views._quantity_state().get("job", "fv-1")["owner"], str(self.staff.pk))
         self.assertEqual(self.client.post("/api/quantity/progress/?job_id=fv-1").json()["found"], True)
 
@@ -275,3 +278,50 @@ class FloorViewJobTests(TestCase):
         result = views._result_get("fv-4")
         self.assertFalse(result["ok"])
         self.assertIn("평면도", result["error"])
+
+
+class LayoutRegionTests(SimpleTestCase):
+    """Tower outlines placed on the deck by the 3D layout stand in for the outlines the deck plans
+    do not draw, but only for towers the deck slab actually runs under."""
+
+    @staticmethod
+    def tower(name, x0):
+        square = [[x0, 0, x0 + 10, 0], [x0 + 10, 0, x0 + 10, 10], [x0 + 10, 10, x0, 10], [x0, 10, x0, 0]]
+        return {"name": name, "site": {"placed": True}, "levels": [{"key": "B1", "plan": 0}, {"key": "1", "plan": 1}],
+                "plans": [{"walls": []}, {"walls": square}]}
+
+    def test_only_towers_over_the_deck_are_cut_out_of_it(self):
+        deck = {"name": "주차장", "levels": [{"key": "B1", "plan": 0}],
+                "plans": [{"id": 7, "measure": {"vertical_area": 100.0}}]}
+        buildings = [deck, self.tower("101동", 0), self.tower("102동", 40)]
+        # the deck slab covers 0..30 x 0..10: all of 101동, none of 102동 (its basement is drawn apart)
+        raw = {7: {"wall": [[[0, 0], [30, 0]], [[0, 10], [30, 10]]], "col": [], "slab": [[0, 0, 30, 10]]}}
+        self.assertEqual(fv.site_regions(buildings, {"host": "주차장"}, raw), ["101동"])
+        regions = deck["plans"][0]["measure"]["regions"]
+        self.assertEqual([(r["name"], r["source"], r["slab_area"]) for r in regions], [("101동", "layout", 100.0)])
+
+    def test_no_region_when_no_tower_stands_on_the_deck(self):
+        deck = {"name": "주차장", "levels": [{"key": "B1", "plan": 0}],
+                "plans": [{"id": 7, "measure": {"vertical_area": 100.0}}]}
+        raw = {7: {"wall": [], "col": [], "slab": [[100, 100, 130, 110]]}}
+        self.assertEqual(fv.site_regions([deck, self.tower("101동", 0)], {"host": "주차장"}, raw), [])
+        self.assertNotIn("regions", deck["plans"][0]["measure"])
+
+    def test_a_tower_whose_basement_walls_the_deck_plans_draw_is_cut_out_without_slab_under_it(self):
+        deck = {"name": "주차장", "levels": [{"key": "B1", "plan": 0}],
+                "plans": [{"id": 7, "measure": {"vertical_area": 100.0}}]}
+        tower = self.tower("102동", 40)
+        tower["site"]["levels"] = ["B1"]  # the layout found its B1 walls on the deck's B1 plan
+        wall = [[[41, 1], [49, 1]], [[49, 1], [49, 1.2]], [[49, 1.2], [41, 1.2]], [[41, 1.2], [41, 1]]]  # a wall 200 thick
+        raw = {7: {"wall": wall, "col": [], "slab": [[0, 0, 30, 10]]}}
+        self.assertEqual(fv.site_regions([deck, tower], {"host": "주차장"}, raw), ["102동"])
+        region = deck["plans"][0]["measure"]["regions"][0]
+        self.assertEqual((region["name"], region["slab_area"]), ("102동", 0.0))
+
+    def test_a_tower_found_on_the_deck_with_nothing_of_it_drawn_there_stays_apart(self):
+        deck = {"name": "주차장", "levels": [{"key": "B1", "plan": 0}],
+                "plans": [{"id": 7, "measure": {"vertical_area": 100.0}}]}
+        tower = self.tower("102동", 40)
+        tower["site"]["levels"] = ["B1"]
+        raw = {7: {"wall": [[[0, 0], [30, 0]]], "col": [], "slab": [[0, 0, 30, 10]]}}
+        self.assertEqual(fv.site_regions([deck, tower], {"host": "주차장"}, raw), [])
