@@ -9,7 +9,8 @@
 이 모듈이 하는 일:
 1. 글 형식을 여섯 가지 가운데 주제에 맞게 고르되, 최근 글에서 쓴 형식은 피한다.
 2. 최근 제목에서 자주 쓴 끝맺음을 찾아 이번 제목에는 못 쓰게 하고, 그래도 나오면 제목만 다시 받는다.
-3. 사람이 쓴 것 같은 말투와 이모지 규칙을 주고, 이모지가 넘치거나 제목·표·링크에 들어가면 걷어 낸다.
+3. 사람이 쓴 것 같은 말투와 이모지 규칙을 주고, 이모지가 넘치거나 표·링크에 들어가면 걷어 낸다.
+4. (2026-12-19) 글을 다 쓴 뒤 보고서처럼 딱딱한 제목은 블로그 말투로 다듬고, 가끔 제목 끝에 이모지 하나를 붙인다.
 지어낸 경험("직접 가 보니")은 여기서도 허락하지 않는다. 말투만 사람처럼 쓴다.
 """
 
@@ -165,7 +166,9 @@ def recent_titles(limit=TITLE_WINDOW, exclude_pk=None):
 
 
 def title_shapes(title):
-    return [label for label, pattern in TITLE_PATTERNS if pattern.search(str(title or ""))]
+    # 제목 끝 이모지 때문에 "~까$" 같은 끝맺음을 놓치지 않게 이모지를 떼고 본다.
+    bare = strip_emojis(title)
+    return [label for label, pattern in TITLE_PATTERNS if pattern.search(bare)]
 
 
 def overused_shapes(titles, limit=TITLE_REPEAT_LIMIT):
@@ -190,7 +193,9 @@ def title_block(titles):
         "- 제목 꼴을 돌려 가며 쓴다: 결론을 먼저 말하는 제목, 숫자가 든 제목, 독자의 질문 그대로인 제목, "
         "두 가지를 견주는 제목, 상황을 그리는 제목.",
         "- 블로그 제목답게 쓴다. \"~해야 한다\", \"~이다\"처럼 보고서·기사체 평서문으로 끝내지 않는다.",
-        "- 제목에는 이모지를 넣지 않는다.",
+        "- 말 걸듯 부드럽게 쓴다(예: \"~ 얼마나 늘었을까?\", \"~ 뭐가 다를까요\", \"~, 이것부터 보면 돼요\"). "
+        "\"A: B\"처럼 쌍점이나 ｜로 나눈 보고서 제목, \"~분석\", \"~전망\", \"~실무\", \"~총정리\"로 끝나는 제목은 쓰지 않는다.",
+        "- 제목에는 이모지를 넣지 않는다(이모지는 글을 다 쓴 뒤 따로 붙인다).",
     ]
     return "\n".join(lines)
 
@@ -200,7 +205,7 @@ def topic_shape_rule(titles):
     banned = overused_shapes(list(titles)[:40], limit=3)
     rule = (
         "- 주제문 꼴을 섞는다: 결론을 먼저 말하는 꼴, 숫자가 든 꼴, 독자 질문 그대로인 꼴, 두 가지를 견주는 꼴, "
-        "상황을 그리는 꼴. 같은 끝맺음을 두 번 넘게 쓰지 않는다."
+        "상황을 그리는 꼴. 같은 끝맺음을 두 번 넘게 쓰지 않는다. \"A: B\"처럼 쌍점으로 나눈 보고서 꼴은 쓰지 않는다."
     )
     if banned:
         rule += " 이미 있는 글에 너무 많아 쓰지 말 꼴: " + ", ".join(banned) + "."
@@ -263,6 +268,237 @@ def fix_title(title, keyword="", titles=None, headings=()):
         if 12 <= len(candidate) <= 60 and not (set(title_shapes(candidate)) & overused):
             return candidate, f"제목 꼴 반복({', '.join(banned)}) → {candidate}"
     return title, f"제목 꼴 반복({', '.join(banned)}) · 다시 받은 제목도 같은 꼴, 원래 제목 유지"
+
+
+# ---------------------------------------------------------------------------
+# 2-1. 제목 말투와 제목 이모지 (2026-12-19)
+#
+# 사용자: "자동글 제목을 좀 이쁘게 쓸 수는 없나? 가끔 이모지도 쓰고 너무 딱딱해".
+# 12-19에 본 abchickend.com 최근 제목은 "5D BIM 실행예산 관리: ~ EAC 예측하기", "~ 보도 분석: ~ 검측 실무",
+# "~ 내보내기 품질 4단계 점검"처럼 보고서 제목이 많았다. 글을 다 쓴 뒤(대표 그림을 만든 뒤) 딱딱한 제목만
+# 블로그 말투로 한 번 다듬고, 가끔 제목 끝에 이모지 하나를 붙인다. 그림 글자(대표 그림, 쇼츠, 네이버 썸네일)는
+# 이모지가 없는 제목으로 만든다. 글꼴에 이모지가 없어 □로 나오기 때문이다.
+
+TITLE_EMOJI_RATE = {"construction": 0.35, "lifestyle": 0.5}
+TITLE_EMOJI_SETS = {
+    "construction": "🏗️ 🧱 📐 📏 🧮 💰 💸 💡 🛠️ 🔧 📊 🏢 🏠 🚧 👷 🤔 👀 ✨ 🙌",
+    "lifestyle": "😋 🤤 🍜 🍰 ☕ 🍓 🍗 ✈️ 🧳 🏖️ ⛄ 🎄 📺 🍿 🎬 📱 💻 🎮 🛒 💸 💰 🏠 🤔 👀 ✨ 💡 🙌",
+}
+# 사고·재해·피해처럼 무거운 소식에는 제목 이모지를 붙이지 않는다.
+SERIOUS_TITLE_RE = re.compile(
+    r"사고|사망|숨져|숨진|붕괴|참사|재해|화재|부상|추락|희생|유족|피해자|범죄|사기|소송|폭락|파산|부도|리콜|식중독|대장균|감염|지진|침수|산재|"
+    r"상장폐지|손실|증발|해킹|유출|침해|미흡|징계|처벌"
+)
+# 낚시 제목 낱말. 다듬은 제목에 들어가면 버린다.
+CLICKBAIT_RE = re.compile(r"충격|경악|역대급|무조건|꼭\s*보세요|모르면\s*손해|BEST|베스트|총정리|대박|소름|난리")
+# 보고서·기사 제목처럼 딱딱하게 들리는 꼴. 이 꼴이면 글을 다 쓴 뒤 제목을 한 번 다듬는다.
+STIFF_TITLE_PATTERNS = (
+    ("A: B 보고서 꼴", re.compile(r"^[^:：]{2,}[:：]\s*\S")),
+    ("｜로 나눈 꼴", re.compile(r"[｜|]")),
+    (
+        "보고서 낱말로 끝남",
+        re.compile(
+            r"(분석|전망|현황|실무|동향|확인\s*사항|유의\s*사항|체크리스트|방안|과제|대응|시사점|가이드|요약|정리|"
+            r"변화|영향|관리|설정|구축|확정|시행|발표|공개|검토|점검|검증|기준|조건|방법|순서|절차|확인법|"
+            r"수렴|개최|출시|돌파|추진|도입|착수|선정|강화|완화|개정|확대|축소|상승|하락|증가|감소|체결|모집|계획|"
+            r"계산|비교|확인|과정|[가-힣]법|는\s*법|할\s*(점|것들?)|볼\s*것|[하보가오읽쓰찾르]기)\s*[.]?$"
+        ),
+    ),
+    ("'~실무,'로 시작", re.compile(r"^.{0,24}실무\s*[,:：]")),
+)
+_TITLE_STOP_TERMS = {
+    "실무", "분석", "전망", "현황", "정리", "총정리", "점검", "검증", "검토", "기준", "방법", "순서", "절차", "확인",
+    "확인할", "확인사항", "체크리스트", "가이드", "보도", "관련", "대한", "위한", "하는", "있는", "없는", "까지", "부터",
+}
+_TITLE_PARTICLE_RE = re.compile(r"(으로|에서|에게|까지|부터|보다|처럼|이나|과|와|은|는|이|가|을|를|의|에|로|도|만)$")
+
+
+def stiff_shapes(title):
+    bare = strip_emojis(title)
+    return [label for label, pattern in STIFF_TITLE_PATTERNS if pattern.search(bare)]
+
+
+def has_title_emoji(title):
+    return bool(EMOJI_RE.search(str(title or "")))
+
+
+def want_title_emoji(title, titles, site=None, rng=None):
+    """이번 제목 끝에 이모지를 붙일지. '가끔'이라 확률로 정하되 세 번 연달아 붙이거나 너무 오래 쉬지는 않는다."""
+    site = site or profile()
+    rng = rng or random
+    if SERIOUS_TITLE_RE.search(str(title or "")):
+        return False
+    recent = [has_title_emoji(item) for item in list(titles or [])[:4]]
+    if len(recent) >= 2 and all(recent[:2]):
+        return False
+    if len(recent) >= 4 and not any(recent):
+        return True
+    return rng.random() < TITLE_EMOJI_RATE.get(site, 0.35)
+
+
+def _key_terms(title):
+    terms = []
+    for word in re.findall(r"[0-9A-Za-z가-힣]+", strip_emojis(title)):
+        if len(word) > 2:
+            word = _TITLE_PARTICLE_RE.sub("", word)
+        if len(word) >= 2 and word not in _TITLE_STOP_TERMS and word not in terms:
+            terms.append(word)
+    return terms
+
+
+_COUNT_WORDS = {"한": "1", "두": "2", "세": "3", "네": "4", "다섯": "5", "여섯": "6", "일곱": "7", "여덟": "8", "아홉": "9", "열": "10"}
+_COUNT_WORD_RE = re.compile(r"(?<![가-힣])(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(가지|단계|개|곳|편|팀|명|번)")
+
+
+def _numbers(text):
+    """글 속 숫자 모음. '네 단계', '다섯 가지'처럼 글자로 쓴 개수도 숫자로 센다."""
+    text = str(text or "")
+    found = {item.replace(",", "") for item in re.findall(r"\d[\d,.]*\d|\d", text)}
+    found |= {_COUNT_WORDS[match.group(1)] for match in _COUNT_WORD_RE.finditer(text)}
+    return found
+
+
+def title_dress_prompt(title, keyword, titles, headings=(), site=None, with_emoji=False, reasons=()):
+    site = site or profile()
+    recent = "\n".join(f"- {item}" for item in list(titles)[:12]) or "- 없음"
+    heading_lines = "\n".join(f"- {item}" for item in list(headings)[:10]) or "- 없음"
+    if site == "construction":
+        tone = "현장 일을 잘 아는 선배가 후배에게 말 걸듯"
+    else:
+        tone = "궁금한 걸 대신 알아봐 준 친구가 알려 주듯"
+    why = f"지금 제목이 딱딱하거나 자주 쓴 꼴이다({', '.join(reasons)}).\n" if reasons else ""
+    if with_emoji:
+        emoji_rule = (
+            "- 제목 맨 끝에 한 칸 띄우고 글 내용과 어울리는 이모지를 딱 하나 붙인다. "
+            f"이 가운데서 고른다: {TITLE_EMOJI_SETS.get(site, TITLE_EMOJI_SETS['construction'])}"
+        )
+    else:
+        emoji_rule = "- 이모지는 넣지 않는다."
+    return f"""
+블로그 글 제목을 사람이 쓴 블로그 제목처럼 다듬어라. {why}
+지금 제목: {title}
+핵심 키워드: {keyword or title}
+이 글의 소제목:
+{heading_lines}
+최근 글 제목(이것들과 다른 꼴로):
+{recent}
+
+규칙:
+- 뜻, 핵심 키워드, 고유명사는 그대로 둔다. 숫자(금액, 개수, 날짜, 단계 수)는 지금 제목이나 위 소제목에 있는 것만 쓴다.
+- {tone} 부드럽게 쓴다. 이런 꼴을 섞는다:
+  · 독자 질문 그대로: "모듈러주택 가격, 설치비까지 넣으면 얼마일까?"
+  · 결론 먼저: "레빗 공유 좌표가 틀어지는 이유, 대부분 링크 방식 하나예요"
+  · 상황 그리기: "IFC 납품 전날이라면 이 네 가지만 보면 돼요"
+  · 숫자로 짚기: "공사비 4.5% 올랐다면, 10억 공사에서 4,500만 원은 어디서 늘까"
+- 끝을 "~요", "~까?", "~죠", "~이유", "~차이"처럼 말하듯 맺는다. "A: B"처럼 쌍점이나 ｜로 나누지 않는다.
+  "~분석", "~전망", "~실무", "~정리", "~하는 법", "~점검", "~기준", "~하기"로 끝내지 않는다.
+- 글의 주제(누가·무엇)는 제목 앞쪽에 그대로 남긴다. 주제를 빼고 숫자만 남기지 않는다.
+- 뜻이 바뀌면 안 된다. 이런 제목은 버린다:
+  · 숫자 두 개를 관계없이 견주는 제목(예: 예산 69.4조 가운데 SOC 21.4조인데 "69.4조, 21.4조와 왜 다를까요?")
+  · 같은 것을 가리키는 두 말을 다른 것처럼 견주는 제목, 본문이 답하지 않는 질문
+- 낚시 제목은 안 된다: "충격", "역대급", "무조건", "꼭 보세요", "총정리", "BEST", 본문에 없는 약속.
+- 18~45자, 따옴표·괄호 없이. 느낌표는 쓰지 않는다. 맞춤법과 띄어쓰기를 바르게 쓴다.
+{emoji_rule}
+- 네 개를 낸다. 질문 꼴은 그 가운데 하나만, 나머지는 결론 먼저·상황 그리기·숫자로 짚기 꼴로. 가장 자연스러운 것을 맨 앞에.
+
+JSON만: {{"titles": ["제목1", "제목2", "제목3", "제목4"]}}
+""".strip()
+
+
+def _dressed_title_ok(candidate, original, headings, overused, with_emoji):
+    bare = strip_emojis(candidate)
+    emojis = EMOJI_RE.findall(candidate)
+    if not 14 <= len(bare) <= 52:
+        return False
+    if with_emoji:
+        if len(emojis) != 1 or not candidate.rstrip().endswith(emojis[0]):
+            return False
+    elif emojis:
+        return False
+    if stiff_shapes(bare) or (set(title_shapes(bare)) & set(overused)) or CLICKBAIT_RE.search(bare):
+        return False
+    if "!" in bare:
+        return False
+    allowed = _numbers(original) | _numbers(" ".join(headings))
+    if not _numbers(bare) <= allowed:
+        return False
+    terms = _key_terms(original)
+    if terms:
+        squeezed = re.sub(r"\s+", "", bare)
+        # 주제(맨 앞 낱말, 숫자 말고)는 꼭 남아야 하고, 핵심 낱말도 절반 넘게 남아야 한다.
+        subject = next((term for term in terms if not term[0].isdigit()), "")
+        if subject and subject not in squeezed:
+            return False
+        kept = sum(1 for term in terms if term in squeezed)
+        if kept / len(terms) < 0.5:
+            return False
+    return True
+
+
+_QUESTION_END_RE = re.compile(r"(\?|까요?|나요)\s*$")
+
+
+def title_ending(title):
+    """제목 끝맺음 갈래: 질문 / 요 / 그밖. 다듬은 제목이 한 갈래로 쏠리지 않게 고를 때 쓴다."""
+    bare = strip_emojis(title).rstrip(" .")
+    if _QUESTION_END_RE.search(bare):
+        return "질문"
+    if bare.endswith("요") or bare.endswith("죠"):
+        return "요"
+    return "그밖"
+
+
+def _by_fresh_ending(candidates, titles):
+    """최근 제목 5개에서 덜 쓴 끝맺음 갈래가 앞에 오게 줄을 세운다(같으면 받은 순서)."""
+    used = {}
+    for item in list(titles)[:5]:
+        kind = title_ending(item)
+        used[kind] = used.get(kind, 0) + 1
+    return sorted(candidates, key=lambda item: used.get(title_ending(item), 0))
+
+
+def _with_emoji(title, emoji):
+    return f"{strip_emojis(title)} {emoji}".strip()
+
+
+def dress_title(title, keyword="", titles=None, headings=(), site=None, rng=None):
+    """(제목, 로그). 다 쓴 글의 제목을 블로그 말투로 다듬고, 가끔 끝에 이모지 하나를 붙인다.
+
+    딱딱하지도 않고 자주 쓴 꼴도 아니며 이모지도 안 붙일 차례면 GPT를 부르지 않는다.
+    다시 받은 제목이 모두 규칙에 안 맞으면 원래 제목을 두고, 이모지 차례면 받은 이모지만 붙인다.
+    """
+    site = site or profile()
+    title = strip_emojis(title)
+    titles = list(titles if titles is not None else recent_titles())
+    overused = overused_shapes(titles)
+    reasons = stiff_shapes(title) + [label for label in title_shapes(title) if label in overused]
+    with_emoji = want_title_emoji(f"{title} {keyword}", titles, site=site, rng=rng)
+    if not reasons and not with_emoji:
+        return title, ""
+    try:
+        from . import gpt_ai
+
+        raw = gpt_ai.generate_text(
+            title_dress_prompt(title, keyword, titles, headings, site=site, with_emoji=with_emoji, reasons=reasons),
+            json_mode=True,
+        )
+        match = re.search(r"\{.*\}", str(raw or ""), flags=re.S)
+        data = json.loads(match.group(0) if match else raw)
+        candidates = [" ".join(str(item).split()) for item in (data.get("titles") or [])] if isinstance(data, dict) else []
+    except Exception as error:
+        logger.warning("dress_title failed: %s", error)
+        return title, "제목 다듬기 실패, 원래 제목 유지"
+    good = [item for item in candidates if _dressed_title_ok(item, title, headings, overused, with_emoji)]
+    if good:
+        candidate = _by_fresh_ending(good, titles)[0]
+        return candidate, f"제목 다듬기({', '.join(reasons) or '이모지 차례'}) → {candidate}"
+    if with_emoji:
+        allowed = set(TITLE_EMOJI_SETS.get(site, TITLE_EMOJI_SETS["construction"]).split())
+        for candidate in candidates:
+            for emoji in EMOJI_RE.findall(candidate):
+                if emoji in allowed or emoji.replace(_VS16, "") in {item.replace(_VS16, "") for item in allowed}:
+                    return _with_emoji(title, emoji), f"다듬은 제목이 규칙에 안 맞아 원래 제목에 이모지만 붙임 → {emoji}"
+    return title, "다듬은 제목이 규칙에 안 맞아 원래 제목 유지"
 
 
 # ---------------------------------------------------------------------------
@@ -409,11 +645,17 @@ def writing_blocks(topic, commentary=False, titles=None, site=None, rng=None, wi
     return "\n\n".join(blocks), name
 
 
-def polish(ai_data, keyword="", titles=None, site=None):
-    """생성된 글에 제목 꼴·이모지 정리를 한다. 로그 줄 목록을 돌려준다."""
+def polish(ai_data, keyword="", titles=None, site=None, rng=None):
+    """생성된 글에 제목 다듬기(말투·꼴·가끔 이모지)와 본문 이모지 정리를 한다. 로그 줄 목록을 돌려준다.
+
+    대표 그림과 그림 글자는 이 앞(generate_ai_post)에서 이모지 없는 제목으로 이미 만들어졌다.
+    """
     logs = []
     title = strip_emojis(ai_data.get("title", ""))
-    new_title, log = fix_title(title, keyword=keyword, titles=titles, headings=headings_of(ai_data.get("content")))
+    titles = list(titles if titles is not None else recent_titles())
+    new_title, log = dress_title(
+        title, keyword=keyword, titles=titles, headings=headings_of(ai_data.get("content")), site=site, rng=rng
+    )
     if log:
         logs.append(log)
     ai_data["title"] = new_title

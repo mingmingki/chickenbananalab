@@ -128,7 +128,7 @@ class EmojiTests(SimpleTestCase):
     def test_polish_keeps_emojis_out_of_title_and_meta(self):
         data = {"title": "레빗 패밀리 🐥 만들기, 처음엔 이 세 가지만", "summary": "요약 ✨", "meta_description": "설명 😊", "content": "<p>본문 🙂</p>"}
         with patch("core.gpt_ai.generate_text") as generate:
-            logs = post_voice.polish(data, titles=[], site="construction")
+            logs = post_voice.polish(data, titles=[], site="construction", rng=_Fixed(0.99))
         generate.assert_not_called()
         self.assertEqual(data["title"], "레빗 패밀리 만들기, 처음엔 이 세 가지만")
         self.assertEqual(data["summary"], "요약")
@@ -201,3 +201,130 @@ class SourceTitleTests(SimpleTestCase):
         html = add_source_section("<p>본문</p>", context)
         self.assertIn(">금융시장 주요지표</a>", html)
         self.assertNotIn("# 금융시장", html)
+
+
+class _Fixed:
+    """random 대신 쓰는 고정값(제목 이모지 차례를 정해 두려고)."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def random(self):
+        return self.value
+
+
+# 2026-12-19 abchickend.com 최근 제목(사용자: "제목을 좀 이쁘게 … 가끔 이모지도 쓰고 너무 딱딱해")
+STIFF_TITLES = [
+    "5D BIM 실행예산 관리: 설계변경 수량과 계약·실적원가를 연결해 EAC 예측하기",
+    "현대산업개발 HDSeeSite 개발 보도 분석: AI 균열 탐지와 BIM 검측 실무",
+    "IFC 파일은 열리는데 납품은 불안하다면, 내보내기 품질 4단계 점검",
+    "2027년 최저임금 10,700원 확정｜월급·실수령액 계산 총정리",
+    "이준혁 드라마 각성 첫 방송 1월 15일, 출연진·줄거리·방송 시간 정리",
+    "콘크리트 타설 실무, 레미콘 도착부터 거푸집 해체까지 숫자로 따라가기",
+]
+SOFT_TITLES = [
+    "건설공사비지수 4.5% 상승, 10억 공사라면 4,500만원은 어디서 늘까",
+    "생활의 달인 파주 금곡반점 옛날 탕수육, 오후 2시 전에 가야 하는 이유",
+    "전현무계획4 원주 까치둥지 알탕, 알 추가와 곤이 추가는 뭐가 다를까?",
+]
+
+
+class FriendlyTitleTests(SimpleTestCase):
+    def test_report_style_titles_are_stiff_and_friendly_ones_are_not(self):
+        for title in STIFF_TITLES:
+            self.assertTrue(post_voice.stiff_shapes(title), title)
+        for title in SOFT_TITLES:
+            self.assertEqual(post_voice.stiff_shapes(title), [], title)
+        self.assertIn("A: B 보고서 꼴", post_voice.stiff_shapes(STIFF_TITLES[0]))
+
+    def test_shapes_ignore_a_trailing_emoji(self):
+        self.assertTrue(post_voice.stiff_shapes("IFC 납품 전 내보내기 품질 4단계 점검 🏗️"))
+        self.assertIn("어떻게 ~할까/봐야 할까", post_voice.title_shapes("이 견적은 어떻게 봐야 할까 🤔"))
+
+    def test_emoji_turn_is_sometimes_never_on_serious_news_and_never_three_in_a_row(self):
+        plain = ["가", "나", "다", "라"]
+        self.assertTrue(post_voice.want_title_emoji("레빗 패밀리", plain, site="construction", rng=_Fixed(0.99)))
+        self.assertFalse(post_voice.want_title_emoji("레빗 패밀리", plain[:2], site="construction", rng=_Fixed(0.99)))
+        self.assertTrue(post_voice.want_title_emoji("레빗 패밀리", plain[:2], site="construction", rng=_Fixed(0.1)))
+        self.assertFalse(post_voice.want_title_emoji("레빗 패밀리", ["가 🏗️", "나 📐", "다"], rng=_Fixed(0.0)))
+        self.assertFalse(post_voice.want_title_emoji("물류창고 동바리 붕괴 사고", plain, rng=_Fixed(0.0)))
+
+    def test_friendly_title_with_nothing_to_fix_costs_nothing(self):
+        with patch("core.gpt_ai.generate_text") as generate:
+            title, log = post_voice.dress_title(SOFT_TITLES[0], titles=["가 🏗️"], site="construction", rng=_Fixed(0.99))
+        generate.assert_not_called()
+        self.assertEqual((title, log), (SOFT_TITLES[0], ""))
+
+    def test_stiff_title_is_rewritten_and_bad_candidates_are_skipped(self):
+        reply = json.dumps({"titles": [
+            "EAC 예측, 설계변경 수량부터 보면 쉬워요",            # 주제(5D BIM 실행예산)가 빠졌다
+            "5D BIM 실행예산, 설계변경 3건이면 EAC가 달라져요",   # 없던 숫자 3
+            "5D BIM 실행예산 총정리, 무조건 알아야 할 EAC",       # 낚시 낱말
+            "5D BIM 실행예산 관리, 설계변경 수량과 실적원가를 이으면 EAC가 보여요",
+        ]}, ensure_ascii=False)
+        with patch("core.gpt_ai.generate_text", return_value=reply) as generate:
+            title, log = post_voice.dress_title(STIFF_TITLES[0], titles=["가 🏗️", "나 📐"], site="construction", rng=_Fixed(0.0))
+        self.assertEqual(title, "5D BIM 실행예산 관리, 설계변경 수량과 실적원가를 이으면 EAC가 보여요")
+        self.assertIn("A: B 보고서 꼴", log)
+        self.assertIn("이모지는 넣지 않는다", generate.call_args[0][0])
+
+    def test_emoji_turn_puts_exactly_one_emoji_at_the_end(self):
+        reply = json.dumps({"titles": [
+            "IFC 🏗️ 납품 전날이라면 품질 4단계만 보면 돼요",
+            "IFC 납품 전날이라면 품질 4단계만 보면 돼요 🏗️ 📐",
+            "IFC 납품 전날이라면 내보내기 품질 4단계만 보면 돼요 🏗️",
+        ]}, ensure_ascii=False)
+        with patch("core.gpt_ai.generate_text", return_value=reply) as generate:
+            title, _log = post_voice.dress_title(STIFF_TITLES[2], titles=["가", "나", "다", "라"], site="construction", rng=_Fixed(0.99))
+        self.assertEqual(title, "IFC 납품 전날이라면 내보내기 품질 4단계만 보면 돼요 🏗️")
+        self.assertIn("이모지를 딱 하나", generate.call_args[0][0])
+
+    def test_when_no_rewrite_fits_the_emoji_still_lands_on_the_original(self):
+        reply = json.dumps({"titles": ["전혀 다른 제목이에요 🧱"]}, ensure_ascii=False)
+        original = "레빗 패밀리 매개변수, 유형과 인스턴스는 이것 하나로 갈려요"
+        with patch("core.gpt_ai.generate_text", return_value=reply):
+            title, log = post_voice.dress_title(original, titles=["가", "나", "다", "라"], site="construction", rng=_Fixed(0.99))
+        self.assertEqual(title, original + " 🧱")
+        self.assertIn("이모지만", log)
+        with patch("core.gpt_ai.generate_text", side_effect=RuntimeError("down")):
+            self.assertEqual(post_voice.dress_title(STIFF_TITLES[1], titles=["가 🏗️", "나 📐"], rng=_Fixed(0.99))[0], STIFF_TITLES[1])
+
+    def test_picks_a_fresh_ending_when_recent_titles_are_all_questions(self):
+        reply = json.dumps({"titles": [
+            "이준혁 드라마 각성, 1월 15일 첫 방송엔 누가 나올까요?",
+            "이준혁 드라마 각성, 1월 15일 첫 방송 전에 줄거리만 알고 가요",
+        ]}, ensure_ascii=False)
+        questions = ["A는 얼마일까요?", "B는 뭐가 다를까?", "C는 왜 늦을까요?"]
+        with patch("core.gpt_ai.generate_text", return_value=reply):
+            title, _log = post_voice.dress_title(STIFF_TITLES[4], titles=questions, site="lifestyle", rng=_Fixed(0.99))
+        self.assertEqual(title, "이준혁 드라마 각성, 1월 15일 첫 방송 전에 줄거리만 알고 가요")
+
+    def test_counts_written_out_numbers(self):
+        self.assertEqual(post_voice._numbers("품질 네 단계와 다섯 가지"), {"4", "5"})
+        self.assertIn("10700", post_voice._numbers("최저임금 10,700원"))
+
+    def test_polish_adds_the_title_emoji_but_keeps_summary_and_picture_text_plain(self):
+        data = {
+            "title": STIFF_TITLES[2], "summary": "요약 ✨", "thumbnail_text": "IFC 품질 🏗️",
+            "content": "<h2>1단계 좌표</h2><h2>2단계 속성</h2><h2>3단계 분류</h2><h2>4단계 검사</h2><p>본문 🙂</p>",
+        }
+        reply = json.dumps({"titles": ["IFC 납품 전날이라면 내보내기 품질 4단계만 보면 돼요 🏗️"]}, ensure_ascii=False)
+        with patch("core.gpt_ai.generate_text", return_value=reply):
+            logs = post_voice.polish(data, titles=["가", "나", "다", "라"], site="construction", rng=_Fixed(0.99))
+        self.assertTrue(data["title"].endswith("🏗️"))
+        self.assertEqual(data["summary"], "요약")
+        self.assertEqual(data["thumbnail_text"], "IFC 품질")
+        self.assertIn("제목 다듬기", logs[0])
+
+    def test_writing_prompt_still_keeps_emojis_out_of_the_first_title(self):
+        block = post_voice.title_block([])
+        self.assertIn("제목에는 이모지를 넣지 않는다", block)
+        self.assertIn("쌍점", block)
+
+
+class TitleEmojiPictureTextTests(TestCase):
+    def test_shorts_use_the_title_without_its_emoji(self):
+        from core import shorts_maker
+
+        post = Post.objects.create(category="bim", title="IFC 납품 전날이라면 품질 4단계만 보면 돼요 🏗️", content="<p>본문</p>")
+        self.assertEqual(shorts_maker.source_for_post(post).title, "IFC 납품 전날이라면 품질 4단계만 보면 돼요")
