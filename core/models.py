@@ -16,6 +16,7 @@ from .business_connection_models import BusinessDataConnection, BusinessRevenueD
 from .business_editorial_models import BusinessEditorialRequest  # noqa: F401
 from .business_flow_models import BusinessPolicy, BusinessProject, BusinessPromotion, BusinessPromotionDay  # noqa: F401
 from .business_ops_models import BusinessAsset, BusinessLearningDay  # noqa: F401
+from .business_digital_models import BusinessDigitalProduct  # noqa: F401
 from .business_growth_models import BusinessGrowthExperiment, BusinessGrowthObservation, BusinessGrowthLink, BusinessGrowthClickDay  # noqa: F401
 from .calc_models import BusinessLead, CalcDailyStat, FormDownloadStat  # noqa: F401
 from .bim_models import BimProject, BimModelVersion, BimAdjustment  # noqa: F401

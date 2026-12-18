@@ -151,7 +151,9 @@ def app():
     BusinessWorkItem.objects.filter(key__startswith="app:", role="agent_app").exclude(status="done").update(
         status="done", detail="앱 보드로 옮김", updated_at=timezone.now())
     result = app_agent()
-    return {**result, "work_created": result["work_created"] + seeded}
+    from .business_digital import build_next
+    digital_built=build_next()
+    return {**result, "work_created": result["work_created"] + seeded + digital_built, "digital_built":digital_built}
 
 def affiliate():
     _, created = item("affiliate:catalog", "agent_affiliate","affiliate","제휴 상품 비교 콘텐츠",
@@ -177,9 +179,11 @@ def ceo():
     from .business_growth import review_due, prepare_growth_drafts
     growth_reviews=review_due()
     growth_drafts=prepare_growth_drafts()
+    from .business_digital import prepare_products
+    digital_drafts=prepare_products()
     return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
             "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw,
-            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
+            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "digital_drafts":digital_drafts, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
 
 HANDLERS = dict(zip([r[0] for r in ROLES],
     [ceo,finance,research,content,quality,distribution,app,affiliate,trade]))
