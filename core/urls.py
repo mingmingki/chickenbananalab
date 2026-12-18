@@ -34,7 +34,7 @@ from django.urls import path as cbl_path
 from . import views as cbl_views
 from . import views as cbl_views_v21_2
 
-from . import business_ops_views, business_growth_views, business_digital_views, business_market_views, business_pilot_views
+from . import business_ops_views, business_growth_views, business_digital_views, business_market_views, business_pilot_views, business_store_views
 
 urlpatterns = [
     path("api/business-center/trade-snapshot/", trade_revenue_views.trade_snapshot_ingress, name="trade_snapshot_ingress"),
@@ -48,6 +48,15 @@ urlpatterns = [
     path("dashboard/business-center/pilot/<int:pk>/", business_pilot_views.action, name="business_pilot_action"),
     path("go/pilot/<uuid:token>/", business_pilot_views.survey, name="business_pilot_survey"),
     path("go/pilot/<uuid:token>/submit/", business_pilot_views.submit, name="business_pilot_submit"),
+    path("dashboard/business-center/test-store/", business_store_views.board, name="business_test_store"),
+    path("dashboard/business-center/test-store/prepare/<int:pk>/", business_store_views.prepare, name="business_test_listing_prepare"),
+    path("dashboard/business-center/test-store/listing/<int:pk>/", business_store_views.listing_action, name="business_test_listing_action"),
+    path("dashboard/business-center/test-store/order/create/<int:pk>/", business_store_views.order_create, name="business_test_order_create"),
+    path("dashboard/business-center/test-store/order/<uuid:token>/", business_store_views.order_page, name="business_test_order"),
+    path("dashboard/business-center/test-store/order/<uuid:token>/return/", business_store_views.payment_return, name="business_test_return"),
+    path("dashboard/business-center/test-store/order/<uuid:token>/failure/", business_store_views.failure, name="business_test_failure"),
+    path("dashboard/business-center/test-store/order/<uuid:token>/action/", business_store_views.order_action, name="business_test_order_action"),
+    path("dashboard/business-center/test-store/order/<uuid:token>/download/", business_store_views.file_download, name="business_test_download"),
     path("dashboard/business-center/digital/", business_digital_views.studio, name="business_digital"),
     path("dashboard/business-center/digital/create/", business_digital_views.create, name="business_digital_create"),
     path("dashboard/business-center/digital/<int:pk>/", business_digital_views.action, name="business_digital_action"),

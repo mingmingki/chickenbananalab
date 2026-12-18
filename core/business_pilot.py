@@ -7,7 +7,7 @@ from django.db.models import Count
 from django.utils import timezone
 from .business_digital import CATALOG,verified_artifact
 from .business_digital_models import BusinessDigitalProduct
-from .business_pilot_models import BusinessProductPilot, BusinessProductPilotResponse, CHOICES
+from .business_pilot_models import BusinessProductPilot, BusinessProductPilotResponse, CHOICES, SOURCES
 from .business_company_models import BusinessWorkItem
 
 DAYS=7
@@ -74,6 +74,15 @@ def results(pilot):
     return {"rows":rows,"total":total,"yes":yes,"pct":round(100*yes/total,1) if total else None,
             "sufficient":total>=MIN_RESPONSES,"target_met":total>=MIN_RESPONSES and yes>=YES_TARGET}
 
+def channel_results(pilot):
+    data=list(pilot.responses.values("source","choice").annotate(n=Count("pk")))
+    rows=[]
+    for key,label in SOURCES:
+        total=sum(x["n"] for x in data if x["source"]==key)
+        yes=sum(x["n"] for x in data if x["source"]==key and x["choice"]=="yes")
+        rows.append({"label":label,"total":total,"yes":yes})
+    return rows
+
 def recommendation(pilot,result=None,now=None):
     result=result or results(pilot)
     if pilot.state=="draft":
@@ -89,14 +98,15 @@ def recommendation(pilot,result=None,now=None):
     return "가격·기능 가설을 수정하여 새 실험 검토. 무리한 확대 금지."
 
 @transaction.atomic
-def respond(token,nonce,choice,now=None):
+def respond(token,nonce,choice,now=None,*,source="unknown"):
     if not isinstance(nonce,str) or not re.fullmatch(r"[0-9a-f]{64}",nonce) or choice not in dict(CHOICES):
         return None
     pilot=BusinessProductPilot.objects.select_for_update().select_related("product").filter(token=token).first()
     if not pilot or not is_open(pilot,now):
         return None
+    if source not in dict(SOURCES):source="unknown"
     digest=hashlib.sha256(nonce.encode()).hexdigest()
-    _,created=BusinessProductPilotResponse.objects.get_or_create(pilot=pilot,nonce_digest=digest,defaults={"choice":choice})
+    _,created=BusinessProductPilotResponse.objects.get_or_create(pilot=pilot,nonce_digest=digest,defaults={"choice":choice,"source":source})
     return created
 
 @transaction.atomic

@@ -22,6 +22,6 @@
 <label>판매 준비 가격 (원)<input name="price" type="number" min="100" max="1000000" value="{{ p.suggested_price_krw }}" required></label>
 <label>검수 결과<textarea name="note" maxlength="500" minlength="8" rows="3" placeholder="검수한 기능, 확인 사항, 수정 필요 여부"></textarea></label>
 <div class="actions"><button class="button primary" name="action" value="approve">판매 준비 승인</button><button class="button" name="action" value="reject" formnovalidate>보류</button></div></form>
-{% elif p.state == "approved" %}<p class="note">검수 기록: {{ p.review_note }} · {{ p.approved_at|date:"Y.m.d H:i" }}<br>아직 판매되거나 공개되지 않았습니다. 실제 판매 채널과 결제 연동은 별도 작업입니다.</p><a class="button" href="{% url 'business_pilot' %}">구매 의향 검증</a><label>판매 소개 초안<textarea rows="6" readonly id="digital-copy-{{ p.pk }}">{{ p.listing }}</textarea></label><button class="button" data-copy="digital-copy-{{ p.pk }}">소개 초안 복사</button>{% endif %}
+{% elif p.state == "approved" %}<p class="note">검수 기록: {{ p.review_note }} · {{ p.approved_at|date:"Y.m.d H:i" }}<br>아직 판매되거나 공개되지 않았습니다. 실제 판매 채널과 결제 연동은 별도 작업입니다.</p><a class="button" href="{% url 'business_pilot' %}">구매 의향 검증</a><a class="button" href="{% url 'business_test_store' %}">판매 테스트</a><label>판매 소개 초안<textarea rows="6" readonly id="digital-copy-{{ p.pk }}">{{ p.listing }}</textarea></label><button class="button" data-copy="digital-copy-{{ p.pk }}">소개 초안 복사</button>{% endif %}
 </article>{% empty %}<p class="panel box">제작된 상품이 없습니다.</p>{% endfor %}</div>
 {% endblock %}

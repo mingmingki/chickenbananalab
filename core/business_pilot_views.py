@@ -2,6 +2,7 @@
 import re
 import secrets
 from django.contrib import messages
+from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
 from django.http import Http404,HttpResponseBadRequest
 from django.shortcuts import get_object_or_404,redirect,render
@@ -13,8 +14,8 @@ from django.views.decorators.http import require_GET,require_POST
 from .business_data_views import owner
 from .business_digital import CATALOG
 from .business_digital_models import BusinessDigitalProduct
-from .business_pilot_models import BusinessProductPilot,CHOICES
-from .business_pilot import prepare,start,close,is_open,respond,results,recommendation,DAYS,MIN_RESPONSES,YES_TARGET
+from .business_pilot_models import BusinessProductPilot,CHOICES,LINK_SOURCES
+from .business_pilot import prepare,start,close,is_open,respond,results,recommendation,DAYS,MIN_RESPONSES,YES_TARGET,channel_results
 
 COOKIE="abc_pilot_response"
 # Synthetic examples of implemented calculations; not customer data or usage reports.
@@ -36,9 +37,32 @@ def public_headers(response):
     response["X-Content-Type-Options"]="nosniff"
     return response
 
-def nonce_cookie(request,token):
+def cookie_data(request,token):
     value=request.get_signed_cookie(COOKIE,default="",salt=str(token),max_age=DAYS*86400)
-    return value if re.fullmatch(r"[0-9a-f]{64}",value) else ""
+    nonce,_,source=value.partition(".")
+    if not re.fullmatch(r"[0-9a-f]{64}",nonce):return "","unknown"
+    return nonce,source if source in LINK_SOURCES else "unknown"
+
+def campaign_drafts(pilot):
+    domain=getattr(settings,"SITE_DOMAIN","")
+    if not re.fullmatch(r"[a-zA-Z0-9.-]+",domain) or not is_open(pilot):
+        return []
+    base="https://"+domain+reverse("business_pilot_survey",args=[pilot.token])
+    price=f"{pilot.price_krw:,}"
+    english={
+      "household-budget":"a Korean-language household budget and expense tracker",
+      "study-tracker":"a Korean-language weekly study-goal tracker",
+      "seller-inventory":"a Korean-language inventory tracker for small sellers",
+      "budget-compare":"a Korean-language construction cost comparison tool",
+      "progress-log":"a Korean-language progress tracker",
+      "inspection-log":"a Korean-language inspection-action tracker",
+    }[pilot.product.key]
+    title=CATALOG[pilot.product.key]["title"]
+    return [
+      {"code":"website","label":"자체 홈페이지","text":f"ABCHICKEND {title} 출시 전 구매 의향 조사입니다. 제안 가격 {price}원, 결제나 예약은 받지 않습니다.\n{base}?src=website"},
+      {"code":"blog","label":"국내 블로그","text":f"{title}를 검수했습니다. 한국어 오프라인 웹 도구의 가격·기능을 살펴보고 구매 의향을 알려주세요. 제안 가격 {price}원 · 실제 판매 및 결제 없음.\n{base}?src=blog"},
+      {"code":"global","label":"해외 채널 영어 초안","text":f"ABCHICKEND is inviting feedback on {english} for desktop browsers. Proposed one-time price: KRW {price}. The survey and tool are currently in Korean. No purchase, preorder or payment is taken.\n{base}?src=global"},
+    ]
 
 def survey_context(pilot,preview=False,**kwargs):
     config=CATALOG[pilot.product.key]
@@ -53,6 +77,8 @@ def board(request):
     for p in pilots:
         p.result=results(p);p.recommendation=recommendation(p,p.result);p.open=is_open(p)
         p.expired=bool(p.state=="running" and p.ends_at and p.ends_at<=timezone.now())
+        p.channels=channel_results(p)
+        p.campaigns=campaign_drafts(p) if p.open else []
     products=BusinessDigitalProduct.objects.filter(state="approved").exclude(pilots__state__in=["draft","running"])
     return render(request,"core/business_pilot.html",dict(tab="pilot",pilots=pilots,products=products,
                 days=DAYS,min_responses=MIN_RESPONSES,yes_target=YES_TARGET))
@@ -105,8 +131,10 @@ def survey(request,token):
     pilot=get_open(token)
     preview=blocked_user(request)
     response=public_headers(render(request,"core/business_pilot_public.html",survey_context(pilot,preview=preview)))
-    if not preview and not nonce_cookie(request,token):
-        response.set_signed_cookie(COOKIE,secrets.token_hex(32),salt=str(token),max_age=DAYS*86400,
+    if not preview and not cookie_data(request,token)[0]:
+        source=request.GET.get("src","direct")
+        if source not in LINK_SOURCES:source="direct"
+        response.set_signed_cookie(COOKIE,secrets.token_hex(32)+"."+source,salt=str(token),max_age=DAYS*86400,
             httponly=True,secure=True,samesite="Lax",path=reverse("business_pilot_survey",args=[token]))
     return response
 
@@ -117,10 +145,10 @@ def submit(request,token):
     pilot=get_open(token)
     if blocked_user(request):
         return HttpResponseBadRequest("관리자 테스트는 집계하지 않습니다.")
-    nonce=nonce_cookie(request,token)
+    nonce,source=cookie_data(request,token)
     choice=request.POST.get("choice")
     if not nonce or choice not in dict(CHOICES):
         return HttpResponseBadRequest("조사 화면에서 선택 후 제출해 주세요.")
-    created=respond(token,nonce,choice)
+    created=respond(token,nonce,choice,source=source)
     if created is None:raise Http404
     return public_headers(render(request,"core/business_pilot_public.html",survey_context(pilot,submitted=True,duplicate=not created)))
