@@ -42,13 +42,10 @@ class ContentListTests(TestCase):
         html = self.client.get("/latest/", {"cat": "zzz"}).content.decode()
         self.assertEqual(len(card_titles(html)), 3)
 
-    def test_video_list_shows_only_videos(self):
-        html = self.client.get("/latest/", {"type": "video"}).content.decode()
-        self.assertEqual(card_titles(html), ["BIM 영상"])
-        self.assertIn("<h1>동영상/쇼츠</h1>", html)
-        html = self.client.get("/latest/", {"type": "video", "cat": "architecture"}).content.decode()
-        self.assertEqual(card_titles(html), [])
-        self.assertIn("아직 이 분류에 올라온 동영상/쇼츠가 없습니다.", html)
+    def test_video_list_moved_to_video_page(self):
+        # 영상은 글 목록과 따로(/videos/) 본다
+        response = self.client.get("/latest/", {"type": "video"})
+        self.assertRedirects(response, "/videos/", fetch_redirect_response=False)
 
     def test_pages_hold_twelve_cards(self):
         for index in range(14):
@@ -65,7 +62,7 @@ class HomeMoreLinkTests(TestCase):
         html = self.client.get("/").content.decode()
         self.assertIn('<a href="/latest/" class="cblx-latest-more-mobileclean" data-cbl-latest-more>', html)
         self.assertIn('more.href="/latest/?cat="', html)
-        self.assertIn('href="/latest/?type=video&amp;cat=all" data-cbl-video-more', html)
+        self.assertIn('href="/videos/" data-cbl-video-more', html)
         self.assertNotIn("openCblVideoLibrary('video')\">더보기", html)
 
 

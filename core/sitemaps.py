@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
-from .models import Post
+from .models import Post, Video
 from .views import LIST_ONLY_CATEGORY_SLUGS, tech_hub_has_posts
 
 
@@ -82,3 +82,18 @@ class CalcSitemap(SiteSitemap):
 
     def location(self, item):
         return reverse("calc_tool", args=[item])
+
+
+class VideoSitemap(SiteSitemap):
+    """공개 영상: 쇼츠(/shorts/<번호>/)와 가로 영상(/videos/<번호>/). 영상은 글과 따로 관리한다."""
+
+    changefreq = "weekly"
+    priority = 0.6
+
+    def items(self):
+        from .videos import public_videos
+
+        return list(public_videos()[:500])
+
+    def lastmod(self, video):
+        return video.updated_at

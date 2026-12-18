@@ -1,0 +1,98 @@
+{% extends "core/base.html" %}
+{% load static %}
+{# 영상 모음(/videos/): 글 목록과 따로. 쇼츠는 세로 카드 줄(누르면 전체 화면 쇼츠), 가로 영상은 큰 표지 카드. #}
+
+{% block title %}동영상/쇼츠 | ABCHICKEND{% endblock %}
+{% block meta_description %}건설 실무·BIM·IT를 짧은 쇼츠와 영상으로 보는 ABCHICKEND 영상 모음.{% endblock %}
+{% block og_title %}ABCHICKEND 동영상/쇼츠{% endblock %}
+{% block adsense_script %}{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh1">
+<link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
+{% endblock %}
+
+{% block content %}
+<div class="vh-page">
+    <header class="vh-head">
+        <h1>동영상/쇼츠</h1>
+        <div class="vh-head-actions">
+            {% if shorts %}<a class="vh-btn is-dark" href="{% url 'shorts_feed' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>쇼츠 넘겨 보기</a>{% endif %}
+            {% if staff %}<a class="vh-btn" href="{% url 'video_studio' %}">영상 관리</a>{% endif %}
+        </div>
+    </header>
+
+    <nav class="vh-tabs" aria-label="분류" data-vh-tabs>
+        <button type="button" class="is-active" data-vh-filter="all">전체</button>
+        <button type="button" data-vh-filter="architecture">건설</button>
+        <button type="button" data-vh-filter="bim">BIM</button>
+        <button type="button" data-vh-filter="tech">테크</button>
+        <button type="button" data-vh-filter="program">프로그램</button>
+    </nav>
+
+    <section class="vh-section" aria-labelledby="vh-shorts">
+        <div class="vh-section-head">
+            <h2 id="vh-shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 10.2 16 9.3l1.4-.7a3.6 3.6 0 0 0-3.3-6.4L6.6 6a3.6 3.6 0 0 0 .2 6.5l1.8.9-1.4.7a3.6 3.6 0 0 0 3.3 6.4l7.5-3.8a3.6 3.6 0 0 0-.2-6.5zM10 14.8V9.2l5 2.8-5 2.8z"/></svg>쇼츠</h2>
+            {% if shorts %}<a href="{% url 'shorts_feed' %}">전체 화면으로 →</a>{% endif %}
+        </div>
+        {% if shorts %}
+        <div class="cbl-shorts-shelf">
+            {% for video in shorts %}
+            <a class="cbl-shorts-card" data-vh-group="{{ video.group }}"
+               data-cbl-shorts-open="{{ video.pk }}"
+               data-cbl-shorts-src="{{ video.video_url }}"
+               data-cbl-shorts-poster="{{ video.cover_url }}"
+               data-cbl-shorts-title="{{ video.title }}"
+               href="{{ video.get_absolute_url }}">
+                {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
+                <span class="cbl-shorts-card-text">
+                    <strong>{{ video.title|truncatechars:44 }}</strong>
+                    <small>조회수 {{ video.views }}회</small>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="vh-empty">아직 올린 쇼츠가 없어요.</p>
+        {% endif %}
+    </section>
+
+    <section class="vh-section" aria-labelledby="vh-long">
+        <div class="vh-section-head"><h2 id="vh-long">동영상</h2></div>
+        {% if longs %}
+        <div class="vh-grid">
+            {% for video in longs %}
+            <a class="vh-card" data-vh-group="{{ video.group }}" href="{{ video.get_absolute_url }}">
+                <span class="vh-thumb">
+                    {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
+                    {% if video.length %}<em>{{ video.length }}</em>{% endif %}
+                </span>
+                <span class="vh-card-body">
+                    <strong>{{ video.title }}</strong>
+                    <small>ABCHICKEND · 조회수 {{ video.views }}회 · {{ video.created_at|date:"Y.m.d" }}</small>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="vh-empty">아직 올린 동영상이 없어요.</p>
+        {% endif %}
+    </section>
+</div>
+
+{% include "core/partials/shorts_player.html" %}
+<script>
+(function () {
+    var tabs = document.querySelector("[data-vh-tabs]");
+    if (!tabs) return;
+    tabs.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-vh-filter]");
+        if (!btn) return;
+        var group = btn.getAttribute("data-vh-filter");
+        tabs.querySelectorAll("[data-vh-filter]").forEach(function (b) { b.classList.toggle("is-active", b === btn); });
+        document.querySelectorAll("[data-vh-group]").forEach(function (card) {
+            card.hidden = group !== "all" && card.getAttribute("data-vh-group") !== group;
+        });
+    });
+})();
+</script>
+{% endblock %}

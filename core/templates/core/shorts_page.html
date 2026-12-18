@@ -1,0 +1,74 @@
+{% load static %}<!DOCTYPE html>
+{# 쇼츠 화면(/shorts/, /shorts/<번호>/): 유튜브 쇼츠처럼 화면 가득 세로 영상, 위아래로 넘긴다. 글·광고·사이트 머리글 없이 플레이어만. #}
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    {% if video %}
+    <title>{{ video.title }} | ABCHICKEND 쇼츠</title>
+    <meta name="description" content="{{ summary }}">
+    <meta name="robots" content="{% if video.is_public %}index, follow{% else %}noindex, nofollow{% endif %}">
+    <link rel="canonical" href="{{ origin }}{{ video.get_absolute_url }}">
+    <meta property="og:type" content="video.other">
+    <meta property="og:site_name" content="ABCHICKEND">
+    <meta property="og:title" content="{{ video.title }}">
+    <meta property="og:description" content="{{ summary }}">
+    <meta property="og:url" content="{{ origin }}{{ video.get_absolute_url }}">
+    {% if video.cover_url %}<meta property="og:image" content="{{ origin }}{{ video.cover_url }}">{% endif %}
+    {% if video.video_url %}<meta property="og:video" content="{{ origin }}{{ video.video_url }}">
+    <meta property="og:video:type" content="video/mp4">{% endif %}
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{
+        "@context": "https://schema.org",
+        "@type": "VideoObject",
+        "name": "{{ video.title|escapejs }}",
+        "description": "{{ summary|escapejs }}",
+        {% if video.cover_url %}"thumbnailUrl": ["{{ origin }}{{ video.cover_url }}"],{% endif %}
+        "uploadDate": "{{ video.published_at|default:video.created_at|date:'c' }}",
+        {% if iso_duration %}"duration": "{{ iso_duration }}",{% endif %}
+        "contentUrl": "{{ origin }}{{ video.video_url }}",
+        "embedUrl": "{{ origin }}{{ video.get_absolute_url }}",
+        "publisher": {"@type": "Organization", "name": "ABCHICKEND", "url": "{{ origin }}/"}
+    }</script>
+    {% else %}
+    <title>쇼츠 | ABCHICKEND</title>
+    <meta name="description" content="건설 실무·BIM·IT 소식을 1분 안쪽 세로 영상으로 보는 ABCHICKEND 쇼츠.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ origin }}/shorts/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="ABCHICKEND 쇼츠">
+    <meta property="og:url" content="{{ origin }}/shorts/">
+    {% endif %}
+    <link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/images/apple-touch-icon-v20261211.png' %}">
+    <link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
+    <style>
+        html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
+        .cbl-shorts-noscript { padding: 24px; line-height: 1.6; }
+        .cbl-shorts-noscript a { color: #5eead4; }
+        .cbl-shorts-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    </style>
+</head>
+<body>
+    {% if video %}
+    <div class="cbl-shorts-text">
+        <h1>{{ video.title }}</h1>
+        {% for line in video.description.splitlines %}{% if line.strip %}<p>{{ line }}</p>{% endif %}{% endfor %}
+        {% if article %}<p><a href="{{ article.get_absolute_url }}">원래 글: {{ article.title }}</a></p>{% endif %}
+    </div>
+    {% else %}
+    <h1 class="cbl-shorts-text">ABCHICKEND 쇼츠</h1>
+    {% endif %}
+    <noscript>
+        <div class="cbl-shorts-noscript">
+            {% if video and video.video_url %}<video src="{{ video.video_url }}" poster="{{ video.cover_url }}" controls playsinline style="width:100%;max-height:80vh;background:#000"></video>{% endif %}
+            <p>쇼츠는 자바스크립트를 켜야 넘겨 볼 수 있어요. <a href="/">ABCHICKEND 홈으로</a></p>
+        </div>
+    </noscript>
+    {% if staff %}<form hidden aria-hidden="true">{% csrf_token %}</form>{% endif %}
+    <span id="cbl-shorts-config" hidden data-logo="{% static 'core/img/cbl_logo_icon_only.svg' %}"></span>
+    {{ items|json_script:"cbl-shorts-items" }}
+    <script src="{% static 'core/js/shorts_player.js' %}?v=sp2" defer></script>
+</body>
+</html>

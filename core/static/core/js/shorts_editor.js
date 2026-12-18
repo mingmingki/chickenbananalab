@@ -598,7 +598,7 @@
         const titleInput = $("sePubTitle");
         const title = titleInput ? titleInput.value.trim() : "";
         if (pub.title_editable && !title) {
-            alert("올릴 글 제목을 넣어 주세요.");
+            alert("영상 제목을 넣어 주세요.");
             return;
         }
         const pending = dirty || plan.pending_changes;
@@ -616,11 +616,17 @@
             box.dataset.kind = res.ok ? "ok" : "bad";
             box.appendChild(el("span", "", res.ok ? (res.message || "올렸어요.") : (res.error || "올리지 못했어요.")));
             if (res.ok && res.url) {
-                const link = el("a", "", "올린 글 보기 →");
+                const link = el("a", "", "올린 영상 보기 →");
                 link.href = res.url;
                 link.target = "_blank";
                 link.rel = "noopener";
                 box.appendChild(link);
+            }
+            if (res.ok && res.studio_url) {
+                const studio = el("a", "", "영상 관리 →");
+                studio.href = res.studio_url;
+                box.appendChild(document.createTextNode(" "));
+                box.appendChild(studio);
             }
         }
     }

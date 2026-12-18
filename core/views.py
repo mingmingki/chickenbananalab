@@ -584,14 +584,15 @@ def home(request):
         .order_by("-created_at")[:5]
     )
 
-    home_video_posts = list(
-        published.filter(cbl_video_post_q()).distinct()[:8]
-    )
-    # 홈 동영상 칸: 세로 쇼츠는 유튜브처럼 세로 카드 줄로, 가로 영상은 원래 카드로 나눠 보인다.
-    from . import shorts_maker
+    # 홈 동영상 칸: 영상은 글과 따로 관리한다(core.models.Video). 세로 쇼츠는 유튜브처럼 세로 카드 줄로,
+    # 가로 영상은 원래 카드로 보인다.
+    from . import videos as video_tools
 
-    home_shorts_posts = [post for post in home_video_posts if shorts_maker.is_shorts_post(post)]
-    home_long_videos = [post for post in home_video_posts if not shorts_maker.is_shorts_post(post)]
+    home_shorts_posts = video_tools.public_videos("shorts")[:12]
+    home_long_videos = video_tools.public_videos("long")[:4]
+    for video in list(home_shorts_posts) + list(home_long_videos):
+        video.group, video.label = video_tools.group_and_label(video.category)
+    home_video_posts = list(home_shorts_posts) + list(home_long_videos)
 
     return render(request, "core/home.html", {
         "latest_posts": latest_all,
@@ -604,8 +605,8 @@ def home(request):
         "resource_posts": resource_posts,
         "recent_comments": recent_comments,
         "home_video_posts": home_video_posts,
-        "home_shorts_posts": home_shorts_posts,
-        "home_long_videos": home_long_videos,
+        "home_shorts_posts": [video for video in home_video_posts if video.kind == "shorts"],
+        "home_long_videos": [video for video in home_video_posts if video.kind != "shorts"],
     })
 
 
@@ -674,8 +675,21 @@ def category_page(request, slug):
     return render(request, "core/category.html", context)
 
 
+def _moved_video(post):
+    """예전 '영상 글'이면 영상(Video)으로 옮겨 둔 주소로 보낸다. 영상은 글과 따로 관리한다."""
+    if post.post_type != "video":
+        return None
+    from .models import Video
+
+    video = Video.objects.filter(legacy_post_id=post.pk).first()
+    return redirect(video.get_absolute_url(), permanent=True) if video else None
+
+
 def post_detail(request, pk):
     post = get_object_or_404(Post, pk=pk)
+    moved = _moved_video(post)
+    if moved:
+        return moved
 
     if not post.is_published and not admin_required(request.user):
         raise Http404("존재하지 않는 글입니다.")
@@ -694,6 +708,9 @@ def post_detail(request, pk):
 
 def post_detail_by_slug(request, slug):
     post = get_object_or_404(Post, slug=slug)
+    moved = _moved_video(post)
+    if moved:
+        return moved
 
     if not post.is_published and not admin_required(request.user):
         raise Http404("존재하지 않는 글입니다.")
@@ -796,42 +813,6 @@ def post_create(request):
             "post": None,
         })
     )
-
-
-@login_required
-@user_passes_test(admin_required)
-@require_POST
-def video_post_upload(request):
-    """관리 팝업에서 동영상 게시글을 별도로 등록합니다."""
-    form_data = request.POST.copy()
-    form_data["post_type"] = "video"
-    if not (form_data.get("content") or "").strip():
-        form_data["content"] = "<p>영상 설명이 아직 없습니다.</p>"
-
-    # 체크되지 않은 공개 여부는 False로 저장되도록 ModelForm 입력을 그대로 사용합니다.
-    form = PostForm(form_data, request.FILES)
-
-    if not form.is_valid():
-        errors = []
-        for field_errors in form.errors.values():
-            errors.extend(str(error) for error in field_errors)
-        return JsonResponse({
-            "ok": False,
-            "error": errors[0] if errors else "입력 내용을 확인해주세요.",
-            "errors": form.errors.get_json_data(),
-        }, status=400)
-
-    post = form.save(commit=False)
-    post.post_type = "video"
-    post.content = normalize_html_spaces(post.content or "")
-    post.save()
-    form.save_m2m()
-
-    return JsonResponse({
-        "ok": True,
-        "post_id": post.pk,
-        "redirect_url": post.get_absolute_url(),
-    })
 
 
 @user_passes_test(admin_required)
@@ -1183,7 +1164,7 @@ def admin_dashboard(request):
     category = request.GET.get("category", "")
     sort = request.GET.get("sort", "")
 
-    posts = Post.objects.all()
+    posts = Post.objects.exclude(post_type="video")  # 영상은 영상 관리(/dashboard/videos/)에서
     if query:
         posts = posts.filter(Q(title__icontains=query) | Q(tags__icontains=query))
     if status == "published":
@@ -3778,6 +3759,9 @@ def post_detail_redirect(request, pk=None, post_id=None, id=None):
 
     post_pk = pk or post_id or id
     post = get_object_or_404(Post, pk=post_pk)
+    moved = _moved_video(post)
+    if moved:
+        return moved
 
     if getattr(post, "slug", None):
         return redirect("post_detail_slug", slug=post.slug, permanent=True)
@@ -7619,285 +7603,7 @@ def cblcad_csrf(request):
     return CBLJsonResponse({"ok": True})
 
 
-# CBL_VIDEO_LIBRARY_API_V1_START
-def _cbl_video_file_url(field):
-    try:
-        return field.url if field and field.name else ""
-    except (ValueError, AttributeError):
-        return ""
-
-
-def _cbl_video_group_and_label(post):
-    key = str(getattr(post, "category", "") or "")
-    try:
-        effective = cbl_effective_category_key(post)
-        if effective:
-            key = effective
-    except Exception:
-        pass
-
-    mapping = {
-        "construction_work": ("architecture", "건설실무"),
-        "construction_tech": ("architecture", "건설기술"),
-        "construction_real": ("architecture", "건설부동산"),
-        "bim": ("bim", "REVIT/BIM"),
-        "dynamo_automation": ("bim", "Dynamo/자동화"),
-        "four_d_five_d": ("bim", "4D/5D"),
-        "tech_ai_development": ("tech", "AI·개발"),
-        "tech_data_security": ("tech", "데이터·보안"),
-        "tech_server_software": ("tech", "인터넷·서버·소프트"),
-        "tech": ("tech", "테크"),
-        "program": ("program", "업무용 프로그램"),
-        "tool_recommend": ("program", "툴소개/툴추천"),
-    }
-    return mapping.get(key, ("architecture", "건설"))
-
-
-def _cbl_video_description_plain_text(raw_content, limit=1200):
-    """
-    동영상 뷰어 설명란에 쓸 평문을 만듭니다.
-    줄바꿈(문단)은 유지하고, 줄 안의 중복 공백만 정리합니다.
-    (기존에는 전체를 공백 기준으로 합쳐서 여러 줄이 한 줄로 붙어버리는 문제가 있었습니다.)
-    """
-    import re
-
-    text = str(raw_content or "")
-    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
-    text = re.sub(r"(?i)</p\s*>", "\n\n", text)
-    text = re.sub(r"(?i)</div\s*>", "\n", text)
-    text = re.sub(r"(?i)</li\s*>", "\n", text)
-    text = strip_tags(text)
-
-    lines = [" ".join(line.split()) for line in text.splitlines()]
-    plain = "\n".join(lines).strip()
-    plain = re.sub(r"\n{3,}", "\n\n", plain)
-    return plain[:limit]
-
-
-def _cbl_video_payload(post):
-    group, category_label = _cbl_video_group_and_label(post)
-
-    shorts_url = _cbl_video_file_url(getattr(post, "shorts_video", None))
-    file_url = _cbl_video_file_url(getattr(post, "video_file", None))
-    embed_url = str(getattr(post, "youtube_embed_url", "") or "")
-    youtube_url = str(getattr(post, "youtube_url", "") or "")
-
-    if shorts_url:
-        source_type = "file"
-        source_url = shorts_url
-        video_kind = "SHORTS"
-        kind = "shorts"
-    elif file_url:
-        source_type = "file"
-        source_url = file_url
-        # 쇼츠 편집기에서 올린 세로 영상(post_videos/shorts_*)은 쇼츠 모양으로 띄운다.
-        if "post_videos/shorts_" in (post.video_file.name or ""):
-            video_kind = "SHORTS"
-            kind = "shorts"
-        else:
-            video_kind = "VIDEO"
-            kind = "video"
-    elif embed_url:
-        source_type = "youtube"
-        source_url = embed_url
-        video_kind = "VIDEO"
-        kind = "video"
-    else:
-        source_type = ""
-        source_url = ""
-        video_kind = "VIDEO"
-        kind = "video"
-
-    from . import shorts_maker
-
-    article = shorts_maker.shorts_article(post) if kind == "shorts" else None
-
-    cover_url = _cbl_video_file_url(getattr(post, "shorts_cover", None))
-    if not cover_url:
-        cover_url = _cbl_video_file_url(getattr(post, "thumbnail", None))
-
-    plain = _cbl_video_description_plain_text(getattr(post, "content", ""))
-
-    return {
-        "id": post.pk,
-        "title": str(getattr(post, "title", "") or "제목 없는 영상"),
-        "description": plain[:1200],
-        "category_group": group,
-        "category_label": category_label,
-        "kind": kind,
-        "video_kind": video_kind,
-        "source_type": source_type,
-        "source_url": source_url,
-        "cover_url": cover_url,
-        "created_at": post.created_at.strftime("%Y.%m.%d") if post.created_at else "",
-        "views": int(getattr(post, "views", 0) or 0),
-        "detail_url": post.get_absolute_url(),
-        "youtube_url": youtube_url,
-        # 쇼츠를 따로 올린 영상 글이면 원래 글(쇼츠 플레이어의 '원래 글' 버튼)
-        "article_url": article.get_absolute_url() if article else "",
-        "article_title": article.title if article else "",
-    }
-
-
-def video_library_api(request):
-    """동영상 모음과 쇼츠 모음을 종류·카테고리·검색어로 나눠 반환합니다."""
-    queryset = (
-        Post.objects.filter(is_published=True)
-        .filter(cbl_video_post_q())
-        .distinct()
-        .order_by("-created_at")
-    )
-
-    requested_id = str(request.GET.get("id", "") or "").strip()
-    if requested_id.isdigit():
-        queryset = queryset.filter(pk=int(requested_id))
-
-    query = str(request.GET.get("q", "") or "").strip()
-    if query:
-        queryset = queryset.filter(
-            Q(title__icontains=query)
-            | Q(content__icontains=query)
-            | Q(tags__icontains=query)
-        )
-
-    category = str(request.GET.get("category", "all") or "all").strip()
-    kind = str(request.GET.get("kind", "all") or "all").strip().lower()
-    if kind not in {"all", "video", "shorts"}:
-        kind = "all"
-
-    items = []
-    for post in queryset[:200]:
-        payload = _cbl_video_payload(post)
-        payload["can_manage"] = bool(
-            request.user.is_authenticated
-            and (request.user.is_staff or request.user.is_superuser)
-        )
-        if payload["can_manage"]:
-            payload["edit_data_url"] = reverse("video_post_edit_data_api", kwargs={"pk": post.pk})
-            payload["update_url"] = reverse("video_post_update_api", kwargs={"pk": post.pk})
-            payload["delete_url"] = reverse("video_library_delete_api", kwargs={"pk": post.pk})
-            from . import shorts_maker
-
-            source = shorts_maker.shorts_source(post)
-            payload["editor_url"] = reverse("mini_capcut_editor", args=[source.pk]) if source else ""
-        if kind != "all" and payload["kind"] != kind:
-            continue
-        if category != "all" and payload["category_group"] != category:
-            continue
-        if not payload["source_url"]:
-            continue
-        items.append(payload)
-
-    return JsonResponse({
-        "ok": True,
-        "items": items,
-        "count": len(items),
-        "kind": kind,
-        "can_upload": bool(
-            request.user.is_authenticated
-            and (request.user.is_staff or request.user.is_superuser)
-        ),
-    })
-
-
-@user_passes_test(admin_required)
-@require_POST
-def video_library_delete_api(request, pk):
-    post = get_object_or_404(Post, pk=pk)
-    if not Post.objects.filter(cbl_video_post_q(), pk=pk).exists():
-        return JsonResponse({"ok": False, "error": "동영상/쇼츠 게시글이 아닙니다."}, status=400)
-    # 쇼츠 편집기에서 올리며 만든 파일(post_videos/shorts_*, post_thumbnails/shorts_*)은 이 글만 쓰므로 같이 지운다.
-    ours = [
-        field.name for field, folder in ((post.video_file, "post_videos/shorts_"), (post.thumbnail, "post_thumbnails/shorts_"))
-        if field and str(field.name or "").startswith(folder)
-    ]
-    post.delete()
-    for name in ours:
-        try:
-            default_storage.delete(name)
-        except OSError:
-            pass
-    return JsonResponse({"ok": True, "id": pk})
-
-
-@user_passes_test(admin_required)
-def video_post_edit_data_api(request, pk):
-    """동영상 올리기 팝업에서 기존 동영상 게시글을 수정할 때 초기값을 내려줍니다."""
-    post = get_object_or_404(Post, pk=pk)
-    if not Post.objects.filter(cbl_video_post_q(), pk=pk).exists():
-        return JsonResponse({"ok": False, "error": "동영상/쇼츠 게시글이 아닙니다."}, status=400)
-
-    file_url = _cbl_video_file_url(getattr(post, "video_file", None))
-    shorts_url = _cbl_video_file_url(getattr(post, "shorts_video", None))
-    video_url = file_url or shorts_url
-    youtube_url = str(getattr(post, "youtube_url", "") or "")
-    source_type = "file" if video_url else ("youtube" if youtube_url else "file")
-
-    return JsonResponse({
-        "ok": True,
-        "id": post.pk,
-        "title": str(getattr(post, "title", "") or ""),
-        "category": str(getattr(post, "category", "") or ""),
-        "content": strip_tags(str(getattr(post, "content", "") or "")),
-        "tags": str(getattr(post, "tags", "") or ""),
-        "is_published": bool(getattr(post, "is_published", False)),
-        "source_type": source_type,
-        "video_url": video_url,
-        "youtube_url": youtube_url,
-        "thumbnail_url": _cbl_video_file_url(getattr(post, "thumbnail", None)),
-        "csrf_token": get_token(request),
-    })
-
-
-@user_passes_test(admin_required)
-@require_POST
-def video_post_update_api(request, pk):
-    """동영상 올리기 팝업에서 기존 동영상 게시글을 그대로 수정 저장합니다."""
-    post = get_object_or_404(Post, pk=pk)
-    if not Post.objects.filter(cbl_video_post_q(), pk=pk).exists():
-        return JsonResponse({"ok": False, "error": "동영상/쇼츠 게시글이 아닙니다."}, status=400)
-
-    old_thumbnail_name = post.thumbnail.name if post.thumbnail else ""
-    old_video_file_name = post.video_file.name if post.video_file else ""
-
-    form_data = request.POST.copy()
-    form_data["post_type"] = "video"
-    if not (form_data.get("content") or "").strip():
-        form_data["content"] = "<p>영상 설명이 아직 없습니다.</p>"
-
-    form = PostForm(form_data, request.FILES, instance=post)
-
-    if not form.is_valid():
-        errors = []
-        for field_errors in form.errors.values():
-            errors.extend(str(error) for error in field_errors)
-        return JsonResponse({
-            "ok": False,
-            "error": errors[0] if errors else "입력 내용을 확인해주세요.",
-            "errors": form.errors.get_json_data(),
-        }, status=400)
-
-    post = form.save(commit=False)
-    post.post_type = "video"
-    post.content = normalize_html_spaces(post.content or "")
-    post.save()
-    form.save_m2m()
-
-    if request.FILES.get("thumbnail") and old_thumbnail_name != (post.thumbnail.name if post.thumbnail else ""):
-        delete_file_safely(old_thumbnail_name)
-
-    if request.FILES.get("video_file") and old_video_file_name != (post.video_file.name if post.video_file else ""):
-        delete_file_safely(old_video_file_name)
-
-    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
-        return redirect("post_detail", pk=post.pk)
-
-    return JsonResponse({
-        "ok": True,
-        "post_id": post.pk,
-        "redirect_url": f"/?video={post.pk}",
-    })
-# CBL_VIDEO_LIBRARY_API_V1_END
+# 영상 목록·수정·삭제 API는 core/video_views.py로 옮겼다(영상은 글과 따로 관리).
 
 
 # CBL free-DWG local runtime imports

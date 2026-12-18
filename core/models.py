@@ -3,6 +3,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 from django.utils.text import slugify
 from django.utils.html import strip_tags
+from django.utils import timezone
 import re
 from urllib.parse import parse_qs, urlparse
 from .cbl_category_policy import CBL_MODEL_CATEGORY_CHOICES
@@ -1041,3 +1042,80 @@ class JobInterviewAttempt(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.field}/{self.career} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Video(models.Model):
+    """사이트 영상(쇼츠·가로 영상). 글(Post)과 따로 두고, 글 목록에는 섞지 않는다.
+
+    공개 주소: 쇼츠는 /shorts/<번호>/(전체 화면 세로 플레이어), 가로 영상은 /videos/<번호>/.
+    관리: /dashboard/videos/ (영상 관리). 쇼츠는 글을 읽고 만든 뒤(AB치킨D컷 편집기에서 고쳐)
+    여기로 올린다. 예전에 '영상 글'(Post.post_type="video")로 올린 것은 legacy_post_id로 남기고
+    예전 글 주소는 이 영상으로 보낸다.
+    """
+
+    KIND_CHOICES = [("shorts", "쇼츠"), ("long", "가로 영상")]
+    STATUS_CHOICES = [("public", "공개"), ("private", "비공개")]
+    SHARE_PLATFORMS = ("youtube", "tiktok", "naver_clip")
+
+    kind = models.CharField("종류", max_length=10, choices=KIND_CHOICES, default="shorts", db_index=True)
+    status = models.CharField("공개 상태", max_length=10, choices=STATUS_CHOICES, default="private", db_index=True)
+    title = models.CharField("제목", max_length=200)
+    description = models.TextField("설명", blank=True, default="")
+    hashtags = models.CharField("해시태그", max_length=300, blank=True, default="")
+    category = models.CharField("카테고리", max_length=20, blank=True, default="")
+    video_file = models.FileField("영상 파일", upload_to="videos/", blank=True, null=True)
+    youtube_url = models.URLField("유튜브 주소", max_length=500, blank=True, default="")
+    thumbnail = models.ImageField("표지", upload_to="video_thumbnails/", blank=True, null=True)
+    duration = models.FloatField("길이(초)", default=0)
+    source_post = models.ForeignKey(
+        Post, verbose_name="만든 글", null=True, blank=True, on_delete=models.SET_NULL, related_name="made_videos",
+    )
+    legacy_post_id = models.PositiveIntegerField("예전 영상 글 번호", null=True, blank=True, unique=True)
+    views = models.PositiveIntegerField("조회수", default=0)
+    # 다른 곳에 올린 기록: {"youtube": {"url": "...", "at": "2026-12-18T15:00:00+09:00"}, "tiktok": ..., "naver_clip": ...}
+    shares = models.JSONField("다른 곳에 올린 기록", default=dict, blank=True)
+    created_at = models.DateTimeField("만든 때", default=timezone.now, db_index=True)
+    updated_at = models.DateTimeField("고친 때", auto_now=True)
+    published_at = models.DateTimeField("처음 공개한 때", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "영상"
+        verbose_name_plural = "영상"
+
+    def __str__(self):
+        return f"[{self.get_kind_display()}] {self.title}"
+
+    @property
+    def is_public(self):
+        return self.status == "public"
+
+    @property
+    def is_shorts(self):
+        return self.kind == "shorts"
+
+    def get_absolute_url(self):
+        return reverse("shorts_watch" if self.kind == "shorts" else "video_watch", kwargs={"pk": self.pk})
+
+    @property
+    def video_url(self):
+        try:
+            return self.video_file.url if self.video_file and self.video_file.name else ""
+        except ValueError:
+            return ""
+
+    @property
+    def cover_url(self):
+        try:
+            return self.thumbnail.url if self.thumbnail and self.thumbnail.name else ""
+        except ValueError:
+            return ""
+
+    @property
+    def youtube_embed_url(self):
+        return Post.youtube_embed_url.fget(self)
+
+    @property
+    def hashtag_list(self):
+        tags = re.split(r"[,\s]+", self.hashtags or "")
+        return [tag.lstrip("#") for tag in tags if tag.strip("#")]

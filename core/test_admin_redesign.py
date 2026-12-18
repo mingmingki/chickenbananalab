@@ -90,8 +90,7 @@ class AdminHomeTests(AdminTestCase):
         self.assertNotIn("홈페이지 관리 팝업은 없앴다", html)  # 템플릿 주석이 화면에 새지 않는다
         # 관리 홈은 가벼운 모드에서 시작하고 영상 도구는 클릭할 때 원래 모달을 연다.
         home = self.client.get("/dashboard/home/").content.decode()
-        self.assertIn("data-video-upload-open", home)
-        self.assertIn('href="/dashboard/home/?video=1"', home)
+        self.assertIn('href="/dashboard/videos/"', home)  # 영상은 글과 따로 '영상 관리'에서
         self.assertNotIn('id="videoUploadChoiceModal"', home)
         video = self.client.get("/dashboard/home/?video=1")
         self.assertEqual(video.status_code, 200)

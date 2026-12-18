@@ -9,6 +9,7 @@ from . import ai_post_page
 from . import content_list
 from . import naver_views
 from . import shorts_editor_views
+from . import video_views
 from .ip_tools import ip_lookup_api
 from django.urls import path
 from . import views
@@ -242,7 +243,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("life/", views.category_page, {"slug": "life"}, name="life"),
 
     path("post/add/", views.post_create, name="post_create"),
-    path("video/upload/", views.video_post_upload, name="video_post_upload"),
+    path("video/upload/", video_views.video_post_upload, name="video_post_upload"),
 
     # 기존 숫자 주소 유지
     path("post/<int:pk>/", views.post_detail_redirect, name="post_detail"),
@@ -310,8 +311,20 @@ urlpatterns += [
 
 # CBL_VIDEO_LIBRARY_URL_V1
 urlpatterns += [
-    path("api/videos/", views.video_library_api, name="video_library_api"),
-    path("api/videos/<int:pk>/delete/", views.video_library_delete_api, name="video_library_delete_api"),
-    path("api/videos/<int:pk>/edit-data/", views.video_post_edit_data_api, name="video_post_edit_data_api"),
-    path("api/videos/<int:pk>/update/", views.video_post_update_api, name="video_post_update_api"),
+    # 영상(쇼츠·가로 영상)은 글과 따로 둔다 — core/video_views.py
+    path("shorts/", video_views.shorts_feed, name="shorts_feed"),
+    path("shorts/<int:pk>/", video_views.shorts_watch, name="shorts_watch"),
+    path("videos/", video_views.video_home, name="video_home"),
+    path("videos/<int:pk>/", video_views.video_watch, name="video_watch"),
+    path("videos/<int:pk>/download/", video_views.video_download, name="video_download"),
+    path("dashboard/videos/", video_views.video_studio, name="video_studio"),
+    path("dashboard/videos/make/", video_views.studio_make, name="video_studio_make"),
+    path("dashboard/videos/status/", video_views.studio_status, name="video_studio_status"),
+    path("api/videos/", video_views.video_library_api, name="video_library_api"),
+    path("api/videos/<int:pk>/view/", video_views.video_view_beacon, name="video_view_beacon"),
+    path("api/videos/<int:pk>/save/", video_views.video_save_api, name="video_save_api"),
+    path("api/videos/<int:pk>/share/", video_views.video_share_api, name="video_share_api"),
+    path("api/videos/<int:pk>/delete/", video_views.video_library_delete_api, name="video_library_delete_api"),
+    path("api/videos/<int:pk>/edit-data/", video_views.video_post_edit_data_api, name="video_post_edit_data_api"),
+    path("api/videos/<int:pk>/update/", video_views.video_post_update_api, name="video_post_update_api"),
 ]

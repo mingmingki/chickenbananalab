@@ -43,10 +43,10 @@ class StaffToolsHiddenTests(TestCase):
 
     def test_staff_still_get_the_tools(self):
         self.client.login(username="boss", password="pw")
-        # The lightweight home retains the staff-only video action, but loads
-        # its original three modals on demand rather than on every entry.
+        # Videos are managed on their own page (영상 관리); the lightweight
+        # home links there and loads the old upload modals only on demand.
         home = self.client.get("/dashboard/home/")
-        self.assertContains(home, 'href="/dashboard/home/?video=1"')
+        self.assertContains(home, 'href="/dashboard/videos/"')
         self.assertNotContains(home, 'id="videoUploadChoiceModal"')
         for url in ("/", "/about/", "/dashboard/home/?video=1"):
             html = self.client.get(url).content.decode()
