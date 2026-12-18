@@ -535,6 +535,8 @@
   function isolateKeys(keys) {
     if (!keys.length) return;
     var keep = new Set(keys);
+    // 격리한 부재 안의 IFC 철근도 함께 남긴다
+    S.barItems.forEach(function (b) { if (b.host && keep.has(b.host)) keep.add(b.k); });
     S.items.concat(S.barItems).forEach(function (it) { if (!keep.has(it.k)) S.hidden.add(it.k); else S.hidden.delete(it.k); });
     V.rebuildAll(); renderTree(); V.fit(keys.map(function (k) { return S.byK.get(k); }).filter(Boolean));
   }
