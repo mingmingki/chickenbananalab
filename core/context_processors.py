@@ -78,3 +78,14 @@ def _recent_notices():
 def new_post_notices(request):
     """헤더 알림(종)에 보일 최근 공개 글. 템플릿이 실제로 쓸 때만 조회한다."""
     return {"notice_posts": SimpleLazyObject(_recent_notices)}
+
+
+def site_language(request):
+    """site_lang = "ko" | "en" for the header switch; the English table only when needed."""
+    from .site_language import english_table, language_from_request
+
+    lang = getattr(request, "site_lang", None) or language_from_request(request)
+    context = {"site_lang": lang}
+    if lang == "en":
+        context["site_lang_table"] = english_table()
+    return context

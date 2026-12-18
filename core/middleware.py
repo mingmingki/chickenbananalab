@@ -2,6 +2,8 @@ import hashlib
 
 from django.conf import settings
 from django.http import HttpResponsePermanentRedirect, JsonResponse
+from django.utils import translation
+from django.utils.cache import patch_vary_headers
 
 from .models import VisitLog
 
@@ -184,3 +186,31 @@ class CanonicalDomainMiddleware:
             if host in hosts and host != target:
                 return HttpResponsePermanentRedirect("https://" + target + request.get_full_path())
         return self.get_response(request)
+
+
+class SiteLanguageMiddleware:
+    """Header switch 한국어/English (cookie cbl_lang, see core/site_language.py).
+
+    Korean is the default for everyone, search engines included; only a visitor
+    who chose English gets Django's English texts (form errors, password rules)
+    and the English page script. The browser language is not used on purpose,
+    so one address always shows the same default page.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from .site_language import language_from_request
+
+        lang = language_from_request(request)
+        request.site_lang = lang
+        if lang == "en":
+            with translation.override("en"):
+                request.LANGUAGE_CODE = "en"
+                response = self.get_response(request)
+            response.headers.setdefault("Content-Language", "en")
+        else:
+            response = self.get_response(request)
+        patch_vary_headers(response, ("Cookie",))
+        return response

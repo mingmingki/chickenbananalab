@@ -133,6 +133,9 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 
+    # 머리글의 한국어/English 스위치(쿠키 cbl_lang). 기본은 한국어.
+    "core.middleware.SiteLanguageMiddleware",
+
     # ABCHICKEND CAD API는 로그인 사용자만 (/api/cblcad/*)
     "core.middleware.CadLoginRequiredMiddleware",
 
@@ -169,6 +172,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.site_identity",
                 "core.context_processors.new_post_notices",
+                "core.context_processors.site_language",
             ],
         },
     },

@@ -1,0 +1,11 @@
+{% if site_lang == "en" %}{# English chosen in the header, but this text exists only in Korean: offer a machine translation. #}
+<div class="cbl-en-read-note" data-no-translate>
+  <span>{% if note_kind == "policy" %}This page is written in Korean, and the Korean version is the official one.{% else %}This article is written in Korean.{% endif %}</span>
+  <a href="https://translate.google.com/translate?sl=ko&amp;tl=en&amp;u={{ site_origin|urlencode:'' }}{{ request.path|urlencode:'' }}" target="_blank" rel="noopener nofollow">Read it in English with Google Translate →</a>
+</div>
+<style>
+.cbl-en-read-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 22px;padding:12px 16px;border:1px solid #cfe6e2;border-radius:12px;background:#f2faf8;font-size:14.5px;line-height:1.5;color:#22343a;text-align:left}
+.cbl-en-read-note a{font-weight:800;color:#007f7a!important;text-decoration:none!important}
+.cbl-en-read-note a:hover{text-decoration:underline!important}
+</style>
+{% endif %}
