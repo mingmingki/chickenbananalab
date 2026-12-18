@@ -11,7 +11,7 @@ from .calc_models import CalcDailyStat, FormDownloadStat
 from .business_digital_models import BusinessDigitalProduct
 from .business_company_models import BusinessWorkItem
 
-VERSION='1.0.0'
+VERSION='1.1.0'
 ASSETS=Path(__file__).parent/'digital_templates'
 CATALOG={
  'budget-compare':dict(title='현장 실행예산 비교 도구',audience='공사·공무·현장 원가 담당자',
@@ -29,12 +29,29 @@ CATALOG={
     signal='form_downloads',sources=['material-inspection','inspection-request','rebar-inspection'],price=6600,mode='inspection',
     fields=[['item','자재·검측 항목','text'],['location','위치·로트','text'],['evidence','도면·사진·서류 참조','text'],['status','조치 상태','status'],['owner','담당','text'],['memo','추가 조치','text']],
     note='사용자가 입력한 조치 상태만 집계한다. 품질 승인·안전성·법적 적합 판정을 하지 않음.'),
+ 'household-budget':dict(title='가계 월간 예산·지출 기록 도구',audience='가계 예산을 직접 정리하려는 개인·가족',
+    hypothesis='생활비 항목별 계획액과 실제 지출을 비교하는 오프라인 도구. 일반 소비자 시장 가설이며 자체 유료 수요는 아직 미확인.',
+    signal='unverified',sources=[],price=6600,mode='ledger',
+    fields=[['item','지출 항목','text'],['plan','예산(원)','rate'],['actual','실제 지출(원)','rate'],['memo','비고','text']],
+    note='입력한 항목별 예산·지출을 원 단위로 반올림해 합산. 차액 = 실제 지출 − 예산. 자동 계좌 연동·재무 상담 없음.'),
+ 'study-tracker':dict(title='주간 학습 목표·실적 기록 도구',audience='학생·학부모·자기계발 학습자',
+    hypothesis='과목별 목표와 학습 실적을 기록하는 오프라인 도구. 교육 시장 가설이며 자체 유료 수요는 아직 미확인.',
+    signal='unverified',sources=[],price=6600,mode='progress',
+    fields=[['item','과목·활동','text'],['unit','단위(분/문제/쪽)','text'],['plan','목표','quantity'],['actual','실적','quantity'],['memo','다음 할 일','text']],
+    note='행별 실적 ÷ 목표(%)를 계산. 목표가 0이거나 누락되면 미확인. 서로 다른 단위는 합산하지 않음.'),
+ 'seller-inventory':dict(title='소규모 판매자 재고 기록 도구',audience='소상공인·온라인 판매자',
+    hypothesis='상품별 기초 수량과 입·출고를 직접 기록하는 오프라인 도구. 소상공인 시장 가설이며 자체 유료 수요는 아직 미확인.',
+    signal='unverified',sources=[],price=6600,mode='inventory',
+    fields=[['item','상품명·SKU','text'],['unit','단위','text'],['opening','기초 재고','quantity'],['incoming','입고','quantity'],['outgoing','출고','quantity'],['memo','비고','text']],
+    note='행별 잔여 재고 = 기초 + 입고 − 출고. 음수는 입력·실물 재고 확인 필요. 서로 다른 단위의 수량은 합산하지 않음. 쇼핑몰·회계 자동 연동 없음.'),
 }
 
 def demand_snapshot(key,now=None):
     config=CATALOG[key]
     end=timezone.localdate(now or timezone.now())
     start=end-timedelta(days=29)
+    if config['signal']=='unverified':
+        return dict(kind='unverified',start=start.isoformat(),end=end.isoformat(),counts={},total=None)
     ids=config['sources']
     if config['signal']=='form_downloads':
         rows=FormDownloadStat.objects.filter(form__in=ids,day__range=(start,end)).values('form').annotate(n=Sum('count'))
@@ -81,7 +98,7 @@ def package(key):
     c=CATALOG[key]
     files={name:(ASSETS/name).read_bytes() for name in ('index.html','app.js','style.css')}
     files['config.js']=config_bytes(key)
-    files['README.txt']=(c['title']+' v'+VERSION+'\nABCHICKEND\n\nZIP 전체 압축을 풀고 index.html을 브라우저로 여세요. 인터넷 연결 불필요. 원본 입력자료를 서버로 전송하지 않습니다.\n행을 추가하고 입력한 뒤 JSON 저장으로 백업하세요. 브라우저를 닫기 전 반드시 파일을 저장해야 합니다. JSON 불러오기는 동일 제품 파일만 지원합니다. 인쇄/PDF는 브라우저 기능입니다.\n'+c['note']+'\n실제 현장 자료 입력 전 계약·도면·현장 기준으로 독립 검증하세요.\n').encode('utf-8')
+    files['README.txt']=(c['title']+' v'+VERSION+'\nABCHICKEND\n\nZIP 전체 압축을 풀고 index.html을 브라우저로 여세요. 인터넷 연결 불필요. 원본 입력자료를 서버로 전송하지 않습니다.\n행을 추가하고 입력한 뒤 JSON 저장으로 백업하세요. 브라우저를 닫기 전 반드시 파일을 저장해야 합니다. JSON 불러오기는 동일 제품 파일만 지원합니다. 인쇄/PDF는 브라우저 기능입니다.\n'+c['note']+'\n입력자료와 계산 결과를 실제 사용 목적에 맞게 독립적으로 검증하세요.\n').encode('utf-8')
     manifest=dict(product=key,version=VERSION,files={n:hashlib.sha256(b).hexdigest() for n,b in files.items()})
     files['manifest.json']=json.dumps(manifest,sort_keys=True,ensure_ascii=True,indent=2).encode()
     out=BytesIO()
@@ -139,11 +156,14 @@ def listing_text(obj):
       'budget-compare':'동일 물량 기준 계획 단가·비교 단가를 입력하여 행별 금액과 차액을 합산합니다.',
       'progress-log':'공종·위치별 계획과 실적 수량을 입력해 행별 실적률과 계획 도달 건수를 확인합니다.',
       'inspection-log':'자재·검측 항목과 증빙 참조, 담당자, 조치 상태를 입력하고 상태별 건수를 확인합니다.',
+      'household-budget':'항목별 예산과 실제 지출을 입력하여 전체 금액과 차액을 확인합니다.',
+      'study-tracker':'과목별 학습 목표와 실적을 입력하여 달성률과 목표 도달 건수를 확인합니다.',
+      'seller-inventory':'상품별 기초 재고와 입·출고를 기록하여 잔여 재고와 음수 재고 확인 항목을 표시합니다.',
     }[obj.key]
     return chr(10).join([
       'ABCHICKEND '+obj.title+' v'+obj.artifact_version,
       '대상: '+obj.audience,
       '제공 기능: '+feature,
       '제공 파일: ZIP(오프라인 HTML 화면, JS·CSS, 설정, 사용설명서, 파일 해시 목록). 압축 해제 후 데스크톱 브라우저에서 index.html을 여세요. JSON 저장·불러오기, 브라우저 인쇄 지원.',
-      '유의사항: '+c['note']+' 현장 기준을 별도로 확인하십시오.',
+      '유의사항: '+c['note']+' 입력과 결과를 직접 확인하십시오.',
       '판매 준비 가격: '+format(obj.suggested_price_krw,',')+'원. 현재 승인된 내부 소개 초안이며 결제·다운로드 제공·환불 조건은 판매 채널 연결 후 확정됩니다.'])

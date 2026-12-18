@@ -34,11 +34,13 @@ from django.urls import path as cbl_path
 from . import views as cbl_views
 from . import views as cbl_views_v21_2
 
-from . import business_ops_views, business_growth_views, business_digital_views
+from . import business_ops_views, business_growth_views, business_digital_views, business_market_views
 
 urlpatterns = [
     path("api/business-center/trade-snapshot/", trade_revenue_views.trade_snapshot_ingress, name="trade_snapshot_ingress"),
     path("dashboard/business-center/", business_center_views.business_center, name="business_center"),
+    path("dashboard/business-center/market/", business_market_views.board, name="business_market"),
+    path("dashboard/business-center/market/refresh/", business_market_views.refresh, name="business_market_refresh"),
     path("dashboard/business-center/digital/", business_digital_views.studio, name="business_digital"),
     path("dashboard/business-center/digital/create/", business_digital_views.create, name="business_digital_create"),
     path("dashboard/business-center/digital/<int:pk>/", business_digital_views.action, name="business_digital_action"),

@@ -58,7 +58,9 @@ def research():
             "기존 작성기 추천 키워드. 원문·발행일·팩트를 확보한 다음 콘텐츠 담당자에게 전달합니다.",
             "blocked", 4, payload={"queue_id": row.pk})
         count += created
-    return {"work_created": count}
+    from .business_market import scheduled_scan
+    charts = scheduled_scan()
+    return {"work_created": count + charts, "market_chart_attempts": charts}
 
 def content():
     count = 0

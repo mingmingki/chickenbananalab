@@ -13,3 +13,6 @@ assert.throws(()=>normalizeImport(config,{product:"wrong",version:"1.0.0",rows:[
 assert.throws(()=>normalizeImport(config,{product:"example",version:"1.0.0",rows:[{item:"x",qty:"-1"}]}));
 assert.throws(()=>normalizeImport(config,{product:"example",version:"1.0.0",rows:Array(201).fill({})}));
 console.log("Digital studio JS calculation and import checks passed.");
+let ledger=summarize("ledger",[{item:"식비",plan:"100",actual:"125"},{item:"통신",plan:"80",actual:"50"},{item:"교통",plan:"80",actual:""}]);assert.deepEqual(ledger.output,[[100,125,25],[80,50,-30],null]);assert.equal(ledger.totals.delta,-5);
+let inventory=summarize("inventory",[{item:"A",unit:"개",opening:"10",incoming:"5",outgoing:"3"},{item:"B",unit:"개",opening:"0.3",incoming:"0.2",outgoing:"0.7"},{item:"C",unit:"개",opening:"",incoming:"0",outgoing:"0"}]);assert.deepEqual(inventory.output,[[12],[-0.2],null]);assert.equal(inventory.totals.negative,1);assert.equal(inventory.totals.missing,1);
+console.log("Household budget and seller inventory checks passed.");

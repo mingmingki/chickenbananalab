@@ -3,15 +3,15 @@
 {% block heading %}디지털 상품 제작실{% endblock %}
 {% block body %}
 <style>.products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.products .box{margin:0}.product h3{font-size:16px;line-height:1.5}.product .signal{font-size:24px;font-weight:700;margin:12px 0 3px}.product small{color:#b5c6da}.product p{line-height:1.6}.product .badge-row{display:flex;gap:7px;flex-wrap:wrap}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.hash{font-size:11px;overflow-wrap:anywhere}.note{color:#b5c6da}.review-form{margin-top:14px;border-top:1px solid #30445d;padding-top:14px}.product label.check{min-height:30px}@media(max-width:980px){.products{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.products{grid-template-columns:1fr}}</style>
-<p class="muted">자체 건설실무 도구의 실제 사용 기록을 참고하여 오프라인 디지털 상품을 준비합니다. 사장님이 검수하고 판매 준비를 승인하기 전까지 비공개입니다. 이 화면에서는 공개·결제·외부 등록을 실행하지 않습니다.</p>
-<section class="panel box"><h2>사업 발굴 → 제작 → 검수 → 판매 준비</h2><p class="muted">CEO가 운영 중일 때 기록이 있는 상품 후보를 실행당 최대 1건 기획하고, 제품 담당자는 실행당 1건을 ZIP으로 제작합니다. 둘 다 기존 직원이 중지되어 있을 때는 자동으로 실행되지 않습니다. 직접 제작 버튼은 비공개 파일만 만듭니다.</p></section>
-<h2>새 상품 후보</h2><div class="products">
+<p class="muted">실제 자체 도구 사용 기록과 건설 외 시장 가설을 구분하여 오프라인 디지털 상품을 준비합니다. 사장님이 검수하고 판매 준비를 승인하기 전까지 비공개입니다. 이 화면에서는 공개·결제·외부 등록을 실행하지 않습니다.</p>
+<section class="panel box"><h2>사업 발굴 → 제작 → 검수 → 판매 준비</h2><p class="muted">CEO가 운영 중일 때 기록이 있는 상품 후보를 실행당 최대 1건 기획하고, 제품 담당자는 실행당 1건을 ZIP으로 제작합니다. 둘 다 기존 직원이 중지되어 있을 때는 자동으로 실행되지 않습니다. 외부 인기 차트와 일반 시장 가설은 자체 수요로 계산하지 않으므로 직접 기획만 가능합니다. 직접 제작 버튼은 비공개 파일만 만듭니다.</p></section>
+<h2>새 상품 후보 · 생활 / 교육 / 소상공인 / 건설</h2><div class="products">
 {% for c in candidates %}<article class="panel box product"><h3>{{ c.title }}</h3><p>{{ c.audience }}</p><p>{{ c.hypothesis }}</p>
-<p class="signal">{% if c.demand.total != None %}{{ c.demand.total }}회{% else %}미확인{% endif %}</p><small>최근 30일 {% if c.demand.kind == "form_downloads" %}관련 양식 다운로드 기록{% else %}관련 계산기 사용 기록{% endif %} · {{ c.demand.start }}–{{ c.demand.end }} · 구매 수요 아님</small>
+<p class="signal">{% if c.demand.total != None %}{{ c.demand.total }}회{% else %}미확인{% endif %}</p><small>최근 30일 {% if c.demand.kind == "form_downloads" %}관련 양식 다운로드 기록{% elif c.demand.kind == "calculator_uses" %}관련 계산기 사용 기록{% else %}자체 이용 기록 미확보{% endif %} · {{ c.demand.start }}–{{ c.demand.end }} · 구매 수요 아님</small>
 <p>검증용 제안 가격 <strong>{{ c.price }}원</strong></p><form method="post" action="{% url 'business_digital_create' %}">{% csrf_token %}<input type="hidden" name="key" value="{{ c.key }}"><button class="button primary">비공개 기획 만들기</button></form></article>{% empty %}<p class="panel box">모든 초기 후보의 기획이 이미 만들어졌습니다.</p>{% endfor %}</div>
 <h2>제작 및 검수</h2><div class="products">
 {% for p in products %}<article class="panel box product"><div class="badge-row"><span class="pill">{{ p.get_state_display }}</span></div><h3>{{ p.title }}</h3><p>{{ p.hypothesis }}</p>
-<p class="signal">{% if p.demand.total != None %}{{ p.demand.total }}회{% else %}미확인{% endif %}</p><small>기획 시점 {% if p.demand.kind == "form_downloads" %}양식 다운로드{% else %}계산기 사용{% endif %} 참고 신호 · {{ p.demand.start }}–{{ p.demand.end }}</small>
+<p class="signal">{% if p.demand.total != None %}{{ p.demand.total }}회{% else %}미확인{% endif %}</p><small>기획 시점 {% if p.demand.kind == "form_downloads" %}양식 다운로드{% elif p.demand.kind == "calculator_uses" %}계산기 사용{% else %}자체 이용 기록 미확보{% endif %} 참고 신호 · {{ p.demand.start }}–{{ p.demand.end }}</small>
 <p>제안 가격 {{ p.suggested_price_krw }}원 · 판매액 아님</p>
 {% if p.artifact_sha256 %}<p class="hash">ZIP v{{ p.artifact_version }} · SHA-256 {{ p.artifact_sha256 }}</p><div class="actions"><a class="button" href="{% url 'business_digital_download' p.pk %}">비공개 ZIP 다운로드</a></div>{% endif %}
 {% if p.state == "draft" %}<form method="post" action="{% url 'business_digital_action' p.pk %}" class="actions">{% csrf_token %}<button class="button primary" name="action" value="build">도구 제작</button><button class="button" name="action" value="reject">보류</button></form>
