@@ -3,6 +3,7 @@ import json
 import re
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from urllib.request import Request, build_opener
 from django.utils import timezone
 from .business_global_sources import NoRedirect
@@ -88,7 +89,7 @@ def scan(country, now=None):
             result = parse_chart(fetch_chart(country, chart),country,chart,now)
             record.payload = {**record.payload, **result, "health":"ok"}
             record.status = "done"
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, OverflowError):
             record.payload = {**record.payload,"health":"unavailable"}
         record.save(update_fields=["payload","status","updated_at"])
     return created

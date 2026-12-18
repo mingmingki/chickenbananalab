@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from .business_company_models import BusinessWorkItem, BusinessAIReservation
 from .business_digital import propose, demand_snapshot, prepare_products, build_product, verified_artifact
-from .business_market import chart_url, parse_chart, scan, scheduled_scan, latest_charts
+from .business_market import COUNTRIES, chart_url, parse_chart, scan, scheduled_scan, latest_charts, opportunity_signals
 from .models import BusinessJob
 
 class MarketTest(TestCase):
@@ -48,6 +48,19 @@ class MarketTest(TestCase):
             BusinessJob.objects.filter(key="agent_research").update(state="paused")
             self.assertEqual(scheduled_scan(),0)
             mocked.assert_not_called()
+    def test_active_rotation_and_fresh_signal(self):
+        now=timezone.now()
+        BusinessJob.objects.filter(key="agent_research").update(state="active")
+        with patch("core.business_market.fetch_chart",side_effect=lambda c,t:self.fixture(c,t,now)) as source:
+            self.assertEqual(scheduled_scan(now),2)
+            self.assertEqual(scheduled_scan(now),0)
+            country=tuple(COUNTRIES)[timezone.localdate(now).toordinal()%len(COUNTRIES)]
+            self.assertEqual([c.args[0] for c in source.call_args_list],[country,country])
+        study=next(o for o in opportunity_signals(latest_charts(),now) if o["title"]=="학습 관리")
+        self.assertEqual(len(study["evidence"]),2)
+        stale=next(o for o in opportunity_signals(latest_charts(),now+timedelta(days=4)) if o["title"]=="학습 관리")
+        self.assertEqual(stale["evidence"],[])
+        self.assertEqual(BusinessAIReservation.objects.count(),0)
     def test_owner_only_and_no_automation_change(self):
         owner=get_user_model().objects.create_superuser("marketowner","x@example.com","test")
         before=list(BusinessJob.objects.values_list("key","state","run_requested"))
