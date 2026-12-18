@@ -12,7 +12,7 @@ from core import quantity_edits as qe
 from core import quantity_floor_rebar as fr
 from core import quantity_floor_takeoff as ft
 from core import quantity_views as views
-from core.test_quantity_floor_takeoff import FloorRuleTests
+from core.test_quantity_floor_takeoff import FloorRuleTests, level, plan
 
 CORE = Path(__file__).parent
 
@@ -136,7 +136,8 @@ class RebarPageTests(SimpleTestCase):
         html = (CORE / "templates" / "core" / "home.html").read_text()
         self.assertIn("레미콘 확정 → 철근 배근", html)
         flow = html[html.index("async function finishQuantityAnalysisFlow(data, cancelRequestedFlag) {"):][:6000]
-        self.assertLess(flow.index("await showFloorTakeoff(data);"), flow.index("await showFloorRebar(data);"))
+        self.assertLess(flow.index("takeoffStep(aiFlow)"), flow.index("rebarStep(aiFlow)"))
+        self.assertIn("var rebar = await showFloorRebar(flow.data);", html)
         self.assertIn('fetch("/api/quantity/floor-rebar/"', html)
         self.assertIn("mass.viewer.setRebar(rebar);", html)
         js = (CORE / "static" / "core" / "js" / "quantity_mass3d.js").read_text()
@@ -179,3 +180,97 @@ class ExtrasAndNotesTests(SimpleTestCase):
         reading = {n["id"] for n in quantity_brain.review_notes("reading")}
         self.assertIn("wall-mark-frames", reading)
         self.assertNotIn("opening-bars", reading)
+
+
+class RetainingWallTests(SimpleTestCase):
+    def links(self):
+        found = links()
+        found["plans"].append({"drawing_number": "S-1", "kind": "floor_plan", "section": "101동"})
+        found["schedule_rows"].append([{"levels_text": "B1", "values": {
+            "vertical_bar": "HD16@200", "vertical_bar_ext": "HD22@200", "horizontal_bar": "HD13@200",
+            "horizontal_bar_ext": "HD13@200", "add_bar": "HD22@200", "thickness": "400"}}])
+        found["marks"].append({"category": "walls", "mark": "RW1", "specs": [{"rows": 3}],
+                               "occurrences": [{"plan": 2, "drawing_number": "S-1", "count": 2}]})
+        return found
+
+    def test_outer_faces_and_add_bars_of_a_section_schedule(self):
+        plain, both = {"vertical_bar": "HD16@200", "horizontal_bar": "HD13@200"}, {}
+        both.update(plain, vertical_bar_ext="HD22@200")
+        one, two = fr._Tally(None), fr._Tally(None)
+        fr._wall(one, plain, 10.0, 0.4, 3.0, False)
+        fr._wall(two, both, 10.0, 0.4, 3.0, False)
+        self.assertGreater(two.kg["wall"], one.kg["wall"])
+        self.assertIn("D22|SD400", two.bars)
+        three = fr._Tally(None)
+        fr._wall(three, dict(both, add_bar="HD22@200"), 10.0, 0.4, 3.0, False)
+        self.assertGreater(three.kg["wall"], two.kg["wall"])
+        self.assertTrue(any("ADD BAR" in n for n in three.notes))
+
+    def test_labels_away_from_the_walls_take_the_basement_outer_walls(self):
+        m = model()
+        m["buildings"][0]["plans"][0]["measure"]["outside_faces"] = 60.0
+        before = {r["key"]: r for r in fr.build_rebar(m, links())["buildings"][0]["rows"]}["B1"]
+        after = {r["key"]: r for r in fr.build_rebar(m, self.links())["buildings"][0]["rows"]}["B1"]
+        self.assertGreater(after["kg"]["wall"], before["kg"]["wall"])
+        self.assertTrue(any("지하외벽(RW1)" in n and "60m" in n for n in after["notes"]))
+
+    def moved(self):
+        """RW1 labelled on the floor's 주심도 (S-9: 3 labels) and its enlarged part (S-10: 1), not on the
+        structural plan S-1 the storey is measured on; S-11 is another section's plan of that floor."""
+        found = self.links()
+        found["marks"][-1]["occurrences"] = [{"plan": 3, "count": 3}, {"plan": 4, "count": 1}, {"plan": 5, "count": 5}]
+        found["plans"] += [{"drawing_number": "S-9", "kind": "floor_plan", "section": "101동", "levels": ["B1"]},
+                           {"drawing_number": "S-10", "kind": "floor_plan", "section": "101동", "levels": ["B1"]},
+                           {"drawing_number": "S-11", "kind": "floor_plan", "section": "102동", "levels": ["B1"]}]
+        return found
+
+    def test_walls_labelled_on_another_plan_of_the_floor_count_from_its_key_plan(self):
+        self.assertEqual(fr._outer_wall_marks(self.moved(), "101동", "S-1", "B1"), {"RW1": 3})
+        self.assertEqual(fr._outer_wall_marks(self.moved(), "101동", "S-1", "B2"), {})  # no plan of B2 names it
+        self.assertEqual(fr._outer_wall_marks(self.links(), "101동", "S-1", "B1"), {"RW1": 2})  # its own plan first
+
+    def test_an_open_deck_plan_borrows_the_outer_walls_of_the_basement_below_within_its_walls(self):
+        m = model()
+        building = m["buildings"][0]
+        building["plans"].append(plan(900, 50, outside=80.0))
+        building["levels"].insert(0, level("B2", len(building["plans"]) - 1, 3.5, "S-0"))
+        building["plans"][0]["measure"]["outside_faces"] = 0.0  # B1: an open outline measures none
+        b1 = {r["key"]: r for r in fr.build_rebar(m, self.moved())["buildings"][0]["rows"]}["B1"]
+        note = next(n for n in b1["notes"] if "지하외벽(RW1)" in n)
+        # 80 m × 0.4 m = 32 m² of outer wall fits in the storey's 50 m² of walls; in 20 m² it is cut down
+        self.assertIn("80m", note)
+        building["plans"][0]["measure"]["area"] = 20.0
+        thin = {r["key"]: r for r in fr.build_rebar(m, self.moved())["buildings"][0]["rows"]}["B1"]
+        self.assertTrue(any("지하외벽(RW1)" in n and "80m" not in n for n in thin["notes"]))
+        self.assertLess(thin["kg"]["wall"], b1["kg"]["wall"])
+
+
+class SlabScheduleRebarTests(SimpleTestCase):
+    """Slab bars from the slab schedule rows of the marks labelled on the plan above (구미공단4 S-655)."""
+
+    def links(self):
+        data = links()
+        data["schedule_rows"] += [
+            [{"values": {"thickness": "250", "col_1": "HD13@150", "col_3": "HD13@150",
+                         "col_a": "HD10+13@150", "col_c": "HD10+13@150"}}],
+            [{"values": {"thickness": "150", "col_1": "HD10@300", "col_3": "HD10@300", "col_a": "HD10@300", "col_c": "HD10@300"}}],
+        ]
+        data["marks"] += [
+            {"category": "slabs", "mark": "1S2", "specs": [{"rows": 3}], "occurrences": [{"plan": 1, "count": 3}]},
+            {"category": "slabs", "mark": "1S6", "specs": [{"rows": 4}], "occurrences": [{"plan": 1, "count": 1}]},
+        ]
+        return data
+
+    def test_alternating_bars_are_each_bar_at_twice_the_spacing(self):
+        self.assertEqual(fr._slab_texts({"thickness": "250", "col_a": "HD10+13@150", "col_1": "HD13@150"}),
+                         ("HD10@300", "HD13@300", "HD13@150"))
+
+    def test_the_labelled_marks_share_the_slab_by_their_label_count(self):
+        mix = fr._slab_mix(self.links(), "101동", {"sheet": "S-3", "key": "2"})
+        self.assertEqual([(round(share, 2), mark) for share, _texts, mark in mix], [(0.75, "1S2"), (0.25, "1S6")])
+        rebar = fr.build_rebar(model(), self.links())
+        one = {r["key"]: r for r in rebar["buildings"][0]["rows"]}["1"]
+        plain = rows()[1]["1"]
+        self.assertGreater(one["kg"]["slab"], plain["kg"]["slab"])  # HD13@150 beats the assumed D10@200
+        self.assertTrue(any("1S2 75%" in n for n in one["notes"]))
+        self.assertFalse(any("슬래브 배근 일람표를 못 찾아" in n for n in one["notes"]))

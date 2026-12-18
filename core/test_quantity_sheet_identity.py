@@ -340,3 +340,17 @@ class AlignmentTests(SimpleTestCase):
         self.assertEqual([r["drawing_number"] for r in rows], ["S-001", "S-001", "S-011", "S-012"])
         self.assertEqual(rows[0]["identity_status"], "inferred_order")
         self.assertIn("cad_duplicate_number", rows[0]["warnings"])
+
+
+class NestedFrameTests(SimpleTestCase):
+    def test_a_guessed_frame_inside_a_forms_frame_is_dropped(self):
+        form = {"method": "template_labels", "frame_bbox": [0, 0, 841, 594], "drawing_number": "S-205"}
+        inside = {"method": "learned_number_cell+repeat_spacing", "frame_bbox": [100, 100, 400, 300], "drawing_number": "FSL-50"}
+        across = {"method": "learned_number_cell", "frame_bbox": [100, -300, 400, 100], "drawing_number": None}  # 1/3 inside
+        apart = {"method": "learned_number_cell", "frame_bbox": [1000, 0, 1841, 594], "drawing_number": "S-301"}
+        self.assertEqual(sid._drop_nested_frames([form, inside, across, apart]), [form, across, apart])
+
+    def test_without_a_forms_frame_every_guess_stays(self):
+        rows = [{"method": "learned_number_cell", "frame_bbox": [0, 0, 841, 594]},
+                {"method": "learned_number_cell", "frame_bbox": [100, 100, 400, 300]}]
+        self.assertEqual(sid._drop_nested_frames(rows), rows)

@@ -9,7 +9,9 @@ next drawing is the sum over all of them:
   agree (most of the time) and the geometry does not contradict it;
 - the words inside layer names ("CONC", "벽체", "GIRDER") with the roles of the layers they were
   in, a hint when the geometry alone cannot decide;
-- values people entered (foundation thickness), whose median replaces a fixed assumption.
+- values people entered (foundation thickness), whose median replaces a fixed assumption;
+- choices people made where the drawings say nothing (the grade of unmarked bars, a plain wall's
+  bars, the outer face of a basement wall), used on a new drawing when at least two jobs agree.
 
 A job's own answers apply to that job at once (when its drawings are read again). Plain SQLite
 next to the job state, kept for good, never sent to an AI.
@@ -36,6 +38,8 @@ NAME_MIN_SHARE = 0.8         # ... agreeing this much
 WORD_MIN_VOTES = 3           # a word in layer names is a hint after this many votes ...
 WORD_MIN_SHARE = 0.75        # ... this much for one role
 MAX_EVENTS_READ = 20000
+CHOICE_MIN_JOBS = 2          # a choice people made is used on new drawings after this many jobs ...
+CHOICE_MIN_SHARE = 0.75      # ... agreeing this much
 LAYER_KINDS = ("confirm", "correct", "check")  # events whose payload is {layer name: role}
 SEED_PATH = os.path.join(os.path.dirname(__file__), "data", "quantity_brain_seed.json")
 
@@ -98,6 +102,16 @@ class Brain:
                       (time.time(), str(owner or ""), str(job or "")[:200], "value",
                        json.dumps({"name": str(name)[:60], "value": float(value)})))
 
+    def learn_choice(self, name, value, owner=None, job=None):
+        """Keep a choice a person made (e.g. name "override:grade", value "SD500"; a bar text; on/off)."""
+        if not isinstance(value, (str, bool)):
+            return
+        with self.connection() as c:
+            c.execute("INSERT INTO event (at, owner, job, kind, payload) VALUES (?,?,?,?,?)",
+                      (time.time(), str(owner or ""), str(job or "")[:200], "choice",
+                       json.dumps({"name": str(name)[:60], "value": value if isinstance(value, bool) else value[:60]},
+                                  ensure_ascii=False)))
+
     def remember(self, kind, payload, owner=None, job=None):
         """Keep another kind of answer for later learning (e.g. kind "ask": a question about a marked
         spot of a plan, what the AI proposed and what the person accepted). Not read as layer roles."""
@@ -126,9 +140,14 @@ class Brain:
         and a job's value its latest entry."""
         per_job = defaultdict(dict)
         per_job_values = defaultdict(dict)
+        per_job_choices = defaultdict(dict)
         for job, kind, payload in self._events() + (seed_events(self.seed) if self.seed else []):  # newest first, the seed last
             if kind == "value":
                 per_job_values[job].setdefault(payload.get("name"), payload.get("value"))
+                continue
+            if kind == "choice":
+                if not (exclude_job and job == exclude_job) and isinstance(payload.get("value"), (str, bool)):
+                    per_job_choices[job].setdefault(payload.get("name"), payload.get("value"))
                 continue
             if kind not in LAYER_KINDS:
                 continue
@@ -152,13 +171,52 @@ class Brain:
             for name, value in entries.items():
                 if isinstance(value, (int, float)):
                     values[name].append(value)
+        picked = defaultdict(Counter)
+        for entries in per_job_choices.values():
+            for name, value in entries.items():
+                picked[name][json.dumps(value, ensure_ascii=False)] += 1
+        choices = {}
+        for name, counter in picked.items():
+            value, count = counter.most_common(1)[0]
+            choices[name] = {"value": json.loads(value), "jobs": count, "total": sum(counter.values()),
+                             "share": round(count / sum(counter.values()), 3)}
         return {"names": names, "words": {w: dict(c) for w, c in words.items()},
-                "values": {k: statistics.median(vs) for k, vs in values.items() if vs}}
+                "values": {k: statistics.median(vs) for k, vs in values.items() if vs},
+                "value_jobs": {k: len(vs) for k, vs in values.items() if vs}, "choices": choices}
 
-    def events(self, limit=50):
+    def events(self, limit=50, kind=None):
+        """The newest events (all kinds, or one), each with its id so a wrong one can be taken out."""
         with self.connection() as c:
-            rows = c.execute("SELECT at, owner, job, kind, payload FROM event ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-        return [{"at": r[0], "owner": r[1], "job": r[2], "kind": r[3], "payload": json.loads(r[4])} for r in rows]
+            if kind:
+                rows = c.execute("SELECT id, at, owner, job, kind, payload FROM event WHERE kind = ? ORDER BY id DESC LIMIT ?",
+                                 (kind, limit)).fetchall()
+            else:
+                rows = c.execute("SELECT id, at, owner, job, kind, payload FROM event ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [{"id": r[0], "at": r[1], "owner": r[2], "job": r[3], "kind": r[4], "payload": json.loads(r[5])} for r in rows]
+
+    def forget(self, ids):
+        """Take wrong answers out for good (by event id). Returns how many were taken out."""
+        clean = []
+        for i in list(ids or [])[:500]:
+            if isinstance(i, bool):
+                continue
+            if isinstance(i, int) or (isinstance(i, str) and i.isdigit()):
+                clean.append(int(i))
+        ids = clean
+        if not ids:
+            return 0
+        with self.connection() as c:
+            cursor = c.execute(f"DELETE FROM event WHERE id IN ({','.join('?' * len(ids))})", ids)
+            return cursor.rowcount
+
+    def summary(self):
+        """How much has been kept: events per kind, jobs, people, first and last time."""
+        with self.connection() as c:
+            kinds = dict(c.execute("SELECT kind, COUNT(*) FROM event GROUP BY kind").fetchall())
+            jobs, owners, first, last = c.execute(
+                "SELECT COUNT(DISTINCT job), COUNT(DISTINCT owner), MIN(at), MAX(at) FROM event").fetchone()
+        return {"events": sum(kinds.values()), "kinds": kinds, "jobs": jobs or 0, "owners": owners or 0,
+                "first": first, "last": last}
 
 
 NOTE_STATUS = {"added": "적용", "assumed": "가정·확인 필요", "planned": "추가 예정", "known": "알고 있음"}
@@ -190,6 +248,15 @@ def trusted_names(knowledge, names):
         info = ((knowledge or {}).get("names") or {}).get(name)
         if info and info["jobs"] >= NAME_MIN_JOBS and info["share"] >= NAME_MIN_SHARE:
             out[name] = info["role"]
+    return out
+
+
+def trusted_choices(knowledge):
+    """{name: value} of the choices enough jobs agree on (used where the drawings say nothing)."""
+    out = {}
+    for name, info in ((knowledge or {}).get("choices") or {}).items():
+        if info["jobs"] >= CHOICE_MIN_JOBS and info["share"] >= CHOICE_MIN_SHARE:
+            out[name] = info["value"]
     return out
 
 

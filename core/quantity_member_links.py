@@ -27,7 +27,7 @@ from . import quantity_sheet_identity as sid
 CATEGORIES = ("foundations", "columns", "beams", "slabs", "walls", "stairs")
 LAYER_CATEGORIES = (("columns", r"COL"), ("walls", r"WALL"), ("beams", r"BEAM|GIRDER|GDR"),
                     ("foundations", r"FDN|FOOT|FTG|FOUND|PILE"), ("slabs", r"SLAB"), ("stairs", r"STAIR"))
-NAME_LAYER = re.compile(r"NAME|MARK|TAG", re.I)
+NAME_LAYER = re.compile(r"NAME|MARK|TAG|TEX|TXT", re.I)  # "2TEX(BEAM)", "S-BEAM-TXT": member labels too
 TITLE_CATEGORIES = (("walls", ("벽체", "외벽", "옹벽", "wall")), ("columns", ("기둥", "column")),
                     ("foundations", ("기초", "footing", "foundation")), ("slabs", ("슬래브", "slab")),
                     ("stairs", ("계단", "stair")), ("beams", ("보일람", "보배근", "girder", "beam")))
@@ -94,8 +94,8 @@ def parse_sheet_scope(title):
         kind = "schedule"
     elif "단위세대" in compact:
         kind = "unit_type_plan"
-    elif "평면도" in compact or "기초" in compact:
-        kind = "floor_plan"
+    elif "평면도" in compact or "기초" in compact or "주심도" in compact:
+        kind = "floor_plan"  # 주심도: the column layout of a floor, often the only sheet labelling its columns
     else:
         kind = "other"
     return {"section": section, "levels": _levels(title) if kind == "floor_plan" else None, "kind": kind}
@@ -186,7 +186,19 @@ def build_member_links(cad_data):
         if scope["kind"] == "schedule":
             schedule_slots.append((plan_ref(slot, sheet, scope), sheet, slot, scope))
         elif scope["kind"] in ("floor_plan", "unit_type_plan"):
-            plan_slots.append((plan_ref(slot, sheet, scope), sheet, slot, scope))
+            # a frame drawing several floors under their own captions: one plan per caption, so
+            # each floor's marks stay its own (the basement's beams apart from the ground floor's)
+            for part in sheet.get("parts") or [sheet]:
+                part_scope = parse_sheet_scope(part.get("drawing_title")) if part is not sheet else scope
+                plan_slots.append((plan_ref(slot, part, part_scope), part, slot, part_scope))
+
+    # What the schedules define each mark as: a label on a plain layer ("0", inside a block of
+    # marks) is read by that when its layer says nothing
+    defined_as = {}
+    for _plan, sheet, _slot, _scope in schedule_slots:
+        for table in sheet.get("tables") or []:
+            if table.get("category") in CATEGORIES and table.get("mark"):
+                defined_as.setdefault(table["mark"], set()).add(table["category"])
 
     # Plan labels per member-name layer, before deciding which of them are counted.
     labels, placed, placed_levels = [], {}, {}
@@ -195,6 +207,8 @@ def build_member_links(cad_data):
             layered = {}
             for layer, count in entry["layers"].items():
                 category = layer_category(layer)
+                if not category and sid.plain_label_layer(layer) and len(defined_as.get(entry["mark"], ())) == 1:
+                    category = next(iter(defined_as[entry["mark"]]))
                 if category:
                     layered[category] = layered.get(category, 0) + count
             if not layered:

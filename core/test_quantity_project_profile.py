@@ -131,9 +131,10 @@ class ExcelProfileTests(SimpleTestCase):
     def test_cad_only_keeps_it_and_no_profile_adds_nothing(self):
         takeoff = {"buildings": [{"name": "101동", "rows": []}]}
         book = self.build({"results": {"floor_takeoff": takeoff}, "project_profile": {"basement_floors": 1}})
+        self.assertEqual(book.sheetnames[0], views.QUANTITY_PROFILE_SHEET)
+        self.assertEqual(book.active.title, "요약")
         plain = self.build({"results": {"floor_takeoff": takeoff}})
-        self.assertEqual(book.sheetnames, [views.QUANTITY_PROFILE_SHEET] + plain.sheetnames)
-        self.assertEqual(book.active.title, plain.active.title)  # the same sheet opens
+        self.assertNotIn(views.QUANTITY_PROFILE_SHEET, plain.sheetnames)
 
 
 class ProfileCardsTemplateTests(SimpleTestCase):

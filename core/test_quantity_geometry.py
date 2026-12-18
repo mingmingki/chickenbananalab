@@ -130,16 +130,74 @@ class MeasureTests(SimpleTestCase):
         self.assertNotIn("CW3", self.walls["marks"])  # a column outline is not a wall
         self.assertEqual(self.walls["unlabelled"]["length_mm"], 0)
 
+    def test_a_beam_outlined_twice_counts_once(self):
+        # two nested pairs of lines (500 and 400 apart) over one 8 m beam, and a second beam 2 m away
+        lines = [(0, y, 8000, y) for y in (0, 100, 500, 600)] + [(0, 2600, 8000, 2600), (0, 3000, 8000, 3000)]
+        found = geo.runs(geo.pieces(lines, "beams"), "beams")
+        self.assertEqual(sum(r["solid"] for r in found), 16000)
+        self.assertEqual(sorted(round(r["width"]) for r in found), [400, 400])  # a tie keeps the narrower outline
+        # a shorter second outline over part of a beam leaves only what sticks out beyond it
+        lines = [(0, 0, 8000, 0), (0, 500, 8000, 500), (6000, 100, 12000, 100), (6000, 500, 12000, 500)]
+        self.assertEqual(sum(r["solid"] for r in geo.runs(geo.pieces(lines, "beams"), "beams")), 12000)
+
     def test_family_of_layers(self):
+        self.assertEqual(geo.family_of("2TEX(BEAM)"), ("beams", True))  # a text layer of the beams: labels
+        self.assertEqual(links.layer_category("2TEX(BEAM)"), "beams")
         self.assertEqual(geo.family_of("0_STR_GIRDER_NAME-APT"), ("beams", True))
         self.assertEqual(geo.family_of("0_STR_CONC"), ("walls", False))
         self.assertEqual(geo.family_of("0_STR_DRY_WALL"), (None, False))
         self.assertEqual(geo.family_of("0_STR_COL_NAME"), (None, False))
 
-    def test_drawings_without_member_name_layers_collect_nothing(self):
+    def test_drawings_without_member_layers_collect_nothing(self):
         doc = ezdxf.new()
-        doc.modelspace().add_line((0, 0), (1000, 0), dxfattribs={"layer": "0_STR_CONC"})
+        doc.modelspace().add_line((0, 0), (1000, 0), dxfattribs={"layer": "A-DOOR"})
         self.assertEqual(geo.collect_segments(doc)["segments"], [])
+
+    def test_an_xref_drawing_with_member_lines_only_in_blocks_is_collected(self):
+        # the framing xref a labelled sheet inserts: no label layers, the girders kept in a block
+        doc = ezdxf.new()
+        block = doc.blocks.new("A$C0002")
+        line(block, (0, 0), (6000, 0), "D 3 RC Girder")
+        line(block, (0, 500), (6000, 500), "D 3 RC Girder")
+        doc.modelspace().add_blockref("A$C0002", (1000, 2000))
+        found = geo.collect_segments(doc)["segments"]
+        self.assertEqual(sorted((s[1], s[4]) for s in found), [(2000.0, "beams"), (2500.0, "beams")])
+
+    def test_labels_on_a_text_layer_take_the_schedule_family(self):
+        sheet = {"frame_bbox": [0, 0, 100000, 100000]}
+        geometry = {"segments": [(10000, 10000, 16000, 10000, "beams"), (10000, 10500, 16000, 10500, "beams")], "paths": []}
+        texts = [{"text": "1G2", "x": 12000, "y": 11000, "h": 300, "layer": "D 0 TEXT"}]
+        self.assertIsNone(geo.measure_sheet(sheet, geometry, texts, sid.normalize_mark))
+        measured = geo.measure_sheet(sheet, geometry, texts, sid.normalize_mark, {"1G2": "beams"})
+        self.assertEqual(measured["beams"]["marks"]["1G2"]["length_mm"], 6000)
+
+
+class XrefGeometryTests(SimpleTestCase):
+    """Plans that keep the framing in one site-wide xref, inserted per sheet and clipped to its part."""
+
+    def evidence(self, own=()):
+        clip = [(0, -10000), (5000, -10000), (5000, 10000), (0, 10000)]
+        return {
+            "S-631 plans.dwg": {"geometry": {"segments": list(own), "paths": []}, "inserts": [
+                {"xref": True, "name": "xref-park", "xref_file": "xref-지하주차장구조평면도", "x": 1000.0, "y": 0.0,
+                 "sx": 1.0, "sy": 1.0, "rotation": 90.0, "clip": clip, "clip_inverted": False},
+                {"xref": True, "name": "xref-sheetgm", "x": 0.0, "y": 0.0, "sx": 1.0, "sy": 1.0, "rotation": 0.0}]},
+            "xref-지하주차장구조평면도.dwg": {"base": [0.0, 0.0], "geometry": {"segments": [
+                (0, 0, 1000, 0, "beams"), (0, 400, 1000, 400, "beams"), (10000, 0, 11000, 0, "beams")],
+                "paths": [("beams", [(0, 600), (500, 600)])]}},
+        }
+
+    def test_xref_lines_are_placed_rotated_and_clipped(self):
+        found = sid.file_geometry("S-631 plans.dwg", self.evidence())
+        placed = sorted(tuple(round(v) for v in s[:4]) for s in found["segments"])
+        # rotated a quarter turn about the insert point; the far girder lies outside the clip window
+        self.assertEqual(placed, [(600, 0, 600, 1000), (1000, 0, 1000, 1000)])
+        self.assertEqual([[tuple(round(v) for v in p) for p in points] for _f, points in found["paths"]], [[(400, 0), (400, 500)]])
+
+    def test_a_family_the_sheet_draws_itself_is_not_taken_twice(self):
+        own = [(0, 0, 3000, 0, "beams"), (0, 400, 3000, 400, "beams")]
+        found = sid.file_geometry("S-631 plans.dwg", self.evidence(own))
+        self.assertEqual(found["segments"], own)
 
 
 class EvidenceTests(SimpleTestCase):

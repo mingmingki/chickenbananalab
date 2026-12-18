@@ -22,8 +22,9 @@ from collections import Counter, defaultdict
 
 MAX_SEGMENTS = 150000
 MAX_BLOCK_DEPTH = 8
-NAME_LAYER = re.compile(r"NAME|MARK|TAG", re.I)
+NAME_LAYER = re.compile(r"NAME|MARK|TAG|TEX|TXT", re.I)  # "2TEX(BEAM)", "S-BEAM-TXT": member labels too
 FAMILY_LAYERS = (("beams", re.compile(r"GIRDER|BEAM|GDR", re.I)), ("walls", re.compile(r"CONC|CORE|WALL", re.I)))
+PLAIN_LABEL_LAYER = re.compile(r"^0?$|TEXT|TXT|TEX|NAME|MARK|TAG", re.I)  # as quantity_sheet_identity
 NOT_STRUCTURAL = re.compile(r"DRY|BRICK|ALC|BLOCK|PARTITION|경량|조적", re.I)
 LIMITS = {
     # width range (mm), shortest piece, longest gap bridged inside one span/run, label reach
@@ -91,6 +92,15 @@ def _placed(insert, rows):
     return placed
 
 
+def _block_layers(block, limit=2000):
+    seen = set()
+    for index, entity in enumerate(block):
+        if index >= limit:
+            break
+        seen.add(entity.dxf.get("layer", ""))
+    return seen
+
+
 def collect_segments(doc, skip_blocks=()):
     """Member lines and name-layer paths of one drawing (model space and ordinary blocks).
 
@@ -99,7 +109,9 @@ def collect_segments(doc, skip_blocks=()):
     """
     layers = {layer.dxf.name for layer in doc.layers}
     layers.update(entity.dxf.get("layer", "") for entity in doc.modelspace())  # layers need not be declared
-    if not any(family_of(name)[1] for name in layers):
+    # a drawing with member lines but no label layers is often an xref the labelled sheets insert
+    if not any(family_of(name)[0] for name in layers) and not any(
+            family_of(layer)[0] for block in doc.blocks if not block.name.startswith("*") for layer in _block_layers(block)):
         return {"segments": [], "paths": [], "truncated": False}
     segments, paths, cache = [], [], {}
 
@@ -271,7 +283,48 @@ def runs(found, family):
                 else:
                     current = dict(piece, solid=piece["t2"] - piece["t1"], pieces=[(piece["t1"], piece["t2"])])
                     result.append(current)
-    return result
+    return _drop_doubles(result, LIMITS[family]["min_piece"])
+
+
+def _drop_doubles(found, min_piece):
+    """A member outlined twice (a beam drawn by two nested pairs of lines, 400 and 500 apart)
+    gives two runs over one band: its length counts once, on the run that holds more of it."""
+    kept, by_bin = [], defaultdict(list)
+    for run in sorted(found, key=lambda r: (-r["solid"], r["width"])):
+        ux, uy, nx, ny = _axis(run["angle"])
+        key = int(math.floor(run["angle"] * 2 + 0.5))
+        covered = []
+        for near in (key - 1, key, key + 1):
+            for other in by_bin.get(near, ()):
+                if _angle_diff(run["angle"], other["angle"]) > ANGLE_TOL:
+                    continue
+                ox, oy, onx, ony = _axis(other["angle"])
+                ends = [(t * ox + other["offset"] * onx, t * oy + other["offset"] * ony) for t in (other["t1"], other["t2"])]
+                offset = sum(x * nx + y * ny for x, y in ends) / 2.0
+                if abs(offset - run["offset"]) >= (run["width"] + other["width"]) / 2.0:
+                    continue
+                lo, hi = sorted(x * ux + y * uy for x, y in ends)
+                if hi > run["t1"] and lo < run["t2"]:
+                    covered.append((lo, hi))
+        if covered:
+            left = []
+            for start, end in _union(run["pieces"]):
+                edges = [start]
+                for lo, hi in _union(covered):
+                    if hi <= edges[-1] or lo >= end:
+                        continue
+                    if lo > edges[-1]:
+                        left.append((edges[-1], lo))
+                    edges.append(max(edges[-1], hi))
+                if edges[-1] < end:
+                    left.append((edges[-1], end))
+            left = [(a, b) for a, b in left if b - a >= min_piece]
+            if not left:
+                continue
+            run = dict(run, pieces=left, solid=sum(b - a for a, b in left), t1=left[0][0], t2=left[-1][1])
+        kept.append(run)
+        by_bin[int(math.floor(run["angle"] * 2 + 0.5))].append(run)
+    return kept
 
 
 def _label_points(labels, paths):
@@ -392,8 +445,9 @@ def measure(segments, paths, labels, family):
             "unlabelled": compact(unlabelled)}
 
 
-def measure_sheet(sheet, geometry, texts, normalize_mark):
-    """Beam and wall measurements of one identified frame; None without member labels."""
+def measure_sheet(sheet, geometry, texts, normalize_mark, hints=None):
+    """Beam and wall measurements of one identified frame; None without member labels.
+    ``hints`` ({mark: family} from the schedules) places labels drawn on a plain layer ("0")."""
     if not sheet.get("frame_bbox") or not geometry or not geometry.get("segments"):
         return None
     x0, y0, x1, y1 = sheet["frame_bbox"]
@@ -402,6 +456,8 @@ def measure_sheet(sheet, geometry, texts, normalize_mark):
     for text in texts:
         family, is_name = family_of(text.get("layer"))
         mark = normalize_mark(text.get("text"))
+        if not family and hints and mark in hints and PLAIN_LABEL_LAYER.search(str(text.get("layer") or "").strip()):
+            family, is_name = hints[mark], True
         if family and is_name and mark and x0 <= text["x"] <= x1 and y0 <= text["y"] <= y1:
             labels.append(dict(text, x=text["x"] - ox, y=text["y"] - oy, family=family, mark=mark))
     if not labels:
