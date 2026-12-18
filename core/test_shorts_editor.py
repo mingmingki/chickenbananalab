@@ -272,6 +272,48 @@ class MainShortsEditorTests(TestCase):
         self.assertTrue(again["ok"], again)
         self.assertNotEqual(again["post_id"], video.pk)
 
+    def test_shorts_look_like_youtube_shorts(self):
+        article = Post.objects.create(category="construction_work", title="철근 검측 체크포인트", is_published=True,
+                                      content="<p>본문 첫 줄입니다.</p>" * 5, shorts_status="done", shorts_video="shorts/s.mp4",
+                                      shorts_cover="shorts_covers/s.jpg")
+        data = self._json("shorts_editor_publish", {
+            "title": "철근 검측 쇼츠", "visibility": "public",
+            "youtube": {"description": "현장 순서를 정리했어요.", "hashtags": "#철근"},
+        }, pk=article.pk).json()
+        short = Post.objects.get(pk=data["post_id"])
+        _file("post_videos/wide.mp4")
+        wide = Post.objects.create(category="program", title="가로 영상", post_type="video", is_published=True,
+                                   content="<p>가로 영상 설명</p>", video_file="post_videos/wide.mp4")
+        self.assertTrue(shorts_maker.is_shorts_post(short))
+        self.assertFalse(shorts_maker.is_shorts_post(wide))
+        self.assertFalse(shorts_maker.is_shorts_post(article))
+        visitor = self.client_class()
+        # 홈: 쇼츠는 세로 카드 줄(누르면 전체 화면 플레이어), 가로 영상은 원래 카드
+        home = visitor.get(reverse("home")).content.decode()
+        shelf = home[home.index('class="cbl-shorts-shelf"'):]
+        shelf = shelf[:shelf.index("</div>")]
+        self.assertIn(f'data-cbl-shorts-open="{short.pk}"', shelf)
+        self.assertIn(f'data-cbl-shorts-src="{short.video_file.url}"', shelf)
+        self.assertNotIn(f'data-cbl-video-id="{wide.pk}"', shelf)
+        self.assertIn(f'data-cbl-video-id="{wide.pk}"', home)
+        self.assertIn("core/js/shorts_player.js", home)
+        # 쇼츠 영상 글 화면: 영상이 먼저, 제목 하나, 설명은 '더보기'에 한 번만
+        page = visitor.get(short.get_absolute_url()).content.decode()
+        self.assertIn('class="cbl-shorts-watch"', page)
+        self.assertEqual(page.count("<h1"), 1)
+        self.assertEqual(page.count("<h2>영상 내용</h2>"), 1)
+        self.assertNotIn("영상 해설·정보", page)
+        self.assertIn(article.get_absolute_url(), page)
+        self.assertIn(f'data-cbl-shorts-open="{short.pk}"', page)
+        wide_page = visitor.get(wide.get_absolute_url()).content.decode()
+        self.assertNotIn('class="cbl-shorts-watch"', wide_page)
+        self.assertIn("cbl-video-post-player", wide_page)
+        # 플레이어 목록: 쇼츠는 원래 글 주소를 같이 준다
+        items = {item["id"]: item for item in visitor.get(reverse("video_library_api")).json()["items"]}
+        self.assertEqual(items[short.pk]["article_url"], article.get_absolute_url())
+        self.assertEqual(items[wide.pk]["article_url"], "")
+        self.assertEqual([i["id"] for i in visitor.get(reverse("video_library_api"), {"kind": "shorts"}).json()["items"]], [short.pk])
+
     def test_publish_needs_video_and_title(self):
         empty = Post.objects.create(category="bim", title="빈 글", content="<p>x</p>")
         self.assertEqual(self._json("shorts_editor_publish", {"title": "t", "visibility": "public"}, pk=empty.pk).status_code, 400)
