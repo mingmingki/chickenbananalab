@@ -1,0 +1,63 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}글로벌 시장조사{% endblock %}
+{% block eyebrow %}7차 · GLOBAL MARKET RESEARCH{% endblock %}
+{% block heading %}글로벌 시장조사{% endblock %}
+{% block lead %}<p class="muted">무료 공개 데이터만 씁니다. <span class="badge b-data">실측</span> 공개 API 값 · <span class="badge b-internal">내부 자료</span> 우리 기술 목록 · <span class="badge b-estimate">AI 추정</span> 규칙 기반 추정</p>{% endblock %}
+{% block content %}
+<section class="card" aria-labelledby="src-h"><header><h2 id="src-h">출처 상태</h2><span class="muted" style="font-size:12px">리서치 직원 가동 시 자동 · 수동은 출처별 하루 3번</span></header>
+  <div class="scroll"><table class="table compact"><thead><tr><th>출처</th><th>마지막 결과</th><th class="r hide-sm">저장 신호</th><th></th></tr></thead><tbody>
+  {% for s in health %}<tr><td><b>{{ s.label }}</b> <a href="{{ s.doc }}" target="_blank" rel="noopener noreferrer" class="faint hide-sm">문서</a></td>
+    <td>{% if s.status == "ok" %}<span class="badge b-ok">수집 {{ s.items }}건</span>{% elif s.status == "unavailable" %}<span class="badge b-bad">확인 못 함</span> <small class="faint">{{ s.error }}</small>{% else %}<span class="badge">조사 전</span>{% endif %}<br><small class="faint">{{ s.last_at|date:"m.d H:i"|default:"" }}</small></td>
+    <td class="r num hide-sm">{{ s.signals|default_if_none:"—" }}</td>
+    <td class="r">{% if s.key == "hn" %}<form method="post" action="{% url 'business_hq_research_scan' %}">{% csrf_token %}<button class="btn small" name="group" value="complaints">불만 글 조사</button></form>{% elif s.key == "github" %}<form method="post" action="{% url 'business_hq_research_scan' %}">{% csrf_token %}<button class="btn small" name="group" value="github">지금 조사</button></form>{% elif s.key == "producthunt" %}<form method="post" action="{% url 'business_hq_research_scan' %}">{% csrf_token %}<button class="btn small" name="group" value="producthunt">지금 조사</button></form>{% elif s.key == "lookup" %}<form method="post" action="{% url 'business_hq_research_scan' %}">{% csrf_token %}<button class="btn small" name="group" value="cases">사례 앱 정보</button></form>{% elif s.key == "charts" %}<a class="btn small" href="{% url 'business_market' %}">차트 화면</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="card section" aria-labelledby="rank-h"><header><h2 id="rank-h">사업 평가 · 100점</h2><span class="muted hide-sm" style="font-size:12px">5개 항목 × 20점 · 세부 근거는 이름을 누르세요</span></header>
+  <ul class="rows">{% for o in ranking %}<li><span class="rank r{{ forloop.counter }}">{{ forloop.counter }}</span>
+    <div class="grow"><a class="title" href="{% url 'business_hq_opportunity' o.pk %}"><b>{{ o.title }}</b></a>
+      <small>{{ o.category }} · 평가 {{ o.scored_at|date:"m.d H:i"|default:"전" }}{% if o.overlap.level == "high" %} · <span class="badge b-warn">기존 앱과 겹침</span>{% elif o.overlap.level == "mid" %} · <span class="badge b-info">일부 겹침</span>{% endif %}</small>
+      <div class="stack" aria-hidden="true" style="margin-top:6px">{% for p in o.parts %}<i class="c{{ forloop.counter }}" style="width:{{ p.score }}%"></i>{% endfor %}</div>
+      <div class="minis">{% for p in o.parts %}<span title="{{ p.note }}"><i class="c{{ forloop.counter }}"></i>{{ p.short }} <b>{{ p.score }}</b><em class="t-{{ p.basis }}">{{ p.basis_short }}</em></span>{% endfor %}</div></div>
+    <span class="score">{{ o.total }}<small class="muted">점</small></span>
+    <form method="post" action="{% url 'business_hq_research_scan' %}" class="hide-sm">{% csrf_token %}<button class="btn small" name="group" value="opportunity:{{ o.key }}" title="App Store 경쟁·HN 관심 실측">조사</button></form></li>{% endfor %}</ul>
+  <div class="legend"><span><i class="c1"></i>개발 난이도</span><span><i class="c2"></i>초기 비용</span><span><i class="c3"></i>경쟁 강도</span><span><i class="c4"></i>수익 가능성</span><span><i class="c5"></i>기술 활용도</span></div>
+</section>
+
+<div class="grid g2 section">
+<section class="card" aria-labelledby="pain-h"><header><h2 id="pain-h">고객 불만 · 미충족 수요</h2><span class="badge b-data">Hacker News 실측</span></header>
+  {% for g in complaints %}<details {% if forloop.first %}open{% endif %}><summary><b>{{ g.title }}</b> <small class="muted">{{ g.rows|length }}건</small></summary>
+    <ul class="rows">{% for s in g.rows %}{% if forloop.counter == 9 %}</ul><details class="more"><summary>{{ g.rows|length|add:"-8" }}건 더 보기</summary><ul class="rows">{% endif %}<li><div class="grow"><a class="title" href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><small>{{ s.published_at|date:"Y-m-d" }} 작성 · 조사 {{ s.observed_at|date:"m.d" }} · 점수 {{ s.metrics.points|default_if_none:"—" }} · 댓글 {{ s.metrics.comments|default_if_none:"—" }}</small></div>
+      {% if not g.topic %}<details><summary class="btn small">후보로</summary><form class="form" method="post" action="{% url 'business_hq_opportunity_create' %}" style="margin-top:8px;min-width:240px">{% csrf_token %}<input type="hidden" name="signal" value="{{ s.pk }}"><label>사업 이름<input name="title" required maxlength="120"></label><label>고객<input name="customer" required maxlength="200"></label><label>문제<input name="problem" required maxlength="1200" value="{{ s.title }}"></label><label>영문 조사어<input name="keyword" required maxlength="40" placeholder="예: invoice maker"></label><label>분야<input name="category" maxlength="40" placeholder="예: 업무 문서"></label><button class="btn primary small">만들고 평가</button></form></details>{% endif %}</li>{% endfor %}</ul>{% if g.rows|length > 8 %}</details>{% endif %}</details>
+  {% empty %}<p class="empty">아직 불만 글을 조사하지 않았습니다. 위 Hacker News '불만 글 조사'를 누르세요.</p>{% endfor %}
+</section>
+<section class="card" aria-labelledby="trend-h"><header><h2 id="trend-h">새로 뜨는 것</h2><span class="badge b-data">GitHub · Product Hunt · HN</span></header>
+  <ul class="rows">{% for s in trends %}<li><div class="grow"><a class="title" href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title|truncatechars:110 }}</a><small>{{ s.get_source_display }} · {{ s.published_at|date:"Y-m-d"|default:"날짜 없음" }}{% if s.metrics.stars != None and s.metrics.stars %} · ★ {{ s.metrics.stars|comma }}{% endif %}{% if s.metrics.points %} · 점수 {{ s.metrics.points }}{% endif %}{% if s.topic %} · <span class="badge b-info">{{ s.topic_title }}</span>{% endif %}</small></div></li>{% empty %}<li class="empty">아직 수집 전입니다.</li>{% endfor %}</ul>
+  {% if trends.has_other_pages %}<nav class="pager">{% if trends.has_previous %}<a class="btn small" href="?page={{ trends.previous_page_number }}">이전</a>{% endif %}<span>{{ trends.number }}/{{ trends.paginator.num_pages }}</span>{% if trends.has_next %}<a class="btn small" href="?page={{ trends.next_page_number }}">다음</a>{% endif %}</nav>{% endif %}
+</section>
+</div>
+
+<section class="card section" aria-labelledby="case-h"><header><h2 id="case-h">참고 사례 · 가격·기능·수익모델</h2><span class="muted" style="font-size:12px">공식 페이지 확인 2026-12-19 · 앱 정보는 App Store 실측</span></header>
+  <div class="grid g2">{% for c in cases %}<article style="border-top:1px solid var(--line2);padding-top:12px">
+    <header style="display:flex;justify-content:space-between;gap:8px"><div><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer"><b>{{ c.name }}</b></a> <small class="muted">{{ c.category }}</small></div>{% if c.verified %}<span class="badge b-data">공식 확인</span>{% else %}<span class="badge b-estimate">일부 미확인</span>{% endif %}</header>
+    <p style="margin:6px 0;font-size:13px">{{ c.model_note }}</p>
+    <div class="chips">{% for p in c.prices %}<span class="chip {% if not p.ok %}paid{% endif %}" title="{% if p.ok %}공식 확인{% else %}미확인{% endif %}">{% if not p.ok %}미확인 · {% endif %}{{ p.text }}</span>{% endfor %}</div>
+    {% if c.live %}<p class="note"><span class="badge b-data">App Store {{ c.live.observed_at|date:"m.d" }}</span> {{ c.live.metrics.formatted_price|default:"—" }} · 평점 {{ c.live.metrics.rating|default_if_none:"—" }} ({{ c.live.metrics.rating_count|default_if_none:0|comma }}개)</p>{% elif c.ios_id %}<p class="note faint">App Store 앱 정보 조사 전</p>{% endif %}
+    <details class="more"><summary>무료 범위·경쟁력·불만·교훈</summary>
+    <p class="note"><b>무료</b> {{ c.free_tier }}<br><b>경쟁력</b> {{ c.edge }}<br><b>기능</b> {{ c.features|join:" · " }}</p>
+    {% if c.complaints %}<p class="note"><b>고객 불만</b> {% for x in c.complaints %}<a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.text }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if c.figure %}<p class="note"><b>공개 수치</b> <a href="{{ c.figure.url }}" target="_blank" rel="noopener noreferrer">{{ c.figure.text }}</a></p>{% endif %}
+    <p class="note"><span class="badge b-estimate">AI 추정</span> {{ c.lessons }}</p></details>
+  </article>{% endfor %}</div>
+</section>
+
+<section class="card section" aria-labelledby="new-h"><header><h2 id="new-h">사업 후보 직접 추가</h2></header>
+  <form class="form row4" method="post" action="{% url 'business_hq_opportunity_create' %}">{% csrf_token %}
+    <label>사업 이름<input name="title" required maxlength="120"></label><label>고객<input name="customer" required maxlength="200"></label>
+    <label>영문 조사어 (App Store·HN 검색)<input name="keyword" required maxlength="40" placeholder="예: receipt scanner"></label><label>분야<input name="category" maxlength="40"></label>
+    <label class="full" style="grid-column:1/-1">해결할 문제<textarea name="problem" rows="2" required maxlength="1200"></textarea></label>
+    <fieldset class="skills" style="grid-column:1/-1"><legend>쓰는 기존 기술 (기술 활용도 점수)</legend>{% for key, label in skills %}<label class="check"><input type="checkbox" name="skills" value="{{ key }}"> {{ label }}</label>{% endfor %}</fieldset>
+    <div><button class="btn primary">만들고 평가</button></div></form>
+  <p class="note">직접 추가한 후보는 개발 기간·비용을 기본값(추정)으로 둡니다. '이 후보 조사'로 경쟁·관심을 실측하세요.</p>
+</section>
+{% endblock %}

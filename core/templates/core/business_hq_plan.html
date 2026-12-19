@@ -1,0 +1,62 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}{{ plan.title }} 기획서{% endblock %}
+{% block eyebrow %}MVP 기획서 v{{ plan.version }} · {{ plan.get_state_display }}{% endblock %}
+{% block heading %}{{ plan.title }}{% endblock %}
+{% block lead %}<p class="muted">{{ spec.goal }}</p>{% endblock %}
+{% block content %}
+<div class="grid g3">
+  <section class="card span2" aria-labelledby="feat-h"><header><h2 id="feat-h">기능 명세 · 무료/유료</h2><span class="badge b-estimate">AI 기획 초안</span></header>
+    <ul class="rows">{% for f in spec.features %}<li><span class="chip {{ f.tier }}">{% if f.tier == "free" %}무료{% else %}유료{% endif %}</span><div class="grow"><b>{{ f.name }}</b><small class="faint">{{ f.name_en }}</small></div></li>{% endfor %}</ul>
+    <p class="note">가격 {{ spec.pricing.price_hint }} — {{ spec.pricing.basis }}</p>
+  </section>
+  <section class="card" aria-labelledby="state-h"><header><h2 id="state-h">진행</h2></header>
+    <small class="muted">기획 단계 {{ done_pct }}%</small><div class="bar tall" style="margin:4px 0 10px"><i style="width:{{ done_pct }}%"></i></div>
+    <small class="muted">출시 진행률 {{ release }}%</small><div class="bar tall green" style="margin:4px 0 12px"><i style="width:{{ release }}%"></i></div>
+    <form method="post" action="{% url 'business_hq_plan_action' plan.pk %}" class="form">{% csrf_token %}
+      {% if plan.state == "draft" %}<button class="btn primary" name="action" value="approve">개발 승인 (앱 보드 연결)</button>{% endif %}
+      {% if plan.state == "approved" %}<button class="btn" name="action" value="building">개발 시작으로 표시</button>{% endif %}
+      {% if plan.state == "approved" or plan.state == "building" %}<button class="btn" name="action" value="released" onclick="return confirm('출시로 표시할까요? 스토어 제출·결제는 하지 않습니다.')">출시로 표시</button>{% endif %}
+      {% if plan.state != "draft" %}<button class="btn" name="action" value="kit">{% if kit %}마케팅 문구 다시 만들기{% else %}마케팅 묶음 만들기{% endif %}</button>{% endif %}
+      {% if plan.ai_state == "none" or plan.ai_state == "failed" or plan.ai_state == "budget" %}<button class="btn" name="action" value="ai_review">AI 보강 요청 (₩{{ ai_krw }} 예약)</button>{% endif %}
+      {% if plan.state != "released" and plan.state != "dropped" %}<button class="btn danger" name="action" value="dropped">보류</button>{% endif %}
+    </form>
+    <p class="note">{% if plan.project %}앱 보드: <a href="{% url 'business_project' plan.project.pk %}">{{ plan.project.name }}</a> · {{ plan.project.get_stage_display }}{% else %}개발 승인 전{% endif %}{% if plan.approved_at %}<br>승인 {{ plan.approved_at|date:"Y-m-d H:i" }}{% endif %}</p>
+  </section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="scr-h"><header><h2 id="scr-h">화면 구성</h2></header>
+    <ul class="rows">{% for s in spec.screens %}<li><span class="rank">{{ forloop.counter }}</span><div class="grow"><b>{{ s.name }}</b><small>{{ s.purpose }}</small></div></li>{% endfor %}</ul></section>
+  <section class="card" aria-labelledby="des-h"><header><h2 id="des-h">디자인</h2></header>
+    <p style="margin-top:0;font-size:14px">{{ spec.design.style }}<br><small class="muted">{{ spec.design.font }} · {{ spec.design.shape }}</small></p>
+    <div class="chips">{% for name, color in spec.design.colors.items %}<span class="chip"><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:{{ color }};border:1px solid var(--line);vertical-align:-1px"></span> {{ name }} {{ color }}</span>{% endfor %}</div>
+    <ul class="note">{% for r in spec.design.rules %}<li>{{ r }}</li>{% endfor %}</ul>
+    <p class="note"><b>기술</b> {{ spec.stack|join:" · " }}<br><b>재사용</b> {{ spec.reuse|join:" · "|default:"없음" }}</p></section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="ms-h"><header><h2 id="ms-h">일정 · 완료 체크</h2></header>
+    <ul class="checks">{% for m in spec.milestones %}<li class="{% if m.done %}done{% endif %}"><form method="post" action="{% url 'business_hq_plan_action' plan.pk %}">{% csrf_token %}<input type="hidden" name="key" value="{{ m.key }}"><button name="action" value="milestone" aria-label="{{ m.title }} {% if m.done %}완료 취소{% else %}완료{% endif %}">{% if m.done %}✓{% endif %}</button></form><span>{{ m.title }}</span></li>{% endfor %}</ul>
+    <h3 style="margin-top:14px">완료 기준</h3><ul class="note">{% for a in spec.acceptance %}<li>{{ a }}</li>{% endfor %}</ul>
+    {% if spec.risks %}<h3>위험</h3><ul class="note">{% for r in spec.risks %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</section>
+  <section class="card" aria-labelledby="gh-h"><header><h2 id="gh-h">GitHub 개발 현황</h2><span class="badge">읽기 전용</span></header>
+    {% if plan.project %}<form class="inline" method="post" action="{% url 'business_hq_plan_action' plan.pk %}">{% csrf_token %}<input name="repo" value="{{ plan.project.github_repo }}" placeholder="소유자/저장소" style="max-width:260px" aria-label="GitHub 저장소"><button class="btn small" name="action" value="repo">저장·읽기</button></form>
+      {% with g=plan.project.github_status %}{% if g.ok %}<ul class="rows" style="margin-top:8px"><li><div class="grow"><b>최근 7일 커밋 {{ g.commits_7d }}{% if g.commits_more %}+{% endif %}개</b><small>마지막 {{ g.last_commit_at|slice:":10"|default:"—" }} · 기본 브랜치 {{ g.default_branch }}</small></div></li><li><div class="grow"><b>열린 PR {{ g.open_prs }}{% if g.prs_more %}+{% endif %} · 열린 이슈·PR 합계 {{ g.open_issues|default_if_none:"—" }}</b><small>확인 {{ plan.project.github_synced_at|date:"m.d H:i" }}</small></div></li></ul>
+      {% elif g.error %}<p class="note neg">읽기 실패 ({{ g.error }}){% if not g.token %} · 비공개 저장소는 서버 환경변수 ABC_GITHUB_READ_TOKEN 필요{% endif %}</p>{% else %}<p class="note">저장소를 적으면 읽어 옵니다.</p>{% endif %}{% endwith %}
+    {% else %}<p class="muted">개발 승인 후 연결합니다.</p>{% endif %}
+    {% if plan.ai_review %}<h3 style="margin-top:14px">AI 보강 <span class="badge b-estimate">{{ plan.ai_review.basis|default:"AI 추정" }}</span></h3>
+      {% if plan.ai_review.error %}<p class="note neg">{{ plan.get_ai_state_display }} · {{ plan.ai_review.error }}</p>{% else %}
+      <ul class="note">{% for x in plan.ai_review.user_stories %}<li>{{ x }}</li>{% endfor %}</ul>
+      {% if plan.ai_review.missing_features %}<p class="note"><b>더할 기능</b> {{ plan.ai_review.missing_features|join:" · " }}</p>{% endif %}
+      {% if plan.ai_review.cut_features %}<p class="note"><b>뺄 기능</b> {{ plan.ai_review.cut_features|join:" · " }}</p>{% endif %}
+      {% if plan.ai_review.first_week %}<p class="note"><b>첫 주</b> {{ plan.ai_review.first_week|join:" · " }}</p>{% endif %}
+      {% if plan.ai_review.price_check %}<p class="note"><b>가격</b> {{ plan.ai_review.price_check }}</p>{% endif %}{% endif %}{% endif %}
+  </section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card copy" aria-labelledby="cl-h"><header><h2 id="cl-h">Claude 개발 지시문</h2><button class="btn small primary" type="button" data-copy="prompt-claude">복사</button></header><pre id="prompt-claude">{{ plan.prompt_claude }}</pre></section>
+  <section class="card copy" aria-labelledby="cx-h"><header><h2 id="cx-h">Codex 개발 지시문</h2><button class="btn small primary" type="button" data-copy="prompt-codex">복사</button></header><pre id="prompt-codex">{{ plan.prompt_codex }}</pre></section>
+</div>
+{% if kit %}<p class="note section">마케팅 묶음: 문구 {{ kit.campaigns.count }}건 · <a href="{% url 'business_hq_marketing' %}">승인하러 가기 ›</a></p>{% endif %}
+{% endblock %}

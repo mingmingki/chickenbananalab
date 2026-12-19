@@ -34,11 +34,28 @@ from django.urls import path as cbl_path
 from . import views as cbl_views
 from . import views as cbl_views_v21_2
 
+from . import business_hq_views
 from . import business_ops_views, business_growth_views, business_digital_views, business_market_views, business_pilot_views, business_store_views
 
 urlpatterns = [
     path("api/business-center/trade-snapshot/", trade_revenue_views.trade_snapshot_ingress, name="trade_snapshot_ingress"),
     path("dashboard/business-center/", business_center_views.business_center, name="business_center"),
+    path("dashboard/business-center/hq/", business_hq_views.home, name="business_hq_home"),
+    path("dashboard/business-center/hq/research/", business_hq_views.research_board, name="business_hq_research"),
+    path("dashboard/business-center/hq/research/scan/", business_hq_views.research_scan, name="business_hq_research_scan"),
+    path("dashboard/business-center/hq/opportunity/new/", business_hq_views.opportunity_create, name="business_hq_opportunity_create"),
+    path("dashboard/business-center/hq/opportunity/<int:pk>/", business_hq_views.opportunity_page, name="business_hq_opportunity"),
+    path("dashboard/business-center/hq/opportunity/<int:pk>/action/", business_hq_views.opportunity_action, name="business_hq_opportunity_action"),
+    path("dashboard/business-center/hq/products/", business_hq_views.products, name="business_hq_products"),
+    path("dashboard/business-center/hq/plan/<int:pk>/", business_hq_views.plan_page, name="business_hq_plan"),
+    path("dashboard/business-center/hq/plan/<int:pk>/action/", business_hq_views.plan_action, name="business_hq_plan_action"),
+    path("dashboard/business-center/hq/marketing/", business_hq_views.marketing_board, name="business_hq_marketing"),
+    path("dashboard/business-center/hq/campaign/<int:pk>/", business_hq_views.campaign_action, name="business_hq_campaign_action"),
+    path("dashboard/business-center/hq/revenue/", business_hq_views.revenue_board, name="business_hq_revenue"),
+    path("dashboard/business-center/hq/revenue/action/", business_hq_views.revenue_action, name="business_hq_revenue_action"),
+    path("dashboard/business-center/hq/ops/", business_hq_views.ops_board, name="business_hq_ops"),
+    path("dashboard/business-center/hq/ops/action/", business_hq_views.ops_action, name="business_hq_ops_action"),
+    path("go/m/<slug:code>/", business_hq_views.campaign_go, name="business_campaign_go"),
     path("dashboard/business-center/market/", business_market_views.board, name="business_market"),
     path("dashboard/business-center/market/propose/", business_market_views.propose_market, name="business_market_propose"),
     path("dashboard/business-center/market/refresh/", business_market_views.refresh, name="business_market_refresh"),

@@ -16,23 +16,32 @@ def item(key, role, kind, title, detail="", status="queued", priority=5, **kwarg
         priority=priority, **kwargs))
     return work, created
 
+# 11차: AI API는 한 달 30,000원을 넘길 수 없다. 화면에서 더 높게 적어도 이 값으로 막는다.
+HARD_CAP_KRW = 30000
+
 def current_budget():
     from .business_flow_models import BusinessPolicy
     month = month_start()
     return (BusinessBudget.objects.filter(month=month).first()
-            or BusinessBudget.objects.get_or_create(month=month, defaults={"cap_krw": BusinessPolicy.current().monthly_cap_krw})[0])
+            or BusinessBudget.objects.get_or_create(month=month, defaults={"cap_krw": min(BusinessPolicy.current().monthly_cap_krw, HARD_CAP_KRW)})[0])
+
+def halted():
+    from .business_flow_models import BusinessPolicy
+    return BusinessPolicy.objects.filter(pk=1, halted=True).exists()
 
 @transaction.atomic
 def reserve_ai(key, amount_krw):
     """Reserve before a paid call. No retry/refund on unknown provider outcome."""
-    if not isinstance(amount_krw, int) or not 0 < amount_krw <= 30000:
+    if not isinstance(amount_krw, int) or not 0 < amount_krw <= HARD_CAP_KRW or halted():
         return False
     budget = current_budget()
     # First unconditional write locks this budget before testing unique key.
     BusinessBudget.objects.filter(pk=budget.pk).update(updated_at=timezone.now())
     if BusinessAIReservation.objects.filter(key=key).exists():
         return False
-    if not BusinessBudget.objects.filter(pk=budget.pk, reserved_krw__lte=F("cap_krw")-amount_krw).update(reserved_krw=F("reserved_krw")+amount_krw):
+    # 예전 달 기록에 한도가 더 높게 남아 있어도 30,000원 위로는 예약하지 않는다.
+    if not BusinessBudget.objects.filter(Q(reserved_krw__lte=F("cap_krw")-amount_krw), Q(reserved_krw__lte=HARD_CAP_KRW-amount_krw),
+                                         pk=budget.pk).update(reserved_krw=F("reserved_krw")+amount_krw):
         return False
     BusinessAIReservation.objects.create(key=key, budget=budget, amount_krw=amount_krw)
     return True
@@ -49,7 +58,8 @@ def finance():
         else:
             BusinessWorkItem.objects.filter(key=f"finance:{month_start()}:{key}", status="blocked").update(status="done", updated_at=timezone.now())
     current_budget()
-    return {"work_created": count}
+    from .business_autonomy import finance_duties, merge
+    return merge({"work_created": count}, finance_duties())
 
 def research():
     count = 0
@@ -60,7 +70,8 @@ def research():
         count += created
     from .business_market import scheduled_scan
     charts = scheduled_scan()
-    return {"work_created": count + charts, "market_chart_attempts": charts}
+    from .business_autonomy import merge, research_duties
+    return merge({"work_created": count + charts, "market_chart_attempts": charts}, research_duties())
 
 def content():
     count = 0
@@ -139,7 +150,8 @@ def distribution():
         if promos.exists() and not promos.filter(state="draft").exists():
             work.status, work.detail = "done", "채널마다 올렸거나 건너뜀"
             work.save(update_fields=["status", "detail", "updated_at"])
-    return {"work_created": count}
+    from .business_autonomy import distribution_duties, merge
+    return merge({"work_created": count}, distribution_duties())
 
 APPS = ["CHESS", "CALCULATOR PRO", "PDF PRO", "CLEANER PRO", "PLANNER PRO", "CAMERA PRO", "BIM", "오늘의 발견"]
 def app():
@@ -155,7 +167,8 @@ def app():
     result = app_agent()
     from .business_digital import build_next
     digital_built=build_next()
-    return {**result, "work_created": result["work_created"] + seeded + digital_built, "digital_built":digital_built}
+    from .business_autonomy import app_duties, merge
+    return merge({**result, "work_created": result["work_created"] + seeded + digital_built, "digital_built":digital_built}, app_duties())
 
 def affiliate():
     _, created = item("affiliate:catalog", "agent_affiliate","affiliate","제휴 상품 비교 콘텐츠",
@@ -188,9 +201,10 @@ def ceo():
     from .business_pilot import prepare_initial, review_due as review_pilots
     pilot_drafts=prepare_initial()
     pilot_reviews=review_pilots()
-    return {"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
+    from .business_autonomy import ceo_duties, merge
+    return merge({"open_tasks":sum(counts.values()),"approval_tasks":counts.get("review",0),
             "blocked_tasks":counts.get("blocked",0),"budget_reserved_krw":budget.reserved_krw,
-            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "digital_drafts":digital_drafts, "market_drafts":market_drafts, "pilot_drafts":pilot_drafts, "pilot_reviews":pilot_reviews, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}
+            "growth_reviews":growth_reviews, "growth_drafts":growth_drafts, "digital_drafts":digital_drafts, "market_drafts":market_drafts, "pilot_drafts":pilot_drafts, "pilot_reviews":pilot_reviews, "learning_topics":len(observation["topics"]),"learning_channels":len(observation["channels"])}, ceo_duties())
 
 HANDLERS = dict(zip([r[0] for r in ROLES],
     [ceo,finance,research,content,quality,distribution,app,affiliate,trade]))

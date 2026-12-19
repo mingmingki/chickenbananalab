@@ -66,6 +66,8 @@ def request_run(job_id, *, user=None, now=None):
     job = BusinessJob.objects.get(pk=job_id)
     if job.key not in HANDLERS:
         return "HANDLER_NOT_ALLOWED"
+    if _halted():
+        return "HALTED"
     if job.claim_token:
         return "RUNNING"
     if job.run_requested:
@@ -155,7 +157,15 @@ def execute(run, *, now=None):
             retry_attempt=run.attempt if retry and job.state == "active" else 0)
 
 
+def _halted():
+    from .business_company import halted
+    return halted()
+
+
 def tick(*, now=None):
+    """전체 긴급 중지 중에는 예약·수동 요청 모두 꺼내지 않는다. 요청은 재개 후 처리된다."""
+    if _halted():
+        return 0
     count = 0
     due = Q(run_requested=True) | Q(state="active", next_run_at__lte=now or timezone.now())
     ids = list(BusinessJob.objects.filter(due, claim_token__isnull=True).values_list("pk", flat=True))

@@ -1,0 +1,48 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}글로벌 마케팅{% endblock %}
+{% block eyebrow %}9차 · GLOBAL MARKETING{% endblock %}
+{% block heading %}글로벌 마케팅{% endblock %}
+{% block lead %}<p class="muted">무료 채널만, 문구는 승인 전 초안. 승인해야 추적 링크가 켜지고, 올리는 일은 사장님이 직접 합니다.</p>{% endblock %}
+{% block content %}
+<section class="card" aria-labelledby="perf-h"><header><h2 id="perf-h">채널별 유입·전환 · 최근 30일</h2><span class="badge b-data">실측 클릭 · 확인된 전환</span></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>채널</th><th>출처</th><th class="r">유입(클릭)</th><th class="r">확인 전환</th><th class="r">전환율</th><th class="r">구매 의향 응답</th></tr></thead><tbody>
+  {% for r in report %}<tr><td data-label="채널"><b>{{ r.label }}</b></td><td data-label="출처"><small class="muted">{{ r.origin }}</small></td><td class="r num" data-label="유입">{{ r.clicks|comma }}</td>
+    <td class="r num" data-label="전환">{% if r.conversions != None %}{{ r.conversions|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td><td class="r num" data-label="전환율">{% if r.rate != None %}{{ r.rate }}%{% else %}<span class="faint">—</span>{% endif %}</td>
+    <td class="r num" data-label="의향 응답">{% if r.intents != None %}{{ r.intents }}{% else %}<span class="faint">—</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">아직 추적된 유입이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="note">클릭은 봇·미리보기·관리자 제외. 고유 방문자나 국적이 아닙니다. 전환은 사장님이 정산표·스토어 화면을 보고 기록한 값만 셉니다.</p>
+</section>
+
+{% if ready %}<section class="card section" aria-labelledby="ready-h"><header><h2 id="ready-h">마케팅 묶음이 필요한 상품</h2></header>
+  <ul class="rows">{% for plan in ready %}<li><div class="grow"><b>{{ plan.title }}</b><small>{{ plan.get_state_display }}</small></div><form method="post" action="{% url 'business_hq_plan_action' plan.pk %}">{% csrf_token %}<button class="btn small primary" name="action" value="kit">국가별 문구 만들기</button></form></li>{% endfor %}</ul></section>{% endif %}
+
+<section class="section" aria-labelledby="camp-h"><div class="toolbar" style="margin-bottom:10px"><h2 id="camp-h">홍보 문구</h2>
+  <nav class="seg" aria-label="상태"><a href="?state=draft" class="{% if state == 'draft' %}on{% endif %}">승인 전 {{ counts.draft|default:0 }}</a><a href="?state=approved" class="{% if state == 'approved' %}on{% endif %}">올리기 전 {{ counts.approved|default:0 }}</a><a href="?state=posted" class="{% if state == 'posted' %}on{% endif %}">올림 {{ counts.posted|default:0 }}</a><a href="?state=skipped" class="{% if state == 'skipped' %}on{% endif %}">안 올림 {{ counts.skipped|default:0 }}</a></nav></div>
+  <div class="grid g2">{% for c in campaigns %}<article class="card copy">
+    <header><div><b>{{ c.channel_name }}</b> <span class="badge">{{ c.country }} · {{ c.get_lang_display }}</span><br><small class="muted">{{ c.kit.plan.title }}</small></div><span class="badge {% if c.state == 'draft' %}b-warn{% elif c.state == 'posted' %}b-ok{% else %}b-info{% endif %}">{{ c.get_state_display }}</span></header>
+    <form method="post" action="{% url 'business_hq_campaign_action' c.pk %}" class="form">{% csrf_token %}<input type="hidden" name="return_state" value="{{ state }}">
+      <textarea id="copy-{{ c.pk }}" name="body" rows="6" maxlength="3000" aria-label="문구"{% if c.state != "draft" and c.state != "skipped" %} readonly{% endif %}>{{ c.body }}</textarea>
+      <p class="note" style="margin:0">규칙: {{ c.rule }} <a href="{{ c.rule_url }}" target="_blank" rel="noopener noreferrer">확인</a></p>
+      <div class="inline">{% if c.state == "draft" or c.state == "skipped" %}<button class="btn small primary" name="action" value="approve">승인</button>{% if c.state == "draft" %}<button class="btn small" name="action" value="skip">안 올림</button>{% endif %}{% endif %}
+        {% if c.state == "approved" or c.state == "posted" %}<button class="btn small" type="button" data-copy="copy-{{ c.pk }}" data-link="{{ c.link }}">문구+링크 복사</button>{% endif %}</div></form>
+    {% if c.state == "approved" %}<form class="inline" method="post" action="{% url 'business_hq_campaign_action' c.pk %}" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="return_state" value="{{ state }}"><input name="url" type="url" placeholder="올린 글 주소 https://" required aria-label="올린 글 주소" style="flex:1"><button class="btn small" name="action" value="posted">올림 기록</button></form>{% endif %}
+    {% if c.state == "posted" %}<p class="note">유입 {{ c.clicks|comma }} · 확인 전환 {{ c.conversions|comma }} · <a href="{{ c.posted_url }}" target="_blank" rel="noopener noreferrer">올린 글</a></p>
+      <form class="form row4" method="post" action="{% url 'business_hq_campaign_action' c.pk %}">{% csrf_token %}<input type="hidden" name="return_state" value="{{ state }}"><label>날짜<input type="date" name="day" required></label><label>확인 전환 수<input type="number" name="count" min="0" max="100000" required></label><label>증빙<input name="evidence" maxlength="300" required placeholder="예: App Store Connect 12/19"></label><button class="btn small" name="action" value="conversions">기록</button></form>{% endif %}
+    {% if c.state != "draft" %}<p class="note faint">추적 링크 {{ c.link }}{% if c.approved_at %} · 승인 {{ c.approved_at|date:"m.d H:i" }}{% endif %}</p>{% endif %}
+  </article>{% empty %}<p class="card empty">이 상태의 문구가 없습니다.</p>{% endfor %}</div>
+  {% if campaigns.has_other_pages %}<nav class="pager">{% if campaigns.has_previous %}<a class="btn small" href="?state={{ state }}&page={{ campaigns.previous_page_number }}">이전</a>{% endif %}<span>{{ campaigns.number }}/{{ campaigns.paginator.num_pages }}</span>{% if campaigns.has_next %}<a class="btn small" href="?state={{ state }}&page={{ campaigns.next_page_number }}">다음</a>{% endif %}</nav>{% endif %}
+</section>
+
+{% for plan in kits %}{% with kit=plan.marketing_kit %}<details class="card section"><summary>{{ plan.title }} · SEO · 블로그 · 쇼츠 기획</summary>
+  <div class="grid g2" style="margin-top:12px"><div><h3>검색엔진 SEO <span class="badge b-estimate">{{ kit.seo.basis }}</span></h3>
+    <p class="note"><b>제목</b> {{ kit.seo.title_ko }}<br>{{ kit.seo.title_en }}<br><b>설명</b> {{ kit.seo.description_ko }}<br>{{ kit.seo.description_en }}<br><b>주소</b> /{{ kit.seo.slug }}/ · <b>키워드</b> {{ kit.seo.keywords|join:", " }}<br><b>App Store</b> {{ kit.seo.aso.name }} / {{ kit.seo.aso.subtitle }} / {{ kit.seo.aso.keywords }}</p>
+    <ul class="checks">{% for c in kit.seo.checks %}<li><span class="badge {% if c.ok %}b-ok{% else %}b-bad{% endif %}">{{ c.length }}/{{ c.limit }}</span><span>{{ c.label }}</span></li>{% endfor %}</ul></div>
+  <div><h3>블로그 콘텐츠</h3><ul class="rows">{% for b in kit.blog %}<li><div class="grow"><b>{{ b.title }}</b><small>{{ b.kind }} · {{ b.site }} · 키워드 {{ b.keyword }}</small></div></li>{% endfor %}</ul>
+    <h3 style="margin-top:12px">쇼츠 대본</h3>{% for s in kit.shorts %}<pre style="margin-top:6px">{{ s.script }}</pre>{% endfor %}
+    <p class="note">블로그 초안 작성은 기존 '통합 글쓰기'에서 사람이 요청합니다(월 AI 한도 안).</p></div></div>
+</details>{% endwith %}{% endfor %}
+
+<section class="card section" aria-labelledby="ch-h"><header><h2 id="ch-h">국가별 무료 홍보 채널</h2><span class="muted" style="font-size:12px">유료 광고 채널은 넣지 않음</span></header>
+  <div class="grid g4">{% for code, items in by_country.items %}<div><h3>{% for k, v in countries.items %}{% if k == code %}{{ v }}{% endif %}{% endfor %}</h3><ul class="rows">{% for ch in items %}<li><div class="grow"><a class="title" href="{{ ch.url }}" target="_blank" rel="noopener noreferrer">{{ ch.name }}</a><small>{{ ch.rule }}</small></div></li>{% endfor %}</ul></div>{% endfor %}</div>
+</section>
+{% endblock %}

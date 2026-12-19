@@ -1,0 +1,27 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}상품기획·개발관리{% endblock %}
+{% block eyebrow %}8차 · PRODUCT & DEVELOPMENT{% endblock %}
+{% block heading %}상품기획·개발관리{% endblock %}
+{% block lead %}<p class="muted">MVP 기획서 → 사장님 개발 승인 → Claude·Codex 지시문 → GitHub·앱 보드 진행률. 기존 앱과 겹치면 먼저 알려 줍니다.</p>{% endblock %}
+{% block content %}
+{% if top %}<section class="card" aria-labelledby="next-h"><header><h2 id="next-h">기획 전 상위 후보</h2><a href="{% url 'business_hq_research' %}">평가 ›</a></header>
+  <ul class="rows">{% for o in top %}<li><span class="score">{{ o.total }}</span><div class="grow"><b>{{ o.title }}</b><small>{{ o.customer }}{% if o.overlap.level == "high" %} · <span class="badge b-warn">{{ o.overlap.advice }}</span>{% endif %}</small></div>
+    <form method="post" action="{% url 'business_hq_opportunity_action' o.pk %}">{% csrf_token %}<button class="btn small primary" name="action" value="plan">기획서 만들기</button></form></li>{% endfor %}</ul></section>{% endif %}
+
+<section class="card section" aria-labelledby="plans-h"><header><h2 id="plans-h">기획서 {{ plans|length }}개</h2></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>상품</th><th>상태</th><th>기획 단계</th><th>출시 진행률</th><th>GitHub</th></tr></thead><tbody>
+  {% for plan in plans %}<tr><td data-label="상품"><a href="{% url 'business_hq_plan' plan.pk %}"><b>{{ plan.title }}</b></a> <small class="faint">v{{ plan.version }}</small><br><small class="muted">{{ plan.opportunity.category }} · {{ plan.spec.platform }}{% if plan.opportunity.overlap.level == "high" %} · 겹침 주의{% endif %}</small></td>
+    <td data-label="상태"><span class="badge {% if plan.state == 'draft' %}b-warn{% elif plan.state == 'released' %}b-ok{% else %}b-info{% endif %}">{{ plan.get_state_display }}</span>{% if plan.ai_state != "none" %} <span class="badge b-purple">{{ plan.get_ai_state_display }}</span>{% endif %}</td>
+    <td data-label="기획 단계" style="min-width:120px"><div class="bar"><i style="width:{{ plan.done_pct }}%"></i></div><small class="faint">{{ plan.done_pct }}%</small></td>
+    <td data-label="출시 진행률" style="min-width:120px"><div class="bar green"><i style="width:{{ plan.release }}%"></i></div><small class="faint">{{ plan.release }}%{% if plan.project %} · 앱 보드 {{ plan.project.get_stage_display }}{% endif %}</small></td>
+    <td data-label="GitHub">{% if plan.project.github_repo %}{% if plan.project.github_status.ok %}<small>7일 커밋 {{ plan.project.github_status.commits_7d }}{% if plan.project.github_status.commits_more %}+{% endif %} · PR {{ plan.project.github_status.open_prs }}{% if plan.project.github_status.prs_more %}+{% endif %}</small>{% else %}<small class="neg">읽기 실패</small>{% endif %}{% else %}<small class="faint">미연결</small>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">아직 기획서가 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card section" aria-labelledby="apps-h"><header><h2 id="apps-h">앱 보드 진행 현황</h2><a href="{% url 'business_flow' %}">앱 보드 ›</a></header>
+  <div class="grid g3">{% for p in projects %}<div style="border-top:1px solid var(--line2);padding-top:10px"><b>{{ p.name }}</b> <small class="muted">{{ p.get_kind_display }}</small>
+    <div class="bar green" style="margin:6px 0"><i style="width:{{ p.progress }}%"></i></div><small class="muted">{{ p.get_stage_display }} {{ p.progress }}%{% if p.dev.version %} · v{{ p.dev.version }} ({{ p.dev.build }}){% endif %}{% if p.dev.commits_7d != None and p.dev.version %} · 7일 커밋 {{ p.dev.commits_7d }}{% endif %}{% if p.github_status.ok %} · GitHub 7일 {{ p.github_status.commits_7d }}{% endif %}</small></div>
+  {% empty %}<p class="empty">앱 보드에 앱이 없습니다.</p>{% endfor %}</div>
+  <p class="note">진행률 = 앱 보드 단계(기획 10 · 개발 35 · 점검 60 · 출시 준비 80 · 출시 100). 맥 개발 현황은 tools/app_status_export.py, GitHub는 읽기 전용{% if not token_ready %} (비공개 저장소는 서버 환경변수 ABC_GITHUB_READ_TOKEN 필요 · 현재 없음){% endif %}.</p>
+</section>
+{% endblock %}
