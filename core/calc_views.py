@@ -94,6 +94,31 @@ def calc_go(request, slug, target):
     return response
 
 
+@require_safe
+def post_tool_go(request, key):
+    """글 아래 도구 상자(core/post_tools.py). 사람의 클릭을 세고 도구·앱으로 보낸다."""
+    from . import post_tools
+    from .models import Post
+
+    found = post_tools.item_for(key)
+    if not found:
+        raise Http404
+    if request.method == "GET" and counted(request):
+        try:
+            post_id = int(request.GET.get("from") or 0)
+        except (TypeError, ValueError):
+            post_id = 0
+        if post_id and not Post.objects.filter(pk=post_id, is_published=True).exists():
+            post_id = 0
+        try:
+            post_tools.record_click(key, post_id or None)
+        except Exception:
+            pass
+    response = HttpResponseRedirect(found["url"])
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
 # ---------------------------------------------------------------------------
 # 문의하기
 

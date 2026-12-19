@@ -343,6 +343,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("calc/", calc_views.calc_hub, name="calc_hub"),
     path("calc/<slug:slug>/", calc_views.calc_tool, name="calc_tool"),
     path("calc/<slug:slug>/to/<str:target>/", calc_views.calc_go, name="calc_go"),
+    path("go/tool/<str:key>/", calc_views.post_tool_go, name="post_tool_go"),
     path("api/calc/event/", calc_views.calc_event, name="calc_event"),
 
     path("dashboard/", views.admin_dashboard, name="admin_dashboard"),

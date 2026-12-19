@@ -13,6 +13,13 @@
   <p class="note">클릭은 봇·미리보기·관리자 제외. 고유 방문자나 국적이 아닙니다. 전환은 사장님이 정산표·스토어 화면을 보고 기록한 값만 셉니다.</p>
 </section>
 
+<section class="card section" aria-labelledby="tools-h"><header><h2 id="tools-h">글 → 도구·앱 클릭</h2><span class="badge b-data">실측 클릭</span></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>글 아래 상자에서 누른 곳</th><th class="r">7일</th><th class="r">30일</th></tr></thead><tbody>
+  {% for r in tool_clicks %}<tr><td data-label="누른 곳"><b>{{ r.title }}</b></td><td class="r num" data-label="7일">{{ r.clicks|comma }}</td><td class="r num" data-label="30일">{{ r.month|comma }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">아직 누른 사람이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="note">글 아래 '이 글과 같이 쓰면 좋은 도구' 상자(계산기·양식·수량산출·CAD·Calculator Pro). 봇·관리자 클릭은 세지 않습니다.</p>
+</section>
+
 {% if ready %}<section class="card section" aria-labelledby="ready-h"><header><h2 id="ready-h">마케팅 묶음이 필요한 상품</h2></header>
   <ul class="rows">{% for plan in ready %}<li><div class="grow"><b>{{ plan.title }}</b><small>{{ plan.get_state_display }}</small></div><form method="post" action="{% url 'business_hq_plan_action' plan.pk %}">{% csrf_token %}<button class="btn small primary" name="action" value="kit">국가별 문구 만들기</button></form></li>{% endfor %}</ul></section>{% endif %}
 

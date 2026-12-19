@@ -23,6 +23,7 @@ from .business_growth_models import BusinessGrowthExperiment, BusinessGrowthObse
 from .business_hq_models import BusinessMarketSignal, BusinessResearchRun, BusinessOpportunity, BusinessProductPlan, BusinessMarketingKit, BusinessCampaign, BusinessCampaignDay, BusinessUnitSetting, BusinessDecision, BusinessSaving  # noqa: F401
 from .calc_models import BusinessLead, CalcDailyStat, FormDownloadStat  # noqa: F401
 from .natural_post_models import PostSlugRedirect, PostPublishPlan  # noqa: F401
+from .post_tools_models import PostToolClick  # noqa: F401
 from .bim_models import BimProject, BimModelVersion, BimAdjustment  # noqa: F401
 
 

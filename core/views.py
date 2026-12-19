@@ -36,6 +36,7 @@ from django.utils.text import slugify
 
 from .market_data import get_market_data
 from . import related_posts
+from . import post_tools
 from .realestate_subscription import get_latest_subscription_items
 from .models import (
     CalendarEvent,
@@ -238,6 +239,8 @@ def get_post_detail_context(post):
         "category_label": category_label,
         "category_url": category_url,
         "related_posts": related,
+        # 글 아래 '이 글과 같이 쓰면 좋은 도구' (2026-12-19 수익화: 무료 도구·앱으로 이어 주기)
+        "post_tools": [] if is_english else post_tools.pick(post),
         "content_html": content_html,
         "comments": post.comments.select_related(
             "author",
@@ -2285,6 +2288,7 @@ def robots_txt(request):
 Allow: /
 Disallow: /admin/
 Disallow: /accounts/
+Disallow: /go/
 
 Sitemap: https://{settings.SITE_DOMAIN}/sitemap.xml
 

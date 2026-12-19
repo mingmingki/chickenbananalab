@@ -259,7 +259,10 @@ def marketing_board(request):
     by_country = {}
     for key, country, name, lang, kind, fits, rule, url in marketing.CHANNELS:
         by_country.setdefault(country, []).append(dict(key=key, name=name, lang=lang, kind=kind, rule=rule, url=url))
-    return _page(request, "business_hq_marketing.html", "marketing", campaigns=rows, state=state, counts=counts,
+    from . import post_tools
+    week = {r["tool"]: r["clicks"] for r in post_tools.click_summary(7, limit=50)}
+    tool_clicks = [{**r, "month": r["clicks"], "clicks": week.get(r["tool"], 0)} for r in post_tools.click_summary(30)]
+    return _page(request, "business_hq_marketing.html", "marketing", campaigns=rows, state=state, counts=counts, tool_clicks=tool_clicks,
                  report=marketing.channel_report(), kits=kits, by_country=by_country, countries=marketing.COUNTRIES,
                  ready=BusinessProductPlan.objects.filter(state__in=("approved", "building", "released"), marketing_kit__isnull=True))
 
