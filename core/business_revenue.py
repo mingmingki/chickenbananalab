@@ -180,6 +180,10 @@ def report(today=None):
                   rate=rate, rate_noted=BusinessPolicy.current().fx_noted_on, usd_unconverted=usd_unconverted, visits=visits,
                   any_known=any(u["known"] for u in units))
     totals["all_net_krw"] = (totals["business_net_krw"] + totals["trade_krw"]) if totals["trade_krw"] is not None else None
+    # 아낀 돈: 장부 청구액은 이미 줄어 있으므로 순이익에 섞지 않고 '번 돈 + 아낀 돈'으로 따로 둔다.
+    from .business_savings import month_saving
+    totals["saving_month_krw"] = month_saving(today)
+    totals["net_with_saving_krw"] = totals["business_net_krw"] + totals["saving_month_krw"]
     return dict(units=units, totals=totals, month=start, projects=project_breakdown(rows, rate),
                 suggestions=suggestions(units, totals, today))
 

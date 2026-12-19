@@ -47,6 +47,7 @@
       {% else %}<td class="r num">{% if u.revenue_krw != None %}₩{{ u.revenue_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td><td class="r num hide-sm">{% if u.cost_krw != None %}₩{{ u.cost_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>
       <td class="r num {% if u.net_krw < 0 %}neg{% endif %}">{% if u.net_krw != None %}₩{{ u.net_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>{% endif %}</tr>{% endfor %}
     </tbody></table>
+    <p class="note"><a href="{% url 'business_hq_savings' %}">아낀 돈</a> 이번 달 ₩{{ money.totals.saving_month_krw|comma }} · 번 돈 + 아낀 돈 ₩{{ money.totals.net_with_saving_krw|comma }}</p>
     {% if money.suggestions %}<p class="note">개선안 {{ money.suggestions|length }}건 · {{ money.suggestions.0.title }}</p>{% endif %}
   </section>
 </div>

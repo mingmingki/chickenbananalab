@@ -23,12 +23,13 @@ from . import business_opportunity as opp
 from . import business_planner as planner
 from . import business_research as research
 from . import business_revenue as revenue
+from . import business_savings as savings
 from . import natural_post
 from .business_cases import case_rows
 from .business_company_models import BusinessFinanceRecord, BusinessWorkItem
 from .business_data_views import owner
 from .business_flow_models import BusinessPolicy, BusinessProject
-from .business_hq_models import (UNITS, BusinessCampaign, BusinessDecision, BusinessMarketSignal, BusinessOpportunity,
+from .business_hq_models import (SAVING_CATEGORIES, UNITS, BusinessSaving, BusinessCampaign, BusinessDecision, BusinessMarketSignal, BusinessOpportunity,
                                  BusinessProductPlan, BusinessResearchRun)
 from .models import BusinessJob
 
@@ -351,6 +352,42 @@ def revenue_action(request):
     except (ValueError, InvalidOperation, ArithmeticError):
         messages.error(request, "숫자 범위를 확인하세요.")
     return redirect("business_hq_revenue")
+
+
+# ---------------------------------------------------------------------------
+# 절약: 아낀 돈도 번 돈
+
+@owner_view(require_GET)
+def savings_board(request):
+    return _page(request, "business_hq_savings.html", "savings", saving=savings.summary(), fixed=savings.fixed_costs(),
+                 categories=SAVING_CATEGORIES)
+
+
+@owner_view(require_POST)
+@csrf_protect
+def savings_action(request):
+    action = request.POST.get("action")
+    try:
+        if action == "scan":
+            made = savings.scan()
+            messages.success(request, f"장부를 점검했습니다. 새 절약 후보 {made}건." if made else "장부를 점검했습니다. 새 절약 후보는 없습니다.")
+        elif action == "add":
+            done = request.POST.get("state") == "done"
+            savings.add(title=request.POST.get("title", ""), category=request.POST.get("category", "other"),
+                        monthly_krw=_int_or_none(request.POST.get("monthly"), 10**8),
+                        one_time_krw=_int_or_none(request.POST.get("one_time"), 10**9),
+                        done=done, detail=request.POST.get("detail", ""))
+            messages.success(request, "아낀 돈으로 기록했습니다." if done else "절약 후보로 기록했습니다.")
+        elif action in ("done", "dismiss", "reopen", "confirm"):
+            saving = get_object_or_404(BusinessSaving, pk=request.POST.get("saving") or 0)
+            savings.decide(saving, action)
+            messages.success(request, {"done": "절약함으로 바꿨습니다. 오늘부터 아낀 돈에 쌓입니다.", "dismiss": "안 하기로 했습니다.",
+                                       "reopen": "다시 후보로 돌렸습니다.", "confirm": "청구서 확인 표시를 바꿨습니다."}[action])
+        else:
+            return HttpResponseBadRequest("지원하지 않는 작업입니다.")
+    except (ValueError, InvalidOperation, ArithmeticError):
+        messages.error(request, "내용과 금액을 확인하세요. 금액은 0 이상의 원 단위 숫자입니다.")
+    return redirect("business_hq_savings")
 
 
 # ---------------------------------------------------------------------------
