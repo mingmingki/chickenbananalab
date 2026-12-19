@@ -1,0 +1,11 @@
+[Unit]
+Description=ABCHICKEND AI HQ network duties every hour (does nothing while the employees are paused)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=60min
+RandomizedDelaySec=300
+Unit=abchickend-business-research.service
+
+[Install]
+WantedBy=timers.target

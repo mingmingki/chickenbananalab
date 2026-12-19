@@ -68,10 +68,9 @@ def research():
             "기존 작성기 추천 키워드. 원문·발행일·팩트를 확보한 다음 콘텐츠 담당자에게 전달합니다.",
             "blocked", 4, payload={"queue_id": row.pk})
         count += created
-    from .business_market import scheduled_scan
-    charts = scheduled_scan()
+    # App Store 차트·공개 자료 조회는 인터넷이 필요해서 별도 서비스(run_business_online_duties)가 한다.
     from .business_autonomy import merge, research_duties
-    return merge({"work_created": count + charts, "market_chart_attempts": charts}, research_duties())
+    return merge({"work_created": count}, research_duties())
 
 def content():
     count = 0
