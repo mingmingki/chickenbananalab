@@ -188,6 +188,20 @@ class DashboardTests(TestCase):
         self.job.refresh_from_db()
         self.assertFalse(self.job.run_requested)
 
+    def test_every_center_layout_links_back_to_the_site_home(self):
+        home = 'href="%s"' % reverse("home")
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="home-link" ' + home)
+        self.assertContains(response, "홈 화면")
+        owner = get_user_model().objects.create_superuser("home-link-owner", password="x")
+        self.client.force_login(owner)
+        for name in ("business_hq_home", "business_growth"):
+            page = self.client.get(reverse(name))
+            self.assertEqual(page.status_code, 200, name)
+            self.assertContains(page, home + ">", msg_prefix=name)
+            self.assertContains(page, "홈 화면", msg_prefix=name)
+
     def test_staff_dashboard_shows_unknowns_and_does_not_initialize_writer(self):
         self.client.force_login(self.staff)
         response = self.client.get(self.url)

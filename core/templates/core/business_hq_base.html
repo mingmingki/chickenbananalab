@@ -8,6 +8,7 @@
 <aside class="side" aria-label="AI 본부 메뉴">
   <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
   <a class="brand" href="{% url 'business_hq_home' %}"><b aria-hidden="true">A</b><span>ABCHICKEND<small class="muted">AI 본부</small></span></a>
+  <nav aria-label="사이트"><a href="{% url 'home' %}"><span class="ic" aria-hidden="true">⌂</span>홈 화면</a></nav>
   <p class="label">본부</p>
   <nav>
     <a href="{% url 'business_hq_home' %}" class="{% if tab == 'home' %}on{% endif %}"{% if tab == 'home' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◉</span>한눈에</a>
