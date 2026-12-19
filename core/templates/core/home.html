@@ -1941,7 +1941,8 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
         </svg></span>
     </article>
 
-    <!-- 건설 실무도구: 2026-12-19 위 카테고리 칸에서 이 카드로 옮김(/tools/ = 건설계산 · 건설양식) -->
+    <!-- 건설 실무도구: 2026-12-19 위 카테고리 칸에서 이 카드로 옮김(/tools/ = 건설계산 · 건설양식).
+         설명 문장 대신 계산기 · 양식 바로가기 두 줄. 한 줄에 다 안 들어가면 남은 개수를 +N으로 보인다(아래 스크립트). -->
     <article class="cbl-svc-card cbl-svc-card--tools">
       <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <rect x="17" y="14" width="30" height="38" rx="5" fill="none" stroke="#009c97" stroke-width="3.2"/>
@@ -1949,9 +1950,20 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
           <path d="M24 25h16M24 32h16M24 39h7" fill="none" stroke="#009c97" stroke-width="2.6" stroke-linecap="round"/>
           <path d="M34 42l4 4 8-9" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg></span>
-      <h2 class="cbl-svc-title">건설 실무도구</h2>
-      <p class="cbl-svc-text">계산기로 물량을 바로 내고, 현장 양식은 PDF·한글·Word로 받습니다.</p>
-      <a class="cbl-svc-btn" href="{% url 'worksite_tools' %}">바로 쓰기 <span aria-hidden="true">→</span></a>
+      <h2 class="cbl-svc-title">건설 실무도구<span class="cbl-tools-badge">무료</span></h2>
+      <div class="cbl-tools-quick" data-cbl-tools-quick>
+        <div class="cbl-tools-row" data-cbl-tools-row>
+          <span class="cbl-tools-kind">건설계산</span>
+          <div class="cbl-tools-chips" data-cbl-tools-chips>{% for tab in worksite_card.calc %}<a href="{{ tab.url }}">{{ tab.name }}</a>{% endfor %}</div>
+          <a class="cbl-tools-more" href="{{ worksite_card.calc_all_url }}" aria-label="건설계산 전체 보기" data-cbl-tools-more hidden>+</a>
+        </div>
+        <div class="cbl-tools-row" data-cbl-tools-row>
+          <span class="cbl-tools-kind cbl-tools-kind--forms">건설양식</span>
+          <div class="cbl-tools-chips" data-cbl-tools-chips>{% for tab in worksite_card.forms %}<a href="{{ tab.url }}">{{ tab.name }}</a>{% endfor %}</div>
+          <a class="cbl-tools-more" href="{{ worksite_card.forms_all_url }}" aria-label="건설양식 전체 보기" data-cbl-tools-more hidden>+</a>
+        </div>
+      </div>
+      <a class="cbl-svc-btn" href="{{ worksite_card.home_url }}">전체 보기 <span aria-hidden="true">→</span></a>
       <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
           <rect x="172" y="38" width="208" height="236" rx="18" fill="#ffffff" stroke="#c7e8e2" stroke-width="3"/>
           <rect x="238" y="24" width="76" height="28" rx="10" fill="#e7f7f4" stroke="#93d8cd" stroke-width="3"/>
@@ -1971,9 +1983,44 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
           </g>
           <rect x="146" y="250" width="30" height="22" rx="6" fill="#009c97"/>
         </svg></span>
+      <script>
+      (function () {
+        // 바로가기 칸은 한 줄 높이라 넘치는 것은 다음 줄로 밀려 가려진다. 가려진 개수를 +N으로 보이고 탭 이동에서 뺀다.
+        var quick = document.currentScript && document.currentScript.parentNode.querySelector('[data-cbl-tools-quick]');
+        if (!quick) return;
+        function fit() {
+          Array.prototype.forEach.call(quick.querySelectorAll('[data-cbl-tools-row]'), function (row) {
+            var box = row.querySelector('[data-cbl-tools-chips]');
+            var more = row.querySelector('[data-cbl-tools-more]');
+            var chips = box.children;
+            if (!chips.length) return;
+            box.style.maxWidth = '';
+            more.hidden = false;
+            var top = chips[0].offsetTop, hidden = 0, last = null;
+            for (var i = 0; i < chips.length; i++) {
+              var off = chips[i].offsetTop > top + 2;
+              if (off) { hidden++; chips[i].setAttribute('tabindex', '-1'); chips[i].setAttribute('aria-hidden', 'true'); }
+              else { last = chips[i]; chips[i].removeAttribute('tabindex'); chips[i].removeAttribute('aria-hidden'); }
+            }
+            // +N이 마지막으로 보이는 바로가기 바로 뒤에 붙도록 칸 폭을 줄인다.
+            if (hidden && last) box.style.maxWidth = (last.offsetLeft + last.offsetWidth - box.offsetLeft + 1) + 'px';
+            var label = '+' + hidden;
+            if (more.textContent !== label) more.textContent = label; // 같은 글을 다시 넣으면 감시가 또 돌기 때문
+            more.hidden = hidden === 0;
+          });
+        }
+        var timer = 0;
+        function later() { clearTimeout(timer); timer = setTimeout(fit, 80); }
+        fit();
+        window.addEventListener('resize', later);
+        window.addEventListener('load', fit);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+        if (window.MutationObserver) new MutationObserver(later).observe(quick, {subtree: true, characterData: true, childList: true});
+      })();
+      </script>
     </article>
   </section>
-  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261219-tools-card">
+  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261219-tools-quick">
 
   <script>
     function cblOpenHomeServiceModal(modalId) {

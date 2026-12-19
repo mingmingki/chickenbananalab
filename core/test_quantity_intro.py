@@ -65,8 +65,11 @@ class HomeLayoutTests(TestCase):
         section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
         # 4개 서비스 카드 + AI수량산출 카드 바로 아래 BIM PRO 카드(2026-12-18) + 건설 실무도구(2026-12-19)
         self.assertEqual(section.count('class="cbl-svc-card '), 6)
-        for part in ('class="cbl-svc-icon', 'class="cbl-svc-title"', 'class="cbl-svc-text"', 'class="cbl-svc-btn'):
+        for part in ('class="cbl-svc-icon', 'class="cbl-svc-title"', 'class="cbl-svc-btn'):
             self.assertEqual(section.count(part), 6, part)
+        # 건설 실무도구 카드는 설명 문장 대신 계산기 · 양식 바로가기 두 줄을 쓴다.
+        self.assertEqual(section.count('class="cbl-svc-text"'), 5)
+        self.assertEqual(section.count('class="cbl-tools-row"'), 2)
         cards = [c.split('"')[0] for c in section.split('class="cbl-svc-card ')[1:]]
         self.assertEqual(cards[:2], ["cbl-svc-card--quantity", "cbl-svc-card--bim"])
         self.assertEqual(cards[-1], "cbl-svc-card--tools")
