@@ -199,5 +199,29 @@ class BusinessDecision(models.Model):
         ordering = ["-day"]
 
 
+SAVING_CATEGORIES = [("cloud", "서버·클라우드"), ("subscription", "구독"), ("ai", "AI 사용료"), ("domain", "도메인"), ("other", "기타")]
+SAVING_STATES = [("candidate", "절약 후보"), ("done", "절약함"), ("dismissed", "안 함")]
+SAVING_SOURCES = [("ai", "AI 점검"), ("owner", "사장님 입력")]
+
+
+class BusinessSaving(models.Model):
+    """아낀 돈. 장부의 청구액은 이미 줄어든 값이라, 아낀 돈은 '안 했으면 냈을 돈'으로 따로 본다."""
+    key = models.CharField(max_length=120, unique=True)
+    title = models.CharField("내용", max_length=140)
+    category = models.CharField(max_length=14, choices=SAVING_CATEGORIES, default="other")
+    monthly_krw = models.PositiveIntegerField("매달 줄어드는 돈", null=True, blank=True)
+    one_time_krw = models.PositiveIntegerField("한 번 아낀 돈", null=True, blank=True)
+    confirmed = models.BooleanField("청구서로 확인", default=False)
+    state = models.CharField(max_length=10, choices=SAVING_STATES, default="candidate", db_index=True)
+    source = models.CharField(max_length=6, choices=SAVING_SOURCES, default="owner")
+    detail = models.CharField(max_length=300, blank=True, default="")
+    started_on = models.DateField("절약 시작일", null=True, blank=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["state", "-monthly_krw", "-created_at"]
+
 def new_code():
     return uuid.uuid4().hex[:10]

@@ -1,0 +1,54 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}절약{% endblock %}
+{% block eyebrow %}SAVINGS · 아낀 돈도 번 돈{% endblock %}
+{% block heading %}절약{% endblock %}
+{% block lead %}<p class="muted">줄인 비용을 '절약함'으로 바꾼 날부터 아낀 돈에 쌓습니다. 장부에는 이미 줄어든 청구액이 들어가므로 아낀 돈은 따로 봅니다.</p>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="아낀 돈">
+  <article class="card kpi"><small>이번 달 아낀 돈</small><strong class="pos">₩{{ saving.month_krw|comma }}</strong><span class="sub">오늘까지 날짜만큼 · 추정</span></article>
+  <article class="card kpi"><small>매달 줄어든 돈</small><strong>₩{{ saving.monthly_krw|comma }}</strong><span class="sub">절약함 {{ saving.done|length }}건</span></article>
+  <article class="card kpi"><small>1년 효과</small><strong>₩{{ saving.yearly_krw|comma }}</strong><span class="sub">누적 ₩{{ saving.total_krw|comma }}</span></article>
+  <article class="card kpi {% if fixed.unconverted %}unknown{% endif %}"><small>매달 나가는 고정비</small><strong>₩{{ fixed.monthly_total_krw|comma }}</strong><span class="sub">{% if fixed.unconverted %}달러 기록은 환율 입력 후 포함{% else %}장부 최근 결제 · 연 결제는 12로 나눔{% endif %}</span></article>
+</section>
+
+<section class="card section" aria-labelledby="cand-h"><header><h2 id="cand-h">절약 후보 {{ saving.candidates|length }}건{% if saving.candidate_monthly_krw %} · 매달 최대 ₩{{ saving.candidate_monthly_krw|comma }}{% endif %}</h2>
+  <form method="post" action="{% url 'business_hq_savings_action' %}">{% csrf_token %}<button class="btn small" name="action" value="scan">지금 점검</button></form></header>
+  <ul class="rows">{% for s in saving.candidates %}<li><span class="badge {% if s.source == 'ai' %}b-estimate{% else %}b-info{% endif %}">{{ s.get_category_display }}</span>
+    <div class="grow"><b>{{ s.title }}</b><small>{% if s.monthly_krw %}매달 ₩{{ s.monthly_krw|comma }}{% endif %}{% if s.one_time_krw %}{% if s.monthly_krw %} · {% endif %}한 번 ₩{{ s.one_time_krw|comma }}{% endif %}{% if s.monthly_krw or s.one_time_krw %} · {% endif %}{{ s.get_source_display }}</small>{% if s.detail %}<small class="faint">{{ s.detail }}</small>{% endif %}</div>
+    <form class="inline" method="post" action="{% url 'business_hq_savings_action' %}">{% csrf_token %}<input type="hidden" name="saving" value="{{ s.pk }}"><button class="btn small primary" name="action" value="done">절약함</button><button class="btn small" name="action" value="dismiss">안 함</button></form></li>
+  {% empty %}<li class="empty">지금은 절약 후보가 없습니다. 재무 직원이 장부를 점검하면 여기에 올라옵니다.</li>{% endfor %}</ul>
+  <p class="note">해지·삭제·약정은 이 화면에서 하지 않습니다. 직접 처리한 뒤 '절약함'을 누르세요.</p>
+</section>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="done-h"><header><h2 id="done-h">아낀 것</h2></header>
+    <ul class="rows">{% for s in saving.done %}<li><span class="badge b-ok">{{ s.get_category_display }}</span>
+      <div class="grow"><b>{{ s.title }}</b><small>{{ s.started_on|date:"Y.m.d" }}부터{% if s.monthly_krw %} · 매달 ₩{{ s.monthly_krw|comma }}{% endif %}{% if s.one_time_krw %} · 한 번 ₩{{ s.one_time_krw|comma }}{% endif %} · {% if s.confirmed %}청구서 확인{% else %}추정{% endif %}</small>{% if s.detail %}<small class="faint">{{ s.detail }}</small>{% endif %}</div>
+      <form class="inline" method="post" action="{% url 'business_hq_savings_action' %}">{% csrf_token %}<input type="hidden" name="saving" value="{{ s.pk }}"><button class="btn small" name="action" value="confirm">{% if s.confirmed %}추정으로{% else %}확인함{% endif %}</button><button class="btn small" name="action" value="reopen">되돌리기</button></form></li>
+    {% empty %}<li class="empty">아직 아낀 것이 없습니다.</li>{% endfor %}</ul>
+    {% if saving.dismissed %}<details style="margin-top:8px"><summary class="muted" style="font-size:13px">안 하기로 한 것 {{ saving.dismissed|length }}건</summary>
+      <ul class="rows">{% for s in saving.dismissed %}<li><div class="grow"><b>{{ s.title }}</b><small class="faint">{{ s.detail }}</small></div>
+        <form method="post" action="{% url 'business_hq_savings_action' %}">{% csrf_token %}<input type="hidden" name="saving" value="{{ s.pk }}"><button class="btn small" name="action" value="reopen">다시 후보로</button></form></li>{% endfor %}</ul></details>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="add-h"><header><h2 id="add-h">직접 기록</h2></header>
+    <form class="form" method="post" action="{% url 'business_hq_savings_action' %}">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <label>내용<input name="title" maxlength="140" required placeholder="예: 안 쓰는 구독 해지"></label>
+      <div class="form row3"><label>종류<select name="category">{% for key, label in categories %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+        <label>매달 줄어드는 돈 (원)<input name="monthly" inputmode="numeric" placeholder="예: 29000"></label>
+        <label>한 번 아낀 돈 (원)<input name="one_time" inputmode="numeric" placeholder="예: 21670"></label></div>
+      <label>메모<input name="detail" maxlength="300"></label>
+      <label>상태<select name="state"><option value="done">이미 아낌</option><option value="candidate">후보</option></select></label>
+      <button class="btn primary">기록</button></form>
+  </section>
+</div>
+
+<section class="card section" aria-labelledby="fix-h"><header><h2 id="fix-h">고정비</h2><a href="{% url 'business_center' %}#company-finance">장부 입력 ›</a></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>출처</th><th>주기</th><th class="r">최근 결제</th><th class="r">월 환산</th><th>다음 결제</th></tr></thead><tbody>
+  {% for r in fixed.rows %}<tr{% if r.stale %} class="faint"{% endif %}><td data-label="출처"><span style="text-align:right"><b>{{ r.label }}</b><br><small class="faint">{{ r.description|truncatechars:30 }}</small></span></td><td data-label="주기">{{ r.cycle }}</td>
+    <td class="r num" data-label="최근 결제"><span>{% if r.currency == "KRW" %}₩{{ r.amount|comma }}{% else %}${{ r.amount|floatformat:2 }}{% endif %}<br><small class="faint">{{ r.last_on|date:"Y.m.d" }}</small></span></td>
+    <td class="r num" data-label="월 환산">{% if r.monthly_krw != None %}₩{{ r.monthly_krw|comma }}{% else %}<span class="faint">환율 입력 전</span>{% endif %}</td>
+    <td data-label="다음 결제">{% if r.stale %}<small class="faint">최근 결제 없음</small>{% else %}{{ r.next_on|date:"Y.m.d" }}{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">장부에 비용 기록이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="note">장부의 확인된 비용만 봅니다. 사용량 요금(API 등)은 최근 결제를 월 요금으로 봅니다.{% if fixed.rate %} 달러는 환율 {{ fixed.rate }}로 환산(추정).{% endif %}</p>
+</section>
+{% endblock %}

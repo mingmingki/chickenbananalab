@@ -319,9 +319,12 @@ def distribution_duties():
 
 def finance_duties():
     from .business_revenue import report
+    from .business_savings import scan
     errors = []
     data = run_duty("revenue", report, errors) or {}
-    return {"revenue_tips": len(data.get("suggestions", [])) if isinstance(data, dict) else 0, "hq_errors": errors}
+    found = run_duty("savings", scan, errors) or 0
+    return {"revenue_tips": len(data.get("suggestions", [])) if isinstance(data, dict) else 0,
+            "saving_candidates": found, "hq_errors": errors}
 
 
 def ceo_duties():
@@ -347,7 +350,7 @@ def employees(jobs):
     hq = dict(BusinessWorkItem.objects.filter(kind="hq").exclude(status="done").values_list("role").annotate(n=Count("pk")))
     by_key = {job.key: job for job in jobs}
     duties = {
-        "agent_ceo": "우선순위 결정 · 직원 배정 · 복구", "agent_finance": "사업별 손익 · 손익분기 · 개선안",
+        "agent_ceo": "우선순위 결정 · 직원 배정 · 복구", "agent_finance": "사업별 손익 · 손익분기 · 개선안 · 절약 점검",
         "agent_research": "글로벌 시장조사 · 100점 평가", "agent_content": "글 초안 작성 (예산 안에서)",
         "agent_quality": "품질 · SEO 점검", "agent_distribution": "국가별 홍보 문구 · 승인 대기",
         "agent_app": "MVP 기획 · 개발 지시문 · GitHub", "agent_affiliate": "제휴 상품 자료",

@@ -11,6 +11,11 @@
   <article class="card kpi {% if money.totals.all_net_krw == None %}unknown{% endif %}"><small>트레이드 포함 통합</small><strong>{% if money.totals.all_net_krw != None %}₩{{ money.totals.all_net_krw|comma }}{% else %}미산출{% endif %}</strong><span class="sub">{% if money.totals.rate %}환율 {{ money.totals.rate }} ({{ money.totals.rate_noted|date:"m.d" }} 입력) · 환산 추정{% else %}환율 입력 시 계산{% endif %}</span></article>
 </section>
 
+<section class="card section saving-strip" aria-labelledby="sv-h"><header><h2 id="sv-h">번 돈 + 아낀 돈</h2><a href="{% url 'business_hq_savings' %}">절약 ›</a></header>
+  <p class="num{% if money.totals.net_with_saving_krw < 0 %} neg{% endif %}" style="margin:0;font-size:22px;font-weight:700">₩{{ money.totals.net_with_saving_krw|comma }}</p>
+  <p class="note">사업 순이익 ₩{{ money.totals.business_net_krw|comma }} + 이번 달 아낀 돈 ₩{{ money.totals.saving_month_krw|comma }}(추정). 장부에는 이미 줄어든 청구액이 들어가 있어 순이익과 따로 봅니다.</p>
+</section>
+
 <section class="card section" aria-labelledby="unit-h"><header><h2 id="unit-h">사업별 손익</h2></header>
   <div class="scroll"><table class="table stackable"><thead><tr><th>사업</th><th class="r">매출</th><th class="r">직접 비용</th><th class="r">순이익</th><th class="r">공통비 배분 후</th><th>API 예상</th><th>손익분기</th></tr></thead><tbody>
   {% for u in money.units %}<tr><td data-label="사업"><b>{{ u.label }}</b>{% if u.providers %}<br><small class="faint">{{ u.providers|join:", " }}</small>{% endif %}</td>
