@@ -1,0 +1,18 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {parseNumber,summarize,normalizeImport}=require("../../core/digital_templates/app.js");
+assert.equal(parseNumber("",1e6),null);assert.equal(parseNumber("0",1e6),0);assert.equal(parseNumber("-1",1e6),null);assert.equal(parseNumber("1e8",1e6),null);assert.equal(parseNumber("1000001",1e6),null);
+let b=summarize("budget",[{item:"철근",unit:"kg",qty:"12.5",plan:"1000",actual:"1200"},{item:"혼합",unit:"m3",qty:"10",plan:"0",actual:"0"},{item:"미입력",unit:"EA",qty:"5",plan:"100",actual:""}]);
+assert.deepEqual(b.output,[[12500,15000,2500],[0,0,0],null]);assert.equal(b.totals.delta,2500);assert.equal(b.totals.missing,1);
+let p=summarize("progress",[{item:"벽",unit:"m2",plan:"20",actual:"25"},{item:"장비",unit:"EA",plan:"0",actual:"1"},{item:"바닥",unit:"m2",plan:"10",actual:"0"}]);
+assert.deepEqual(p.output,[[125],null,[0]]);assert.equal(p.totals.met,1);
+let q=summarize("inspection",[{item:"자재1",status:"대기"},{item:"자재2",status:"보완"},{item:"자재3",status:"검토완료"},{item:"",status:"검토완료"}]);assert.equal(q.totals.complete,3);assert.equal(q.totals.missing,1);assert.equal(q.totals.reviewed,1);
+const config={key:"example",version:"1.0.0",fields:[["item","항목","text"],["qty","수량","quantity"]]};
+assert.deepEqual(normalizeImport(config,{product:"example",version:"1.0.0",rows:[{item:"콘크리트","qty":"0"}]}).rows,[{item:"콘크리트",qty:"0"}]);
+assert.throws(()=>normalizeImport(config,{product:"wrong",version:"1.0.0",rows:[]}));
+assert.throws(()=>normalizeImport(config,{product:"example",version:"1.0.0",rows:[{item:"x",qty:"-1"}]}));
+assert.throws(()=>normalizeImport(config,{product:"example",version:"1.0.0",rows:Array(201).fill({})}));
+console.log("Digital studio JS calculation and import checks passed.");
+let ledger=summarize("ledger",[{item:"식비",plan:"100",actual:"125"},{item:"통신",plan:"80",actual:"50"},{item:"교통",plan:"80",actual:""}]);assert.deepEqual(ledger.output,[[100,125,25],[80,50,-30],null]);assert.equal(ledger.totals.delta,-5);
+let inventory=summarize("inventory",[{item:"A",unit:"개",opening:"10",incoming:"5",outgoing:"3"},{item:"B",unit:"개",opening:"0.3",incoming:"0.2",outgoing:"0.7"},{item:"C",unit:"개",opening:"",incoming:"0",outgoing:"0"}]);assert.deepEqual(inventory.output,[[12],[-0.2],null]);assert.equal(inventory.totals.negative,1);assert.equal(inventory.totals.missing,1);
+console.log("Household budget and seller inventory checks passed.");

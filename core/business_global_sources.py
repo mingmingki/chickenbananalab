@@ -34,12 +34,14 @@ SEOUL = ZoneInfo("Asia/Seoul")
 MAX_XML = 1_000_000
 MAX_AGE = timedelta(days=30)
 PROMOTION_LIMIT = 12
-# Both public submission terms explicitly say listing is free. No submissions.
+# Public submission terms must confirm a free option. No submissions.
 CHANNELS = {
     "softonic": ("Softonic", "https://developers.softonic.com/publish-ios-app/", ("free", "app store"),
                  "공식 iOS 무료 등록 안내 확인. 기존 동일 앱을 검색하고, 기존 등록이면 소유권 확인. 공개 설명에는 가격·링크·연락처를 넣지 말고 스토어 URL은 별도 입력."),
     "truelaunch": ("TrueLaunch", "https://truelaunch.app/submit", ("free", "app store"),
                    "공식 무료 앱 등록 안내 확인. 중복 검색 및 실제 화면·스토어 링크 확인. 평가 교환·스토어 별점 요청 금지."),
+    "alternativeto": ("AlternativeTo", "https://alternativeto.net/about/terms/", ("free to use", "priority app review"),
+                     "공식 FAQ https://alternativeto.net/faq/ 에서 계정·이메일 인증, 앱 검색 및 일반 등록 절차 확인. 유료 우선 심사 금지. 일반 검토는 수개월 걸릴 수 있어 단기 설치 성과를 가정하지 않는다. 기존 등록은 새로 만들지 말고 소유권/수정 확인. 허위 대체 관계, 리뷰 또는 추천 금지."),
 }
 
 

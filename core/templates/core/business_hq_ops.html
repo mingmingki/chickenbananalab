@@ -1,0 +1,57 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}AI 자율 운영{% endblock %}
+{% block eyebrow %}11차 · AUTONOMOUS OPERATIONS{% endblock %}
+{% block heading %}AI 자율 운영{% endblock %}
+{% block lead %}<p class="muted">CEO가 우선순위를 정하고 직원에게 일을 나눕니다. 같은 일은 두 번 만들지 않고, 실패는 자동 재시도 후 복구 업무로 남깁니다.</p>{% endblock %}
+{% block content %}
+<section class="card" aria-labelledby="ctl-h"><header><h2 id="ctl-h">운영 제어</h2><span class="muted" style="font-size:12px">외부 게시·결제·유료 광고·매매는 어떤 상태에서도 하지 않습니다</span></header>
+  <div class="inline">
+    {% if halted %}<form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<button class="btn primary" name="action" value="resume_all">긴급 중지 해제</button></form>
+    {% else %}<form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<button class="btn danger" name="action" value="halt" onclick="return confirm('모든 예약·수동 실행과 AI 비용 예약을 멈춥니다. 진행 중인 실행은 끝까지 갑니다. 멈출까요?')">전체 긴급 중지</button></form>{% endif %}
+    <form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<button class="btn" name="action" value="pause_all">전 직원 일시중지</button></form>
+    <form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<button class="btn" name="action" value="start_all" onclick="return confirm('AI 직원 9명의 예약을 켭니다. 서버 worker가 예약 시각에 내부 업무를 합니다. 켤까요?')">전 직원 예약 켜기</button></form>
+    <form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<button class="btn" name="action" value="decide">CEO 지금 결정</button></form>
+  </div>
+  <div class="grid g4" style="margin-top:14px">
+    <div class="kpi"><small>AI API 이번 달</small><strong>₩{{ meter.reserved|comma }}</strong><div class="bar {% if meter.pct >= 80 %}orange{% endif %}"><i style="width:{{ meter.pct }}%"></i></div><span class="sub">강제 한도 ₩{{ meter.hard_cap|comma }} · 24시간 {{ meter.day_calls }}회 ₩{{ meter.day_krw|comma }}</span></div>
+    <div class="kpi"><small>24시간 실행</small><strong>{{ report.runs }}</strong><span class="sub">성공 {{ report.ok }} · 실패 {{ report.failed }}</span></div>
+    <div class="kpi"><small>24시간 업무</small><strong>{{ report.work_created }} / {{ report.work_done }}</strong><span class="sub">새로 만든 일 / 끝낸 일</span></div>
+    <div class="kpi"><small>공개 조사 24시간</small><strong>{{ report.research_ok }}</strong><span class="sub">실패 {{ report.research_failed }} · 신호 {{ report.signals }}건</span></div>
+  </div>
+</section>
+
+{% if stuck %}<section class="card section" aria-labelledby="stuck-h" style="border:1px solid var(--red-soft)"><header><h2 id="stuck-h">멈춘 실행 {{ stuck|length }}건</h2><span class="badge b-bad">복구 필요</span></header>
+  <ul class="rows">{% for run in stuck %}<li><div class="grow"><b>{{ run.job.name }}</b><small>{{ run.started_at|date:"m.d H:i" }} 시작 · 1시간 넘게 끝나지 않음. worker가 꺼졌는지 먼저 확인하세요.</small></div>
+    <form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<input type="hidden" name="run" value="{{ run.pk }}"><button class="btn small danger" name="action" value="recover" onclick="return confirm('worker가 멈춘 것을 확인했나요? 이 실행을 실패로 정리하고 직원을 일시중지합니다.')">멈춘 실행 정리</button></form></li>{% endfor %}</ul></section>{% endif %}
+
+<section class="card section" aria-labelledby="staff-h"><header><h2 id="staff-h">AI 직원 9명</h2><span class="muted" style="font-size:12px">개별 중지·재개·지금 실행</span></header>
+  <div class="staff">{% for p in staff %}<div class="person"><span class="avatar" style="background:{{ p.color }}">{{ p.name|slice:":1" }}</span><div class="who"><b>{{ p.name }}</b> <span class="dot {{ p.state }}"></span> <small style="display:inline" class="faint">{% if p.state == "running" %}실행 중{% elif p.state == "active" %}예약 활성{% elif p.state == "halted" %}긴급 중지{% else %}일시중지{% endif %}</small>
+    <small>{{ p.role }} · {{ p.duty }}</small>
+    <div class="stats"><span>열린 일 {{ p.open }} (본부 {{ p.hq_open }})</span><span>24시간 성공 {{ p.ok }}</span>{% if p.failed %}<span class="neg">실패 {{ p.failed }}</span>{% endif %}{% if p.job %}<span>다음 {{ p.job.next_run_at|date:"m.d H:i"|default:"—" }}</span>{% endif %}</div>
+    {% if p.job %}<form class="inline" method="post" action="{% url 'business_hq_ops_action' %}" style="margin-top:7px">{% csrf_token %}<input type="hidden" name="job" value="{{ p.job.pk }}"><button class="btn small" name="action" value="run"{% if halted %} disabled{% endif %}>지금 실행</button>{% if p.job.state == "active" %}<button class="btn small" name="action" value="pause">중지</button>{% else %}<button class="btn small" name="action" value="resume">재개</button>{% endif %}</form>{% else %}<small class="faint">작업 정의 없음 · 마이그레이션 확인</small>{% endif %}</div></div>{% endfor %}</div>
+</section>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="ceo-h"><header><h2 id="ceo-h">CEO 우선순위</h2>{% if decision %}<small class="muted">결정 {{ decision.updated_at|date:"m.d H:i" }}</small>{% endif %}</header>
+    <ul class="rows">{% for p in priorities %}<li><span class="rank r{{ p.rank }}">{{ p.rank }}</span><div class="grow"><a class="title" href="{% url 'business_hq_opportunity' p.pk %}"><b>{{ p.title }}</b></a><small>{{ p.reason }}</small><small>→ {{ p.action }} · <b>{{ p.role_label }}</b></small></div><span class="score">{{ p.effective }}</span></li>{% empty %}<li class="empty">평가된 후보가 없습니다.</li>{% endfor %}</ul>
+  </section>
+  <section class="card" aria-labelledby="work-h"><header><h2 id="work-h">본부 배정 업무 {{ hq_work|length }}건</h2><a href="{% url 'business_center' %}#tasks">업무함 ›</a></header>
+    <ul class="rows">{% for w in hq_work %}<li><span class="badge {% if w.status == 'blocked' %}b-bad{% elif w.status == 'review' %}b-warn{% else %}b-info{% endif %}">{{ w.get_status_display }}</span><div class="grow"><b>{{ w.title }}</b><small>{{ w.get_role_display }} · {{ w.detail|truncatechars:90 }}</small></div>
+      <form method="post" action="{% url 'business_work_action' w.pk %}">{% csrf_token %}<button class="btn small" name="action" value="done">완료</button></form></li>{% empty %}<li class="empty">열린 본부 업무가 없습니다.</li>{% endfor %}</ul>
+  </section>
+</div>
+
+<section class="card section" aria-labelledby="log-h"><header><h2 id="log-h">24시간 실행 기록</h2><span class="badge">AUDIT LOG</span></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>시각</th><th>직원·작업</th><th>방식</th><th>결과</th><th>요약</th></tr></thead><tbody>
+  {% for run in runs %}<tr><td class="num" data-label="시각">{{ run.started_at|date:"m.d H:i:s" }}</td><td data-label="작업">{{ run.job.name }}</td><td data-label="방식">{{ run.get_trigger_display }} · {{ run.attempt }}회차</td>
+    <td data-label="결과"><span class="badge {% if run.status == 'succeeded' %}b-ok{% elif run.status == 'failed' %}b-bad{% else %}b-info{% endif %}">{{ run.get_status_display }}</span>{% if run.error_code %} <code style="font-size:11px">{{ run.error_code }}</code>{% endif %}</td>
+    <td data-label="요약"><small>{% for k, v in run.result.items %}{% if k != "hq_errors" and v != 0 and v != False %}{{ k }} {{ v }} · {% endif %}{% endfor %}{% if run.result.hq_errors %}<span class="neg">부분 실패: {{ run.result.hq_errors|join:", " }}</span>{% endif %}</small></td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">최근 24시간 실행 기록이 없습니다. 직원 예약이 꺼져 있거나 worker가 돌지 않습니다.</td></tr>{% endfor %}</tbody></table></div>
+  {% if research_runs %}<details style="margin-top:12px"><summary>공개 조사 기록 {{ research_runs|length }}건</summary><ul class="rows">{% for r in research_runs %}<li><span class="badge {% if r.status == 'ok' %}b-ok{% else %}b-bad{% endif %}">{{ r.get_status_display }}</span><div class="grow"><b>{{ r.get_source_display }} · {{ r.query }}</b><small>{{ r.started_at|date:"m.d H:i" }} · {{ r.get_trigger_display }} · {{ r.items }}건{% if r.error_code %} · {{ r.error_code }}{% endif %}</small></div></li>{% endfor %}</ul></details>{% endif %}
+</section>
+
+{% if decisions %}<section class="card section" aria-labelledby="rep-h"><header><h2 id="rep-h">일일 성과 보고</h2></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>날짜</th><th class="r">실행</th><th class="r">실패</th><th class="r">새 업무</th><th class="r">끝낸 업무</th><th class="r">공개 신호</th><th class="r">AI 비용</th><th>1순위</th></tr></thead><tbody>
+  {% for d in decisions %}<tr><td data-label="날짜">{{ d.day|date:"m.d" }}</td><td class="r num" data-label="실행">{{ d.report.runs }}</td><td class="r num" data-label="실패">{{ d.report.failed }}</td><td class="r num" data-label="새 업무">{{ d.report.work_created }}</td><td class="r num" data-label="끝낸 업무">{{ d.report.work_done }}</td><td class="r num" data-label="신호">{{ d.report.signals }}</td><td class="r num" data-label="AI 비용">₩{{ d.report.ai_krw|comma }}</td><td data-label="1순위">{{ d.priorities.0.title|default:"—" }}</td></tr>{% endfor %}
+  </tbody></table></div></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}{{ o.title }}{% endblock %}
+{% block eyebrow %}사업 후보 · {{ o.get_origin_display }}{% endblock %}
+{% block heading %}{{ o.title }}{% endblock %}
+{% block lead %}<p class="muted">{{ o.customer }} · {{ o.category }} · {{ o.get_status_display }}</p>{% endblock %}
+{% block content %}
+<div class="grid g3">
+  <section class="card span2" aria-labelledby="score-h"><header><h2 id="score-h">100점 평가 <span class="score" style="display:inline">{{ o.total }}</span></h2><small class="muted">평가 {{ o.scored_at|date:"Y-m-d H:i"|default:"전" }}</small></header>
+    <p style="margin-top:0">{{ o.problem }}</p>
+    <div class="parts">{% for p in parts %}<div class="part"><span>{{ p.label }}</span><div class="bar {% if p.basis == 'estimate' %}orange{% else %}green{% endif %}"><i style="width:{{ p.pct }}%"></i></div><b>{{ p.score }}<small class="faint">/20</small></b>
+      <div class="part-note"><span class="badge b-{{ p.basis }}">{{ p.basis_label }}</span> {{ p.note }} <span class="faint">({{ p.hint }})</span>{% for s in p.sources %}<br>↳ {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %} · 조사 {{ s.date }}{% endfor %}</div></div>{% endfor %}</div>
+  </section>
+  <section class="card" aria-labelledby="act-h"><header><h2 id="act-h">다음 행동</h2></header>
+    <div class="form">
+      <form method="post" action="{% url 'business_hq_opportunity_action' o.pk %}">{% csrf_token %}<button class="btn primary" name="action" value="plan" style="width:100%">MVP 기획서 만들기{% if plans %} (새 버전){% endif %}</button></form>
+      <form method="post" action="{% url 'business_hq_research_scan' %}">{% csrf_token %}<button class="btn" name="group" value="opportunity:{{ o.key }}" style="width:100%">경쟁 앱·관심 글 실측</button></form>
+      <form method="post" action="{% url 'business_hq_opportunity_action' o.pk %}">{% csrf_token %}<button class="btn" name="action" value="rescore" style="width:100%">점수 다시 계산</button></form>
+      <form method="post" action="{% url 'business_hq_opportunity_action' o.pk %}">{% csrf_token %}{% if o.status == "dropped" %}<button class="btn" name="action" value="restore" style="width:100%">다시 후보로</button>{% else %}<button class="btn danger" name="action" value="drop" style="width:100%">보류</button>{% endif %}</form>
+    </div>
+    <p class="note"><span class="badge {% if o.overlap.level == 'high' %}b-warn{% elif o.overlap.level == 'mid' %}b-info{% else %}b-ok{% endif %}">중복 검사</span> {{ o.overlap.advice|default:"검사 전" }}</p>
+    {% if o.overlap.matches %}<ul class="rows">{% for m in o.overlap.matches %}<li><div class="grow"><b>{{ m.name }}</b><small>{{ m.kind }}{% if m.hits %} · 겹치는 말: {{ m.hits|join:", " }}{% endif %}</small></div></li>{% endfor %}</ul>{% endif %}
+    {% if plans %}<p class="note">기획서: {% for p in plans %}<a href="{% url 'business_hq_plan' p.pk %}">v{{ p.version }} {{ p.get_state_display }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="comp-h"><header><h2 id="comp-h">경쟁 앱 (App Store 미국)</h2><span class="badge b-data">실측</span></header>
+    <div class="scroll"><table class="table stackable"><thead><tr><th>앱</th><th class="r">가격</th><th class="r">평점</th><th class="r">평점 수</th></tr></thead><tbody>
+    {% for c in competitors %}<tr><td data-label="앱"><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ c.title }}</a><br><small class="faint">{{ c.metrics.seller }} · {{ c.metrics.genre }} · 조사 {{ c.observed_at|date:"m.d" }}</small></td><td class="r" data-label="가격">{{ c.metrics.formatted_price|default:"—" }}</td><td class="r num" data-label="평점">{{ c.metrics.rating|default_if_none:"—" }}</td><td class="r num" data-label="평점 수">{{ c.metrics.rating_count|default_if_none:0|comma }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">조사 전 · '경쟁 앱·관심 글 실측'을 누르세요.</td></tr>{% endfor %}</tbody></table></div>
+    <p class="note">평점 수는 다운로드·매출이 아닙니다. 시장 크기의 참고 신호로만 씁니다.</p>
+  </section>
+  <section class="card" aria-labelledby="ref-h"><header><h2 id="ref-h">참고 사례</h2></header>
+    {% for c in cases %}<div style="margin-bottom:12px"><b>{{ c.name }}</b> <span class="badge {% if c.paid_verified %}b-data{% else %}b-estimate{% endif %}">{% if c.paid_verified %}유료 가격 확인{% else %}가격 미확인·무료{% endif %}</span>
+      <div class="chips" style="margin-top:6px">{% for p in c.prices %}<span class="chip">{% if not p.ok %}미확인 · {% endif %}{{ p.text }}</span>{% endfor %}</div><p class="note">{{ c.edge }} · <a href="{{ c.pricing_url }}" target="_blank" rel="noopener noreferrer">출처</a> {{ c.checked_on }}</p></div>
+    {% empty %}<p class="muted">연결된 참고 사례 없음</p>{% endfor %}
+    <h3 style="margin-top:14px">불만 글 (Hacker News)</h3>
+    <ul class="rows">{% for s in complaints %}<li><div class="grow"><a class="title" href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><small>{{ s.published_at|date:"Y-m-d" }} · 점수 {{ s.metrics.points|default_if_none:"—" }}</small></div></li>{% empty %}<li class="muted" style="font-size:13px">이 후보로 분류된 불만 글 없음</li>{% endfor %}</ul>
+    <h3 style="margin-top:14px">관심 글 (Hacker News · 최근 1년)</h3>
+    <ul class="rows">{% for s in interest %}<li><div class="grow"><a class="title" href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a><small>{{ s.published_at|date:"Y-m-d" }} · 점수 {{ s.metrics.points|default_if_none:"—" }} · 댓글 {{ s.metrics.comments|default_if_none:"—" }}</small></div></li>{% empty %}<li class="muted" style="font-size:13px">조사 전</li>{% endfor %}</ul>
+  </section>
+</div>
+
+<section class="card section" aria-labelledby="in-h"><header><h2 id="in-h">평가 입력값</h2><span class="badge b-estimate">AI 추정</span></header>
+  <p class="note">예상 개발 {{ data.effort_weeks }}주 · 초기 비용 약 ₩{{ data.cost_krw|comma }} ({{ data.cost_items|join:", " }}) · 플랫폼 {{ data.platform }} · 가격 가설 {{ data.price_hint }}<br>조사어: {{ o.keywords|join:", " }} · 필요 기술: {{ o.skills|join:", "|default:"미입력" }}</p>
+</section>
+{% endblock %}

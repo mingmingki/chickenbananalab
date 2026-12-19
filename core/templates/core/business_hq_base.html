@@ -1,0 +1,44 @@
+{% load static admin_ui %}<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>{% block title %}AI 본부{% endblock %} | ABCHICKEND</title>
+<link rel="stylesheet" href="{% static 'core/css/business_hq.css' %}?v=1">
+</head><body>
+<a class="skip" href="#main">본문으로 이동</a>
+<div class="hq">
+<aside class="side" aria-label="AI 본부 메뉴">
+  <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+  <a class="brand" href="{% url 'business_hq_home' %}"><b aria-hidden="true">A</b><span>ABCHICKEND<small class="muted">AI 본부</small></span></a>
+  <p class="label">본부</p>
+  <nav>
+    <a href="{% url 'business_hq_home' %}" class="{% if tab == 'home' %}on{% endif %}"{% if tab == 'home' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◉</span>한눈에</a>
+    <a href="{% url 'business_hq_research' %}" class="{% if tab == 'research' %}on{% endif %}"{% if tab == 'research' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◎</span>시장조사</a>
+    <a href="{% url 'business_hq_products' %}" class="{% if tab == 'products' %}on{% endif %}"{% if tab == 'products' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">▢</span>상품기획</a>
+    <a href="{% url 'business_hq_marketing' %}" class="{% if tab == 'marketing' %}on{% endif %}"{% if tab == 'marketing' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">↗</span>마케팅</a>
+    <a href="{% url 'business_hq_revenue' %}" class="{% if tab == 'revenue' %}on{% endif %}"{% if tab == 'revenue' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">₩</span>수익</a>
+    <a href="{% url 'business_hq_ops' %}" class="{% if tab == 'ops' %}on{% endif %}"{% if tab == 'ops' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◷</span>자율 운영</a>
+  </nav>
+  <p class="label">기존 센터</p>
+  <nav><a href="{% url 'business_center' %}"><span class="ic" aria-hidden="true">←</span>운영 개요</a><a href="{% url 'business_flow' %}"><span class="ic" aria-hidden="true">▦</span>앱 보드</a></nav>
+  <div class="foot">외부 게시·결제·매매 차단<br>AI 월 한도 ₩{{ meter.hard_cap|comma }}</div>
+</aside>
+<main id="main">
+  {% if halted %}<div class="banner" role="alert"><span class="dot halted"></span>전체 긴급 중지 중 · {{ halted_at|date:"m.d H:i" }}부터 예약·수동 실행과 AI 비용 예약이 모두 멈춰 있습니다.<form method="post" action="{% url 'business_hq_ops_action' %}">{% csrf_token %}<input type="hidden" name="next" value="business_hq_ops"><button class="btn small" name="action" value="resume_all">재개</button></form></div>{% endif %}
+  <header class="toolbar"><div><p class="eyebrow">{% block eyebrow %}ABCHICKEND AI HQ{% endblock %}</p><h1>{% block heading %}AI 본부{% endblock %}</h1>{% block lead %}{% endblock %}</div>
+    <div class="meter" title="이번 달 AI API 예약액 / 한도"><span>AI ₩{{ meter.reserved|comma }} / {{ meter.cap|comma }}</span><div class="bar {% if meter.pct >= 80 %}orange{% endif %}"><i style="width:{{ meter.pct }}%"></i></div></div></header>
+  {% for message in messages %}<p class="msg {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</div>
+<script>
+document.addEventListener("click", async function (event) {
+  const button = event.target.closest("[data-copy]");
+  if (!button) return;
+  const source = document.getElementById(button.dataset.copy);
+  const text = (source.value !== undefined ? source.value : source.textContent) + (button.dataset.link ? "\n\n" + button.dataset.link : "");
+  const label = button.textContent;
+  try { await navigator.clipboard.writeText(text); button.textContent = "복사됨"; }
+  catch (error) { button.textContent = "직접 선택해 복사하세요"; }
+  setTimeout(function () { button.textContent = label; }, 1600);
+});
+</script>
+</body></html>

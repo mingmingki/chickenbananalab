@@ -48,6 +48,12 @@ ADSENSE_CLIENT = os.getenv("ADSENSE_CLIENT", "ca-pub-7026110887847114").strip()
 ADSENSE_PROGRAM_SLOT = os.getenv("ADSENSE_PROGRAM_SLOT", "").strip()
 
 SITE_NAME = "ABCHICKEND"
+# Digital store sandbox: disabled by default; NICEPAY sandbox only; no production endpoint.
+ABC_STORE_NICE_SANDBOX_ENABLED = os.getenv("ABC_STORE_NICE_SANDBOX_ENABLED", "False") == "True"
+ABC_STORE_NICE_SANDBOX_CLIENT_KEY = os.getenv("ABC_STORE_NICE_SANDBOX_CLIENT_KEY", "")
+ABC_STORE_NICE_SANDBOX_SECRET_KEY = os.getenv("ABC_STORE_NICE_SANDBOX_SECRET_KEY", "")
+ABC_STORE_NICE_SANDBOX_ORIGIN = os.getenv("ABC_STORE_NICE_SANDBOX_ORIGIN", "")
+
 
 # IndexNow: 운영 서버(DEBUG 아님)에서 글을 공개하면 네이버·빙에 바로 알린다.
 # 키는 INDEXNOW_KEY, 없으면 core/indexnow.py가 SECRET_KEY에서 만든다. 끄려면 INDEXNOW_ENABLED=False

@@ -1,5 +1,6 @@
 """Staff-only operations records; never a trading or payment interface."""
 from django.db import models
+from .business_hq_models import UNITS
 
 ROLES = [
     ("agent_ceo", "AI 총괄 · 전략"), ("agent_finance", "AI CFO · 재무"),
@@ -43,6 +44,9 @@ class BusinessFinanceRecord(models.Model):
     status = models.CharField(max_length=12, choices=[("confirmed", "확인"), ("estimated", "예상")])
     reference = models.CharField(max_length=140)
     description = models.CharField(max_length=240)
+    # 7~11차: 사업별 손익. 비어 있으면 출처별 기본 사업으로 묶는다.
+    unit = models.CharField(max_length=12, choices=UNITS, blank=True, default="")
+    project = models.ForeignKey("core.BusinessProject", null=True, blank=True, on_delete=models.SET_NULL, related_name="finance_records")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

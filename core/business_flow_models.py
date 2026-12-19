@@ -20,6 +20,12 @@ class BusinessPolicy(models.Model):
     auto_publish = models.BooleanField("검수 통과 글 자동 공개", default=False)
     monthly_cap_krw = models.PositiveIntegerField("월 AI 한도", default=30000)
     app_rules = models.TextField("앱 공통 규칙", blank=True, default="")
+    # 11차: 전체 긴급 중지. 켜져 있으면 예약 실행·AI 예약·수동 실행을 모두 막는다.
+    halted = models.BooleanField("전체 긴급 중지", default=False)
+    halted_at = models.DateTimeField(null=True, blank=True)
+    # 10차: 통합 손익 환산용 환율. 사장님이 적은 값만 쓰고, 없으면 환산하지 않는다.
+    usd_krw_rate = models.DecimalField("USD→KRW 환산 환율", max_digits=10, decimal_places=2, null=True, blank=True)
+    fx_noted_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -44,6 +50,10 @@ class BusinessProject(models.Model):
     # 맥의 tools/app_status_export.py가 보내는 개발 상황(버전, 빌드, 최근 커밋).
     dev = models.JSONField(default=dict, blank=True)
     dev_synced_at = models.DateTimeField(null=True, blank=True)
+    # 8차: GitHub 저장소(소유자/이름). 읽기 전용 조회 결과만 저장한다.
+    github_repo = models.CharField("GitHub 저장소", max_length=100, blank=True, default="")
+    github_status = models.JSONField(default=dict, blank=True)
+    github_synced_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -1,0 +1,62 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}한눈에{% endblock %}
+{% block heading %}AI 본부<span class="faint">.</span>{% endblock %}
+{% block lead %}<p class="muted">시장조사 → 사업 평가 → 기획 → 홍보 → 수익. 확인된 값만 숫자로, 모르는 값은 미확인으로.</p>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="핵심 지표">
+  <article class="card kpi {% if not money.totals.any_known %}unknown{% endif %}"><small>이번 달 사업 순이익</small>
+    <strong class="{% if money.totals.business_net_krw < 0 %}neg{% endif %}">{% if money.totals.any_known %}₩{{ money.totals.business_net_krw|comma }}{% else %}미확인{% endif %}</strong>
+    <span class="sub">매출 ₩{{ money.totals.revenue_krw|comma }} · 비용 ₩{{ money.totals.cost_krw|comma }} · 확인 장부만</span></article>
+  <article class="card kpi {% if money.totals.trade_usdt == None %}unknown{% endif %}"><small>트레이드 실현손익 (이번 달)</small>
+    <strong class="{% if money.totals.trade_usdt < 0 %}neg{% else %}pos{% endif %}">{% if money.totals.trade_usdt != None %}{{ money.totals.trade_usdt|floatformat:2 }} <small>USDT</small>{% else %}미수신{% endif %}</strong>
+    <span class="sub">사업 매출과 따로 · 읽기 전용</span></article>
+  <article class="card kpi"><small>AI API 이번 달</small><strong>₩{{ meter.reserved|comma }}</strong>
+    <div class="bar {% if meter.pct >= 80 %}orange{% endif %}"><i style="width:{{ meter.pct }}%"></i></div><span class="sub">한도 ₩{{ meter.cap|comma }} · 남음 ₩{{ meter.left|comma }}</span></article>
+  <article class="card kpi"><small>최근 24시간 실행</small><strong>{{ report.ok }}<small class="muted"> 성공</small> {% if report.failed %}<span class="neg">{{ report.failed }}</span><small class="muted"> 실패</small>{% endif %}</strong>
+    <span class="sub">새 업무 {{ report.work_created }} · 끝낸 업무 {{ report.work_done }} · 공개 신호 {{ report.signals }}건</span></article>
+</section>
+
+<div class="grid g3 section">
+  <section class="card span2" aria-labelledby="rank-h"><header><h2 id="rank-h">사업 순위 <small class="muted">100점</small></h2><a href="{% url 'business_hq_research' %}">전체 평가 ›</a></header>
+    <ul class="rows">{% for o in ranking %}<li><span class="rank r{{ forloop.counter }}">{{ forloop.counter }}</span>
+      <div class="grow"><a class="title" href="{% url 'business_hq_opportunity' o.pk %}"><b>{{ o.title }}</b></a><small>{{ o.category }} · {{ o.customer }}{% if o.overlap.level == "high" %} · <span class="badge b-warn">기존 앱과 겹침</span>{% endif %}</small>
+        <div class="stack" aria-hidden="true" style="margin-top:6px"><i class="c1" style="width:{{ o.scores.difficulty.score|default:0 }}%"></i><i class="c2" style="width:{{ o.scores.cost.score|default:0 }}%"></i><i class="c3" style="width:{{ o.scores.competition.score|default:0 }}%"></i><i class="c4" style="width:{{ o.scores.revenue.score|default:0 }}%"></i><i class="c5" style="width:{{ o.scores.reuse.score|default:0 }}%"></i></div></div>
+      <span class="score">{{ o.total }}<small class="muted">점</small></span></li>{% empty %}<li class="empty">시장조사 화면을 열면 기본 후보가 평가됩니다.</li>{% endfor %}</ul>
+    <div class="legend"><span><i class="c1"></i>개발 난이도</span><span><i class="c2"></i>초기 비용</span><span><i class="c3"></i>경쟁 강도</span><span><i class="c4"></i>수익 가능성</span><span><i class="c5"></i>기술 활용도</span></div>
+  </section>
+  <section class="card" aria-labelledby="todo-h"><header><h2 id="todo-h">사장님 확인</h2></header>
+    <ul class="rows">
+      <li><div class="grow"><b>승인·검토 대기 업무</b><small>기획 승인, 품질 검수 등</small></div><a class="btn small" href="{% url 'business_hq_ops' %}">{{ approvals }}건</a></li>
+      <li><div class="grow"><b>홍보 문구 승인 대기</b><small>승인해야 추적 링크가 켜짐</small></div><a class="btn small" href="{% url 'business_hq_marketing' %}">{{ pending_campaigns }}건</a></li>
+      <li><div class="grow"><b>멈춘 실행</b><small>1시간 넘게 끝나지 않은 실행</small></div><a class="btn small {% if report.stuck %}danger{% endif %}" href="{% url 'business_hq_ops' %}">{{ report.stuck }}건</a></li>
+    </ul>
+    {% if decision %}<p class="note">CEO 결정 {{ decision.updated_at|date:"m.d H:i" }} · 1순위 {{ decision.priorities.0.title|default:"없음" }} → {{ decision.priorities.0.action|default:"" }}</p>{% else %}<p class="note">아직 CEO 결정 기록이 없습니다. 자율 운영에서 '지금 결정'을 누르거나 CEO 직원을 켜세요.</p>{% endif %}
+  </section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="prog-h"><header><h2 id="prog-h">진행률</h2><a href="{% url 'business_hq_products' %}">상품기획 ›</a></header>
+    <ul class="rows">{% for plan in plans %}<li><div class="grow"><a class="title" href="{% url 'business_hq_plan' plan.pk %}"><b>{{ plan.title }}</b></a><small>{{ plan.get_state_display }} · v{{ plan.version }}{% if plan.project %} · 앱 보드 {{ plan.project.get_stage_display }}{% endif %}</small>
+      <div class="bar tall {% if plan.release >= 80 %}green{% endif %}" style="margin-top:6px"><i style="width:{{ plan.release }}%"></i></div></div><span class="num">{{ plan.release }}%</span></li>
+      {% empty %}<li class="empty">아직 기획서가 없습니다. 1순위 후보에서 'MVP 기획서 만들기'를 누르세요.</li>{% endfor %}</ul>
+  </section>
+  <section class="card" aria-labelledby="money-h"><header><h2 id="money-h">사업별 수익 · {{ money.month|date:"n월" }}</h2><a href="{% url 'business_hq_revenue' %}">수익 ›</a></header>
+    <table class="table compact"><thead><tr><th>사업</th><th class="r">매출</th><th class="r hide-sm">비용</th><th class="r">순이익</th></tr></thead><tbody>
+    {% for u in money.units %}<tr><td class="unit-name">{{ u.short_label }}</td>
+      {% if u.unit == "trade" %}<td class="r num">{% if u.trade_usdt != None %}{{ u.trade_usdt|floatformat:2 }} USDT{% else %}<span class="faint">미수신</span>{% endif %}</td><td class="r hide-sm"><span class="faint">—</span></td><td class="r num">{% if u.net_krw != None %}₩{{ u.net_krw|comma }}<small class="faint"> 환산</small>{% else %}<span class="faint">—</span>{% endif %}</td>
+      {% else %}<td class="r num">{% if u.revenue_krw != None %}₩{{ u.revenue_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td><td class="r num hide-sm">{% if u.cost_krw != None %}₩{{ u.cost_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>
+      <td class="r num {% if u.net_krw < 0 %}neg{% endif %}">{% if u.net_krw != None %}₩{{ u.net_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>{% endif %}</tr>{% endfor %}
+    </tbody></table>
+    {% if money.suggestions %}<p class="note">개선안 {{ money.suggestions|length }}건 · {{ money.suggestions.0.title }}</p>{% endif %}
+  </section>
+</div>
+
+<section class="card section" aria-labelledby="staff-h"><header><h2 id="staff-h">AI 직원</h2><a href="{% url 'business_hq_ops' %}">자율 운영 ›</a></header>
+  <div class="staff">{% for p in staff %}<div class="person"><span class="avatar" style="background:{{ p.color }}">{{ p.name|slice:":1" }}</span><div class="who"><b>{{ p.name }}</b> <span class="dot {{ p.state }}" title="{{ p.state }}"></span><small>{{ p.role }}</small><small class="faint">{{ p.duty }}</small>
+    <div class="stats"><span>열린 일 {{ p.open }}</span><span>24시간 성공 {{ p.ok }}</span>{% if p.failed %}<span class="neg">실패 {{ p.failed }}</span>{% endif %}</div></div></div>{% endfor %}</div>
+</section>
+
+<section class="card section" aria-labelledby="src-h"><header><h2 id="src-h">공개 데이터 출처</h2><a href="{% url 'business_hq_research' %}">조사 ›</a></header>
+  <div class="grid g4">{% for s in health %}<div><b style="font-size:13px">{{ s.label }}</b><br>{% if s.status == "ok" %}<span class="badge b-ok">수집</span>{% elif s.status == "unavailable" %}<span class="badge b-bad">확인 못 함</span>{% else %}<span class="badge">조사 전</span>{% endif %}<small class="faint"> {{ s.last_at|date:"m.d H:i"|default:"" }}</small></div>{% endfor %}</div>
+</section>
+{% endblock %}

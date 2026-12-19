@@ -1,0 +1,59 @@
+{% extends "core/business_hq_base.html" %}{% load admin_ui %}
+{% block title %}수익 최적화{% endblock %}
+{% block eyebrow %}10차 · REVENUE OPTIMIZATION{% endblock %}
+{% block heading %}수익 최적화 · {{ money.month|date:"Y년 n월" }}{% endblock %}
+{% block lead %}<p class="muted">확인된 장부만 손익에 넣습니다. API 보고서는 예상, 트레이드는 USDT 실현손익으로 따로 봅니다. 판매 테스트(샌드박스)는 매출이 아닙니다.</p>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="이번 달 합계">
+  <article class="card kpi"><small>사업 매출 (확인)</small><strong>₩{{ money.totals.revenue_krw|comma }}</strong><span class="sub">AdSense·AdFit·쿠팡·앱·디지털 상품</span></article>
+  <article class="card kpi"><small>비용 (확인)</small><strong>₩{{ money.totals.cost_krw|comma }}</strong><span class="sub">공통 비용 포함</span></article>
+  <article class="card kpi"><small>사업 순이익</small><strong class="{% if money.totals.business_net_krw < 0 %}neg{% else %}pos{% endif %}">₩{{ money.totals.business_net_krw|comma }}</strong><span class="sub">{% if money.totals.usd_unconverted %}USD 기록은 환율 입력 전이라 제외{% else %}확인 장부 기준{% endif %}</span></article>
+  <article class="card kpi {% if money.totals.all_net_krw == None %}unknown{% endif %}"><small>트레이드 포함 통합</small><strong>{% if money.totals.all_net_krw != None %}₩{{ money.totals.all_net_krw|comma }}{% else %}미산출{% endif %}</strong><span class="sub">{% if money.totals.rate %}환율 {{ money.totals.rate }} ({{ money.totals.rate_noted|date:"m.d" }} 입력) · 환산 추정{% else %}환율 입력 시 계산{% endif %}</span></article>
+</section>
+
+<section class="card section" aria-labelledby="unit-h"><header><h2 id="unit-h">사업별 손익</h2></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>사업</th><th class="r">매출</th><th class="r">직접 비용</th><th class="r">순이익</th><th class="r">공통비 배분 후</th><th>API 예상</th><th>손익분기</th></tr></thead><tbody>
+  {% for u in money.units %}<tr><td data-label="사업"><b>{{ u.label }}</b>{% if u.providers %}<br><small class="faint">{{ u.providers|join:", " }}</small>{% endif %}</td>
+    {% if u.unit == "trade" %}<td class="r num" data-label="실현손익" colspan="2">{% if u.trade_usdt != None %}{{ u.trade_usdt|floatformat:2 }} USDT<br><small class="faint">수신 {{ u.trade_at|date:"m.d H:i" }}</small>{% else %}<span class="faint">미수신</span>{% endif %}</td><td class="r num" data-label="환산">{% if u.net_krw != None %}₩{{ u.net_krw|comma }}<br><small class="faint">환산 추정</small>{% else %}<span class="faint">—</span>{% endif %}</td><td class="r" data-label="배분">—</td><td data-label="API">—</td><td data-label="손익분기"><small class="faint">투자 손익 · 전략 변경 없음</small></td>
+    {% else %}<td class="r num" data-label="매출">{% if u.revenue_krw != None %}₩{{ u.revenue_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}{% if u.revenue.USD != None and not money.totals.rate %}<br><small class="faint">+ ${{ u.revenue.USD|floatformat:2 }}</small>{% endif %}</td>
+    <td class="r num" data-label="비용">{% if u.cost_krw != None %}₩{{ u.cost_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>
+    <td class="r num {% if u.net_krw < 0 %}neg{% endif %}" data-label="순이익">{% if u.net_krw != None %}₩{{ u.net_krw|comma }}{% else %}<span class="faint">미확인</span>{% endif %}</td>
+    <td class="r num" data-label="배분 후">{% if u.unit == "common" %}—{% elif u.net_after_common != None %}₩{{ u.net_after_common|comma }}{% else %}<span class="faint">—</span>{% endif %}</td>
+    <td data-label="API 예상">{% for e in u.estimates %}<small>{{ e.provider }} {{ e.amount|floatformat:2 }} {{ e.currency }}</small><br>{% empty %}<small class="faint">—</small>{% endfor %}</td>
+    <td data-label="손익분기" style="min-width:150px">{% if u.break_even %}{% with b=u.break_even %}{% if b.fixed %}<small>고정비 ₩{{ b.fixed|comma }} ({{ b.fixed_basis }})</small>{% if b.progress != None %}<div class="bar {% if b.progress >= 100 %}green{% else %}orange{% endif %}" style="margin:4px 0"><i style="width:{{ b.progress }}%"></i></div><small class="faint">달성 {{ b.progress }}%</small>{% endif %}{% if b.needed_label %}<br><small>{{ b.needed_label }}</small>{% else %}<br><small class="faint">{{ b.basis }}</small>{% endif %}{% else %}<small class="faint">{{ b.basis }}</small>{% endif %}{% endwith %}{% else %}—{% endif %}</td>{% endif %}</tr>{% endfor %}
+  </tbody></table></div>
+  <p class="note">공통 비용(AI·호스팅·구독)은 매출 비율로 나눠 '배분 후'에 보입니다. 장부의 사업 구분이 비어 있으면 출처별 기본 사업으로 묶습니다.</p>
+</section>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="tip-h"><header><h2 id="tip-h">개선안</h2><span class="badge b-estimate">AI 제안 · 규칙 기반</span></header>
+    <ul class="rows">{% for t in money.suggestions %}<li><span class="badge {% if t.level == 'warn' %}b-warn{% else %}b-info{% endif %}">{{ t.label }}</span><div class="grow"><b>{{ t.title }}</b><small>{{ t.detail }}</small></div>{% if t.link %}<a class="btn small" href="{{ t.link }}">열기</a>{% endif %}</li>{% empty %}<li class="empty">지금은 제안할 개선안이 없습니다.</li>{% endfor %}</ul>
+  </section>
+  <section class="card" aria-labelledby="app-h"><header><h2 id="app-h">앱별 손익</h2></header>
+    <ul class="rows">{% for p in money.projects %}<li><div class="grow"><b>{{ p.name }}</b><small>매출 ₩{{ p.revenue|comma }} · 비용 ₩{{ p.cost|comma }}</small></div><span class="num {% if p.net < 0 %}neg{% endif %}">₩{{ p.net|comma }}</span></li>{% empty %}<li class="muted" style="font-size:13px">장부 기록에 앱을 지정하면 앱별로 나눠 봅니다.</li>{% endfor %}</ul>
+  </section>
+</div>
+
+<div class="grid g2 section">
+  <section class="card" aria-labelledby="be-h"><header><h2 id="be-h">손익분기 기준</h2></header>
+    <form class="form row3" method="post" action="{% url 'business_hq_revenue_action' %}">{% csrf_token %}<input type="hidden" name="action" value="setting">
+      <label>사업<select name="unit">{% for key, label in units %}{% if key != "common" and key != "trade" %}<option value="{{ key }}">{{ label }}</option>{% endif %}{% endfor %}</select></label>
+      <label>월 고정비 (원)<input name="fixed" inputmode="numeric" placeholder="비우면 장부 평균"></label><label>판매 단가 (원)<input name="price" inputmode="numeric" placeholder="예: 6600"></label>
+      <label>수수료 %<input name="fee_pct" inputmode="decimal" placeholder="앱 기본 15"></label><label>메모<input name="note" maxlength="200"></label><button class="btn primary">저장</button></form>
+    <ul class="rows" style="margin-top:8px">{% for u in money.units %}{% if u.setting %}<li><div class="grow"><b>{{ u.label }}</b><small>고정비 {% if u.setting.monthly_fixed_krw != None %}₩{{ u.setting.monthly_fixed_krw|comma }}{% else %}장부 평균{% endif %} · 단가 {% if u.setting.unit_price_krw != None %}₩{{ u.setting.unit_price_krw|comma }}{% else %}미입력{% endif %} · 수수료 {% if u.setting.fee_pct != None %}{{ u.setting.fee_pct|floatformat:"-1" }}%{% elif u.unit == "apps" %}기본 15%{% else %}없음{% endif %}{% if u.setting.note %} · {{ u.setting.note }}{% endif %}</small></div></li>{% endif %}{% endfor %}</ul>
+  </section>
+  <section class="card" aria-labelledby="fx-h"><header><h2 id="fx-h">환산 환율</h2></header>
+    <form class="inline" method="post" action="{% url 'business_hq_revenue_action' %}">{% csrf_token %}<input type="hidden" name="action" value="rate"><input name="rate" inputmode="decimal" value="{{ policy.usd_krw_rate|default_if_none:'' }}" placeholder="USD→KRW 예: 1450" style="max-width:200px" aria-label="환율"><button class="btn">저장</button></form>
+    <p class="note">사장님이 적은 값만 씁니다(자동 조회 없음). USDT는 1 USD로 보고 환산하며 '환산 추정'으로 표시합니다.</p>
+  </section>
+</div>
+
+<section class="card section" aria-labelledby="as-h"><header><h2 id="as-h">장부 기록 사업 지정</h2><a href="{% url 'business_center' %}#company-finance">장부 입력 ›</a></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>날짜</th><th>출처</th><th class="r">금액</th><th>사업 · 앱</th></tr></thead><tbody>
+  {% for r in records %}<tr><td data-label="날짜">{{ r.date|date:"Y-m-d" }}</td><td data-label="출처">{{ r.get_provider_display }} · {{ r.get_kind_display }}<br><small class="faint">{{ r.description }}</small></td><td class="r num" data-label="금액">{% if r.currency == "KRW" %}₩{{ r.amount|comma }}{% elif r.currency == "USD" %}${{ r.amount|floatformat:2 }}{% else %}{{ r.amount|floatformat:2 }} {{ r.currency }}{% endif %}</td>
+    <td data-label="사업"><form class="inline" method="post" action="{% url 'business_hq_revenue_action' %}">{% csrf_token %}<input type="hidden" name="action" value="assign"><input type="hidden" name="record" value="{{ r.pk }}">
+      <select name="unit" aria-label="사업" style="max-width:170px"><option value="">출처 기본값</option>{% for key, label in units %}<option value="{{ key }}"{% if key == r.unit %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="project" aria-label="앱" style="max-width:150px"><option value="">앱 없음</option>{% for p in projects %}<option value="{{ p.pk }}"{% if p.pk == r.project_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button class="btn small">저장</button></form></td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">사업을 지정할 기록이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

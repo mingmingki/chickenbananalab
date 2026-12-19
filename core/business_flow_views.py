@@ -63,7 +63,7 @@ class ProjectForm(forms.ModelForm):
 class PolicyForm(forms.Form):
     auto_draft = forms.BooleanField(required=False)
     auto_publish = forms.BooleanField(required=False)
-    monthly_cap_krw = forms.IntegerField(min_value=0, max_value=300000)
+    monthly_cap_krw = forms.IntegerField(min_value=0, max_value=30000)  # 11차: 월 30,000원 강제 한도
     app_rules = forms.CharField(max_length=3000, required=False)
 
 

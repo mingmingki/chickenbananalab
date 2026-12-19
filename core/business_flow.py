@@ -137,8 +137,11 @@ def project_source(project, purpose):
 
 
 def budget_left():
+    from .business_company import HARD_CAP_KRW
     budget = BusinessBudget.objects.filter(month=month_start()).first()
-    return budget.cap_krw - budget.reserved_krw if budget else BusinessPolicy.current().monthly_cap_krw
+    if budget:
+        return max(0, min(budget.cap_krw, HARD_CAP_KRW) - budget.reserved_krw)
+    return min(BusinessPolicy.current().monthly_cap_krw, HARD_CAP_KRW)
 
 
 def queue_draft(project, site, purpose, *, now=None, user=None):
@@ -469,6 +472,8 @@ def import_status(payload):
 
 def set_policy(*, auto_draft, auto_publish, monthly_cap_krw, app_rules):
     """한도를 낮춰도 이미 예약한 금액 아래로는 내려가지 않는다(DB 제약)."""
+    from .business_company import HARD_CAP_KRW
+    monthly_cap_krw = min(monthly_cap_krw, HARD_CAP_KRW)
     with transaction.atomic():
         policy = BusinessPolicy.current()
         policy.auto_draft, policy.auto_publish = auto_draft, auto_publish

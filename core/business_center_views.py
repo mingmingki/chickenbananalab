@@ -24,6 +24,9 @@ RESULT_LABELS = {
     "missing_title": "제목 누락", "missing_summary": "요약 누락",
     "missing_description": "검색 설명 누락", "review_failed": "기존 AI 검토 미통과",
     "stale_processing": "1시간 이상 처리 중",
+    "research_requests": "공개 조사 요청", "research_ok": "조사 성공", "opportunities_scored": "사업 평가",
+    "plans_created": "MVP 기획서", "ai_reviews": "AI 보강", "github_checked": "GitHub 확인", "kits_built": "마케팅 묶음",
+    "revenue_tips": "수익 개선안", "priorities": "우선순위", "assigned": "새 배정",
 }
 JOB_DETAIL = {
     "content_inventory": "공개 글·초안과 작성기 큐 상태를 집계합니다.",
@@ -112,6 +115,7 @@ def business_job_action(request, pk):
         "DAILY_LIMIT": "오늘 실행 한도에 도달했습니다. 재시도와 수동 실행도 한도에 포함됩니다.",
         "BACKOFF": "재시도 대기 중입니다. 다음 실행 시각까지 기다려 주세요.",
         "HANDLER_NOT_ALLOWED": "이 작업은 실행 허용 목록에 없습니다.",
+        "HALTED": "전체 긴급 중지 중입니다. AI 본부에서 재개한 뒤 요청하세요.",
         "NOT_FOUND": "작업을 찾을 수 없습니다.",
     }
     if code in {"QUEUED", "UPDATED"}:

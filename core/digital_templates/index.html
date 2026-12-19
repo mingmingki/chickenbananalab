@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>ABCHICKEND · 실무·생활 도구</title><link rel="stylesheet" href="style.css"><script src="config.js" defer></script><script src="app.js" defer></script></head>
+<body><main><header><strong class="brand">ABCHICKEND</strong><h1 id="title">실무·생활 도구</h1><p id="note"></p></header>
+<section class="project"><label><span id="project-label">공사명</span><input id="project" type="text" maxlength="120" placeholder="공사명"></label><label>기간·일자<input id="period" type="text" maxlength="80" placeholder="예: 2026-12-18"></label></section>
+<section id="summary" aria-live="polite"></section><div class="toolbar"><button id="add">＋ 행 추가</button><button id="save">JSON 저장</button><button id="load">JSON 불러오기</button><input id="file" type="file" accept=".json,application/json" hidden><button id="print">인쇄 / PDF</button></div>
+<div id="message" role="status"></div><div class="table-scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="foot">입력 데이터는 현재 페이지에서만 처리됩니다. 종료 전에 JSON으로 저장하세요. 계산 결과는 참고용이며 실제 입력과 사용 목적에 맞게 확인하세요.</p></main></body></html>

@@ -92,6 +92,23 @@ class GlobalGrowthTests(TestCase):
         self.assertEqual(tasks.count(),2)
         self.assertTrue(all(x.status=="review" and x.payload["approval_required"] and not x.payload["paid"] for x in tasks))
 
+    def test_alternativeto_free_only_policy(self):
+        BusinessJob.objects.filter(key="agent_distribution").update(state="active")
+        BusinessProject.objects.update_or_create(name="CALCULATOR PRO",defaults=dict(
+           stage="released",store_url="https://apps.apple.com/us/app/abchickend-calculator-pro/id6846139109"))
+        meta=("ABCHICKEND Calculator Pro","A scientific calculator with practical tools.","https://apps.apple.com/us/app/id6846139109")
+        def fetch(url,limit):
+            if url=="https://alternativeto.net/about/terms/":
+                return b"<p>AlternativeTo is free to use. Priority app review.</p>"
+            raise OSError("Unavailable")
+        with patch.object(global_sources,"verified_store_metadata",return_value=meta), patch.object(global_sources,"_fixed_get",side_effect=fetch):
+            self.assertEqual(global_sources.discover_promotions(),1)
+            self.assertEqual(global_sources.discover_promotions(),0)
+        task=BusinessWorkItem.objects.get(kind="global_promo")
+        self.assertIn("alternativeto",task.key)
+        self.assertFalse(task.payload["paid"])
+        self.assertEqual(task.status,"review")
+
     def test_paused_distribution_does_not_fetch(self):
         BusinessJob.objects.filter(key="agent_distribution").update(state="paused")
         with patch.object(global_sources,"_fixed_get") as fetch:
