@@ -93,11 +93,13 @@ def copy_ko(plan, kind):
     free = [f["name"] for f in spec["features"] if f["tier"] == "free"][:3]
     paid = [f["name"] for f in spec["features"] if f["tier"] == "paid"][:2]
     status = "지금 받을 수 있습니다." if _released(plan) else "아직 출시 전이며, 먼저 써 볼 분의 의견을 받고 있습니다."
+    # 서버 파이썬 3.10: f-string 안에 같은 따옴표를 쓰지 않도록 조사는 미리 붙인다.
+    title_obj, customer_obj = josa(plan.title, ("을", "를")), josa(o.customer, ("을", "를"))
     if kind == "blog":
-        body = (f"[직접 만든 서비스] {plan.title}\n\n{o.problem}\n그래서 {josa(o.customer, ("을", "를"))} 위해 {josa(plan.title, ("을", "를"))} 만들고 있습니다.\n\n"
+        body = (f"[직접 만든 서비스] {plan.title}\n\n{o.problem}\n그래서 {customer_obj} 위해 {title_obj} 만들고 있습니다.\n\n"
                 f"무료로 할 수 있는 것: {', '.join(free)}\n유료 기능(예정): {', '.join(paid) or '없음'}\n\n{status}")
     elif kind == "community":
-        body = (f"안녕하세요, {josa(plan.title, ("을", "를"))} 직접 만들고 있는 1인 개발자입니다.\n{o.problem}\n"
+        body = (f"안녕하세요, {title_obj} 직접 만들고 있는 1인 개발자입니다.\n{o.problem}\n"
                 f"지금은 {', '.join(free)}까지 됩니다. {status}\n어떤 점이 더 필요할지 의견 주시면 반영하겠습니다.")
     elif kind == "social":
         body = f"{o.problem}\n→ {plan.title}: {', '.join(free[:2])}\n{status}\n#1인개발 #앱개발 #{o.category.split('·')[0].replace(' ', '')}"
