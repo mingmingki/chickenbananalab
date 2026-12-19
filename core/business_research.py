@@ -44,6 +44,7 @@ MANUAL_DAILY_LIMIT = 3
 PER_RUN_REQUESTS = 12
 FRESH_DAYS = {"complaints": 1, "github": 1, "producthunt": 1, "cases": 7, "competition": 7, "demand": 7}
 KEEP_DAYS = 180
+RETRY_AFTER = timedelta(hours=3)
 TOPIC_RE = re.compile(r"^[a-z0-9-]{1,60}$")
 QUERY_RE = re.compile(r"^[0-9A-Za-z가-힣 .+#&'-]{2,40}$")
 
@@ -266,9 +267,13 @@ def attempts_today(source, query, trigger, now):
 
 
 def recently_done(source, query, days, now):
+    """성공한 조사(자동·수동)가 신선 기간 안에 있으면 건너뛴다. 실패는 RETRY_AFTER 뒤에 다시 시도한다
+    (공개 API 일시 한도·네트워크 오류 때문에 며칠씩 조사가 비지 않도록)."""
     since = timezone.localdate(now) - timedelta(days=days - 1)
-    return BusinessResearchRun.objects.filter(source=source, query=query, day__gte=since,
-                                              trigger="schedule").exclude(status="running").exists()
+    runs = BusinessResearchRun.objects.filter(source=source, query=query)
+    if runs.filter(status="ok", day__gte=since).exists():
+        return True
+    return runs.filter(trigger="schedule", status="unavailable", started_at__gte=now - RETRY_AFTER).exists()
 
 
 def run_query(source, query, url, *, kind, topic="", trigger="schedule", now=None, classify_with=None):

@@ -89,6 +89,19 @@ class ResearchParsingTests(TestCase):
         topics = set(BusinessMarketSignal.objects.values_list("topic", flat=True))
         self.assertEqual(topics, {"invoice-quote-kr", ""})
 
+    def test_failed_scheduled_research_is_retried_after_three_hours(self):
+        def run(status, trigger, ago):
+            started = NOW - ago
+            BusinessResearchRun.objects.create(source="appstore", query="competition:x", day=timezone.localdate(started),
+                                               trigger=trigger, status=status, started_at=started)
+        self.assertFalse(research.recently_done("appstore", "competition:x", 7, NOW))
+        run("unavailable", "schedule", timedelta(hours=1))
+        self.assertTrue(research.recently_done("appstore", "competition:x", 7, NOW))
+        self.assertFalse(research.recently_done("appstore", "competition:x", 7, NOW + timedelta(hours=3)))
+        run("ok", "manual", timedelta(days=2))
+        self.assertTrue(research.recently_done("appstore", "competition:x", 7, NOW + timedelta(hours=3)))
+        self.assertFalse(research.recently_done("appstore", "competition:x", 7, NOW + timedelta(days=6)))
+
     def test_related_terms_and_reclassify_group_old_rows(self):
         opp.seed_library()
         opportunities = list(BusinessOpportunity.objects.all())
