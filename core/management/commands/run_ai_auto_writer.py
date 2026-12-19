@@ -1028,11 +1028,13 @@ class Command(BaseCommand):
             post.ai_review_passed = review_passed
             post.ai_review_note = review_note
 
-            # 가치 검토가 오류로 안 된 글(review_passed False)은 바로 공개하지 않고 초안으로 둔다.
-            published = publish_immediately and review_passed
-            if published:
-                post.is_published = True
-                post.save(update_fields=["is_published", "updated_at"])
+            # 가치 검토가 오류로 안 된 글(review_passed False)은 공개하지 않고 초안으로 둔다.
+            # 통과한 글도 저장 즉시 공개하지 않고, 사람이 올리는 시간대에 간격을 두고 공개 예약한다.
+            plan = None
+            if publish_immediately and review_passed:
+                from core import natural_post
+                plan = natural_post.schedule(post, "hourly_writer")
+            published = plan is not None
 
             queue_item.status = "done"
             # 가치 검토가 오류로 안 된 초안은 관리 화면에서 보이도록 사유를 남긴다.
@@ -1054,7 +1056,9 @@ class Command(BaseCommand):
             if schedule:
                 advance_schedule(setting)
 
-            publish_text = "공개" if published else "비공개 초안"
+            publish_text = (
+                "공개 예약 " + timezone.localtime(plan.due_at).strftime("%m-%d %H:%M") if published else "비공개 초안"
+            )
             if not review_passed:
                 publish_text += "(가치 검토 보류 · 공개 전에 다시 검토)"
 

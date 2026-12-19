@@ -23,6 +23,7 @@ from . import business_opportunity as opp
 from . import business_planner as planner
 from . import business_research as research
 from . import business_revenue as revenue
+from . import natural_post
 from .business_cases import case_rows
 from .business_company_models import BusinessFinanceRecord, BusinessWorkItem
 from .business_data_views import owner
@@ -363,7 +364,7 @@ def ops_board(request):
     return _page(request, "business_hq_ops.html", "ops", staff=autonomy.employees(jobs), report=autonomy.report_24h(),
                  decision=BusinessDecision.objects.first(), decisions=BusinessDecision.objects.all()[:7],
                  runs=runs[:60], research_runs=research_runs[:30], stuck=autonomy.stuck_runs(),
-                 hq_work=hq_work[:40], priorities=autonomy.priorities(5))
+                 hq_work=hq_work[:40], priorities=autonomy.priorities(5), publish_plans=natural_post.waiting_summary(8))
 
 
 @owner_view(require_POST)

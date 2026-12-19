@@ -22,6 +22,7 @@ from .business_store_models import BusinessTestListing, BusinessTestOrder  # noq
 from .business_growth_models import BusinessGrowthExperiment, BusinessGrowthObservation, BusinessGrowthLink, BusinessGrowthClickDay  # noqa: F401
 from .business_hq_models import BusinessMarketSignal, BusinessResearchRun, BusinessOpportunity, BusinessProductPlan, BusinessMarketingKit, BusinessCampaign, BusinessCampaignDay, BusinessUnitSetting, BusinessDecision  # noqa: F401
 from .calc_models import BusinessLead, CalcDailyStat, FormDownloadStat  # noqa: F401
+from .natural_post_models import PostSlugRedirect, PostPublishPlan  # noqa: F401
 from .bim_models import BimProject, BimModelVersion, BimAdjustment  # noqa: F401
 
 
@@ -178,10 +179,22 @@ class Post(models.Model):
         if self.is_published and self.ai_review_passed is False:
             self.is_published = False
 
-        if not self.slug:
+        from . import natural_post
+
+        update_fields = kwargs.get("update_fields")
+        saving = (lambda name: update_fields is None or name in update_fields)
+
+        # 자동 글의 겉모습 흔적(class 이름의 ai 표시, 'AI 생성 이미지' 그림 설명)을 평범하게 바꾼다.
+        if saving("content") and self.content:
+            self.content = natural_post.neutral_markup(self.content)
+
+        # bim-20261217-974c98dc14ca 같은 기계식 주소는 제목 주소로 바꾸고, 옛 주소는 남겨 301로 넘긴다.
+        machine_slug = self.slug if self.slug and saving("slug") and natural_post.looks_machine(self.slug) else ""
+
+        if not self.slug or machine_slug:
             base_slug = slugify(self.title, allow_unicode=True)[:180]
 
-            if not base_slug:
+            if not base_slug or natural_post.looks_machine(base_slug):
                 base_slug = f"post-{self.pk or 'new'}"
 
             slug = base_slug
@@ -205,6 +218,9 @@ class Post(models.Model):
             self.meta_description = plain_text[:150]
 
         super().save(*args, **kwargs)
+
+        if machine_slug and machine_slug != self.slug:
+            PostSlugRedirect.objects.update_or_create(old_slug=machine_slug, defaults={"post": self})
 
     def get_absolute_url(self):
         if self.slug:

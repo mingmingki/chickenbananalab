@@ -9,7 +9,8 @@ from django.test import TestCase, override_settings
 
 from core.auto_post_quality import REVIEW_ERROR_PREFIX
 from core.management.commands import run_ai_auto_writer as writer
-from core.models import AIAutoKeywordQueue, AIAutoWriterSetting, Post
+from core import natural_post
+from core.models import AIAutoKeywordQueue, AIAutoWriterSetting, Post, PostPublishPlan
 from core.test_auto_post_quality import guide_html
 
 
@@ -38,9 +39,15 @@ class HourlyWriterPublishTests(TestCase):
 
     def test_a_reviewed_post_goes_public_when_the_setting_is_on(self):
         post, out = self.run_hourly(publish_now=True)
-        self.assertTrue(post.is_published)
+        # 저장 즉시 공개하지 않고, 사람이 올리는 시간대에 간격을 두고 공개 예약한다(core.natural_post).
+        self.assertFalse(post.is_published)
         self.assertTrue(post.ai_review_passed)
-        self.assertIn("/ 공개 /", out)
+        self.assertIn("/ 공개 예약 ", out)
+        plan = PostPublishPlan.objects.get(post=post, state="waiting")
+        self.assertEqual(natural_post.release_due(now=plan.due_at), 1)
+        post.refresh_from_db()
+        self.assertTrue(post.is_published)
+        self.assertEqual(post.created_at, plan.due_at)
         self.assertEqual(self.client.get(post.get_absolute_url()).status_code, 200)
 
     def test_posts_stay_drafts_when_the_setting_is_off(self):
@@ -88,7 +95,7 @@ class PublishSettingPageTests(TestCase):
         self.assertTrue(AIAutoWriterSetting.load().publish_immediately)
         html = self.page()
         self.assertIn('name="publish_immediately" checked', html)
-        self.assertIn("저장되면 바로 공개됩니다", html)
+        self.assertIn("간격을 두고 공개됩니다", html)
 
         self.save()
         self.assertFalse(AIAutoWriterSetting.load().publish_immediately)

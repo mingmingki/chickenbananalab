@@ -643,6 +643,7 @@
 
         return (
             value === "cbl-ai-highlight"
+            || value === "post-mark"
             || value.startsWith("cbl-highlight-")
             || value.includes("highlight")
         );
@@ -709,7 +710,7 @@
 
     function cblBuildHighlightWrapper(color) {
         const span = document.createElement("span");
-        span.className = "cbl-ai-highlight cbl-highlight-manual";
+        span.className = "post-mark cbl-highlight-manual";
 
         // 기존 CSS 그라데이션이나 클래스 색상보다 항상 우선하도록 저장
         span.style.setProperty("background", color, "important");

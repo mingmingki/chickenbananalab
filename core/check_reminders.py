@@ -144,10 +144,11 @@ def reduce_reminders(title, content):
     return after_content, f"확인 권유 {before}개 → {count_reminders(after_content)}개로 줄임"
 
 
-# 강조 박스(ai_writer의 cbl-ai-emphasis-box)는 55자 이상 문단에만 붙는다. 그 뒤 팩트체크·다듬기가 문장을 빼면
+# 강조 박스(ai_writer의 post-callout, 예전 이름 cbl-ai-emphasis-box)는 55자 이상 문단에만 붙는다. 그 뒤 팩트체크·다듬기가 문장을 빼면
 # "매장 주차가 가능합니다." 한 줄짜리 박스가 남았다(2026-12-10 시험 작성). 짧아진 박스는 일반 문단으로 돌린다.
 MIN_BOX_CHARS = 55
-_BOX_P_RE = re.compile(r'(?is)(<p\b[^>]*?)\s*class="([^"]*\bcbl-ai-emphasis-box\b[^"]*)"([^>]*>)(.*?)(</p>)')
+BOX_CLASSES = {"post-callout", "cbl-ai-emphasis-box"}
+_BOX_P_RE = re.compile(r'(?is)(<p\b[^>]*?)\s*class="([^"]*(?<![\w-])(?:post-callout|cbl-ai-emphasis-box)(?![\w-])[^"]*)"([^>]*>)(.*?)(</p>)')
 
 
 def unbox_short_paragraphs(content):
@@ -155,7 +156,7 @@ def unbox_short_paragraphs(content):
         inner = match.group(4)
         if len(plain(inner)) >= MIN_BOX_CHARS:
             return match.group(0)
-        classes = " ".join(c for c in match.group(2).split() if c != "cbl-ai-emphasis-box")
+        classes = " ".join(c for c in match.group(2).split() if c not in BOX_CLASSES)
         opening = match.group(1) + (f' class="{classes}"' if classes else "") + match.group(3)
         return opening + inner + match.group(5)
 

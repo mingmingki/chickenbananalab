@@ -707,7 +707,15 @@ def post_detail(request, pk):
 
 
 def post_detail_by_slug(request, slug):
-    post = get_object_or_404(Post, slug=slug)
+    post = Post.objects.filter(slug=slug).first()
+    if post is None:
+        # 주소가 바뀐 글(예전 기계식 주소)은 새 주소로 영구 이동한다.
+        from .natural_post_models import PostSlugRedirect
+
+        moved_slug = PostSlugRedirect.objects.filter(old_slug=slug).select_related("post").first()
+        if moved_slug is None:
+            raise Http404("존재하지 않는 글입니다.")
+        return redirect(moved_slug.post.get_absolute_url(), permanent=True)
     moved = _moved_video(post)
     if moved:
         return moved

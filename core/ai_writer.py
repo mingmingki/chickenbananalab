@@ -2612,9 +2612,9 @@ def build_inline_image_html(image_url, caption):
         return ""
 
     return f"""
-<div class="ai-inline-image-block">
+<div class="post-figure">
     <img src="{safe_url}" alt="{safe_caption}">
-    <p class="ai-inline-image-caption">{safe_caption}</p>
+    <p class="post-figure-caption">{safe_caption}</p>
 </div>
 """
 
@@ -2973,7 +2973,7 @@ def cbl_polish_article_after_generate(content):
 
     # 같은 짧은 캡션/문장이 연속 2번 반복되는 경우 1개만 남김
     content = re.sub(
-        r"(<p class=\"ai-inline-image-caption\">([^<]{5,80})</p>\s*)\1+",
+        r"(<p class=\"(?:post-figure-caption|ai-inline-image-caption)\">([^<]{5,80})</p>\s*)\1+",
         r"\1",
         content,
         flags=re.IGNORECASE
@@ -3940,29 +3940,29 @@ try:
 
     _CBL_VISUAL_THEMES = [
         {
-            "theme": "cbl-human-theme-blue",
+            "theme": "post-theme-blue",
             "point": "cbl-point-blue",
             "highlight": "cbl-highlight-yellow",
         },
         {
-            "theme": "cbl-human-theme-teal",
+            "theme": "post-theme-teal",
             "point": "cbl-point-teal",
             "highlight": "cbl-highlight-green",
         },
         {
-            "theme": "cbl-human-theme-violet",
+            "theme": "post-theme-violet",
             "point": "cbl-point-violet",
             "highlight": "cbl-highlight-pink",
         },
         {
-            "theme": "cbl-human-theme-amber",
+            "theme": "post-theme-amber",
             "point": "cbl-point-amber",
             "highlight": "cbl-highlight-sky",
         },
     ]
 
     def _cbl_visual_has_marker(content):
-        return "cbl-ai-human-style" in str(content or "")
+        return any(name in str(content or "") for name in ("post-body", "cbl-ai-human-style"))
 
     def _cbl_visual_add_class_to_open_tag(tag, class_names):
         tag = str(tag or "")
@@ -3987,7 +3987,7 @@ try:
 
     def _cbl_visual_style_strong_tags(content, rng, point_class):
         matches = list(_cbl_visual_re.finditer(
-            r"<strong(?![^>]*cbl-ai-point)([^>]*)>",
+            r"<strong(?![^>]*(?:post-point|cbl-ai-point))([^>]*)>",
             content,
             flags=_cbl_visual_re.I,
         ))
@@ -4011,7 +4011,7 @@ try:
             old_tag = match.group(0)
             new_tag = _cbl_visual_add_class_to_open_tag(
                 old_tag,
-                f"cbl-ai-point {point_class}",
+                f"post-point {point_class}",
             )
 
             content = content[:match.start()] + new_tag + content[match.end():]
@@ -4053,7 +4053,7 @@ try:
         return candidates
 
     def _cbl_visual_add_highlights(content, rng, highlight_class):
-        if "cbl-ai-highlight" in content:
+        if "post-mark" in content or "cbl-ai-highlight" in content:
             return content
 
         # 본문이 이미 형광펜(mark)으로 강조돼 있으면 더 얹지 않는다.
@@ -4080,7 +4080,7 @@ try:
             if len(plain) < 70:
                 continue
 
-            if "cbl-ai-highlight" in inner:
+            if "post-mark" in inner or "cbl-ai-highlight" in inner:
                 continue
 
             sentences = _cbl_visual_find_sentences(inner)
@@ -4121,7 +4121,7 @@ try:
             sentence = item["sentence"]
 
             marked = (
-                f'<span class="cbl-ai-highlight {highlight_class}">'
+                f'<span class="post-mark {highlight_class}">'
                 f'{sentence}'
                 f'</span>'
             )
@@ -4142,7 +4142,7 @@ try:
         if _cbl_visual_has_marker(content):
             return content
 
-        return f'<div class="cbl-ai-human-style {theme_class}">\n{content}\n</div>'
+        return f'<div class="post-body {theme_class}">\n{content}\n</div>'
 
     def _cbl_apply_human_visual_polish(content):
         content = str(content or "").strip()
@@ -5014,7 +5014,7 @@ try:
         return _cbl_box_re.sub(r"\s+", " ", value).strip()
 
     def _cbl_add_box_class(opening_tag):
-        if "cbl-ai-emphasis-box" in opening_tag:
+        if "post-callout" in opening_tag or "cbl-ai-emphasis-box" in opening_tag:
             return opening_tag
 
         class_match = _cbl_box_re.search(
@@ -5026,7 +5026,7 @@ try:
         if class_match:
             quote = class_match.group(1)
             old_classes = class_match.group(2).strip()
-            new_classes = f"{old_classes} cbl-ai-emphasis-box".strip()
+            new_classes = f"{old_classes} post-callout".strip()
 
             return (
                 opening_tag[:class_match.start()]
@@ -5034,12 +5034,12 @@ try:
                 + opening_tag[class_match.end():]
             )
 
-        return opening_tag[:-1] + ' class="cbl-ai-emphasis-box">'
+        return opening_tag[:-1] + ' class="post-callout">'
 
     def _cbl_apply_random_paragraph_boxes(content):
         content = str(content or "").strip()
 
-        if not content or "cbl-ai-emphasis-box" in content:
+        if not content or "post-callout" in content or "cbl-ai-emphasis-box" in content:
             return content
 
         pattern = _cbl_box_re.compile(
@@ -5072,6 +5072,7 @@ try:
                 "<video",
                 "editor-location-card",
                 "cbl-ai-emphasis-box",
+                "post-callout",
                 "cbl-info-box",
                 "cbl-warning-box",
             )

@@ -310,6 +310,8 @@ def credit_from_caption(caption):
         return ""
     if re.search(r"AI\s?생성", caption, re.I):
         return "AI 생성 이미지"
+    if re.search(r"(참고|예시|설명용)\s?그림", caption):
+        return "참고 그림"
     author = re.search(r"사진\s?[:：]\s?([^·|/,]+)", caption)
     license = re.search(r"(CC0|CC BY(?:-SA)?(?: \d\.\d)?|퍼블릭 도메인|Public Domain)", caption, re.I)
     parts = []

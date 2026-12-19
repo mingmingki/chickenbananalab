@@ -166,20 +166,24 @@ def run_one(client, work, draft_only=False, revision=False):
     if test.format!="JPEG" or test.width<1000 or test.height<500:
         raise ValueError("invalid thumbnail")
     post.thumbnail.save("company-"+work.key[4:20]+".jpg",ContentFile(image_bytes),save=False)
-    post.content += "<p><small>대표 이미지: AI로 생성한 설명용 이미지이며 실제 제품이나 발표 현장 사진이 아닙니다.</small></p>"
+    post.content += "<p><small>대표 이미지: 설명용 그림이며 실제 제품이나 발표 현장 사진이 아닙니다.</small></p>"
     post.ai_review_passed=True
     post.ai_review_note="공식 출처·근거·기계 품질·독립 편집 검수·원본 생성 이미지 확인"
     # 사장님이 센터에서 '검수 통과 글 자동 공개'를 켰을 때만 공개한다(기본 꺼짐).
     from core.business_ops import archive_generated
     scope=r"(?i)(BIM|IFC|Revit|Navisworks|Archicad|LOD|건설|건축|물량산출|시공|도면|실행예산)"
     in_scope=bool(re.search(scope,title) and re.search(scope,strip_tags(html)))
-    post.is_published=BusinessPolicy.current().auto_publish and not draft_only and not revision and in_scope
+    auto_publish=BusinessPolicy.current().auto_publish and not draft_only and not revision and in_scope
+    post.is_published=False
     post.save(update_fields=["thumbnail","content","ai_review_passed","ai_review_note","is_published"])
     archive_generated(image_bytes,title,url,"건설·BIM" if in_scope else "테크·AI")
-    work.status="done" if post.is_published else "review"
-    work.detail="출처 및 품질 검수 통과. "+("자체 사이트 공개 완료." if post.is_published else "비공개 초안으로 저장했습니다. 읽어 보고 공개해 주세요.")
+    # 바로 공개하지 않고, 사람이 글을 올리는 시간대에 간격을 두고 공개 예약한다(core.natural_post).
+    from core import natural_post
+    plan=natural_post.schedule(post,"business_content") if auto_publish else None
+    work.status="done" if plan else "review"
+    work.detail="출처 및 품질 검수 통과. "+(("자체 사이트 공개 예약 "+timezone.localtime(plan.due_at).strftime("%m-%d %H:%M")+".") if plan else "비공개 초안으로 저장했습니다. 읽어 보고 공개해 주세요.")
     work.save(update_fields=["status","detail","updated_at"])
-    return "published" if post.is_published else "draft_passed"
+    return "scheduled" if plan else "draft_passed"
 
 class Command(BaseCommand):
     help="Fetch global official AEC sources and Apple news; prepare free promotion drafts without external posting."

@@ -410,7 +410,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block content %}
 
 <style>
-    .post-ai-review {
+    .post-check-note {
         margin-top: 18px;
         padding: 14px 16px;
         border-radius: 16px;
@@ -421,13 +421,13 @@ document.addEventListener("DOMContentLoaded", function () {
         line-height: 1.6;
     }
 
-    .post-ai-review.passed {
+    .post-check-note.passed {
         border-color: #bbf7d0;
         background: #f0fdf4;
         color: #14532d;
     }
 
-    .post-ai-review p {
+    .post-check-note p {
         margin: 6px 0 0;
     }
 
@@ -736,7 +736,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         {% if user.is_staff or user.is_superuser %}
             {% if post.ai_review_passed is not None %}
-                <div class="post-ai-review {% if post.ai_review_passed %}passed{% else %}failed{% endif %}">
+                <div class="post-check-note {% if post.ai_review_passed %}passed{% else %}failed{% endif %}">
                     <strong>
                         {% if post.ai_review_passed %}AI 글 품질 검토 통과{% else %}AI 글 품질 검토 미달 · 지금은 공개할 수 없습니다{% endif %}
                     </strong>

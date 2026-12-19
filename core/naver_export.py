@@ -56,7 +56,7 @@ DROP_TAGS = {
     "label", "svg", "canvas", "audio", "source", "object", "embed", "head", "title", "meta", "link",
 }
 KEEP_STYLE_PROPS = {"color", "background-color", "font-weight", "font-style", "text-decoration"}
-POINT_CLASSES = {"cbl-ai-point", "blue-point"}
+POINT_CLASSES = {"post-point", "cbl-ai-point", "blue-point"}
 BULLETS = ("•", "◦", "▪")
 
 
@@ -153,10 +153,10 @@ class _Converter:
             return f'<a href="{_attr(href)}" style="{LINK_STYLE}">{inner}</a>'
         if classes & POINT_CLASSES or any(c.startswith("cbl-point-") for c in classes):
             style = f"font-weight:bold;color:{_point_color(node, self.theme)};"
-            if "cbl-ai-point" in classes:
+            if classes & {"post-point", "cbl-ai-point"}:
                 style += "text-decoration:underline;"
             return f'<strong style="{style}"><font color="{_point_color(node, self.theme)}">{inner}</font></strong>'
-        if name == "mark" or "cbl-ai-highlight" in classes or classes & set(HIGHLIGHTS):
+        if name == "mark" or classes & {"post-mark", "cbl-ai-highlight"} or classes & set(HIGHLIGHTS):
             color = _highlight_color(node, self.theme)
             return f'<strong style="font-weight:bold;"><span style="background-color:{color};font-weight:bold;">{inner}</span></strong>'
         if name in ("strong", "b"):
@@ -202,15 +202,15 @@ class _Converter:
         name = node.name
         classes = _classes(node)
 
-        if classes & {"ai-inline-image-block", "editor-image-wrap"} or name == "figure":
+        if classes & {"post-figure", "ai-inline-image-block", "editor-image-wrap"} or name == "figure":
             return self.figure(node)
         if name == "img":
             return self.image(node)
-        if "cbl-ai-emphasis-box" in classes:
+        if classes & {"post-callout", "cbl-ai-emphasis-box"}:
             inner = self.container(node)
             return [self.box(inner)] if inner else []
         if name == "p":
-            if "ai-inline-image-caption" in classes:
+            if classes & {"post-figure-caption", "ai-inline-image-caption"}:
                 return self.caption(node)
             if _has_block_child(node):
                 return self.container(node)
@@ -279,7 +279,7 @@ class _Converter:
         for img in node.find_all("img"):
             out.extend(self.image(img))
         for cap in node.find_all(["figcaption", "p"]):
-            if cap.name == "figcaption" or "ai-inline-image-caption" in _classes(cap) or cap.get_text(strip=True):
+            if cap.name == "figcaption" or _classes(cap) & {"post-figure-caption", "ai-inline-image-caption"} or cap.get_text(strip=True):
                 out.extend(self.caption(cap))
         return out
 

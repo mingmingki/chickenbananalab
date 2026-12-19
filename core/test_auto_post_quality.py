@@ -279,7 +279,7 @@ class GeneratedTextPolishTests(TestCase):
         self.assertEqual(_cbl_visual_add_highlights(marked, random.Random(1), "cbl-highlight-yellow"), marked)
 
         highlighted = _cbl_visual_add_highlights(paragraph, random.Random(1), "cbl-highlight-yellow")
-        self.assertRegex(highlighted, r'<span class="cbl-ai-highlight cbl-highlight-yellow">[^<,][^<]*[.]</span>')
+        self.assertRegex(highlighted, r'<span class="post-mark cbl-highlight-yellow">[^<,][^<]*[.]</span>')
 
     def test_next_post_teasers_count_as_filler(self):
         html = guide_html(extra="<p>다음번에는 다른 사례를 살펴보겠습니다. 다음 글에서 이어서 알아보겠습니다.</p>" * 2)
