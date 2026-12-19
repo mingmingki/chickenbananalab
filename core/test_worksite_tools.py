@@ -78,7 +78,11 @@ class WorksitePageTests(TestCase):
     def test_home_has_tools_card_and_footer_link(self):
         html = self.client.get("/").content.decode("utf-8")
         self.assertIn('href="/tools/"', html)
-        self.assertIn("<strong>실무도구</strong>", html)
+        # 2026-12-19: 위 카테고리 칸이 아니라 아래 서비스 카드(건설 실무도구)에 있다.
+        self.assertNotIn("<strong>실무도구</strong>", html)
+        section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
+        self.assertIn('<h2 class="cbl-svc-title">건설 실무도구</h2>', section)
+        self.assertIn('class="cbl-svc-btn" href="/tools/"', section)
         self.assertIn("실무도구 · 양식", html)
 
     def test_sitemap_lists_tools_page(self):

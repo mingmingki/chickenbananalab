@@ -761,8 +761,9 @@ EN_TEXT.update({
     "무료 양식": "Free forms",
     "회사에 맞게 고쳐 써도 돼요. 필요한 양식이나 업무 자동화가 있으면 알려 주세요.": "Feel free to adapt them for your company. Tell us which forms or automations you need.",
     "실무도구 · 양식": "Worksite tools & forms",
-    "건설 계산기, 수량산출,": "Calculators, takeoff,",
-    "현장 양식 PDF·한글·Word": "site forms in PDF·Hangul·Word",
+    "건설 실무도구": "Worksite tools",
+    "계산기로 물량을 바로 내고, 현장 양식은 PDF·한글·Word로 받습니다.": "Get quantities from free calculators and download site forms in PDF, Hangul or Word.",
+    "바로 쓰기": "Use now",
     # 양식 이름 · 설명
     "작업일보": "Daily work report",
     "주간 공정표": "Weekly schedule",
