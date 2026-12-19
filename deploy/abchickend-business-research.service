@@ -1,0 +1,19 @@
+[Unit]
+Description=ABCHICKEND AI HQ network duties (public market research, dev status; read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pminki3
+Group=pminki3
+WorkingDirectory=/home/pminki3/chickenbananalab
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/home/pminki3/chickenbananalab/venv/bin/python manage.py run_business_online_duties --skip-checks
+TimeoutStartSec=300
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/pminki3/chickenbananalab
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077

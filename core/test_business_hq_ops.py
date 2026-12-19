@@ -1,4 +1,5 @@
 """10~11차: 수익 최적화, AI 자율 운영(예산 강제 한도·긴급 중지·CEO 배정·복구), AI 본부 화면."""
+import json
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -171,10 +172,52 @@ class AutonomyTests(TestCase):
         self.assertEqual((stuck.status, stuck.error_code, app_job.state, app_job.claim_token), ("failed", "WORKER_INTERRUPTED", "paused", None))
 
     def test_sub_duty_failure_is_reported_not_hidden(self):
+        BusinessJob.objects.filter(key="agent_research").update(state="active")
         with patch("core.business_research.scheduled_scan", side_effect=RuntimeError("boom")), \
+                patch("core.business_market.scheduled_scan", return_value=0), \
                 self.assertLogs("core.business_autonomy", level="ERROR"):
-            result = autonomy.research_duties()
+            result = autonomy.online_duties()
         self.assertEqual(result["hq_errors"], ["global_scan"])
+        self.assertGreater(result["opportunities_scored"], 0)
+
+    def test_scheduler_handlers_never_touch_the_network(self):
+        # 예약 실행기는 인터넷이 막혀 있다(PrivateNetwork). 조회는 별도 서비스에서만.
+        BusinessJob.objects.filter(key__in=["agent_research", "agent_app", "agent_ceo"]).update(state="active")
+        with patch("core.business_research.scheduled_scan") as scan, patch("core.business_market.scheduled_scan") as charts, \
+                patch("core.business_planner.process_ai_reviews") as review, patch("core.business_planner.sync_github") as github:
+            HANDLERS["agent_research"]()
+            HANDLERS["agent_app"]()
+        for mock in (scan, charts, review, github):
+            mock.assert_not_called()
+
+    def test_online_duties_follow_employee_switches_and_halt(self):
+        BusinessProject.objects.create(name="Repo", github_repo="octo/app")
+        with patch("core.business_research.scheduled_scan", return_value={"research_requests": 4}) as scan, \
+                patch("core.business_market.scheduled_scan", return_value=2) as charts, \
+                patch("core.business_planner.process_ai_reviews", return_value=1) as review, \
+                patch("core.business_planner.sync_github") as github:
+            self.assertEqual(autonomy.online_duties(), {"hq_errors": []})
+            BusinessJob.objects.filter(key="agent_research").update(state="active")
+            result = autonomy.online_duties()
+            self.assertEqual((result["research_requests"], result["market_chart_attempts"]), (4, 2))
+            self.assertNotIn("github_checked", result)
+            review.assert_not_called()
+            BusinessJob.objects.filter(key="agent_app").update(state="active")
+            result = autonomy.online_duties()
+            self.assertEqual((result["ai_reviews"], result["github_checked"]), (1, 1))
+            autonomy.set_halt(True)
+            calls = scan.call_count
+            self.assertEqual(autonomy.online_duties(), {"halted": True})
+            self.assertEqual(scan.call_count, calls)
+        self.assertEqual(charts.call_count, 2)
+        github.assert_called_once()
+
+    def test_online_duties_command_prints_json(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command("run_business_online_duties", stdout=out)
+        self.assertEqual(json.loads(out.getvalue()), {"hq_errors": []})
 
 
 class HQViewTests(TestCase):

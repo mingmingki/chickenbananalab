@@ -247,18 +247,17 @@ def run_duty(name, fn, errors):
 
 
 def research_duties():
+    """예약 실행기 안(인터넷 차단)에서 하는 리서치 일: 저장된 자료로 다시 평가만 한다.
+    공개 자료 조회는 online_duties()가 별도 서비스(abchickend-business-research)에서 한다."""
     from .business_opportunity import score_all
-    from .business_research import scheduled_scan
     errors = []
-    scan = run_duty("global_scan", scheduled_scan, errors) or {}
     scored = run_duty("score", score_all, errors)
-    return {**(scan if isinstance(scan, dict) else {}), "opportunities_scored": scored or 0, "hq_errors": errors}
+    return {"opportunities_scored": scored or 0, "hq_errors": errors}
 
 
 def app_duties(now=None):
-    """CEO가 1순위로 고른 후보의 기획서를 하루 하나까지 만든다. AI 보강·GitHub 확인도 여기서."""
-    from .business_planner import create_plan, process_ai_reviews, sync_github
-    from .business_flow_models import BusinessProject
+    """CEO가 1순위로 고른 후보의 기획서를 하루 하나까지 만든다. 인터넷이 필요한 AI 보강·GitHub 확인은 online_duties()."""
+    from .business_planner import create_plan
     now = now or timezone.now()
     errors = []
     made = 0
@@ -273,12 +272,36 @@ def app_duties(now=None):
                     made += 1
                     work.status, work.detail = "review", "기획서를 만들었습니다. 사장님 개발 승인을 기다립니다."
                     work.save(update_fields=["status", "detail", "updated_at"])
-    reviewed = run_duty("ai_review", lambda: process_ai_reviews(now=now), errors)
-    synced = 0
-    for project in BusinessProject.objects.exclude(github_repo="")[:3]:
-        run_duty("github", lambda: sync_github(project, now=now), errors)
-        synced += 1
-    return {"plans_created": made, "ai_reviews": reviewed or 0, "github_checked": synced, "hq_errors": errors}
+    return {"plans_created": made, "hq_errors": errors}
+
+
+def online_duties(now=None):
+    """인터넷이 필요한 직원 일. 예약 실행기는 인터넷이 막혀 있어서 별도 1시간 주기 서비스가 부른다.
+    화면의 직원 켜기/끄기와 전체 긴급 중지를 그대로 따른다. 외부에 쓰는 일은 없다(읽기·조회만)."""
+    from .business_flow_models import BusinessProject
+    now = now or timezone.now()
+    if _halted():
+        return {"halted": True}
+    errors = []
+    result = {}
+    if _active("agent_research"):
+        from .business_market import scheduled_scan as chart_scan
+        from .business_opportunity import score_all
+        from .business_research import scheduled_scan
+        scan = run_duty("global_scan", lambda: scheduled_scan(now=now), errors) or {}
+        charts = run_duty("market_charts", lambda: chart_scan(now), errors)
+        scored = run_duty("score", lambda: score_all(now=now), errors)
+        result.update(scan if isinstance(scan, dict) else {}, market_chart_attempts=charts or 0, opportunities_scored=scored or 0)
+    if _active("agent_app"):
+        from .business_planner import process_ai_reviews, sync_github
+        result["ai_reviews"] = run_duty("ai_review", lambda: process_ai_reviews(now=now), errors) or 0
+        synced = 0
+        for project in BusinessProject.objects.exclude(github_repo="")[:3]:
+            run_duty("github", lambda: sync_github(project, now=now), errors)
+            synced += 1
+        result["github_checked"] = synced
+    result["hq_errors"] = errors
+    return result
 
 
 def distribution_duties():
