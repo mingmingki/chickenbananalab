@@ -20,7 +20,7 @@ from core.business_connection_models import BusinessDataAudit
 from core.business_editorial_models import BusinessEditorialRequest
 from core.business_flow_models import BusinessPolicy, BusinessProject, BusinessPromotion, BusinessPromotionDay
 from core.management.commands import run_business_content_agent as news
-from core.models import BusinessJob, Post, VisitLog
+from core.models import BusinessJob, Post, PostPublishPlan, VisitLog
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15"
 FACTS = "사진에서 얼굴을 찾아 자동으로 보정\n네 컷 사진 만들기\n인터넷 없이 기기에서 처리"
@@ -411,8 +411,12 @@ class AgentTests(FlowCase):
                        "paragraphs": [{"heading": "소제목", "text": "BIM 현장 적용 제안입니다. " * 10, "evidence": 'group purchases for "subscriptions"'}] * 3}
             with patch.object(news, "call_text", side_effect=[article, {"passed": True, "score": 10, "critical": []}]), \
                     patch.object(news, "check_auto_post", return_value=[]):
-                self.assertEqual(news.run_one(client, work), "published" if allowed else "draft_passed")
-            self.assertEqual(Post.objects.get(title=article["title"]).is_published, allowed)
+                self.assertEqual(news.run_one(client, work), "scheduled" if allowed else "draft_passed")
+            post = Post.objects.get(title=article["title"])
+            # 바로 공개하지 않고 자연스러운 시간에 공개 예약한다.
+            self.assertFalse(post.is_published)
+            self.assertEqual(PostPublishPlan.objects.filter(post=post, state="waiting").exists(), allowed)
+            self.assertNotIn("AI로 생성", post.content)
 
 
 class DevStatusTests(FlowCase):

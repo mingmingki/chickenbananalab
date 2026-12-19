@@ -110,7 +110,7 @@ def make_payload(req):
                 data,width,height=normalize_image(draft["image"])
                 if width>=1000 and height>=500:
                     image=base64.b64encode(data).decode()
-                    draft["content"]+="<p><small>대표 이미지: AI가 생성한 설명용 이미지이며 실제 제품·발표 현장 사진이 아닙니다.</small></p>"
+                    draft["content"]+="<p><small>대표 이미지: 설명용 그림이며 실제 제품·발표 현장 사진이 아닙니다.</small></p>"
                 else:
                     draft["review_note"]+=" · 사진 해상도 미달"
             except Exception:

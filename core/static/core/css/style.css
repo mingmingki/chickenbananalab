@@ -3979,7 +3979,7 @@ a {
 }
 
 /* ================================
-   AI 자동글 생성 팝업
+   글쓰기 도우미 팝업
 ================================ */
 
 .manage-menu-button {
@@ -5141,14 +5141,14 @@ a {
     background: #000000;
 }
 
-/* AI generated inline images */
+/* Inline figures */
 
-.ai-inline-image-block {
+.post-figure {
     margin: 34px 0;
     text-align: center;
 }
 
-.ai-inline-image-block img {
+.post-figure img {
     display: block;
     width: 100%;
     max-width: 860px;
@@ -5158,7 +5158,7 @@ a {
     box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
 }
 
-.ai-inline-image-caption {
+.post-figure-caption {
     margin-top: 10px;
     text-align: center;
     font-size: 14px;
@@ -5192,7 +5192,7 @@ a {
 }
 
 /* ================================
-   AI generated post readability
+   Post readability
 ================================ */
 
 .editor-output .blue-point {
@@ -5256,15 +5256,15 @@ a {
 }
 
 /* ================================
-   AI generated inline images
+   Inline figures
 ================================ */
 
-.ai-inline-image-block {
+.post-figure {
     margin: 34px 0;
     text-align: center;
 }
 
-.ai-inline-image-block img {
+.post-figure img {
     display: block;
     width: 100%;
     max-width: 860px;
@@ -5274,7 +5274,7 @@ a {
     box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
 }
 
-.ai-inline-image-caption {
+.post-figure-caption {
     margin-top: 10px;
     text-align: center;
     font-size: 14px;
@@ -5309,7 +5309,7 @@ a {
     font-weight: 700;
 }
 
-/* AI modal layout adjustment */
+/* Modal layout adjustment */
 
 .ai-form-grid {
     grid-template-columns: 1fr 130px 150px;
@@ -6739,7 +6739,7 @@ a {
 }
 
 /* ================================
-   AI loading overlay
+   Loading overlay
 ================================ */
 
 .ai-loading-overlay {
@@ -6878,7 +6878,7 @@ a {
 }
 
 /* ================================
-   AI loading overlay
+   Loading overlay
 ================================ */
 
 .ai-loading-overlay {
@@ -7039,7 +7039,7 @@ a {
 }
 
 /* ================================
-   AI keyword recommendation
+   Keyword recommendation
 ================================ */
 
 .ai-keyword-label-row {
@@ -7177,7 +7177,7 @@ a {
 }
 
 /* ================================
-   AI keyword recommendation - modern
+   Keyword recommendation - modern
 ================================ */
 
 .ai-keyword-label-row {
@@ -7464,7 +7464,7 @@ a {
 }
 
 /* ================================
-   Selected AI keywords summary
+   Selected keywords summary
 ================================ */
 
 .ai-selected-keyword-summary {
@@ -8473,7 +8473,7 @@ a.save-btn {
 
 
 /* ================================
-   AI 자동글 생성 - 영어버전 옵션
+   글쓰기 도우미 - 영어버전 옵션
 ================================ */
 
 .ai-option-box .ai-english-option {
@@ -8942,7 +8942,7 @@ a.save-btn {
 }
 
 /* =========================================================
-   AI 자동생성 설정 select/input 높이 강제 보정 v2
+   글쓰기 설정 select/input 높이 강제 보정 v2
    - 자동 생성 간격(select)과 카테고리별 추천키워드 수(number) 높이 통일
    - Safari/Chrome 기본 select UI 차이 방지
 ========================================================= */
@@ -9530,8 +9530,8 @@ form:has(.dashboard-btn-shorts) {
 
 
 /* CBL_HUMAN_VISUAL_STYLE_START */
-/* AI 자동글 사람 느낌 시각 강조 */
-.cbl-ai-human-style {
+/* 본문 시각 강조 */
+.post-body {
     --cbl-point-color: #2563eb;
     --cbl-highlight-color: rgba(255, 230, 109, 0.68);
     --cbl-soft-bg: rgba(37, 99, 235, 0.06);
@@ -9542,62 +9542,62 @@ form:has(.dashboard-btn-shorts) {
     word-break: keep-all;
 }
 
-.cbl-ai-human-style.cbl-human-theme-blue {
+.post-body.post-theme-blue {
     --cbl-point-color: #2563eb;
     --cbl-highlight-color: rgba(255, 230, 109, 0.70);
     --cbl-soft-bg: rgba(37, 99, 235, 0.065);
 }
 
-.cbl-ai-human-style.cbl-human-theme-teal {
+.post-body.post-theme-teal {
     --cbl-point-color: #0f766e;
     --cbl-highlight-color: rgba(190, 242, 100, 0.58);
     --cbl-soft-bg: rgba(15, 118, 110, 0.065);
 }
 
-.cbl-ai-human-style.cbl-human-theme-violet {
+.post-body.post-theme-violet {
     --cbl-point-color: #7c3aed;
     --cbl-highlight-color: rgba(251, 207, 232, 0.72);
     --cbl-soft-bg: rgba(124, 58, 237, 0.06);
 }
 
-.cbl-ai-human-style.cbl-human-theme-amber {
+.post-body.post-theme-amber {
     --cbl-point-color: #b45309;
     --cbl-highlight-color: rgba(191, 219, 254, 0.72);
     --cbl-soft-bg: rgba(180, 83, 9, 0.06);
 }
 
-.cbl-ai-human-style h2,
-.cbl-ai-human-style h3 {
+.post-body h2,
+.post-body h3 {
     font-family: var(--cbl-heading-font);
     letter-spacing: -0.035em;
 }
 
-.cbl-ai-human-style h2 {
+.post-body h2 {
     margin-top: 2.05em;
     margin-bottom: 0.72em;
     line-height: 1.35;
 }
 
-.cbl-ai-human-style h3 {
+.post-body h3 {
     margin-top: 1.55em;
     margin-bottom: 0.55em;
     line-height: 1.42;
 }
 
-.cbl-ai-human-style p {
+.post-body p {
     line-height: 1.92;
     letter-spacing: -0.012em;
 }
 
-.cbl-ai-human-style p + p {
+.post-body p + p {
     margin-top: 1.06em;
 }
 
-.cbl-ai-human-style p:nth-of-type(4n+2) {
+.post-body p:nth-of-type(4n+2) {
     margin-top: 1.28em;
 }
 
-.cbl-ai-human-style .cbl-ai-point {
+.post-body .post-point {
     color: var(--cbl-point-color);
     font-weight: 900;
     text-decoration: underline;
@@ -9606,7 +9606,7 @@ form:has(.dashboard-btn-shorts) {
     text-decoration-color: color-mix(in srgb, var(--cbl-point-color) 34%, transparent);
 }
 
-.cbl-ai-human-style .cbl-ai-highlight {
+.post-body .post-mark {
     display: inline;
     padding: 0 0.08em 0.03em;
     border-radius: 0.18em;
@@ -9623,28 +9623,28 @@ form:has(.dashboard-btn-shorts) {
     -webkit-box-decoration-break: clone;
 }
 
-.cbl-ai-human-style .cbl-highlight-yellow {
+.post-body .cbl-highlight-yellow {
     background:
         linear-gradient(to top, rgba(255, 230, 109, 0.72) 0%, rgba(255, 230, 109, 0.72) 46%, transparent 46%, transparent 100%);
 }
 
-.cbl-ai-human-style .cbl-highlight-green {
+.post-body .cbl-highlight-green {
     background:
         linear-gradient(to top, rgba(190, 242, 100, 0.58) 0%, rgba(190, 242, 100, 0.58) 46%, transparent 46%, transparent 100%);
 }
 
-.cbl-ai-human-style .cbl-highlight-pink {
+.post-body .cbl-highlight-pink {
     background:
         linear-gradient(to top, rgba(251, 207, 232, 0.72) 0%, rgba(251, 207, 232, 0.72) 46%, transparent 46%, transparent 100%);
 }
 
-.cbl-ai-human-style .cbl-highlight-sky {
+.post-body .cbl-highlight-sky {
     background:
         linear-gradient(to top, rgba(191, 219, 254, 0.72) 0%, rgba(191, 219, 254, 0.72) 46%, transparent 46%, transparent 100%);
 }
 
-.cbl-ai-human-style ul,
-.cbl-ai-human-style ol {
+.post-body ul,
+.post-body ol {
     margin-top: 1em;
     margin-bottom: 1.25em;
     padding: 1.05em 1.2em 1.05em 1.55em;
@@ -9652,17 +9652,17 @@ form:has(.dashboard-btn-shorts) {
     background: var(--cbl-soft-bg);
 }
 
-.cbl-ai-human-style li {
+.post-body li {
     line-height: 1.78;
     margin: 0.35em 0;
 }
 
 @media (max-width: 768px) {
-    .cbl-ai-human-style p {
+    .post-body p {
         line-height: 1.82;
     }
 
-    .cbl-ai-human-style h2 {
+    .post-body h2 {
         margin-top: 1.7em;
     }
 }
@@ -9861,8 +9861,8 @@ form:has(.dashboard-btn-shorts) {
 
 /* CBL_RANDOM_PARAGRAPH_BOX_STYLE_START */
 
-/* 자동글 중간 강조 문단 박스 */
-.cbl-ai-human-style p.cbl-ai-emphasis-box {
+/* 본문 중간 강조 문단 박스 */
+.post-body p.post-callout {
     position: relative;
     margin: 1.55em 0 !important;
     padding: 1.15em 1.25em 1.15em 1.35em;
@@ -9878,7 +9878,7 @@ form:has(.dashboard-btn-shorts) {
     line-height: 1.86;
 }
 
-.cbl-ai-human-style p.cbl-ai-emphasis-box::before {
+.post-body p.post-callout::before {
     content: "";
     position: absolute;
     top: 14px;
@@ -9893,7 +9893,7 @@ form:has(.dashboard-btn-shorts) {
 }
 
 @media (max-width: 768px) {
-    .cbl-ai-human-style p.cbl-ai-emphasis-box {
+    .post-body p.post-callout {
         margin: 1.35em 0 !important;
         padding: 1em 1.05em 1em 1.15em;
         border-left-width: 4px;

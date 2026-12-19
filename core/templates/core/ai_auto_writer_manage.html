@@ -15,7 +15,7 @@
             <p>
                 대기열 키워드로 설정한 간격마다 글을 1개씩 씁니다.
                 {% if ai_auto_setting.publish_immediately %}
-                    품질·가치 검토를 통과한 글만 저장되고, 저장되면 바로 공개됩니다.
+                    품질·가치 검토를 통과한 글은 사람이 올리는 시간대(08~23시)에 간격을 두고 공개됩니다.
                 {% else %}
                     품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
                 {% endif %}
@@ -110,9 +110,9 @@
                         태그 자동 생성
                     </label>
                     <label class="aw-option">
-                        {# 켜면 가치 검토를 통과한 시간별 자동글을 바로 공개한다(run_ai_auto_writer.write_item). #}
+                        {# 켜면 가치 검토를 통과한 시간별 자동글을 공개 예약한다(core.natural_post.schedule). #}
                         <input type="checkbox" name="publish_immediately" {% if ai_auto_setting.publish_immediately %}checked{% endif %}>
-                        검토 통과한 글 바로 공개
+                        검토 통과한 글 자동 공개
                     </label>
                 </div>
                 <p class="aw-options-note">
