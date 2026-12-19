@@ -41,7 +41,7 @@
     <link rel="alternate" type="application/rss+xml" title="{{ site_name }} 최신 글" href="{{ site_origin }}/rss/">
     {% block head_extra %}{% endblock %}
 
-    <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261219-natural">
+    <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=20261219-profile">
     <style>
       /* 헤더 로고: 닭과 ABCHICKEND 글자가 붙어 있는 원래 로고 이미지 한 장 */
       .cbl-header-v7-brand img.cbl-brand-logo{width:auto!important;height:66px!important;min-width:0!important;max-width:100%!important;object-fit:contain!important;object-position:left center!important}
@@ -1288,11 +1288,24 @@
           <button type="button" class="account-avatar-btn" id="accountMenuButton" aria-label="회원 메뉴">
             {{ user.username|first|upper }}
           </button>
-          <div class="account-dropdown" id="accountDropdown">
-            <div class="account-info"><strong>{{ user.username }}</strong><span>회원 계정</span></div>
-            <button type="button" class="account-dropdown-link" onclick="openAccountModal()">계정관리</button>
-            {% if user.is_staff %}<a class="account-dropdown-link" href="{% url 'admin_home' %}" data-prerender-on-open>홈페이지 관리</a><a class="account-dropdown-link" href="{% url 'business_center' %}">AI 비즈니스 센터</a>{% endif %}
-            <form method="post" action="{% url 'logout' %}" class="account-logout-form">{% csrf_token %}<button type="submit">로그아웃</button></form>
+          {% comment %}2026-12-19 "프로필 누르면 abchickendblog처럼": 블로그와 같은 흰 카드 메뉴.
+            예전 이름(account-dropdown)에는 모바일에서 검은 카드로 덮어쓰는 규칙이 여러 겹 남아 있어 새 이름을 쓴다.{% endcomment %}
+          <div class="cbl-acct-pop" id="accountDropdown">
+            <p class="cbl-acct-name"><b>{% firstof user.profile.nickname user.username %}</b>{% if user.is_staff %}<span class="cbl-acct-role">운영자</span>{% endif %}<small>{% firstof user.email user.username %}</small></p>
+            {% if user.is_staff %}
+            <a class="cbl-acct-link" href="{% url 'post_create' %}">새 글 쓰기</a>
+            <a class="cbl-acct-link" href="{% url 'site_stats' %}">사이트 통계</a>
+            <a class="cbl-acct-link" href="{% url 'ai_post_page' %}">지금 자동글 쓰기</a>
+            <a class="cbl-acct-link" href="{% url 'ai_auto_writer_manage' %}">시간별 자동글</a>
+            <a class="cbl-acct-link" href="{% url 'admin_dashboard' %}">글 목록 관리</a>
+            <a class="cbl-acct-link" href="{% url 'video_studio' %}">영상 관리</a>
+            <hr>
+            <a class="cbl-acct-link" href="{% url 'admin_home' %}" data-prerender-on-open>홈페이지 관리</a>
+            <a class="cbl-acct-link" href="{% url 'business_center' %}">AI 비즈니스 센터</a>
+            <hr>
+            {% endif %}
+            <button type="button" class="cbl-acct-link" onclick="openAccountModal()">내 정보</button>
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="cbl-acct-link">로그아웃</button></form>
           </div>
         </div>
       {% else %}

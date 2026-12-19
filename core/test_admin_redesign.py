@@ -85,7 +85,7 @@ class AdminHomeTests(AdminTestCase):
 
     def test_account_menu_goes_straight_to_the_admin_home(self):
         html = self.client.get("/about/").content.decode()
-        self.assertIn('<a class="account-dropdown-link" href="/dashboard/home/" data-prerender-on-open>홈페이지 관리</a>', html)
+        self.assertIn('<a class="cbl-acct-link" href="/dashboard/home/" data-prerender-on-open>홈페이지 관리</a>', html)
         self.assertNotIn('id="manageModal"', html)
         self.assertNotIn("홈페이지 관리 팝업은 없앴다", html)  # 템플릿 주석이 화면에 새지 않는다
         # 관리 홈은 가벼운 모드에서 시작하고 영상 도구는 클릭할 때 원래 모달을 연다.
@@ -114,7 +114,8 @@ class AdminHomeTests(AdminTestCase):
         home = self.client.get("/dashboard/home/").content.decode()
         # 왼쪽 메뉴 하나, 관리 홈 머리글 버튼 하나
         self.assertEqual(home.count('href="/dashboard/ai-post/"'), 2)
-        self.assertEqual(self.client.get("/dashboard/").content.decode().count('href="/dashboard/ai-post/"'), 1)
+        # 글 목록: 왼쪽 메뉴 하나 + 프로필 메뉴(2026-12-19, 블로그처럼) 하나
+        self.assertEqual(self.client.get("/dashboard/").content.decode().count('href="/dashboard/ai-post/"'), 2)
         for url in ("/dashboard/home/", "/dashboard/", "/about/"):
             html = self.client.get(url).content.decode()
             self.assertNotIn("aiPostModal", html, url)
