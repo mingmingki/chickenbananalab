@@ -138,6 +138,23 @@ class IndexNowTests(TestCase):
         submit.assert_called_once()
 
 
+    def test_view_counts_do_not_notify_but_real_changes_do(self):
+        from core import indexnow
+
+        post = Post.objects.create(category="bim", title="공개 글", content="<p>a</p>", is_published=True, slug="indexnow-views")
+        with mock.patch.object(indexnow, "notify_post") as notify:
+            post.views += 1
+            post.save(update_fields=["views"])  # 글을 열 때마다 하는 저장
+            post.save(update_fields=["ai_review_note", "updated_at"])
+            notify.assert_not_called()
+            self.client.get(post.get_absolute_url())  # 글 화면을 열어도 알리지 않는다
+            notify.assert_not_called()
+            post.save(update_fields=["is_published", "updated_at"])  # 공개 예약이 공개할 때
+            post.save(update_fields=["content"])
+            post.save()
+        self.assertEqual(notify.call_count, 3)
+
+
 class TopicGuardTests(TestCase):
     def test_protective_fraud_topics_are_allowed(self):
         self.assertFalse(trending_topics.has_blocked_word("전세사기 예방을 위한 등기부등본 확인법"))

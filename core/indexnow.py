@@ -81,7 +81,14 @@ def notify_post(post):
     transaction.on_commit(lambda: threading.Thread(target=submit, args=([url],), name=f"indexnow-{post.pk}").start())
 
 
-def on_post_saved(sender, instance, **kwargs):
+# 글 내용이 바뀌지 않는 저장. 조회수(글을 열 때마다 저장)까지 알리면 같은 주소를 한 시간마다
+# 다시 보내게 되는데, 검색엔진은 바뀐 주소만 보내라고 한다(2026-12-19).
+QUIET_FIELDS = frozenset({"views", "updated_at", "ai_review_note", "ai_review_passed"})
+
+
+def on_post_saved(sender, instance, update_fields=None, **kwargs):
+    if update_fields is not None and set(update_fields) <= QUIET_FIELDS:
+        return
     try:
         notify_post(instance)
     except Exception as error:
