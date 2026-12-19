@@ -9,6 +9,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from core import calculators as calc
 from core import worksite_forms as wf
 from core.calc_models import FormDownloadStat
 from core.worksite_views import FORM_DIR, download_stats, record_download
@@ -81,9 +82,28 @@ class WorksitePageTests(TestCase):
         # 2026-12-19: 위 카테고리 칸이 아니라 아래 서비스 카드(건설 실무도구)에 있다.
         self.assertNotIn("<strong>실무도구</strong>", html)
         section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
-        self.assertIn('<h2 class="cbl-svc-title">건설 실무도구</h2>', section)
-        self.assertIn('class="cbl-svc-btn" href="/tools/"', section)
+        card = section[section.index("cbl-svc-card--tools"):]
+        self.assertIn('<h2 class="cbl-svc-title">건설 실무도구<span class="cbl-tools-badge">무료</span></h2>', card)
+        self.assertIn('class="cbl-svc-btn" href="/tools/"', card)
+        # 계산기와 양식은 카드에서 바로 열린다. 넘치는 것은 +N(전체 목록)으로 간다.
+        for tool in calc.TOOLS:
+            self.assertIn(f'href="/calc/{tool["slug"]}/"', card)
+        for form in wf.FORMS:
+            self.assertIn(f'href="/tools/forms/{form["slug"]}/"', card)
+        self.assertIn('href="/calc/" aria-label="건설계산 전체 보기"', card)
+        self.assertIn('href="/tools/#qi-forms" aria-label="건설양식 전체 보기"', card)
         self.assertIn("실무도구 · 양식", html)
+
+    def test_home_card_shortcuts_list_every_tool_once_in_site_order(self):
+        from core import worksite_nav
+
+        data = worksite_nav.home_card()
+        self.assertEqual(sorted(tab["slug"] for tab in data["calc"]), sorted(tool["slug"] for tool in calc.TOOLS))
+        self.assertEqual(sorted(tab["slug"] for tab in data["forms"]), sorted(form["slug"] for form in wf.FORMS))
+        self.assertEqual([tab["slug"] for tab in data["calc"][:3]], ["concrete", "rebar-weight", "mortar"])
+        self.assertEqual([tab["slug"] for tab in data["forms"][:2]], ["daily-report", "tbm-log"])
+        self.assertNotIn("quantity", [tab["slug"] for tab in data["calc"]])
+        self.assertEqual(data["calc"][2]["name"], "몰탈·레미탈")
 
     def test_sitemap_lists_tools_page(self):
         xml = self.client.get("/sitemap.xml").content.decode("utf-8")

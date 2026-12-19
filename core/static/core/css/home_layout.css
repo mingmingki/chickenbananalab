@@ -133,6 +133,63 @@
 }
 .cbl-svc-art svg { display: block; width: 100%; height: auto; }
 .cbl-svc-card--quantity .cbl-svc-art { width: 40%; bottom: 0; opacity: .75; }
+
+/* 건설 실무도구 카드: 설명 대신 계산기 · 양식 바로가기 두 줄. 그림은 오른쪽 위로 올려 바로가기 줄을 넓게 쓴다. */
+.cbl-svc-card--tools .cbl-svc-title { display: inline-flex; align-items: center; gap: 8px; }
+.cbl-tools-badge {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #009c97;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.cbl-svc-card--tools .cbl-svc-art { top: 12px; right: 10px; bottom: auto; width: 34%; max-width: 150px; }
+.cbl-tools-quick { position: relative; z-index: 1; display: grid; gap: 6px; width: 100%; margin: 10px 0 12px; }
+.cbl-tools-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cbl-tools-kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: #0b8a7e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cbl-tools-kind--forms { background: #17324a; }
+.cbl-tools-chips { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; height: 24px; overflow: hidden; }
+.cbl-tools-chips a,
+.cbl-tools-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #cbe7e1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .9);
+  color: #12322f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+.cbl-tools-chips a:hover { border-color: #009c97; background: #fff; color: #00756f; }
+.cbl-tools-more { padding: 0 9px; border-style: dashed; border-color: #8fd3c8; background: transparent; color: #00756f; font-weight: 800; }
+.cbl-tools-more:hover { background: #fff; border-style: solid; }
+.cbl-tools-more[hidden] { display: none; }
+.cbl-tools-chips a:focus-visible,
+.cbl-tools-more:focus-visible { outline: 3px solid rgba(9, 129, 119, .45); outline-offset: 1px; }
 .cbl-svc-card--bim .cbl-svc-art { width: 40%; bottom: -2px; opacity: .9; }
 
 @media (max-width: 1180px) {

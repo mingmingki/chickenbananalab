@@ -594,6 +594,9 @@ def home(request):
         video.group, video.label = video_tools.group_and_label(video.category)
     home_video_posts = list(home_shorts_posts) + list(home_long_videos)
 
+    # '건설 실무도구' 카드의 계산기 · 양식 바로가기
+    from . import worksite_nav
+
     return render(request, "core/home.html", {
         "latest_posts": latest_all,
         "latest_all": latest_all,
@@ -607,6 +610,7 @@ def home(request):
         "home_video_posts": home_video_posts,
         "home_shorts_posts": [video for video in home_video_posts if video.kind == "shorts"],
         "home_long_videos": [video for video in home_video_posts if video.kind != "shorts"],
+        "worksite_card": worksite_nav.home_card(),
     })
 
 
