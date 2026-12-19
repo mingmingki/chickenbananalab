@@ -1299,7 +1299,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
     </div>
   </section>
 <!-- CBL_CATEGORY_ICON_V2_START -->
-  <section class="cblx-categories cbl-cat-hard-reset{% if latest_tech %} cbl-cat-seven{% endif %}" aria-label="주요 카테고리">
+  <section class="cblx-categories cbl-cat-hard-reset{% if not latest_tech %} cbl-cat-five{% endif %}" aria-label="주요 카테고리">
     <a href="{% url 'architecture' %}">
       <span class="cblx-category-icon" aria-hidden="true">
         <svg viewBox="0 0 48 48"><path d="M8 42h32M12 42V10h15v32M27 19h9v23M17 16h5M17 23h5M17 30h5M31 25h2M31 31h2M31 37h2"></path></svg>
@@ -1349,14 +1349,6 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
       <span class="cblx-category-copy"><strong>소개</strong><small>연혁, 미션, 멤버,<br>이용 안내, 연락처</small></span>
       <em>바로가기 →</em>
     </a>
-
-    <a href="{% url 'worksite_tools' %}">
-      <span class="cblx-category-icon" aria-hidden="true">
-        <svg viewBox="0 0 48 48"><rect x="10" y="7" width="28" height="35" rx="2"></rect><path d="M18 7V4h12v3M16 18h16M16 25h16M16 32h9"></path><path d="m29 33 3 3 6-7"></path></svg>
-      </span>
-      <span class="cblx-category-copy"><strong>실무도구</strong><small>건설 계산기, 수량산출,<br>현장 양식 PDF·한글·Word</small></span>
-      <em>바로가기 →</em>
-    </a>
   </section>
   <!-- CBL_CATEGORY_ICON_V2_END -->
 
@@ -1375,11 +1367,11 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset {
   box-sizing: border-box !important;
 }
 
-/* 테크 글이 있어 테크 칸까지 7칸인 날: 넓은 화면 7칸, 중간 화면 4칸. */
-@media (min-width: 1281px) {
-  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-seven {
-    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-    column-gap: 18px !important;
+/* 테크 글이 없어 테크 칸을 뺀 날(5칸)은 넓은 화면과 중간 화면 모두 한 줄 5칸으로 맞춘다.
+   실무도구는 2026-12-19부터 아래 서비스 카드(건설 실무도구)로 옮겼다. */
+@media (min-width: 821px) {
+  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
 }
 
@@ -1400,12 +1392,6 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
   }
 }
 
-@media (min-width: 821px) and (max-width: 1280px) {
-  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-seven {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  }
-}
-
 @media (max-width: 820px) {
   main.cblx-home > section.cblx-categories.cbl-cat-hard-reset {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -1418,6 +1404,11 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     height: 136px !important;
     min-height: 136px !important;
   }
+
+  /* 폰 2칸에서 5칸이면 마지막 칸(소개)을 한 줄 전체로 펴서 빈칸을 남기지 않는다. */
+  main.cblx-home > section.cblx-categories.cbl-cat-hard-reset.cbl-cat-five > a:last-child {
+    grid-column: 1 / -1 !important;
+  }
 }
 </style>
 
@@ -1429,10 +1420,10 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     if (!cat) return;
 
     var w = window.innerWidth;
-    // 칸 수만큼 나눈다(실무도구 포함 6칸, 테크 칸이 있으면 7칸).
-    var count = Math.min(cat.children.length, 7) || 6;
+    // 칸 수만큼 나눈다(테크 칸이 빠지면 5칸).
+    var count = Math.min(cat.children.length, 6) || 6;
     var columns = 'repeat(' + count + ', minmax(0, 1fr))';
-    var gap = count > 6 ? '18px' : '26px';
+    var gap = '26px';
     var height = '154px';
 
     if (w <= 820) {
@@ -1440,7 +1431,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
       gap = '12px';
       height = '136px';
     } else if (w <= 1280) {
-      columns = 'repeat(' + (count > 6 ? 4 : 3) + ', minmax(0, 1fr))';
+      columns = 'repeat(' + (count === 5 ? 5 : 3) + ', minmax(0, 1fr))';
       gap = '16px';
       height = '154px';
     }
@@ -1456,7 +1447,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     cat.style.setProperty('box-sizing', 'border-box', 'important');
 
     Array.prototype.forEach.call(cat.children, function (item, index) {
-      if (index >= 7) {
+      if (index >= 6) {
         item.style.setProperty('display', 'none', 'important');
         return;
       }
@@ -1949,8 +1940,40 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
           <path d="M92 182H176M92 204H160M92 226H150" stroke="#c7d0f0" stroke-width="7" stroke-linecap="round"/>
         </svg></span>
     </article>
+
+    <!-- 건설 실무도구: 2026-12-19 위 카테고리 칸에서 이 카드로 옮김(/tools/ = 건설계산 · 건설양식) -->
+    <article class="cbl-svc-card cbl-svc-card--tools">
+      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect x="17" y="14" width="30" height="38" rx="5" fill="none" stroke="#009c97" stroke-width="3.2"/>
+          <path d="M25 14v-4h14v4" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M24 25h16M24 32h16M24 39h7" fill="none" stroke="#009c97" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M34 42l4 4 8-9" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg></span>
+      <h2 class="cbl-svc-title">건설 실무도구</h2>
+      <p class="cbl-svc-text">계산기로 물량을 바로 내고, 현장 양식은 PDF·한글·Word로 받습니다.</p>
+      <a class="cbl-svc-btn" href="{% url 'worksite_tools' %}">바로 쓰기 <span aria-hidden="true">→</span></a>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <rect x="172" y="38" width="208" height="236" rx="18" fill="#ffffff" stroke="#c7e8e2" stroke-width="3"/>
+          <rect x="238" y="24" width="76" height="28" rx="10" fill="#e7f7f4" stroke="#93d8cd" stroke-width="3"/>
+          <g fill="#eefaf7" stroke="#7fd0c3" stroke-width="3">
+            <rect x="204" y="80" width="26" height="26" rx="6"/><rect x="204" y="124" width="26" height="26" rx="6"/><rect x="204" y="168" width="26" height="26" rx="6"/>
+          </g>
+          <path d="M210 93l5 5 10-11M210 137l5 5 10-11" fill="none" stroke="#009c97" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M248 93H350M248 137H336M248 181H342" stroke="#cbdcd9" stroke-width="7" stroke-linecap="round"/>
+          <rect x="248" y="220" width="30" height="20" rx="6" fill="#fde2e2"/><rect x="286" y="220" width="30" height="20" rx="6" fill="#dbeafe"/><rect x="324" y="220" width="30" height="20" rx="6" fill="#e0e7ff"/>
+          <rect x="50" y="120" width="144" height="172" rx="20" fill="#ffffff" stroke="#c7e8e2" stroke-width="3"/>
+          <rect x="68" y="138" width="108" height="38" rx="9" fill="#0b8a7e"/>
+          <path d="M126 157H160" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+          <g fill="#e3f4f1">
+            <rect x="68" y="190" width="30" height="22" rx="6"/><rect x="107" y="190" width="30" height="22" rx="6"/><rect x="146" y="190" width="30" height="22" rx="6"/>
+            <rect x="68" y="220" width="30" height="22" rx="6"/><rect x="107" y="220" width="30" height="22" rx="6"/><rect x="146" y="220" width="30" height="22" rx="6"/>
+            <rect x="68" y="250" width="30" height="22" rx="6"/><rect x="107" y="250" width="30" height="22" rx="6"/>
+          </g>
+          <rect x="146" y="250" width="30" height="22" rx="6" fill="#009c97"/>
+        </svg></span>
+    </article>
   </section>
-  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}">
+  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261219-tools-card">
 
   <script>
     function cblOpenHomeServiceModal(modalId) {

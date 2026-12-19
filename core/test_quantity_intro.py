@@ -63,12 +63,14 @@ class HomeLayoutTests(TestCase):
     def test_service_cards_share_one_structure_and_keep_their_actions(self):
         html = self.client.get("/").content.decode()
         section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
-        # 4개 서비스 카드 + AI수량산출 카드 바로 아래 BIM PRO 카드(2026-12-18)
-        self.assertEqual(section.count('class="cbl-svc-card '), 5)
+        # 4개 서비스 카드 + AI수량산출 카드 바로 아래 BIM PRO 카드(2026-12-18) + 건설 실무도구(2026-12-19)
+        self.assertEqual(section.count('class="cbl-svc-card '), 6)
         for part in ('class="cbl-svc-icon', 'class="cbl-svc-title"', 'class="cbl-svc-text"', 'class="cbl-svc-btn'):
-            self.assertEqual(section.count(part), 5, part)
+            self.assertEqual(section.count(part), 6, part)
         cards = [c.split('"')[0] for c in section.split('class="cbl-svc-card ')[1:]]
         self.assertEqual(cards[:2], ["cbl-svc-card--quantity", "cbl-svc-card--bim"])
+        self.assertEqual(cards[-1], "cbl-svc-card--tools")
+        self.assertIn('class="cbl-svc-btn" href="/tools/"', section)
         self.assertIn('class="cbl-svc-btn" href="/bim-pro/"', section)
         self.assertIn('class="cbl-svc-btn" href="/job/"', section)
         self.assertNotIn("cblOpenBetaGate('job')", section)
