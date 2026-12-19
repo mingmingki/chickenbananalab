@@ -18,7 +18,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-from . import shorts_edit, shorts_engine
+from . import post_voice, shorts_edit, shorts_engine
 from .shorts_engine import ShortsError, ffmpeg_bin, has_korean_font  # noqa: F401
 
 TEAL = (10, 163, 148)
@@ -74,7 +74,8 @@ def source_for_post(post):
     tags = [t.strip() for t in str(getattr(post, "tags", "") or "").split(",") if t.strip()]
     return shorts_engine.Source(
         key=str(post.pk),
-        title=post.title,
+        # 제목 끝 이모지는 쇼츠 글꼴에 없어 □로 나오고 음성으로도 읽히므로 뗀다(2026-12-19).
+        title=post_voice.strip_emojis(post.title),
         category=_category_label(post),
         html=post.content or "",
         summary=getattr(post, "summary", "") or "",
