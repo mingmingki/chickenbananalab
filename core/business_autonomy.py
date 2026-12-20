@@ -66,17 +66,30 @@ def assign(now=None):
     """우선순위에 따라 직원에게 일을 나눈다. 같은 일은 열려 있는 동안 다시 만들지 않는다."""
     now = now or timezone.now()
     made = []
+    for task in BusinessWorkItem.objects.filter(key__startswith="hq:agent_app:plan:").exclude(status="done"):
+        o = BusinessOpportunity.objects.filter(key=task.payload.get("key")).first()
+        if not o or o.status != "candidate" or o.plans.exists() or (o.overlap or {}).get("level") == "high":
+            task.status, task.detail = "done", "후보 상태가 바뀌어 기획 대기를 종료했습니다."
+            task.save(update_fields=["status", "detail", "updated_at"])
+    for task in BusinessWorkItem.objects.filter(key__startswith="hq:agent_ceo:approve:").exclude(status="done"):
+        o = BusinessOpportunity.objects.filter(key=task.payload.get("key")).first()
+        if not o or o.status == "dropped" or not o.plans.filter(state="draft").exists():
+            task.status, task.detail = "done", "기획 승인 대기가 종료되었습니다."
+            task.save(update_fields=["status", "detail", "updated_at"])
+    from .business_pipeline import next_candidate
+    candidate = next_candidate()
     top = priorities(3)
     for p in top:
         if p["needs_evidence"] and p["rank"] == 1:
             made.append(_assign("agent_research", f"evidence:{p['key']}", f"근거 보강: {p['title']}",
                                 "App Store 경쟁 앱·Hacker News 관심 글을 다시 조사해 추정 점수를 실측으로 바꿉니다.", "queued", 3, p))
-        if p["action"] == "MVP 기획서 작성" and p["rank"] == 1:
-            made.append(_assign("agent_app", f"plan:{p['key']}", f"MVP 기획서: {p['title']}",
-                                "제품 직원이 기획서·개발 지시문을 만듭니다. 사장님 승인 전에는 개발하지 않습니다.", "queued", 3, p))
         if p["action"] == "사장님 개발 승인 대기":
             made.append(_assign("agent_ceo", f"approve:{p['key']}", f"개발 승인 검토: {p['title']}",
                                 "기획서를 보고 개발 승인 또는 보류를 정하세요.", "review", 2, p))
+    if candidate:
+        made.append(_assign("agent_app", f"plan:{candidate.key}", f"MVP 기획서: {candidate.title}",
+                            "제품 직원이 기획서·개발 지시문을 만듭니다. 사장님 승인 전에는 개발하지 않습니다.", "queued", 3,
+                            dict(key=candidate.key, pk=candidate.pk)))
     for plan in BusinessProductPlan.objects.filter(state__in=("approved", "building", "released"), marketing_kit__isnull=True)[:3]:
         made.append(_assign("agent_distribution", f"kit:{plan.pk}", f"마케팅 묶음: {plan.title}",
                             "국가별 채널·문구·SEO를 만들고 승인 대기로 둡니다. 올리는 일은 사장님이 합니다.", "queued", 4,
@@ -261,17 +274,19 @@ def app_duties(now=None):
     now = now or timezone.now()
     errors = []
     made = 0
-    if _active("agent_ceo"):
+    from .business_pipeline import next_candidate
+    if not _halted() and _active("agent_ceo"):
         today = timezone.localdate(now)
         if not BusinessProductPlan.objects.filter(created_by="agent_app", created_at__date=today).exists():
-            for work in BusinessWorkItem.objects.filter(key__startswith="hq:agent_app:plan:").exclude(status="done").order_by("priority", "pk")[:1]:
-                o = BusinessOpportunity.objects.filter(key=work.payload.get("key")).first()
-                if o and not o.plans.exists() and (o.overlap or {}).get("level") != "high":
-                    if not run_duty("plan", lambda: create_plan(o), errors):
-                        continue
-                    made += 1
-                    work.status, work.detail = "review", "기획서를 만들었습니다. 사장님 개발 승인을 기다립니다."
-                    work.save(update_fields=["status", "detail", "updated_at"])
+            o = next_candidate()
+            if o:
+                plan = run_duty("plan", lambda: create_plan(o), errors)
+                if plan:
+                    made = 1
+                    _close("agent_app", f"plan:{o.key}", "기획서 작성 완료 · 사장님 개발 승인 대기")
+                    _assign("agent_ceo", f"approve:{o.key}", f"개발 승인 검토: {o.title}",
+                            "생성된 기획서를 검토하고 개발 승인 또는 보류를 결정하세요.", "review", 2,
+                            dict(key=o.key, pk=o.pk, plan=plan.pk))
     return {"plans_created": made, "hq_errors": errors}
 
 
@@ -329,8 +344,10 @@ def finance_duties():
 
 def ceo_duties():
     errors = []
+    from .business_pipeline import reconcile
     decision = run_duty("decide", decide, errors)
-    return {"priorities": len(decision.priorities) if decision else 0,
+    handoffs = run_duty("pipeline", reconcile, errors) or 0
+    return {"pipeline_handoffs": handoffs, "priorities": len(decision.priorities) if decision else 0,
             "assigned": len(decision.assignments) if decision else 0, "hq_errors": errors}
 
 

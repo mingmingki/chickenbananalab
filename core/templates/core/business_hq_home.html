@@ -16,6 +16,7 @@
     <span class="sub">새 업무 {{ report.work_created }} · 끝낸 업무 {{ report.work_done }} · 공개 신호 {{ report.signals }}건</span></article>
 </section>
 
+<section class="card section"><header><h2>사업 프로세스</h2><a class="btn small primary" href="{% url 'business_hq_pipeline' %}">현재 단계·다음 업무 보기</a></header><p class="muted">시장조사부터 개발, 출시, 홍보, 확정 매출 증빙까지 연결합니다. 출시 및 외부 게시에는 사장님 확인이 필요합니다.</p></section>
 <div class="grid g3 section">
   <section class="card span2" aria-labelledby="rank-h"><header><h2 id="rank-h">사업 순위 <small class="muted">100점</small></h2><a href="{% url 'business_hq_research' %}">전체 평가 ›</a></header>
     <ul class="rows">{% for o in ranking %}<li><span class="rank r{{ forloop.counter }}">{{ forloop.counter }}</span>
