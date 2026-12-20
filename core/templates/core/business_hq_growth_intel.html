@@ -11,6 +11,7 @@
 <header><div><b>{{r.source.name|default:r.source.external_id}}</b> <span class="badge">{{r.source.provider}}</span> <span class="badge">{{r.priority}}</span><p class="muted">{{r.days}}일 기록 · {% if r.source.project_id %}{{r.source.project.name}} 연결{% else %}원본 앱 ID 미연결{% endif %} · {{r.sample}}</p></div></header>
 {% if r.source.provider == "apple" %}
 <div class="grid g3"><div><small class="muted">최초 다운로드</small><p>{{r.stats.downloads|default_if_none:"미수집"}}</p></div><div><small class="muted">인앱 구매 순수량</small><p>{{r.stats.iap|default_if_none:"미수집"}}</p></div><div><small class="muted">실제 구매 전환율</small><p>미확인</p></div></div>
+{% if r.source.project.price %}<p class="muted">자사 상품 방식: {{r.source.project.price}}</p>{% endif %}
 {% if r.latest %}<p class="muted">최근 확인 버전 {{r.latest.version}} · {{r.latest.state}}</p>{% endif %}
 {% else %}
 <div class="grid g3"><div><small class="muted">광고 요청</small><p>{{r.stats.requests|default_if_none:"미수집"}}</p></div><div><small class="muted">응답률 (응답/요청)</small><p>{% if r.match_rate != None %}{{r.match_rate}}%{% else %}—{% endif %}</p></div><div><small class="muted">표시율 (노출/응답)</small><p>{% if r.show_rate != None %}{{r.show_rate}}%{% else %}—{% endif %}</p></div></div>

@@ -311,6 +311,12 @@ def marketing_drafts():
             if fact=="일반·공학 계산기와 계산 기록, 복사·붙여넣기":
                 english.append("Standard and scientific calculations, history, and copy/paste.")
                 japanese.append("標準・科学計算、計算履歴、コピー＆ペースト。")
+            elif fact=="스와이프로 보관·검토 선택, 동일 및 흐린 사진·스크린샷 찾기":
+                english.append("Swipe to keep or review photos, and find duplicates, blurry photos and screenshots.")
+                japanese.append("スワイプで写真を整理し、重複・ぼやけた写真やスクリーンショットを確認。")
+            elif fact=="Pro는 1회 인앱 구매: 유사 사진 정리·압축 기능 및 광고 제거":
+                english.append("Optional one-time Pro purchase for similar-photo cleanup, compression and an ad-free experience.")
+                japanese.append("買い切りのProで類似写真整理・圧縮・広告非表示。")
             elif fact=="컴퓨터 연습과 로컬 2인 대결":
                 english.append("Practice against the computer or play locally with a friend.")
                 japanese.append("コンピュータとの対局や、2人でのローカル対戦。")

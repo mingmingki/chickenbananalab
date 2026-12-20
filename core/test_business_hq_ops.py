@@ -175,6 +175,7 @@ class AutonomyTests(TestCase):
         BusinessJob.objects.filter(key="agent_research").update(state="active")
         with patch("core.business_research.scheduled_scan", side_effect=RuntimeError("boom")), \
                 patch("core.business_market.scheduled_scan", return_value=0), \
+                patch("core.business_app_growth.refresh_competitors", return_value="ok"), \
                 self.assertLogs("core.business_autonomy", level="ERROR"):
             result = autonomy.online_duties()
         self.assertEqual(result["hq_errors"], ["global_scan"])
@@ -194,6 +195,7 @@ class AutonomyTests(TestCase):
         BusinessProject.objects.create(name="Repo", github_repo="octo/app")
         with patch("core.business_research.scheduled_scan", return_value={"research_requests": 4}) as scan, \
                 patch("core.business_market.scheduled_scan", return_value=2) as charts, \
+                patch("core.business_app_growth.refresh_competitors", return_value="ok") as competitors, \
                 patch("core.business_planner.process_ai_reviews", return_value=1) as review, \
                 patch("core.business_planner.sync_github") as github:
             self.assertEqual(autonomy.online_duties(), {"hq_errors": []})
@@ -210,6 +212,7 @@ class AutonomyTests(TestCase):
             self.assertEqual(autonomy.online_duties(), {"halted": True})
             self.assertEqual(scan.call_count, calls)
         self.assertEqual(charts.call_count, 2)
+        self.assertEqual(competitors.call_count, 2)
         github.assert_called_once()
 
     def test_online_duties_command_prints_json(self):
