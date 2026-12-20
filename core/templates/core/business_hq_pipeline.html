@@ -1,0 +1,24 @@
+{% extends "core/business_hq_base.html" %}
+{% block title %}사업 프로세스{% endblock %}
+{% block heading %}사업 프로세스{% endblock %}
+{% block lead %}<p class="muted">검증된 단계와 다음 업무를 한 곳에서 확인합니다. 커밋이나 업무 실행 횟수를 매출·출시로 간주하지 않습니다.</p>{% endblock %}
+{% block content %}
+<section class="grid g4" aria-label="사업별 단계">
+{% for s in pipeline.stages %}<article class="card kpi"><small>{{ s.label }}</small><strong>{{ s.n }}</strong></article>{% endfor %}
+</section>
+<section class="card section">
+<header><h2>신규 사업 · 다음 업무</h2>
+<form method="post" action="{% url 'business_hq_pipeline_action' %}">{% csrf_token %}<button class="btn small primary" name="action" value="draft_once" {% if pipeline.halted %}disabled{% endif %}>다음 기획 1회 요청</button></form></header>
+<p class="note">기획 승인 대기 {{ pipeline.draft_count }}/{{ pipeline.draft_limit }}건 · 자동 초안 하루 최대 1개. {% if pipeline.app_paused %}<span class="badge b-warn">제품 직원 예약 중지</span> 1회 요청은 예약을 켜지 않습니다.{% endif %}</p>
+<ul class="rows">{% for r in pipeline.rows %}<li>
+<div class="grow"><a class="title" href="{% if r.plan_id %}{% url 'business_hq_plan' r.plan_id %}{% else %}{% url 'business_hq_opportunity' r.opportunity_id %}{% endif %}"><b>{{ r.title }}</b></a> <span class="badge">{{ r.stage_label }}</span>
+<small>{{ r.action }}{% if r.worker_paused and r.stage != "hold" %} · <span class="neg">담당자 예약 중지</span>{% endif %}</small>
+{% if r.plan_id %}<small class="faint">홍보 초안 {{ r.draft }} · 승인 {{ r.approved }} · 게시 {{ r.posted }} · 확정 매출 증빙 {{ r.revenue_count }} · 비용 증빙 {{ r.cost_count }}</small>{% endif %}
+</div><span class="score">{{ r.score }}<small>점</small></span>
+</li>{% empty %}<li class="empty">등록된 후보가 없습니다.</li>{% endfor %}</ul>
+</section>
+<section class="card section"><header><h2>기존 출시 상품 · 매출 증빙</h2><a href="{% url 'business_hq_revenue' %}">수익 장부 ›</a></header>
+<ul class="rows">{% for p in pipeline.projects %}<li><div class="grow"><a class="title" href="{% url 'business_project' p.id %}"><b>{{ p.name }}</b></a><small>확정 매출 증빙 {{ p.revenue_count }}건 · 비용 증빙 {{ p.cost_count }}건</small></div>
+{% if p.revenue_count %}<span class="badge b-ok">매출 확인</span>{% else %}<span class="badge b-warn">매출 미확인</span>{% endif %}</li>{% empty %}<li class="empty">앱 보드에 출시로 기록된 상품이 없습니다.</li>{% endfor %}</ul>
+<p class="note">미확인은 0원이 아닙니다. 확정 장부에 프로젝트가 지정된 기록만 집계합니다.</p></section>
+{% endblock %}

@@ -68,6 +68,34 @@ def home(request):
 
 
 # ---------------------------------------------------------------------------
+# 12차 사업 프로세스
+@owner_view(require_GET)
+def pipeline_board(request):
+    from .business_pipeline import overview
+    return _page(request, "business_hq_pipeline.html", "pipeline", pipeline=overview())
+
+
+@owner_view(require_POST)
+@csrf_protect
+def pipeline_action(request):
+    if request.POST.get("action") != "draft_once":
+        return HttpResponseBadRequest("지원하지 않는 작업입니다.")
+    if BusinessPolicy.current().halted:
+        messages.warning(request, "전체 긴급 중지 중입니다.")
+    elif not BusinessJob.objects.filter(key="agent_ceo", state="active").exists():
+        messages.warning(request, "CEO 직원 가동이 필요합니다.")
+    else:
+        from .business_pipeline import next_candidate
+        if not next_candidate():
+            messages.info(request, "평가된 신규 후보가 없거나 기획 승인 대기 한도에 도달했습니다.")
+        else:
+            job = BusinessJob.objects.filter(key="agent_app").first()
+            code = business_jobs.request_run(job.pk, user=request.user) if job else "NOT_FOUND"
+            messages.info(request, "제품 직원 1회 실행 요청: 자동 예약 상태는 그대로입니다." if code == "QUEUED" else f"실행 요청 상태: {code}")
+    return redirect("business_hq_pipeline")
+
+
+# ---------------------------------------------------------------------------
 # 7차 글로벌 시장조사
 
 @owner_view(require_GET)
@@ -211,6 +239,11 @@ def plan_action(request, pk):
     elif action in ("building", "released", "dropped"):
         allowed = {"building": ("approved",), "released": ("approved", "building"), "dropped": ("draft", "approved", "building")}
         if plan.state in allowed[action]:
+            if action == "released":
+                from .business_pipeline import release_ready
+                if not release_ready(plan):
+                    messages.warning(request, "출시로 표시하려면 모든 일정 체크, 앱 보드의 출시 단계, HTTPS 출시 링크를 확인하세요.")
+                    return redirect("business_hq_plan", pk=plan.pk)
             plan.state = action
             plan.save(update_fields=["state", "updated_at"])
             status = {"building": "building", "released": "launched", "dropped": "dropped"}[action]

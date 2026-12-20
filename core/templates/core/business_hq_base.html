@@ -12,6 +12,7 @@
   <p class="label">본부</p>
   <nav>
     <a href="{% url 'business_hq_home' %}" class="{% if tab == 'home' %}on{% endif %}"{% if tab == 'home' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◉</span>한눈에</a>
+    <a href="{% url 'business_hq_pipeline' %}" class="{% if tab == 'pipeline' %}on{% endif %}"{% if tab == 'pipeline' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">⇢</span>사업 프로세스</a>
     <a href="{% url 'business_hq_research' %}" class="{% if tab == 'research' %}on{% endif %}"{% if tab == 'research' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◎</span>시장조사</a>
     <a href="{% url 'business_hq_products' %}" class="{% if tab == 'products' %}on{% endif %}"{% if tab == 'products' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">▢</span>상품기획</a>
     <a href="{% url 'business_hq_marketing' %}" class="{% if tab == 'marketing' %}on{% endif %}"{% if tab == 'marketing' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">↗</span>마케팅</a>
