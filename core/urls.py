@@ -34,7 +34,7 @@ from django.urls import path as cbl_path
 from . import views as cbl_views
 from . import views as cbl_views_v21_2
 
-from . import business_hq_views
+from . import business_hq_views, business_app_intel_views
 from . import business_ops_views, business_growth_views, business_digital_views, business_market_views, business_pilot_views, business_store_views
 
 urlpatterns = [
@@ -43,6 +43,9 @@ urlpatterns = [
     path("dashboard/business-center/hq/", business_hq_views.home, name="business_hq_home"),
     path("dashboard/business-center/hq/pipeline/", business_hq_views.pipeline_board, name="business_hq_pipeline"),
     path("dashboard/business-center/hq/pipeline/action/", business_hq_views.pipeline_action, name="business_hq_pipeline_action"),
+    path("dashboard/business-center/hq/apps/", business_app_intel_views.board, name="business_hq_apps"),
+    path("dashboard/business-center/hq/apps/action/", business_app_intel_views.action, name="business_hq_apps_action"),
+    path("dashboard/business-center/hq/apps/tickets/<int:pk>/", business_app_intel_views.export, name="business_hq_app_export"),
     path("dashboard/business-center/hq/research/", business_hq_views.research_board, name="business_hq_research"),
     path("dashboard/business-center/hq/research/scan/", business_hq_views.research_scan, name="business_hq_research_scan"),
     path("dashboard/business-center/hq/opportunity/new/", business_hq_views.opportunity_create, name="business_hq_opportunity_create"),

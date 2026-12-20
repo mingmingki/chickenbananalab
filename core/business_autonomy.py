@@ -353,7 +353,9 @@ def ceo_duties():
     from .business_pipeline import reconcile
     decision = run_duty("decide", decide, errors)
     handoffs = run_duty("pipeline", reconcile, errors) or 0
-    return {"pipeline_handoffs": handoffs, "priorities": len(decision.priorities) if decision else 0,
+    from .business_dev_execution import reconcile as dev_reconcile
+    dev_handoffs = run_duty("dev_handoff", dev_reconcile, errors) or 0
+    return {"dev_handoffs": dev_handoffs, "pipeline_handoffs": handoffs, "priorities": len(decision.priorities) if decision else 0,
             "assigned": len(decision.assignments) if decision else 0, "hq_errors": errors}
 
 

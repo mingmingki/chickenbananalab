@@ -221,7 +221,7 @@ class GitHubError(Exception):
 
 def _github(path, params=None):
     url = "https://api.github.com" + path + (("?" + urlencode(params)) if params else "")
-    if not re.fullmatch(r"/repos/[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}(/commits|/pulls)?", path):
+    if not re.fullmatch(r"/repos/[A-Za-z0-9_.-]{1,39}/[A-Za-z0-9_.-]{1,100}(/commits|/pulls(?:/[1-9][0-9]{0,9})?)?", path):
         raise GitHubError("PATH_NOT_ALLOWED")
     headers = {"User-Agent": "ABCHICKEND-DevStatus/1.0", "Accept": "application/vnd.github+json"}
     token = os.environ.get(GITHUB_TOKEN_ENV, "").strip()
