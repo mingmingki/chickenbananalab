@@ -283,12 +283,14 @@ def configure_apple(issuer_id,key_id,vendor_number,pem,actor):
         "last_attempt":None,"last_success":None,"account_count":0,"last_message":"Apple team key saved; waiting for real report"})
     audit("apple","configure","OK",actor)
 
-def apple_token(creds, params):
+def apple_token(creds, params, *, path="/v1/salesReports"):
+    if not (path in ("/v1/salesReports", "/v1/apps") or re.fullmatch(r"/v1/apps/[0-9]{5,24}/appStoreVersions", path)):
+        raise DataError("APPLE_PATH_NOT_ALLOWED")
     def enc(value):
         return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
     now=int(time.time())
     head=enc(json.dumps({"alg":"ES256","kid":creds["key_id"],"typ":"JWT"},separators=(",",":")).encode())
-    body=enc(json.dumps({"iss":creds["issuer_id"],"iat":now,"exp":now+600,"aud":"appstoreconnect-v1","scope":["GET /v1/salesReports?"+urlencode(params,safe="[]")]},separators=(",",":")).encode())
+    body=enc(json.dumps({"iss":creds["issuer_id"],"iat":now,"exp":now+600,"aud":"appstoreconnect-v1","scope":["GET "+path+("?"+urlencode(params,safe="[]") if params else "")]},separators=(",",":")).encode())
     message=(head+"."+body).encode("ascii")
     r,s=utils.decode_dss_signature(apple_key(creds["private_key"]).sign(message,ec.ECDSA(hashes.SHA256())))
     return head+"."+body+"."+enc(r.to_bytes(32,"big")+s.to_bytes(32,"big"))

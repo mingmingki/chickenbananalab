@@ -1,0 +1,9 @@
+[Unit]
+Description=ABCHICKEND app reports every six hours
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+RandomizedDelaySec=300
+Unit=abchickend-business-app-intel.service
+[Install]
+WantedBy=timers.target
