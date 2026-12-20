@@ -11,7 +11,7 @@ from .business_company import halted
 from .business_company_models import BusinessWorkItem
 from .business_flow_models import BusinessPromotion
 from .business_growth_models import BusinessGrowthExperiment
-from .business_growth import eligible
+from .business_growth import eligible, outcome, global_candidates, candidate_project
 from .business_global_sources import _fixed_get
 
 # US storefront references verified from public App Store listings, 2026-12-20.
@@ -104,7 +104,6 @@ def overview(now=None):
             row.update(match_rate=_ratio(matched,req),show_rate=_ratio(imp,matched))
             # Use only same-currency impression rows; multiple currencies are never added.
             for a in r["amounts"]:
-                from django.db.models import Sum
                 im=s.daily.filter(day__range=(data["start"],data["end"]),currency=a["currency"]).aggregate(v=Sum("impressions"))["v"]
                 if im and im>0:
                     row["ecpm"].append(dict(currency=a["currency"],value=round(a["amount"]*1000/im,4)))
@@ -122,9 +121,10 @@ def overview(now=None):
         rows.append(row)
     ids={r["source"].project_id for r in rows if r["source"].project_id}
     promotions=list(BusinessPromotion.objects.filter(project_id__in=ids).values("project__name","channel","state").annotate(n=Count("pk"),clicks=Sum("clicks")).order_by("project__name","channel","state"))
-    experiments=list(BusinessGrowthExperiment.objects.filter(project_id__in=ids).select_related("project").order_by("-created_at")[:30])
+    experiments=[dict(exp=e,result=outcome(e)) for e in BusinessGrowthExperiment.objects.filter(project_id__in=ids).select_related("project").order_by("-created_at")[:30]]
+    channels=[w for w in global_candidates()[:30] if candidate_project(w)][:12]
     return dict(start=data["start"],end=data["end"],rows=rows,actions=actions,promotions=promotions,experiments=experiments,
-                benchmarks=benchmarks(),work=list(BusinessWorkItem.objects.filter(kind="app_growth_review").order_by("priority","-created_at")[:40]),
+                benchmarks=benchmarks(),channels=channels,work=list(BusinessWorkItem.objects.filter(kind="app_growth_review").order_by("priority","-created_at")[:40]),
                 sync=data["sync"])
 
 @transaction.atomic
