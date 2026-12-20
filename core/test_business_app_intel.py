@@ -64,3 +64,11 @@ class AppIntelTests(TestCase):
     def test_no_approved_plan_no_ticket(self):
         self.assertEqual(dev.reconcile(),0)
         self.assertEqual(BusinessDevExecution.objects.count(),0)
+
+    def test_marketing_only_verified_release(self):
+        self.assertEqual(intel.marketing_drafts(),[])
+        self.source.name="App";self.source.versions=[{"state":"READY_FOR_DISTRIBUTION","version":"1.0"}];self.source.save()
+        drafts=intel.marketing_drafts()
+        self.assertEqual(len(drafts),1)
+        self.assertIn("https://apps.apple.com/app/id1234567890",drafts[0]["en"])
+        self.assertTrue(drafts[0]["missing_facts"])

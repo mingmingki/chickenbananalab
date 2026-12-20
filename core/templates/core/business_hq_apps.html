@@ -10,8 +10,8 @@
 <p class="note">매출은 공급사 보고서 추정액이며 확정 정산이 아닙니다. 통화별로 표시하고 미수집 지표는 — 로 표시합니다. 앱 연결은 정확한 식별자를 확인한 후 지정하세요.</p>
 {% for r in intel.rows %}<article class="card" style="margin:12px 0">
 <header><div><b>{{ r.source.name|default:r.source.external_id }}</b> <span class="badge">{{ r.source.provider }}</span><p class="muted">{{ r.source.external_id }} {% if r.source.bundle_id %}· {{ r.source.bundle_id }}{% endif %}</p></div></header>
-{% if r.source.provider == "apple" %}<p>최신 버전: {% if r.latest %}{{ r.latest.version }} · {{ r.latest.state }}{% else %}미확인{% endif %} / 배포 버전: {% if r.released %}{{ r.released.version }}{% else %}미확인{% endif %}{% if r.source.status_error %} · 상태 확인 실패: {{ r.source.status_error }}{% endif %}</p>{% endif %}
-<div class="grid g3"><div><small class="muted">예상 수익</small><p>{% for a in r.amounts %}{{ a.currency }} {{ a.amount|floatformat:2 }}{% if not forloop.last %} / {% endif %}{% empty %}—{% endfor %}</p></div>
+{% if r.source.provider == "apple" %}<p>조회 {{ r.source.catalog_at|date:"m.d H:i"|default:"미확인" }} · 최신 버전: {% if r.latest %}{{ r.latest.version }} · {{ r.latest.state }}{% else %}미확인{% endif %} / 배포 버전: {% if r.released %}{{ r.released.version }}{% else %}미확인{% endif %}{% if r.source.status_error %} · 상태 확인 실패: {{ r.source.status_error }}{% endif %}</p>{% endif %}
+<div class="grid g3"><div><small class="muted">예상 수익</small><p>{% for a in r.amounts %}{{ a.currency }} {% if a.currency == "USD" %}{{ a.amount|floatformat:4 }}{% else %}{{ a.amount|floatformat:2 }}{% endif %}{% if not forloop.last %} / {% endif %}{% empty %}—{% endfor %}</p></div>
 {% if r.source.provider == "apple" %}<div><small class="muted">최초 다운로드</small><p>{{ r.stats.downloads|default_if_none:"—" }}</p></div><div><small class="muted">인앱 구입 순수량</small><p>{{ r.stats.iap|default_if_none:"—" }}</p></div>
 {% else %}<div><small class="muted">요청 / 응답</small><p>{{ r.stats.requests|default_if_none:"—" }} / {{ r.stats.matched|default_if_none:"—" }}</p></div><div><small class="muted">노출</small><p>{{ r.stats.impressions|default_if_none:"—" }}</p></div>{% endif %}</div>
 <p class="muted">수집된 날짜: {{ r.stats.first|date:"m.d"|default:"—" }}–{{ r.stats.last|date:"m.d"|default:"—" }}</p>
@@ -30,4 +30,9 @@
 {% endif %}</form></article>{% empty %}<p>개발 승인된 티켓 없음. 기획서 승인 및 GitHub 저장소 연결 후 생성됩니다.</p>{% endfor %}
 </section>
 <section class="card section"><header><h2>기존 앱 홍보</h2><a href="{% url 'business_hq_marketing' %}">마케팅 ›</a></header><p class="note">공개는 직접 승인 후 진행합니다. 클릭은 구매가 아닙니다.</p><ul class="rows">{% for p in promotions %}<li><b>{{ p.project__name }}</b><span>{{ p.state }} {{ p.n }}건 · 클릭 {{ p.clicks }}</span></li>{% empty %}<li>앱별 홍보 기록 없음</li>{% endfor %}</ul></section>
+<section class="card section"><header><h2>출시 앱 글로벌 홍보 초안</h2></header>
+<p class="note">최근 Apple에서 배포 가능 상태가 확인된 앱만 포함합니다. 확인된 기능만 사용하고 외부에는 자동 게시하지 않습니다. 국가별 실제 제공 여부는 게시 전 확인하세요.</p>
+{% for d in marketing_drafts %}<article class="card" style="margin:12px 0"><b>{{ d.name }}</b>{% if d.missing_facts %}<p class="note">앱 보드에 검증된 기능이 없어 스토어 링크만 제공합니다.</p>{% endif %}
+<div class="grid g3"><div><label for="ko-{{ d.id }}">한국어</label><textarea id="ko-{{ d.id }}" rows="7" readonly style="width:100%">{{ d.ko }}</textarea><button type="button" class="btn small" data-copy="ko-{{ d.id }}">복사</button></div><div><label for="en-{{ d.id }}">English</label><textarea id="en-{{ d.id }}" rows="7" readonly style="width:100%">{{ d.en }}</textarea><button type="button" class="btn small" data-copy="en-{{ d.id }}">Copy</button></div><div><label for="ja-{{ d.id }}">日本語</label><textarea id="ja-{{ d.id }}" rows="7" readonly style="width:100%">{{ d.ja }}</textarea><button type="button" class="btn small" data-copy="ja-{{ d.id }}">コピー</button></div></div>
+</article>{% empty %}<p>최근 배포 상태를 확인한 연결 앱이 없습니다.</p>{% endfor %}</section>
 {% endblock %}

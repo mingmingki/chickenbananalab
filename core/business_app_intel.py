@@ -294,3 +294,32 @@ def apply_release(source):
     p.store_url="https://apps.apple.com/app/id"+source.apple_id
     p.save(update_fields=["stage","stage_changed_at","store_url","updated_at"])
     return True
+
+
+def marketing_drafts():
+    """Copy-ready, no-claim launch drafts; only recently verified released apps."""
+    drafts=[]
+    now=timezone.now()
+    for s in BusinessAppSource.objects.filter(provider="apple",project__isnull=False,project__is_active=True,status_error="",catalog_at__gte=now-timedelta(days=1)).select_related("project"):
+        if not re.fullmatch(r"[0-9]{5,24}",s.apple_id) or not any(v.get("state") in RELEASED for v in s.versions):continue
+        p=s.project
+        url="https://apps.apple.com/app/id"+s.apple_id
+        facts=p.fact_lines
+        english=[]; japanese=[]
+        # Translations only when the corresponding verified project fact exists.
+        for fact in facts:
+            if fact=="일반·공학 계산기와 계산 기록, 복사·붙여넣기":
+                english.append("Standard and scientific calculations, history, and copy/paste.")
+                japanese.append("標準・科学計算、計算履歴、コピー＆ペースト。")
+            elif fact=="컴퓨터 연습과 로컬 2인 대결":
+                english.append("Practice against the computer or play locally with a friend.")
+                japanese.append("コンピュータとの対局や、2人でのローカル対戦。")
+            elif fact=="전술 퍼즐과 오프닝 학습, 초보자 튜토리얼":
+                english.append("Explore tactical puzzles, openings, and beginner tutorials.")
+                japanese.append("戦術パズル、オープニング学習、初心者向けチュートリアル。")
+        name=s.name or p.name
+        ko="\n".join([f"{name} · App Store",p.summary,*facts[:2],f"앱 확인: {url}"])
+        en="\n".join([f"Discover {name} on the App Store.",*english,f"View the app: {url}"])
+        ja="\n".join([f"App Storeで{name}をチェック。",*japanese,url])
+        drafts.append(dict(id=s.pk,name=name,missing_facts=not bool(facts),ko=ko,en=en,ja=ja))
+    return drafts
