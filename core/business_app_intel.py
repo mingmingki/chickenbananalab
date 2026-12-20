@@ -269,7 +269,7 @@ def source_rows():
             if summary["matched"]==0:tip="광고 요청에 응답 없음 · 앱 승인·광고 단위·정책 점검"
             elif summary["impressions"]==0:tip="광고 응답은 있으나 노출 없음 · 화면 로딩·광고 표시 점검"
             elif summary["matched"] and summary["impressions"]/summary["matched"]<0.25:tip="광고 응답 대비 노출 적음 · 표시 흐름 검토"
-        if s.provider=="apple" and summary["downloads"] and summary["downloads"]>0 and summary["iap"]==0:
+        if s.provider=="apple" and summary["downloads"] and summary["downloads"]>=30 and summary["iap"]==0:
             tip="다운로드 기록은 있으나 인앱 구입 순수량 0 · 가격·구매 흐름 점검"
         result.append(dict(source=s,stats=summary,amounts=amounts,latest=latest,released=released,tip=tip))
     return dict(rows=result,start=start,end=end,sync=list(BusinessAppSync.objects.order_by("key")))

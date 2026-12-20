@@ -13,6 +13,7 @@
   <nav>
     <a href="{% url 'business_hq_home' %}" class="{% if tab == 'home' %}on{% endif %}"{% if tab == 'home' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◉</span>한눈에</a>
     <a href="{% url 'business_hq_pipeline' %}" class="{% if tab == 'pipeline' %}on{% endif %}"{% if tab == 'pipeline' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">⇢</span>사업 프로세스</a>
+    <a href="{% url 'business_hq_growth_intel' %}" class="{% if tab == 'growth_intel' %}on{% endif %}"><span class="ic" aria-hidden="true">↗</span>앱 수익화</a>
     <a href="{% url 'business_hq_apps' %}" class="{% if tab == 'apps' %}on{% endif %}"><span class="ic" aria-hidden="true">▣</span>앱 운영·개발</a>
     <a href="{% url 'business_hq_research' %}" class="{% if tab == 'research' %}on{% endif %}"{% if tab == 'research' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">◎</span>시장조사</a>
     <a href="{% url 'business_hq_products' %}" class="{% if tab == 'products' %}on{% endif %}"{% if tab == 'products' %} aria-current="page"{% endif %}><span class="ic" aria-hidden="true">▢</span>상품기획</a>

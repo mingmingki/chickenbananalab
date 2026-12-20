@@ -1,0 +1,35 @@
+{% extends "core/business_hq_base.html" %}
+{% block title %}앱 수익화{% endblock %}
+{% block heading %}앱 수익화 · 성장{% endblock %}
+{% block lead %}<p class="muted">실제 Apple·AdMob 지표와 경쟁 앱을 비교해 검토할 업무를 결정합니다.</p>{% endblock %}
+{% block content %}
+<section class="card section">
+<header><h2>최근 7일 관측</h2><span class="muted">{{growth.start|date:"m.d"}}–{{growth.end|date:"m.d"}}</span><a href="{% url 'business_hq_apps' %}">앱 연결 관리 ›</a></header>
+<p class="note">날짜별 보고서가 기록된 날만 집계합니다. 미수집은 0이 아니며, 다운로드와 인앱 구매 순수량은 서로 다른 이용자 집단일 수 있어 구매 전환율로 계산하지 않습니다.</p>
+{% for r in growth.rows %}
+<article class="card" style="margin:12px 0">
+<header><div><b>{{r.source.name|default:r.source.external_id}}</b> <span class="badge">{{r.source.provider}}</span> <span class="badge">{{r.priority}}</span><p class="muted">{{r.days}}일 기록 · {% if r.source.project_id %}{{r.source.project.name}} 연결{% else %}원본 앱 ID 미연결{% endif %} · {{r.sample}}</p></div></header>
+{% if r.source.provider == "apple" %}
+<div class="grid g3"><div><small class="muted">최초 다운로드</small><p>{{r.stats.downloads|default_if_none:"미수집"}}</p></div><div><small class="muted">인앱 구매 순수량</small><p>{{r.stats.iap|default_if_none:"미수집"}}</p></div><div><small class="muted">실제 구매 전환율</small><p>미확인</p></div></div>
+{% if r.latest %}<p class="muted">최근 확인 버전 {{r.latest.version}} · {{r.latest.state}}</p>{% endif %}
+{% else %}
+<div class="grid g3"><div><small class="muted">광고 요청</small><p>{{r.stats.requests|default_if_none:"미수집"}}</p></div><div><small class="muted">응답률 (응답/요청)</small><p>{% if r.match_rate != None %}{{r.match_rate}}%{% else %}—{% endif %}</p></div><div><small class="muted">표시율 (노출/응답)</small><p>{% if r.show_rate != None %}{{r.show_rate}}%{% else %}—{% endif %}</p></div></div>
+<p>노출 {{r.stats.impressions|default_if_none:"미수집"}} · 예상 eCPM {% for a in r.ecpm %}{{a.currency}} {{a.value}} {% empty %}—{% endfor %}</p>
+{% endif %}
+<p>예상 수익: {% for a in r.amounts %}{{a.currency}} {{a.amount|floatformat:4}} {% empty %}미수집{% endfor %} · <b>{{r.advice}}</b></p>
+</article>{% empty %}<p>수집된 앱 데이터가 없습니다.</p>{% endfor %}
+<p class="muted">진단 대기 기준: 최초 다운로드 30건 / 광고 요청 100건 / 보고 기록 4일 미만. 운영 검토 기준이며 통계적 유의성을 보장하지 않습니다.</p>
+</section>
+<section class="card section"><header><h2>직원별 검토 업무</h2><form method="post" action="{% url 'business_hq_growth_intel_action' %}">{% csrf_token %}<button class="btn small" {% if halted %}disabled{% endif %}>근거 기반 업무·실험 초안 생성</button></form></header>
+<p class="note">직원의 기존 실행·중지 상태를 변경하지 않습니다. 검토 업무이며 비용 결제, 자동 게시, 자동 개발은 실행하지 않습니다.</p>
+<ul class="rows">{% for w in growth.work %}<li><div class="grow"><b>{{w.title}}</b><small>{{w.get_role_display}} · {{w.detail}}</small></div><span class="badge">{{w.get_status_display}}</span></li>{% empty %}<li>검토 업무가 아직 생성되지 않았습니다.</li>{% endfor %}</ul>
+</section>
+<section class="card section"><header><h2>무료 유입 실험</h2><a href="{% url 'business_growth' %}">실험 승인·전용 링크 관리 ›</a></header><p class="note">클릭 기록은 사람 수, 설치, 구매가 아닙니다. 외부에 게시하기 전 채널 정책과 기존 출시 여부 확인이 필요합니다.</p>
+<ul class="rows">{% for e in growth.experiments %}<li><div class="grow"><b>{{e.title}}</b><small>{{e.get_channel_display}} · {{e.get_metric_display}} · 검증 목표 {{e.target}}건 / {{e.days}}일</small></div><span class="badge">{{e.get_state_display}}</span></li>{% empty %}<li>실험 없음</li>{% endfor %}</ul>
+<p><a href="https://help.producthunt.com/en/articles/17734384-5-how-to-promote-your-launch-and-what-to-avoid" target="_blank" rel="noopener noreferrer">Product Hunt 공식 홍보 정책</a> · 피드백 요청 가능, 투표 요청·구매·보상·허위 계정·스팸 금지</p>
+</section>
+<section class="card section"><header><h2>경쟁 앱 · 미국 App Store</h2></header><p class="note">기능과 상품 방식은 2026.12.20 공개 상세 페이지 검토 기준입니다. 현재 다운로드 가격·평점·버전은 조회 시각과 함께 표시합니다. 유료 구독·인앱 구매 가격은 다운로드 가격과 다릅니다.</p>
+{% for b in growth.benchmarks %}<article class="card" style="margin:12px 0"><header><b>{{b.group}} · {{b.name}}</b><a href="{{b.source}}" target="_blank" rel="noopener noreferrer">공식 스토어 ›</a></header><p>{{b.features}} · {{b.model}}</p>
+{% if b.data %}<p>다운로드 가격 USD {{b.data.base_price_usd}} · 평점 {{b.data.rating|default_if_none:"—"}} ({{b.data.rating_count|default_if_none:"—"}}건) · 버전 {{b.data.version|default:"—"}}</p><small class="muted">조회 {{b.data.fetched_at|slice:":16"}}</small>{% else %}<small class="muted">실시간 메타데이터 미수집</small>{% endif %}</article>{% endfor %}
+</section>
+{% endblock %}
