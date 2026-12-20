@@ -89,9 +89,15 @@ def pipeline_action(request):
         if not next_candidate():
             messages.info(request, "평가된 신규 후보가 없거나 기획 승인 대기 한도에 도달했습니다.")
         else:
-            job = BusinessJob.objects.filter(key="agent_app").first()
-            code = business_jobs.request_run(job.pk, user=request.user) if job else "NOT_FOUND"
-            messages.info(request, "제품 직원 1회 실행 요청: 자동 예약 상태는 그대로입니다." if code == "QUEUED" else f"실행 요청 상태: {code}")
+            # Only deterministic planning; do not invoke the existing full product handler
+            # (which can also queue editorial or digital-product work).
+            result = autonomy.app_duties()
+            if result["plans_created"]:
+                messages.success(request, "MVP 기획서 1개 생성 완료. 개발 승인 전이며 직원 예약은 그대로입니다.")
+            elif result["hq_errors"]:
+                messages.error(request, "기획 생성에 실패했습니다. 운영 로그를 확인하세요.")
+            else:
+                messages.info(request, "오늘 기획 한도에 도달했거나 후보 상태가 바뀌었습니다.")
     return redirect("business_hq_pipeline")
 
 

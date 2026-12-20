@@ -268,6 +268,7 @@ def research_duties():
     return {"opportunities_scored": scored or 0, "hq_errors": errors}
 
 
+@transaction.atomic
 def app_duties(now=None):
     """CEO가 1순위로 고른 후보의 기획서를 하루 하나까지 만든다. 인터넷이 필요한 AI 보강·GitHub 확인은 online_duties()."""
     from .business_planner import create_plan
@@ -275,7 +276,12 @@ def app_duties(now=None):
     errors = []
     made = 0
     from .business_pipeline import next_candidate
+    from .models import BusinessJob
+    # Serialize automatic and owner-triggered draft generation using the same existing job row.
     if not _halted() and _active("agent_ceo"):
+        BusinessJob.objects.filter(key="agent_app").update(updated_at=now)
+        if _halted():
+            return {"plans_created": 0, "hq_errors": errors}
         today = timezone.localdate(now)
         if not BusinessProductPlan.objects.filter(created_by="agent_app", created_at__date=today).exists():
             o = next_candidate()
