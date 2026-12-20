@@ -16,7 +16,7 @@ def board(request):
     projects=BusinessProject.objects.filter(is_active=True)
     promotions=BusinessPromotion.objects.filter(project__isnull=False).values("project__name","state").annotate(n=Count("pk"),clicks=Sum("clicks")).order_by("project__name","state")
     return _page(request,"business_hq_apps.html","apps",intel=intel.source_rows(),projects=projects,
-                 tickets=BusinessDevExecution.objects.select_related("project","plan").order_by("-updated_at")[:100],promotions=promotions)
+                 tickets=BusinessDevExecution.objects.select_related("project","plan").order_by("-updated_at")[:100],promotions=promotions,marketing_drafts=intel.marketing_drafts())
 
 @owner_view(require_POST)
 @csrf_protect
