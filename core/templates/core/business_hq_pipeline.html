@@ -8,8 +8,8 @@
 </section>
 <section class="card section">
 <header><h2>신규 사업 · 다음 업무</h2>
-<form method="post" action="{% url 'business_hq_pipeline_action' %}">{% csrf_token %}<button class="btn small primary" name="action" value="draft_once" {% if pipeline.halted %}disabled{% endif %}>다음 기획 1회 요청</button></form></header>
-<p class="note">기획 승인 대기 {{ pipeline.draft_count }}/{{ pipeline.draft_limit }}건 · 자동 초안 하루 최대 1개. {% if pipeline.app_paused %}<span class="badge b-warn">제품 직원 예약 중지</span> 1회 요청은 예약을 켜지 않습니다.{% endif %}</p>
+<form method="post" action="{% url 'business_hq_pipeline_action' %}">{% csrf_token %}<button class="btn small primary" name="action" value="draft_once" {% if pipeline.halted %}disabled{% endif %}>다음 기획 초안 생성</button></form></header>
+<p class="note">기획 승인 대기 {{ pipeline.draft_count }}/{{ pipeline.draft_limit }}건 · 자동 초안 하루 최대 1개. {% if pipeline.app_paused %}<span class="badge b-warn">제품 직원 예약 중지</span> 기획 초안 생성은 예약이나 다른 업무를 실행하지 않습니다.{% endif %}</p>
 <ul class="rows">{% for r in pipeline.rows %}<li>
 <div class="grow"><a class="title" href="{% if r.plan_id %}{% url 'business_hq_plan' r.plan_id %}{% else %}{% url 'business_hq_opportunity' r.opportunity_id %}{% endif %}"><b>{{ r.title }}</b></a> <span class="badge">{{ r.stage_label }}</span>
 <small>{{ r.action }}{% if r.worker_paused and r.stage != "hold" %} · <span class="neg">담당자 예약 중지</span>{% endif %}</small>
