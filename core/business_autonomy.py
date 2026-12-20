@@ -313,6 +313,8 @@ def online_duties(now=None):
         charts = run_duty("market_charts", lambda: chart_scan(now), errors)
         scored = run_duty("score", lambda: score_all(now=now), errors)
         result.update(scan if isinstance(scan, dict) else {}, market_chart_attempts=charts or 0, opportunities_scored=scored or 0)
+        from .business_app_growth import refresh_competitors
+        result["app_competitors"] = run_duty("app_competitors", refresh_competitors, errors) or "unavailable"
     if _active("agent_app"):
         from .business_planner import process_ai_reviews, sync_github
         result["ai_reviews"] = run_duty("ai_review", lambda: process_ai_reviews(now=now), errors) or 0
@@ -355,7 +357,9 @@ def ceo_duties():
     handoffs = run_duty("pipeline", reconcile, errors) or 0
     from .business_dev_execution import reconcile as dev_reconcile
     dev_handoffs = run_duty("dev_handoff", dev_reconcile, errors) or 0
-    return {"dev_handoffs": dev_handoffs, "pipeline_handoffs": handoffs, "priorities": len(decision.priorities) if decision else 0,
+    from .business_app_growth import prepare as prepare_app_growth
+    app_growth = run_duty("app_growth", prepare_app_growth, errors) or {}
+    return {"app_growth": app_growth, "dev_handoffs": dev_handoffs, "pipeline_handoffs": handoffs, "priorities": len(decision.priorities) if decision else 0,
             "assigned": len(decision.assignments) if decision else 0, "hq_errors": errors}
 
 

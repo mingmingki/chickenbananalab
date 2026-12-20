@@ -269,7 +269,7 @@ def source_rows():
             if summary["matched"]==0:tip="광고 요청에 응답 없음 · 앱 승인·광고 단위·정책 점검"
             elif summary["impressions"]==0:tip="광고 응답은 있으나 노출 없음 · 화면 로딩·광고 표시 점검"
             elif summary["matched"] and summary["impressions"]/summary["matched"]<0.25:tip="광고 응답 대비 노출 적음 · 표시 흐름 검토"
-        if s.provider=="apple" and summary["downloads"] and summary["downloads"]>0 and summary["iap"]==0:
+        if s.provider=="apple" and summary["downloads"] and summary["downloads"]>=30 and summary["iap"]==0:
             tip="다운로드 기록은 있으나 인앱 구입 순수량 0 · 가격·구매 흐름 점검"
         result.append(dict(source=s,stats=summary,amounts=amounts,latest=latest,released=released,tip=tip))
     return dict(rows=result,start=start,end=end,sync=list(BusinessAppSync.objects.order_by("key")))
@@ -311,6 +311,12 @@ def marketing_drafts():
             if fact=="일반·공학 계산기와 계산 기록, 복사·붙여넣기":
                 english.append("Standard and scientific calculations, history, and copy/paste.")
                 japanese.append("標準・科学計算、計算履歴、コピー＆ペースト。")
+            elif fact=="스와이프로 보관·검토 선택, 동일 및 흐린 사진·스크린샷 찾기":
+                english.append("Swipe to keep or review photos, and find duplicates, blurry photos and screenshots.")
+                japanese.append("スワイプで写真を整理し、重複・ぼやけた写真やスクリーンショットを確認。")
+            elif fact=="Pro는 1회 인앱 구매: 유사 사진 정리·압축 기능 및 광고 제거":
+                english.append("Optional one-time Pro purchase for similar-photo cleanup, compression and an ad-free experience.")
+                japanese.append("買い切りのProで類似写真整理・圧縮・広告非表示。")
             elif fact=="컴퓨터 연습과 로컬 2인 대결":
                 english.append("Practice against the computer or play locally with a friend.")
                 japanese.append("コンピュータとの対局や、2人でのローカル対戦。")
