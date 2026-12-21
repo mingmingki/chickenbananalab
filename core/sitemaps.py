@@ -99,7 +99,7 @@ class WorksiteFormSitemap(SiteSitemap):
 
 
 class VideoSitemap(SiteSitemap):
-    """공개 영상: 쇼츠(/shorts/<번호>/)와 가로 영상(/videos/<번호>/). 영상은 글과 따로 관리한다."""
+    """공개 가로 영상(/videos/<번호>/). 쇼츠는 글이 거의 없는 화면이라 noindex이고 사이트맵에서도 뺀다."""
 
     changefreq = "weekly"
     priority = 0.6
@@ -107,7 +107,7 @@ class VideoSitemap(SiteSitemap):
     def items(self):
         from .videos import public_videos
 
-        return list(public_videos()[:500])
+        return list(public_videos("long")[:500])
 
     def lastmod(self, video):
         return video.updated_at

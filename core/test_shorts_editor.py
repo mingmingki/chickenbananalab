@@ -246,7 +246,8 @@ class MainShortsEditorTests(TestCase):
         self.assertIn(f'data-cbl-shorts-open="{data["video_id"]}"', shelf)
         self.assertIn(f'href="/shorts/{data["video_id"]}/"', shelf)
         self.assertIn('href="/videos/" data-cbl-video-more', home)
-        self.assertIn(f'/shorts/{data["video_id"]}/', visitor.get("/sitemap.xml").content.decode())
+        # 쇼츠는 검색에 내지 않는다: 사이트맵에 없고 화면은 noindex
+        self.assertNotIn(f'/shorts/{data["video_id"]}/', visitor.get("/sitemap.xml").content.decode())
 
     def test_shorts_and_video_pages(self):
         article = self._article()
@@ -271,6 +272,11 @@ class MainShortsEditorTests(TestCase):
         self.assertIn("core/js/shorts_player.js", html)
         self.assertNotIn("adsbygoogle.js", html)
         self.assertNotIn("site-header", html)
+        self.assertIn('<meta name="robots" content="noindex, follow">', html)
+        self.assertIn('<meta name="robots" content="noindex, follow">', visitor.get("/shorts/").content.decode())
+        self.assertIn('<meta name="robots" content="noindex, follow">', visitor.get("/videos/").content.decode())
+        self.assertIn(f"/videos/{wide.pk}/", visitor.get("/sitemap.xml").content.decode())
+        self.assertNotIn(f"/shorts/{short.pk}/", visitor.get("/sitemap.xml").content.decode())
         self.assertEqual([item["id"] for item in page.context["items"]], [short.pk])
         self.assertEqual(visitor.get("/shorts/").context["items"][0]["id"], short.pk)
         self.assertEqual(visitor.get(f"/shorts/{hidden.pk}/").status_code, 404)

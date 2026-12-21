@@ -37,6 +37,26 @@
   .wf-parts li:last-child { border-bottom: 0; }
   .wf-parts b { display: block; font-size: 14.5px; font-weight: 850; }
   .wf-parts span { display: block; margin-top: 2px; color: var(--c-sub); font-size: 13.5px; line-height: 1.55; }
+  .wf-guide { margin-top: 20px; padding: 26px 28px; }
+  .wf-guide h2 { font-size: 20px; font-weight: 900; color: #0f172a; }
+  .wf-guide h3 { margin-top: 22px; font-size: 16px; font-weight: 900; color: #0f172a; }
+  .wf-guide p, .wf-guide li, .wf-guide dd, .wf-guide td { color: #334155; font-size: 15px; line-height: 1.75; }
+  .wf-guide > p { margin-top: 8px; }
+  .wf-guide dl { margin: 8px 0 0; }
+  .wf-guide dt { margin-top: 12px; font-size: 15px; font-weight: 850; color: #0f3d38; }
+  .wf-guide dd { margin: 2px 0 0; }
+  .wf-guide ul { margin: 8px 0 0; padding-left: 20px; list-style: disc; }
+  .wf-guide ul li { padding: 2px 0; }
+  .wf-guide table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+  .wf-guide th, .wf-guide td { padding: 9px 12px; border: 1px solid var(--c-line); text-align: left; vertical-align: top; }
+  .wf-guide th { width: 30%; background: #f3f7f6; color: #0f3d38; font-size: 14px; font-weight: 850; }
+  .wf-guide-basis { margin-top: 16px; color: var(--c-soft) !important; font-size: 13.5px !important; }
+  .wf-guide-posts { margin-top: 8px; padding-left: 0 !important; list-style: none !important; }
+  .wf-guide-posts a { color: var(--c-teal-dark); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 900px) {
+    .wf-guide { padding: 20px 16px; }
+    .wf-guide th { width: 34%; }
+  }
   .calc-hero h1 small { margin-left: 8px; color: var(--c-soft); font-size: .5em; font-weight: 800; letter-spacing: 0; }
   .wf-zoom { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
   .wf-zoom img { margin: 0 auto; }
@@ -124,6 +144,40 @@
       </div>
     </aside>
   </div>
+
+  {% if guide %}
+  <div class="calc-wrap">
+    <section class="calc-card wf-guide" aria-labelledby="wfGuideTitle">
+      <h2 id="wfGuideTitle">{{ form.title }} 쓰는 법</h2>
+      <p>{{ guide.when }}</p>
+
+      <h3>칸별로 이렇게 적어요</h3>
+      <dl>
+        {% for name, text in guide.fields %}<dt>{{ name }}</dt><dd>{{ text }}</dd>{% endfor %}
+      </dl>
+
+      <h3>현장에서 자주 틀리는 곳</h3>
+      <ul>
+        {% for text in guide.mistakes %}<li>{{ text }}</li>{% endfor %}
+      </ul>
+
+      <h3>작성 예시</h3>
+      <table>
+        <tbody>
+          {% for name, text in guide.example %}<tr><th scope="row">{{ name }}</th><td>{{ text }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+
+      {% if guide.posts %}
+      <h3>같이 읽으면 좋은 글</h3>
+      <ul class="wf-guide-posts">
+        {% for post in guide.posts %}<li><a href="{{ post.get_absolute_url }}">{{ post.title }}</a></li>{% endfor %}
+      </ul>
+      {% endif %}
+      {% if guide.basis %}<p class="wf-guide-basis">근거: {{ guide.basis }}. 현장 계약 조건과 감리 지시가 따로 있으면 그것을 먼저 따르세요.</p>{% endif %}
+    </section>
+  </div>
+  {% endif %}
 
   <div class="calc-wrap calc-ctas">
     <a class="calc-cta main" href="{% url 'quantity_main' %}">

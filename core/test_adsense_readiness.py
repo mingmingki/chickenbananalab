@@ -113,7 +113,16 @@ class PostDetailTests(TestCase):
 
     def test_byline_links_to_about_page(self):
         html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
-        self.assertIn('작성 <a class="post-byline" href="/about/">ABCHICKEND</a>', html)
+        self.assertIn('작성 <a class="post-byline" href="/about/#operator">AB치킨D</a>', html)
+
+    def test_post_shows_the_operator_box_and_person_author(self):
+        html = self.client.get(self.post.get_absolute_url()).content.decode("utf-8")
+        self.assertIn('class="post-author"', html)
+        self.assertIn("ABCHICKEND 운영자 · 현직 건설인 · 건축기사", html)
+        self.assertIn('"author":{"@type":"Person","name":"AB치킨D"', html)
+        about = self.client.get("/about/").content.decode("utf-8")
+        self.assertIn('id="operator"', about)
+        self.assertIn("현직 건설인 · 건축기사 (2013년 취득)", about)
 
     def test_english_post_is_marked_english(self):
         self.assertIn('<html lang="ko">', self.client.get(self.post.get_absolute_url()).content.decode("utf-8"))

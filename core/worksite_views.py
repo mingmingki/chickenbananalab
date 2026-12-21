@@ -11,10 +11,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from . import calculators as calc
+from . import worksite_form_guides as form_guides
 from . import worksite_forms as wf
 from . import worksite_nav
 from .calc_models import FormDownloadStat
 from .calc_views import counted, site_lang
+from .models import Post
 
 FORM_DIR = Path(__file__).resolve().parent / "form_files"
 
@@ -83,6 +85,16 @@ def form_index(request):
     return redirect("worksite_form", slug=wf.FORMS[0]["slug"])
 
 
+def form_guide(slug):
+    """양식 아래 '쓰는 법'. 같이 볼 글은 공개된 것만 번호 순서대로."""
+    guide = form_guides.guide_for(slug)
+    if not guide:
+        return None
+    ids = list(guide.get("related") or [])
+    found = {post.pk: post for post in Post.objects.filter(pk__in=ids, is_published=True)}
+    return {**guide, "posts": [found[pk] for pk in ids if pk in found]}
+
+
 @require_safe
 def form_page(request, slug):
     form = wf.FORM_BY_SLUG.get(slug)
@@ -91,6 +103,7 @@ def form_page(request, slug):
     return render(request, "core/worksite_form.html", {
         "form": form_view(form),
         "sections": form_sections(form),
+        "guide": form_guide(slug),
         "sw": worksite_nav.switch("forms", slug, "ko"),
         "form_count": len(wf.FORMS),
     })

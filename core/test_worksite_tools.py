@@ -56,6 +56,29 @@ class WorksitePageTests(TestCase):
         self.assertIn("피복두께, 스페이서 설치", html)
         self.assertIn("시공자 · 검측자 · 감리 · 감독", html)
 
+    def test_every_form_page_has_a_how_to_guide(self):
+        from core import worksite_form_guides as guides
+        self.assertEqual(set(guides.GUIDES), {form["slug"] for form in wf.FORMS})
+        for form in wf.FORMS:
+            guide = guides.GUIDES[form["slug"]]
+            for key in ("when", "fields", "mistakes", "example"):
+                self.assertTrue(guide[key], (form["slug"], key))
+            html = self.client.get(f"/tools/forms/{form['slug']}/").content.decode()
+            self.assertIn(f"{form['title']} 쓰는 법", html)
+            self.assertIn("현장에서 자주 틀리는 곳", html)
+            self.assertIn("작성 예시", html)
+
+    def test_guide_links_only_public_posts(self):
+        from core.models import Post
+        public = Post.objects.create(pk=836, category="construction_work", title="파이프 서포트 설치", content="<p>본문</p>", is_published=True)
+        Post.objects.create(pk=833, category="construction_work", title="숨긴 동바리 글", content="<p>본문</p>", is_published=False)
+        html = self.client.get("/tools/forms/formwork-shoring-check/").content.decode()
+        self.assertIn("같이 읽으면 좋은 글", html)
+        self.assertIn(public.get_absolute_url(), html)
+        self.assertNotIn("숨긴 동바리 글", html)
+        html = self.client.get("/tools/forms/daily-report/").content.decode()
+        self.assertNotIn("같이 읽으면 좋은 글", html)
+
     def test_forms_index_redirects_to_first_form(self):
         response = self.client.get("/tools/forms/")
         self.assertRedirects(response, "/tools/forms/daily-report/", fetch_redirect_response=False)

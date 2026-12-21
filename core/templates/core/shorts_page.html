@@ -8,7 +8,8 @@
     {% if video %}
     <title>{{ video.title }} | ABCHICKEND 쇼츠</title>
     <meta name="description" content="{{ summary }}">
-    <meta name="robots" content="{% if video.is_public %}index, follow{% else %}noindex, nofollow{% endif %}">
+    {# 쇼츠는 1분 안쪽 영상에 글이 거의 없어 검색 결과에는 내지 않는다(애드센스 "가치 낮은 페이지" 방지). #}
+    <meta name="robots" content="{% if video.is_public %}noindex, follow{% else %}noindex, nofollow{% endif %}">
     <link rel="canonical" href="{{ origin }}{{ video.get_absolute_url }}">
     <meta property="og:type" content="video.other">
     <meta property="og:site_name" content="ABCHICKEND">
@@ -34,7 +35,7 @@
     {% else %}
     <title>쇼츠 | ABCHICKEND</title>
     <meta name="description" content="건설 실무·BIM·IT 소식을 1분 안쪽 세로 영상으로 보는 ABCHICKEND 쇼츠.">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="noindex, follow">
     <link rel="canonical" href="{{ origin }}/shorts/">
     <meta property="og:type" content="website">
     <meta property="og:title" content="ABCHICKEND 쇼츠">

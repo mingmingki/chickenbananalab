@@ -399,7 +399,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 {% block head_extra %}
 {% if post.post_type == "video" %}<link rel="stylesheet" href="{% static 'core/css/video_post.css' %}?v=vp5">{% endif %}
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"{{ post.title|escapejs }}","description":"{{ post.meta_description|default:post.summary|striptags|truncatechars:150|escapejs }}","datePublished":"{{ post.created_at|date:'c' }}","dateModified":"{{ post.updated_at|date:'c' }}","articleSection":"{{ category_label|escapejs }}",{% if post.thumbnail %}"image":["{{ site_origin }}{{ post.thumbnail.url }}"],{% endif %}"mainEntityOfPage":"{{ site_origin }}{{ post.get_absolute_url }}","publisher":{"@type":"Organization","name":"{{ site_name|escapejs }}"},"author":{"@type":"Organization","name":"{{ site_name|escapejs }}"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"{{ post.title|escapejs }}","description":"{{ post.meta_description|default:post.summary|striptags|truncatechars:150|escapejs }}","datePublished":"{{ post.created_at|date:'c' }}","dateModified":"{{ post.updated_at|date:'c' }}","articleSection":"{{ category_label|escapejs }}",{% if post.thumbnail %}"image":["{{ site_origin }}{{ post.thumbnail.url }}"],{% endif %}"mainEntityOfPage":"{{ site_origin }}{{ post.get_absolute_url }}","publisher":{"@type":"Organization","name":"{{ site_name|escapejs }}"},"author":{"@type":"Person","name":"AB치킨D","url":"{{ site_origin }}{% url 'about' %}#operator","jobTitle":"건설 실무자 · 건축기사"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"{{ site_name|escapejs }}","item":"{{ site_origin }}/"},{% if category_url %}{"@type":"ListItem","position":2,"name":"{{ category_label|escapejs }}","item":"{{ site_origin }}{{ category_url }}"},{% endif %}{"@type":"ListItem","position":{% if category_url %}3{% else %}2{% endif %},"name":"{{ post.title|escapejs }}","item":"{{ site_origin }}{{ post.get_absolute_url }}"}]}</script>
 {% endblock %}
 
@@ -503,6 +503,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     /* 글 아래 '이 글과 같이 쓰면 좋은 도구' (core/post_tools.py) */
+    .post-author { display: flex; gap: 14px; align-items: flex-start; margin: 30px 0 0; padding: 18px 18px; border: 1px solid #e2e8f0; border-radius: 16px; background: #f8fafc; }
+    .post-author { word-break: keep-all; overflow-wrap: anywhere; }
+    .post-author a.post-author-mark { flex: 0 0 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: #0f9f8a; color: #fff !important; font-size: 15px; font-weight: 900; text-decoration: none; }
+    .post-author-body { min-width: 0; }
+    .post-author-body p { margin: 0; color: #334155; font-size: 14.5px; line-height: 1.65; }
+    .post-author-body p + p { margin-top: 6px; }
+    .post-author-name a { color: #0f172a; font-size: 16px; font-weight: 900; text-decoration: none; }
+    .post-author-name span { display: block; margin-top: 2px; color: #475569; font-size: 13.5px; font-weight: 700; }
+    .post-author-body p:last-child a { color: #0f766e; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
     .post-tools { margin: 30px 0 0; }
     .post-tools h2 { margin: 0 0 10px; color: #0f172a; font-size: 16px; font-weight: 900; }
     .post-tools ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -711,12 +720,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
         <p class="post-meta">
             {% if is_english %}
-                By <a class="post-byline" href="{% url 'about' %}">ABCHICKEND</a>
+                By <a class="post-byline" href="{% url 'about' %}#operator">AB치킨D</a>
                 · Published {{ post.created_at|date:"Y.m.d H:i" }}
                 · Updated {{ post.updated_at|date:"Y.m.d H:i" }}
                 · Views {{ post.views|default:0 }}
             {% else %}
-                작성 <a class="post-byline" href="{% url 'about' %}">ABCHICKEND</a>
+                작성 <a class="post-byline" href="{% url 'about' %}#operator">AB치킨D</a>
                 · 등록일 {{ post.created_at|date:"Y.m.d H:i" }}
                 · 수정일 {{ post.updated_at|date:"Y.m.d H:i" }}
                 · 조회수 {{ post.views|default:0 }}
@@ -1037,6 +1046,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     {% endfor %}
                 </div>
             {% endif %}
+
+            {% include "core/partials/post_author_box.html" %}
 
             {% if post_tools %}
                 <aside class="post-tools" aria-labelledby="postToolsTitle">
