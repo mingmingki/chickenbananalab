@@ -10,7 +10,8 @@ import re
 from django.utils.html import escape
 
 CANDIDATES = 300  # 최근 공개 글 가운데 이만큼만 비교한다(글이 많아져도 빠르게).
-BOX_LINKS = 3
+BOX_LINKS = 3   # 본문 속 상자
+LIST_LINKS = 4  # 글 아래 목록(본문 상자와 겹치지 않는 글)
 
 _WORD_RE = re.compile(r"[0-9A-Za-z가-힣]+")
 # 제목에 흔해서 관련성을 말해 주지 못하는 말
