@@ -247,6 +247,30 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
   .cbl-about-code-line-v2:nth-child(3) { width: 56%; background: #fde68a; }
   .cbl-about-code-line-v2:nth-child(4) { width: 88%; background: #e0e7ff; }
 
+  .cbl-about-operator-v2 {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+    margin-top: 24px;
+    padding: 30px 32px;
+    border: 1px solid rgba(226, 232, 240, .92);
+    border-radius: 28px;
+    background: #fff;
+    scroll-margin-top: 96px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .cbl-about-operator-mark-v2 { width: 88px; height: 88px; display: grid; place-items: center; border-radius: 50%; background: #0f9f8a; color: #fff; font-size: 26px; font-weight: 1000; }
+  .cbl-about-operator-eyebrow-v2 { color: #0f9f8a; font-size: 14px; font-weight: 900; }
+  .cbl-about-operator-body-v2 h2 { margin-top: 2px; color: #0f172a; font-size: 28px; font-weight: 1000; letter-spacing: -.6px; }
+  .cbl-about-operator-role-v2 { margin-top: 4px; color: #334155; font-size: 16px; font-weight: 800; }
+  .cbl-about-operator-body-v2 > p:not([class]) { margin-top: 12px; color: #334155; font-size: 16px; line-height: 1.75; }
+  .cbl-about-operator-body-v2 h3 { margin-top: 18px; color: #0f172a; font-size: 17px; font-weight: 900; }
+  .cbl-about-operator-body-v2 ul { margin: 8px 0 0; padding-left: 20px; list-style: disc; }
+  .cbl-about-operator-body-v2 li { padding: 2px 0; color: #334155; font-size: 15px; line-height: 1.7; }
+  .cbl-about-operator-body-v2 li a { color: #0f766e; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+
   .cbl-about-section-card-v2 {
     display: grid;
     grid-template-columns: 1.05fr .95fr;
@@ -594,6 +618,9 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
     .cbl-about-services-head-v2 { display: block; }
     .cbl-about-service-grid-v2 { grid-template-columns: 1fr; }
     .cbl-about-quote-v2 { font-size: 17px; }
+    .cbl-about-operator-v2 { grid-template-columns: 1fr; gap: 14px; padding: 22px 18px; border-radius: 22px; }
+    .cbl-about-operator-mark-v2 { width: 60px; height: 60px; font-size: 19px; }
+    .cbl-about-operator-body-v2 h2 { font-size: 24px; }
   }
 </style>
 
@@ -691,6 +718,23 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
         <div class="cbl-about-code-line-v2"></div>
         <div class="cbl-about-code-line-v2"></div>
       </div>
+    </div>
+  </section>
+
+  <section class="cbl-about-operator-v2" id="operator" aria-labelledby="aboutOperatorTitle">
+    <div class="cbl-about-operator-mark-v2" aria-hidden="true">AB</div>
+    <div class="cbl-about-operator-body-v2">
+      <p class="cbl-about-operator-eyebrow-v2">운영자 소개</p>
+      <h2 id="aboutOperatorTitle">AB치킨D</h2>
+      <p class="cbl-about-operator-role-v2">현직 건설인 · 건축기사 (2013년 취득)</p>
+      <p>현장 경험을 바탕으로 반복되는 기록과 계산을 줄이는 양식 · 계산기 · 프로그램을 만들고, 실무에 필요한 내용을 글로 정리해 공유합니다. 작업일보, 검측 요청서, 콘크리트 타설 기록 같은 양식은 현장에서 실제로 쓰는 순서대로 칸을 나눴습니다.</p>
+      <h3>글은 이렇게 씁니다</h3>
+      <ul>
+        <li>법령, 국토교통부 · 고용노동부 자료, 설계기준(KDS) · 표준시방서(KCS), 제조사 문서 같은 원문을 먼저 확인합니다.</li>
+        <li>새로 쓰는 글에는 숫자와 날짜를 확인한 출처를 함께 적습니다.</li>
+        <li>실제 사진이 아닌 그림은 "참고 그림"으로 표시합니다.</li>
+        <li>틀린 내용은 <a href="{% url 'contact' %}">문의하기</a>로 알려 주시면 확인해서 고칩니다.</li>
+      </ul>
     </div>
   </section>
 

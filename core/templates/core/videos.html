@@ -6,6 +6,8 @@
 {% block meta_description %}건설 실무·BIM·IT를 짧은 쇼츠와 영상으로 보는 ABCHICKEND 영상 모음.{% endblock %}
 {% block og_title %}ABCHICKEND 동영상/쇼츠{% endblock %}
 {% block adsense_script %}{% endblock %}
+{# 영상 모음은 제목 카드뿐이라 검색 결과에는 내지 않는다. 가로 영상 화면(설명이 긴 것)만 색인한다. #}
+{% block robots %}<meta name="robots" content="noindex, follow">{% endblock %}
 {% block head_extra %}
 <link rel="stylesheet" href="{% static 'core/css/videos.css' %}?v=vh2">
 <link rel="stylesheet" href="{% static 'core/css/shorts_player.css' %}?v=sp2">
