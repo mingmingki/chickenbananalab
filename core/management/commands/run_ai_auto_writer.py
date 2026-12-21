@@ -25,8 +25,8 @@ from core.auto_post_quality import (
     owner_request,
     topic_angle,
 )
-from core import auto_writer_runs, check_reminders, post_voice, topic_overlap, trending_topics
-from core.post_sources import add_source_section
+from core import auto_writer_runs, check_reminders, post_pipeline, post_voice, topic_overlap, trending_topics
+from core.post_sources import add_source_section, sources_from_context
 from core.auto_queue_times import today_done_queryset
 from core.models import (
     Post,
@@ -39,6 +39,7 @@ from core.keyword_dedupe import unpack_recommendation, is_duplicate_candidate, b
 from core.cbl_category_policy import (
     CBL_PUBLIC_CATEGORY_CHOICES,
     cbl_auto_category_prompt_guide,
+    cbl_ai_category_guide,
     cbl_resolve_auto_post_category,
 )
 
@@ -294,6 +295,26 @@ def build_auto_extra_prompt(queue_item):
 """
 
     return extra_prompt
+
+def build_researched_prompt(queue_item, found, writing_guide, planned_title, category, image_count):
+    """조사 메모로 쓰는 본문 지시문(core/post_pipeline.py)."""
+    reason = getattr(queue_item, "reason", "") or ""
+    guide = cbl_ai_category_guide(category)
+    return post_pipeline.writing_prompt(
+        queue_item.keyword,
+        planned_title,
+        found,
+        writing_guide,
+        search_keyword=queue_search_keyword(queue_item),
+        category_label=guide.get("label", ""),
+        category_focus=guide.get("writing_focus", ""),
+        angle=topic_angle(reason),
+        commentary=bool(opinion_direction(reason)),
+        owner_request=owner_request(getattr(queue_item, "news_context", "") or ""),
+        experience=build_experience_vault_text(),
+        image_count=image_count,
+    )
+
 
 def queue_search_keyword(queue_item):
     """대기열 항목이 겨냥한 검색어(news_context의 search_keyword). 없으면 빈 문자열."""
@@ -763,6 +784,19 @@ class Command(BaseCommand):
             )
             return
 
+        # 떨어진 글도 돈이 든다. 목표 글 수의 두 배까지 써 봤으면 오늘은 멈춘다.
+        if not force and not post_pipeline.tries_left(setting):
+            setting.next_run_at = get_next_day_time(hour=0, minute=10)
+            update_fields = ["next_run_at"]
+            if "updated_at" in setting_field_names:
+                update_fields.append("updated_at")
+            setting.save(update_fields=update_fields)
+            self.stdout.write(self.style.WARNING(
+                f"오늘 {setting.daily_limit * post_pipeline.TRIES_PER_POST}번을 다 써 봐서 멈춥니다(완성 {today_done_count}개). "
+                f"다음 실행 예정: {timezone.localtime(setting.next_run_at).strftime('%Y-%m-%d %H:%M')}"
+            ))
+            return
+
         if AIAutoKeywordQueue.objects.filter(status="processing").exists():
             self.stdout.write(
                 self.style.WARNING(
@@ -894,6 +928,25 @@ class Command(BaseCommand):
             done = AIAutoKeywordQueue.objects.filter(pk__in=item_ids, status="done").count()
             auto_writer_runs.finish(True, f"{len(item_ids)}개 가운데 {done}개를 썼습니다.")
 
+    def improve_draft(self, ai_data, queue_item, found, news_context):
+        """조사 메모로 쓴 초안을 검토가 짚은 대로 고쳐 쓴다. (통과 여부, 검토 메모). 끝내 못 미치면 ValueError."""
+        ai_data["content"], dropped = post_pipeline.keep_known_links(ai_data.get("content"), found.urls())
+        if dropped:
+            self.stdout.write(f"[링크] 조사에 없던 주소 {dropped}개를 지웠습니다.")
+        result = post_pipeline.improve(
+            ai_data,
+            found,
+            keyword=queue_item.keyword,
+            reason=getattr(queue_item, "reason", "") or "",
+            allow_first_person=bool(build_experience_vault_text()),
+            guide=post_voice.voice_block(),
+            finish=lambda content: post_pipeline.with_sources(content, news_context, found),
+            log=self.stdout.write,
+        )
+        if not result.passed and not result.errored:
+            raise ValueError("품질 기준 미달로 저장하지 않았습니다: " + result.note)
+        return result.passed, f"{result.note} · 조사 출처 {len(found.sources)}개"
+
     def write_item(self, queue_item, setting, schedule=True):
         """processing으로 바꾼 대기열 항목 하나로 글을 씁니다.
 
@@ -955,6 +1008,23 @@ class Command(BaseCommand):
             else:
                 auto_writing_style = cbl_auto_writing_style_by_category(generation_category)
 
+            # 자료부터 모은다. 근거가 없는 주제는 여기서 멈춘다(NoEvidence).
+            news_context = getattr(queue_item, "news_context", "") or ""
+            found = None
+            body_options = {}
+            if post_pipeline.is_ready():
+                found = post_pipeline.research(
+                    queue_item.keyword,
+                    reason=getattr(queue_item, "reason", "") or "",
+                    search_keyword=queue_search_keyword(queue_item),
+                    category_label=cbl_ai_category_guide(generation_category).get("label", ""),
+                    news_sources=sources_from_context(news_context),
+                )
+                self.stdout.write(f"[조사] 출처 {len(found.sources)}개 · 메모 {len(found.notes)}자")
+                body_options["body_prompt"] = build_researched_prompt(
+                    queue_item, found, writing_guide, planned_title, generation_category, image_count,
+                )
+
             ai_data = generate_ai_post(
                 category=generation_category,
                 keywords=queue_item.keyword,
@@ -964,6 +1034,7 @@ class Command(BaseCommand):
                 make_thumbnail=make_thumbnail,
                 image_count=image_count,
                 planned_title=planned_title,
+                **body_options,
             )
 
             factcheck_status = str(
@@ -1003,18 +1074,17 @@ class Command(BaseCommand):
             for line in post_voice.polish(ai_data, keyword=queue_item.keyword, titles=recent_titles):
                 self.stdout.write(f"[제목·말투] {line}")
 
-            # 기사·공고 주소를 본문 끝 '출처'로 붙인 뒤 검토한다(검토가 근거 링크를 보게).
-            ai_data["content"] = add_source_section(
-                ai_data.get("content") or "",
-                getattr(queue_item, "news_context", "") or "",
-            )
-
-            review_passed, review_note = ensure_auto_post_quality(
-                ai_data,
-                allow_first_person=bool(build_experience_vault_text()),
-                keyword=queue_item.keyword,
-                reason=getattr(queue_item, "reason", "") or "",
-            )
+            if found:
+                review_passed, review_note = self.improve_draft(ai_data, queue_item, found, news_context)
+            else:
+                # 기사·공고 주소를 본문 끝 '출처'로 붙인 뒤 검토한다(검토가 근거 링크를 보게).
+                ai_data["content"] = add_source_section(ai_data.get("content") or "", news_context)
+                review_passed, review_note = ensure_auto_post_quality(
+                    ai_data,
+                    allow_first_person=bool(build_experience_vault_text()),
+                    keyword=queue_item.keyword,
+                    reason=getattr(queue_item, "reason", "") or "",
+                )
 
             # 다음 글이 같은 형식을 피하도록 검토 메모에 이번 글 형식을 남긴다(post_voice.recent_formats).
             review_note = f"{review_note} · {post_voice.FORMAT_NOTE_PREFIX}{post_format}"
