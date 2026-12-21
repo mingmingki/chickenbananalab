@@ -722,16 +722,23 @@ def looks_like_bad_generic_shopping_text(content):
     return sum(1 for word in bad_words if word in lowered) >= 2
 
 
+_COMPARISON_WORD_RE = re.compile(r"(?<![a-z])vs(?![a-z])|비교|차이|대체|고민|둘\s*중|살까|추천", re.IGNORECASE)
+_COMPUTER_PRODUCT_RE = re.compile(
+    r"(?<![a-z])(xps|macbook|iphone|galaxy|ipad(?!os)|mac\s*mini|gpu|cpu)(?![a-z])"
+    r"|맥북|노트북|아이폰|갤럭시|아이패드(?!os)|맥\s?미니|모니터(?!링)|키보드|마우스|그래픽\s?카드",
+    re.IGNORECASE,
+)
+
+
 def is_product_comparison_topic(category, keywords, writing_style, extra_prompt="", planned_title=""):
-    raw = f"{category} {keywords} {writing_style} {extra_prompt} {planned_title}"
-    compact = normalize_text_for_detect(raw)
-    comparison_words = ["vs", "비교", "차이", "대체", "고민", "둘중", "둘 중", "살까", "추천", "제품"]
-    product_words = [
-        "xps", "맥북", "macbook", "노트북", "아이폰", "iphone", "갤럭시", "galaxy",
-        "아이패드", "ipad", "맥미니", "macmini", "모니터", "키보드", "마우스", "가전",
-        "카메라", "gpu", "cpu", "그래픽카드", "건설장비", "장비"
-    ]
-    return any(word.replace(" ", "") in compact for word in comparison_words) and any(word.replace(" ", "") in compact for word in product_words)
+    """컴퓨터·휴대폰을 견주는 글인지. CPU·배터리·포트 사양표를 넣을지 정한다.
+
+    주제와 제목만 본다. 2026-12-20까지는 지시문(extra_prompt) 전체를 봐서, 거기 적힌 최근 글 제목
+    "iOS·iPadOS …"와 "비교"라는 말 때문에 견적서·재개발 글에도 사양표를 강제로 넣었다.
+    띄어쓰기를 지우고 찾던 것도 "현장 비교"가 "장비"로 잡혀서 그만뒀다.
+    """
+    topic = f"{keywords} {planned_title}"
+    return bool(_COMPARISON_WORD_RE.search(topic) and _COMPUTER_PRODUCT_RE.search(topic))
 
 
 def extract_comparison_product_names(keywords, planned_title="", extra_prompt=""):
@@ -1716,7 +1723,9 @@ def generate_ai_post(
     make_thumbnail=True,
     image_count=0,
     planned_title="",
+    body_prompt="",
 ):
+    """글 한 편을 만든다. body_prompt를 주면(core/post_pipeline.py) 아래 긴 지시문 대신 그것으로 본문을 쓴다."""
     image_count = clamp_number(image_count, 0, 5, 0)
 
     style_map = {
@@ -1764,7 +1773,8 @@ def generate_ai_post(
         human_structure_pattern = random.choice(HUMAN_STRUCTURE_PATTERNS)
     category_voice_rule = CATEGORY_VOICE_RULES.get(category, "")
 
-    recent_issue_context = build_recent_issue_context(
+    # 조사 메모로 쓰는 글은 최근 이슈를 이미 찾아봤다. 검색을 두 번 하지 않는다.
+    recent_issue_context = "" if body_prompt else build_recent_issue_context(
         category=category,
         keywords=keywords,
         planned_title=planned_title,
@@ -2041,8 +2051,16 @@ FAQ 작성 조건:
 - 제목을 content 맨 앞에 다시 반복하지 마라.
 """
 
-    text = generate_post_body_text(prompt)
+    if body_prompt:
+        from . import post_pipeline
+
+        text = post_pipeline.write_body(body_prompt)
+    else:
+        text = generate_post_body_text(prompt)
     data = extract_json(text)
+
+    if not data and body_prompt:
+        raise ValueError("본문 답을 JSON으로 읽지 못했습니다.")
 
     if not data:
         fallback_content = text
@@ -2093,7 +2111,8 @@ FAQ 작성 조건:
 
     content = repair_ai_content_html(content, title=title)
     content = cbl_polish_article_after_generate(content)
-    content = ensure_required_comparison_table(content, category, keywords, style_rule_key, extra_prompt, planned_title)
+    if not body_prompt:
+        content = ensure_required_comparison_table(content, category, keywords, style_rule_key, extra_prompt, planned_title)
     content = validate_ai_content_or_raise(
         content,
         context=f"{title} 본문",
@@ -6461,6 +6480,16 @@ def _cbl_review_generated_post(
         )
 
     context = _cblfc25_get_context()
+    if context.get("researched"):
+        # 조사 메모로 쓴 글은 그 메모와 대조해 검토한다(post_pipeline.improve). 여기의 뉴스 몇 줄로 다시 고치면
+        # 뉴스에 없는 실무 내용과 출처 링크가 지워진다.
+        return dict(
+            result,
+            content=_cblfc25_remove_duplicate_blocks(result.get("content", "")),
+            _factcheck_status="RESEARCHED",
+            _factcheck_reason="조사 메모와 대조해 검토합니다.",
+        )
+
     extra_prompt = str(context.get("extra_prompt") or "")
     source_data = _cblfc25_extract_source_context(
         extra_prompt
@@ -6792,6 +6821,7 @@ if (
                 "planned_title",
                 args[7] if len(args) > 7 else "",
             ),
+            "researched": bool(kwargs.get("body_prompt")),
         }
 
         token = _CBLFC25_CALL_CONTEXT.set(

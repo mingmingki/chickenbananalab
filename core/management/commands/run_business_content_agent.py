@@ -94,6 +94,33 @@ def render_draft(data, source, url):
     content.append('<p>출처: <a href="'+escape(url)+'" rel="noopener noreferrer">'+escape(publisher)+' 공식 공지</a>. 공식 자료를 바탕으로 정리한 실무 정보입니다.</p>')
     return title,summary,"".join(content),evidence_ok
 
+# 공식 공지를 옮긴 초안은 문단마다 "제안입니다"가 붙은 보고서 말투가 된다. 점수와 상관없이 한 번은 풀어 쓴다.
+STYLE_FIXES = [
+    "보고서·공지문 말투라 딱딱합니다. 사실은 그대로 두고 블로그 해요체로 풀어 쓰세요. '제안입니다', '확인하세요'를 문단마다 붙이지 말고, "
+    "발표 내용과 글쓴이의 의견이 구분되게만 쓰세요.",
+    "첫 두 문단에서 무엇이 나왔고 건설·BIM 실무자에게 무엇이 달라지는지 바로 말하세요. 일반적인 도입 점검 이야기는 줄이고, "
+    "공지에 있는 기능 이름·조건·날짜를 구체적으로 살리세요.",
+]
+
+
+def rewrite_like_a_blog(title, html, source, url, post_pk):
+    """초안을 검토하고 고쳐 쓴다(core/post_pipeline.py). GPT를 쓸 수 없거나 더 나빠지면 원래 초안을 그대로 돌려준다."""
+    from core import post_pipeline, post_voice
+    if not post_pipeline.is_ready():
+        return title, html
+    publisher = source_label(url) or "Apple Developer"
+    found = post_pipeline.Research(notes=source, sources=[{"title": publisher + " 공식 공지", "url": url}])
+    data = {"title": title, "content": html}
+    try:
+        post_voice.polish(data, keyword=title)
+        result = post_pipeline.improve(data, found, keyword=title, guide=post_voice.voice_block(),
+            existing=recent_posts_for_comparison(post_pk), always_fix=STYLE_FIXES,
+            finish=lambda content: post_pipeline.with_sources(content, "{}", found))
+    except Exception:
+        return title, html
+    return (data["title"], data["content"]) if result.passed else (title, html)
+
+
 def run_one(client, work, draft_only=False, revision=False):
     source = work.payload["evidence"]
     url = work.source_url
@@ -140,6 +167,11 @@ def run_one(client, work, draft_only=False, revision=False):
         post.ai_review_note="근거 인용 불일치 · 공개 금지 · 편집 재검토"
         post.save(update_fields=["ai_review_note"])
         return "evidence_blocked"
+    better = rewrite_like_a_blog(title,html,source,url,post.pk)
+    if better != (title,html) and not Post.objects.filter(title__iexact=better[0]).exclude(pk=post.pk).exists():
+        title,html = better
+        post.title=title; post.content=html
+        post.save(update_fields=["title","content"])
     problems = check_auto_post(title,html,existing_posts=recent_posts_for_comparison(post.pk),allow_first_person=False)
     if problems:
         post.ai_review_note="기계 품질 기준 미달: "+" / ".join(problems)
