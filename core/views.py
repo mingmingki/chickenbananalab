@@ -2373,6 +2373,15 @@ def cleaner_privacy(request):
 def compressor_privacy(request):
     return render(request, "core/compressor_privacy.html")
 
+
+def utility_app_privacy(request, slug):
+    from .app_privacy_data import APP_PRIVACY_POLICIES
+
+    policy = APP_PRIVACY_POLICIES.get(slug)
+    if policy is None:
+        raise Http404("Privacy policy not found")
+    return render(request, "core/utility_app_privacy.html", {"policy": policy})
+
 AI_AUTO_CATEGORY_ORDER = [
     ("construction_work", "건설실무"),
     ("construction_tech", "건설기술"),
