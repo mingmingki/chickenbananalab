@@ -221,13 +221,17 @@ def get_post_detail_context(post):
 
     # 태그·겨냥 검색어·제목 낱말이 겹치는 공개 글(없으면 같은 카테고리 최신 글).
     published = Post.objects.filter(is_published=True)
-    related_order = related_posts.related_ids(post, published, limit=4)
+    related_order = related_posts.related_ids(
+        post, published, limit=related_posts.LIST_LINKS + (0 if is_english else related_posts.BOX_LINKS)
+    )
     by_id = {item.pk: item for item in published.filter(pk__in=related_order).only("id", "slug", "title", "category", "thumbnail", "created_at")}
     related = [by_id[pk] for pk in related_order if pk in by_id]
     content_html = post.content or ""
     if not is_english:
         # 본문 가운데쯤 관련 글 링크(검색으로 들어온 사람이 다음 글로 넘어가게, 검색엔진이 다른 글도 찾게).
+        # 상자에 넣은 글은 아래 '관련 글 더 보기'에서 뺀다(같은 글이 두 번 나오지 않게).
         content_html = related_posts.insert_reading_box(content_html, related[:related_posts.BOX_LINKS])
+        related = related[related_posts.BOX_LINKS:]
     try:
         category_url = reverse(post.category)
     except NoReverseMatch:

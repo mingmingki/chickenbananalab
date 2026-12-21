@@ -91,4 +91,4 @@ class ProfileMenuTests(TestCase):
         css = (Path(__file__).resolve().parent / "static/core/css/style.css").read_text(encoding="utf-8")
         self.assertIn(".cbl-acct-pop.active { display: grid; gap: 2px; }", css)
         html = self.client.get("/about/").content.decode()
-        self.assertIn("core/css/style.css?v=20261219-profile", html)
+        self.assertIn("core/css/style.css?v=20261221-tables", html)

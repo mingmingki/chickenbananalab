@@ -89,6 +89,18 @@ class PostPageTests(TestCase):
         self.assertContains(response, close.get_absolute_url())
         self.assertContains(response, 'type="application/rss+xml"')
 
+    def test_reading_box_and_bottom_list_do_not_repeat_posts(self):
+        post = self.make("레빗 패밀리 만드는 순서", tags="레빗,패밀리")
+        others = [self.make(f"레빗 패밀리 {n}번째 이야기", tags="레빗,패밀리") for n in range(9)]
+        html = self.client.get(post.get_absolute_url()).content.decode()
+        box = html.split('class="read-next"', 1)[1].split("</aside>", 1)[0]
+        bottom = html.split('class="post-related"', 1)[1].split("</nav>", 1)[0]
+        in_box = {other.pk for other in others if f">{other.title}<" in box}
+        in_bottom = {other.pk for other in others if f">{other.title}<" in bottom}
+        self.assertEqual(len(in_box), 3)
+        self.assertEqual(len(in_bottom), 4)
+        self.assertFalse(in_box & in_bottom)
+
     def test_rss_lists_published_posts_only(self):
         self.make("공개 글 레빗 단축키")
         self.make("숨긴 초안", is_published=False)

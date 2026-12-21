@@ -723,14 +723,15 @@ def looks_like_bad_generic_shopping_text(content):
 
 
 def is_product_comparison_topic(category, keywords, writing_style, extra_prompt="", planned_title=""):
-    raw = f"{category} {keywords} {writing_style} {extra_prompt} {planned_title}"
-    compact = normalize_text_for_detect(raw)
+    # 주제(검색어·정한 제목)만 본다. extra_prompt에는 작성 안내문과 최근 글 제목 목록이 함께 들어 있어서,
+    # 최근 글에 '아이패드' 하나만 있어도 모든 글에 CPU·메모리 표가 들어갔다(2026-12-20 글 843).
+    compact = normalize_text_for_detect(f"{keywords} {planned_title}")
     comparison_words = ["vs", "비교", "차이", "대체", "고민", "둘중", "둘 중", "살까", "추천", "제품"]
     product_words = [
         "xps", "맥북", "macbook", "노트북", "아이폰", "iphone", "갤럭시", "galaxy",
-        "아이패드", "ipad", "맥미니", "macmini", "모니터", "키보드", "마우스", "가전",
-        "카메라", "gpu", "cpu", "그래픽카드", "건설장비", "장비"
+        "아이패드", "ipad", "맥미니", "macmini", "태블릿", "워크스테이션",
     ]
+    # 이 표의 항목은 CPU·메모리·배터리다. 건설장비·모니터·카메라처럼 항목이 맞지 않는 제품은 강제하지 않는다.
     return any(word.replace(" ", "") in compact for word in comparison_words) and any(word.replace(" ", "") in compact for word in product_words)
 
 
@@ -1855,10 +1856,10 @@ content_images는 빈 배열로 반환해라.
     else:
         comparison_instruction = ""
 
+    # 맥북 비교 조건도 주제로만 판단한다(extra_prompt의 최근 글 제목에 끌려가지 않게).
     macbook_guard = build_macbook_comparison_guard(
         keywords=keywords,
         planned_title=planned_title,
-        extra_prompt=extra_prompt,
     )
 
     if macbook_guard:
