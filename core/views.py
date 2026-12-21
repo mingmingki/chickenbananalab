@@ -2369,6 +2369,10 @@ def camera_privacy(request):
 def cleaner_privacy(request):
     return render(request, "core/cleaner_privacy.html")
 
+
+def compressor_privacy(request):
+    return render(request, "core/compressor_privacy.html")
+
 AI_AUTO_CATEGORY_ORDER = [
     ("construction_work", "건설실무"),
     ("construction_tech", "건설기술"),
