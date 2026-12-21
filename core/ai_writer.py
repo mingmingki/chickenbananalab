@@ -723,9 +723,10 @@ def looks_like_bad_generic_shopping_text(content):
 
 
 _COMPARISON_WORD_RE = re.compile(r"(?<![a-z])vs(?![a-z])|비교|차이|대체|고민|둘\s*중|살까|추천", re.IGNORECASE)
+# 이 표의 항목은 CPU·메모리·배터리다. 건설장비·모니터·카메라처럼 항목이 맞지 않는 제품은 넣지 않는다.
 _COMPUTER_PRODUCT_RE = re.compile(
-    r"(?<![a-z])(xps|macbook|iphone|galaxy|ipad(?!os)|mac\s*mini|gpu|cpu)(?![a-z])"
-    r"|맥북|노트북|아이폰|갤럭시|아이패드(?!os)|맥\s?미니|모니터(?!링)|키보드|마우스|그래픽\s?카드",
+    r"(?<![a-z])(xps|macbook|iphone|galaxy|ipad(?!os)|mac\s*mini)(?![a-z])"
+    r"|맥북|노트북|아이폰|갤럭시|아이패드(?!os)|맥\s?미니|태블릿|워크스테이션",
     re.IGNORECASE,
 )
 
@@ -1865,10 +1866,10 @@ content_images는 빈 배열로 반환해라.
     else:
         comparison_instruction = ""
 
+    # 맥북 비교 조건도 주제로만 판단한다(extra_prompt의 최근 글 제목에 끌려가지 않게).
     macbook_guard = build_macbook_comparison_guard(
         keywords=keywords,
         planned_title=planned_title,
-        extra_prompt=extra_prompt,
     )
 
     if macbook_guard:
