@@ -67,14 +67,18 @@ class VisitSourceTests(TestCase):
         VisitLog.objects.create(path=path, visitor_key="c", referer="https://www.google.com/")  # 예전 기록: referer만
         VisitLog.objects.create(path="/latest/", visitor_key="a", source=visit_sources.INTERNAL)
         VisitLog.objects.create(path=path, visitor_key="d", source="search_google", is_bot=True)
+        VisitLog.objects.create(path=path, visitor_key="e", source="direct")
+        VisitLog.objects.create(path=path, visitor_key="f", referer="https://www.google.com/")
         stats = visit_sources.source_stats(30, now=timezone.now())
         labels = {row["key"]: row["visitors"] for row in stats["rows"]}
-        self.assertEqual(labels, {"search_naver": 1, "search_google": 1, "kakao": 1})
-        self.assertEqual(stats["search"], 2)
+        self.assertEqual(labels, {"search_naver": 1, "search_google": 2, "kakao": 1})
+        self.assertEqual(stats["rows"][0]["key"], "search_google")  # 많은 순
+        self.assertEqual((stats["direct"], stats["total"], stats["rows"][0]["share"]), (1, 4, 50))
+        self.assertEqual(stats["search"], 3)
         ranking = visit_sources.post_ranking(30, now=timezone.now())
         self.assertEqual(ranking[0]["post_id"], post.pk)
-        self.assertEqual(ranking[0]["visitors"], 3)
-        self.assertEqual(visit_sources.search_visitors_by_post(30, now=timezone.now()), {post.pk: 2})
+        self.assertEqual(ranking[0]["visitors"], 4)
+        self.assertEqual(visit_sources.search_visitors_by_post(30, now=timezone.now()), {post.pk: 3})
 
 
 class ShareButtonTests(TestCase):

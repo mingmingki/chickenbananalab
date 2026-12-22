@@ -24,7 +24,7 @@
   <div class="scroll"><table class="table stackable"><thead><tr><th>출처</th><th class="r">방문자</th><th class="r">비율</th></tr></thead><tbody>
   {% for r in sources.rows %}<tr><td data-label="출처"><b>{{ r.label }}</b></td><td class="r num" data-label="방문자">{{ r.visitors|comma }}</td><td class="r num" data-label="비율">{{ r.share }}%</td></tr>
   {% empty %}<tr><td colspan="3" class="empty">아직 기록이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
-  <p class="note">abchickend.com 기준 · 사람만(봇·사이트 안 이동 제외) · 검색 {{ sources.search|comma }}명, SNS·공유 {{ sources.sns|comma }}명. 글별 순위와 오늘 올릴 홍보는 <a href="{% url 'business_promotions' %}#today">홍보 화면</a>에 있어요.</p>
+  <p class="note">abchickend.com 기준 · 사람만(봇·사이트 안 이동 제외) · 검색 {{ sources.search|comma }}명, SNS·공유 {{ sources.sns|comma }}명.{% if sources.direct %} 출처가 안 보이는 방문 {{ sources.direct|comma }}명(주소 직접·북마크·일부 앱)은 비율에서 뺐어요.{% endif %} 글별 순위와 오늘 올릴 홍보는 <a href="{% url 'business_promotions' %}#today">홍보 화면</a>에 있어요.</p>
 </section>
 
 {% if ready %}<section class="card section" aria-labelledby="ready-h"><header><h2 id="ready-h">마케팅 묶음이 필요한 상품</h2></header>
