@@ -98,7 +98,7 @@ class PublishSettingPageTests(TestCase):
         self.assertTrue(AIAutoWriterSetting.load().publish_immediately)
         html = self.page()
         self.assertIn('name="publish_immediately" checked', html)
-        self.assertIn("간격을 두고 공개됩니다", html)
+        self.assertIn("누른 글만 공개됩니다", html)
 
         self.save()
         self.assertFalse(AIAutoWriterSetting.load().publish_immediately)
