@@ -39,6 +39,7 @@ SLEEP_DAYS = 30
 BRIEF_AFTER = (8, 30)   # 한국 시간 08:30이 지나면 그날 아침 알림을 보낸다(한 시간마다 도는 온라인 업무에서)
 CHANNEL_PRIOR_POSTS = 3  # 채널 성적: 기록이 적으면 '올린 글당 1클릭'에 가깝게 본다
 HUBS_CACHE = "growth:hubs:v1"
+SITE_LABELS = {"main": "ABCHICKEND", "blog": "ABCHICKENDBLOG"}
 STATE_LABELS = {"rising": "뜨는 글", "steady": "꾸준히 찾는 글", "new": "새 글", "sleeping": "잠자는 글", "normal": "보통"}
 GROUP_LABELS = [("search", "검색"), ("sns", "SNS·공유"), ("site", "다른 사이트")]
 
@@ -95,25 +96,87 @@ def measure(now=None):
     last_total = sum(row["last"] for row in trend)
     trend.append(dict(key="all", label="밖에서 온 방문 합계", this=this_total, last=last_total, change=_change(this_total, last_total)))
 
+    trend[-1]["label"] = "본사이트 합계"
+
     posts = {}
     for post in Post.objects.filter(is_published=True).exclude(ai_review_passed=False).only("pk", "title", "created_at", "category"):
         pid = post.pk
         age = max(0, (now - post.created_at).days) if post.created_at else 999
-        s7, sp7, s30, o30 = len(search7[pid]), len(search_prev7[pid]), len(search30[pid]), len(outside30[pid])
-        if s7 >= RISING_MIN and s7 >= RISING_RATIO * max(1, sp7):
-            state = "rising"
-        elif s30 >= STEADY_MIN:
-            state = "steady"
-        elif age < NEW_DAYS:
-            state = "new"
-        elif age >= SLEEP_DAYS and o30 == 0:
-            state = "sleeping"
-        else:
-            state = "normal"
-        posts[pid] = dict(post_id=pid, title=post.title, category=post.category, age=age, search7=s7, search_prev7=sp7,
-                          search30=s30, outside30=o30, state=state,
-                          sources=[source for source, _n in by_source[pid].most_common(3)])
+        posts[("main", pid)] = _post_row("main", pid, post.title, post.category, age, len(search7[pid]), len(search_prev7[pid]),
+                                         len(search30[pid]), len(outside30[pid]), [k for k, _n in by_source[pid].most_common(3)])
+    blog_posts, blog_trend = measure_blog(now)
+    posts.update(blog_posts)
+    if blog_trend:
+        trend.append(blog_trend)
     return dict(trend=trend, posts=posts)
+
+
+def _post_row(site, pid, title, category, age, s7, sp7, s30, o30, sources, history=999):
+    """history: 방문 출처를 센 날수. 지난주와 비교하려면 14일, '잠자는 글'로 보려면 30일 기록이 있어야 한다."""
+    if history >= 14 and s7 >= RISING_MIN and s7 >= RISING_RATIO * max(1, sp7):
+        state = "rising"
+    elif s30 >= STEADY_MIN:
+        state = "steady"
+    elif age < NEW_DAYS:
+        state = "new"
+    elif history >= SLEEP_DAYS and age >= SLEEP_DAYS and o30 == 0:
+        state = "sleeping"
+    else:
+        state = "normal"
+    return dict(site=site, site_label=SITE_LABELS[site], post_id=pid, title=title, category=category, age=age, search7=s7,
+                search_prev7=sp7, search30=s30, outside30=o30, state=state, sources=sources)
+
+
+def measure_blog(now=None):
+    """abchickendblog.com 글(블로그 DB를 읽기 전용으로). 블로그가 2026-12-22부터 남기는 PostVisitSource를 쓴다.
+
+    기록 표가 아직 없거나 읽지 못하면 글 목록만 돌려준다(모두 '새 글'·'보통'·'잠자는 글'로만 나뉨). 트렌드 줄은 기록이 있을 때만.
+    """
+    from datetime import date, datetime as dt
+    from .business_editorial import blog_rows
+    from .business_flow import read_blog_time
+    now = now or timezone.now()
+    today = _today(now)
+    search7, search_prev7, search30, outside30 = (defaultdict(set) for _ in range(4))
+    by_source = defaultdict(Counter)
+    people = {"this": set(), "last": set()}
+    rows = blog_rows("SELECT post_id, source, visitor_key, day FROM core_postvisitsource WHERE day >= ?",
+                     ((today - timedelta(days=30)).isoformat(),))
+    for pid, source, visitor, day in rows:
+        try:
+            day = day if isinstance(day, date) else dt.strptime(str(day)[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        ago = (today - day).days
+        outside30[pid].add(visitor)
+        by_source[pid][source] += 1
+        if ago < 7:
+            people["this"].add(visitor)
+        elif ago < 14:
+            people["last"].add(visitor)
+        if str(source).startswith("search_") or source == "ai_answer":
+            search30[pid].add(visitor)
+            if ago < 7:
+                search7[pid].add(visitor)
+            elif ago < 14:
+                search_prev7[pid].add(visitor)
+    first = blog_rows("SELECT MIN(day) FROM core_postvisitsource")
+    try:
+        history = (today - dt.strptime(str(first[0][0])[:10], "%Y-%m-%d").date()).days + 1 if first and first[0][0] else 0
+    except ValueError:
+        history = 0
+    posts = {}
+    for pid, title, created, category in blog_rows("SELECT id, title, created_at, category FROM core_post WHERE is_published=1"):
+        moment = read_blog_time(created)
+        age = max(0, (now - moment).days) if moment else 999
+        posts[("blog", pid)] = _post_row("blog", pid, title, category, age, len(search7[pid]), len(search_prev7[pid]),
+                                         len(search30[pid]), len(outside30[pid]), [k for k, _n in by_source[pid].most_common(3)],
+                                         history=history)
+    trend = None
+    if rows and history >= 14:
+        this, last = len(people["this"]), len(people["last"])
+        trend = dict(key="blog", label="블로그 합계", this=this, last=last, change=_change(this, last))
+    return posts, trend
 
 
 def _change(this, last):
@@ -150,13 +213,14 @@ def snapshot(now=None):
     rising = sorted((p for p in posts if p["state"] == "rising"), key=lambda p: (-p["search7"], -p["search30"]))
     steady = sorted((p for p in posts if p["state"] == "steady"), key=lambda p: (-p["search30"], p["age"]))
     sleeping = sorted((p for p in posts if p["state"] == "sleeping"), key=lambda p: -p["age"])
-    hubs = [p["post_id"] for p in rising + steady][:30]
+    hubs = [p["post_id"] for p in rising + steady if p["site"] == "main"][:30]
+    searched = {f"{p['site']}:{p['post_id']}": p["search30"] for p in posts if p["search30"]}
     day, _ = GrowthDay.objects.get_or_create(day=_today(now))
     data = dict(day.data or {})
     data.update(
         measured_at=now.isoformat(), trend=measured["trend"],
         counts={state: sum(1 for p in posts if p["state"] == state) for state in STATE_LABELS},
-        rising=rising[:8], steady=steady[:8], sleeping=sleeping[:8], hubs=hubs,
+        rising=rising[:8], steady=steady[:8], sleeping=sleeping[:8], hubs=hubs, searched=searched,
         channels=channel_scores(),
     )
     day.data = data
@@ -181,19 +245,24 @@ def hub_ids():
 
 
 def post_states():
-    """글 번호 → 상태(오늘 올릴 홍보 점수에 쓴다). 오늘 기록이 없으면 빈 사전."""
+    """(사이트, 글 번호) → 상태, (사이트, 글 번호) → 30일 검색 유입. 오늘 올릴 홍보 점수에 쓴다. 기록이 없으면 빈 사전."""
     from .promotion_models import GrowthDay
     latest = GrowthDay.objects.only("data").first()
     if not latest:
-        return {}
+        return {}, {}
     data = latest.data or {}
     states = {}
     for state in ("rising", "steady", "sleeping"):
         for row in data.get(state) or []:
-            states[row["post_id"]] = state
+            states[(row.get("site", "main"), row["post_id"])] = state
     for pid in data.get("hubs") or []:
-        states.setdefault(pid, "steady")
-    return states
+        states.setdefault(("main", pid), "steady")
+    searched = {}
+    for key, count in (data.get("searched") or {}).items():
+        site, _sep, pid = key.partition(":")
+        if pid.isdigit():
+            searched[(site, int(pid))] = count
+    return states, searched
 
 
 # ── 3. 행동: 후속 글감 ────────────────────────────────────────────────────
@@ -245,7 +314,8 @@ def follow_up_topics(now=None, ask=None):
     since = now - timedelta(days=FOLLOW_UP_AGAIN_DAYS)
     recent = AIAutoKeywordQueue.objects.filter(created_at__gte=since, reason__startswith=FOLLOW_UP_PREFIX).values_list("reason", flat=True)
     followed = {int(m.group(1)) for reason in recent for m in [re.search(r"원글 #(\d+)", reason or "")] if m}
-    candidates = [row for row in (day.data.get("rising") or []) + (day.data.get("steady") or []) if row["post_id"] not in followed]
+    candidates = [row for row in (day.data.get("rising") or []) + (day.data.get("steady") or [])
+                  if row.get("site", "main") == "main" and row["post_id"] not in followed]
     existing = [{"keyword": title, "source_url": ""} for title in Post.objects.values_list("title", flat=True)]
     existing += [{"keyword": keyword, "source_url": ""} for keyword in
                  AIAutoKeywordQueue.objects.filter(status__in=("waiting", "processing")).values_list("keyword", flat=True)]
@@ -325,16 +395,20 @@ def brief_text(now=None, picks=None):
     trend = {row["key"]: row for row in data.get("trend") or []}
     if trend:
         total = trend.get("all") or {}
-        lines.append(f"지난 7일 밖에서 온 사람 <b>{total.get('this', 0)}명</b> (지난주 {total.get('last', 0)}명, {_arrow(total.get('change'))})")
-        parts = [f"{row['label']} {row['this']}명" for key, row in trend.items() if key != "all" and row["this"]]
+        lines.append(f"지난 7일 본사이트에 밖에서 온 사람 <b>{total.get('this', 0)}명</b> (지난주 {total.get('last', 0)}명, {_arrow(total.get('change'))})")
+        parts = [f"{row['label']} {row['this']}명" for key, row in trend.items() if key not in ("all", "blog") and row["this"]]
         if parts:
             lines.append("· " + " · ".join(parts))
+        blog = trend.get("blog")
+        if blog:
+            lines.append(f"· 블로그 밖에서 온 사람 {blog['this']}명 (지난주 {blog['last']}명, {_arrow(blog.get('change'))})")
         lines.append("")
     rising = data.get("rising") or []
     if rising:
         lines.append("📈 <b>검색 유입이 늘어난 글</b>")
         for row in rising[:3]:
-            lines.append(f"· {e(row['title'][:50])} — 이번 주 {row['search7']}명 (지난주 {row['search_prev7']}명)")
+            where = "[블로그] " if row.get("site") == "blog" else ""
+            lines.append(f"· {where}{e(row['title'][:50])} — 이번 주 {row['search7']}명 (지난주 {row['search_prev7']}명)")
         lines.append("")
     channels = [row for row in data.get("channels") or [] if row.get("learned")]
     if picks:
