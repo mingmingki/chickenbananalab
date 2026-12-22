@@ -18,6 +18,9 @@ from . import calculators as calc
 from .worksite_forms import FORM_BY_SLUG
 
 APP_STORE_URL = "https://apps.apple.com/kr/app/id6846139109"
+CLEANER_STORE_URL = "https://apps.apple.com/kr/app/id6847222019"  # 2026-12-22 수익 엔진: App Store에 나온 두 번째 앱
+STORE_KEYS = {"app", "cleaner"}
+CAMPAIGN_MAX = 40  # App Store 캠페인 이름 길이 한도
 MAX_ITEMS = 2
 
 # 계산기 slug → 제목·태그에서 찾는 말
@@ -50,6 +53,9 @@ QUANTITY_WORDS = ("수량산출", "물량산출", "물량 산출", "수량 산�
 CAD_WORDS = ("CAD", "캐드", "DWG", "dwg", "도면")
 FORMS_WORDS = ("양식", "서식", "견적서", "체크리스트", "일지")
 CALC_HINT_WORDS = ("계산", "산출", "단가", "견적", "수량", "물량", "면적", "환산")
+# 현장 사진·휴대폰 용량 이야기 → 사진·동영상 정리 앱
+CLEANER_WORDS = ("현장 사진", "공사 사진", "사진대지", "사진 대지", "사진 정리", "사진정리", "저장공간", "저장 공간", "용량 부족",
+                 "아이폰", "iPhone", "아이패드", "iPad", "스크린샷", "중복 사진")
 
 # 양식 모음은 건설 현장 글에만 (전세 계약 '체크리스트' 같은 부동산 글에는 내지 않는다)
 SITE_WORK_CATEGORIES = {"architecture", "construction_work", "construction_tech", "bim", "four_d_five_d", "dynamo_automation"}
@@ -99,11 +105,14 @@ def _fixed_item(key):
     if key == "app":
         return {"title": "ABCHICKEND Calculator Pro", "text": "iPhone·iPad 계산기 · 공학용 계산과 손글씨 수식 입력 · 무료",
                 "cta": "App Store", "icon": "⌗", "url": APP_STORE_URL}
+    if key == "cleaner":
+        return {"title": "ABCHICKEND CLEANER PRO", "text": "iPhone·iPad 사진·동영상 정리 · 똑같은 사진, 흐린 사진, 스크린샷, 큰 동영상 찾기 · 무료(PRO 한 번 구매)",
+                "cta": "App Store", "icon": "▣", "url": CLEANER_STORE_URL}
     return None
 
 
 def item_for(key):
-    """키(calc-concrete, form-daily-report, calc, forms, quantity, cad, app)의 상자 항목. 모르는 키는 None."""
+    """키(calc-concrete, form-daily-report, calc, forms, quantity, cad, app, cleaner)의 상자 항목. 모르는 키는 None."""
     key = str(key or "")
     if key.startswith("calc-"):
         found = _calc_item(key[5:])
@@ -153,6 +162,8 @@ def keys_for(post):
         add("cad")
     if _has(text, FORMS_WORDS) and str(getattr(post, "category", "") or "") in SITE_WORK_CATEGORIES:
         add("forms")
+    if _has(text, CLEANER_WORDS):
+        add("cleaner")
     # 3) 카테고리 기본
     for key in CATEGORY_DEFAULTS.get(str(getattr(post, "category", "") or ""), ()):
         add(key)
@@ -172,6 +183,23 @@ def pick(post):
         href = reverse("post_tool_go", args=[key]) + f"?from={post.pk}"
         items.append({**found, "href": href, "external": found["url"].startswith("http")})
     return items
+
+
+def destination(key, post_id=None):
+    """누른 뒤 보낼 주소. App Store 앱은 APPLE_CAMPAIGN_PROVIDER_TOKEN이 있으면 글 번호를 캠페인 이름으로 붙인다
+    (App Store Connect에서 글마다 설치·구매를 본다)."""
+    from urllib.parse import urlencode
+
+    from django.conf import settings
+
+    found = item_for(key)
+    if not found:
+        return None
+    token = str(getattr(settings, "APPLE_CAMPAIGN_PROVIDER_TOKEN", "") or "").strip()
+    if key not in STORE_KEYS or not token:
+        return found["url"]
+    campaign = f"main-post-{post_id}" if post_id else "main"
+    return found["url"] + "?" + urlencode({"pt": token, "ct": campaign[:CAMPAIGN_MAX], "mt": "8"})
 
 
 def record_click(key, post_id=None, *, now=None):

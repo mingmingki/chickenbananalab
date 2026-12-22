@@ -1,13 +1,15 @@
 {% load admin_ui %}{% comment %}
-성장 엔진 카드(2026-12-22 초고도화, core/growth_loop.py). 홍보 화면(어두운 화면)과 AI 본부 마케팅(밝은 화면)에서 같이 쓴다.
+성장 엔진 카드(2026-12-22 초고도화 + 수익 엔진, core/growth_loop.py). 홍보 화면(어두운 화면)과 AI 본부 마케팅(밝은 화면)에서 같이 쓴다.
 색은 currentColor와 반투명 테두리만 써서 두 화면에 다 맞는다.
 {% endcomment %}
 <section class="{{ wrap|default:'panel box' }} growth-engine" id="growth" aria-labelledby="growth-h">
   <div class="ge-head"><h2 id="growth-h">성장 엔진 · 스스로 도는 홍보</h2><span class="ge-sub">측정 → 판단 → 행동 → 알림을 매일 자동으로 해요. 밖에 글을 올리는 일만 사장님이 해요.</span></div>
+  {% if growth.halted %}<p class="ge-halt">⏸ 전체 긴급 중지 중이라 <b>측정만</b> 2시간마다 계속해요{% if growth.measured_at %} (마지막 측정 {{ growth.measured_at|date:"H:i" }}){% endif %}. 후속 글감과 아침 텔레그램 알림은 AI 본부에서 '재개'를 누르면 다시 돌아요.</p>{% endif %}
   <ol class="ge-steps">{% for step in growth.steps %}<li class="{% if step.done %}is-done{% endif %}"><b>{{ forloop.counter }}. {{ step.label }}</b><span>{{ step.text }}</span></li>{% endfor %}</ol>
   {% if growth.trend %}<div class="ge-trend">{% for row in growth.trend %}<div class="{% if row.key == 'all' %}is-all{% endif %}"><small>{{ row.label }}</small><strong>{{ row.this|comma }}명</strong><em>지난주 {{ row.last|comma }}명 · {% if row.change is None %}새로 생김{% elif row.change > 0 %}+{{ row.change }}%{% elif row.change < 0 %}{{ row.change }}%{% else %}그대로{% endif %}</em></div>{% endfor %}</div>
   <p class="ge-note">최근 7일과 그 전 7일, 밖(검색·SNS·다른 사이트)에서 온 사람. 주소 직접·사이트 안 이동은 빼요. 블로그는 12월 22일부터 세요.</p>{% endif %}
   <div class="ge-cols">
+    <div><h3>💰 돈으로 이어지는 글 <small>(30일 도구·앱 클릭 {{ growth.clicks_total|default:0|comma }}번)</small></h3>{% if growth.earners %}<ul>{% for row in growth.earners %}<li><span>{% if row.site == "blog" %}[블로그] {% endif %}{{ row.title }}</span><small>글 아래 도구·앱 클릭 {{ row.clicks30 }}번{% if row.search30 %} · 30일 검색 {{ row.search30 }}명{% endif %}</small></li>{% endfor %}</ul><p class="ge-note">이 글들은 오늘 올릴 홍보와 후속 글감에서 앞서요.</p>{% else %}<p class="ge-note">글 아래 계산기·양식·앱 상자를 두 번 넘게 누른 글이 생기면 여기 나와요.</p>{% endif %}</div>
     <div><h3>📈 검색 유입이 늘어난 글</h3>{% if growth.rising %}<ul>{% for row in growth.rising %}<li><span>{% if row.site == "blog" %}[블로그] {% endif %}{{ row.title }}</span><small>이번 주 {{ row.search7 }}명 · 지난주 {{ row.search_prev7 }}명</small></li>{% endfor %}</ul>{% else %}<p class="ge-note">아직 없어요.</p>{% endif %}</div>
     <div><h3>🔎 꾸준히 찾는 글</h3>{% if growth.steady %}<ul>{% for row in growth.steady %}<li><span>{% if row.site == "blog" %}[블로그] {% endif %}{{ row.title }}</span><small>30일 검색 {{ row.search30 }}명</small></li>{% endfor %}</ul>{% else %}<p class="ge-note">아직 없어요.</p>{% endif %}</div>
     <div><h3>✍️ 후속 글감 (자동글 대기열 맨 앞)</h3>{% if growth.waiting %}<ul>{% for row in growth.waiting %}<li><span>{{ row.keyword }}</span>{% if row.source %}<small>원글: {{ row.source }}</small>{% endif %}</li>{% endfor %}</ul><p class="ge-note">자동글이 꺼져 있으면 쓰지 않고 기다려요.</p>{% else %}<p class="ge-note">검색으로 찾는 글에서 하루 2개까지 자동으로 만들어요.</p>{% endif %}</div>
@@ -24,7 +26,8 @@
 .ge-steps li b{font-size:13.5px}.ge-steps li.is-done{border-color:rgba(16,170,130,.65);box-shadow:inset 3px 0 0 rgba(16,170,130,.85)}
 .ge-trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.ge-trend div{border:1px solid rgba(127,127,127,.28);border-radius:12px;padding:9px 12px;display:grid;gap:2px}
 .ge-trend small,.ge-trend em{opacity:.72;font-size:12px;font-style:normal}.ge-trend strong{font-size:18px}.ge-trend .is-all{border-color:rgba(16,170,130,.65)}
-.ge-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-top:12px}.ge-cols h3{margin:0 0 6px;font-size:14px}
+.ge-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 18px;margin-top:12px}.ge-cols h3{margin:0 0 6px;font-size:14px}.ge-cols h3 small{opacity:.7;font-size:12px;font-weight:600}
+.growth-engine .ge-halt{margin:0 0 10px;padding:9px 12px;border-radius:10px;border:1px solid rgba(230,160,20,.6);background:rgba(230,160,20,.12);font-size:13px;line-height:1.55;word-break:keep-all}
 .ge-cols ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ge-cols li{display:grid;gap:1px;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}.ge-cols li small{opacity:.7;font-size:12px}
 @media (max-width:760px){.ge-steps,.ge-trend{grid-template-columns:1fr 1fr}.ge-cols{grid-template-columns:1fr}}
 </style>

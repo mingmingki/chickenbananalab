@@ -163,8 +163,14 @@ def _halted():
 
 
 def tick(*, now=None):
-    """전체 긴급 중지 중에는 예약·수동 요청 모두 꺼내지 않는다. 요청은 재개 후 처리된다."""
+    """전체 긴급 중지 중에는 예약·수동 요청 모두 꺼내지 않는다. 요청은 재개 후 처리된다.
+    다만 성장 엔진의 '측정'(사이트 안 방문·클릭 기록만 읽음)은 2시간마다 계속해 화면 숫자가 멈추지 않게 한다."""
     if _halted():
+        try:
+            from .growth_loop import measure_if_stale
+            measure_if_stale(now)
+        except Exception:
+            pass
         return 0
     count = 0
     due = Q(run_requested=True) | Q(state="active", next_run_at__lte=now or timezone.now())

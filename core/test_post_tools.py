@@ -105,3 +105,26 @@ class PageTests(TestCase):
         self.assertIn("글 → 도구·앱 클릭", html)
         self.assertRegex(html, r"ABCHICKEND Calculator Pro</b></td><td[^>]*>3</td><td[^>]*>5</td>")
         self.assertRegex(html, r"ABCHICKEND CAD</b></td><td[^>]*>0</td><td[^>]*>1</td>")
+
+
+class CleanerAppTests(TestCase):
+    """2026-12-22 수익 엔진: 사진·용량 이야기에는 두 번째 앱(클리너), App Store 캠페인 표시는 토큰이 있을 때만."""
+
+    def test_photo_and_storage_posts_get_the_cleaner(self):
+        self.assertIn("cleaner", post_tools.keys_for(fake("현장 사진 정리, 날짜별로 모으는 법")))
+        self.assertIn("cleaner", post_tools.keys_for(fake("화면 캡처 프로그램 사용법", tags="스크린샷", category="program")))
+        self.assertNotIn("cleaner", post_tools.keys_for(fake("콘크리트 타설 전 확인할 것")))
+        item = post_tools.item_for("cleaner")
+        self.assertEqual(item["url"], post_tools.CLEANER_STORE_URL)
+        self.assertIn("PRO 한 번 구매", item["text"])
+
+    def test_store_campaign_only_with_a_token(self):
+        self.assertEqual(post_tools.destination("cleaner", 12), post_tools.CLEANER_STORE_URL)
+        with self.settings(APPLE_CAMPAIGN_PROVIDER_TOKEN="118000"):
+            self.assertEqual(post_tools.destination("cleaner", 12), post_tools.CLEANER_STORE_URL + "?pt=118000&ct=main-post-12&mt=8")
+            self.assertEqual(post_tools.destination("app"), post_tools.APP_STORE_URL + "?pt=118000&ct=main&mt=8")
+            self.assertEqual(post_tools.destination("calc"), "/calc/")  # 사이트 안 도구에는 붙이지 않는다
+            post = Post.objects.create(title="아이폰 현장 사진 정리", content="<p>본문</p>", category="construction_work", is_published=True)
+            response = self.client.get(f"/go/tool/cleaner/?from={post.pk}", HTTP_USER_AGENT=BROWSER)
+            self.assertEqual(response["Location"], post_tools.CLEANER_STORE_URL + f"?pt=118000&ct=main-post-{post.pk}&mt=8")
+        self.assertEqual(PostToolClick.objects.get().tool, "cleaner")

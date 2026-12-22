@@ -281,3 +281,92 @@ class AutoPostedTests(GrowthTestCase):
         promo.refresh_from_db()
         self.assertEqual((promo.posted_at, promo.clicks), (first, 2))  # 처음 들어온 때를 남긴다
 
+
+
+class EarningTests(GrowthTestCase):
+    """2026-12-22 수익 엔진: 글 아래 도구·앱 상자 클릭 → 돈으로 이어지는 글 → 홍보·후속 글감에서 앞세움."""
+
+    def clicks(self, post, count, days_ago=1, tool="calc"):
+        from core.models import PostToolClick
+        PostToolClick.objects.create(day=timezone.localdate() - timedelta(days=days_ago), tool=tool, post_id=post.pk, clicks=count)
+
+    def test_clicked_posts_become_earners_and_lead_todays_picks(self):
+        self.clicks(self.fresh, 6)
+        self.clicks(self.fresh, 4, days_ago=5, tool="app")
+        self.clicks(self.sleeping, 1)
+        self.clicks(self.steady, 9, days_ago=40)  # 30일 밖은 세지 않는다
+        data = growth_loop.snapshot()
+        self.assertEqual([row["post_id"] for row in data["earners"]], [self.fresh.pk])
+        self.assertEqual(data["earners"][0]["clicks30"], 10)
+        self.assertEqual(data["clicked"], {f"main:{self.fresh.pk}": 10, f"main:{self.sleeping.pk}": 1})
+        self.assertEqual((data["earning"], data["clicks_total"]), (1, 11))
+        for post in (self.steady, self.fresh):
+            flow.create_promotions("main", post.pk, flow.published_post("main", post.pk))
+        picks = flow.today_picks()
+        self.assertEqual(picks[0]["post_id"], self.fresh.pk)
+        self.assertTrue(picks[0]["reason"].startswith("읽은 사람이 도구·앱을 30일 동안 10번 누른 글"))
+        card = growth_loop.status()
+        self.assertEqual(card["earners"][0]["post_id"], self.fresh.pk)
+        self.assertIn("돈으로 이어지는 글 1", card["steps"][1]["text"])
+        self.assertIn("도구·앱으로 이어진 글", growth_loop.brief_text(picks=[]))
+
+    def test_blog_app_clicks_count_too(self):
+        rows = BlogSideTests.blog_rows(self, 40)
+
+        def with_clicks(sql, params=()):
+            if "FROM core_postappclick" in sql:
+                return [(93, 3), (92, 1)]
+            return rows(sql, params)
+        with patch("core.business_editorial.blog_rows", side_effect=with_clicks):
+            data = growth_loop.snapshot()
+        self.assertEqual([(row["site"], row["post_id"], row["clicks30"]) for row in data["earners"]], [("blog", 93, 3)])
+        self.assertEqual(growth_loop.post_clicks()[("blog", 92)], 1)
+
+    def test_earner_gets_a_follow_up_after_the_rising_post(self):
+        self.clicks(self.fresh, 5)
+        growth_loop.snapshot()
+        answers = iter(["겨울철 거푸집 존치기간 기온별 계산 순서", "BIM 모델 물량 엑셀로 뽑는 순서"])
+        with patch("core.business_company.reserve_ai", return_value=True), patch("core.topic_overlap.find_overlaps", return_value={}):
+            result = growth_loop.follow_up_topics(ask=lambda prompt: json.dumps({"keyword": next(answers), "angle": "순서"}))
+        self.assertEqual(result["queued"], 2)
+        reasons = list(AIAutoKeywordQueue.objects.order_by("order").values_list("reason", flat=True))
+        self.assertIn(f"원글 #{self.rising.pk}", reasons[0])
+        self.assertIn(f"원글 #{self.fresh.pk}", reasons[1])
+        self.assertIn("도구·앱 클릭이 많은 글", reasons[1])
+        self.assertIn("도구·앱 클릭 5번", reasons[1])
+
+
+class HaltedMeasureTests(GrowthTestCase):
+    """전체 긴급 중지 중에도 측정(사이트 안 기록 읽기)만은 2시간마다 계속한다."""
+
+    def test_scheduler_keeps_measuring_while_halted(self):
+        from core import business_jobs
+        from core.business_flow_models import BusinessPolicy
+        BusinessPolicy.objects.update_or_create(pk=1, defaults={"halted": True})
+        now = timezone.now()
+        self.assertEqual(business_jobs.tick(now=now), 0)
+        day = GrowthDay.objects.get()
+        first = day.data["measured_at"]
+        business_jobs.tick(now=now + timedelta(minutes=30))
+        day.refresh_from_db()
+        self.assertEqual(day.data["measured_at"], first)  # 2시간 안에는 다시 재지 않는다
+        later = now + timedelta(hours=2, minutes=1)
+        if timezone.localdate(later) == timezone.localdate(now):
+            business_jobs.tick(now=later)
+            day.refresh_from_db()
+            self.assertNotEqual(day.data["measured_at"], first)
+        self.assertEqual(AIAutoKeywordQueue.objects.count(), 0)  # 글감·알림 같은 일은 하지 않는다
+        self.assertIsNone(day.brief_sent_at)
+        self.assertTrue(growth_loop.status(now)["halted"])
+        owner = get_user_model().objects.create_superuser("halt-owner", "halt-owner@example.com", "pw")
+        self.client.force_login(owner)
+        self.assertContains(self.client.get(reverse("business_promotions")), "측정만")
+
+    def test_failed_measure_waits_before_trying_again(self):
+        now = timezone.now()
+        with patch.object(growth_loop, "snapshot", side_effect=RuntimeError("x")) as broken:
+            with self.assertRaises(RuntimeError):
+                growth_loop.measure_if_stale(now)
+            self.assertFalse(growth_loop.measure_if_stale(now + timedelta(minutes=1)))
+            self.assertEqual(broken.call_count, 1)
+        self.assertTrue(growth_loop.measure_if_stale(now + timedelta(minutes=11)))

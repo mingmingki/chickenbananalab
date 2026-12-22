@@ -415,3 +415,6 @@ LOGGING = {
     },
 }
 # CBL_QUANTITY_FILE_LOGGING_END
+
+# 2026-12-22 수익 엔진: App Store Connect 앱 분석 '캠페인 링크'의 제공자 토큰(pt). 있으면 글마다 설치·구매를 나눠 본다.
+APPLE_CAMPAIGN_PROVIDER_TOKEN = os.getenv("APPLE_CAMPAIGN_PROVIDER_TOKEN", "")
