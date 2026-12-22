@@ -205,3 +205,79 @@ class GrowthPagesTests(GrowthTestCase):
             self.assertContains(page, "성장 엔진")
             self.assertContains(page, "검색 유입이 늘어난 글")
             self.assertContains(page, "거푸집 존치기간 계산하는 법")
+
+
+class BlogSideTests(GrowthTestCase):
+    """블로그 글: 블로그 DB(PostVisitSource)를 읽기 전용으로 읽는다."""
+
+    def blog_rows(self, history_days):
+        today = timezone.localdate()
+        visits = [(92, "search_naver", f"n{i}", (today - timedelta(days=1)).isoformat()) for i in range(4)]
+        visits += [(92, "search_google", "g1", (today - timedelta(days=9)).isoformat())]
+        visits += [(93, "search_naver", f"s{i}", (today - timedelta(days=3 if i < 3 else 10)).isoformat()) for i in range(6)]
+        visits += [(93, "kakao", "k1", today.isoformat())]
+        first = (today - timedelta(days=history_days - 1)).isoformat()
+
+        def rows(sql, params=()):
+            if "MIN(day)" in sql:
+                return [(first,)]
+            if "FROM core_postvisitsource" in sql:
+                return visits
+            if sql.startswith("SELECT id, title, created_at, category"):
+                return [(92, "짬뽕 맛집 후기", "2026-10-01 03:00:00", "food"), (93, "모니터 고르는 법", "2026-10-02 03:00:00", "tech"),
+                        (94, "조용한 블로그 글", "2026-09-01 03:00:00", "travel")]
+            if sql.startswith("SELECT title,summary"):
+                return [("블로그 글", "요약이에요.", "여행", 3, "blog", "<h2>가는 길</h2>", "2026-10-01 03:00:00")]
+            if sql.startswith("SELECT id FROM core_post"):
+                return [(92,), (93,), (94,)]
+            return []
+        return rows
+
+    def test_blog_posts_join_the_engine_after_enough_history(self):
+        with patch.object(flow, "blog_rows", side_effect=self.blog_rows(40)), \
+                patch("core.business_editorial.blog_rows", side_effect=self.blog_rows(40)):
+            data = growth_loop.snapshot()
+        rising = {(row["site"], row["post_id"]) for row in data["rising"]}
+        steady = {(row["site"], row["post_id"]) for row in data["steady"]}
+        sleeping = {(row["site"], row["post_id"]) for row in data["sleeping"]}
+        self.assertIn(("blog", 92), rising)
+        self.assertIn(("blog", 93), steady)
+        self.assertIn(("blog", 94), sleeping)
+        self.assertNotIn(92, data["hubs"])  # 내부 링크 앞세우기는 본사이트 글만
+        blog = {row["key"]: row for row in data["trend"]}["blog"]
+        self.assertEqual((blog["this"], blog["last"]), (8, 4))
+        self.assertEqual(data["searched"]["blog:93"], 6)
+
+    def test_new_records_do_not_call_old_blog_posts_asleep_or_rising(self):
+        with patch("core.business_editorial.blog_rows", side_effect=self.blog_rows(1)):
+            data = growth_loop.snapshot()
+        blog_states = {row["post_id"]: row["state"] for row in data["rising"] + data["steady"] + data["sleeping"] if row["site"] == "blog"}
+        self.assertEqual(blog_states, {92: "steady", 93: "steady"})  # 30일 검색 5명 이상은 꾸준히 찾는 글, 뜨는 글·잠자는 글은 아님
+        self.assertNotIn("blog", {row["key"] for row in data["trend"]})
+
+    def test_blog_pick_uses_blog_search_visitors(self):
+        rows = self.blog_rows(40)
+        with patch.object(flow, "blog_rows", side_effect=rows), patch("core.business_editorial.blog_rows", side_effect=rows):
+            flow.cover_public_posts()
+            growth_loop.snapshot()
+            picks = flow.today_picks()
+        blog_pick = next(pick for pick in picks if pick["site"] == "blog")
+        self.assertEqual(blog_pick["post_id"], 92)
+        self.assertTrue(blog_pick["reason"].startswith("검색 유입이 늘고 있는 글"))
+
+
+class AutoPostedTests(GrowthTestCase):
+    def test_first_real_click_marks_the_promo_posted(self):
+        flow.create_promotions("main", self.rising.pk, flow.published_post("main", self.rising.pk))
+        promo = BusinessPromotion.objects.get(post_id=self.rising.pk, channel="threads")
+        self.assertFalse(flow.count_click(promo, "Googlebot/2.1"))
+        promo.refresh_from_db()
+        self.assertEqual(promo.state, "draft")
+        self.assertTrue(flow.count_click(promo, "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)"))
+        promo.refresh_from_db()
+        self.assertEqual((promo.state, promo.clicks), ("posted", 1))
+        first = promo.posted_at
+        flow.count_click(promo, "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X)")
+        promo.refresh_from_db()
+        self.assertEqual((promo.posted_at, promo.clicks), (first, 2))  # 처음 들어온 때를 남긴다
+

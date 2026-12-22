@@ -372,10 +372,10 @@ def today_picks(now=None, count=PICKS_PER_DAY):
     # 2026-12-22 성장 엔진: 검색 유입이 늘어나는 글·꾸준히 찾는 글을 앞세우고, 채널은 성적 순서로.
     try:
         from .growth_loop import channel_scores, post_states
-        states = post_states()
+        states, blog_searched = post_states()
         channel_order = [row["key"] for row in channel_scores()]
     except Exception:
-        states, channel_order = {}, [key for key, _label in CHANNELS]
+        states, blog_searched, channel_order = {}, {}, [key for key, _label in CHANNELS]
     recent = set(BusinessPromotion.objects.filter(state="posted", posted_at__gte=now - timedelta(days=REPROMOTE_DAYS))
                  .values_list("site", "post_id"))
     groups = (BusinessPromotion.objects.filter(state="draft").order_by().values("site", "post_id")
@@ -388,8 +388,8 @@ def today_picks(now=None, count=PICKS_PER_DAY):
         post = published_post(*key)
         if post is None:
             continue
-        found = searched.get(group["post_id"], 0) if group["site"] == "main" else 0
-        state = states.get(group["post_id"]) if group["site"] == "main" else None
+        found = searched.get(group["post_id"], 0) if group["site"] == "main" else blog_searched.get(key, 0)
+        state = states.get(key)
         age = (now - post["created"]).days if post.get("created") else 365
         fresh = max(0, 30 - age) / 3
         views = min(post.get("views") or 0, 2000) / 200
@@ -466,9 +466,13 @@ LINK_BOTS = re.compile(
 def count_click(promotion, user_agent, *, now=None):
     if not user_agent or LINK_BOTS.search(user_agent):
         return False
-    day = timezone.localdate(now or timezone.now())
+    now = now or timezone.now()
+    day = timezone.localdate(now)
     with transaction.atomic():
         BusinessPromotion.objects.filter(pk=promotion.pk).update(clicks=F("clicks") + 1)
+        # 2026-12-22 성장 엔진: 짧은 주소로 사람이 들어왔다면 어딘가에 올린 것이다. '올렸어요'를 안 눌러도 올림으로 둔다.
+        BusinessPromotion.objects.filter(pk=promotion.pk, state__in=("draft", "skipped")).update(
+            state="posted", posted_at=now, updated_at=now)
         row, _ = BusinessPromotionDay.objects.get_or_create(promotion=promotion, day=day)
         BusinessPromotionDay.objects.filter(pk=row.pk).update(clicks=F("clicks") + 1)
     return True
