@@ -54,6 +54,25 @@ REVIEW_CRITICAL = (
     "건설·BIM과 관계없는 IT 소식에 건설 이야기를 억지로 붙인 글"
 )
 
+# abchickendblog.com에도 같은 규칙을 블로그에 맞게 넣었다(그 저장소의 core/post_rules.py).
+# 이 사이트의 글 쓰는 AI 직원(business_writer)이 블로그 글을 쓸 때는 아래 문구를 쓴다.
+BLOG_NOTE = (
+    "abchickendblog.com 자동글에도 같은 규칙을 블로그에 맞게 넣었어요. 시청률·방송 예고·출연 소식·연예인 근황·"
+    "하루 시세 등락·회사 발표 같은 소식 글은 쓰지 않고, 구글 블로그 소식은 국내에서 쓸 수 있는 기능의 사용법만 써요."
+)
+BLOG_WRITING_RULES = (
+    "글 규칙 (사장님 지시, 2026-12-22 애드센스 대응):\n"
+    "- 기사·보도자료·회사 발표를 요약하는 글이 아니라, 독자가 이 글로 무엇을 정하고 무엇을 하면 되는지 끝낼 수 있는 글로 쓴다.\n"
+    "- 해외 회사의 발표·연구 소식은 국내에서 지금 쓸 수 있는 기능을 쓰는 방법이 있을 때만, 그 사용법을 중심에 둔다. "
+    "국내에서 쓸 수 없거나 연구 성과뿐이면 쓰지 않는다.\n"
+    "- 소식은 첫 문단에 한두 문장으로만 쓰고, 제목에 '출시', '발표', '공개' 같은 소식 표현을 앞세우지 않는다."
+)
+BLOG_REVIEW_CRITICAL = (
+    "기사·보도자료·회사 발표를 옮긴 것 말고 독자가 쓸 정보가 없는 글, 국내에서 쓸 수 없는 기능이나 연구 성과를 소개한 글"
+)
+WRITING_RULES_BY_SITE = {"main": WRITING_RULES, "blog": BLOG_WRITING_RULES}
+REVIEW_CRITICAL_BY_SITE = {"main": REVIEW_CRITICAL, "blog": BLOG_REVIEW_CRITICAL}
+
 _BRANDS = (
     r"애플|Apple|iOS|iPadOS|macOS|아이폰|iPhone|아이패드|iPad|갤럭시|Galaxy|안드로이드|Android|구글|Google|"
     r"Gemini|제미나이|크롬|Chrome|픽셀|Pixel|앱스토어|App Store|Zoom|줌 |Notion|노션|Slack|슬랙|카카오톡|ChatGPT|챗GPT"
@@ -73,6 +92,8 @@ _NEWS = [
     (r"매우\s*미흡|평가\s*결과\s*발표|우수\s*기관\s*선정|선정됐|수상", "기관 평가·선정 소식"),
     (r"[\d,]+\s*(만|천)?\s*(가구|세대)(를|을)?\s*(발주|공급|착공|분양|목표|계획|짓)|\d+층\s*·?\s*[\d,]+\s*세대", "특정 사업장 소식"),
     (r"인증[^,，]{0,20}(획득|갱신)", "기관 인증 소식"),
+    (r"(구글|Google|메타|Meta|오픈AI|OpenAI|마이크로소프트|Microsoft|엔비디아|NVIDIA|아마존|Amazon|애플|Apple)"
+     r"[^,.]{0,12}(발표|연구\s*성과|공개한|공개했)", "해외 회사 발표 소식"),
 ]
 
 

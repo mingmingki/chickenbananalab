@@ -31,7 +31,7 @@ from django.core.cache import caches
 from django.db import connections as db_connections
 from django.utils import timezone
 
-from . import gpt_ai, keyword_opportunity, naver_searchad, news_search, post_voice
+from . import gpt_ai, keyword_opportunity, naver_searchad, news_search, post_rules, post_voice
 from .ai_topic_pool import CATEGORY_GUIDES, CATEGORY_LABELS
 
 
@@ -43,7 +43,8 @@ TOPICS_PER_CATEGORY = 5
 # 검색 기회 키워드가 있는 카테고리는 검색 수요 주제를 이만큼 이상, 뉴스 주제는 이만큼까지만 만든다.
 # 뉴스 해설 글은 며칠 지나면 검색이 끊겨서, 꾸준히 찾는 실무 질문(공사일보 양식, 레빗 단축키 등)을 먼저 채운다.
 SEARCH_TOPICS_MIN = 2
-NEWS_TOPICS_MAX = 3
+# 2026-12-22 글 규칙(core/post_rules.py): 뉴스 주제는 법령·기준·단가 변경만이라 카테고리마다 1개까지.
+NEWS_TOPICS_MAX = 1
 OPPORTUNITIES_PER_CATEGORY = 8
 # 주제 단계에 넘기는 카테고리별 이슈 수(웹 검색 이슈 먼저, 나머지를 네이버 기사로)
 ISSUES_PER_CATEGORY = 6
@@ -185,6 +186,7 @@ def build_prompt(group, issues=(), now=None, popular=None, written=None):
         "3. 계획·검토·추진 중인 일을 확정된 것처럼 쓰지 않는다.",
         "4. 주제문은 18~45자, 검색창에 칠 법한 자연스러운 한국어 문장으로 쓴다. 쉼표로 명사를 나열하지 말고, 기사 제목을 그대로 쓰지 않는다.",
         "5. 같은 이슈를 두 번 쓰지 않는다.",
+        post_rules.TOPIC_RULES,
         f"6. 카테고리마다 최대 {TOPICS_PER_CATEGORY}개. 억지로 채우지 않는다.",
         "7. 검색어 칸에는 이 글을 찾을 사람이 네이버·구글 검색창에 실제로 칠 2~4단어 하나를 쓴다(예: 공사일보 양식, 레빗 패밀리 만들기). 주제와 직접 관계없는 인기 검색어를 붙이지 않는다.",
     ]
@@ -433,6 +435,9 @@ def parse_topics(response, group, issues=(), now=None, news_limits=None):
             reason = "검색 수요 · 네이버에서 꾸준히 찾는 주제"
             source = None
         else:
+            continue
+        # 2026-12-22 글 규칙: 소식 정리형 주제, 건설·BIM 밖의 IT 소식, 억지로 건설을 붙인 주제는 뺀다.
+        if post_rules.topic_problem(keyword, reason, category):
             continue
         if news_search.is_safety(keyword):
             if safety.get(category, 0) >= MAX_SAFETY_TOPICS:

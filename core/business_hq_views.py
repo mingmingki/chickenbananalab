@@ -64,7 +64,7 @@ def home(request):
     return _page(request, "business_hq_home.html", "home",
                  ranking=opp.ranking(6), plans=plans, money=money, staff=autonomy.employees(jobs),
                  report=autonomy.report_24h(), decision=decision, health=research.source_health(),
-                 post_rules=post_rules.RULES,
+                 post_rules=post_rules.RULES, post_rules_blog_note=post_rules.BLOG_NOTE,
                  approvals=BusinessWorkItem.objects.filter(status="review").count(),
                  pending_campaigns=BusinessCampaign.objects.filter(state="draft").count())
 

@@ -1,6 +1,7 @@
 """글 쓰는 AI 직원의 글 규칙(core/post_rules.py), 2026-12-22 애드센스 대응."""
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from core import post_rules, trending_topics
 from core.auto_post_quality import check_auto_post
@@ -106,3 +107,44 @@ class HqRulesCardTests(TestCase):
         self.assertIn("글 쓰는 AI 직원의 글 규칙", html)
         for title, _text in post_rules.RULES:
             self.assertIn(title, html)
+
+
+class BlogSideRuleTests(TestCase):
+    """abchickendblog.com 쪽: 이 사이트의 AI 직원이 블로그 글을 쓸 때(구글 소식 사용법 글 등)."""
+
+    def test_foreign_company_announcement_titles_are_caught(self):
+        self.assertTrue(post_rules.title_problem("Gemini Helium과 Hydrogen, 내 업무엔 뭐가 맞을까요? 구글 2026 연구 성과로 나눠 보기"))
+        self.assertEqual(post_rules.title_problem("크롬 탭 그룹으로 업무 탭을 나눠 두는 법"), "")
+
+    def test_writer_prompt_uses_site_rules_except_owner_apps(self):
+        from core import business_writer
+        values = dict(purpose="howto", topic="크롬 탭 그룹", source="자료", titles=[])
+        blog = business_writer.write_prompt(site="blog", **values)
+        main = business_writer.write_prompt(site="main", **values)
+        own = business_writer.write_prompt(site="blog", own_app=True, **values)
+        self.assertIn(post_rules.BLOG_WRITING_RULES, blog)
+        self.assertIn(post_rules.WRITING_RULES, main)
+        self.assertNotIn("2026-12-22 애드센스 대응", own)
+
+    def test_judge_applies_title_rule_except_owner_apps(self):
+        from unittest import mock
+        from core import business_writer
+        draft = {"title": "Rhino 9 출시: 살펴볼 기능", "content": "<p>짧은 글</p>", "summary": "", "promo": {}}
+        with mock.patch.object(business_writer, "check_facts", return_value=(9, [], [])) as facts:
+            blocking, _score, _problems = business_writer._judge(draft, "자료", [], "blog", False)
+            self.assertTrue(any("글 규칙" in item for item in blocking))
+            self.assertIn("2026-12-22 글 규칙", facts.call_args.args[2])
+            blocking, _score, _problems = business_writer._judge(draft, "자료", [], "blog", True)
+            self.assertFalse(any("글 규칙" in item for item in blocking))
+            self.assertEqual(facts.call_args.args[2], "")
+
+    def test_google_research_posts_are_no_longer_sources(self):
+        from core import business_autoblog
+        self.assertFalse(business_autoblog.source_allowed("https://blog.google/innovation-and-ai/models-and-research/gemini-models/example/"))
+        self.assertTrue(business_autoblog.source_allowed("https://blog.google/products/chrome/example/"))
+
+    def test_ai_hq_home_mentions_the_blog(self):
+        user = get_user_model().objects.create_superuser("hq-blog", "hq-blog@example.com", "pw")
+        self.client.force_login(user)
+        response = self.client.get(reverse("business_hq_home"))
+        self.assertContains(response, "abchickendblog.com 자동글에도 같은 규칙")

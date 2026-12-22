@@ -9,7 +9,7 @@ from core.business_company_models import BusinessBudget, BusinessWorkItem
 from core.business_editorial_models import BusinessEditorialRequest
 from core.models import BusinessJob
 
-URL = "https://blog.google/innovation-and-ai/models-and-research/gemini-models/example/"
+URL = "https://blog.google/products/chrome/example/"
 TEXT = "A source grounded technical announcement describes supported software features and limitations. " * 15
 
 class AutoBlogTests(TestCase):
