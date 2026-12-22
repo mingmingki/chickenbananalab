@@ -807,7 +807,7 @@ class Command(BaseCommand):
                 update_fields.append("updated_at")
             setting.save(update_fields=update_fields)
             self.stdout.write(self.style.WARNING(
-                f"오늘 {setting.daily_limit * post_pipeline.TRIES_PER_POST}번을 다 써 봐서 멈춥니다(완성 {today_done_count}개). "
+                f"오늘 {post_pipeline.daily_try_limit(setting)}번을 다 써 봐서 멈춥니다(완성 {today_done_count}개). "
                 f"다음 실행 예정: {timezone.localtime(setting.next_run_at).strftime('%Y-%m-%d %H:%M')}"
             ))
             return

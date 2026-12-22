@@ -259,3 +259,11 @@ class SavedPostTests(TestCase):
         photo = '<figure><img src="/media/a.jpg" alt=""></figure>'
         self.assertEqual(pipeline._broken(body() + photo, body("새")), "사진 자리가 바뀜")
         self.assertEqual(pipeline._broken(body() + photo, photo + body("새")), "")
+
+
+class DailyTryLimitTests(SimpleTestCase):
+    def test_tries_are_twice_the_goal_but_at_most_six(self):
+        # 2026-12-22 사용자: 하루 시도는 6번까지
+        self.assertEqual(pipeline.daily_try_limit(mock.Mock(daily_limit=4)), 6)
+        self.assertEqual(pipeline.daily_try_limit(mock.Mock(daily_limit=30)), 6)
+        self.assertEqual(pipeline.daily_try_limit(mock.Mock(daily_limit=2)), 4)
