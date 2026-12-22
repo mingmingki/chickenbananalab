@@ -10,6 +10,10 @@
      자동글이 꺼져 있으면 쓰지 않고 기다린다. 글 규칙(post_rules)과 이미 쓴 글 중복 검사를 똑같이 거친다.
 4. 알림: 아침에 사장님 텔레그램으로 어제까지의 흐름과 오늘 올릴 홍보 3개(복사할 문구와 링크)를 보낸다. 하루 한 번.
 
+수익 엔진(2026-12-22 "수익성 확보해"): 글 아래 도구·앱 상자 클릭(본사이트 PostToolClick, 블로그 PostAppClick)을
+글마다 30일 합으로 세어 '돈으로 이어지는 글'을 고른다. 이 글은 오늘 올릴 홍보와 후속 글감에서 앞선다.
+전체 긴급 중지 중에는 측정만 2시간마다 계속한다(인터넷·AI·글쓰기·알림은 쉼).
+
 외부 사이트에 글을 올리는 일은 하지 않는다. 홍보 직원(agent_distribution)이 켜져 있을 때만 돈다.
 """
 import html
@@ -39,6 +43,12 @@ SLEEP_DAYS = 30
 BRIEF_AFTER = (8, 30)   # 한국 시간 08:30이 지나면 그날 아침 알림을 보낸다(한 시간마다 도는 온라인 업무에서)
 CHANNEL_PRIOR_POSTS = 3  # 채널 성적: 기록이 적으면 '올린 글당 1클릭'에 가깝게 본다
 HUBS_CACHE = "growth:hubs:v1"
+EARN_MIN = 2            # 30일 동안 도구·앱 클릭이 이만큼이면 '돈으로 이어지는 글'
+EARN_BOOST = 2          # 오늘 올릴 홍보 점수: 클릭 하나당(최대 EARN_CAP 클릭까지)
+EARN_CAP = 10
+MEASURE_EVERY = timedelta(hours=2)
+MEASURE_RETRY = timedelta(minutes=10)
+_MEASURE_FAILED = {}
 SITE_LABELS = {"main": "ABCHICKEND", "blog": "ABCHICKENDBLOG"}
 STATE_LABELS = {"rising": "뜨는 글", "steady": "꾸준히 찾는 글", "new": "새 글", "sleeping": "잠자는 글", "normal": "보통"}
 GROUP_LABELS = [("search", "검색"), ("sns", "SNS·공유"), ("site", "다른 사이트")]
@@ -98,12 +108,14 @@ def measure(now=None):
 
     trend[-1]["label"] = "본사이트 합계"
 
+    clicks = main_clicks(now)
     posts = {}
     for post in Post.objects.filter(is_published=True).exclude(ai_review_passed=False).only("pk", "title", "created_at", "category"):
         pid = post.pk
         age = max(0, (now - post.created_at).days) if post.created_at else 999
         posts[("main", pid)] = _post_row("main", pid, post.title, post.category, age, len(search7[pid]), len(search_prev7[pid]),
-                                         len(search30[pid]), len(outside30[pid]), [k for k, _n in by_source[pid].most_common(3)])
+                                         len(search30[pid]), len(outside30[pid]), [k for k, _n in by_source[pid].most_common(3)],
+                                         clicks30=clicks.get(pid, 0))
     blog_posts, blog_trend = measure_blog(now)
     posts.update(blog_posts)
     if blog_trend:
@@ -111,8 +123,26 @@ def measure(now=None):
     return dict(trend=trend, posts=posts)
 
 
-def _post_row(site, pid, title, category, age, s7, sp7, s30, o30, sources, history=999):
-    """history: 방문 출처를 센 날수. 지난주와 비교하려면 14일, '잠자는 글'로 보려면 30일 기록이 있어야 한다."""
+def main_clicks(now=None):
+    """본사이트 글마다 30일 도구·앱 상자 클릭 합."""
+    from .post_tools_models import PostToolClick
+    since = _today(now) - timedelta(days=29)
+    rows = (PostToolClick.objects.filter(day__gte=since, post_id__isnull=False).order_by()
+            .values("post_id").annotate(n=Sum("clicks")).values_list("post_id", "n"))
+    return {pid: n or 0 for pid, n in rows}
+
+
+def blog_clicks(now=None):
+    """블로그 글마다 30일 앱 상자 클릭 합(블로그 DB 읽기 전용, 표가 없으면 빈 사전)."""
+    from .business_editorial import blog_rows
+    since = (_today(now) - timedelta(days=29)).isoformat()
+    rows = blog_rows("SELECT post_id, SUM(clicks) FROM core_postappclick WHERE day >= ? AND post_id IS NOT NULL GROUP BY post_id", (since,))
+    return {int(pid): int(n or 0) for pid, n in rows if pid}
+
+
+def _post_row(site, pid, title, category, age, s7, sp7, s30, o30, sources, history=999, clicks30=0):
+    """history: 방문 출처를 센 날수. 지난주와 비교하려면 14일, '잠자는 글'로 보려면 30일 기록이 있어야 한다.
+    clicks30: 30일 동안 글 아래 도구·앱 상자 클릭."""
     if history >= 14 and s7 >= RISING_MIN and s7 >= RISING_RATIO * max(1, sp7):
         state = "rising"
     elif s30 >= STEADY_MIN:
@@ -124,7 +154,7 @@ def _post_row(site, pid, title, category, age, s7, sp7, s30, o30, sources, histo
     else:
         state = "normal"
     return dict(site=site, site_label=SITE_LABELS[site], post_id=pid, title=title, category=category, age=age, search7=s7,
-                search_prev7=sp7, search30=s30, outside30=o30, state=state, sources=sources)
+                search_prev7=sp7, search30=s30, outside30=o30, state=state, sources=sources, clicks30=clicks30)
 
 
 def measure_blog(now=None):
@@ -165,13 +195,14 @@ def measure_blog(now=None):
         history = (today - dt.strptime(str(first[0][0])[:10], "%Y-%m-%d").date()).days + 1 if first and first[0][0] else 0
     except ValueError:
         history = 0
+    clicks = blog_clicks(now)
     posts = {}
     for pid, title, created, category in blog_rows("SELECT id, title, created_at, category FROM core_post WHERE is_published=1"):
         moment = read_blog_time(created)
         age = max(0, (now - moment).days) if moment else 999
         posts[("blog", pid)] = _post_row("blog", pid, title, category, age, len(search7[pid]), len(search_prev7[pid]),
                                          len(search30[pid]), len(outside30[pid]), [k for k, _n in by_source[pid].most_common(3)],
-                                         history=history)
+                                         history=history, clicks30=clicks.get(pid, 0))
     trend = None
     if rows and history >= 14:
         this, last = len(people["this"]), len(people["last"])
@@ -213,14 +244,17 @@ def snapshot(now=None):
     rising = sorted((p for p in posts if p["state"] == "rising"), key=lambda p: (-p["search7"], -p["search30"]))
     steady = sorted((p for p in posts if p["state"] == "steady"), key=lambda p: (-p["search30"], p["age"]))
     sleeping = sorted((p for p in posts if p["state"] == "sleeping"), key=lambda p: -p["age"])
+    earners = sorted((p for p in posts if p.get("clicks30", 0) >= EARN_MIN), key=lambda p: (-p["clicks30"], -p["search30"], p["age"]))
     hubs = [p["post_id"] for p in rising + steady if p["site"] == "main"][:30]
     searched = {f"{p['site']}:{p['post_id']}": p["search30"] for p in posts if p["search30"]}
+    clicked = {f"{p['site']}:{p['post_id']}": p["clicks30"] for p in posts if p.get("clicks30")}
     day, _ = GrowthDay.objects.get_or_create(day=_today(now))
     data = dict(day.data or {})
     data.update(
         measured_at=now.isoformat(), trend=measured["trend"],
         counts={state: sum(1 for p in posts if p["state"] == state) for state in STATE_LABELS},
         rising=rising[:8], steady=steady[:8], sleeping=sleeping[:8], hubs=hubs, searched=searched,
+        earners=earners[:8], earning=len(earners), clicked=clicked, clicks_total=sum(clicked.values()),
         channels=channel_scores(),
     )
     day.data = data
@@ -265,6 +299,45 @@ def post_states():
     return states, searched
 
 
+def post_clicks():
+    """(사이트, 글 번호) → 30일 도구·앱 상자 클릭. 오늘 올릴 홍보 점수에 쓴다."""
+    from .promotion_models import GrowthDay
+    latest = GrowthDay.objects.only("data").first()
+    found = {}
+    for key, count in ((latest.data or {}).get("clicked") or {}).items() if latest else ():
+        site, _sep, pid = key.partition(":")
+        if pid.isdigit():
+            found[(site, int(pid))] = count
+    return found
+
+
+def measure_if_stale(now=None):
+    """오늘 측정이 없거나 MEASURE_EVERY보다 오래됐으면 다시 잰다. 전체 긴급 중지 중에도 예약 실행기가 부른다.
+    사이트 안 기록만 읽고 오늘 기록 한 줄만 고친다(인터넷·AI·글쓰기·알림 없음)."""
+    from datetime import datetime
+    from .promotion_models import GrowthDay
+    now = now or timezone.now()
+    day = GrowthDay.objects.filter(day=_today(now)).only("data").first()
+    measured = (day.data or {}).get("measured_at") if day else None
+    if measured:
+        try:
+            if now - datetime.fromisoformat(measured) < MEASURE_EVERY:
+                return False
+        except (TypeError, ValueError):
+            pass
+    failed = _MEASURE_FAILED.get("at")
+    if failed and abs(now - failed) < MEASURE_RETRY:  # 실패하면 30초마다가 아니라 10분 뒤에 다시
+        return False
+    try:
+        snapshot(now)
+    except Exception:
+        _MEASURE_FAILED["at"] = now
+        logger.exception("growth measure failed")
+        raise
+    _MEASURE_FAILED.pop("at", None)
+    return True
+
+
 # ── 3. 행동: 후속 글감 ────────────────────────────────────────────────────
 
 def _follow_up_prompt(post, row):
@@ -277,6 +350,9 @@ def _follow_up_prompt(post, row):
         "원글과 같은 질문을 되풀이하지 말 것(원글의 한 단계를 깊게 파거나, 바로 다음 단계). 과장·낚시 표현 금지.\n"
         f"원글 제목: {post.title}\n원글 요약: {(post.summary or '')[:300]}\n원글 소제목: {headings}\n"
         f"검색으로 30일 동안 {row['search30']}명이 찾아왔다.\n"
+        + (f"이 글을 읽은 사람이 글 아래 계산기·양식·앱을 {row['clicks30']}번 눌렀다. 같은 도구를 쓰게 되는 다음 질문이면 더 좋다.\n"
+           if row.get("clicks30") else "")
+        +
         'JSON으로만 답해라: {"keyword": "글 제목처럼 쓴 글감(40자 안팎)", "search_keyword": "사람들이 검색창에 칠 말(2~5낱말)", '
         '"angle": "글에서 풀 방향 한 문장"}'
     )
@@ -314,8 +390,12 @@ def follow_up_topics(now=None, ask=None):
     since = now - timedelta(days=FOLLOW_UP_AGAIN_DAYS)
     recent = AIAutoKeywordQueue.objects.filter(created_at__gte=since, reason__startswith=FOLLOW_UP_PREFIX).values_list("reason", flat=True)
     followed = {int(m.group(1)) for reason in recent for m in [re.search(r"원글 #(\d+)", reason or "")] if m}
-    candidates = [row for row in (day.data.get("rising") or []) + (day.data.get("steady") or [])
-                  if row.get("site", "main") == "main" and row["post_id"] not in followed]
+    candidates, seen = [], set()
+    # 뜨는 글 → 돈으로 이어지는 글(도구·앱 클릭) → 꾸준히 찾는 글
+    for row in (day.data.get("rising") or []) + (day.data.get("earners") or []) + (day.data.get("steady") or []):
+        if row.get("site", "main") == "main" and row["post_id"] not in followed and row["post_id"] not in seen:
+            seen.add(row["post_id"])
+            candidates.append(row)
     existing = [{"keyword": title, "source_url": ""} for title in Post.objects.values_list("title", flat=True)]
     existing += [{"keyword": keyword, "source_url": ""} for keyword in
                  AIAutoKeywordQueue.objects.filter(status__in=("waiting", "processing")).values_list("keyword", flat=True)]
@@ -357,8 +437,11 @@ def follow_up_topics(now=None, ask=None):
                 continue
         except Exception:
             pass
-        reason = (f"{FOLLOW_UP_PREFIX} · 꾸준한 검색 수요 · 원글 #{post.pk} '{post.title[:60]}' · "
-                  f"검색으로 30일 {row['search30']}명 · 방향: {angle or '원글 다음 단계'}")
+        why_this = "꾸준한 검색 수요" if row["search30"] >= STEADY_MIN or row.get("state") == "rising" else "도구·앱 클릭이 많은 글"
+        reason = (f"{FOLLOW_UP_PREFIX} · {why_this} · 원글 #{post.pk} '{post.title[:60]}' · "
+                  f"검색으로 30일 {row['search30']}명"
+                  + (f" · 도구·앱 클릭 {row['clicks30']}번" if row.get("clicks30") else "")
+                  + f" · 방향: {angle or '원글 다음 단계'}")
         item = AIAutoKeywordQueue.objects.create(
             category=post.category, keyword=keyword, reason=reason, status="waiting", order=start + len(queued),
             news_context=json.dumps(dict(keyword=keyword, reason=reason, search_keyword=search_keyword, source_post=post.pk),
@@ -409,6 +492,13 @@ def brief_text(now=None, picks=None):
         for row in rising[:3]:
             where = "[블로그] " if row.get("site") == "blog" else ""
             lines.append(f"· {where}{e(row['title'][:50])} — 이번 주 {row['search7']}명 (지난주 {row['search_prev7']}명)")
+        lines.append("")
+    earners = data.get("earners") or []
+    if earners:
+        lines.append("💰 <b>도구·앱으로 이어진 글</b> (30일)")
+        for row in earners[:3]:
+            where = "[블로그] " if row.get("site") == "blog" else ""
+            lines.append(f"· {where}{e(row['title'][:50])} — 클릭 {row['clicks30']}번")
         lines.append("")
     channels = [row for row in data.get("channels") or [] if row.get("learned")]
     if picks:
@@ -523,11 +613,14 @@ def status(now=None):
         found = re.search(r"원글 #(\d+) '([^']*)'", row["reason"] or "")
         row["source"] = found.group(2) if found else ""
     pages_today = SearchPing.objects.filter(sent_at__date=_today(now)).count()
+    from .business_company import halted
+    stopped = halted()
     steps = [
         dict(label="측정", done=bool(data.get("measured_at")),
              text=f"글 {sum(counts.values())}개의 검색·SNS 유입을 이번 주·지난주로 비교" if counts else "아직 측정 전"),
         dict(label="판단", done=bool(counts),
-             text=f"뜨는 글 {counts.get('rising', 0)} · 꾸준히 찾는 글 {counts.get('steady', 0)} · 잠자는 글 {counts.get('sleeping', 0)}"),
+             text=f"뜨는 글 {counts.get('rising', 0)} · 꾸준히 찾는 글 {counts.get('steady', 0)} · 돈으로 이어지는 글 {data.get('earning', 0)}"
+                  f" · 잠자는 글 {counts.get('sleeping', 0)}"),
         dict(label="행동", done=bool(data.get("hubs")) or bool(data.get("follow_ups")),
              text=f"내부 링크에서 앞세울 글 {len(data.get('hubs') or [])}개 · 오늘 후속 글감 {len(data.get('follow_ups') or [])}개"
                   + (f" · 검색엔진 알림 {pages_today}페이지" if pages_today else "")),
@@ -539,4 +632,14 @@ def status(now=None):
     return dict(day=day.day if day else None, steps=steps, trend=data.get("trend") or [], rising=(data.get("rising") or [])[:5],
                 steady=(data.get("steady") or [])[:5], sleeping=(data.get("sleeping") or [])[:5], counts=counts,
                 channels=data.get("channels") or [], waiting=waiting, notes=(data.get("follow_up_notes") or [])[-3:],
-                posted=BusinessPromotion.objects.filter(state="posted").count())
+                posted=BusinessPromotion.objects.filter(state="posted").count(), earners=(data.get("earners") or [])[:5],
+                clicks_total=data.get("clicks_total", 0), halted=stopped,
+                measured_at=_parse_time(data.get("measured_at")))
+
+
+def _parse_time(value):
+    from datetime import datetime
+    try:
+        return timezone.localtime(datetime.fromisoformat(value)) if value else None
+    except (TypeError, ValueError):
+        return None

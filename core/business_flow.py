@@ -376,6 +376,12 @@ def today_picks(now=None, count=PICKS_PER_DAY):
         channel_order = [row["key"] for row in channel_scores()]
     except Exception:
         states, blog_searched, channel_order = {}, {}, [key for key, _label in CHANNELS]
+    # 2026-12-22 수익 엔진: 글 아래 도구·앱 상자 클릭이 나온 글(돈으로 이어지는 글)을 앞세운다.
+    try:
+        from .growth_loop import EARN_BOOST, EARN_CAP, EARN_MIN, post_clicks
+        clicked = post_clicks()
+    except Exception:
+        clicked, EARN_BOOST, EARN_CAP, EARN_MIN = {}, 0, 0, 1
     recent = set(BusinessPromotion.objects.filter(state="posted", posted_at__gte=now - timedelta(days=REPROMOTE_DAYS))
                  .values_list("site", "post_id"))
     groups = (BusinessPromotion.objects.filter(state="draft").order_by().values("site", "post_id")
@@ -394,9 +400,12 @@ def today_picks(now=None, count=PICKS_PER_DAY):
         fresh = max(0, 30 - age) / 3
         views = min(post.get("views") or 0, 2000) / 200
         tie = int(hashlib.sha256(f"{day}:{key}".encode()).hexdigest()[:6], 16) / 16 ** 6
-        boost = {"rising": 20, "steady": 4}.get(state, 0)
+        clicks = clicked.get(key, 0)
+        boost = {"rising": 20, "steady": 4}.get(state, 0) + min(clicks, EARN_CAP) * EARN_BOOST
         if state == "rising":
             reason = f"검색 유입이 늘고 있는 글 · 30일 동안 {found}명"
+        elif clicks >= EARN_MIN:
+            reason = f"읽은 사람이 도구·앱을 30일 동안 {clicks}번 누른 글" + (f" · 검색 {found}명" if found else "")
         elif found:
             reason = f"검색으로 30일 동안 {found}명이 찾아온 글"
         elif age <= 14:

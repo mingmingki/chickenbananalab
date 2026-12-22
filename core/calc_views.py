@@ -114,7 +114,11 @@ def post_tool_go(request, key):
             post_tools.record_click(key, post_id or None)
         except Exception:
             pass
-    response = HttpResponseRedirect(found["url"])
+    try:
+        post_id = int(request.GET.get("from") or 0)
+    except (TypeError, ValueError):
+        post_id = 0
+    response = HttpResponseRedirect(post_tools.destination(key, post_id if post_id > 0 else None) or found["url"])
     response["X-Robots-Tag"] = "noindex, nofollow"
     return response
 
