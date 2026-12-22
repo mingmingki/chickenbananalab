@@ -1,0 +1,91 @@
+{% comment %}
+글 아래 공유 버튼(2026-12-22 홍보 고도화, core/post_share.py). 공개 글에만 보인다.
+공유되는 주소에 utm 꼬리표(share_web·share_naver·share_copy)를 붙여 방문 출처에서 "공유 버튼"으로 센다.
+외부 스크립트는 쓰지 않는다: 휴대폰·PC의 공유 창(카카오톡·문자), 네이버 공유 창, 링크 복사.
+{% endcomment %}
+{% if post.is_published %}
+<section class="post-share" data-post-share data-post="{{ post.pk }}" data-url="{{ site_origin }}{{ post.get_absolute_url }}" data-title="{{ post.title }}" aria-labelledby="postShareTitle">
+    <h2 id="postShareTitle">{% if is_english %}Found this useful? Share it{% else %}도움이 됐다면 공유해 주세요{% endif %}</h2>
+    <div class="post-share-buttons">
+        <button type="button" class="post-share-main" data-share="share"><span aria-hidden="true">💬</span>{% if is_english %}Share{% else %}카카오톡·문자 공유{% endif %}</button>
+        <button type="button" data-share="naver"><span class="post-share-n" aria-hidden="true">N</span>{% if is_english %}Naver{% else %}네이버 공유{% endif %}</button>
+        <button type="button" data-share="copy"><span aria-hidden="true">🔗</span>{% if is_english %}Copy link{% else %}링크 복사{% endif %}</button>
+    </div>
+    <p class="post-share-done" role="status" aria-live="polite" hidden></p>
+</section>
+<style>
+    .post-share { margin: 28px 0 0; padding: 18px; border-radius: 18px; border: 1px solid #e2e8f0; background: #f8fafc; }
+    .post-share h2 { margin: 0 0 12px; color: #0f172a; font-size: 16px; font-weight: 900; word-break: keep-all; }
+    .post-share-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .post-share-buttons button {
+        display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 14px; border-radius: 999px;
+        border: 1px solid #cbd5e1; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .post-share-buttons button:hover, .post-share-buttons button:focus-visible { border-color: #0f9f8a; background: #effaf6; }
+    .post-share-buttons .post-share-main { border-color: #fee500; background: #fee500; color: #191600; }
+    .post-share-buttons .post-share-main:hover, .post-share-buttons .post-share-main:focus-visible { border-color: #e6cf00; background: #fdd800; }
+    .post-share-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #03c75a; color: #fff; font-size: 12px; font-weight: 900; }
+    .post-share-done { margin: 10px 0 0; color: #0f766e; font-size: 13px; font-weight: 700; word-break: keep-all; }
+    @media (max-width: 520px) {
+        .post-share { padding: 16px 14px; }
+        .post-share-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+        .post-share-buttons .post-share-main { grid-column: 1 / -1; justify-content: center; }
+        .post-share-buttons button { justify-content: center; }
+    }
+</style>
+<script>
+(function () {
+    var box = document.querySelector("[data-post-share]");
+    if (!box || box.getAttribute("data-ready")) return;
+    box.setAttribute("data-ready", "1");
+    var base = box.getAttribute("data-url"), title = box.getAttribute("data-title"), id = box.getAttribute("data-post");
+    var done = box.querySelector(".post-share-done");
+    var english = {% if is_english %}true{% else %}false{% endif %};
+    function link(tag) { return base + (base.indexOf("?") < 0 ? "?" : "&") + "utm_source=share_" + tag + "&utm_medium=share"; }
+    function count(channel) {
+        var url = "/go/share/" + id + "/" + channel + "/";
+        try { if (navigator.sendBeacon && navigator.sendBeacon(url)) return; } catch (e) {}
+        try { fetch(url, {method: "POST", keepalive: true, credentials: "same-origin"}); } catch (e) {}
+    }
+    function say(text) {
+        done.textContent = text; done.hidden = false;
+        clearTimeout(say.timer); say.timer = setTimeout(function () { done.hidden = true; }, 3200);
+    }
+    function copied(after) {
+        say(english ? "Link copied." : "링크를 복사했어요." + (after || ""));
+    }
+    function copy(url, after) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(url).then(function () { copied(after); }, function () { oldCopy(url, after); });
+        }
+        oldCopy(url, after);
+    }
+    function oldCopy(url, after) {
+        var area = document.createElement("textarea");
+        area.value = url; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
+        try { document.execCommand("copy"); copied(after); } catch (e) { window.prompt(english ? "Copy this link" : "이 주소를 복사해 주세요", url); }
+        document.body.removeChild(area);
+    }
+    box.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-share]");
+        if (!button) return;
+        var channel = button.getAttribute("data-share");
+        count(channel);
+        if (channel === "share") {
+            var url = link("web");
+            if (navigator.share) {
+                navigator.share({title: title, url: url}).catch(function () {});
+            } else {
+                copy(url, english ? "" : " 카카오톡 대화창에 붙여 넣어 보내 주세요.");
+            }
+        } else if (channel === "naver") {
+            window.open("https://share.naver.com/web/shareView?url=" + encodeURIComponent(link("naver")) + "&title=" + encodeURIComponent(title),
+                        "naver-share", "width=520,height=640,noopener");
+        } else {
+            copy(link("copy"));
+        }
+    });
+})();
+</script>
+{% endif %}

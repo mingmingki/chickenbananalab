@@ -144,13 +144,19 @@ def distribution():
         _, created = item(f"naver:{pk}", "agent_distribution", "external", f"홍보하기: {post['title']}",
             "홍보 화면에서 문구를 복사해 올립니다.", "review", 5, source_url=post["url"], payload={"post_id": pk, "channel": "naver"})
         count += created
+    # 2026-12-22 홍보 고도화: 두 사이트의 모든 공개 글에 문구, 숨긴 글 문구는 '안 올림', 예전 기본 문구는 새 문구로.
+    from .business_flow import cover_public_posts, refresh_old_texts, retire_hidden_posts
+    retired = retire_hidden_posts()
+    covered = cover_public_posts()
+    refreshed = refresh_old_texts()
     for work in BusinessWorkItem.objects.filter(kind="external").exclude(status="done"):
         promos = BusinessPromotion.objects.filter(site="main", post_id=work.payload.get("post_id"))
         if promos.exists() and not promos.filter(state="draft").exists():
             work.status, work.detail = "done", "채널마다 올렸거나 건너뜀"
             work.save(update_fields=["status", "detail", "updated_at"])
     from .business_autonomy import distribution_duties, merge
-    return merge({"work_created": count}, distribution_duties())
+    return merge({"work_created": count, "posts_covered": covered, "promos_retired": retired, "promos_refreshed": refreshed},
+                 distribution_duties())
 
 APPS = ["CHESS", "CALCULATOR PRO", "PDF PRO", "CLEANER PRO", "PLANNER PRO", "CAMERA PRO", "BIM", "오늘의 발견"]
 def app():

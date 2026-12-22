@@ -217,9 +217,16 @@ def promotions(request):
         rows.sort(key=lambda row: [key for key, _label in CHANNELS].index(row.channel))
         groups.append(dict(site=site, post_id=post_id, first=rows[0], clicks=sum(row.clicks for row in rows),
                            rows=[dict(row=row, link=flow.short_url(row)) for row in rows]))
+    from . import post_share, visit_sources
+    for group in groups:
+        for entry in group["rows"]:
+            entry["opens"] = flow.open_links(entry["row"])
     return render(request, "core/business_promotions.html", {
         "tab": "promo", "state": state, "groups": groups, "page": page, "channels": flow.channel_clicks(BusinessPromotion.objects.all()),
         "states": [("draft", "올리기 전"), ("posted", "올림"), ("skipped", "안 올림")],
+        # 2026-12-22 홍보 고도화
+        "picks": flow.today_picks(), "sources": visit_sources.source_stats(30), "sources7": visit_sources.source_stats(7),
+        "ranking": visit_sources.post_ranking(30), "shares": post_share.share_stats(30),
     })
 
 
