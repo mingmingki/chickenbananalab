@@ -20,6 +20,13 @@
   <p class="note">글 아래 '이 글과 같이 쓰면 좋은 도구' 상자(계산기·양식·수량산출·CAD·Calculator Pro). 봇·관리자 클릭은 세지 않습니다.</p>
 </section>
 
+<section class="card section" aria-labelledby="src-h"><header><h2 id="src-h">어디서 들어왔나 · 최근 30일</h2><span class="badge b-data">실측 방문</span></header>
+  <div class="scroll"><table class="table stackable"><thead><tr><th>출처</th><th class="r">방문자</th><th class="r">비율</th></tr></thead><tbody>
+  {% for r in sources.rows %}<tr><td data-label="출처"><b>{{ r.label }}</b></td><td class="r num" data-label="방문자">{{ r.visitors|comma }}</td><td class="r num" data-label="비율">{{ r.share }}%</td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">아직 기록이 없습니다.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="note">abchickend.com 기준 · 사람만(봇·사이트 안 이동 제외) · 검색 {{ sources.search|comma }}명, SNS·공유 {{ sources.sns|comma }}명. 글별 순위와 오늘 올릴 홍보는 <a href="{% url 'business_promotions' %}#today">홍보 화면</a>에 있어요.</p>
+</section>
+
 {% if ready %}<section class="card section" aria-labelledby="ready-h"><header><h2 id="ready-h">마케팅 묶음이 필요한 상품</h2></header>
   <ul class="rows">{% for plan in ready %}<li><div class="grow"><b>{{ plan.title }}</b><small>{{ plan.get_state_display }}</small></div><form method="post" action="{% url 'business_hq_plan_action' plan.pk %}">{% csrf_token %}<button class="btn small primary" name="action" value="kit">국가별 문구 만들기</button></form></li>{% endfor %}</ul></section>{% endif %}
 

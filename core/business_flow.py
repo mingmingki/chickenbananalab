@@ -2,11 +2,13 @@
 
 외부에 올리거나 제출하지 않는다. 글은 비공개 초안, 홍보는 복사해 쓸 문구까지만 만든다.
 """
+import hashlib
+import html
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
-from urllib.parse import unquote, urlencode, urlsplit
+from datetime import datetime, timedelta, timezone as dt_timezone
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 from django.db import transaction
 from django.db.models import Count, F, Max, Q, Sum
@@ -18,7 +20,7 @@ from .business_company_models import BusinessBudget, BusinessWorkItem
 from .business_editorial import RESERVE_KRW, blog_rows, upsert_task
 from .business_editorial_models import BusinessEditorialRequest
 from .business_flow_models import (
-    CHANNELS, KINDS, STAGES, BusinessPolicy, BusinessProject, BusinessPromotion, BusinessPromotionDay,
+    CHANNELS, KINDS, SITES, STAGES, BusinessPolicy, BusinessProject, BusinessPromotion, BusinessPromotionDay,
 )
 from .models import BusinessJob, Post
 
@@ -181,20 +183,86 @@ def queue_draft(project, site, purpose, *, now=None, user=None):
 def published_post(site, post_id):
     """공개된 글이면 값을, 아니면 None을 돌려준다."""
     if site == "main":
-        post = Post.objects.filter(pk=post_id, is_published=True).only("pk", "title", "slug", "summary", "tags", "views").first()
+        post = (Post.objects.filter(pk=post_id, is_published=True)
+                .only("pk", "title", "slug", "summary", "tags", "views", "content", "created_at").first())
         if post is None:
             return None
         return dict(title=post.title, summary=post.summary, tags=post.tags, views=post.views or 0,
-                    url=MAIN_ORIGIN + unquote(post.get_absolute_url()))
-    rows = blog_rows("SELECT title,summary,tags,views,slug FROM core_post WHERE id=? AND is_published=1", (post_id,))
+                    url=MAIN_ORIGIN + unquote(post.get_absolute_url()), content=post.content or "", created=post.created_at)
+    rows = blog_rows("SELECT title,summary,tags,views,slug,content,created_at FROM core_post WHERE id=? AND is_published=1", (post_id,))
     if not rows:
         return None
-    title, summary, tags, views, slug = rows[0]
-    return dict(title=title, summary=summary or "", tags=tags or "", views=views or 0, url=f"{BLOG_ORIGIN}/post/{post_id}/{slug or 'post'}/")
+    title, summary, tags, views, slug, *rest = rows[0]
+    return dict(title=title, summary=summary or "", tags=tags or "", views=views or 0, url=f"{BLOG_ORIGIN}/post/{post_id}/{slug or 'post'}/",
+                content=(rest[0] if rest else "") or "", created=read_blog_time(rest[1]) if len(rest) > 1 else None)
+
+
+def read_blog_time(value):
+    """블로그 DB(SQLite)의 created_at 글자를 시간으로. 못 읽으면 None."""
+    try:
+        moment = datetime.fromisoformat(str(value).replace(" ", "T")[:26])
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else timezone.make_aware(moment, dt_timezone.utc)
+
+
+def public_post_ids(site, limit=400):
+    """홍보할 공개 글 번호(최근 글부터). 검수에서 떨어진 채 공개된 글은 뺀다."""
+    if site == "main":
+        return list(Post.objects.filter(is_published=True).exclude(ai_review_passed=False)
+                    .order_by("-created_at").values_list("pk", flat=True)[:limit])
+    return [row[0] for row in blog_rows("SELECT id FROM core_post WHERE is_published=1 ORDER BY created_at DESC LIMIT ?", (limit,))]
+
+
+def _headings(content, limit=4):
+    """본문 h2 소제목(글의 차례). 홍보 문구에 "이 글에서 다루는 것"으로 쓴다."""
+    found = []
+    for raw in re.findall(r"<h2[^>]*>(.*?)</h2>", content or "", flags=re.I | re.S):
+        text = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw))).strip(" :·-")
+        if 2 <= len(text) <= 60 and text not in found:
+            found.append(text)
+    return found[:limit]
+
+
+def _cut(text, limit):
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    return (cut[:cut.rfind("\n")] if "\n" in cut[limit // 2:] else cut.rstrip()) + "…"
+
+
+# business_writer.PROMO_LIMITS와 같은 길이
+PROMO_LIMITS = {"naver": 700, "threads": 450, "instagram": 600, "kakao": 180, "shorts": 700}
 
 
 def promo_text(channel, post):
-    """AI 문구가 없는 글(직접 쓴 글, 예전 글)에 쓰는 기본 문구. 제목과 요약만 쓴다."""
+    """AI 문구가 없는 글(직접 쓴 글, 예전 글)에 쓰는 기본 문구. AI를 부르지 않고 글의 요약·소제목·태그로 만든다.
+
+    2026-12-22: 제목+요약만 있던 문구에 글의 차례(소제목)를 넣어, 무엇을 얻어 가는 글인지 보이게 했다.
+    """
+    title, summary = post["title"].strip(), re.sub(r"\s+", " ", post["summary"] or "").strip()
+    heads = _headings(post.get("content", ""))
+    if not heads:
+        return old_promo_text(channel, post)
+    tags_list = ["#" + re.sub(r"\s+", "", tag) for tag in (post["tags"] or "").split(",") if tag.strip()]
+    tags = " ".join(tags_list)
+    first = re.split(r"(?<=[.!?요다])\s", summary)[0] if summary else title
+    text = {
+        "naver": f"{title}\n\n{summary}\n\n이 글에서 정리한 것\n" + "\n".join(f"· {head}" for head in heads) + (f"\n\n{tags}" if tags else ""),
+        "threads": f"{title}\n\n{first}\n\n" + "\n".join(f"👉 {head}" for head in heads[:2]),
+        "instagram": f"{title}\n\n{summary[:200]}\n\n" + "\n".join(f"✔️ {head}" for head in heads[:3])
+                     + "\n\n자세한 내용은 프로필 링크에서 볼 수 있어요." + (f"\n\n{' '.join(tags_list[:8])}" if tags_list else ""),
+        "kakao": f"{title}\n{first}",
+        "shorts": "\n".join([f"장면 1 / 제목 글자 / {title}"]
+                            + [f"장면 {number} / {head} / {head}에 대해 한 문장으로" for number, head in enumerate(heads[:3], start=2)]
+                            + [f"장면 {len(heads[:3]) + 2} / 사이트 주소 / 자세한 내용은 글에 있어요."]),
+    }[channel]
+    return _cut(text, PROMO_LIMITS[channel])
+
+
+def old_promo_text(channel, post):
+    """2026-12-22 전의 기본 문구(제목+요약). 소제목이 없는 글에 쓰고, 예전 문구를 새 문구로 바꿀 때 비교한다."""
     title, summary = post["title"].strip(), re.sub(r"\s+", " ", post["summary"] or "").strip()
     tags = " ".join("#" + re.sub(r"\s+", "", tag) for tag in (post["tags"] or "").split(",") if tag.strip())
     first = re.split(r"(?<=[.!?])\s", summary)[0]
@@ -222,6 +290,131 @@ def create_promotions(site, post_id, post, project=None, promo=None):
             body=(promo or {}).get(channel) or promo_text(channel, post)))
         created += new
     return created
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-22 홍보 고도화: 두 사이트의 모든 공개 글 · 숨긴 글 정리 · 예전 문구 바꾸기 · 오늘 올릴 3개
+
+def cover_public_posts(limit=40):
+    """두 사이트의 공개 글 가운데 홍보 문구가 없는 글에 문구를 만든다. 한 번에 limit개 글까지."""
+    covered = 0
+    for site in ("main", "blog"):
+        have = set(BusinessPromotion.objects.filter(site=site).values_list("post_id", flat=True))
+        for post_id in public_post_ids(site):
+            if covered >= limit:
+                return covered
+            if post_id in have:
+                continue
+            post = published_post(site, post_id)
+            if post and create_promotions(site, post_id, post):
+                covered += 1
+    return covered
+
+
+def retire_hidden_posts():
+    """숨긴(비공개로 돌린) 글의 올리기 전 문구는 '안 올림'으로 옮긴다. 숨긴 글을 홍보하지 않게."""
+    retired = 0
+    groups = BusinessPromotion.objects.filter(state="draft").order_by().values_list("site", "post_id").distinct()
+    for site, post_id in groups:
+        if published_post(site, post_id) is None:
+            retired += BusinessPromotion.objects.filter(site=site, post_id=post_id, state="draft").update(
+                state="skipped", updated_at=timezone.now())
+    return retired
+
+
+def refresh_old_texts(limit=300):
+    """예전 기본 문구(제목+요약) 그대로인 올리기 전 문구를 소제목이 들어간 새 문구로 바꾼다. 고친 문구는 두다."""
+    changed = 0
+    cache = {}
+    for promotion in BusinessPromotion.objects.filter(state="draft").order_by("-pk")[:limit]:
+        key = (promotion.site, promotion.post_id)
+        if key not in cache:
+            cache[key] = published_post(*key)
+        post = cache[key]
+        if not post or promotion.body.strip() != old_promo_text(promotion.channel, post):
+            continue
+        body = promo_text(promotion.channel, post)
+        if body != promotion.body:
+            BusinessPromotion.objects.filter(pk=promotion.pk).update(body=body, updated_at=timezone.now())
+            changed += 1
+    return changed
+
+
+def open_links(promotion):
+    """'복사하고 열기' 버튼이 열 글쓰기 화면. 올리는 일은 사장님이 직접 한다."""
+    text = f"{promotion.body}\n\n{short_url(promotion)}"
+    if promotion.channel == "naver":
+        return [("네이버 블로그 글쓰기", "https://blog.naver.com/GoBlogWrite.naver")]
+    if promotion.channel == "threads":
+        return [("스레드에 쓰기", "https://www.threads.net/intent/post?text=" + quote(text[:500])),
+                ("X에 쓰기", "https://twitter.com/intent/tweet?text=" + quote(promotion.body[:200]) + "&url=" + quote(short_url(promotion)))]
+    if promotion.channel == "shorts":
+        return [("유튜브 스튜디오", "https://studio.youtube.com/")]
+    return []
+
+
+PICKS_PER_DAY = 3
+
+
+def today_picks(now=None, count=PICKS_PER_DAY):
+    """오늘 올릴 홍보 글 3개. 날마다 같은 날에는 같은 글이 나온다(새로고침해도 바뀌지 않게).
+
+    점수: 검색으로 찾아온 사람(찾는 사람이 있는 글) > 최근 글 > 조회. 14일 안에 이미 올린 글은 뺀다.
+    두 사이트가 모두 있으면 각 사이트에서 하나씩은 고른다.
+    """
+    from .visit_sources import search_visitors_by_post
+    now = now or timezone.now()
+    day = timezone.localdate(now)
+    try:
+        searched = search_visitors_by_post(30)
+    except Exception:
+        searched = {}
+    recent = set(BusinessPromotion.objects.filter(state="posted", posted_at__gte=now - timedelta(days=REPROMOTE_DAYS))
+                 .values_list("site", "post_id"))
+    groups = (BusinessPromotion.objects.filter(state="draft").order_by().values("site", "post_id")
+              .annotate(left=Count("pk")))
+    scored = []
+    for group in groups:
+        key = (group["site"], group["post_id"])
+        if key in recent:
+            continue
+        post = published_post(*key)
+        if post is None:
+            continue
+        found = searched.get(group["post_id"], 0) if group["site"] == "main" else 0
+        age = (now - post["created"]).days if post.get("created") else 365
+        fresh = max(0, 30 - age) / 3
+        views = min(post.get("views") or 0, 2000) / 200
+        tie = int(hashlib.sha256(f"{day}:{key}".encode()).hexdigest()[:6], 16) / 16 ** 6
+        if found:
+            reason = f"검색으로 30일 동안 {found}명이 찾아온 글"
+        elif age <= 14:
+            reason = "최근 2주 안에 올린 새 글"
+        elif post.get("views"):
+            reason = f"조회 {post['views']:,}회 · 아직 홍보하지 않은 글"
+        else:
+            reason = "아직 홍보하지 않은 글"
+        scored.append((found * 3 + fresh + views + tie, key, post, group["left"], reason))
+    scored.sort(key=lambda row: -row[0])
+    chosen = []
+    for site in ("main", "blog"):
+        best = next((row for row in scored if row[1][0] == site), None)
+        if best and len(chosen) < count:
+            chosen.append(best)
+    for row in scored:
+        if len(chosen) >= count:
+            break
+        if row not in chosen:
+            chosen.append(row)
+    chosen.sort(key=lambda row: -row[0])
+    picks = []
+    for _score, (site, post_id), post, left, reason in chosen:
+        rows = list(BusinessPromotion.objects.filter(site=site, post_id=post_id, state="draft"))
+        rows.sort(key=lambda row: [key for key, _label in CHANNELS].index(row.channel))
+        picks.append(dict(site=site, post_id=post_id, title=post["title"], url=post["url"], reason=reason, left=left,
+                          site_label=dict(SITES).get(site, site),
+                          rows=[dict(row=row, link=short_url(row), opens=open_links(row)) for row in rows]))
+    return picks
 
 
 def sync_published():
@@ -353,10 +546,9 @@ def today_actions(now=None, limit=7):
             state="saved", published_at__isnull=True, result_post_id__isnull=False).order_by("-finished_at")[:3]:
         add("글", f"초안 읽고 공개하기: {request.result_title or request.title}", edit_url(request), "열기")
     since = now - timedelta(days=REPROMOTE_DAYS)
-    waiting = (BusinessPromotion.objects.filter(state="draft", created_at__gte=since).order_by()
-               .values("site", "post_id", "post_title").annotate(n=Count("pk"), newest=Max("pk")).order_by("-newest"))
-    for row in waiting[:2]:
-        add("홍보", f"{row['post_title']} 홍보 {row['n']}곳 남음", f"{promo}#{row['site']}-{row['post_id']}", "문구 복사")
+    # 2026-12-22: 최근에 만든 문구 순서가 아니라, 오늘 올릴 홍보로 고른 글(검색 수요·새 글)을 보여 준다.
+    for pick in today_picks(now)[:2]:
+        add("홍보", f"오늘 올릴 홍보: {pick['title']} ({pick['left']}곳)", f"{promo}#today", "문구 복사")
     unset = BusinessProject.objects.filter(is_active=True, stage="unset").count()
     if unset:
         add("앱", f"앱 {unset}개의 지금 단계 고르기", flow + "#unset", "고르기")

@@ -25,6 +25,7 @@ from .business_hq_models import BusinessMarketSignal, BusinessResearchRun, Busin
 from .calc_models import BusinessLead, CalcDailyStat, FormDownloadStat  # noqa: F401
 from .natural_post_models import PostSlugRedirect, PostPublishPlan  # noqa: F401
 from .post_tools_models import PostToolClick  # noqa: F401
+from .promotion_models import PostShareClick, SearchPing  # noqa: F401
 from .bim_models import BimProject, BimModelVersion, BimAdjustment  # noqa: F401
 
 
@@ -410,6 +411,8 @@ class VisitLog(models.Model):
 
     referer = models.TextField(blank=True)
     is_bot = models.BooleanField(default=False)
+    # 2026-12-22 어디서 들어왔는지(core/visit_sources.py). 주소의 utm 꼬리표는 path에 남지 않아서 따로 적는다.
+    source = models.CharField(max_length=24, blank=True, default="", db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 

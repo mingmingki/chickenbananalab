@@ -13,6 +13,8 @@ except Exception:
     notify_site_visit = None
 
 
+# 2026-12-22: "kakaotalk"·"naver"가 있으면 카카오톡·네이버 앱 안에서 글을 연 사람까지 봇으로 빠졌다.
+# 링크 미리보기(kakaotalk-scrap)와 네이버 수집기(Yeti)만 봇으로 본다.
 BOT_KEYWORDS = [
     "bot",
     "spider",
@@ -20,8 +22,14 @@ BOT_KEYWORDS = [
     "slurp",
     "bingpreview",
     "facebookexternalhit",
-    "kakaotalk",
-    "naver",
+    "kakaotalk-scrap",
+    "scrap",
+    "yeti",
+    "daumoa",
+    "headless",
+    "python-requests",
+    "curl/",
+    "wget",
     "googlebot",
 ]
 
@@ -136,6 +144,10 @@ class VisitLogMiddleware:
 
         if "is_bot" in field_names:
             data["is_bot"] = is_bot
+
+        if "source" in field_names:
+            from .visit_sources import classify
+            data["source"] = classify(referer, user_agent, request.META.get("QUERY_STRING", ""))[:24]
 
         VisitLog.objects.create(**data)
 

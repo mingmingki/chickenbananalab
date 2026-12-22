@@ -5,6 +5,7 @@ from . import admin_home_views
 from . import business_center_views, business_company_views, business_data_views, business_editorial_views
 from . import business_flow_views
 from . import calc_views
+from . import post_share
 from . import worksite_views
 from . import trade_revenue_views
 from . import ai_post_page
@@ -99,6 +100,7 @@ urlpatterns = [
     path("dashboard/business-center/finance/", business_company_views.finance_record, name="business_finance_record"),
     path("dashboard/business-center/work/<int:pk>/", business_company_views.work_action, name="business_work_action"),
     path("go/growth/<uuid:token>/", business_growth_views.go, name="business_growth_go"),
+    path("go/share/<int:post_id>/<str:channel>/", post_share.share_click, name="post_share_click"),
     path("go/<slug:code>/", business_flow_views.go, name="business_go"),
     path("api/business-center/app-status/", business_flow_views.status_ingress, name="business_status_ingress"),
     path("dashboard/business-center/flow/", business_flow_views.board, name="business_flow"),

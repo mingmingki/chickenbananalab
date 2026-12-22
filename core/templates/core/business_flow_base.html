@@ -33,6 +33,13 @@ document.addEventListener("click", async function (event) {
   const source = document.getElementById(button.dataset.copy);
   const text = source.value + (button.dataset.link ? "\n\n" + button.dataset.link : "");
   const label = button.textContent;
+  // 휴대폰 공유 창(카카오톡·인스타그램 등 앱으로 바로 보내기). 안 되는 기기는 복사로.
+  if (button.dataset.sheet && navigator.share) {
+    try { await navigator.share({text: text}); } catch (error) {}
+    return;
+  }
+  // '복사하고 열기': 사파리가 팝업을 막지 않게 클릭 순간에 창을 먼저 연다.
+  const opened = button.dataset.open ? window.open(button.dataset.open, "_blank", "noopener") : null;
   try { await navigator.clipboard.writeText(text); button.textContent = "복사됨"; }
   catch (error) { source.focus(); source.select(); button.textContent = "직접 복사해 주세요"; }
   setTimeout(function () { button.textContent = label; }, 1600);
