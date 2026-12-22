@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 from django.utils import timezone
 
-from . import auto_post_quality, gpt_ai, post_voice
+from . import auto_post_quality, gpt_ai, post_rules, post_voice
 from .post_sources import add_source_section, clean_url
 
 logger = logging.getLogger(__name__)
@@ -211,7 +211,8 @@ def writing_prompt(topic, planned_title, found, guide, *, search_keyword="", cat
         extra.append(f"글의 초점: {angle}")
     if commentary:
         extra.append(
-            "이 글은 기사에 기술자의 의견을 더하는 해설이다. 사실 정리는 짧게 하고, 절반 이상을 그 소식의 기술적 해석과 근거에 쓴다. "
+            "이 글은 바뀐 법령·기준·단가에 현장 실무자의 판단을 더하는 글이다. 소식은 첫 문단에 한두 문장으로만 쓰고, "
+            "나머지는 바뀐 뒤 현장에서 무엇을 어떻게 하는지(절차·서류·계산)와 그 근거에 쓴다. "
             "의견은 '~로 봐요'처럼 의견임이 드러나게 쓴다."
         )
     if owner_request:
@@ -235,6 +236,8 @@ def writing_prompt(topic, planned_title, found, guide, *, search_keyword="", cat
 >>>
 
 {WRITING_RULES}
+
+{post_rules.WRITING_RULES}
 
 {guide}
 

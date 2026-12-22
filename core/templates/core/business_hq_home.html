@@ -58,6 +58,11 @@
     <div class="stats"><span>열린 일 {{ p.open }}</span><span>24시간 성공 {{ p.ok }}</span>{% if p.failed %}<span class="neg">실패 {{ p.failed }}</span>{% endif %}</div></div></div>{% endfor %}</div>
 </section>
 
+<section class="card section" aria-labelledby="rules-h"><header><h2 id="rules-h">글 쓰는 AI 직원의 글 규칙</h2><span class="faint">2026-12-22 애드센스 대응 · 모든 자동글에 적용</span></header>
+  <style>.post-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}.post-rules li{padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line2);word-break:keep-all;overflow-wrap:anywhere}.post-rules b{display:block;font-size:14px}.post-rules small{display:block;margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--muted)}@media(max-width:720px){.post-rules{grid-template-columns:1fr}}</style>
+  <ol class="post-rules">{% for title, text in post_rules %}<li><b>{{ title }}</b><small>{{ text }}</small></li>{% endfor %}</ol>
+</section>
+
 <section class="card section" aria-labelledby="src-h"><header><h2 id="src-h">공개 데이터 출처</h2><a href="{% url 'business_hq_research' %}">조사 ›</a></header>
   <div class="grid g4">{% for s in health %}<div><b style="font-size:13px">{{ s.label }}</b><br>{% if s.status == "ok" %}<span class="badge b-ok">수집</span>{% elif s.status == "unavailable" %}<span class="badge b-bad">확인 못 함</span>{% else %}<span class="badge">조사 전</span>{% endif %}<small class="faint"> {{ s.last_at|date:"m.d H:i"|default:"" }}</small></div>{% endfor %}</div>
 </section>
