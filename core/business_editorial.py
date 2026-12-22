@@ -85,7 +85,8 @@ def ai_write(req):
     try:
         # 앱 글에는 AI 사진 대신 실제 앱 화면을 넣어야 하므로 사진을 만들지 않는다.
         draft=business_writer.write_article(site=req.target,purpose=req.purpose,topic=req.title,source=source_notes(req),
-                                            titles=titles,existing=existing,with_image=not req.project_id)
+                                            titles=titles,existing=existing,with_image=not req.project_id,
+                                            own_app=bool(req.project_id))
     except business_writer.WriterError as exc:
         raise EditorialError(str(exc))
     if req.project_id:

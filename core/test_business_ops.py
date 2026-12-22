@@ -11,7 +11,9 @@ from .business_ops_models import BusinessAsset, BusinessLearningDay
 from .business_flow_models import BusinessPolicy
 from .models import BusinessJob
 
-URL="https://blog.google/innovation-and-ai/models-and-research/gemini-models/example/"
+URL="https://blog.google/products/chrome/example/"
+# 순위 학습은 예전 글감(연구·AI 발표)도 주제로 나눈다. 자동 블로그 글감에서는 2026-12-22부터 빠졌다.
+AI_URL="https://blog.google/innovation-and-ai/models-and-research/gemini-models/example/"
 TEXT="Official technical evidence on software features and limitations. "*30
 
 class OperationsTests(TestCase):
@@ -62,7 +64,7 @@ class OperationsTests(TestCase):
         BusinessLearningDay.objects.create(day=timezone.localdate(now),observations={"topics":{
             "AI":{"samples":2,"views_per_day":5},"chrome":{"samples":1,"views_per_day":100}}})
         a=("Chrome","https://blog.google/products/chrome/test/",now,TEXT)
-        b=("AI",URL,now-timedelta(hours=3),TEXT)
+        b=("AI",AI_URL,now-timedelta(hours=3),TEXT)
         self.assertEqual(ops.rank_sources([a,b],now),[b,a])
         snap=ops.learn(now)
         self.assertEqual(len(snap["agents"]),9)
