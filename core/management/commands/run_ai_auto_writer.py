@@ -36,6 +36,7 @@ from core.models import (
 )
 from core.naver_news import recommend_keywords_from_news
 from core.keyword_dedupe import unpack_recommendation, is_duplicate_candidate, build_news_context
+from core.growth_loop import FOLLOW_UP_PREFIX as GROWTH_FOLLOW_UP_PREFIX
 from core.cbl_category_policy import (
     CBL_PUBLIC_CATEGORY_CHOICES,
     cbl_auto_category_prompt_guide,
@@ -510,7 +511,8 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     globally_accepted = []
     existing_items = AIAutoKeywordQueue.objects.all()
     if replace_waiting:
-        existing_items = existing_items.exclude(status="waiting")
+        # 2026-12-22 성장 엔진의 후속 글감(검색 유입에서 나온 주제)은 새로 고쳐도 남긴다.
+        existing_items = existing_items.exclude(Q(status="waiting") & ~Q(reason__startswith=GROWTH_FOLLOW_UP_PREFIX))
     for queue_item in existing_items.only("keyword", "news_context"):
         source_url = ""
         try:
@@ -556,7 +558,9 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     # 이미 쓴 글(과 남겨 둔 대기 키워드)과 뜻이 겹치는 주제를 뺀다.
     flat = [(category, item) for category, _label in enabled_categories for item in recommended_by_category[category]]
     compare_with = topic_overlap.written_titles()
-    kept_queue = AIAutoKeywordQueue.objects.filter(status__in=["processing"] if replace_waiting else ["processing", "waiting"])
+    kept_queue = AIAutoKeywordQueue.objects.filter(status__in=["processing", "waiting"])
+    if replace_waiting:
+        kept_queue = kept_queue.exclude(Q(status="waiting") & ~Q(reason__startswith=GROWTH_FOLLOW_UP_PREFIX))
     compare_with += list(kept_queue.values_list("keyword", flat=True))
     overlaps = topic_overlap.find_overlaps([item["keyword"] for _category, item in flat], compare_with)
     for index, title in sorted(overlaps.items()):
@@ -570,7 +574,7 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
     created_count = 0
     with transaction.atomic():
         if replace_waiting:
-            AIAutoKeywordQueue.objects.filter(status="waiting").delete()
+            AIAutoKeywordQueue.objects.filter(status="waiting").exclude(reason__startswith=GROWTH_FOLLOW_UP_PREFIX).delete()
         for category, item in queue_order(recommended_by_category, keyword_count):
             AIAutoKeywordQueue.objects.create(category=category, keyword=item["keyword"], reason=item.get("reason", ""), news_context=item.get("news_context", ""), status="waiting", order=next_order)
             created_count += 1
