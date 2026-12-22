@@ -122,7 +122,7 @@ def _visits(days, now=None):
 
 def source_stats(days=30, now=None):
     """출처마다 방문자 수(사람)와 조회 수. 사이트 안 이동은 뺀다. 10분 동안 기억한다."""
-    key = f"visit-sources:v1:{days}"
+    key = f"visit-sources:v2:{days}"
     if now is None:
         found = cache.get(key)
         if found is not None:
@@ -134,6 +134,9 @@ def source_stats(days=30, now=None):
             continue
         views[found_source] += 1
         people[found_source].add(visitor)
+    # 출처가 안 보이는 방문(주소 직접·북마크·일부 앱, 출처 기록 전의 방문)은 따로 센다. 섞으면 비율이 그쪽으로 쏠린다.
+    direct = len(people.pop("direct", ()))
+    views.pop("direct", None)
     total = sum(len(people[k]) for k in people) or 0
     rows = []
     for key_name, label, group in SOURCES:
@@ -141,7 +144,8 @@ def source_stats(days=30, now=None):
             visitors = len(people[key_name])
             rows.append(dict(key=key_name, label=label, group=group, visitors=visitors, views=views[key_name],
                              share=round(visitors * 100 / total) if total else 0))
-    result = dict(days=days, rows=rows, total=total,
+    rows.sort(key=lambda row: -row["visitors"])
+    result = dict(days=days, rows=rows, total=total, direct=direct,
                   search=sum(r["visitors"] for r in rows if r["group"] == "search"),
                   sns=sum(r["visitors"] for r in rows if r["group"] in ("sns", "share")))
     if now is None:
