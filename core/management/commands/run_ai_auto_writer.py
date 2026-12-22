@@ -25,7 +25,7 @@ from core.auto_post_quality import (
     owner_request,
     topic_angle,
 )
-from core import auto_writer_runs, check_reminders, post_pipeline, post_voice, topic_overlap, trending_topics
+from core import auto_writer_runs, check_reminders, post_pipeline, post_rules, post_voice, topic_overlap, trending_topics
 from core.post_sources import add_source_section, sources_from_context
 from core.auto_queue_times import today_done_queryset
 from core.models import (
@@ -542,6 +542,17 @@ def refill_auto_queue_from_today_news(setting, replace_waiting=False):
             globally_accepted.append(candidate)
         recommended_by_category[category] = category_items
 
+    # 2026-12-22 글 규칙(core/post_rules.py): 소식 정리형·건설 밖 IT 소식 주제는 대기열에 넣지 않는다.
+    for category in list(recommended_by_category):
+        kept = []
+        for item in recommended_by_category[category]:
+            why = post_rules.topic_problem(item.get("keyword"), item.get("reason", ""), category)
+            if why:
+                print(f"[자동글 추천] 글 규칙으로 뺌: {item.get('keyword')} ({why})")
+            else:
+                kept.append(item)
+        recommended_by_category[category] = kept
+
     # 이미 쓴 글(과 남겨 둔 대기 키워드)과 뜻이 겹치는 주제를 뺀다.
     flat = [(category, item) for category, _label in enabled_categories for item in recommended_by_category[category]]
     compare_with = topic_overlap.written_titles()
@@ -847,13 +858,22 @@ class Command(BaseCommand):
     def pick_next(self, setting, setting_field_names, now, dry_run, make_thumbnail, include_tags, image_count, publish_immediately):
         """다음 대기 키워드를 processing으로 바꿔 돌려준다. 쓸 것이 없거나 dry-run이면 None."""
         with transaction.atomic():
-            queue_item = (
+            queue_item = None
+            for candidate in (
                 AIAutoKeywordQueue.objects
                 .select_for_update()
                 .filter(status="waiting")
-                .order_by("order", "created_at")
-                .first()
-            )
+                .order_by("order", "created_at")[:60]
+            ):
+                # 2026-12-22 글 규칙: 규칙이 생기기 전에 들어온 소식 정리형 주제는 쓰지 않고 넘긴다.
+                why = post_rules.topic_problem(candidate.keyword, candidate.reason, candidate.category)
+                if not why:
+                    queue_item = candidate
+                    break
+                if not dry_run:
+                    AIAutoKeywordQueue.objects.filter(pk=candidate.pk, status="waiting").update(
+                        status="failed", error_message=f"글 규칙으로 건너뜀: {why}")
+                self.stdout.write(f"[글 규칙] 건너뜀: {candidate.keyword} ({why})")
 
             if not queue_item:
                 setting.next_run_at = now + timedelta(minutes=setting.interval_minutes)

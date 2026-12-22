@@ -55,7 +55,7 @@ class Command(BaseCommand):
                 self.stdout.write(f"건너뜀(같은 제목 있음): {title}")
                 continue
 
-            problems = check_auto_post(title, draft["content"], existing_posts=existing)
+            problems = check_auto_post(title, draft["content"], existing_posts=existing, news_rules=False)  # 사장님이 직접 넣는 글
             if problems:
                 rejected += 1
                 self.stdout.write(self.style.WARNING(f"넣지 않음: {title} / " + " / ".join(problems)))

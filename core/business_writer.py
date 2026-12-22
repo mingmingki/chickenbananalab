@@ -172,7 +172,8 @@ PROMO:
 
 
 def _judge(draft, source, existing):
-    blocking = check_auto_post(draft["title"], draft["content"], existing_posts=existing, allow_first_person=False)
+    blocking = check_auto_post(draft["title"], draft["content"], existing_posts=existing, allow_first_person=False,
+                               news_rules=False)  # 사장님 앱 글: 자기 앱 출시·소식은 글 규칙의 뉴스 옮겨 쓰기가 아니다
     score, critical, problems = check_facts(draft, source)
     blocking += critical
     if score < PASS_SCORE and not blocking:

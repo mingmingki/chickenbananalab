@@ -25,6 +25,7 @@ from . import business_research as research
 from . import business_revenue as revenue
 from . import business_savings as savings
 from . import natural_post
+from . import post_rules
 from .business_cases import case_rows
 from .business_company_models import BusinessFinanceRecord, BusinessWorkItem
 from .business_data_views import owner
@@ -63,6 +64,7 @@ def home(request):
     return _page(request, "business_hq_home.html", "home",
                  ranking=opp.ranking(6), plans=plans, money=money, staff=autonomy.employees(jobs),
                  report=autonomy.report_24h(), decision=decision, health=research.source_health(),
+                 post_rules=post_rules.RULES,
                  approvals=BusinessWorkItem.objects.filter(status="review").count(),
                  pending_campaigns=BusinessCampaign.objects.filter(state="draft").count())
 

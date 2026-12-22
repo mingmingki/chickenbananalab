@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from django.utils import timezone
 from django.utils.html import strip_tags
 
+from .post_rules import REVIEW_CRITICAL
+
 
 MIN_PLAIN_CHARS = 1500
 MIN_SECTIONS = 3
@@ -219,14 +221,21 @@ def empty_tables(html):
     return count
 
 
-def check_auto_post(title, content, existing_posts=(), allow_first_person=False):
+def check_auto_post(title, content, existing_posts=(), allow_first_person=False, news_rules=True):
     """품질 기준에 걸린 이유 목록을 돌려준다. 빈 목록이면 통과다.
 
     existing_posts는 (제목, 본문 HTML) 쌍의 목록이다.
+    news_rules=False는 사장님 앱 소개 글·사장님이 직접 넣는 글처럼 남의 소식을 옮긴 글이 아닐 때 쓴다.
     """
     problems = []
     text = plain_text(content)
     html = str(content or "")
+
+    # 2026-12-22 글 규칙(core/post_rules.py): 소식 정리형 제목, 건설과 상관없는 IT 소식에 건설을 붙인 제목
+    from .post_rules import title_problem
+    rule = title_problem(title) if news_rules else ""
+    if rule:
+        problems.append(rule)
 
     if len(text) < MIN_PLAIN_CHARS:
         problems.append(f"본문이 {len(text)}자로 짧습니다(최소 {MIN_PLAIN_CHARS}자)")
@@ -304,6 +313,7 @@ COMMENTARY_REVIEW_NOTE = """
 - practical: 독자가 이 소식을 판단하고 확인할 구체적 기준·조건·체크 항목이 있는가.
 - original: 기사 요약에 그치지 않고, 근거를 댄 기술적 해석·의견(무엇을 뜻하는지, 어떤 조건에서 효과가 나는지, 한계·쟁점)이 있는가. 요약뿐이면 0~1.
 - accuracy: 의견임이 드러난 판단("~로 본다", "~가 관건이다")은 단정으로 보지 않는다. 발표 내용·수치·날짜 같은 사실 주장만 본다.
+- 2026-12-22 글 규칙: 소식 정리가 글의 중심이고 현장에서 할 일(절차·서류·계산)이 중심이 아니면 critical에 적는다.
 """.strip()
 
 
@@ -371,7 +381,7 @@ def build_value_review_prompt(title, content, keyword="", reason="", today=None,
 {commentary_note}
 말투: 해요체, 독자에게 말 거는 문장, 말 걸듯 쓴 제목과 제목 끝 이모지 하나, 소제목·문단 끝의 이모지 몇 개는 이 사이트의 말투다. 감점하지 마라. 다만 이모지가 정보를 대신하거나 문단마다 붙어 읽기 어렵다면 problems에 적는다.
 
-critical(하나라도 있으면 공개 불가): 사실로 보기 어려운 단정, 지어낸 개인 경험, 낚시성 제목, 인명 사고·정치·투자 권유·의료 같은 민감 주제, 제목과 다른 내용.
+critical(하나라도 있으면 공개 불가): 사실로 보기 어려운 단정, 지어낸 개인 경험, 낚시성 제목, 인명 사고·정치·투자 권유·의료 같은 민감 주제, 제목과 다른 내용, {REVIEW_CRITICAL}.
 
 JSON만 반환한다:
 {{"practical": 0, "original": 0, "accuracy": 0, "critical": ["치명 문제"], "problems": ["고쳐야 할 점을 구체적으로, 최대 5개"]}}
