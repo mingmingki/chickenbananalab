@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from . import natural_post
+from . import natural_post, owner_check
 from .business_flow_models import BusinessPolicy
 from .models import AIAutoWriterSetting, Post, PostPublishPlan, PostSlugRedirect
 
@@ -35,7 +35,11 @@ def at(day, hour, minute=0):
 def make_post(title="Revit 패밀리 정리 순서", **extra):
     values = {"category": "bim", "content": "<p>본문</p>", "is_published": False, "ai_review_passed": True}
     values.update(extra)
-    return Post.objects.create(title=title, **values)
+    checked = values.pop("checked", False)
+    post = Post.objects.create(title=title, **values)
+    if checked:
+        owner_check.mark(post)
+    return post
 
 
 class MarkupTests(TestCase):
@@ -140,7 +144,7 @@ class ScheduleAndReleaseTests(TestCase):
         self.assertEqual(first.due_at, again.due_at)
 
     def test_release_publishes_one_post_and_spreads_the_backlog(self):
-        posts = [make_post(f"글 {i}") for i in range(3)]
+        posts = [make_post(f"글 {i}", checked=True) for i in range(3)]
         for post in posts:
             PostPublishPlan.objects.create(post=post, due_at=at(19, 9), source="business_content")
         now = at(19, 10, 4)
@@ -155,7 +159,7 @@ class ScheduleAndReleaseTests(TestCase):
         self.assertEqual(natural_post.release_due(now=now + timedelta(minutes=1)), 0)
 
     def test_nothing_goes_out_at_night_when_halted_or_when_auto_publish_is_off(self):
-        post = make_post()
+        post = make_post(checked=True)
         PostPublishPlan.objects.create(post=post, due_at=at(19, 1), source="business_content")
         self.assertEqual(natural_post.release_due(now=at(19, 2)), 0)            # 밤
         BusinessPolicy.objects.filter(pk=1).update(halted=True)
@@ -169,7 +173,7 @@ class ScheduleAndReleaseTests(TestCase):
         self.assertEqual(natural_post.release_due(now=at(19, 10)), 1)
 
     def test_hourly_writer_posts_follow_the_writer_switch(self):
-        post = make_post()
+        post = make_post(checked=True)
         PostPublishPlan.objects.create(post=post, due_at=at(19, 9), source="hourly_writer")
         BusinessPolicy.objects.filter(pk=1).update(auto_publish=False)
         self.assertEqual(natural_post.release_due(now=at(19, 10)), 0)
@@ -190,7 +194,7 @@ class ScheduleAndReleaseTests(TestCase):
         self.assertFalse(Post.objects.get(pk=failed.pk).is_published)
 
     def test_editorial_command_releases_due_posts(self):
-        post = make_post()
+        post = make_post(checked=True)
         PostPublishPlan.objects.create(post=post, due_at=at(19, 9), source="business_content")
         from unittest.mock import patch
         with patch("core.natural_post.timezone.now", return_value=at(19, 10)):

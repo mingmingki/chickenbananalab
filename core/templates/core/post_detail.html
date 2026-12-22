@@ -795,6 +795,18 @@ document.addEventListener("DOMContentLoaded", function () {
                         </button>
                     </form>
                 {% endif %}
+
+                {% if is_ai_post %}
+                    <form method="post" action="{% url 'post_owner_check' post.pk %}">
+                        {% csrf_token %}
+                        {% if owner_checked %}
+                            <input type="hidden" name="undo" value="1">
+                            <button type="submit" class="draft-action-btn">✓ {{ post.owner_checked_at|date:"Y.m.d" }} 확인함 · 취소</button>
+                        {% else %}
+                            <button type="submit" class="publish-action-btn" onclick="return confirm('글을 끝까지 읽고 숫자·출처를 확인했나요?');">내용 확인함</button>
+                        {% endif %}
+                    </form>
+                {% endif %}
             </div>
         {% endif %}
 

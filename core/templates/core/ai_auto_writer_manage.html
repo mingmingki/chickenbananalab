@@ -15,7 +15,7 @@
             <p>
                 대기열 키워드로 설정한 간격마다 글을 1개씩 씁니다.
                 {% if ai_auto_setting.publish_immediately %}
-                    품질·가치 검토를 통과한 글은 사람이 올리는 시간대(08~23시)에 간격을 두고 공개됩니다.
+                    품질·가치 검토를 통과한 글은 08~23시 사이로 공개 예약되고, 운영자가 "내용 확인함"을 누른 글만 공개됩니다.
                 {% else %}
                     품질·가치 검토를 통과한 글만 비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다.
                 {% endif %}
@@ -112,11 +112,11 @@
                     <label class="aw-option">
                         {# 켜면 가치 검토를 통과한 시간별 자동글을 공개 예약한다(core.natural_post.schedule). #}
                         <input type="checkbox" name="publish_immediately" {% if ai_auto_setting.publish_immediately %}checked{% endif %}>
-                        검토 통과한 글 자동 공개
+                        검토 통과한 글 공개 예약
                     </label>
                 </div>
                 <p class="aw-options-note">
-                    끄면 비공개 초안으로 저장돼요. 켜도 가치 검토가 오류로 끝난 글은 초안으로 남고, 자동글 생성 페이지에서 쓴 글은 초안으로 저장돼요.
+                    켜면 공개 시간을 예약하고, 글 화면에서 "내용 확인함"을 누른 글만 그 시간에 공개돼요. 끄면 비공개 초안으로 저장돼요. 켜도 가치 검토가 오류로 끝난 글은 초안으로 남고, 자동글 생성 페이지에서 쓴 글은 초안으로 저장돼요.
                 </p>
 
                 <fieldset class="aw-cats">

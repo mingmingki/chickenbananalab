@@ -355,7 +355,7 @@ class AutoWriterManagePageTests(TestCase):
         self.assertIn("비공개 초안으로 저장되고, 공개하기를 누를 때 한 번 더 검토합니다", html)
         # 바로 공개는 처음에 꺼져 있고, 운영자가 체크해서 켠다.
         self.assertIn('<input type="checkbox" name="publish_immediately" >', html)
-        self.assertIn("검토 통과한 글 자동 공개", html)
+        self.assertIn("검토 통과한 글 공개 예약", html)
         self.assertIn("검토에서 떨어진 키워드", html)
         self.assertIn("가치 검토 4/10 미달: 일반론", html)
 

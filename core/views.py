@@ -237,7 +237,11 @@ def get_post_detail_context(post):
     except NoReverseMatch:
         category_url = ""
 
+    from . import owner_check
+
     return {
+        "owner_checked": post.owner_checked,
+        "is_ai_post": owner_check.is_ai_post(post),
         "post": post,
         "is_english": is_english,
         "category_label": category_label,
@@ -923,6 +927,22 @@ def post_publish(request, pk):
 
 
 @user_passes_test(admin_required)
+@require_POST
+def post_owner_check(request, pk):
+    """운영자가 글을 읽고 확인했다고 기록하거나(기본) 취소한다(undo=1). 공개 상태는 바꾸지 않는다."""
+    from . import owner_check
+
+    post = get_object_or_404(Post, pk=pk)
+    if request.POST.get("undo"):
+        owner_check.clear(post)
+        messages.success(request, "확인 표시를 지웠습니다.")
+    else:
+        owner_check.mark(post)
+        messages.success(request, "읽고 확인한 글로 표시했습니다.")
+    return redirect(_admin_list_return(request) or reverse("post_detail", kwargs={"pk": post.pk}))
+
+
+@user_passes_test(admin_required)
 def post_unpublish(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
@@ -1178,6 +1198,8 @@ def admin_dashboard(request):
     """글 목록. 글이 수백 개라 검색·상태·카테고리로 좁히고 30개씩 나눠 보여 준다."""
     from django.core.paginator import Paginator
 
+    from . import owner_check
+
     query = " ".join(str(request.GET.get("q", "")).split())[:100]
     status = request.GET.get("status", "")
     category = request.GET.get("category", "")
@@ -1192,6 +1214,8 @@ def admin_dashboard(request):
         posts = posts.filter(is_published=False)
     elif status == "review_passed":
         posts = posts.filter(is_published=False, ai_review_passed=True)
+    elif status == "needs_check":
+        posts = posts.filter(pk__in=owner_check.needs_check().values("pk"))
     else:
         status = ""
     category_labels = dict(Post.CATEGORY_CHOICES)
@@ -1240,6 +1264,7 @@ def admin_dashboard(request):
         "published_count": Post.objects.filter(is_published=True).count(),
         "draft_count": Post.objects.filter(is_published=False).count(),
         "review_passed_count": Post.objects.filter(is_published=False, ai_review_passed=True).count(),
+        "needs_check_count": owner_check.needs_check().count(),
     })
 
 

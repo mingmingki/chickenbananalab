@@ -1,13 +1,14 @@
+{# "원문을 확인했다"는 말은 운영자가 실제로 확인한 글과 직접 쓴 글에만 붙인다(core.owner_check). #}
 {# 글 아래 운영자 소개. 누가 쓰고 책임지는 사이트인지 보이게 한다. 실명 대신 운영자 별명을 쓴다. #}
 <aside class="post-author" aria-label="{% if is_english %}About the author{% else %}글쓴이{% endif %}">
     <a class="post-author-mark" href="{% url 'about' %}#operator" aria-hidden="true" tabindex="-1">AB</a>
     <div class="post-author-body">
         {% if is_english %}
         <p class="post-author-name"><a href="{% url 'about' %}#operator">AB치킨D</a><span>ABCHICKEND operator · construction professional · licensed Engineer Architecture (Korea, 2013)</span></p>
-        <p>I check the original sources and turn them into notes you can use on site. If something is wrong, please tell me through <a href="{% url 'contact' %}">Contact</a>.</p>
+        <p>{% if owner_checked or not is_ai_post %}I check the original sources and turn them into notes you can use on site. {% endif %}If something is wrong, please tell me through <a href="{% url 'contact' %}">Contact</a>.</p>
         {% else %}
         <p class="post-author-name"><a href="{% url 'about' %}#operator">AB치킨D</a><span>ABCHICKEND 운영자 · 현직 건설인 · 건축기사</span></p>
-        <p>원문 자료를 확인해서 현장에서 바로 쓸 수 있게 정리합니다. 틀린 곳이 보이면 <a href="{% url 'contact' %}">문의하기</a>로 알려 주세요. 확인해서 고치겠습니다.</p>
+        <p>{% if owner_checked or not is_ai_post %}원문 자료를 확인해서 현장에서 바로 쓸 수 있게 정리합니다. {% endif %}틀린 곳이 보이면 <a href="{% url 'contact' %}">문의하기</a>로 알려 주세요. 확인해서 고치겠습니다.</p>
         {% endif %}
     </div>
 </aside>
