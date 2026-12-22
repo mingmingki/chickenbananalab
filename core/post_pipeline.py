@@ -47,6 +47,8 @@ MAX_REVISIONS = 2
 GOOD_ENOUGH = 9
 # 하루 목표 글 수의 몇 배까지 시도할지. 떨어진 글도 돈이 들어서 끝없이 다시 쓰지 않는다.
 TRIES_PER_POST = 2
+# 하루에 글을 써 보는 횟수의 상한(떨어진 글 포함). 2026-12-22 사용자: "6번으로 제한해".
+DAILY_TRY_CAP = 6
 
 # 누구나 쓰는 곳이라 근거로 걸지 않는다.
 WEAK_SOURCE_HOSTS = (
@@ -466,4 +468,9 @@ def tries_left(setting, now=None):
         .exclude(error_message__startswith=SKIP_PREFIX)
         .count()
     )
-    return max(0, setting.daily_limit * TRIES_PER_POST - tried)
+    return max(0, daily_try_limit(setting) - tried)
+
+
+def daily_try_limit(setting):
+    """하루에 써 볼 수 있는 횟수: 목표 글 수의 두 배, 그래도 DAILY_TRY_CAP번까지."""
+    return min(setting.daily_limit * TRIES_PER_POST, DAILY_TRY_CAP)
