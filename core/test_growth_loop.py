@@ -167,10 +167,32 @@ class BriefTests(GrowthTestCase):
         self.assertIn("거푸집 존치기간 계산하는 법", text)
         self.assertLess(len(text), 4000)
 
-    def test_failed_send_is_retried_next_time(self):
+    def test_failed_send_is_retried_next_time_and_shows_why(self):
         growth_loop.snapshot(self.at(8))
-        self.assertFalse(growth_loop.send_brief(self.at(9), send=lambda text: False)["sent"])
+        blocked = growth_loop.TELEGRAM_REASONS[0][1]
+        self.assertFalse(growth_loop.send_brief(self.at(9), send=lambda text: (False, blocked))["sent"])
+        self.assertEqual(growth_loop.status(self.at(9))["steps"][3]["text"], "못 보냄: " + blocked)
         self.assertTrue(growth_loop.send_brief(self.at(10), send=lambda text: True)["sent"])
+        self.assertTrue(growth_loop.status(self.at(10))["steps"][3]["text"].startswith("텔레그램 보냄"))
+
+    def test_telegram_reason_from_the_api(self):
+        import io
+        import urllib.error
+        error = urllib.error.HTTPError("https://api.telegram.org", 403, "Forbidden", {},
+                                       io.BytesIO(b'{"ok":false,"description":"Forbidden: bot was blocked by the user"}'))
+        with self.settings(TELEGRAM_BOT_TOKEN="t", TELEGRAM_CHAT_ID="1"), patch("urllib.request.urlopen", side_effect=error):
+            self.assertEqual(growth_loop.telegram_send("x"), (False, growth_loop.TELEGRAM_REASONS[0][1]))
+        with self.settings(TELEGRAM_BOT_TOKEN="", TELEGRAM_CHAT_ID=""):
+            self.assertEqual(growth_loop.telegram_send("x"), (False, "텔레그램 설정이 없어요."))
+
+    def test_long_promo_is_cut_at_a_line_break(self):
+        flow.create_promotions("main", self.rising.pk, flow.published_post("main", self.rising.pk))
+        long_body = "첫 줄\n" + ("가" * 300) + "\n" + ("나" * 300)
+        BusinessPromotion.objects.filter(post_id=self.rising.pk).update(body=long_body)
+        growth_loop.snapshot()
+        text = growth_loop.brief_text()
+        self.assertIn("가" * 300 + "\n…", text)
+        self.assertNotIn("나" * 10, text)
 
 
 class GrowthPagesTests(GrowthTestCase):

@@ -347,7 +347,10 @@ def brief_text(now=None, picks=None):
             if best:
                 promotion = best["row"]
                 lines.append(f"   추천 채널: {e(promotion.get_channel_display())}")
-                lines.append("<pre>" + e(promotion.body[:420]) + "\n\n" + e(best["link"]) + "</pre>")
+                body = promotion.body.strip()
+                if len(body) > 420:  # 줄 가운데서 자르지 않는다
+                    body = body[:420].rsplit("\n", 1)[0].rstrip() + "\n…"
+                lines.append("<pre>" + e(body) + "\n\n" + e(best["link"]) + "</pre>")
         lines.append("")
     if channels:
         lines.append("🏆 채널 성적: " + " · ".join(f"{row['label']} 올린 글당 {row['average']}클릭" for row in channels[:3]))
@@ -367,10 +370,48 @@ def brief_text(now=None, picks=None):
     return text
 
 
+TELEGRAM_REASONS = [
+    ("blocked by the user", "텔레그램에서 봇이 차단돼 있어요. 텔레그램에서 봇 대화방을 열고 차단 해제(또는 다시 시작)를 눌러 주세요."),
+    ("chat not found", "텔레그램 대화방을 찾지 못했어요. 대화방 번호 설정을 확인해야 해요."),
+    ("Unauthorized", "텔레그램 봇 열쇠가 맞지 않아요."),
+]
+
+
+def telegram_send(text):
+    """텔레그램으로 보내고 (성공, 못 보낸 까닭)을 돌려준다. 열쇠는 기록하지 않는다."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    from django.conf import settings
+    token = str(getattr(settings, "TELEGRAM_BOT_TOKEN", "") or "").strip()
+    chat_id = str(getattr(settings, "TELEGRAM_CHAT_ID", "") or "").strip()
+    if not token or not chat_id:
+        return False, "텔레그램 설정이 없어요."
+    data = urllib.parse.urlencode({"chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                                   "disable_web_page_preview": "true"}).encode("utf-8")
+    try:
+        request = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage", data=data, method="POST")
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return 200 <= response.status < 300, ""
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("description", "")
+        except Exception:
+            detail = ""
+        for needle, reason in TELEGRAM_REASONS:
+            if needle.lower() in detail.lower():
+                return False, reason
+        return False, f"텔레그램이 받지 않았어요({exc.code})."
+    except Exception as exc:
+        return False, f"텔레그램에 연결하지 못했어요({type(exc).__name__})."
+
+
 def send_brief(now=None, send=None):
-    """오늘 아침 알림을 아직 안 보냈고 한국 시간 08:30이 지났으면 보낸다. 실패하면 다음 시간에 다시."""
+    """오늘 아침 알림을 아직 안 보냈고 한국 시간 08:30이 지났으면 보낸다. 실패하면 다음 시간에 다시.
+
+    send: 테스트용(글 → 성공 여부 또는 (성공, 까닭)). 못 보낸 까닭은 오늘 기록에 남겨 화면에 보여 준다.
+    """
     from .promotion_models import GrowthDay
-    from .telegram_alerts import send_telegram_message
     now = now or timezone.now()
     local = timezone.localtime(now)
     if (local.hour, local.minute) < BRIEF_AFTER:
@@ -380,10 +421,16 @@ def send_brief(now=None, send=None):
         return dict(sent=False, why="오늘 측정 전")
     if day.brief_sent_at:
         return dict(sent=False, why="오늘 이미 보냄")
-    ok = (send or send_telegram_message)(brief_text(now))
+    answer = (send or telegram_send)(brief_text(now))
+    ok, why = answer if isinstance(answer, tuple) else (bool(answer), "" if answer else "텔레그램이 받지 않았어요.")
+    data = dict(day.data or {})
     if ok:
-        GrowthDay.objects.filter(pk=day.pk, brief_sent_at__isnull=True).update(brief_sent_at=now)
-    return dict(sent=bool(ok), why="" if ok else "텔레그램 실패")
+        data.pop("brief_error", None)
+        GrowthDay.objects.filter(pk=day.pk, brief_sent_at__isnull=True).update(brief_sent_at=now, data=data)
+    else:
+        data.update(brief_error=why, brief_tried_at=now.isoformat())
+        GrowthDay.objects.filter(pk=day.pk).update(data=data, updated_at=timezone.now())
+    return dict(sent=bool(ok), why=why)
 
 
 # ── 화면 ────────────────────────────────────────────────────────────────
@@ -412,6 +459,7 @@ def status(now=None):
                   + (f" · 검색엔진 알림 {pages_today}페이지" if pages_today else "")),
         dict(label="알림", done=bool(day and day.brief_sent_at),
              text=(f"텔레그램 보냄 {timezone.localtime(day.brief_sent_at):%H:%M}" if day and day.brief_sent_at
+                   else f"못 보냄: {data['brief_error']}" if data.get("brief_error")
                    else "한국 시간 오전 8시 30분 뒤 첫 정시 점검 때 텔레그램으로 보냄")),
     ]
     return dict(day=day.day if day else None, steps=steps, trend=data.get("trend") or [], rising=(data.get("rising") or [])[:5],
