@@ -32,3 +32,21 @@ class SearchPing(models.Model):
 
     def __str__(self):
         return self.url
+
+
+class GrowthDay(models.Model):
+    """성장 엔진(2026-12-22 초고도화)의 하루 기록: 무엇을 재고, 무엇을 골랐고, 무엇을 했는지.
+
+    data: trend(이번 주·지난주), rising·steady·sleeping 글, hubs(내부 링크에서 앞세울 글), channels(채널 성적),
+    picks(오늘 올릴 홍보), follow_ups(후속 글감), pages(검색엔진 알림).
+    """
+    day = models.DateField(unique=True)
+    data = models.JSONField(default=dict, blank=True)
+    brief_sent_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-day"]
+
+    def __str__(self):
+        return f"성장 엔진 {self.day}"

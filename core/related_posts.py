@@ -50,6 +50,15 @@ def score(post, other):
 
 
 LIGHT_FIELDS = ("id", "slug", "title", "tags", "target_keyword", "category", "created_at")
+HUB_BONUS = 1.5
+
+
+def _hubs():
+    try:
+        from .growth_loop import hub_ids
+        return hub_ids()
+    except Exception:
+        return set()
 
 
 def related_ids(post, queryset, limit=4):
@@ -60,6 +69,11 @@ def related_ids(post, queryset, limit=4):
     candidates = list(queryset.exclude(pk=post.pk).only(*LIGHT_FIELDS).order_by("-created_at")[:CANDIDATES])
     scored = [(score(post, other), index, other) for index, other in enumerate(candidates)]
     matched = [item for item in scored if item[0] > 1.0]  # 카테고리만 같은 글(1점)은 관련 글로 치지 않는다.
+    # 2026-12-22 성장 엔진: 주제가 가까운 글 가운데 검색으로 찾아오는 글(허브)을 조금 앞세운다.
+    # 관련 없는 글을 끌어오지는 않는다(이미 관련 글로 뽑힌 것끼리만 순서를 바꾼다).
+    hubs = _hubs()
+    if hubs:
+        matched = [(points + (HUB_BONUS if other.pk in hubs else 0.0), index, other) for points, index, other in matched]
     matched.sort(key=lambda item: (-item[0], item[1]))
     picked = [other for _score, _index, other in matched[:limit]]
     if len(picked) < limit:

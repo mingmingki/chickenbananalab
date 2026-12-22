@@ -299,7 +299,7 @@ def app_duties(now=None):
 def online_duties(now=None):
     """인터넷이 필요한 직원 일. 예약 실행기는 인터넷이 막혀 있어서 별도 1시간 주기 서비스가 부른다.
     화면의 직원 켜기/끄기와 전체 긴급 중지를 그대로 따른다. 외부에 글을 올리는 일은 없다(읽기·조회와,
-    홍보 직원이 켜져 있을 때 바뀐 페이지 주소를 검색엔진에 알리는 IndexNow만)."""
+    홍보 직원이 켜져 있을 때 바뀐 페이지 주소를 검색엔진에 알리는 IndexNow, 사장님 텔레그램 아침 알림, 후속 글감용 GPT만)."""
     from .business_flow_models import BusinessProject
     now = now or timezone.now()
     if _halted():
@@ -328,6 +328,13 @@ def online_duties(now=None):
         # 2026-12-22 홍보 고도화: 계산기·양식·영상 등 글이 아닌 페이지도 바뀌면 검색엔진에 알린다.
         from .search_pages import notify_changed_pages
         result["search_pages"] = run_duty("search_pages", notify_changed_pages, errors) or {}
+        # 2026-12-22 성장 엔진: 검색으로 찾는 글의 후속 글감(GPT, 하루 2개) → 아침 텔레그램 알림(하루 1번).
+        from . import growth_loop
+        from .promotion_models import GrowthDay
+        if not GrowthDay.objects.filter(day=timezone.localdate(now)).exists():
+            run_duty("growth_snapshot", lambda: growth_loop.snapshot(now), errors)
+        result["follow_ups"] = run_duty("follow_ups", lambda: growth_loop.follow_up_topics(now), errors) or {}
+        result["brief"] = run_duty("brief", lambda: growth_loop.send_brief(now), errors) or {}
     result["hq_errors"] = errors
     return result
 

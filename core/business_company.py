@@ -149,13 +149,19 @@ def distribution():
     retired = retire_hidden_posts()
     covered = cover_public_posts()
     refreshed = refresh_old_texts()
+    # 2026-12-22 성장 엔진: 글마다 검색 유입을 재고(이번 주·지난주) 뜨는 글·잠자는 글을 나눠 오늘 기록에 남긴다.
+    from .growth_loop import snapshot
+    try:
+        growth = snapshot().get("counts") or {}
+    except Exception as exc:
+        growth = {"error": type(exc).__name__}
     for work in BusinessWorkItem.objects.filter(kind="external").exclude(status="done"):
         promos = BusinessPromotion.objects.filter(site="main", post_id=work.payload.get("post_id"))
         if promos.exists() and not promos.filter(state="draft").exists():
             work.status, work.detail = "done", "채널마다 올렸거나 건너뜀"
             work.save(update_fields=["status", "detail", "updated_at"])
     from .business_autonomy import distribution_duties, merge
-    return merge({"work_created": count, "posts_covered": covered, "promos_retired": retired, "promos_refreshed": refreshed},
+    return merge({"work_created": count, "posts_covered": covered, "promos_retired": retired, "promos_refreshed": refreshed, "growth": growth},
                  distribution_duties())
 
 APPS = ["CHESS", "CALCULATOR PRO", "PDF PRO", "CLEANER PRO", "PLANNER PRO", "CAMERA PRO", "BIM", "오늘의 발견"]
