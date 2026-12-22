@@ -369,6 +369,13 @@ def today_picks(now=None, count=PICKS_PER_DAY):
         searched = search_visitors_by_post(30)
     except Exception:
         searched = {}
+    # 2026-12-22 성장 엔진: 검색 유입이 늘어나는 글·꾸준히 찾는 글을 앞세우고, 채널은 성적 순서로.
+    try:
+        from .growth_loop import channel_scores, post_states
+        states = post_states()
+        channel_order = [row["key"] for row in channel_scores()]
+    except Exception:
+        states, channel_order = {}, [key for key, _label in CHANNELS]
     recent = set(BusinessPromotion.objects.filter(state="posted", posted_at__gte=now - timedelta(days=REPROMOTE_DAYS))
                  .values_list("site", "post_id"))
     groups = (BusinessPromotion.objects.filter(state="draft").order_by().values("site", "post_id")
@@ -382,11 +389,15 @@ def today_picks(now=None, count=PICKS_PER_DAY):
         if post is None:
             continue
         found = searched.get(group["post_id"], 0) if group["site"] == "main" else 0
+        state = states.get(group["post_id"]) if group["site"] == "main" else None
         age = (now - post["created"]).days if post.get("created") else 365
         fresh = max(0, 30 - age) / 3
         views = min(post.get("views") or 0, 2000) / 200
         tie = int(hashlib.sha256(f"{day}:{key}".encode()).hexdigest()[:6], 16) / 16 ** 6
-        if found:
+        boost = {"rising": 20, "steady": 4}.get(state, 0)
+        if state == "rising":
+            reason = f"검색 유입이 늘고 있는 글 · 30일 동안 {found}명"
+        elif found:
             reason = f"검색으로 30일 동안 {found}명이 찾아온 글"
         elif age <= 14:
             reason = "최근 2주 안에 올린 새 글"
@@ -394,7 +405,7 @@ def today_picks(now=None, count=PICKS_PER_DAY):
             reason = f"조회 {post['views']:,}회 · 아직 홍보하지 않은 글"
         else:
             reason = "아직 홍보하지 않은 글"
-        scored.append((found * 3 + fresh + views + tie, key, post, group["left"], reason))
+        scored.append((found * 3 + boost + fresh + views + tie, key, post, group["left"], reason))
     scored.sort(key=lambda row: -row[0])
     chosen = []
     for site in ("main", "blog"):
@@ -410,7 +421,7 @@ def today_picks(now=None, count=PICKS_PER_DAY):
     picks = []
     for _score, (site, post_id), post, left, reason in chosen:
         rows = list(BusinessPromotion.objects.filter(site=site, post_id=post_id, state="draft"))
-        rows.sort(key=lambda row: [key for key, _label in CHANNELS].index(row.channel))
+        rows.sort(key=lambda row: channel_order.index(row.channel) if row.channel in channel_order else 99)
         picks.append(dict(site=site, post_id=post_id, title=post["title"], url=post["url"], reason=reason, left=left,
                           site_label=dict(SITES).get(site, site),
                           rows=[dict(row=row, link=short_url(row), opens=open_links(row)) for row in rows]))

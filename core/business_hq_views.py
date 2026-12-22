@@ -303,9 +303,9 @@ def marketing_board(request):
     from . import post_tools
     week = {r["tool"]: r["clicks"] for r in post_tools.click_summary(7, limit=50)}
     tool_clicks = [{**r, "month": r["clicks"], "clicks": week.get(r["tool"], 0)} for r in post_tools.click_summary(30)]
-    from . import visit_sources
+    from . import growth_loop, visit_sources
     return _page(request, "business_hq_marketing.html", "marketing", campaigns=rows, state=state, counts=counts, tool_clicks=tool_clicks,
-                 sources=visit_sources.source_stats(30),
+                 sources=visit_sources.source_stats(30), growth=growth_loop.status(),
                  report=marketing.channel_report(), kits=kits, by_country=by_country, countries=marketing.COUNTRIES,
                  ready=BusinessProductPlan.objects.filter(state__in=("approved", "building", "released"), marketing_kit__isnull=True))
 

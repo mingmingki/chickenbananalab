@@ -1,6 +1,7 @@
 {% extends "core/business_flow_base.html" %}{% load admin_ui %}
 {% block title %}홍보{% endblock %}{% block heading %}홍보{% endblock %}
 {% block body %}
+{% include "core/partials/growth_engine.html" %}
 <section class="panel box" id="today" aria-labelledby="today-h"><div class="section-head"><h2 id="today-h">오늘 올릴 홍보 {{ picks|length }}개</h2><span class="muted">검색으로 찾는 사람이 있는 글 · 새 글 · 두 사이트에서 골고루. 올리는 일은 직접 해요.</span></div>
 {% for pick in picks %}<details class="pick"{% if forloop.first %} open{% endif %}><summary><span class="pick-site">{{ pick.site_label }}</span><b>{{ pick.title }}</b><small>{{ pick.reason }} · {{ pick.left }}곳 남음</small></summary>
 <p class="row"><a class="button" href="{{ pick.url }}" target="_blank" rel="noopener noreferrer">글 보기</a></p>
