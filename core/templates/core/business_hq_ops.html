@@ -42,7 +42,7 @@
 </div>
 
 <section class="card section" aria-labelledby="pub-h"><header><h2 id="pub-h">자동 글 공개 예약 {{ publish_plans|length }}건</h2><span class="muted" style="font-size:12px">08~23시 · 간격을 두고 한 편씩</span></header>
-  <ul class="rows">{% for p in publish_plans %}<li><span class="badge b-info">{{ p.due_at|date:"m.d H:i" }}</span><div class="grow"><a class="title" href="{% url 'post_detail' p.post_id %}"><b>{{ p.title }}</b></a><small>{{ p.source }}</small></div></li>{% empty %}<li class="empty">기다리는 자동 글이 없습니다.</li>{% endfor %}</ul>
+  <ul class="rows">{% for p in publish_plans %}<li><span class="badge b-info">{{ p.due_at|date:"m.d H:i" }}</span><div class="grow"><a class="title" href="{% url 'post_detail' p.post_id %}"><b>{{ p.title }}</b></a><small>{{ p.source }}{% if not p.checked %} · 운영자 확인을 기다리는 중{% endif %}</small></div></li>{% empty %}<li class="empty">기다리는 자동 글이 없습니다.</li>{% endfor %}</ul>
 </section>
 
 <section class="card section" aria-labelledby="log-h"><header><h2 id="log-h">24시간 실행 기록</h2><span class="badge">AUDIT LOG</span></header>

@@ -162,6 +162,11 @@ class Post(models.Model):
         verbose_name="AI 글 품질 검토 결과",
     )
 
+    # 운영자가 글을 직접 읽고 "내용 확인함"을 누른 때. GPT 가치 검토(ai_review_passed)와는 다르다.
+    # 지문은 확인한 그때의 제목·본문이다. 뒤에 본문이 바뀌면 확인도 무효가 된다(core.owner_check).
+    owner_checked_at = models.DateTimeField(null=True, blank=True, editable=False, verbose_name="운영자 확인")
+    owner_checked_print = models.CharField(max_length=64, blank=True, default="", editable=False)
+
     views = models.PositiveIntegerField(
         default=0,
         verbose_name="조회수"
@@ -224,6 +229,12 @@ class Post(models.Model):
 
         if machine_slug and machine_slug != self.slug:
             PostSlugRedirect.objects.update_or_create(old_slug=machine_slug, defaults={"post": self})
+
+    @property
+    def owner_checked(self):
+        from . import owner_check
+
+        return owner_check.is_checked(self)
 
     def get_absolute_url(self):
         if self.slug:

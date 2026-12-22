@@ -13,6 +13,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 KST = ZoneInfo("Asia/Seoul")
@@ -203,9 +204,11 @@ def _source_allowed(source, policy_cache):
 def release_due(*, now=None, rng=None):
     """예약 시간이 된 글을 한 번에 한 편만 공개한다. 공개한 편수(0/1)를 돌려준다.
 
+    운영자가 읽고 확인한 글만 공개한다(core.owner_check). 확인 전인 글은 예약된 채로 기다린다.
     전체 긴급 중지 중이거나, 밤 시간이거나, 해당 자동 공개 스위치가 꺼져 있으면 기다린다.
     밀려 있던 다른 예약은 한꺼번에 나가지 않게 다시 간격을 두고 잡는다.
     """
+    from . import owner_check
     from .business_flow_models import BusinessPolicy
     from .natural_post_models import PostPublishPlan
 
@@ -214,7 +217,10 @@ def release_due(*, now=None, rng=None):
     if policy.halted or not in_window(now):
         return 0
     released = 0
-    overdue = list(PostPublishPlan.objects.filter(state="waiting", due_at__lte=now).select_related("post")[:30])
+    overdue = list(PostPublishPlan.objects.filter(state="waiting", due_at__lte=now).filter(
+        # 확인 전인 글이 많이 밀려 있어도 확인한 글이 뒤에서 막히지 않게 여기서 거른다.
+        Q(post__owner_checked_at__isnull=False) | Q(post__is_published=True) | Q(post__ai_review_passed=False)
+    ).select_related("post")[:30])
     for plan in overdue:
         post = plan.post
         if released:
@@ -229,6 +235,10 @@ def release_due(*, now=None, rng=None):
         if post.ai_review_passed is False:
             PostPublishPlan.objects.filter(pk=plan.pk, state="waiting").update(
                 state="cancelled", note="검수 미통과", updated_at=now)
+            continue
+        if not owner_check.is_checked(post):
+            # 확인한 뒤 본문이 바뀌었다. 다시 "확인 필요" 목록에 올린다.
+            owner_check.clear(post)
             continue
         if not _source_allowed(plan.source, policy):
             continue
@@ -253,5 +263,6 @@ def waiting_summary(limit=8):
         rows.append({
             "post_id": plan.post_id, "title": plan.post.title, "due_at": plan.due_at,
             "source": SOURCE_LABELS.get(plan.source, plan.source),
+            "checked": plan.post.owner_checked,
         })
     return rows

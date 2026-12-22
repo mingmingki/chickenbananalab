@@ -9,7 +9,7 @@ from django.test import TestCase, override_settings
 
 from core.auto_post_quality import REVIEW_ERROR_PREFIX
 from core.management.commands import run_ai_auto_writer as writer
-from core import natural_post
+from core import natural_post, owner_check
 from core.models import AIAutoKeywordQueue, AIAutoWriterSetting, Post, PostPublishPlan
 from core.test_auto_post_quality import guide_html
 
@@ -44,6 +44,9 @@ class HourlyWriterPublishTests(TestCase):
         self.assertTrue(post.ai_review_passed)
         self.assertIn("/ 공개 예약 ", out)
         plan = PostPublishPlan.objects.get(post=post, state="waiting")
+        # GPT 검토만으로는 공개되지 않는다. 운영자가 확인해야 나간다.
+        self.assertEqual(natural_post.release_due(now=plan.due_at), 0)
+        owner_check.mark(post)
         self.assertEqual(natural_post.release_due(now=plan.due_at), 1)
         post.refresh_from_db()
         self.assertTrue(post.is_published)
