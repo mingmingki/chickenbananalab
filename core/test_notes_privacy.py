@@ -10,7 +10,7 @@ class NotesPrivacyTests(SimpleTestCase):
         self.assertEqual(url, "/privacy/notes/")
         response = self.client.get(url, HTTP_HOST="www.abchickend.com")
         self.assertEqual(response.status_code, 200)
-        for phrase in ("ABCHICKEND NOTES PRO Privacy Policy", "shown on the Home Screen as AB Notes", "non-personalized ads only", "Google AdMob",
+        for phrase in ("ABCHICKEND NOTES PRO Privacy Policy", "shown on the Home Screen as ABCHICKEND NOTES PRO", "non-personalized ads only", "Google AdMob",
                        "Apple Intelligence writes it on your device", "iOS recognises the speech on your device", "cut out of its photo on your device",
                        "ABCHICKEND NOTES PRO 개인정보처리방침", "개인 맞춤이 아닌 광고만", "기기 안의 Apple Intelligence가 씁니다", 'id="ko"',
                        "mailto:abchickend@gmail.com"):
