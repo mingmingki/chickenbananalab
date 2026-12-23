@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load small_images %}
 {% block title %}{{ page.title }} | ABCHICKEND{% endblock %}
 {% block robots %}
     {% if category_noindex %}
@@ -237,7 +238,7 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
       {% for post in page_obj.object_list %}
         {% if forloop.first %}
         <a class="ct-post ct-lead" href="{{ post.get_absolute_url }}">
-          <span class="ct-thumb">{% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" fetchpriority="high" decoding="async">{% endif %}</span>
+          <span class="ct-thumb">{% if post.thumbnail %}<img src="{{ post.thumbnail|small:1280 }}" alt="" fetchpriority="high" decoding="async">{% endif %}</span>
           <div class="ct-text">
             <span class="ct-label">{{ post.display_category }}</span>
             <h3>{{ post.title|striptags }}</h3>
@@ -248,7 +249,7 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
         {% if not forloop.last %}<div class="ct-grid">{% endif %}
         {% else %}
         <a class="ct-post ct-card" href="{{ post.get_absolute_url }}">
-          <span class="ct-thumb">{% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+          <span class="ct-thumb">{% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
           <div class="ct-text">
             <span class="ct-label">{{ post.display_category }}</span>
             <h3>{{ post.title|striptags }}</h3>
@@ -288,7 +289,7 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
     <div class="ct-grid">
       {% for post in videos %}
       <a class="ct-post ct-card" href="{{ post.get_absolute_url }}">
-        <span class="ct-thumb">{% if post.shorts_cover %}<img src="{{ post.shorts_cover.url }}" alt="" loading="lazy" decoding="async">{% elif post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" loading="lazy" decoding="async">{% endif %}<span class="ct-play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.8v12.4L14 8z" fill="currentColor"/></svg></span></span>
+        <span class="ct-thumb">{% if post.shorts_cover %}<img src="{{ post.shorts_cover|small }}" alt="" loading="lazy" decoding="async">{% elif post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="" loading="lazy" decoding="async">{% endif %}<span class="ct-play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.8v12.4L14 8z" fill="currentColor"/></svg></span></span>
         <div class="ct-text">
           <h3>{{ post.title|striptags }}</h3>
           <time class="ct-date" datetime="{{ post.created_at|date:'Y-m-d' }}">{{ post.created_at|date:"Y.m.d" }}</time>

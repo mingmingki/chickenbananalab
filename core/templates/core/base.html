@@ -1275,7 +1275,7 @@
 
 <body data-cbl-url-name="{{ request.resolver_match.url_name|default:'' }}">
 
-<header class="site-header cbl-header-v7">
+{% block site_header %}<header class="site-header cbl-header-v7">
   <div class="cbl-header-v7-shell">
     <a href="{% url 'home' %}" class="cbl-header-v7-brand" aria-label="ABCHICKEND 홈">
       <img class="cbl-brand-logo" src="{% static 'core/images/abchickend_logo.png' %}" alt="ABCHICKEND" width="1036" height="240">
@@ -1341,7 +1341,7 @@
       </div>
     </div>
   </div>
-</header>
+</header>{% endblock site_header %}
 
 <!-- CBL_NEW_POST_NOTICE_START -->
 <style>
@@ -1496,7 +1496,7 @@
 {% endblock %}
 </main>
 
-<footer class="cbl-footer-v5">
+{% block site_footer %}<footer class="cbl-footer-v5">
   <div class="cbl-footer-inner">
     <div><h3>바로가기</h3><p><a href="{% url 'worksite_tools' %}">실무도구 · 양식</a> · <a href="{% url 'calc_hub' %}">건설 계산기</a> · <a href="{% url 'privacy' %}">개인정보처리방침</a> · <a href="{% url 'terms' %}">이용약관</a> · <a href="{% url 'contact' %}">문의하기</a></p></div>
     <div class="cbl-footer-divider"></div>
@@ -1512,7 +1512,7 @@
 .cbl-footer-v5 .cbl-footer-biz span{white-space:nowrap}
 .cbl-footer-v5 .cbl-footer-biz span+span::before{content:"·";margin:0 8px;color:rgba(255,255,255,.5)}
 @media(max-width:640px){.cbl-footer-v5 .cbl-footer-biz{gap:2px 12px}.cbl-footer-v5 .cbl-footer-biz span+span::before{content:none}}
-</style>
+</style>{% endblock site_footer %}
 
 {% if user.is_authenticated %}
     <div class="site-modal" id="accountModal">

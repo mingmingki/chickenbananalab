@@ -1,4 +1,5 @@
 {% extends "core/admin_home_fast_base.html" %}
+{% load small_images %}
 {% load admin_ui %}
 
 {% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
@@ -42,7 +43,7 @@
                 {% for row in rows %}
                     <li class="ph-row">
                         <a class="ph-thumb" href="{{ row.url }}" tabindex="-1" aria-hidden="true">
-                            {% if row.thumbnail %}<img src="{{ row.thumbnail }}" alt="" loading="lazy" width="72" height="54">{% else %}<span>사진 없음</span>{% endif %}
+                            {% if row.thumbnail %}<img src="{{ row.thumbnail|small }}" alt="" loading="lazy" width="72" height="54">{% else %}<span>사진 없음</span>{% endif %}
                         </a>
                         <div class="ph-row-main">
                             <p class="ph-row-meta">

@@ -1,4 +1,5 @@
-{% extends "core/base.html" %}
+{% extends "core/admin_base.html" %}
+{% load small_images %}
 {% load shorts_tags %}
 
 {% block robots %}
@@ -522,7 +523,7 @@
                         <input type="checkbox" name="ids" value="{{ post.pk }}" form="bulkForm" data-bulk-item aria-label="{{ post.title }} 고르기">
                     </label>
                     <a href="{{ post.get_absolute_url }}" class="adm-post-thumb" tabindex="-1" aria-hidden="true">
-                        {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="" loading="lazy">{% endif %}
+                        {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="" loading="lazy">{% endif %}
                     </a>
 
                     <div class="adm-post-body">
