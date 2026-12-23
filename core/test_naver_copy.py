@@ -182,6 +182,7 @@ class NaverCopyButtonTests(TestCase):
         html = self.page()
         self.assertNotIn('id="cbl-copy-naver-btn"', html)
         self.assertNotIn('<script id="cbl-naver-copy-data"', html)
+        self.assertNotIn("CBL_POST_COPY_BUTTONS_SCRIPT_START", html)
         regular = get_user_model().objects.create_user("reader", password="pw")
         self.client.force_login(regular)
         html = self.client.get(self.post.get_absolute_url(), HTTP_HOST="www.abchickend.com").content.decode()
@@ -193,6 +194,7 @@ class NaverCopyButtonTests(TestCase):
         html = self.page(self.staff)
         self.assertNotIn('id="cbl-copy-naver-btn"', html)
         self.assertIn('id="cbl-copy-body-btn"', html)
+        self.assertIn("CBL_POST_COPY_BUTTONS_SCRIPT_START", html)
 
 
 class NaverTitleTests(TestCase):

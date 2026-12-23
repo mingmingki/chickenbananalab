@@ -420,6 +420,27 @@
             flex: 1;
             min-width: calc(50% - 6px);
         }
+
+        /* 휴대폰: 숫자 카드 6개를 2칸으로 놓아 한 화면에 보이게 한다(2026-12-23). */
+        .stats-summary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .stats-card {
+            padding: 16px;
+            border-radius: 20px;
+        }
+
+        .stats-card strong {
+            margin-top: 6px;
+            font-size: 26px;
+        }
+
+        .stats-card p {
+            margin-top: 4px;
+            font-size: 12px;
+        }
     }
 </style>
 

@@ -52,6 +52,14 @@ class QuantityIntroTests(TestCase):
         card = html[html.index('cbl-svc-card--quantity'):html.index('cbl-svc-card--job')]
         self.assertIn('class="cbl-svc-btn" href="/quantity/"', card)
         self.assertNotIn("cblOpenBetaGate('quantity')", card)
+        # 작업 창은 관리자만 열 수 있으므로 방문자 첫 화면에는 싣지 않는다(2026-12-23).
+        self.assertNotIn('id="cblQuantityMessengerModal"', html)
+        self.assertNotIn("core/js/quantity_stage.js", html)
+        self.assertNotIn("core/js/quantity_resume.js", html)
+        self.client.force_login(self.member)
+        self.assertNotIn("core/js/quantity_stage.js", self.client.get("/").content.decode())
+        self.client.force_login(self.staff)
+        html = self.client.get("/").content.decode()
         stage = html.index("core/js/quantity_stage.js")
         workflow = html.index('var modal = document.getElementById("cblQuantityMessengerModal");')
         self.assertLess(stage, workflow)

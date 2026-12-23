@@ -4,6 +4,7 @@
 site_stats의 시각 범위 계산만 쓰고, 글 표는 본문을 읽지 않도록 필요한 칸만 고른다.
 """
 from datetime import datetime, time, timedelta
+import logging
 
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Count, Q
@@ -12,6 +13,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.utils import timezone
 
+from . import post_health
 from . import site_stats as stats
 from .auto_queue_times import today_done_q
 from .gemini_usage_views import OPENAI_MODELS
@@ -19,6 +21,7 @@ from .models import AIAutoKeywordQueue, AIAutoWriterSetting, GeminiUsageLog, Pos
 
 POST_LIST_FIELDS = ("id", "slug", "title", "category", "views", "is_published", "ai_review_passed", "created_at")
 FAILURE_WINDOW_DAYS = 7
+logger = logging.getLogger(__name__)
 
 
 def _admin_required(user):
@@ -38,6 +41,20 @@ def recent_auto_failures(now=None):
     ).count()
 
 
+def published_health():
+    """공개 글 점검 요약(10분 캐시). 점검이 실패해도 관리 홈은 그대로 연다."""
+    try:
+        report = post_health.get_report("published")
+    except Exception:
+        logger.exception("글 점검 요약을 만들지 못했습니다")
+        return None
+    return {
+        "problem_posts": len(report["rows"]),
+        "counts": report["counts"],
+        "labels": [(key, label) for key, label, _help in post_health.ISSUES],
+    }
+
+
 def ai_month_calls(month_start):
     data = GeminiUsageLog.objects.filter(created_at__gte=month_start).aggregate(
         calls=Count("id"),
@@ -49,7 +66,7 @@ def ai_month_calls(month_start):
     return {"calls": calls, "gpt": gpt, "gemini": calls - gpt, "failures": int(data["failures"] or 0)}
 
 
-def todo_items(setting, waiting, failures, review_passed, ai_failures_today):
+def todo_items(setting, waiting, failures, review_passed, ai_failures_today, health=None):
     items = []
     auto_url = reverse("ai_auto_writer_manage")
     if not setting.is_enabled:
@@ -87,6 +104,20 @@ def todo_items(setting, waiting, failures, review_passed, ai_failures_today):
             "detail": "품질·가치 검토에서 떨어진 키워드와 이유를 볼 수 있습니다.",
             "url": auto_url + "#failed",
             "action": "이유 보기",
+        })
+    if health and health.get("problem_posts"):
+        broken = health["counts"].get("broken_image", 0) + health["counts"].get("broken_link", 0)
+        top = [
+            f"{label} {health['counts'][key]}"
+            for key, label in health["labels"]
+            if health["counts"].get(key)
+        ][:3]
+        items.append({
+            "tone": "warn" if broken else "info",
+            "title": f"공개 글 {health['problem_posts']:,}개에 손볼 곳이 있습니다",
+            "detail": " · ".join(top),
+            "url": reverse("post_health"),
+            "action": "글 점검",
         })
     if ai_failures_today:
         items.append({
@@ -147,7 +178,7 @@ def admin_home(request):
         "auto_setting": setting,
         "auto_waiting": waiting,
         "auto_done_today": queue["done_today"],
-        "todo_items": todo_items(setting, waiting, failures, review_passed, ai_failures_today),
+        "todo_items": todo_items(setting, waiting, failures, review_passed, ai_failures_today, published_health()),
         "top_posts": Post.objects.filter(is_published=True).only(*POST_LIST_FIELDS).order_by("-views", "-created_at")[:5],
         "recent_posts": Post.objects.only(*POST_LIST_FIELDS).order_by("-created_at")[:6],
     })
