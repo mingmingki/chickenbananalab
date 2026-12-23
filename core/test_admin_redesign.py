@@ -115,8 +115,13 @@ class AdminHomeTests(AdminTestCase):
         home = self.client.get("/dashboard/home/").content.decode()
         # 왼쪽 메뉴 하나, 관리 홈 머리글 버튼 하나
         self.assertEqual(home.count('href="/dashboard/ai-post/"'), 2)
-        # 글 목록: 왼쪽 메뉴 하나 + 프로필 메뉴(2026-12-19, 블로그처럼) 하나
-        self.assertEqual(self.client.get("/dashboard/").content.decode().count('href="/dashboard/ai-post/"'), 2)
+        # 글 목록: 왼쪽 메뉴 하나. 2026-12-23부터 관리 화면은 방문자용 머리글(프로필 메뉴) 대신 관리 머리글을 쓴다.
+        dashboard = self.client.get("/dashboard/").content.decode()
+        self.assertEqual(dashboard.count('href="/dashboard/ai-post/"'), 1)
+        self.assertIn('class="site-header adm-topbar"', dashboard)
+        self.assertNotIn('<header class="site-header cbl-header-v7">', dashboard)
+        self.assertNotIn('<footer class="cbl-footer-v5">', dashboard)
+        self.assertIn('class="site-header adm-topbar"', home)
         for url in ("/dashboard/home/", "/dashboard/", "/about/"):
             html = self.client.get(url).content.decode()
             self.assertNotIn("aiPostModal", html, url)
@@ -293,3 +298,25 @@ class AiUsageModelTableTests(AdminTestCase):
         self.assertEqual(cards["openai"]["uses"], "본문 생성")
         self.assertEqual(cards["gemini"]["uses"], "웹 검색")
         self.assertIn("생각하는 토큰", response.content.decode())
+
+
+class AdminHeaderTests(TestCase):
+    """관리 화면은 모두 같은 관리 머리글을 쓰고, 방문자 화면은 그대로다(2026-12-23)."""
+
+    def setUp(self):
+        self.staff = User.objects.create_user("staff-head", password="pw", is_staff=True)
+
+    def test_admin_pages_share_the_admin_header(self):
+        self.client.force_login(self.staff)
+        for url in ("/dashboard/", "/dashboard/home/", "/dashboard/post-check/", "/dashboard/stats/",
+                    "/dashboard/ai-auto-writer/", "/dashboard/members/", "/dashboard/gemini-usage/", "/post/add/"):
+            html = self.client.get(url).content.decode()
+            self.assertEqual(html.count('class="site-header adm-topbar"'), 1, url)
+            self.assertNotIn('<header class="site-header cbl-header-v7">', html, url)
+            self.assertIn('content="noindex, nofollow"', html, url)
+
+    def test_visitor_pages_keep_the_site_header_and_footer(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn('<header class="site-header cbl-header-v7">', html)
+        self.assertIn('<footer class="cbl-footer-v5">', html)
+        self.assertNotIn("adm-topbar", html)

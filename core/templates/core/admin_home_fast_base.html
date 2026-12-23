@@ -9,29 +9,13 @@
     <link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
     <style>
       *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#15221e;background:#f4f6f5}button{font:inherit}
-      .site-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 24px;border-bottom:1px solid #e1e7e4;background:#fff;min-height:58px}
-      .ah-shell-brand{font-size:17px;letter-spacing:-.4px;font-weight:900;text-decoration:none;color:#15221e;white-space:nowrap}
-      .ah-shell-brand span{color:#16785b}
-      .ah-shell-links{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;font-size:13px}
-      .ah-shell-links a,.ah-shell-links button{color:#33443d;text-decoration:none;font-weight:600;background:none;border:0;padding:5px 2px;cursor:pointer}
-      .ah-shell-links a:hover,.ah-shell-links button:hover{color:#16785b;text-decoration:underline}
-      .ah-shell-links form{margin:0}.ah-shell-user{color:#5b6b64;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       a:focus-visible,button:focus-visible{outline:2px solid #16785b;outline-offset:3px}
       main{margin:0;width:100%;min-height:calc(100vh - 58px)}
       .ah-shell-messages{padding:8px 20px;background:#eaf5f0;color:#0b5e43;font-size:14px}
-      @media(max-width:640px){.site-header{padding:10px 14px;align-items:flex-start;gap:8px}.ah-shell-links{gap:7px;font-size:12px}.ah-shell-user{display:none}.ah-shell-brand{font-size:14px;margin-top:5px}}
     </style>
 </head>
 <body>
-<header class="site-header">
-    <a href="{% url 'admin_home' %}" class="ah-shell-brand">ABCHICKEND <span>관리</span></a>
-    <div class="ah-shell-links">
-        <a href="/">홈페이지</a>
-        <a href="{% url 'admin_home' %}?full=1">기존 화면</a>
-        <span class="ah-shell-user">{{ user.username }}</span>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">로그아웃</button></form>
-    </div>
-</header>
+{% include "core/partials/admin_topbar.html" %}
 {% if messages %}<div class="ah-shell-messages" role="status">{% for message in messages %}<div>{{ message }}</div>{% endfor %}</div>{% endif %}
 <main>{% block content %}{% endblock %}</main>
 </body>

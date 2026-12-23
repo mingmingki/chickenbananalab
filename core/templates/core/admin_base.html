@@ -1,0 +1,8 @@
+{% extends "core/base.html" %}
+{% comment %}
+사이트 틀(style.css 등)이 필요한 관리 화면용. 관리자에게는 방문자용 머리글·바닥글 대신 관리 머리글을 쓴다(2026-12-23).
+글쓰기 권한만 있는 회원(관리자 아님)은 관리 화면에 못 들어가므로 원래 머리글을 그대로 본다.
+{% endcomment %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block site_header %}{% if user.is_staff or user.is_superuser %}{% include "core/partials/admin_topbar.html" %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block site_footer %}{% if not user.is_staff and not user.is_superuser %}{{ block.super }}{% endif %}{% endblock %}
