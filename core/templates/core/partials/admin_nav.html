@@ -18,6 +18,7 @@
                 <p class="adm-side-label">글</p>
                 <a href="{% url 'admin_home' %}"{% if active == 'home' %} class="is-active" aria-current="page"{% endif %}>관리 홈</a>
                 <a href="{% url 'admin_dashboard' %}"{% if active == 'posts' %} class="is-active" aria-current="page"{% endif %}>글 목록</a>
+                <a href="{% url 'post_health' %}"{% if active == 'post_check' %} class="is-active" aria-current="page"{% endif %}>글 점검</a>
                 <a href="{% url 'post_create' %}"{% if active == 'write' %} class="is-active" aria-current="page"{% endif %}>새 글 쓰기</a>
                 <a href="{% url 'ai_post_page' %}"{% if active == 'ai_post' %} class="is-active" aria-current="page"{% endif %}>자동글 생성</a>
                 <a href="{% url 'video_studio' %}"{% if active == 'videos' %} class="is-active" aria-current="page"{% endif %}>영상 관리</a>

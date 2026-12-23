@@ -3689,6 +3689,11 @@ body[data-cbl-url-name="home"] .cbl-home-calendar-add-btn {
 
 
 
+{% comment %}
+수량산출 작업 창(약 30만 자 + 스크립트 5개)은 /quantity/start/ 에서 관리자만 연다(베타).
+일반 방문자 첫 화면을 가볍게 하려고 관리자에게만 보낸다. 2026-12-23.
+{% endcomment %}
+{% if user.is_staff or user.is_superuser %}
 <!-- CBL_QUANTITY_JOB_STYLE_CHAT_V7_START -->
 <style>
 #cblQuantityMessengerModal[hidden] {
@@ -10795,6 +10800,7 @@ body.cbl-modal-open {
 <!-- CBL_QUANTITY_JOB_STYLE_CHAT_V7_END -->
 <link rel="stylesheet" href="{% static 'core/css/quantity_resume.css' %}">
 <script src="{% static 'core/js/quantity_resume.js' %}?v=20261015-resume" defer></script>
+{% endif %}
 
 
 <!-- CBL_BETA_GATE_MODAL_START -->

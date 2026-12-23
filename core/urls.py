@@ -2,6 +2,7 @@ from . import quantity_views
 from . import bim_views
 from . import gemini_usage_views
 from . import admin_home_views
+from . import post_health
 from . import business_center_views, business_company_views, business_data_views, business_editorial_views
 from . import business_flow_views
 from . import calc_views
@@ -358,6 +359,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
 
     path("dashboard/", views.admin_dashboard, name="admin_dashboard"),
     path("dashboard/home/", admin_home_views.admin_home, name="admin_home"),
+    path("dashboard/post-check/", post_health.post_health_page, name="post_health"),
     path("dashboard/posts/bulk/", views.post_bulk_action, name="post_bulk_action"),
     path("dashboard/stats/", views.site_stats, name="site_stats"),
     path("dashboard/gemini-usage/", gemini_usage_views.gemini_usage_dashboard, name="gemini_usage_dashboard"),

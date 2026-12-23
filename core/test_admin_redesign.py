@@ -66,7 +66,8 @@ class AdminHomeTests(AdminTestCase):
         setting.is_enabled = True
         setting.save()
         AIAutoKeywordQueue.objects.create(category="bim", keyword="대기 키워드", status="waiting", order=1)
-        html = self.client.get("/dashboard/home/").content.decode()
+        with patch.object(admin_home_views, "published_health", return_value=None):  # 글 점검은 test_post_health
+            html = self.client.get("/dashboard/home/").content.decode()
         self.assertIn("지금 확인할 일이 없습니다.", html)
 
     def test_home_does_not_read_each_post_again(self):

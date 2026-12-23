@@ -1,0 +1,144 @@
+{% extends "core/admin_home_fast_base.html" %}
+{% load admin_ui %}
+
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}글 점검 | ABCHICKEND{% endblock %}
+
+{% block content %}
+{% include "core/partials/admin_nav.html" with active="post_check" %}
+
+<div class="ph-page">
+    <header class="ph-head">
+        <div>
+            <h1>글 점검</h1>
+            <p>{% if scope == "all" %}초안 포함 전체 글{% else %}공개 글{% endif %} {{ checked|comma }}개를 살펴봤습니다 · 문제 있는 글 <b>{{ problem_posts|comma }}개</b>. 많이 본 글부터 보여 줍니다.</p>
+        </div>
+        <div class="ph-head-actions">
+            <a class="ph-btn{% if scope != 'all' %} is-on{% endif %}" href="?{% if issue %}issue={{ issue }}{% endif %}">공개 글</a>
+            <a class="ph-btn{% if scope == 'all' %} is-on{% endif %}" href="?scope=all{% if issue %}&amp;issue={{ issue }}{% endif %}">초안 포함</a>
+            <a class="ph-btn" href="?refresh=1{% if scope == 'all' %}&amp;scope=all{% endif %}{% if issue %}&amp;issue={{ issue }}{% endif %}">다시 점검</a>
+        </div>
+    </header>
+
+    <nav class="ph-cards" aria-label="점검 항목">
+        {% for card in cards %}
+            <a class="ph-card{% if issue == card.key %} is-active{% endif %}{% if not card.count %} is-zero{% endif %}"
+               href="?issue={{ card.key }}{% if scope == 'all' %}&amp;scope=all{% endif %}"
+               title="{{ card.help }}"{% if issue == card.key %} aria-current="true"{% endif %}>
+                <span class="ph-card-label">{{ card.label }}</span>
+                <span class="ph-card-count">{{ card.count|comma }}<small>개</small></span>
+                <span class="ph-card-help">{{ card.help }}</span>
+            </a>
+        {% endfor %}
+    </nav>
+
+    <section class="ph-list-card" aria-labelledby="ph-list-title">
+        <div class="ph-list-head">
+            <h2 id="ph-list-title">{% if issue %}{{ issue_label }} · {{ row_total|comma }}개{% else %}손볼 글 {{ row_total|comma }}개{% endif %}</h2>
+            {% if issue %}<a href="?{% if scope == 'all' %}scope=all{% endif %}">전체 항목 보기</a>{% endif %}
+        </div>
+        {% if rows %}
+            <ul class="ph-rows">
+                {% for row in rows %}
+                    <li class="ph-row">
+                        <a class="ph-thumb" href="{{ row.url }}" tabindex="-1" aria-hidden="true">
+                            {% if row.thumbnail %}<img src="{{ row.thumbnail }}" alt="" loading="lazy" width="72" height="54">{% else %}<span>사진 없음</span>{% endif %}
+                        </a>
+                        <div class="ph-row-main">
+                            <p class="ph-row-meta">
+                                {% if row.is_published %}<span class="ph-pill is-published">공개</span>{% else %}<span class="ph-pill">초안</span>{% endif %}
+                                {% if row.category %}<span>{{ row.category }}</span>{% endif %}
+                                <span>조회 {{ row.views|comma }}</span>
+                                <span>수정 {{ row.updated_at|date:"n/j" }}</span>
+                            </p>
+                            <a class="ph-row-title" href="{{ row.url }}">{{ row.title }}</a>
+                            <ul class="ph-problems">
+                                {% for p in row.problems %}
+                                    <li class="ph-problem is-{{ p.key }}"><b>{{ p.label }}</b> {{ p.detail }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        <div class="ph-row-actions">
+                            <a class="ph-btn ph-btn-sm ph-btn-primary" href="{% url 'post_update' row.id %}">수정</a>
+                            <a class="ph-btn ph-btn-sm" href="{{ row.url }}">보기</a>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% if row_total > rows|length %}<p class="ph-more">앞의 {{ rows|length }}개만 보여 줍니다. 위 항목을 눌러 좁혀 보세요.</p>{% endif %}
+        {% else %}
+            <p class="ph-empty">{% if issue %}이 항목에 걸린 글이 없습니다.{% else %}손볼 글이 없습니다. 👍{% endif %}</p>
+        {% endif %}
+        <p class="ph-note">짧은 글 기준 {{ short_chars|comma }}자 · 영상 글은 사진·글자 수를 보지 않습니다 · 결과는 10분 동안 그대로 두고, "다시 점검"을 누르면 바로 새로 셉니다.</p>
+    </section>
+</div>
+
+<style>
+    .ph-page { max-width: 1200px; margin: 0 auto; padding: 32px 36px 56px; display: flex; flex-direction: column; gap: 20px; color: #15221e; }
+    .ph-page p { margin: 0; }
+    .ph-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
+    .ph-head h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.8px; }
+    .ph-head p { margin-top: 6px; font-size: 14px; color: #5b6b64; line-height: 1.55; }
+    .ph-head p b { color: #15221e; }
+    .ph-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ph-btn {
+        display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px;
+        border-radius: 12px; border: 1px solid #d5ddd9; background: #fff; color: #24352e;
+        font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; box-sizing: border-box;
+    }
+    .ph-btn:hover { border-color: #9fb3aa; color: #15221e; }
+    .ph-btn.is-on { background: #e3f2ec; border-color: #9fd3bd; color: #0b5e43; }
+    .ph-btn-primary { background: #16785b; border-color: #16785b; color: #fff; }
+    .ph-btn-primary:hover { background: #0f6249; color: #fff; }
+    .ph-btn-sm { min-height: 40px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+    .ph-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .ph-card {
+        display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 1px solid #e1e7e4;
+        border-radius: 16px; background: #fff; color: inherit; text-decoration: none; min-width: 0;
+    }
+    .ph-card:hover { border-color: #b9cdc4; }
+    .ph-card.is-active { border-color: #16785b; box-shadow: inset 0 0 0 1px #16785b; background: #f3faf7; }
+    .ph-card-label { font-size: 13px; font-weight: 700; color: #33443d; }
+    .ph-card-count { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; color: #8a4508; }
+    .ph-card.is-zero .ph-card-count { color: #0b5e43; }
+    .ph-card-count small { margin-left: 3px; font-size: 13px; font-weight: 500; color: #5b6b64; }
+    .ph-card-help { font-size: 12px; line-height: 1.45; color: #5b6b64; }
+    .ph-list-card { padding: 20px 22px; border: 1px solid #e1e7e4; border-radius: 16px; background: #fff; }
+    .ph-list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+    .ph-list-head h2 { margin: 0; font-size: 17px; font-weight: 900; }
+    .ph-list-head a { color: #0b5e43; font-size: 13px; font-weight: 700; text-decoration: none; }
+    .ph-rows { list-style: none; margin: 0; padding: 0; }
+    .ph-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #edf1ef; }
+    .ph-row:last-child { border-bottom: 0; }
+    .ph-thumb { flex: none; width: 72px; height: 54px; border-radius: 10px; overflow: hidden; background: #eef2f0; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+    .ph-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ph-thumb span { font-size: 11px; color: #8a4508; font-weight: 700; }
+    .ph-row-main { flex: 1 1 auto; min-width: 0; }
+    .ph-row-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; color: #5b6b64; }
+    .ph-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: #eef2f0; color: #33443d; font-size: 12px; font-weight: 700; }
+    .ph-pill.is-published { background: #e3f2ec; color: #0b5e43; }
+    .ph-row-title { display: block; margin-top: 4px; color: #15221e; font-size: 15px; font-weight: 700; line-height: 1.45; text-decoration: none; word-break: keep-all; overflow-wrap: anywhere; }
+    .ph-row-title:hover { text-decoration: underline; }
+    .ph-problems { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .ph-problem { padding: 4px 9px; border-radius: 8px; background: #fff6ea; color: #6b3606; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+    .ph-problem b { color: #8a4508; margin-right: 2px; }
+    .ph-problem.is-broken_image, .ph-problem.is-broken_link { background: #fdecec; color: #7a1d1d; }
+    .ph-problem.is-broken_image b, .ph-problem.is-broken_link b { color: #a32020; }
+    .ph-row-actions { flex: none; display: flex; gap: 6px; }
+    .ph-empty { padding: 28px 0; text-align: center; color: #0b5e43; font-weight: 700; }
+    .ph-more, .ph-note { margin-top: 12px !important; font-size: 12px; color: #5b6b64; line-height: 1.5; }
+    @media (max-width: 900px) {
+        .ph-page { padding: 20px 14px 44px; gap: 16px; }
+        .ph-head h1 { font-size: 24px; }
+        .ph-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .ph-card { padding: 12px 14px; border-radius: 14px; }
+        .ph-card-count { font-size: 22px; }
+        .ph-card-help { display: none; }
+        .ph-list-card { padding: 14px 14px; }
+        .ph-row { flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+        .ph-thumb { width: 64px; height: 48px; }
+        .ph-row-main { flex-basis: calc(100% - 76px); }
+        .ph-row-actions { width: 100%; justify-content: flex-end; }
+    }
+</style>
+{% endblock %}

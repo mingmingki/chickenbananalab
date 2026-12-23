@@ -1480,6 +1480,8 @@ document.addEventListener("DOMContentLoaded", function () {
 </section>
 
 
+{# 본문·썸네일·네이버 복사 버튼은 관리자에게만 보이므로 스크립트도 관리자에게만 보낸다. #}
+{% if user.is_authenticated and user.is_staff %}
 <script>
 /* CBL_POST_COPY_BUTTONS_SCRIPT_START */
 document.addEventListener("DOMContentLoaded", function () {
@@ -2261,6 +2263,7 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 /* CBL_POST_COPY_BUTTONS_SCRIPT_END */
 </script>
+{% endif %}
 
 
 
