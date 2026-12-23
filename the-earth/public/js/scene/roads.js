@@ -47,8 +47,10 @@ export function nodeRoads(roads, node) {
 }
 
 /** 지면 캔버스에 도로를 그린다. crossNodes: 횡단보도를 그릴 교차로 (신호등) */
+/** 쌓인 눈(0~1)이 땅을 덮는 정도: 옅은 눈은 얼룩만 지고 녹는다 (마을 땅 셰이더와 같은 기준) */
+export const snowCover = s => Math.min(0.85, Math.max(0, (s * 1.35 - 0.3) / 0.45));
 export function paintRoads(g, px, sc, roads, works, snow, crossNodes = []) {
-  const keys = Object.keys(roads || {});
+  const keys = Object.keys(roads || {}), coarse = sc < 3.2;
   const rect = (e, w, from = 0, to = 1, extend = true) => {
     const ext = extend ? w / 2 : 0;
     if (e.h) { const a = e.x0 + (e.x1 - e.x0) * from - (from === 0 ? ext : 0), b = e.x0 + (e.x1 - e.x0) * to + (to === 1 ? ext : 0); return [px(a), px(e.z0 - w / 2), (b - a) * sc, w * sc]; }
@@ -57,8 +59,10 @@ export function paintRoads(g, px, sc, roads, works, snow, crossNodes = []) {
   };
   const surface = (k, grade, from = 0, to = 1) => {
     const st = ROAD_STYLE[grade], e = segEnds(k);
-    const [x, y, w, h] = rect(e, st.w, from, to);
+    // 또렷한 노면은 입체 길(roadmesh.js)이 덮는다. 이 그림은 그 밑의 바탕이라, 그림이 성길 땐 조금 좁게 한 가지 색으로만
+    const [x, y, w, h] = rect(e, coarse ? st.w * 0.9 : st.w, from, to);
     g.fillStyle = st.col; g.fillRect(x, y, w, h);
+    if (coarse) return;
     const r = rnd(keyHash(k) + grade);
     if (grade === 0) { g.fillStyle = 'rgba(80,60,35,0.25)'; for (let i = 0; i < 40; i++) g.fillRect(x + r() * w, y + r() * h, 2, 2); }
     if (st.speck) for (let i = 0; i < 160; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(40,40,40,0.25)'; g.fillRect(x + r() * w, y + r() * h, 1.5, 1.5); }
@@ -134,8 +138,8 @@ export function paintRoads(g, px, sc, roads, works, snow, crossNodes = []) {
     const [x, y, ww, hh] = rect(e, st.w + 1, 0, 1, false);
     g.save();
     g.lineWidth = Math.max(2, 0.6 * sc); g.setLineDash([2 * sc, 2 * sc]);
-    g.strokeStyle = '#ff8c1a'; g.strokeRect(x, y, ww, hh);
-    g.lineDashOffset = 2 * sc; g.strokeStyle = '#ffffff'; g.strokeRect(x, y, ww, hh);
+    if (coarse) { g.setLineDash([]); g.strokeStyle = 'rgba(112,86,54,0.55)'; g.lineWidth = 1.6 * sc; g.strokeRect(x, y, ww, hh); }   // 파헤친 흙
+    else { g.strokeStyle = '#ff8c1a'; g.strokeRect(x, y, ww, hh); g.lineDashOffset = 2 * sc; g.strokeStyle = '#ffffff'; g.strokeRect(x, y, ww, hh); }
     g.restore();
     for (let j = ws.i + 1; j < w.segs.length; j++) {
       const [a, b2, c2, d2] = rect(segEnds(w.segs[j]), st.w, 0, 1, false);
@@ -143,10 +147,11 @@ export function paintRoads(g, px, sc, roads, works, snow, crossNodes = []) {
     }
   }
   // 눈: 흙길은 하얗게 덮이고, 포장도로는 제설이 되어 덜 쌓인다
-  if (snow > 0.05) for (const k of keys) {
+  const cover = snowCover(snow);
+  if (cover > 0.02) for (const k of keys) {
     const gr = roads[k], st = ROAD_STYLE[gr];
     const [x, y, w, h] = rect(segEnds(k), st.w + (st.side || 0) * 2);
-    g.fillStyle = `rgba(244,247,250,${Math.min(0.85, snow * (gr >= 3 ? 0.35 : 0.85))})`;
+    g.fillStyle = `rgba(206,211,219,${cover * (gr >= 3 ? 0.4 : 1)})`;
     g.fillRect(x, y, w, h);
   }
 }

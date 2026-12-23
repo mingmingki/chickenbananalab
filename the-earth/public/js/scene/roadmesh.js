@@ -92,7 +92,7 @@ function textures() {
 function snowy(mat, u, k) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uSnow = u;
-    sh.fragmentShader = 'uniform float uSnow;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.96), clamp(uSnow * ${k.toFixed(2)}, 0.0, 0.9));`);
+    sh.fragmentShader = 'uniform float uSnow;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.63, 0.67), clamp(uSnow * ${k.toFixed(2)}, 0.0, 0.9));`);
   };
   mat.customProgramCacheKey = () => 'roadsnow' + k;
   return mat;

@@ -25,9 +25,9 @@ export class CameraRig {
   }
 
   minTilt(alt) {
-    // 높이 올라갈수록 수직(90°)으로만 볼 수 있다
-    const t = clamp((Math.log10(alt) - Math.log10(0.4)) / (Math.log10(3000) - Math.log10(0.4)), 0, 1);
-    return 10 + t * 80;
+    // 높이 올라갈수록 수직(90°)으로만 볼 수 있다 (산이 솟아 있으므로 수백 km 위에서도 꽤 눕혀 볼 수 있다)
+    const l = Math.log10(alt), t = clamp((l + 0.4) / 2.1, 0, 1), u = clamp((l - 1.7) / 1.75, 0, 1);
+    return 10 + t * 14 + u * u * (3 - 2 * u) * 66;
   }
 
   flyTo(o) {
@@ -237,8 +237,9 @@ export class CameraRig {
     }
     if (!this.userTilt) {
       // 가까이 갈수록 자연스럽게 비스듬히
-      const t = clamp((Math.log10(this.tgt.alt) - Math.log10(0.15)) / (Math.log10(60) - Math.log10(0.15)), 0, 1);
-      this.tgt.tilt = 38 + t * 52;
+      // (마을 38° → 산이 잘 보이는 수십 km 50° → 나라가 보이는 높이에선 바로 위에서)
+      const l = Math.log10(this.tgt.alt), t = clamp((l + 0.82) / 2.6, 0, 1), u = clamp((l - 1.78) / 1.6, 0, 1);
+      this.tgt.tilt = 38 + t * 12 + u * u * (3 - 2 * u) * 40;
     }
     this.tgt.tilt = clamp(this.tgt.tilt, this.minTilt(this.tgt.alt), 90);
     const c = this.cur, g = this.tgt;

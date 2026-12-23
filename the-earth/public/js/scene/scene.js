@@ -8,9 +8,12 @@ import { dateOf } from '../state.js';
 import { makeSpace, glowTexture } from './space.js';
 import { CameraRig } from './camera.js';
 import { Cities } from './cities.js';
+import { landShared } from './townland.js';
 import { Labels } from './labels.js';
 import { Weather } from './weather.js';
 import { TerrainDetail } from './terrain.js';
+import { Relief } from './relief.js';
+import { makeGroundTextures } from './groundtex.js';
 import { PHONE, TOUCH } from '../device.js';
 
 export class World3D {
@@ -19,7 +22,7 @@ export class World3D {
     this.countries = countries;
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
     // 휴대폰은 화면 밀도가 3배라 그대로 그리면 느리고 뜨거워진다 → 1.5배까지만
-    renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 2, devicePixelRatio));
+    renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 1.75, devicePixelRatio));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
@@ -37,21 +40,32 @@ export class World3D {
     this.tex = buildEarthTextures(countries);
     this.earth = makeEarth(this.tex);
     // 땅과 바다는 셰이더가 직접 그린다. 어디가 숲·사막·얼음인지, 바다가 얼마나 깊은지 담은 자료만 받는다
-    this.ready = loadEarthData().then(d => { if (d) this.earth.setData(d); });
+    this.ready = loadEarthData().then(d => { if (d) { this.earth.setData(d); this.relief.setAux(d.aux.image); } });
     this.earthRoot.add(this.earth.group);
+    // 땅의 결 (바위 주름·숲 지붕·얼룩): 마을 땅도 같이 쓴다
+    const gt = this.groundTex = makeGroundTextures(renderer);
+    { const U = this.earth.uniforms; U.mtnT.value = gt.mtn; U.cnpT.value = gt.cnp; U.nseT.value = gt.nse; }
     // 실제 지형: 보고 있는 곳 둘레의 실제 고도 타일을 받아 산줄기·골짜기·섬·바다 밑까지 그린다
-    this.detail = new TerrainDetail(this.earth.uniforms);
+    this.detail = new TerrainDetail();
+    // 가까이선 매끈한 공 대신, 실제 높이만큼 솟은 그물을 깐다
+    this.relief = new Relief(renderer, this.detail, this.earth.uniforms);
+    if (this.relief.ok) {
+      this.land = new THREE.Mesh(this.relief.geo, this.earth.patchMaterial());
+      this.land.frustumCulled = false; this.land.visible = false; this.land.name = 'land';
+      this.earth.group.add(this.land);
+    }
     // 국경선·나라 테두리는 선으로 (확대해도 또렷하게)
-    this.vec = new EarthVectors(this.earth.group, countries, borders, renderer);
+    this.vec = new EarthVectors(this.earth.group, countries, borders, renderer, this.earth.uniforms);
     // 강과 호수 (Natural Earth): 강은 선으로, 호수는 땅 모양 그림에 칠한다
     fetch('/geo/hydro.json').then(r => r.ok ? r.json() : null).then(h => {
       if (!h) return;
       this.tex.setLakes(h.lakes.map(l => ({ name: l[1], rings: l.slice(2).map(ring => decodeLine(ring, 0, h.q)) })));
       this.tex.paintOverlay(this.selectedCountry ?? -1, this.myCountry ?? -1);
-      this.vec.setRivers(h, this.earth.uniforms.sunDir);
+      this.vec.setRivers(h);
       this.tex.setRiverBanks(h.rivers.map(r => ({ rank: r[0], pts: decodeLine(r, 1, h.q) })));
     }).catch(() => {});
     this.cities = new Cities(this.earthRoot, meta, this.earth.mesh);
+    this.cities.relief = this.relief; this.cities.detail = this.detail; this.cities.groundTex = gt; this.cities.earthU = this.earth.uniforms; this.cities.renderer = renderer;
     this.weather = new Weather(this.scene);
     this.rig = new CameraRig(this.camera, renderer.domElement);
     this.rig.pickLL = (x, y) => this.earthHit({ clientX: x, clientY: y });
@@ -88,11 +102,31 @@ export class World3D {
     this.ray.setFromCamera(ndc, this.camera);
     // 지구는 공이므로 삼각형 13만 개를 뒤지지 않고 공과 직선의 만남을 바로 계산한다 (휴대폰에서 끌 때 가볍게)
     const o = this.ray.ray.origin.clone().sub(this.earthRoot.position), d = this.ray.ray.direction;
-    const b = o.dot(d), c = o.lengthSq() - R * R, disc = b * b - c;
-    if (disc < 0) return null;
-    const t = -b - Math.sqrt(disc);
-    if (t < 0) return null;
-    return vecToLL(o.addScaledVector(d, t));
+    // 산이 솟아 있으면 그 높이의 공과 다시 만나 보기를 몇 번 되풀이한다 (손가락 밑의 땅을 정확히)
+    const b = o.dot(d), oo = o.lengthSq(), p = new THREE.Vector3();
+    let r = R + (this.relief?.K > 0 ? this.landH || 0 : 0), ll = null;
+    for (let i = 0; i < (this.relief?.K > 0 ? 7 : 1); i++) {
+      const disc = b * b - oo + r * r;
+      if (disc < 0) { if (ll) return ll; if (r > R) { r = R; continue; } return null; }
+      const t = -b - Math.sqrt(disc);
+      if (t < 0) return ll;
+      ll = vecToLL(p.copy(o).addScaledVector(d, t));
+      if (!(this.relief?.K > 0)) return ll;
+      const nr = R + this.relief.liftAt(ll.lat, ll.lon, t);
+      if (Math.abs(nr - r) < 1e-4) return ll;
+      r += (nr - r) * 0.7;
+    }
+    return ll;
+  }
+
+  /** 카메라가 보는 점을 솟은 땅 위에 두고, 카메라가 산속에 파묻히지 않게 들어 올린다 */
+  keepAboveLand(dt) {
+    const rl = this.relief, c = this.rig.cur, lon = ((c.lon + 540) % 360) - 180;
+    if (!(rl.K > 0)) { this.landH = 0; if (this.rig.tgt.h && !this.rig.follow && c.alt > 8) this.rig.tgt.h = 0; return; }
+    this.landH = rl.softLift(c.lat, lon, c.alt * 0.12, c.alt);
+    if (this.mode !== 'observe' && !this.rig.follow) this.rig.tgt.h = this.landH;
+    const ll = vecToLL(this.camera.position), need = rl.liftAt(ll.lat, ll.lon, 100) + Math.min(1.2, c.alt * 0.12), have = this.camera.position.length() - R;
+    if (have < need && (c.alt > 3 || !this.inTown)) { this.camera.position.setLength(R + need); this.camera.lookAt(this.rig.focus); }
   }
 
   onMove(e) {
@@ -246,10 +280,23 @@ export class World3D {
     this.scene.add(this.pathG);
   }
 
+  /** 그리는 게 버거운 기기에서는 해상도를 한 단계씩 낮춘다 (움직이는 동안의 장면 간격으로 판단, 1배 아래로는 안 내린다) */
+  tuneQuality(ms) {
+    const q = this.q || (this.q = { n: 0, sum: 0 }), pr = this.renderer.getPixelRatio();
+    if (ms > 250) { q.n = q.sum = 0; return; }                         // 다른 창에 갔다 왔거나 한꺼번에 불러오는 중
+    if (pr <= 1 || document.hidden || (PHONE && !this.rig.busy())) return;
+    q.n++; q.sum += ms;
+    if (q.sum < 1500 || q.n < 12) return;
+    q.bad = q.sum / q.n > 28 ? (q.bad || 0) + 1 : 0;
+    if (q.bad >= 2) { this.renderer.setPixelRatio(Math.max(1, pr * (q.sum / q.n > 45 ? 0.72 : 0.86))); this.vec.resize(); q.bad = 0; }
+    q.n = q.sum = 0;
+  }
+
   loop(ts = 0) {
     requestAnimationFrame(this.loop);
     // 휴대폰: 만지거나 움직이는 동안은 초당 60장으로 부드럽게, 가만히 있을 땐 30장 (배터리·발열)
     if (PHONE && !this.rig.busy() && ts - (this.lastTs || 0) < 30) return;
+    this.tuneQuality(ts - (this.lastTs || ts));
     this.lastTs = ts;
     const dt = Math.min(0.1, this.clock.getDelta());
     this.time += dt;
@@ -265,9 +312,16 @@ export class World3D {
     this.space.update(minutes, this.camera, this.time);
     this.detail.update(this.rig.cur, dt);
     const alt = this.rig.alt;
+    this.keepAboveLand(dt);
     // 보물찾기 중엔 보고 있는 쪽을 늘 낮으로 (밤에는 땅이 안 보여 찾기 어렵다)
     if (this.onHuntPick) this.earth.uniforms.sunDir.value.copy(this.camera.position).normalize();
     else this.earth.uniforms.sunDir.value.copy(this.space.sunDir);
+    // 솟은 땅 그물 (해 방향이 정해진 뒤에 — 산 그림자를 그린다)
+    this.camera.updateMatrixWorld();
+    const rl = this.relief.update(this.rig.cur, this.camera, this.earth.uniforms.sunDir.value, dt);
+    if (this.land) this.land.visible = rl.on;
+    this.earth.mesh.visible = rl.globe;
+    this.earth.mesh.scale.setScalar(rl.on ? 0.9985 : 1);
     // 도시 불빛 텍스처는 우주에서 볼 때만 (가까이서는 실제 건물 창문 불빛)
     this.earth.uniforms.lightsFade.value = this.onHuntPick ? 0 : THREE.MathUtils.clamp((alt - 40) / 400, 0, 1);
     this.earth.cloudU.time.value = this.time + minutes * 0.02;
@@ -277,6 +331,7 @@ export class World3D {
     // 계절: 1월 = 북반구 한겨울(1), 7월 = 한여름(0). 게임 속 날짜(관찰 중) 또는 오늘 날짜(메뉴)
     const doy = this.mode === 'observe' && st?.world ? dateOf(minutes).doy : Math.floor((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 864e5);
     U.season.value = 0.5 + 0.5 * Math.cos((doy - 15) / 365 * Math.PI * 2);
+    U.doyF.value = doy / 365; landShared.doyF.value = U.doyF.value; landShared.season.value = U.season.value;
     U.time.value = this.time;
     U.camAlt.value = alt;
     U.camUp.value.copy(this.camera.position).sub(this.earthRoot.position).normalize();
@@ -287,8 +342,7 @@ export class World3D {
     // (국경 그림은 4K라 1,500km 아래로 내려가면 계단처럼 보인다 → 그 전에 사라지게)
     // (예전엔 국경을 그림으로 그려 가까이서 계단처럼 깨졌다 → 이제 선으로 그린다: vectors.js)
     U.borderAlpha.value = 0;
-    const kmPerPx = 2 * alt * Math.tan(this.camera.fov * D2R / 2) / Math.max(1, this.renderer.domElement.clientHeight);
-    this.vec.update(alt, this.mode, kmPerPx);
+    this.vec.update(alt, this.mode, this.camera);
     let labels = [];
     if (st?.world && (this.mode === 'observe' || this.mode === 'pick-country')) {
       if (st.dirty.settlements || st.dirty.all) {
@@ -313,11 +367,13 @@ export class World3D {
       // 마을 가까이에서는 카메라 초점을 실제 땅 높이에 맞춘다 (지구 구면은 마을 땅보다 높을 수 있다)
       const nt = this.cities.nearest?.t;
       if (!this.rig.follow) {
+        let h = this.landH; this.inTown = false;             // 마을 밖 들과 산에선 솟은 땅의 높이
         if (nt && alt < 4 && this.rig.focus) {
           this._inv = (this._inv || new THREE.Matrix4()).copy(nt.g.matrixWorld).invert();
           const lp = this.rig.focus.clone().setLength(R).applyMatrix4(this._inv);
-          if (Math.hypot(lp.x, lp.z) < 4000) this.rig.tgt.h = nt.base - R + Math.max(0, nt.hAt(lp.x, lp.z)) / 1000;
-        } else if (alt > 8) this.rig.tgt.h = 0;
+          if (Math.hypot(lp.x, lp.z) < 4000) { h = nt.base - R + Math.max(0, nt.hAt(lp.x, lp.z)) / 1000; this.inTown = true; }
+        }
+        this.rig.tgt.h = h;
       }
       // 날씨: 가장 가까운 마을의 하늘
       const wx = this.weather.update(dt, this.camera, this.cities.nearest?.t || null, alt, this.cities.night);

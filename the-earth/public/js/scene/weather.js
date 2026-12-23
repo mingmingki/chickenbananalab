@@ -128,22 +128,25 @@ export class Weather {
 }
 
 // ── 계절 ──
-/** 나무 한 그루의 색. kind 1 = 상록 침엽수, 0 = 활엽수 섞인 숲. r = 0~1 개체 난수 */
+/** 나무 한 그루의 색 (빛 세기와 같은 자리의 선형 색 — 땅 색표 LAND_GLSL 과 어울리게). kind 1 = 상록 침엽수, 0 = 활엽수 섞인 숲. r = 0~1 개체 난수 */
+const mixTo = (o, a, b, t) => o.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+const TC = { snow: new THREE.Color(0.80, 0.86, 0.93) };
 export function treeColor(out, season, month, snow, kind, r, biome) {
-  if (biome === 'tropical') return out.setHSL(0.3 + r * 0.05, 0.5, 0.22 + r * 0.05);
-  const deciduous = kind === 0 && r < 0.6;
-  if (!deciduous) {
-    out.setHSL(0.33 + r * 0.04, 0.42, kind ? 0.17 : 0.2 + r * 0.04);
-  } else if (season === '봄') {
-    if (month <= 4 && r < 0.18) out.setHSL(0.93 + r * 0.2, 0.55, 0.82); // 벚꽃
-    else out.setHSL(0.26 + r * 0.04, 0.5, 0.36 + r * 0.06); // 연두
-  } else if (season === '여름') out.setHSL(0.3 + r * 0.04, 0.5, 0.22 + r * 0.05);
+  if (biome === 'tropical') return mixTo(out, [0.045, 0.125, 0.026], [0.105, 0.185, 0.035], (r * 3.7) % 1);
+  const deciduous = kind === 0 && r < 0.6, v = (r * 7.3) % 1;
+  if (!deciduous) mixTo(out, [0.036, 0.074, 0.030], [0.066, 0.112, 0.036], v);
+  else if (season === '봄') {
+    if (month <= 4 && r < 0.10) mixTo(out, [0.78, 0.46, 0.54], [0.86, 0.66, 0.68], v);                    // 벚꽃
+    else mixTo(out, [0.140, 0.215, 0.040], [0.235, 0.290, 0.066], v);                                     // 연두
+  } else if (season === '여름') mixTo(out, [0.066, 0.124, 0.026], [0.140, 0.190, 0.040], v);
   else if (season === '가을') {
-    const late = month === 10 || month === 11 || month === 4 || month === 5 ? 1 : 0.5;
-    const hue = r < 0.3 ? 0.02 : r < 0.6 ? 0.07 : 0.12; // 빨강·주황·노랑
-    out.setHSL(late > 0.6 ? hue : 0.18 + r * 0.05, 0.7, 0.4);
-  } else out.setHSL(0.07, 0.15, 0.3 + r * 0.06); // 겨울: 앙상한 가지
-  if (snow > 0.05) out.lerp(new THREE.Color(0xf2f5f8), Math.min(0.75, snow * (deciduous ? 0.5 : 0.75)));
+    const late = month === 10 || month === 11 || month === 4 || month === 5;
+    if (!late) mixTo(out, [0.10, 0.145, 0.03], [0.26, 0.21, 0.045], v);
+    else if (r < 0.2) mixTo(out, [0.30, 0.045, 0.018], [0.42, 0.095, 0.022], v);                          // 빨강
+    else if (r < 0.42) mixTo(out, [0.36, 0.125, 0.020], [0.46, 0.20, 0.030], v);                          // 주황
+    else mixTo(out, [0.40, 0.25, 0.035], [0.52, 0.36, 0.060], v);                                         // 노랑
+  } else mixTo(out, [0.120, 0.094, 0.068], [0.185, 0.150, 0.112], v);                                     // 겨울: 앙상한 가지
+  if (snow > 0.05) out.lerp(TC.snow, Math.min(0.75, snow * (deciduous ? 0.5 : 0.75)));
   return out;
 }
 export function seasonOfMonth(month, lat) {

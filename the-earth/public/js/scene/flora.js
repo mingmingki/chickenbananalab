@@ -3,10 +3,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { treeColor } from './weather.js';
+import { PHONE } from '../device.js';
 
 const clean = g => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
 const merge = gs => { const g = mergeGeometries(gs.map(clean)); g.computeVertexNormals(); return g; };
-const ico = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => new THREE.IcosahedronGeometry(r, d).scale(sx, sy, sz).translate(x, y, z);
+// 잎 덩어리: 공을 울퉁불퉁하게 (같은 자리의 꼭짓점은 같은 만큼 밀어서 틈이 없다)
+const ico = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => {
+  const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i) / r, b = p.getY(i) / r, c = p.getZ(i) / r, h = Math.sin(Math.round(a * 50) * 12.9898 + Math.round(b * 50) * 78.233 + Math.round(c * 50) * 37.719 + x * 7 + y * 3) * 43758.5453;
+    const k = 0.90 + 0.24 * (h - Math.floor(h));
+    p.setXYZ(i, a * r * k, b * r * k, c * r * k);
+  }
+  return g.scale(sx, sy, sz).translate(x, y, z);
+};
 
 /** 종마다 [수관, 줄기] 기하 (밑동이 0) */
 export function speciesGeo() {
@@ -27,6 +37,18 @@ export function speciesGeo() {
     bush: [merge([ico(1.6, 0, 1.1, 0, 1.2, 0.8, 1.1), ico(1.1, 0.9, 0.9, 0.4)]), null],
   };
 }
+/** 멀리 있는 나무: 같은 실루엣을 아주 적은 면으로 (숲을 서너 배 빽빽하게 심을 수 있게) */
+export function liteGeo() {
+  const cone = (r, h, y) => new THREE.ConeGeometry(r, h, 5, 1, true).translate(0, y, 0);
+  return {
+    pine: merge([cone(3.4, 5.6, 4.9), cone(2.3, 5.0, 8.4)]),
+    broad: merge([ico(3.7, 0, 6.8, 0, 1.05, 0.92, 1.05, 0), ico(2.5, 1.4, 5.5, 0.9, 1.1, 0.8, 1.1, 0)]),
+    birch: ico(1.9, 0, 7.6, 0, 1, 2.0, 1, 0),
+    poplar: ico(1.6, 0, 7.6, 0, 1, 3.1, 1, 0),
+    palm: merge(Array.from({ length: 6 }, (_, k) => new THREE.PlaneGeometry(1.1, 4.2).rotateX(-Math.PI / 2).translate(0, 0, 2.1).rotateX(0.5).rotateY(k / 6 * Math.PI * 2).translate(0, 9.2, 0)).concat([new THREE.CylinderGeometry(0.2, 0.4, 9.2, 3, 1, true).translate(0, 4.6, 0)])),
+    bush: ico(1.7, 0, 1.0, 0, 1.25, 0.8, 1.1, 0),
+  };
+}
 export const TRUNK_COL = { pine: 0x5b4330, broad: 0x4f3b2a, birch: 0xe6e1d6, poplar: 0x6a5a48, palm: 0x8a7350 };
 const EVERGREEN = new Set(['pine', 'palm']);
 
@@ -44,31 +66,39 @@ export function pickSpecies(biome, kind, r, lat) {
   return 'bush';
 }
 
+// 수관에 음영: 아래·안쪽은 어둡고 꼭대기는 밝게 (잎 사이로 볕이 드는 느낌)
+function shadeCrown(g) {
+  g.computeBoundingBox();
+  const p = g.attributes.position, y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const v = 0.58 + 0.52 * Math.pow((p.getY(i) - y0) / Math.max(0.01, y1 - y0), 0.8); c[i * 3] = c[i * 3 + 1] = v; c[i * 3 + 2] = v * 0.94; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+const NEAR = PHONE ? 380 : 620;       // 이 안쪽의 나무만 자세한 모양으로 (m)
+
 export class TreeSet {
   constructor(g, n) {
-    this.g = g;
-    this.geo = speciesGeo();
-    this.crowns = {}; this.trunks = {};
-    const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+    this.g = g; this.cap = n;
+    this.geo = speciesGeo(); this.lite = liteGeo();
+    this.crowns = {}; this.trunks = {}; this.far = {};
+    const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, vertexColors: true });
+    const fm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true, side: THREE.DoubleSide });
+    const add = (geo, mat, cap, k) => { const m = new THREE.InstancedMesh(geo, mat, cap); if (k) m.userData.tree = k; m.frustumCulled = false; m.count = 0; g.add(m); return m; };
+    const nc = Math.min(n, PHONE ? 1100 : 3000);
     for (const [k, [c, tr]] of Object.entries(this.geo)) {
-      this.crowns[k] = new THREE.InstancedMesh(c, cm, n);
-      this.crowns[k].userData.tree = k;   // 누르기용 (나무 종류)
-      this.crowns[k].frustumCulled = false; this.crowns[k].count = 0;
-      g.add(this.crowns[k]);
-      if (tr) {
-        this.trunks[k] = new THREE.InstancedMesh(tr, new THREE.MeshStandardMaterial({ color: TRUNK_COL[k], roughness: 1 }), n);
-        this.trunks[k].frustumCulled = false; this.trunks[k].count = 0;
-        g.add(this.trunks[k]);
-      }
+      this.crowns[k] = add(shadeCrown(c), cm, nc, k);   // 누르기용 (나무 종류)
+      this.far[k] = add(shadeCrown(this.lite[k]), fm, n, k);
+      if (tr) this.trunks[k] = add(tr, new THREE.MeshStandardMaterial({ color: TRUNK_COL[k], roughness: 1 }), nc);
     }
+    this.nc = nc; this.fx = this.fz = 0; this.items = [];
   }
   /** list: [[x, y, z, 크기, kind, 종]] (휘기 전 자리) · P: 휘기 · sea: 계절 */
   fill(list, P, sea, biome) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const cnt = {};
-    for (const k in this.crowns) cnt[k] = 0;
-    const shade = [];
-    for (const [x, h, z, s, kind, sp] of list) {
+    const shade = [], n = Math.min(list.length, this.cap);
+    this.mats = new Float32Array(n * 16); this.cols = new Float32Array(n * 3); this.items = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const [x, h, z, s, kind, sp] = list[i];
       const r = ((s * 7919.37) % 1 + 1) % 1;
       const ever = EVERGREEN.has(sp) || (sp === 'bush' && r > 0.5);
       const bare = sea.season === '겨울' && !ever && biome !== 'tropical';
@@ -78,23 +108,39 @@ export class TreeSet {
       const [wx, wz] = P(x, z);
       p.set(wx, h - 0.3, wz);
       q.setFromAxisAngle(up, r * 6.28);
-      m.compose(p, q, sc);
-      const i = cnt[sp]++;
-      this.crowns[sp].setMatrixAt(i, m);
-      this.crowns[sp].setColorAt(i, treeColor(col, sea.season, sea.month, sea.snow, k, rr, biome === 'tropical' && sp !== 'palm' ? 'tropical' : biome === 'tropical' ? 'tropical' : biome));
-      if (this.trunks[sp]) this.trunks[sp].setMatrixAt(i, m);
-      shade.push([x, z, sc.x * (sp === 'bush' ? 0.5 : sp === 'birch' || sp === 'poplar' ? 0.6 : 1), hs * (sp === 'bush' ? 0.25 : 1)]);
+      m.compose(p, q, sc); m.toArray(this.mats, i * 16);
+      treeColor(col, sea.season, sea.month, sea.snow, k, rr, biome).toArray(this.cols, i * 3);
+      this.items[i] = sp;
+      if (x * x + z * z < 1.2e6) shade.push([x, z, sc.x * (sp === 'bush' ? 0.5 : sp === 'birch' || sp === 'poplar' ? 0.6 : 1), hs * (sp === 'bush' ? 0.25 : 1)]);
     }
-    for (const k in this.crowns) {
-      const c = this.crowns[k]; c.count = cnt[k]; c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true;
-      if (this.trunks[k]) { this.trunks[k].count = cnt[k]; this.trunks[k].instanceMatrix.needsUpdate = true; }
-    }
+    this.split(this.fx, this.fz, this.detail ?? true);
     return shade;
   }
-  set visible(v) { for (const k in this.crowns) { this.crowns[k].visible = v; if (this.trunks[k]) this.trunks[k].visible = v; } }
-  dispose() {
-    for (const k in this.crowns) {
-      for (const o of [this.crowns[k], this.trunks[k]]) if (o) { this.g.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); }
+  /** 보고 있는 자리 (fx, fz) 둘레의 나무는 자세하게, 나머지는 간단하게 나눠 담는다 */
+  split(fx, fz, detail = true) {
+    this.fx = fx; this.fz = fz; this.detail = detail;
+    const cn = {}, cf = {}, M = this.mats, C = this.cols, R2 = NEAR * NEAR;
+    for (const k in this.crowns) cn[k] = cf[k] = 0;
+    if (!M) return;
+    const put = (im, i, o) => { im.instanceMatrix.array.set(M.subarray(o * 16, o * 16 + 16), i * 16); im.instanceColor.array.set(C.subarray(o * 3, o * 3 + 3), i * 3); };
+    for (const k in this.crowns) for (const im of [this.crowns[k], this.far[k]]) im.instanceColor ||= new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count * 3), 3);
+    for (let o = 0; o < this.items.length; o++) {
+      const k = this.items[o], dx = M[o * 16 + 12] - fx, dz = M[o * 16 + 14] - fz;
+      if (detail && dx * dx + dz * dz < R2 && cn[k] < this.nc) { const i = cn[k]++; put(this.crowns[k], i, o); if (this.trunks[k]) this.trunks[k].instanceMatrix.array.set(M.subarray(o * 16, o * 16 + 16), i * 16); }
+      else put(this.far[k], cf[k]++, o);
+    }
+    for (const k in this.crowns) for (const [im, n] of [[this.crowns[k], cn[k]], [this.far[k], cf[k]], [this.trunks[k], cn[k]]]) {
+      if (!im) continue;
+      im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.boundingSphere = null;
     }
   }
+  /** 보는 자리가 꽤 옮겨졌으면 다시 나눈다. 높이 올라가면 모두 간단한 모양으로 */
+  look(x, z, distM) {
+    const d = distM < 1500;
+    if (d === this.detail && (!d || Math.hypot(x - this.fx, z - this.fz) < NEAR * 0.3)) return;
+    this.split(x, z, d);
+  }
+  get all() { return [...Object.values(this.crowns), ...Object.values(this.far), ...Object.values(this.trunks)]; }
+  set visible(v) { for (const o of this.all) o.visible = v; }
+  dispose() { for (const o of this.all) { this.g.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); } }
 }

@@ -4,12 +4,14 @@ import { R, frameAt, llToVec, localToLL } from './geo.js';
 import { glowTexture } from './space.js';
 import { Terrain, TERRAIN_R } from '../shared/terrain.js';
 import { makeBuilding, BGEO, yardPoly, yardKind, bRot, shapeOf } from './buildings.js';
-import { paintRoads, buildRoadProps, roadLampMats, signalPhase, ROAD_STYLE } from './roads.js';
+import { paintRoads, snowCover, buildRoadProps, roadLampMats, signalPhase, ROAD_STYLE } from './roads.js';
 import { TownVehicles } from './vehicles.js';
 import { buildRoadMeshes } from './roadmesh.js';
 import { People, dress } from './people.js';
 import { makeWarp, straightField } from './warp.js';
 import { TreeSet, pickSpecies } from './flora.js';
+import { bakeLand, landGrid, landMaterial, waterMaterial, riverDist, landShared } from './townland.js';
+import { GroundCover } from './grass.js';
 import { Fauna } from './fauna.js';
 import { treeColor, seasonOfMonth, WX } from './weather.js';
 import { dateOf } from '../state.js';
@@ -100,14 +102,7 @@ function withDetail(mat, k = 1 / 2.5, amp = 0.34) {
   return mat;
 }
 
-function biomeGround(lat) {
-  const a = Math.abs(lat);
-  if (a > 64) return '#a7ae98';
-  if (a > 50) return '#5e8250';
-  if (a > 36) return '#6f954f';
-  if (a > 22) return '#9a9a5e';
-  return '#5e9146';
-}
+const TOWN_NEAR = 27, TOWN_FAR = 48, MAX_LAND = PHONE ? 3 : 5;   // 이 거리(km) 안에 들면 땅을 만들고, 멀어지면 치운다 (한꺼번에 몇 마을까지)
 
 export class Cities {
   constructor(parent, meta, earthMesh) {
@@ -200,6 +195,7 @@ export class Cities {
 
   /** 정착지 목록을 반영 */
   syncTowns(state) {
+    this.detail?.setTowns([...state.settlements.values()].map(s => ({ id: s.id, lat: s.lat, lon: s.lon })));
     for (const s of state.settlements.values()) {
       let t = this.towns.get(s.id);
       if (!t) { t = this.makeTown(s); this.towns.set(s.id, t); state.dirty.buildings.add(s.id); }
@@ -217,10 +213,11 @@ export class Cities {
     const south = north.clone().negate();
     const g = new THREE.Group();
     g.matrixAutoUpdate = false;
-    // 지구 다각형 면은 실제 구보다 최대 ~200m 낮다 → 렌더링된 지표 위에 정확히 앉힌다
-    this.ray.set(up.clone().multiplyScalar(R + 5), up.clone().negate());
-    const hit = this.ray.intersectObject(this.earthMesh, false)[0];
-    const base = hit ? hit.point.length() + 0.0008 : R;
+    // 솟은 땅(relief.js) 위에 앉힌다 — 높이는 매 장면 맞춘다 (settle). 그물을 못 쓰는 기기에선 지구 다각형 면
+    // (실제 구보다 최대 ~200m 낮다)을 재서 앉힌다
+    let sea = R + 0.0008;
+    if (!this.relief?.ok) { this.ray.set(up.clone().multiplyScalar(R + 5), up.clone().negate()); const hit = this.ray.intersectObject(this.earthMesh, false)[0]; if (hit) sea = hit.point.length() + 0.0008; }
+    const base = sea + (this.relief?.liftAt(s.lat, s.lon, 0) || 0);
     const m = new THREE.Matrix4().makeBasis(east, up, south);
     m.multiply(new THREE.Matrix4().makeScale(0.001, 0.001, 0.001));
     m.setPosition(up.clone().multiplyScalar(base));
@@ -230,7 +227,7 @@ export class Cities {
     const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markerTex, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, sizeAttenuation: false }));
     marker.position.copy(up).multiplyScalar(R + 2);
     this.root.add(marker);
-    const t = { s, g, marker, base, center: up.clone().multiplyScalar(base), up, east, south, bver: 0, buildings: new THREE.Group(), bmap: new Map(), ground: null, anns: null, dots: null, ids: [], groundKey: '' };
+    const t = { s, g, marker, sea, base, center: up.clone().multiplyScalar(base), up, east, south, bver: 0, buildings: new THREE.Group(), bmap: new Map(), ground: null, anns: null, dots: null, ids: [], groundKey: '' };
     t.terrain = new Terrain(s.site);
     // 마을 전체를 함께 휘는 물결 (warp.js): 움막 시절 흙길 동네는 구불구불, 길을 닦은 동네는 반듯하게
     { const sf = straightField(s.roads); t.W = makeWarp(s.id, sf.S); t.warpKey = sf.key; }
@@ -245,121 +242,108 @@ export class Cities {
     return t;
   }
 
-  /** 자연: 산과 언덕(지형), 물(바다·강·호수), 숲. 가까워졌을 때 한 번 만든다 */
-  buildNature(t) {
-    const T = t.terrain, N = 168, TR = TERRAIN_R, step = 2 * TR / N;
-    const pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array((N + 1) * (N + 1) * 3), H = new Float32Array((N + 1) * (N + 1));
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const x = -TR + i * step, z = -TR + j * step, k = j * (N + 1) + i;
-      const rr = Math.hypot(x, z);
-      // 가장자리는 지구 표면 아래로 살짝 가라앉혀 절벽 없이 이어지게
-      const sm = T.sample(x, z);
-      const h = (sm.water === 'river' ? Math.max(0.15, sm.h) : sm.h) - 60 * Math.min(1, Math.max(0, (rr - TR * 0.955) / (TR * 0.045)));
-      H[k] = h; pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
+  /** 땅이 솟거나 가라앉으면(과장 배율·새 지형 그림) 마을도 같이 오르내린다 */
+  settle(t, dist) {
+    const lift = this.relief ? this.relief.liftAt(t.s.lat, t.s.lon, dist) : 0, base = t.sea + lift;
+    if (Math.abs(base - t.base) < 2e-6) return;
+    t.base = base;
+    t.center.copy(t.up).multiplyScalar(base);
+    t.g.matrix.setPosition(t.center); t.g.matrixWorldNeedsUpdate = true;
+    t.marker.position.copy(t.up).multiplyScalar(base + 2);
+  }
+
+  /** 자연: 산과 언덕(지형), 물(바다·강·호수), 숲. 가까워졌을 때 만든다. 화면이 멈칫하지 않게 여러 장면에 나눠서 (yield) */
+  *natureJob(t) {
+    const T = t.terrain, TR = TERRAIN_R, site = t.s.site;
+    t.snowU ||= { value: t.s.snow || 0 }; t.detailTex = detailTex();
+    const map = bakeLand(this.renderer, site);
+    t.landMap = map;
+    yield;
+    const geo = yield* landGrid(T, t.W);
+    const land = new THREE.Mesh(geo, landMaterial(this.groundTex, this.earthU, map, t));
+    land.renderOrder = -1; land.userData.terrain = true;
+    let water = null;
+    if (site?.coast || site?.lake) {
+      water = new THREE.Mesh(new THREE.CircleGeometry(TR * 0.955, 96).rotateX(-Math.PI / 2), waterMaterial(this.groundTex, this.earthU, map, t));
+      water.position.y = -0.3;
+      t.g.add(water);
     }
-    const grass = new THREE.Color(biomeGround(t.s.lat)), forest = new THREE.Color('#2f5a2e'), sand = new THREE.Color('#d9c89a'), rock = new THREE.Color('#7b7166'),
-      snow = new THREE.Color('#eef1f4'), wet = new THREE.Color('#6d6a52'), cc = new THREE.Color(), muted = new THREE.Color(biomeGround(t.s.lat)).lerp(new THREE.Color('#8a9a78'), 0.5);
-    const snowLine = t.s.site?.biome === 'snow' ? 180 : t.s.site?.biome === 'tropical' ? 900 : 520;
-    const rv0 = t.s.site?.river;
-    const snowMask = new Float32Array((N + 1) * (N + 1));
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const k = j * (N + 1) + i, h = H[k], x = pos[k * 3], z = pos[k * 3 + 2];
-      const hx = H[j * (N + 1) + Math.min(N, i + 1)] - H[j * (N + 1) + Math.max(0, i - 1)], hz = H[Math.min(N, j + 1) * (N + 1) + i] - H[Math.max(0, j - 1) * (N + 1) + i];
-      const slope = Math.hypot(hx, hz) / (2 * step);
-      const fr = T.forest(x, z, h);
-      if (h < 0.4 && !(T.sample(x, z).water === 'river' || (rv0 && h > 0))) cc.copy(wet).lerp(sand, 0.4);
-      else if (h < 2.2 && t.s.site?.coast) cc.copy(sand);
-      else { cc.copy(grass).lerp(forest, Math.min(1, fr * 1.3)); if (t.s.site?.biome === 'desert') cc.lerp(sand, 0.55); }
-      cc.lerp(rock, Math.min(1, Math.max(0, (slope - 0.35) * 2.2) + Math.max(0, (h - 260) / 300)));
-      if (h > snowLine) cc.lerp(snow, Math.min(1, (h - snowLine) / 120));
-      const edge = Math.min(1, Math.max(0, (Math.hypot(x, z) - TR * 0.8) / (TR * 0.17)));
-      cc.lerp(muted, edge * 0.7);
-      const n = 0.92 + ((i * 928371 + j * 1237) % 97) / 97 * 0.12;
-      col[k * 3] = cc.r * n; col[k * 3 + 1] = cc.g * n; col[k * 3 + 2] = cc.b * n;
-      snowMask[k] = h < 0.4 ? 0 : Math.max(0, 1 - Math.max(0, slope - 0.25) * 2.5) * (1 - edge * 0.5);
-    }
-    const idx = [];
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const cx = -TR + (i + 0.5) * step, cz = -TR + (j + 0.5) * step;
-      if (cx * cx + cz * cz > TR * TR) continue;
-      const a = j * (N + 1) + i, b = a + N + 1;
-      idx.push(a, b, a + 1, b, b + 1, a + 1);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const alpha = new Float32Array((N + 1) * (N + 1));
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const rr = Math.hypot(-TR + i * step, -TR + j * step); alpha[j * (N + 1) + i] = 1 - Math.min(1, Math.max(0, (rr - TR * 0.62) / (TR * 0.33))); }
-    geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    t.W.geo(geo);
-    const landMat = withDetail(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent: true }), 1 / 3, 0.3);
-    const ob = landMat.onBeforeCompile;
-    landMat.onBeforeCompile = sh => {
-      ob(sh);
-      sh.vertexShader = 'attribute float alpha;\nvarying float vEdgeA;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vEdgeA = alpha;');
-      sh.fragmentShader = 'varying float vEdgeA;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a *= vEdgeA;');
-    };
-    landMat.customProgramCacheKey = () => 'land-edge';
-    const land = new THREE.Mesh(geo, landMat);
-    land.renderOrder = -1;
-    land.userData.terrain = true;
-    t.baseCol = col.slice(); t.snowMask = snowMask; t.landGeo = geo; t.snowApplied = 0;
-    const water = new THREE.Mesh(new THREE.CircleGeometry(TR * 0.955, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2b6a96, transparent: true, opacity: 0.86, roughness: 0.12, metalness: 0.15 }));
-    water.position.y = -0.3;
-    t.g.add(land, water);
-    // 강: 지형 격자보다 가는 물길도 끊기지 않도록 지형 위에 덮는 띠
-    const rv = t.s.site?.river;
-    if (rv) {
-      const hGrid = (x, z) => {
-        const fx = (x + TR) / step, fz = (z + TR) / step, i = Math.max(0, Math.min(N - 1, Math.floor(fx))), j = Math.max(0, Math.min(N - 1, Math.floor(fz)));
-        const u = fx - i, v = fz - j, k = j * (N + 1) + i;
-        return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + N + 1] * (1 - u) + H[k + N + 2] * u) * v;
-      };
-      const rc = Math.cos(rv.a), rs = Math.sin(rv.a);
-      const center = u => rv.off + rv.m * Math.sin(u / 950 + rv.p) + rv.m * 0.35 * Math.sin(u / 330 + rv.p2);
-      const rp = [], ri = [];
-      let prevOk = false;
-      for (let u = -TR; u <= TR; u += 16) {
-        const v = center(u), dv = (center(u + 1) - center(u - 1)) / 2;
-        const x = u * rc - v * rs, z = u * rs + v * rc;
-        const ok = x * x + z * z < (TR * 0.95) ** 2;
-        const tx = rc - dv * rs, tz = rs + dv * rc, tl = Math.hypot(tx, tz);
-        const nx = -tz / tl, nz = tx / tl, hw = rv.w * 0.85;
-        const base = rp.length / 3;
-        const top = (px, pz) => { const i = Math.floor((px + TR) / step), j = Math.floor((pz + TR) / step); let m = -1e9; for (let dj = -1; dj <= 2; dj++) for (let di = -1; di <= 2; di++) { const ii = Math.max(0, Math.min(N, i + di)), jj = Math.max(0, Math.min(N, j + dj)); m = Math.max(m, H[jj * (N + 1) + ii]); } return m; };
-        const ry = Math.min(top(x, z), Math.max(hGrid(x, z), 0.15) + 3) + 0.35;
-        for (const sgn of [-1, 1]) { const px = x + nx * hw * sgn, pz = z + nz * hw * sgn; rp.push(px, Math.max(ry, hGrid(px, pz) + 0.35), pz); }
-        if (ok && prevOk) ri.push(base - 2, base - 1, base, base - 1, base + 1, base);
-        prevOk = ok;
+    t.g.add(land);
+    t.nature = { land, water };
+    yield;
+    // 나무: 마을에서 가까운 숲은 촘촘히, 먼 숲은 조금 성기게 큰 나무로 (숲 바닥 무늬가 빈틈을 메운다), 들판엔 드문드문
+    const trees = [], max = PHONE ? 9000 : 20000, B = site?.biome;
+    const rings = PHONE ? [[0, 900, 17, 1], [900, 2000, 27, 1.15], [2000, 3650, 45, 1.5]] : [[0, 1100, 14, 1], [1100, 2300, 21, 1.1], [2300, 3650, 33, 1.4]];
+    for (const [r0, r1, SP, big] of rings) {
+      for (let x = -r1; x < r1; x += SP) {
+        for (let z = -r1; z < r1; z += SP) {
+          const hh = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, a1 = Math.abs(hh), a2 = Math.abs((hh * 7.31) % 1);
+          const px = x + (a1 - 0.5) * SP * 1.1, pz = z + (a2 - 0.5) * SP * 1.1, rr = px * px + pz * pz;
+          if (rr > r1 * r1 || rr < r0 * r0) continue;
+          const p = T.sample(px, pz);
+          if (p.water || p.h < 1.2) continue;
+          const f = T.forest(px, pz, p.h), a3 = Math.abs((hh * 13.37 + a2 * 3.1) % 1);
+          // 숲 가장자리는 성기게 흩어지고, 들판의 나무는 몇 그루씩 모여 선다
+          const grove = Math.sin(px * 0.021 + pz * 0.013) + Math.sin(pz * 0.027 - px * 0.009) > 1.25 ? 0.16 : 0.012;
+          if (a3 > Math.min(0.96, Math.max(0, f - 0.12) * 1.75) + grove * (B === 'desert' ? 0.3 : 1)) continue;
+          if (riverDist(site, px, pz) < 7) continue;
+          const kind = f > 0.5 && p.h > 120 ? 1 : 0;
+          trees.push([px, p.h, pz, (0.62 + a2 * 0.62) * big, kind, pickSpecies(B, kind, Math.abs((hh * 29.7 + a1 * 1.7) % 1), t.s.lat)]);
+        }
+        if (trees.length > max) break;
+        yield;
       }
-      const rg = new THREE.BufferGeometry();
-      rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setIndex(ri); rg.computeVertexNormals(); t.W.geo(rg);
-      const river = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x2f74a6, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, depthWrite: false }));
-      river.renderOrder = 2;
-      t.g.add(river);
-      t.riverMesh = river;
-    }
-    // 나무 후보 (숲은 촘촘히, 들판엔 드문드문)
-    const trees = [];
-    const SP = 30;
-    for (let x = -TR * 0.9; x < TR * 0.9; x += SP) for (let z = -TR * 0.9; z < TR * 0.9; z += SP) {
-      const hh = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, r1 = Math.abs(hh), r2 = Math.abs((hh * 7.31) % 1);
-      const px = x + (r1 - 0.5) * SP, pz = z + (r2 - 0.5) * SP;
-      if (px * px + pz * pz > (TR * 0.88) ** 2) continue;
-      const p = T.sample(px, pz);
-      if (p.water || p.h < 1.2) continue;
-      const f = T.forest(px, pz, p.h);
-      if (r1 > f * 0.95 + 0.03) continue;
-      const kind = f > 0.5 && p.h > 120 ? 1 : 0, r3 = Math.abs((hh * 13.37 + r2 * 3.1) % 1);
-      trees.push([px, p.h, pz, 0.7 + r2 * 0.7, kind, pickSpecies(t.s.site?.biome, kind, r3, t.s.lat)]);
-      if (trees.length > (PHONE ? 6000 : 14000)) break;
     }
     t.treeList = trees;
     t.trees = new TreeSet(t.g, trees.length);   // 나무 종류별 (flora.js)
-    t.nature = { land, water };
     this.refreshTrees(t);
+  }
+  /** 멀어진 마을의 땅·숲을 치운다 (그림 두 장이 커서 몇 마을만 들고 있는다) */
+  dropNature(t) {
+    t.job = null;
+    const drop = o => { if (!o) return; t.g.remove(o); o.geometry.dispose(); o.material.dispose(); };
+    if (t.nature) { drop(t.nature.land); drop(t.nature.water); t.nature = null; }
+    t.landMap?.dispose(); t.landMap = null;
+    t.trees?.dispose(); t.trees = null; t.treeList = null; t.treeShade = null;
+    t.cover?.dispose(); t.cover = null;
+    t.fauna?.dispose(); t.fauna = null;
+    t.seasonKey = null;
+  }
+  /** 이 마을의 땅을 만들거나(가까움) 치운다(멀어짐). 한 장면에 몇 ms 만 쓴다 */
+  tendNature(near) {
+    near.sort((a, b) => a[0] - b[0]);
+    near.forEach(([d, t], i) => {
+      const has = t.nature || t.job;
+      if (!has && d < TOWN_NEAR && i < MAX_LAND) t.job = this.natureJob(t);
+      else if (has && (d > TOWN_FAR || i >= MAX_LAND + 1)) this.dropNature(t);
+    });
+    const t0 = performance.now(), budget = PHONE ? 6 : 8;
+    for (const [, t] of near) if (t.job) { while (performance.now() - t0 < budget) if (t.job.next().done) { t.job = null; break; } if (performance.now() - t0 >= budget) break; }
+  }
+  /** 발밑의 풀·들꽃·돌 */
+  tendCover(t, rig, dist, time) {
+    if (!t.nature || dist > 6) { if (t.cover) t.cover.update(0, 0, 1e9, time, { look: { density: 0 } }); return; }
+    const p = this._cv ||= new THREE.Vector3(), inv = this._ci ||= new THREE.Matrix4();
+    p.copy(rig.focus || t.center).applyMatrix4(inv.copy(t.g.matrix).invert());
+    t.trees?.look(p.x, p.z, rig.alt * 1000);
+    // 보는 자리까지의 거리로 정한다 (마을 한복판에서 멀리 떨어진 들판에 내려가도 풀이 난다)
+    const eye = rig.cam.position.distanceTo(rig.focus || t.center) * 1000;
+    if (eye > 330 || Math.hypot(p.x, p.z) > 3600) { if (t.cover) t.cover.update(0, 0, 1e9, time, { look: { density: 0 } }); return; }
+    t.cover ||= new GroundCover(t.g);
+    const sea = this.seasonOf(t), B = t.s.site?.biome, cold = sea.season === '겨울';
+    const G = B === 'desert' ? [0.36, 0.30, 0.13] : B === 'tropical' ? [0.10, 0.20, 0.035] : { 봄: [0.15, 0.235, 0.05], 여름: [0.12, 0.20, 0.042], 가을: [0.27, 0.225, 0.085], 겨울: [0.27, 0.225, 0.12] }[sea.season];
+    const look = { grass: (this._gc ||= new THREE.Color()).setRGB(...G), density: (B === 'desert' ? 0.16 : cold ? 0.42 : 0.82) * (1 - Math.min(0.9, sea.snow)), bloom: B === 'desert' ? 0 : sea.season === '봄' ? 0.30 : sea.season === '여름' ? 0.18 : 0, snow: Math.min(1, sea.snow) };
+    t.cover.update(p.x, p.z, eye, time, {
+      key: `${sea.season}|${Math.round(sea.snow * 8)}|${t.bver}`, look,
+      clear: (wx, wz) => {
+        // 휜 자리 → 휘기 전 자리 (두 번 되짚으면 충분하다)
+        let x = wx, z = wz; for (let k = 0; k < 3; k++) { const [qx, qz] = t.W.P(x, z); x += wx - qx; z += wz - qz; }
+        if (t.mask && Math.abs(x) < t.groundR && Math.abs(z) < t.groundR) { const S = t.maskS, i = (x + t.groundR) / (2 * t.groundR) * S | 0, j = (z + t.groundR) / (2 * t.groundR) * S | 0; if (t.mask[(j * S + i) * 4 + 3] > 60) return null; }
+        if (riverDist(t.s.site, x, z) < 9) return null;
+        const h = t.terrain.height(x, z);
+        return h < (t.s.site?.coast || t.s.site?.lake ? 0.9 : 0.3) ? null : { h: t.hAt(x, z) };
+      },
+    });
   }
 
   /** 건물과 도로가 들어선 자리의 나무는 베어진다 */
@@ -388,19 +372,8 @@ export class Cities {
     const d = dateOf(this.now || 0);
     return { season: t.s.weather?.season || seasonOfMonth(d.month, t.s.lat), month: t.s.lat < 0 ? ((d.month + 5) % 12) + 1 : d.month, snow: t.s.snow || 0, temp: t.s.weather?.temp ?? 12 };
   }
-  /** 지형에 눈을 덮거나 걷어낸다 */
-  applySnow(t) {
-    if (!t.landGeo) return;
-    const snow = t.s.snow || 0;
-    if (Math.abs(snow - t.snowApplied) < 0.04) return;
-    t.snowApplied = snow;
-    const col = t.landGeo.attributes.color.array, base = t.baseCol, mask = t.snowMask;
-    for (let k = 0; k < mask.length; k++) {
-      const a = Math.min(0.92, snow * 1.1) * mask[k];
-      col[k * 3] = base[k * 3] * (1 - a) + 0.95 * a; col[k * 3 + 1] = base[k * 3 + 1] * (1 - a) + 0.965 * a; col[k * 3 + 2] = base[k * 3 + 2] * (1 - a) + 0.98 * a;
-    }
-    t.landGeo.attributes.color.needsUpdate = true;
-  }
+  /** 지형에 눈을 덮거나 걷어낸다 (땅 재질이 이 값으로 그린다) */
+  applySnow(t) { if (t.snowU) t.snowU.value = t.s.snow || 0; }
 
   /** 정착지 하나의 건물/지면 다시 만들기 */
   rebuild(state, sid) {
@@ -447,7 +420,7 @@ export class Cities {
       // 입체 노면·보도 (가까이서도 또렷하게)
       if (t.roadMesh) { t.g.remove(t.roadMesh.grp); t.roadMesh.grp.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
       t.roadMesh = buildRoadMeshes(this.roadsOf(s, real), works, t.hAt, { signals: s.signals });
-      t.roadMesh.snow.value = s.snow || 0;
+      t.roadMesh.snow.value = snowCover(s.snow || 0);
       t.W.tree(t.roadMesh.grp);
       t.g.add(t.roadMesh.grp);
       this.colorRoadTrees(t);
@@ -479,10 +452,7 @@ export class Cities {
   rewarp(t, sf) {
     t.W = makeWarp(t.s.id, sf.S); t.warpKey = sf.key;
     const drop = o => { if (!o) return; t.g.remove(o); if (o.geometry && !SHARED.has(o.geometry)) o.geometry.dispose(); };
-    if (t.nature) { drop(t.nature.land); drop(t.nature.water); t.nature = null; }
-    drop(t.riverMesh); t.riverMesh = null;
-    t.trees?.dispose(); t.trees = null; t.treeList = null;
-    t.fauna?.dispose(); t.fauna = null;
+    this.dropNature(t);
     if (t.ground) { drop(t.ground); t.ground.material.map?.dispose(); t.ground = null; t.groundR = 0; }
     if (t.shadow) { drop(t.shadow.mesh); t.shadow.tex.dispose(); t.shadow = null; }
     if (t.roadProps) { t.g.remove(t.roadProps.grp); t.roadProps.grp.traverse(o => o.dispose?.()); t.roadProps = null; }
@@ -657,11 +627,12 @@ export class Cities {
     const px = v => (v + rg) / (2 * rg) * S, sc = S / (2 * rg);
     g.clearRect(0, 0, S, S);
     const off = CELL / 2;
-    const snow = t.s.snow || 0, sea = this.seasonOf(t);
+    const snow = t.s.snow || 0, cover = snowCover(snow), sea = this.seasonOf(t);
     // 광장: 농경 시대부터. 원시 시대엔 모닥불 둘레만 밟혀 흙이 드러난다
     if (era >= 1) {
-      g.fillStyle = era >= 3 ? '#b9b2a4' : '#b09a74';
-      g.beginPath(); g.arc(px(off), px(off), 18 * sc, 0, 6.28); g.fill();
+      g.fillStyle = era >= 3 ? '#a8a294' : '#9c8a69';
+      for (const [r, a] of [[20.5, 0.25], [19.2, 0.45], [18, 1]]) { g.globalAlpha = a; g.beginPath(); g.arc(px(off), px(off), r * sc, 0, 6.28); g.fill(); }
+      g.globalAlpha = 1;
     } else {
       for (const b of blds) if (b.type === 'campfire' && b.done) {
         const gr = g.createRadialGradient(px(b.x), px(b.z), 0, px(b.x), px(b.z), 11 * sc);
@@ -670,10 +641,10 @@ export class Cities {
       }
     }
     // 건물 바닥과 밭 (밭은 계절 따라: 봄 갈아엎은 흙, 여름 초록, 가을 누런 벼, 겨울 빈 밭)
-    const fieldCol = { 봄: ['#8a7350', '#7fa83a'], 여름: ['#5f9a35', '#79a83a'], 가을: ['#d2b24a', '#c9a23f'], 겨울: ['#8b7a5e', '#7d6c52'] }[sea.season] || ['#c9b24f', '#7fa83a'];
+    const fieldCol = { 봄: ['#7d6a4a', '#6f8040'], 여름: ['#54702f', '#6b7d3a'], 가을: ['#b39a50', '#a58c44'], 겨울: ['#83735a', '#766750'] }[sea.season] || ['#ab9a55', '#6f8040'];
     // 논: 벼농사 고장 (동아시아·동남아·남아시아) — 봄엔 물을 대고, 여름엔 푸르고, 가을엔 누렇다
     const rice = t.s.lon > 60 && t.s.lon < 150 && Math.abs(t.s.lat) < 42;
-    const paddyCol = { 봄: '#7f9eaa', 여름: '#4f9a3c', 가을: '#d6b445', 겨울: '#8d7d60' }[sea.season] || '#4f9a3c';
+    const paddyCol = { 봄: '#6d858a', 여름: '#55752f', 가을: '#b7994a', 겨울: '#85765b' }[sea.season] || '#55752f';
     // 건물 좌표 기준 점 (x, z) → 화면, 건물이 틀어 앉은 만큼 돌려서
     const toPx = (b, rot) => ([x, z]) => { const c = Math.cos(rot), sn = Math.sin(rot); return [px(b.x + x * c + z * sn), px(b.z - x * sn + z * c)]; };
     const path = pts => { g.beginPath(); pts.forEach(([x, z], k) => (k ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
@@ -703,18 +674,20 @@ export class Cities {
           const ang = (hash(b.id * 17) - 0.5) * 1.2, cx0 = px(b.x), cz0 = px(b.z), L = Math.max(ww, dd);
           for (let k = -L; k < L; k += 2.5 * sc) { g.beginPath(); g.moveTo(cx0 + Math.cos(ang) * -L - Math.sin(ang) * k, cz0 + Math.sin(ang) * -L + Math.cos(ang) * k); g.lineTo(cx0 + Math.cos(ang) * L - Math.sin(ang) * k, cz0 + Math.sin(ang) * L + Math.cos(ang) * k); g.stroke(); }
         }
-        if (snow > 0.05) { g.fillStyle = `rgba(244,247,250,${Math.min(0.85, snow)})`; g.fillRect(x0, z0, ww, dd); }
+        if (cover > 0.02) { g.fillStyle = `rgba(206,211,219,${cover})`; g.fillRect(x0, z0, ww, dd); }
         g.restore();
-        g.strokeStyle = rice && b.done ? '#6f6a45' : 'rgba(90,70,40,0.6)'; g.lineWidth = Math.max(1.2, 1.2 * sc); path(pts); g.stroke();
+        // 밭둑: 풀밭으로 번지는 흙 가장자리
+        g.lineJoin = 'round';
+        for (const [w, a] of [[5, 0.10], [3.2, 0.18], [1.4, 0.5]]) { g.strokeStyle = `rgba(104,88,54,${a})`; g.lineWidth = Math.max(1.2, w * sc); path(pts); g.stroke(); }
       } else if (yardKind(b)) {
         // 옛 집 마당: 들쭉날쭉한 마당 + 한쪽에 텃밭 (담장은 3D로 세운다)
         const rot = bRot(b);
         const pts = yardPoly(b).map(toPx(b, rot));
-        g.fillStyle = snow > 0.3 ? '#e9edf0' : era >= 4 ? '#b9b0a0' : '#b8a27c'; path(pts); g.fill();
+        g.fillStyle = snow > 0.3 ? '#cfd4db' : era >= 4 ? '#b9b0a0' : '#b8a27c'; path(pts); g.fill();
         if (hash(b.id * 23) < 0.6 && snow < 0.3) {
           const side = hash(b.id * 29) < 0.5 ? -1 : 1;
           const gx = side * (b.w / 2 + 2.6), patch = [[gx - 1.8, -3], [gx + 1.8, -3], [gx + 1.8, 3], [gx - 1.8, 3]].map(toPx(b, rot));
-          g.fillStyle = sea.season === '겨울' ? '#7d6c52' : '#5b8a34'; path(patch); g.fill();
+          g.fillStyle = sea.season === '겨울' ? '#7d6c52' : '#506b2e'; path(patch); g.fill();
           g.strokeStyle = 'rgba(60,40,20,0.4)'; g.lineWidth = 1; path(patch); g.stroke();
         }
       } else {
@@ -723,7 +696,7 @@ export class Cities {
         const big = (b.w + b.d) > 40;
         const kind = this.meta.buildings[b.type]?.kind;
         if ((kind === 'home' || kind === 'civic') && era >= 4 && snow < 0.3) {
-          g.fillStyle = '#6f9a4a'; g.beginPath(); g.roundRect(x - 2.5 * sc, z - 2.5 * sc, w + 5 * sc, d + 5 * sc, r + 2.5 * sc); g.fill();
+          g.fillStyle = '#66793f'; g.beginPath(); g.roundRect(x - 2.5 * sc, z - 2.5 * sc, w + 5 * sc, d + 5 * sc, r + 2.5 * sc); g.fill();
         }
         g.fillStyle = era >= 4 ? 'rgba(150,150,150,0.85)' : 'rgba(120,100,70,0.55)';
         g.beginPath(); g.roundRect(x, z, w, d, big ? r * 0.4 : r); g.fill();
@@ -737,6 +710,10 @@ export class Cities {
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, S, S);
     g.globalCompositeOperation = 'source-over';
     t.groundTex.needsUpdate = true;
+    // 풀이 나면 안 되는 곳 (길·마당·밭): 작게 줄인 그림의 투명도로 안다
+    const M = t.maskS = 256, mc = this.maskCv ||= Object.assign(document.createElement('canvas'), { width: M, height: M }), mg = mc.getContext('2d', { willReadFrequently: true });
+    mg.clearRect(0, 0, M, M); mg.drawImage(c, 0, 0, M, M);
+    t.mask = mg.getImageData(0, 0, M, M).data;
   }
 
   /** 가로수 색도 계절을 따른다 */
@@ -791,7 +768,6 @@ export class Cities {
     this.nearest = null;
     const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     this.selMarker.visible = false;
-    this.builtThisFrame = false;
     this.shadowedThisFrame = false;
     // 최근 대화 (말풍선)
     const nowMin = state.now();
@@ -802,22 +778,22 @@ export class Cities {
       if (!talkLine.has(c.a) && !talkLine.has(c.b)) talkLine.set(Math.min(c.a, c.b), c.line);
     }
     let bubbles = 0;
-    const near = [];
+    const near = [], around = [];
+    landShared.day.value = 1 - this.night; landShared.time.value = time;
     for (const t of this.towns.values()) {
       const dist = camPos.distanceTo(t.center);
+      if (dist < 2500) this.settle(t, dist);
       if (dist < 40) near.push([dist, t.s.id]);
       const facing = t.up.dot(p.copy(camPos).sub(t.center)) > -50;
       t.g.visible = dist < 900 && facing;
       // 멀어지면 마을 둘레 지형 조각은 지구 표면 속으로 녹아든다 (둥근 경계가 보이지 않게)
       if (t.nature) {
-        const fade = Math.min(1, Math.max(0, (21 - dist) / 11));
-        const L = t.nature.land, Wt = t.nature.water;
-        L.material.opacity = fade; L.visible = fade > 0.01;
-        Wt.material.opacity = 0.86 * fade; Wt.visible = fade > 0.01;
-        if (t.riverMesh) { t.riverMesh.material.opacity = 0.92 * fade; t.riverMesh.visible = fade > 0.01; }
-        if (t.trees) t.trees.visible = fade > 0.25;
-      }
-      if (t.g.visible && !t.nature && dist < 600 && !this.builtThisFrame) { this.buildNature(t); this.builtThisFrame = true; }
+        const fade = Math.min(1, Math.max(0, (24 - dist) / 9));
+        t.born = Math.min(1, (t.born || 0) + 0.05);            // 막 만든 땅은 스르르 나타난다
+        for (const m of [t.nature.land, t.nature.water]) if (m) { m.material.opacity = fade * t.born; m.visible = fade > 0.01; }
+        if (t.trees) t.trees.visible = fade > 0.3;
+      } else t.born = 0;
+      if (t.g.visible && dist < 80 || t.nature || t.job) around.push([dist, t]);
       if (t.g.visible && (!this.nearest || dist < this.nearest.dist)) this.nearest = { t, dist };
       // 계절·눈이 바뀌면 나무 색과 눈 덮인 땅·지붕을 다시
       if (t.g.visible && t.nature) {
@@ -826,7 +802,7 @@ export class Cities {
         if (sk !== t.seasonKey) {
           t.seasonKey = sk;
           this.refreshTrees(t); this.colorRoadTrees(t); this.applySnow(t);
-          if (t.roadMesh) t.roadMesh.snow.value = sea.snow || 0;
+          if (t.roadMesh) t.roadMesh.snow.value = snowCover(sea.snow || 0);
           const snowB = Math.round(Math.min(1, sea.snow) * 4) / 4, cold = sea.season === '겨울' || sea.temp < 6;
           if (t.snowB !== undefined && (snowB !== t.snowB || cold !== t.cold)) state.dirty.buildings.add(t.s.id);
         }
@@ -946,6 +922,8 @@ export class Cities {
       t.dots.geometry.attributes.color.needsUpdate = true;
       t.dots.visible = showDots;
     }
+    this.tendNature(around);
+    if (this.nearest) this.tendCover(this.nearest.t, rig, this.nearest.dist, time);
     this.viewSids = near.sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);
     return labels;
   }
@@ -1017,16 +995,18 @@ export class Cities {
     for (const t of this.towns.values()) {
       if (!t.g.visible) continue;
       const objs = [];
-      if (t.trees) for (const k in t.trees.crowns) if (t.trees.crowns[k].count && t.trees.crowns[k].visible) objs.push(t.trees.crowns[k]);
-      if (t.riverMesh?.visible) objs.push(t.riverMesh);
-      if (t.nature?.water?.visible) objs.push(t.nature.water);
+      if (t.trees) for (const o of t.trees.all) if (o.userData.tree && o.count && o.visible) objs.push(o);
+      const L = t.nature?.land, Wt = t.nature?.water;
+      if (Wt?.visible) objs.push(Wt);
+      if (L?.visible) objs.push(L);
       if (!objs.length) continue;
       const hits = raycaster.intersectObjects(objs, false);
       if (!hits.length) continue;
       const hit = hits[0], o = hit.object;
       if (best && hit.distance >= best.distance) continue;
       if (o.userData.tree) best = { distance: hit.distance, kind: 'tree', sp: o.userData.tree, sid: t.s.id };
-      else best = { distance: hit.distance, kind: 'water', river: o === t.riverMesh, sid: t.s.id };
+      else if (o === Wt) best = { distance: hit.distance, kind: 'water', river: false, sid: t.s.id };
+      else if (hit.uv && riverDist(t.s.site, hit.uv.x, hit.uv.y) < 6) best = { distance: hit.distance, kind: 'water', river: true, sid: t.s.id };   // 땅의 uv = 휘기 전 자리
     }
     return best;
   }
