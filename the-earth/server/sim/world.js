@@ -33,6 +33,7 @@ import { getCountry, randomLandPoint, seaNear } from '../geo.js';
 import { RELATION_NAMES, SKILLS } from './data.js';
 import { popTarget } from './capacity.js';
 import { joyHourly } from './joy.js';
+import { realmTick, realmDaily, modsOf, civOut } from './realm.js';
 import { lifeCard, closeLife, applyLegacy } from './lifecard.js';
 import { createDaily, cultureMood, pruneCreations, creationsOf, townCulture } from './culture.js';
 
@@ -351,6 +352,7 @@ export class World {
 
   // ── 기술 ──
   addTech(c, pts, src = 'etc') {
+    if (c.nation && src !== 'realm') pts *= modsOf(this, c).tech;   // 자원과 정책의 보탬 (realm.js)
     c.tech += pts;
     if (this.techSrc) this.techSrc[src] = (this.techSrc[src] || 0) + pts;
     // 기술 수치는 거의 매 순간 조금씩 오른다: 화면에는 15초마다 한 번만 (나라가 많으면 매 틱 보내기엔 크다)
@@ -1429,6 +1431,7 @@ export class World {
     for (const co of this.companies.values()) { companyDaily(this, co); if (!co.dead) kitchenDaily(this, co); }
     for (const c of Object.values(this.countries)) this.countryDaily(c);
     nationsDaily(this);
+    realmDaily(this);   // 자원·정책·이웃의 움직임·문명 지수
     for (const s of this.settlements.values()) s.pop = this.residents(s.id).length;
     this.rebuildResidents();
     let n = 0; for (const a of this.anns.values()) if (a.alive) n++;
@@ -1448,7 +1451,7 @@ export class World {
     for (const s of this.settlements.values()) if (s.fireAt || s.fireOff) safetyTick(this, s);
     askTick(this);
     const m5 = Math.floor(this.clock / 5);
-    if (m5 !== this.last5) { this.last5 = m5; firstDayTick(this); }
+    if (m5 !== this.last5) { this.last5 = m5; firstDayTick(this); realmTick(this); }
     const hr = Math.floor(this.clock / 60);
     if (hr !== this.lastHour) { this.lastHour = hr; challengeHourly(this); joyHourly(this); }
     const day = Math.floor(this.clock / DAY);
@@ -1469,7 +1472,7 @@ export class World {
     return {
       v: 1, id: this.id, name: this.name, created: this.created, timeScale: this.timeScale, clock: this.clock, nextIdV: this.nextIdV, paused: !!this.paused, worldSeeded: this.worldSeeded, seededFor: this.seededFor,
       nextEventId: this.nextEventId, countries: this.countries, settlements: [...this.settlements.values()], buildings: [...this.buildings.values()],
-      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], hunt: this.hunt || null, birthCredit: this.birthCredit || 0, lifeV: this.lifeV || 2, players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
+      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], hunt: this.hunt || null, realm: this.realm || null, birthCredit: this.birthCredit || 0, lifeV: this.lifeV || 2, players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
     };
   }
   static fromJSON(o) {
@@ -1484,6 +1487,7 @@ export class World {
     w.creations = new Map((o.creations || []).map(c => [c.id, c]));
     w.bets = o.bets || [];
     w.hunt = o.hunt || null;
+    w.realm = o.realm || null;
     w.birthCredit = o.birthCredit || 0;
     w.events = o.events || [];
     w.chat = o.chat || [];
@@ -1599,6 +1603,7 @@ export class World {
       drel: Object.fromEntries(Object.entries(c.drel || {}).map(([k, v]) => [k, Math.round(v)])),
       leader: L ? { id: L.id, name: L.name, title: leaderTitle(c) } : null, pop: c.pop, treasury: Math.round(c.treasury), tax: Math.round(c.tax * 100),
       discoveries: c.discoveries, capital: c.capital, history: c.history.slice(-40), founded: c.founded, topEdu: c.topEdu || 0,
+      civ: civOut(c),
       media: mediaOut(this, c),
       faiths: religionOut(c),
     };

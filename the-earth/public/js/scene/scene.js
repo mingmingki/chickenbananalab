@@ -1,7 +1,7 @@
 // 3D 세계: 렌더러, 우주, 지구, 도시, 카메라, 선택, 인트로 연출
 import * as THREE from 'three';
 import { EarthVectors, decodeLine } from './vectors.js';
-import { R, D2R, vecToLL, llToVec } from './geo.js';
+import { R, D2R, vecToLL, llToVec, arcAt } from './geo.js';
 import { buildEarthTextures, makeEarth, paintLights, countryIndexAt, loadEarthData } from './earth.js';
 import { geoLabels } from './geolabels.js';
 import { dateOf } from '../state.js';
@@ -116,8 +116,8 @@ export class World3D {
       return;
     }
     if (this.mode !== 'observe') return;
-    // 보물찾기 중에는 지구 위의 자리를 고른다 (ui/joy.js)
-    if (this.onHuntPick) { const ll = this.earthHit(e); if (ll) this.onHuntPick(ll); return; }
+    // 보물찾기·나랏일 지도에서는 지구 위의 자리를 고른다 (ui/joy.js, ui/realm.js)
+    if (this.onHuntPick) { const ll = this.earthHit(e); if (ll) this.onHuntPick(ll, e); return; }
     // 이름표를 누르면 멀리서도 그 앤에게 날아가 따라간다
     const tag = this.labels.hitAnn(e.clientX, e.clientY, e.pointerType === 'mouse' ? 2 : 8);
     if (tag) return (this.onAnnTag || this.onAnnPick)?.(tag);
@@ -230,6 +230,22 @@ export class World3D {
     this.camera.setViewOffset(w, h, 0, this.lift * h, w, h);
   }
 
+  /** 지구 위에 활 모양의 길을 그린다 [{ a: [위도, 경도], b, color }] (나랏일의 원정 길). null 이면 지운다 */
+  setPaths(list) { this.paths = list?.length ? list : null; this._pathAlt = 0; if (!this.paths) this.clearPaths(); }
+  clearPaths() { if (!this.pathG) return; for (const m of this.pathG.children) { m.geometry.dispose(); m.material.dispose(); } this.scene.remove(this.pathG); this.pathG = null; }
+  drawPaths() {
+    const alt = Math.max(300, this.rig.alt);
+    // 멀어지거나 가까워지면 굵기를 다시 맞춘다 (화면에서 늘 비슷한 굵기로 보이게)
+    if (this._pathAlt && alt / this._pathAlt < 1.35 && this._pathAlt / alt < 1.35) return;
+    this._pathAlt = alt; this.clearPaths();
+    this.pathG = new THREE.Group();
+    for (const p of this.paths) {
+      const curve = new THREE.CatmullRomCurve3(Array.from({ length: 33 }, (_, i) => arcAt(p.a, p.b, i / 32)));
+      this.pathG.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, alt / 520, 5), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.85 })));
+    }
+    this.scene.add(this.pathG);
+  }
+
   loop(ts = 0) {
     requestAnimationFrame(this.loop);
     // 휴대폰: 만지거나 움직이는 동안은 초당 60장으로 부드럽게, 가만히 있을 땐 30장 (배터리·발열)
@@ -320,6 +336,7 @@ export class World3D {
     }
     this.updateRockets();
     if (this.mode === 'observe' || this.mode === 'pick-country') labels.push(...geoLabels(alt));
+    if (this.paths) this.drawPaths();
     if (this.extraLabels) labels.push(...this.extraLabels);
     this.labels.update(labels, this.camera, this.renderer.domElement.clientWidth, this.renderer.domElement.clientHeight);
     this.renderer.render(this.scene, this.camera);

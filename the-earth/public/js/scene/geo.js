@@ -12,6 +12,13 @@ export function vecToLL(v) {
   const r = v.length();
   return { lat: Math.asin(THREE.MathUtils.clamp(v.y / r, -1, 1)) * R2D, lon: Math.atan2(v.x, v.z) * R2D };
 }
+/** 두 곳을 잇는 활 모양 길 위의 점 (t: 0 = a, 1 = b). 멀수록 높이 난다 */
+export function arcAt(a, b, t, out = new THREE.Vector3()) {
+  const p = llToVec(a[0], a[1], 1), q = llToVec(b[0], b[1], 1), w = Math.acos(THREE.MathUtils.clamp(p.dot(q), -1, 1)), s = Math.sin(w);
+  if (s < 1e-6) return out.copy(p).multiplyScalar(R + 20);
+  out.copy(p).multiplyScalar(Math.sin((1 - t) * w) / s).addScaledVector(q, Math.sin(t * w) / s);
+  return out.setLength(R + 20 + Math.sin(Math.PI * t) * w * R * 0.16);
+}
 /** 지표의 국소 좌표계: up(법선), east, north */
 export function frameAt(lat, lon) {
   const up = llToVec(lat, lon, 1);

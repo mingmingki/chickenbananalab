@@ -442,6 +442,7 @@ export function tutorial({ hasMine = true } = {}) {
     ...(hasMine ? [{ sel: '#hud [data-act=asks]', text: '<b>💭 앤이 묻는다</b> — 첫 일, 고백·결혼, 부족 싸움, 족장 도전, 나라 이름 같은 갈림길에서 앤이 여기로 물어 와요. 당신의 답은 <b>마음속 목소리의 조언</b>일 뿐, 앤은 성격대로 다르게 할 수도 있어요. 시간 안에 답이 없으면 <b>아무거나</b> 골라요. <b>지금 첫 질문이 와 있을 거예요!</b>' }] : []),
     ...(hasMine ? [{ sel: '#left-body .wh-card', text: '<b>💬 속삭임</b> — 질문을 기다리지 않고 <b>내가 먼저</b> 한마디 건넬 수 있어요: "그 친구에게 말 걸어 봐", "노래 하나 지어 봐", "궁리해 봐"… 앤이 내켜 할수록 잘 따르고, 어떻게 됐는지 알려 줘요. 아래 <b>🎯 도전</b>을 이루면 별과 속삭임을 더 받아요.' }] : []),
     ...(hasMine ? [{ sel: '#joy-fab', text: '<b>🎁 오늘의 놀이</b> — 날마다 선물, 지구에 숨은 <b>보물찾기</b>, 앤과 함께하는 <b>낚시</b>, 짐승과 새를 모으는 <b>도감</b>이 여기 있어요. 모은 별은 앤과 마을에 쓸 수 있어요.' }] : []),
+    ...(hasMine ? [{ sel: '#realm-fab', text: '<b>🚩 나랏일</b> — 우리 나라의 길을 <b>당신이</b> 정해요. 세계 곳곳의 <b>자원 땅</b>에 군대를 보내고, 작전 카드로 싸우고, 날마다 <b>정책</b>을 골라 <b>문명 지수</b>를 세계 1위로 끌어올려 보세요. 첫 원정은 1분이면 닿아요!' }] : []),
     { sel: '#hud [data-act=fame]', text: '<b>🏆 명예의 전당</b> — 다른 플레이어와 별·가문·퍼진 작품을 겨루고, 세상에서 가장 널리 불리는 노래를 볼 수 있어요.' },
     { text: '<b>집을 누르면</b> 누가 살고 지금 뭘 하는지, <b>이름표를 누르면</b> 멀리서도 그 앤에게 날아가요. 앤 창의 <b>📤</b> 를 누르면 그 순간을 그림 카드로 친구에게 보낼 수 있어요.' },
     { sel: '#hud [data-act=inbox]', text: '내 앤의 탄생·결혼·죽음 같은 큰 소식과 <b>🏆 업적</b>이 여기에 쌓여요.' },
@@ -464,6 +465,8 @@ export function tutorial({ hasMine = true } = {}) {
     // 휴대폰에서는 열린 창이 놀이 단추를 덮는다 — 가리키는 동안만 맨 위로 올린다
     document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on'));
     el?.classList.add('coach-on');
+    // 목록 안에서 아래로 밀려 있는 카드는 끌어 올려 보여 준다
+    if (st.sel?.startsWith('#left-body ')) el?.scrollIntoView({ block: 'nearest' });
     const r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
     ov.classList.toggle('dim', !(r && r.width));
     const bw = Math.min(r && r.width ? 340 : 380, innerWidth - 24);
@@ -483,14 +486,16 @@ export function tutorial({ hasMine = true } = {}) {
       hole.style.cssText = 'display:none';
       x = (innerWidth - bw) / 2; y = Math.max(M, innerHeight * 0.38 - bh / 2);
     }
+    // 무엇을 가리키든 '다음' 단추는 늘 화면 안에
+    y = Math.max(M, Math.min(innerHeight - bh - M, y));
     bub.style.cssText = `left:${x}px;top:${y}px;width:${bw}px`;
   };
-  const end = () => { ov.remove(); document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
+  const end = () => { removeEventListener('resize', show); ov.remove(); document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
   ov.onclick = e => {
     const c = e.target.closest('[data-c]')?.dataset.c;
     if (c === 'skip') return end();
     if (c === 'next') { sound.sfx('click'); if (++i >= steps.length) return end(); show(); }
   };
-  addEventListener('resize', show, { once: true });
+  addEventListener('resize', show);
   show();
 }

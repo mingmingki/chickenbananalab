@@ -94,3 +94,30 @@ export function saveSession(s) {
 export function forgetSession(serverId, token) {
   try { localStorage.setItem(KEY, JSON.stringify(loadSessions().filter(x => !(x.serverId === serverId && x.token === token)))); } catch { /* */ }
 }
+
+// 주소 옮기기: 손님으로 하던 게임은 그 주소의 브라우저에만 저장되므로, 새 주소로 갈 때 링크에 실어 보낸다.
+// '#' 뒤는 서버로 전송되지 않는다. 받은 쪽은 정해진 칸만 읽고, 이미 있는 게임은 건드리지 않는다.
+const FIELDS = ['serverId', 'token', 'playerName', 'country', 'countryName'];
+export function moveLink(home) {
+  const list = loadSessions().map(s => Object.fromEntries(FIELDS.filter(k => s[k] != null).map(k => [k, s[k]])));
+  if (!list.length) return home + '/';
+  const b = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(list)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${home}/#move=${b}`;
+}
+/** 옛 주소에서 넘어왔으면 게임을 받아 둔다 → 받은 개수 */
+export function takeMoved() {
+  const m = location.hash.match(/^#move=([\w-]{1,20000})$/);
+  if (!m) return 0;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    const have = new Set(loadSessions().map(s => s.token));
+    let n = 0;
+    for (const x of (Array.isArray(list) ? list.slice(0, 12) : []).reverse()) {
+      if (typeof x?.serverId !== 'string' || typeof x.token !== 'string' || have.has(x.token)) continue;
+      saveSession(Object.fromEntries(FIELDS.filter(k => typeof x[k] === 'string' && x[k].length <= 200).map(k => [k, x[k]])));
+      n++;
+    }
+    return n;
+  } catch { return 0; }
+}

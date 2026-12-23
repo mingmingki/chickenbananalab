@@ -1,6 +1,6 @@
 // The Earth — 화면 흐름: 인트로 → 서버 → 나라 → 앤 만들기 → 관찰
 import { state, fmtDate } from './state.js';
-import { api, auth, Live, loadSessions, saveSession, forgetSession, SERVER, NATIVE } from './net.js';
+import { api, auth, Live, loadSessions, saveSession, forgetSession, moveLink, takeMoved, SERVER, NATIVE } from './net.js';
 import { World3D } from './scene/scene.js';
 import { hydrateIcons } from './ui/icons.js';
 import { autoDecorate } from './ui/decorate.js';
@@ -11,6 +11,7 @@ import { sound } from './audio.js';
 import { account, accountModal, settingsModal, inboxModal, recapModal, reportModal, tutorial, tutorialDone, googleReturn, sheet } from './ui/extras.js';
 import { whisperSheet, whisperReply, fameSheet, treeSheet } from './ui/play.js';
 import { Joy } from './ui/joy.js';
+import { Realm } from './ui/realm.js';
 import { shareCard, annLink } from './ui/share.js';
 // 휴대폰 세로 화면: 아래쪽 시트에 가리지 않게 지구를 위로 올린다
 const phoneLift = v => (innerWidth <= 860 && innerHeight > innerWidth ? v : 0);
@@ -95,7 +96,19 @@ async function boot() {
   }, 200);
   // 버튼 누르는 소리
   addEventListener('click', e => { if (e.target.closest('.btn, .tabs button, .seg button')) sound.sfx('click'); }, true);
+  const moved = takeMoved();
   intro();
+  if (moved) setTimeout(() => toast('하던 게임을 새 주소로 옮겨 왔어요. 이어하기를 눌러 주세요'), 1200);
+  moveBar();
+}
+/** 임시 주소로 들어왔고 정해진 새 주소가 있으면, 하던 게임째 옮겨 갈 길을 첫 화면에 보여 준다 */
+function moveBar() {
+  if (!meta.home || NATIVE || !location.hostname.endsWith('.trycloudflare.com') || new URL(meta.home).host === location.host) return;
+  const a = document.createElement('a');
+  a.className = 'update-bar move-bar';
+  a.href = meta.home; a.textContent = '새 주소로 이사했어요 — 하던 게임 그대로 옮기기';
+  a.onclick = () => { a.href = moveLink(meta.home); };
+  $('#intro').appendChild(a);
 }
 
 // ── 계정 ──
@@ -518,6 +531,11 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
         title: `${x.title.n} — ${x.score}점`, sub: `${x.age}세 · ${x.rank}`, lines: [x.title.d, ...(x.bright ? [`가장 빛난 순간: ${x.bright}`] : []), ...x.lines], foot: ctx.server?.name || '', url: annLink(ctx.server.id, x.id),
       }, { modal, toast: t => hud.toast(t) }),
     });
+  }
+  // 나랏일: 요충지·원정·정책·외교·문명 지수 (구경꾼은 지도와 순위만)
+  {
+    const base = `/api/servers/${ctx.server.id}/realm`, tk = ctx.session?.token;
+    hud.realm = new Realm({ hud, w3d, state, sheet, sound, api: { get: () => api(tk ? `${base}?token=${encodeURIComponent(tk)}` : base), post: (k, b = {}) => api(`${base}/${k}`, { token: tk, ...b }) } });
   }
   // 예측 대결 (구경꾼도 볼 수 있다)
   hud.betApi = { get: () => api(`/api/servers/${ctx.server.id}/bets${ctx.session ? `?token=${encodeURIComponent(ctx.session.token)}` : ''}`) };

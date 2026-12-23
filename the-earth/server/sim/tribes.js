@@ -15,6 +15,7 @@ import { leaveJob, setJob } from './economy.js';
 import { consult } from './dilemma.js';
 import { openBet, resolveBet, voidBet } from './bets.js';
 import { INDUSTRIES, BUILDINGS } from './data.js';
+import { strength, warBattle, warSpoils, truce } from './realm.js';
 
 // ── 땅 이름: 나라가 서기 전에는 땅을 지형으로 부른다 ──
 const LAND = {
@@ -340,7 +341,7 @@ function power(world, fs, L, home, known) {
   const k = 1 + (known.includes('석기 도구') ? 0.1 : 0) + (known.includes('사냥 기술') ? 0.15 : 0) + (known.includes('매듭과 밧줄') ? 0.05 : 0) + (known.includes('바퀴') ? 0.05 : 0);
   return fs.reduce((s, a) => s + 0.6 + a.ab.ath / 120 + a.sk.athletics / 250, 0) * (1 + (L?.sk.leadership || 0) / 250) * (home ? 1.25 : 1) * k;
 }
-function hurt(world, a, deathOk, cause) {
+export function hurt(world, a, deathOk, cause) {
   if (deathOk && !a.owner && chance(0.5)) { world.die(a, cause); return 'dead'; }
   a.sick = Math.max(a.sick || 0, 0.6 + rand() * 0.8);
   a.health = clamp(a.health - 15 - rand() * 15);
@@ -694,20 +695,18 @@ function nationPower(world, c, share) {
   const people = [...world.anns.values()].filter(a => a.alive && a.country === c.code && !a.travel && ageOf(a, world.clock) >= 18 && ageOf(a, world.clock) <= 45 && (a.sick || 0) < 0.5 && pref(a) !== 'stay');
   people.sort((x, y) => (pref(y) === 'go' ? 1000 : 0) + (y.job?.id === 'soldier' ? 100 : 0) + y.ab.ath - ((pref(x) === 'go' ? 1000 : 0) + (x.job?.id === 'soldier' ? 100 : 0) + x.ab.ath));
   const army = people.slice(0, Math.max(3, Math.ceil(people.length * share)));
-  const L = c.leader != null ? world.anns.get(c.leader) : null;
-  const p = army.reduce((s, a) => s + 0.6 + a.ab.ath / 120 + (a.job?.id === 'soldier' ? 0.8 : 0), 0) * Math.sqrt(ERAS[c.era].prod) * (1 + (L?.sk.leadership || 0) / 300);
-  return { army, p };
+  return { army, p: strength(world, c, army) };   // 요충지 원정과 같은 셈 (realm.js)
 }
 function battle(world, A, B, war) {
   const a = nationPower(world, A, 0.12), b = nationPower(world, B, 0.12);
   if (!a.army.length || !b.army.length) return;
   const att = war.att === A.code ? A : B, def = att === A ? B : A;
   const pa = att === A ? a.p : b.p, pd = (att === A ? b.p : a.p) * 1.2;
-  const win = chance(clamp(pa / (pa + pd) + gauss() * 0.1, 0.1, 0.9));
+  const win = warBattle(world, att, def, pa, pd, war);   // 작전 카드 석 장으로 맞붙는다 (realm.js)
   const [winN, loseN] = win ? [att, def] : [def, att];
   const armyOf = n => (n === A ? a.army : b.army);
   let dead = { [A.code]: 0, [B.code]: 0 };
-  const losses = (n, k) => { for (const x of armyOf(n).sort(() => rand() - 0.5).slice(0, k)) if (hurt(world, x, chance(0.5), `${war.name}`) === 'dead') dead[n.code]++; };
+  const losses = (n, k) => { for (const x of armyOf(n).sort(() => rand() - 0.5).slice(0, k)) if (hurt(world, x, chance(0.18), `${war.name}`) === 'dead') dead[n.code]++; };
   losses(loseN, 2 + Math.floor(rand() * 4)); losses(winN, Math.floor(rand() * 3));
   // 싸우러 나간 사람들은 며칠 집을 비운다
   for (const n of [A, B]) for (const x of armyOf(n)) if (x.alive && !x.travel) { x.act = null; x.travel = { until: Math.round(world.clock + DAY * (1 + rand())), from: x.sid, to: x.sid, kind: 'war', where: war.name }; world.dirtyAnnMeta.add(x.id); remember(world, x, `${war.name}에 나가 싸웠다 — ${x.country === winN.code ? '이겼다' : '졌다'}`, 8, x.country === winN.code ? 0.3 : -0.7, [], 'war'); }
@@ -716,21 +715,23 @@ function battle(world, A, B, war) {
   const toll = dead[A.code] + dead[B.code] ? `${A.name} ${dead[A.code]}명, ${B.name} ${dead[B.code]}명 전사` : '전사자 없음';
   world.news('war', `⚔️ ${war.name}: ${winN.name}이(가) 이겼다 (${toll})`, { country: winN.code }, 3);
 }
-function endWar(world, A, B, war, why) {
+export function endWar(world, A, B, war, why) {
   const att = war.att === A.code ? A : B, def = att === A ? B : A;
-  const winner = war.score > 0 ? att : war.score < 0 ? def : null, loser = winner && (winner === A ? B : A);
+  const winner = why === '화친' ? null : war.score > 0 ? att : war.score < 0 ? def : null, loser = winner && (winner === A ? B : A);
+  const land = warSpoils(world, winner, loser || null, A, B);
   let text;
   if (winner) {
     const tribute = Math.round(Math.max(0, loser.treasury) * 0.25);
     loser.treasury -= tribute; winner.treasury += tribute;
     const cs = capitalOf(world, loser), cw = capitalOf(world, winner);
     if (cs && cw) { const f = Math.round(cs.food * 0.2); cs.food -= f; cw.food += f; }
-    text = `${ga(war.name)} 끝났다 — ${ga(loser.name)} ${winner.name}에 ${tribute ? `공물을 바치기로 했다` : '고개를 숙였다'}`;
-  } else text = `${ga(war.name)} ${why === '지쳐서' ? '양쪽 모두 지쳐' : '왕이 세상을 떠나'} 끝났다 — 승자 없이 강화를 맺었다`;
+    text = `${ga(war.name)} 끝났다 — ${ga(loser.name)} ${winner.name}에 ${land ? `${reul(land)} 넘겨주기로 했다` : tribute ? '공물을 바치기로 했다' : '고개를 숙였다'}`;
+  } else if (why === '화친') text = `${ga(war.name)} 끝났다 — 두 나라가 화친했다`;
+  else text = `${ga(war.name)} ${why === '지쳐서' ? '양쪽 모두 지쳐' : '왕이 세상을 떠나'} 끝났다 — 승자 없이 강화를 맺었다`;
   for (const n of [A, B]) {
     delete n.wars[n === A ? B.code : A.code];
     n.history.push({ t: Math.round(world.clock), text, icon: '🕊️' });
-    n.drel[n === A ? B.code : A.code] = -20;
+    n.drel[n === A ? B.code : A.code] = why === '화친' ? 0 : -20;
     world.dirtyCountries.add(n.code);
   }
   world.news('war', `🕊️ ${text}`, { country: A.code }, 3);
@@ -763,7 +764,8 @@ export function nationsDaily(world) {
     if (!ca || !cb) continue;
     const km = kmBetween([ca.lon, ca.lat], [cb.lon, cb.lat]);
     const reach = Math.max(A.era, B.era) >= 3 ? 3000 : 1300;
-    if (km > reach) continue;
+    // 먼 나라끼리는 저절로 다투지 않지만, 플레이어가 시작한 전쟁과 사귐은 이어진다
+    if (km > reach && !A.wars?.[B.code]) { const v = A.drel?.[B.code]; if (v) A.drel[B.code] = B.drel[A.code] = v * 0.995; continue; }
     A.drel = A.drel || {}; B.drel = B.drel || {}; A.wars = A.wars || {}; B.wars = B.wars || {};
     let r = A.drel[B.code] ?? clamp(10 - km / 80 + gauss() * 10, -40, 40);
     const war = A.wars[B.code];
@@ -787,7 +789,7 @@ export function nationsDaily(world) {
     }
     // 선전포고: 사이가 아주 나쁘고 한쪽 왕이 사납고 욕심이 많을 때
     const hawk = [LA, LB].map(L => L ? (L.amb - L.tr.A) : 0);
-    if (r < -40 && Math.max(...hawk) > 10 && chance(0.03)) {
+    if (r < -40 && Math.max(...hawk) > 10 && !truce(world, A, B) && chance(0.03)) {
       const att = hawk[0] >= hawk[1] ? A : B, def = att === A ? B : A;
       const K = att === A ? LA : LB;
       // 왕이 플레이어의 앤이면 묻는다

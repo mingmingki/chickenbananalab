@@ -6,6 +6,7 @@ import { assignContractor } from './economy.js';
 import { refMonth, wageOfEra } from './budget.js';
 import { lifeEvent, think } from './ann.js';
 import { logToday } from './mind.js';
+import { modsOf } from './realm.js';
 
 const BW = 100, OFF = 10; // settlement.js 의 격자: 블록 100m, 길은 블록 모서리
 export const CAR_SPEED = [200, 260, 320, 480, 600]; // m/분 (흙길 12km/h … 대로 36km/h)
@@ -45,13 +46,15 @@ export function stageIndex(b) {
   for (let i = 0; i < b.stages.length; i++) { cum += b.stages[i].mh; if (b.progress < cum - 1e-6) return i; }
   return b.stages.length - 1;
 }
+/** 나라에 나무가 넉넉하면 공사가 빠르다 (realm.js) */
+function buildSpeed(world, b) { const s = world.settlements.get(b.sid), c = s && world.countries[s.country]; return c?.nation ? modsOf(world, c).build : 1; }
 /** 단계 공사에 일을 더한다. 양생 중이면 일이 안 된다. 쓰고 남은 시간은 돌려준다 */
 export function stagedWork(world, b, hours) {
   if (b.waitUntil && world.clock < b.waitUntil) return 0;
   if (b.waitUntil) { b.waitUntil = 0; b.waitName = null; }
   const i = stageIndex(b);
   let end = 0; for (let k = 0; k <= i; k++) end += b.stages[k].mh;
-  const add = Math.min(hours, end - b.progress);
+  const k = buildSpeed(world, b), add = Math.min(hours * k, end - b.progress);
   b.progress += add;
   if (b.progress >= end - 1e-6) {
     b.progress = end;
@@ -60,7 +63,7 @@ export function stagedWork(world, b, hours) {
     else if (st.cure && i === b.stages.length - 1 && !b.cured) { b.waitUntil = world.clock + st.cure * DAY; b.waitName = st.cureName; b.cured = true; b.progress = end - 1e-3; }
   }
   b.stage = stageIndex(b);
-  return add;
+  return add / k;
 }
 export const isWaiting = (world, b) => !!(b?.waitUntil && world.clock < b.waitUntil);
 

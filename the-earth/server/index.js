@@ -23,6 +23,7 @@ import { whisper, whisperOut } from './sim/whisper.js';
 import { challengesOut, rerollChallenge, fameBoard, upcomingOut } from './sim/challenge.js';
 import { firstDayOut } from './sim/firstday.js';
 import { betsOut, pickBet } from './sim/bets.js';
+import { realmOut, realmBrief, march, fortify, setDefense, diplomacy, choosePolicy, chooseEvent } from './sim/realm.js';
 import { joyOut, openGift, huntOut, huntDig, fishStart, fishEnd, fishOut, dexSee, dexOut, shopOut, shopBuy } from './sim/joy.js';
 import { livesOut, pickLegacy } from './sim/lifecard.js';
 import { resolveAsk, ASK_MODES, DILEMMA_COUNT } from './sim/dilemma.js';
@@ -32,6 +33,7 @@ import { ACTS } from './sim/mind.js';
 import { ERAS, BUILDINGS, INDUSTRIES, PUBLIC, JOBS, SETTLEMENT_LEVELS, EDU_NAMES, DEPTS, ROAD_GRADES } from './sim/data.js';
 import { TRAIT_NAMES, ABILITY_NAMES } from './sim/ann.js';
 import { randomName } from './sim/names.js';
+import { fixJosa } from './sim/util.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const PUBLIC_DIR = join(ROOT, 'public');
@@ -335,7 +337,7 @@ app.get('/api/meta', (req, res) => {
     money: ERA_MONEY.map((m, e) => ({ ...m, perUnit: perUnit(e), to2026: WON / eraF(e) / 1e4, ins: INS_RATE[e] })),
     payTable: ERA_MONEY.map((_, e) => Object.fromEntries(Object.keys(JOBS).map(k => [k, Math.round(listedSalary(k, e))]))),
     jobs: Object.fromEntries(Object.entries(JOBS).map(([k, j]) => [k, { name: j.name, era: j.era, maxEra: j.maxEra ?? null, pay: j.pay, cat: j.cat, edu: j.edu || 0, self: !!j.self, shift: j.shift }])),
-    traitNames: TRAIT_NAMES, abilityNames: ABILITY_NAMES, maxAnns: MAX_ANNS_PER_PLAYER, openServers: OPEN_SERVERS, achievements: ACHIEVEMENTS, googleLogin: google.googleEnabled(), nativeLogin: { google: nativeEnabled('google'), apple: nativeEnabled('apple') },
+    traitNames: TRAIT_NAMES, abilityNames: ABILITY_NAMES, maxAnns: MAX_ANNS_PER_PLAYER, openServers: OPEN_SERVERS, home: PUBLIC_URL || null, achievements: ACHIEVEMENTS, googleLogin: google.googleEnabled(), nativeLogin: { google: nativeEnabled('google'), apple: nativeEnabled('apple') },
   });
   res.type('json').send(metaCache);
 });
@@ -437,7 +439,7 @@ app.post('/api/servers/:id/asks-mode', askLimit, (req, res) => {
   res.json(w.asksOut(p));
 });
 // 속삭임과 도전: 질문을 기다리지 않고 내가 먼저 건네는 한마디, 이번 생의 목표
-const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)), up: upcomingOut(w, p), joy: joyOut(w, p) });
+const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)), up: upcomingOut(w, p), joy: joyOut(w, p), realm: realmBrief(w, p) });
 app.get('/api/servers/:id/play', (req, res) => {
   const w = getWorld(req, res); if (!w) return;
   const p = playerOf(w, req);
@@ -484,6 +486,28 @@ joyRoute('get', 'shop', (w, p) => shopOut(w, p));
 joyRoute('post', 'shop', (w, p, b) => { const r = shopBuy(w, p, String(b.k || '')); return r.error ? r : { result: r, shop: shopOut(w, p) }; });
 joyRoute('get', 'lives', (w, p) => livesOut(w, p));
 joyRoute('post', 'legacy', (w, p, b) => { const r = pickLegacy(p, String(b.k || '')); return r.error ? r : livesOut(w, p); });
+// 나랏일: 자원·원정·정책·외교·문명 지수 (sim/realm.js). 지도는 구경꾼도 본다
+const realmLimit = limiter(400, 600_000);
+app.get('/api/servers/:id/realm', realmLimit, (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  res.json(realmOut(w, playerOf(w, req)));
+});
+const realmPost = (path, fn) => app.post(`/api/servers/:id/realm/${path}`, realmLimit, (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  const p = playerOf(w, req);
+  if (!p) return res.status(404).json({ error: '플레이어를 찾을 수 없습니다' });
+  const r = fn(w, p, req.body || {});
+  if (r?.error) return res.status(400).json({ error: fixJosa(r.error) });
+  if (r.text) r.text = fixJosa(r.text);
+  res.json({ result: r, realm: realmOut(w, p) });
+});
+const cardsOf = v => (Array.isArray(v) ? v.slice(0, 3).map(String) : null);
+realmPost('march', (w, p, b) => march(w, p, String(b.site || ''), cardsOf(b.cards), !!b.ann));
+realmPost('fort', (w, p, b) => fortify(w, p, String(b.site || '')));
+realmPost('defend', (w, p, b) => setDefense(w, p, cardsOf(b.cards)));
+realmPost('policy', (w, p, b) => choosePolicy(w, p, String(b.k || '')));
+realmPost('event', (w, p, b) => chooseEvent(w, p, String(b.k || '')));
+realmPost('diplo', (w, p, b) => diplomacy(w, p, String(b.what || ''), String(b.c || '')));
 // 예측 대결: 열린 판 (구경꾼도 볼 수 있고, 고르는 건 플레이어만)
 app.get('/api/servers/:id/bets', (req, res) => {
   const w = getWorld(req, res); if (!w) return;

@@ -188,7 +188,7 @@ export function fameBoard(world, me) {
     rows.push({
       pid: p.id, name: p.name, color: p.color, me: p.id === me?.id,
       ann: main ? { id: main.id, name: main.name } : null,
-      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, oracle: p.oracle?.ok || 0, life: p.lifeBest || 0, fish: Math.round(p.joy?.fish?.best?.cm || 0), hunts: p.joy?.hunts || 0, dex: Object.keys(p.joy?.dex || {}).length, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
+      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, oracle: p.oracle?.ok || 0, life: p.lifeBest || 0, fish: Math.round(p.joy?.fish?.best?.cm || 0), hunts: p.joy?.hunts || 0, wins: p.rl?.win || 0, dex: Object.keys(p.joy?.dex || {}).length, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
     });
   }
   const top = (k, n = 10) => rows.filter(r => r[k] > 0).sort((x, y) => y[k] - x[k]).map((r, i) => ({ ...r, rank: i + 1, v: r[k] })).filter((r, i) => i < n || r.me);
@@ -206,6 +206,7 @@ export function fameBoard(world, me) {
       { k: 'dex', name: '도감', unit: '종', rows: top('dex') },
       { k: 'hunts', name: '보물 사냥', unit: '개', rows: top('hunts') },
       { k: 'fish', name: '월척', unit: 'cm', rows: top('fish') },
+      { k: 'wins', name: '요충지 싸움', unit: '승', rows: top('wins') },
       { k: 'ach', name: '업적', unit: '개', rows: top('ach') },
       { k: 'oracle', name: '예언 (맞힌 판)', unit: '번', rows: top('oracle') },
     ],

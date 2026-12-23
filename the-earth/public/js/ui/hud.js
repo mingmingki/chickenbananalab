@@ -8,6 +8,8 @@ import { shareCard, annLink } from './share.js';
 import { playCardsHTML, betsHTML, natureTownHTML } from './play.js';
 import { FAUNA_NAMES } from '../scene/fauna.js';
 import { joyCardHTML, joyLeft } from './joy.js';
+import { realmLeft } from './realm.js';
+import { LEVELS } from '../shared/realm.js';
 // 공유할 만한 순간 (연대기의 아이콘)
 const NOTABLE = new Set(['👑', '🏯', '⚔️', '💍', '💒', '👶', '🎵', '📜', '🪀', '💡', '🌟', '🏆', '🕯️', '🌱', '🎨', '🛠️', '💃', '🍲', '🏳️', '🤝', '🧭', '🎓', '🏢', '💞', '🔥', '🌾', '🛖', '🏠']);
 
@@ -88,8 +90,10 @@ export class Hud {
   destroy() {
     clearInterval(this.timer);
     this.asks?.destroy(); this.asks = null;
+    this.realm?.destroy(); this.realm = null;
     this.joy?.destroy(); this.joy = null;
     document.getElementById('joy-fab')?.classList.add('hidden');
+    document.getElementById('realm-fab')?.classList.add('hidden');
     this.el.classList.add('hidden');
     this.right.classList.add('hidden');
     this.el.onclick = null;
@@ -170,6 +174,7 @@ export class Hud {
       if (act === 'asks') this.asks?.toggle();
       if (act === 'whisper') this.onWhisper?.();
       if (act === 'joy') { this.joy?.open('hub'); return; }
+      if (act === 'realm') { this.realm?.open(); return; }
       const jy = t.closest('[data-joy]');
       if (jy) { this.joy?.open(jy.dataset.joy); return; }
       if (act === 'ch-reroll') this.onReroll?.(+t.closest('[data-act]').dataset.i);
@@ -324,11 +329,13 @@ export class Hud {
     // 앤의 질문과 그 결과는 오른쪽 위 질문 카드가 보여 준다
     if (this.asks) this.asks.onNotes(notes);
     // 속삭임 결과·도전 성공·첫날 소식이 오면 '내 앤' 카드를 바로 새로
-    if (notes.some(n => n.wh || n.ch || n.fd || n.joy || n.life)) this.pollPlay(true);
+    if (notes.some(n => n.wh || n.ch || n.fd || n.joy || n.life || n.realm)) this.pollPlay(true);
+    for (const n of notes) if (n.realm) this.realm?.onNote(n);
     // 내 앤이 막 떠났다: 잠시 뒤 인생 결산을 보여 준다
     if (notes.some(n => n.life)) setTimeout(() => { if (this.joy && document.getElementById('modal')?.classList.contains('hidden')) this.joy.open('life'); }, 2500);
     if (notes.some(n => n.bet)) this.pollBets(true);
-    const rest = this.asks ? notes.filter(n => !this.asks.handles(n)) : notes;
+    // 나랏일 지도를 보고 있으면 끝난 싸움은 '다시 보기'가 바로 뜬다 (같은 말을 두 번 하지 않게)
+    const rest = (this.asks ? notes.filter(n => !this.asks.handles(n)) : notes).filter(n => !(n.rep && this.realm?.on));
     this.setUnread(this.unread + notes.length);
     const top = rest.slice().sort((a, b) => b.lvl - a.lvl)[0];
     if (top) this.toast(`${top.icon} ${top.name ? top.name + ' — ' : ''}${top.text}`);
@@ -435,7 +442,7 @@ export class Hud {
   }
   setPlay(r) {
     if (!r?.wh) return;
-    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null, up: r.up || [], joy: r.joy || this.play?.joy || null };
+    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null, up: r.up || [], joy: r.joy || this.play?.joy || null, realm: r.realm ?? this.play?.realm ?? null };
     this.renderFab();
     if (this.tab === 'mine') this.renderLeft(true);
   }
@@ -449,6 +456,12 @@ export class Hud {
     const n = joyLeft(j, !!this.play.wh?.ann), g = b.querySelector('.badge');
     g.textContent = n; g.classList.toggle('hidden', !n);
     b.classList.toggle('pulse', j.visit.can);
+    // 나랏일: 정할 것이 남았거나 깃발이 가득 차면 숫자가 붙는다
+    const rb = document.getElementById('realm-fab'), rl = this.play.realm, k = realmLeft(rl), rg = rb?.querySelector('.badge');
+    if (!rb) return;
+    rb.classList.toggle('hidden', !rl);
+    rg.textContent = k; rg.classList.toggle('hidden', !k);
+    rb.classList.toggle('alarm', !!rl?.inc);
   }
 
   /** '내 앤' 탭: 지금 무엇을, 왜, 어디서 / 감정·컨디션·몸 / 욕구 / 오늘 / 속마음 / 가족 / 살림 */
@@ -560,7 +573,7 @@ export class Hud {
         <div class="tags" style="margin:0 0 10px">${players}</div><div id="ann-list">${listHtml}</div>`;
     } else if (this.tab === 'nations') {
       const cs = [...st.countries.values()].sort((a, b) => b.pop - a.pop);
-      html = cs.map(c => this.landHTML(c)).join('') || '<p class="empty">아직 사람이 사는 땅이 없습니다.</p>';
+      html = (cs.some(c => c.nation) ? '<button class="realm-open" data-act="realm"><span class="ji">🌍</span><span><b>세계 문명 지도</b><small>요충지와 나라 순위 보기</small></span></button>' : '') + cs.map(c => this.landHTML(c)).join('') || '<p class="empty">아직 사람이 사는 땅이 없습니다.</p>';
     } else if (this.tab === 'biz') {
       const cos = [...st.companies.values()].sort((a, b) => b.emp - a.emp);
       html = cos.map(co => {
@@ -662,6 +675,7 @@ export class Hud {
     const neighbors = Object.entries(c.drel || {}).map(([k, v]) => { const o = st.countries.get(k); if (!o?.nation) return ''; const [e, n] = relName(v); return `<span title="${esc(n)}">${e} ${esc(o.nation.name)}</span>`; }).join('');
     return `<div class="card">${head}
       ${c.nation ? '' : `<div class="sub small" style="margin:0 0 6px">부족들이 하나로 뭉치면 그 족장이 나라를 세우고 이름을 짓는다.${c.waitNation ? ' <b>앎은 고대 문명의 문턱에 이르렀다 — 나라가 서야 넘어갈 수 있다.</b>' : ''}</div>`}
+      ${c.civ ? `<div class="row"><span>문명 지수</span><b>${c.civ.v}점 · ${c.civ.lv + 1}단계 ${LEVELS[c.civ.lv]} · 세계 ${c.civ.rank}위</b></div>` : ''}
       <div class="row"><span>기술 → 다음 시대</span><b>${Math.round(prog)}%</b></div>${bar(prog, 'linear-gradient(90deg,#58b4ff,#7ef0c8)')}
       ${c.nation ? `<div class="row"><span>지도자</span><b>${c.leader ? `<span class="linklike" data-ann="${c.leader.id}">${esc(c.leader.title)} ${esc(c.leader.name)}</span>` : '없음'}</b></div>` : ''}
       <div class="row"><span>인구</span><b>${c.pop}명</b></div>

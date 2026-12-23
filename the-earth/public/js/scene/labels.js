@@ -96,5 +96,17 @@ export class Labels {
     }
     return best;
   }
+  /** 이름이 prefix 로 시작하는 표 가운데 이 점에서 가장 가까운 것 (나랏일 지도의 핀) */
+  hitKey(prefix, x, y, pad = 10) {
+    let best = null, bd = Infinity;
+    for (const [k, el] of this.pool) {
+      if (!k.startsWith(prefix) || el.style.display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      if (x < r.left - pad || x > r.right + pad || y < r.top - pad || y > r.bottom + pad) continue;
+      const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
+      if (d < bd) { bd = d; best = k.slice(prefix.length); }
+    }
+    return best;
+  }
   clear() { for (const el of this.pool.values()) el.remove(); this.pool.clear(); }
 }
