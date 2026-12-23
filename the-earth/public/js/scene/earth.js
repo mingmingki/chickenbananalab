@@ -234,7 +234,11 @@ export function makeEarth(textures) {
         if (nearK > 0.0) n3 = mix(n3, n3 * 0.55 + texture2D(nseT, RT * vD * 65536.0) * 0.45, nearK);
         // 식생 그림은 한 칸이 20km 라, 얼룩으로 자리를 조금씩 흔들어 읽는다 (네모난 칸이 안 보이게)
         vec2 jt = vUv + (vec2(n2.r, n2.g) - 0.5) * vec2(1.0 / 1024.0, 1.0 / 512.0) * 1.6 * smoothstep(9000.0, 2500.0, camAlt);
+        // 멀리서는 큰 얼룩으로 더 넓게 흔들고 뭉뚱그려, 숲·초원·사막이 칼로 자른 듯 갈리지 않게
+        float farK = smoothstep(900.0, 5000.0, camAlt);
+        jt += (vec2(n1.g, n1.b) - 0.5) * vec2(1.0 / 1024.0, 1.0 / 512.0) * 7.0 * farK;
         vec3 ter = texture2D(terrMap, jt).rgb;              // 식생 · 건조함 · 얼음
+        if (farK > 0.0) ter.rg = mix(ter.rg, (textureLod(terrMap, jt, 4.0).rg + textureLod(terrMap, jt, 5.5).rg) * 0.5, farK * 0.6);
         vec3 cli = texture2D(climMap, jt).rgb;              // 계절 눈 · 붉은 정도
 
         // ── 해안선: 나라 다각형의 부드러운 경계 + 프랙탈 ──
@@ -302,7 +306,7 @@ export function makeEarth(textures) {
         // 사람 사는 골짜기 바닥은 들판이 된다 (열대 우림은 바닥까지 숲)
         float valley = (1.0 - smoothstep(0.025, 0.10, sw)) * (1.0 - smoothstep(0.7, 1.8, hk)) * detW * (1.0 - cs * 0.35);
         float fd = veg + (n1.r - 0.5) * 0.24 + (n2.r - 0.5) * 0.46 + (n3.r - 0.5) * 0.24 + smoothstep(0.05, 0.22, sw) * 0.40 * (1.0 - smoothstep(0.08, 0.36, dry)) + (1.0 - smoothstep(12.0, 22.0, alat)) * 0.30 * smoothstep(0.3, 0.5, veg) - valley * mix(0.12, 0.55, smoothstep(12.0, 28.0, alat)) - max(-gr.y * sign(lat), 0.0) * 0.12;
-        float wood = smoothstep(0.42, 0.60, fd) * (1.0 - smoothstep(tl - 0.35, tl + 0.15, hk + (n3.g - 0.5) * 0.5)) * (1.0 - smoothstep(0.55, 0.85, dry));
+        float wood = smoothstep(0.42 - farK * 0.16, 0.60 + farK * 0.20, fd) * (1.0 - smoothstep(tl - 0.35, tl + 0.15, hk + (n3.g - 0.5) * 0.5)) * (1.0 - smoothstep(0.55, 0.85, dry));
         // (메마르지도 푸르지도 않은 곳은 추수가 끝난 들판이다 — 맨땅이 아니라 풀·밭으로)
         float green = max(smoothstep(0.02, 0.42, veg + (n2.g - 0.5) * 0.3 + (n3.g - 0.5) * 0.15), 1.0 - smoothstep(0.42, 0.84, dry + (n2.g - 0.5) * 0.3 + (n3.g - 0.5) * 0.15));
         vec3 col = mix(G.bare, G.grass, green);
@@ -395,6 +399,13 @@ export function makeEarth(textures) {
         // 골짜기는 짙고 능선은 밝게 (흙과 습기의 차이)
         col *= mix(1.0, 0.72 + 0.36 * s.a, detW * (1.0 - sn * 0.6));
         col *= 0.90 + n1.r * 0.10 + n2.r * 0.10;
+        // 멀리서 본 대륙: 넓은 숲·초원이 한 가지 색으로 밋밋하지 않게 짙고 옅은 곳을 둔다
+        if (farK > 0.0) {
+          vec4 n0 = texture2D(nseT, RT * vD * 7.0), nh = texture2D(nseT, vD.yx * 27.0);      // 2,500km · 1,500km 얼룩
+          float mot = (n0.r * 0.42 + nh.g * 0.33 + n1.r * 0.25 - 0.5) * 2.0;
+          col *= 1.0 + mot * mix(0.46, 0.30, smoothstep(0.4, 0.8, dry)) * farK * (1.0 - sn);
+          col = mix(col, col * vec3(1.18, 1.0, 0.78), smoothstep(0.42, 0.70, n0.b * 0.5 + nh.r * 0.5) * 0.7 * farK * (1.0 - sn));
+        }
         // 바닷가 모래 (가까이서만)
         float beach = (1.0 - smoothstep(0.0, max(aa * 3.0, 0.02), f)) * smoothstep(1.5, 0.15, px) * (1.0 - ice) * (1.0 - smoothstep(0.05, 0.2, sl) * detW * 0.8);
         col = mix(col, vec3(0.58, 0.47, 0.30), beach * 0.75);
@@ -410,7 +421,7 @@ export function makeEarth(textures) {
         wcol = mix(wcol, vec3(0.035, 0.17, 0.27), lake);
         wcol = mix(wcol, vec3(0.80, 0.86, 0.93), lake * snowW * 0.9);   // 눈 오는 고장의 호수는 겨울에 언다
         wcol *= 1.0 + (n2.r - 0.5) * 0.16;
-        wcol = mix(wcol, vec3(0.80, 0.87, 0.94), ice * (1.0 - lake) * 0.85);   // 극지방의 바다 얼음
+        wcol = mix(wcol, vec3(0.80, 0.87, 0.94), ice * (1.0 - lake) * smoothstep(48.0, 58.0, alat) * 0.85);   // 극지방의 바다 얼음
         float foam = smoothstep(-max(aa * 4.0, 0.03), 0.0, f) * smoothstep(1.2, 0.12, px);
         wcol = mix(wcol, vec3(0.80, 0.89, 0.93), foam * mix(0.55, 0.3, detW));
 
@@ -459,7 +470,8 @@ export function makeEarth(textures) {
         vec3 c = mix(night, lit, day) + spec * vec3(1.0, 0.93, 0.78);
         float rim = pow(1.0 - max(dot(n, V), 0.0), 4.0) * smoothstep(60.0, 900.0, camAlt);
         c += vec3(0.25, 0.5, 1.0) * rim * 0.55 * smoothstep(-0.35, 0.35, ndl);
-        c += vec3(0.55, 0.18, 0.05) * smoothstep(0.12, 0.0, abs(ndl)) * 0.05;
+        // 해 질 녘 띠: 색을 더하지 않고 있던 빛을 붉게 물들인다 (어두운 바다에 붉은 띠가 뜨지 않게)
+        c *= mix(vec3(1.0), vec3(1.30, 0.92, 0.72), smoothstep(0.22, 0.02, abs(ndl)) * 0.75);
         // 공기: 멀리 있는 땅일수록 푸르스름하게 물든다. 공기는 낮은 곳에 짙으므로, 높이서 내려다보면 맑고 낮게 멀리 보면 뿌옇다
         float lowK = smoothstep(420.0, 60.0, camAlt);
         if (lowK > 0.0) {
