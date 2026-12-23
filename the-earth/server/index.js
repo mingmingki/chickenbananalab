@@ -23,6 +23,8 @@ import { whisper, whisperOut } from './sim/whisper.js';
 import { challengesOut, rerollChallenge, fameBoard, upcomingOut } from './sim/challenge.js';
 import { firstDayOut } from './sim/firstday.js';
 import { betsOut, pickBet } from './sim/bets.js';
+import { joyOut, openGift, huntOut, huntDig, fishStart, fishEnd, fishOut, dexSee, dexOut, shopOut, shopBuy } from './sim/joy.js';
+import { livesOut, pickLegacy } from './sim/lifecard.js';
 import { resolveAsk, ASK_MODES, DILEMMA_COUNT } from './sim/dilemma.js';
 import { ERA_MONEY, perUnit, INS_RATE, WON, eraF } from './sim/budget.js';
 import { listedSalary } from './sim/economy.js';
@@ -435,7 +437,7 @@ app.post('/api/servers/:id/asks-mode', askLimit, (req, res) => {
   res.json(w.asksOut(p));
 });
 // 속삭임과 도전: 질문을 기다리지 않고 내가 먼저 건네는 한마디, 이번 생의 목표
-const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)), up: upcomingOut(w, p) });
+const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)), up: upcomingOut(w, p), joy: joyOut(w, p) });
 app.get('/api/servers/:id/play', (req, res) => {
   const w = getWorld(req, res); if (!w) return;
   const p = playerOf(w, req);
@@ -461,6 +463,27 @@ app.post('/api/servers/:id/challenge/reroll', whisperLimit, (req, res) => {
   if (r.error) return res.status(400).json({ error: r.error, ...playOut(w, p) });
   res.json(playOut(w, p));
 });
+// 오늘의 놀이: 선물 · 보물찾기 · 낚시 · 도감 · 별 가게 · 인생 결산 (sim/joy.js, sim/lifecard.js)
+const joyLimit = limiter(300, 600_000);
+const joyRoute = (method, path, fn) => app[method](`/api/servers/:id/joy/${path}`, joyLimit, (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  const p = playerOf(w, req);
+  if (!p) return res.status(404).json({ error: '플레이어를 찾을 수 없습니다' });
+  const r = fn(w, p, req.body || {});
+  if (r?.error) return res.status(400).json({ error: r.error });
+  res.json(r);
+});
+joyRoute('post', 'gift', (w, p) => { const r = openGift(w, p); return r.error ? r : { result: r, ...playOut(w, p) }; });
+joyRoute('get', 'hunt', (w, p) => huntOut(w, p));
+joyRoute('post', 'hunt', (w, p, b) => { const r = huntDig(w, p, Number(b.lat), Number(b.lon)); return r.error ? r : { result: r, hunt: huntOut(w, p) }; });
+joyRoute('post', 'fish/start', (w, p) => fishStart(w, p));
+joyRoute('post', 'fish/end', (w, p, b) => { const r = fishEnd(w, p, String(b.fid || ''), b.hits); return r.error ? r : { result: r, fish: fishOut(p) }; });
+joyRoute('get', 'dex', (w, p) => dexOut(p));
+joyRoute('post', 'dex', (w, p, b) => dexSee(w, p, String(b.k || ''), b.sid));
+joyRoute('get', 'shop', (w, p) => shopOut(w, p));
+joyRoute('post', 'shop', (w, p, b) => { const r = shopBuy(w, p, String(b.k || '')); return r.error ? r : { result: r, shop: shopOut(w, p) }; });
+joyRoute('get', 'lives', (w, p) => livesOut(w, p));
+joyRoute('post', 'legacy', (w, p, b) => { const r = pickLegacy(p, String(b.k || '')); return r.error ? r : livesOut(w, p); });
 // 예측 대결: 열린 판 (구경꾼도 볼 수 있고, 고르는 건 플레이어만)
 app.get('/api/servers/:id/bets', (req, res) => {
   const w = getWorld(req, res); if (!w) return;

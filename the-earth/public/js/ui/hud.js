@@ -7,6 +7,7 @@ import { homeDesign } from '../scene/homes.js';
 import { shareCard, annLink } from './share.js';
 import { playCardsHTML, betsHTML, natureTownHTML } from './play.js';
 import { FAUNA_NAMES } from '../scene/fauna.js';
+import { joyCardHTML, joyLeft } from './joy.js';
 // 공유할 만한 순간 (연대기의 아이콘)
 const NOTABLE = new Set(['👑', '🏯', '⚔️', '💍', '💒', '👶', '🎵', '📜', '🪀', '💡', '🌟', '🏆', '🕯️', '🌱', '🎨', '🛠️', '💃', '🍲', '🏳️', '🤝', '🧭', '🎓', '🏢', '💞', '🔥', '🌾', '🛖', '🏠']);
 
@@ -87,9 +88,12 @@ export class Hud {
   destroy() {
     clearInterval(this.timer);
     this.asks?.destroy(); this.asks = null;
+    this.joy?.destroy(); this.joy = null;
+    document.getElementById('joy-fab')?.classList.add('hidden');
     this.el.classList.add('hidden');
     this.right.classList.add('hidden');
     this.el.onclick = null;
+    removeEventListener('click', this.onGhost, true);
   }
 
   bind() {
@@ -107,10 +111,17 @@ export class Hud {
         const tp = this.tap;
         this.tap = null;
         if (!tp || tp.panel !== panel) return;
-        if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 12 && performance.now() - tp.t < 700) tp.fn();
+        if (Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 12 && performance.now() - tp.t < 700) { this.ghost = { x: e.clientX, y: e.clientY, t: performance.now() }; tp.fn(); }
       };
       panel.onpointercancel = () => { this.tap = null; };
     };
+    // 손가락을 떼는 순간 창이 닫히면, 뒤따라오는 '클릭'이 그 아래 있던 단추를 누른다 (닫기를 눌렀는데 다른 탭이 열리던 문제) → 그 클릭 하나만 버린다
+    this.onGhost = e => {
+      const g = this.ghost;
+      this.ghost = null;
+      if (g && performance.now() - g.t < 600 && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 16) { e.stopPropagation(); e.preventDefault(); }
+    };
+    addEventListener('click', this.onGhost, true);
     tapSafe(this.left, t => {
       const ann = t.closest('[data-ann]');
       return ann ? () => this.select(+ann.dataset.ann, true) : null;
@@ -158,6 +169,9 @@ export class Hud {
       if (act === 'inbox') { this.setUnread(0); this.onInbox?.(); }
       if (act === 'asks') this.asks?.toggle();
       if (act === 'whisper') this.onWhisper?.();
+      if (act === 'joy') { this.joy?.open('hub'); return; }
+      const jy = t.closest('[data-joy]');
+      if (jy) { this.joy?.open(jy.dataset.joy); return; }
       if (act === 'ch-reroll') this.onReroll?.(+t.closest('[data-act]').dataset.i);
       if (act === 'fame') this.onFame?.();
       const bt = t.closest('[data-bet]');
@@ -310,7 +324,9 @@ export class Hud {
     // 앤의 질문과 그 결과는 오른쪽 위 질문 카드가 보여 준다
     if (this.asks) this.asks.onNotes(notes);
     // 속삭임 결과·도전 성공·첫날 소식이 오면 '내 앤' 카드를 바로 새로
-    if (notes.some(n => n.wh || n.ch || n.fd)) this.pollPlay(true);
+    if (notes.some(n => n.wh || n.ch || n.fd || n.joy || n.life)) this.pollPlay(true);
+    // 내 앤이 막 떠났다: 잠시 뒤 인생 결산을 보여 준다
+    if (notes.some(n => n.life)) setTimeout(() => { if (this.joy && document.getElementById('modal')?.classList.contains('hidden')) this.joy.open('life'); }, 2500);
     if (notes.some(n => n.bet)) this.pollBets(true);
     const rest = this.asks ? notes.filter(n => !this.asks.handles(n)) : notes;
     this.setUnread(this.unread + notes.length);
@@ -419,8 +435,20 @@ export class Hud {
   }
   setPlay(r) {
     if (!r?.wh) return;
-    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null, up: r.up || [] };
+    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null, up: r.up || [], joy: r.joy || this.play?.joy || null };
+    this.renderFab();
     if (this.tab === 'mine') this.renderLeft(true);
+  }
+
+  /** 지구 위의 '오늘의 놀이' 단추: 할 것이 남아 있으면 숫자가 붙고 살짝 흔들린다 */
+  renderFab() {
+    const b = document.getElementById('joy-fab'), j = this.play?.joy;
+    if (!b) return;
+    b.classList.toggle('hidden', !j);
+    if (!j) return;
+    const n = joyLeft(j, !!this.play.wh?.ann), g = b.querySelector('.badge');
+    g.textContent = n; g.classList.toggle('hidden', !n);
+    b.classList.toggle('pulse', j.visit.can);
   }
 
   /** '내 앤' 탭: 지금 무엇을, 왜, 어디서 / 감정·컨디션·몸 / 욕구 / 오늘 / 속마음 / 가족 / 살림 */
@@ -443,6 +471,7 @@ export class Hud {
         ${act?.line ? `<div class="line">💬 ${esc(act.line)}</div>` : ''}</div></div>`;
     // 속삭임과 도전: 내가 먼저 건네는 한마디, 이번 생의 목표
     this.pollPlay();
+    h += joyCardHTML(this.play?.joy);
     h += playCardsHTML(this.play, { now: st.now(), scale: st.scale });
     if (!d) return h + '<p class="sub small">앤의 마음을 읽는 중…</p></div>';
     h += `<div class="ma-chips">
@@ -513,8 +542,9 @@ export class Hud {
           html = this.mineHTML(main, this.mainDetail?.id === main.id ? this.mainDetail : null);
         } else {
           this.mainId = null;
+          this.pollPlay();
           html = mine.length
-            ? `<div class="my-gone"><div class="em">🕯️</div><b>내 앤이 세상을 떠났어요</b><p class="sub">아이나 손주가 있으면 대를 이을 수 있고, 새로 태어날 수도 있어요.</p><button class="btn primary" data-act="deploy-more">이야기 이어 가기</button></div><div class="sec">지난 앤</div>${mine.map(a => this.annRow(a)).join('')}`
+            ? `<div class="my-gone"><div class="em">🕯️</div><b>내 앤이 세상을 떠났어요</b><p class="sub">아이나 손주가 있으면 대를 이을 수 있고, 새로 태어날 수도 있어요.</p><div class="row-btns">${this.play?.joy?.lives ? '<button class="btn" data-joy="life">📜 인생 결산 보기</button>' : ''}<button class="btn primary" data-act="deploy-more">이야기 이어 가기</button></div></div>${joyCardHTML(this.play?.joy, false)}<div class="sec">지난 앤</div>${mine.map(a => this.annRow(a)).join('')}`
             : '<p class="empty">아직 투입한 앤이 없습니다.</p>';
         }
       }
@@ -986,6 +1016,7 @@ export class Hud {
 
   /** 자연을 누르면: 짐승 · 나무 · 물 (마을의 들짐승·물고기 수는 서버가 센 것) */
   natureTip(n, x, y) {
+    this.joy?.saw(n);   // 처음 보는 것이면 도감에
     const s = this.state.settlements.get(n.sid), N = s?.nature;
     const season = N?.season || s?.weather?.season || '';
     let h = '';

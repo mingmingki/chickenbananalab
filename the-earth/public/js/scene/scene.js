@@ -116,6 +116,8 @@ export class World3D {
       return;
     }
     if (this.mode !== 'observe') return;
+    // 보물찾기 중에는 지구 위의 자리를 고른다 (ui/joy.js)
+    if (this.onHuntPick) { const ll = this.earthHit(e); if (ll) this.onHuntPick(ll); return; }
     // 이름표를 누르면 멀리서도 그 앤에게 날아가 따라간다
     const tag = this.labels.hitAnn(e.clientX, e.clientY, e.pointerType === 'mouse' ? 2 : 8);
     if (tag) return (this.onAnnTag || this.onAnnPick)?.(tag);
@@ -246,10 +248,12 @@ export class World3D {
     }
     this.space.update(minutes, this.camera, this.time);
     this.detail.update(this.rig.cur, dt);
-    this.earth.uniforms.sunDir.value.copy(this.space.sunDir);
     const alt = this.rig.alt;
+    // 보물찾기 중엔 보고 있는 쪽을 늘 낮으로 (밤에는 땅이 안 보여 찾기 어렵다)
+    if (this.onHuntPick) this.earth.uniforms.sunDir.value.copy(this.camera.position).normalize();
+    else this.earth.uniforms.sunDir.value.copy(this.space.sunDir);
     // 도시 불빛 텍스처는 우주에서 볼 때만 (가까이서는 실제 건물 창문 불빛)
-    this.earth.uniforms.lightsFade.value = THREE.MathUtils.clamp((alt - 40) / 400, 0, 1);
+    this.earth.uniforms.lightsFade.value = this.onHuntPick ? 0 : THREE.MathUtils.clamp((alt - 40) / 400, 0, 1);
     this.earth.cloudU.time.value = this.time + minutes * 0.02;
     this.earth.cloudU.opacity.value = THREE.MathUtils.clamp((alt - 250) / 2500, 0, 0.85);
     const U = this.earth.uniforms;
@@ -316,6 +320,7 @@ export class World3D {
     }
     this.updateRockets();
     if (this.mode === 'observe' || this.mode === 'pick-country') labels.push(...geoLabels(alt));
+    if (this.extraLabels) labels.push(...this.extraLabels);
     this.labels.update(labels, this.camera, this.renderer.domElement.clientWidth, this.renderer.domElement.clientHeight);
     this.renderer.render(this.scene, this.camera);
   }

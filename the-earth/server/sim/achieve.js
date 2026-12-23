@@ -35,6 +35,17 @@ export const ACHIEVEMENTS = {
   ch20: { icon: '🏅', name: '인생 고수', desc: '도전을 스무 번 이뤘다' },
   oracle5: { icon: '🎯', name: '예언자', desc: '부족 싸움·전쟁의 결과를 다섯 번 맞혔다' },
   oracle3: { icon: '🔮', name: '족집게', desc: '세 번 연달아 결과를 맞혔다' },
+  visit7: { icon: '🎁', name: '단골손님', desc: '이레 동안 이어서 선물을 열었다' },
+  visit30: { icon: '🎁', name: '한솥밥', desc: '서른 날 동안 이어서 선물을 열었다' },
+  dex10: { icon: '📖', name: '관찰 일기', desc: '도감에 열 가지를 적었다' },
+  dex30: { icon: '📖', name: '박물학자', desc: '도감에 서른 가지를 적었다' },
+  dex60: { icon: '📖', name: '살아 있는 백과사전', desc: '도감에 예순 가지를 적었다' },
+  hunt1: { icon: '💎', name: '보물 사냥꾼', desc: '오늘의 보물을 처음으로 찾았다' },
+  hunt7: { icon: '💎', name: '지도 없는 탐험가', desc: '오늘의 보물을 일곱 번 찾았다' },
+  huntfast: { icon: '🦅', name: '매의 눈', desc: '세 번 안에 보물을 찾았다' },
+  fish100: { icon: '🐟', name: '월척', desc: '1미터가 넘는 물고기를 낚았다' },
+  goldfish: { icon: '🐟', name: '황금 잉어', desc: '전설의 황금 잉어를 만났다' },
+  life650: { icon: '📜', name: '눈부신 삶', desc: '인생 결산에서 650점을 넘겼다' },
   ...Object.fromEntries(ERAS.slice(1).map((e, i) => [`era${i + 1}`, { icon: '🌅', name: e.name, desc: `내 나라가 ${e.name} 시대를 열었다` }])),
 };
 

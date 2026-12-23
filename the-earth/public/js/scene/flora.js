@@ -9,7 +9,7 @@ const merge = gs => { const g = mergeGeometries(gs.map(clean)); g.computeVertexN
 const ico = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => new THREE.IcosahedronGeometry(r, d).scale(sx, sy, sz).translate(x, y, z);
 
 /** 종마다 [수관, 줄기] 기하 (밑동이 0) */
-function speciesGeo() {
+export function speciesGeo() {
   return {
     pine: [merge([new THREE.ConeGeometry(3.4, 4.2, 8).translate(0, 4.6, 0), new THREE.ConeGeometry(2.7, 3.6, 8).translate(0, 6.9, 0), new THREE.ConeGeometry(1.9, 3.2, 8).translate(0, 9, 0)]),
       new THREE.CylinderGeometry(0.32, 0.5, 4, 6).translate(0, 2, 0)],
@@ -27,7 +27,7 @@ function speciesGeo() {
     bush: [merge([ico(1.6, 0, 1.1, 0, 1.2, 0.8, 1.1), ico(1.1, 0.9, 0.9, 0.4)]), null],
   };
 }
-const TRUNK_COL = { pine: 0x5b4330, broad: 0x4f3b2a, birch: 0xe6e1d6, poplar: 0x6a5a48, palm: 0x8a7350 };
+export const TRUNK_COL = { pine: 0x5b4330, broad: 0x4f3b2a, birch: 0xe6e1d6, poplar: 0x6a5a48, palm: 0x8a7350 };
 const EVERGREEN = new Set(['pine', 'palm']);
 
 /** 이 자리에 설 나무 종류 */

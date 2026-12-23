@@ -183,12 +183,12 @@ export function fameBoard(world, me) {
       if (!a) continue;
       if (a.owner === p.id || p.anns.includes(a.id)) fame = Math.max(fame, Math.round(a.fame || 0));
       for (const cid of a.made || []) { const c = world.creations?.get(cid); if (c) { spread += c.n; made++; } }
-      if (p.anns.includes(a.id)) oldest = Math.max(oldest, Math.floor(((a.alive ? world.clock : a.died) - a.born) / 525600));
+      if (p.anns.includes(a.id)) oldest = Math.max(oldest, Math.floor(((a.alive ? world.clock : a.died) - a.born) / LIFE));
     }
     rows.push({
       pid: p.id, name: p.name, color: p.color, me: p.id === me?.id,
       ann: main ? { id: main.id, name: main.name } : null,
-      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, oracle: p.oracle?.ok || 0, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
+      clan: L.alive, gen: L.gen, stars: p.ch?.stars || 0, oracle: p.oracle?.ok || 0, life: p.lifeBest || 0, fish: Math.round(p.joy?.fish?.best?.cm || 0), hunts: p.joy?.hunts || 0, dex: Object.keys(p.joy?.dex || {}).length, fame, spread, made, ach: Object.keys(p.ach || {}).length, oldest,
     });
   }
   const top = (k, n = 10) => rows.filter(r => r[k] > 0).sort((x, y) => y[k] - x[k]).map((r, i) => ({ ...r, rank: i + 1, v: r[k] })).filter((r, i) => i < n || r.me);
@@ -202,6 +202,10 @@ export function fameBoard(world, me) {
       { k: 'clan', name: '가문 (살아 있는 후손)', unit: '명', rows: top('clan') },
       { k: 'spread', name: '퍼진 작품', unit: '명이 앎', rows: top('spread') },
       { k: 'fame', name: '명성', unit: '', rows: top('fame') },
+      { k: 'life', name: '최고의 인생', unit: '점', rows: top('life') },
+      { k: 'dex', name: '도감', unit: '종', rows: top('dex') },
+      { k: 'hunts', name: '보물 사냥', unit: '개', rows: top('hunts') },
+      { k: 'fish', name: '월척', unit: 'cm', rows: top('fish') },
       { k: 'ach', name: '업적', unit: '개', rows: top('ach') },
       { k: 'oracle', name: '예언 (맞힌 판)', unit: '번', rows: top('oracle') },
     ],

@@ -390,18 +390,19 @@ export function inboxModal({ notes, ach, meta, onAnn, tab = 'notes' }) {
 }
 
 // ── 그동안 있었던 일 ──
-export function recapModal(r, { scale, onAnn }) {
+export function recapModal(r, { scale, onAnn, onClose }) {
   const realH = r.days * 1440 / (scale || 24) / 60;
   const when = realH >= 48 ? `${Math.round(realH / 24)}일` : realH >= 1 ? `${Math.round(realH)}시간` : `${Math.max(1, Math.round(realH * 60))}분`;
   const notes = r.notes.slice().sort((a, b) => b.lvl - a.lvl || b.t - a.t).slice(0, 14).sort((a, b) => a.t - b.t);
-  sheet(`<h3>🕰️ 그동안 있었던 일</h3>
+  const c0 = sheet(`<h3>🕰️ 그동안 있었던 일</h3>
     <p class="sub">당신이 없는 동안 게임 속 <b>${r.days.toLocaleString()}일</b>이 흘렀습니다 (현실로 약 ${when}).</p>
     <div class="recap-stats"><div><b>${r.alive}</b><small>살아 있는 내 앤</small></div><div><b>${r.born}</b><small>새로 태어난 후손</small></div><div><b>${r.died}</b><small>세상을 떠난 앤</small></div><div><b>${esc(r.eraName)}</b><small>나라 · 인구 ${r.pop}</small></div></div>
     ${notes.length ? `<h4>내 앤들의 소식</h4><div class="inbox">${notes.map(n => `<div class="note lvl${n.lvl}" ${n.ann ? `data-m="ann:${n.ann}"` : ''}><span class="ni">${n.icon}</span><div><b>${esc(n.name || '')}</b> ${esc(n.text)}<small>${fmtDate(n.t)}</small></div></div>`).join('')}</div>` : '<p class="empty">조용한 나날이었습니다.</p>'}
     ${r.history.length ? `<h4>나라의 역사</h4><div class="inbox">${r.history.map(h => `<div class="note"><span class="ni">${h.icon || '📜'}</span><div>${esc(h.text)}<small>${fmtDate(h.t)}</small></div></div>`).join('')}</div>` : ''}
     <div class="acts"><button class="btn primary" data-m="close">계속 지켜보기</button></div>`, (a, c) => {
-    if (a.startsWith('ann:')) { c.close(); onAnn?.(+a.slice(4)); }
+    if (a.startsWith('ann:')) { c.onClose = null; c.close(); onAnn?.(+a.slice(4)); }
   }, { wide: true });
+  c0.onClose = onClose;
 }
 
 // ── 신고 ──
@@ -440,6 +441,7 @@ export function tutorial({ hasMine = true } = {}) {
     { sel: '#hud-date', text: '<b>현실 1시간 = 게임 하루, 현실 이틀 = 한 살.</b> 앱을 닫아도 세계는 계속 흘러가요 — 내일 오면 앤은 반 살 더 먹어 있어요. 다시 오면 그동안 있었던 일을 알려 드려요.' },
     ...(hasMine ? [{ sel: '#hud [data-act=asks]', text: '<b>💭 앤이 묻는다</b> — 첫 일, 고백·결혼, 부족 싸움, 족장 도전, 나라 이름 같은 갈림길에서 앤이 여기로 물어 와요. 당신의 답은 <b>마음속 목소리의 조언</b>일 뿐, 앤은 성격대로 다르게 할 수도 있어요. 시간 안에 답이 없으면 <b>아무거나</b> 골라요. <b>지금 첫 질문이 와 있을 거예요!</b>' }] : []),
     ...(hasMine ? [{ sel: '#left-body .wh-card', text: '<b>💬 속삭임</b> — 질문을 기다리지 않고 <b>내가 먼저</b> 한마디 건넬 수 있어요: "그 친구에게 말 걸어 봐", "노래 하나 지어 봐", "궁리해 봐"… 앤이 내켜 할수록 잘 따르고, 어떻게 됐는지 알려 줘요. 아래 <b>🎯 도전</b>을 이루면 별과 속삭임을 더 받아요.' }] : []),
+    ...(hasMine ? [{ sel: '#joy-fab', text: '<b>🎁 오늘의 놀이</b> — 날마다 선물, 지구에 숨은 <b>보물찾기</b>, 앤과 함께하는 <b>낚시</b>, 짐승과 새를 모으는 <b>도감</b>이 여기 있어요. 모은 별은 앤과 마을에 쓸 수 있어요.' }] : []),
     { sel: '#hud [data-act=fame]', text: '<b>🏆 명예의 전당</b> — 다른 플레이어와 별·가문·퍼진 작품을 겨루고, 세상에서 가장 널리 불리는 노래를 볼 수 있어요.' },
     { text: '<b>집을 누르면</b> 누가 살고 지금 뭘 하는지, <b>이름표를 누르면</b> 멀리서도 그 앤에게 날아가요. 앤 창의 <b>📤</b> 를 누르면 그 순간을 그림 카드로 친구에게 보낼 수 있어요.' },
     { sel: '#hud [data-act=inbox]', text: '내 앤의 탄생·결혼·죽음 같은 큰 소식과 <b>🏆 업적</b>이 여기에 쌓여요.' },
@@ -459,6 +461,9 @@ export function tutorial({ hasMine = true } = {}) {
     const sheetEl = document.getElementById('left');
     if (st.sel?.startsWith('#left') && sheetEl?.classList.contains('closed')) { sheetEl.classList.remove('closed'); setTimeout(show, 320); return; }
     const el = st.sel && document.querySelector(st.sel);
+    // 휴대폰에서는 열린 창이 놀이 단추를 덮는다 — 가리키는 동안만 맨 위로 올린다
+    document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on'));
+    el?.classList.add('coach-on');
     const r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
     ov.classList.toggle('dim', !(r && r.width));
     const bw = Math.min(r && r.width ? 340 : 380, innerWidth - 24);
@@ -480,7 +485,7 @@ export function tutorial({ hasMine = true } = {}) {
     }
     bub.style.cssText = `left:${x}px;top:${y}px;width:${bw}px`;
   };
-  const end = () => { ov.remove(); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
+  const end = () => { ov.remove(); document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
   ov.onclick = e => {
     const c = e.target.closest('[data-c]')?.dataset.c;
     if (c === 'skip') return end();

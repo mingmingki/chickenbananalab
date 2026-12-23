@@ -32,6 +32,8 @@ import { livingDaily, pensionDaily, book, ledgerOut, monthNet } from './budget.j
 import { getCountry, randomLandPoint, seaNear } from '../geo.js';
 import { RELATION_NAMES, SKILLS } from './data.js';
 import { popTarget } from './capacity.js';
+import { joyHourly } from './joy.js';
+import { lifeCard, closeLife, applyLegacy } from './lifecard.js';
 import { createDaily, cultureMood, pruneCreations, creationsOf, townCulture } from './culture.js';
 
 const PLAYER_COLORS = ['#ff6b6b', '#4dabf7', '#ffd43b', '#69db7c', '#da77f2', '#ff922b', '#3bc9db', '#f783ac', '#a9e34b', '#9775fa', '#ffa8a8', '#74c0fc'];
@@ -744,6 +746,7 @@ export class World {
     a.owner = player.id; player.main = a.id;
     if (!player.anns.includes(a.id)) player.anns.push(a.id);
     lifeEvent(this, a, '집안의 대를 이었다', '🕯️');
+    applyLegacy(this, player, a);
     this.news('player', `🕯️ ${player.name}의 이야기가 ${a.name}에게 이어진다`, { country: a.country, anns: [a.id] }, 1);
     this.dirtyAnnMeta.add(a.id);
     return a;
@@ -769,6 +772,7 @@ export class World {
         const older = Math.min(ageOf(fam.a, this.clock), ageOf(fam.b, this.clock));
         const baby = this.bornIntoFamily(player, spec, fam, youth && older >= 31 ? Math.min(17, older - 15) : 0);
         player.main = baby.id;
+        applyLegacy(this, player, baby);
         born.push({ baby, fam });
       }
       if (born.length) {
@@ -788,6 +792,7 @@ export class World {
       this.anns.set(a.id, a);
       player.anns.push(a.id);
       player.main = a.id;
+      applyLegacy(this, player, a);
       a.pdeploy = true;
       remember(this, a, `${s.name}에 첫발을 내디뎠다`, 9, 0.6, [], 'life');
       lifeEvent(this, a, `개척자로 ${c.name} ${s.name}에 도착했다 — 아직 아무것도 없는 자연`, '🌱');
@@ -1292,9 +1297,12 @@ export class World {
   }
 
   die(a, cause) {
+    // 인생 결산 (lifecard.js): 직업·재산·인연이 흩어지기 전에 적어 둔다
+    const card = a.owner && this.players[a.owner] ? lifeCard(this, this.players[a.owner], a, cause) : null;
     a.alive = false;
     a.died = Math.round(this.clock);
     a.cause = cause;
+    this.birthCredit = Math.min(60, (this.birthCredit || 0) + 0.8);   // 떠난 자리에 새 아기 (mind.js maybeConceive)
     const age = Math.floor(ageOf(a, a.died));
     if (a.job) leaveJob(this, a, null, true);
     this.leaveHome(a);
@@ -1321,6 +1329,7 @@ export class World {
       }
     }
     funeral(this, a);   // 온 마을이 모여 떠나보낸다 (seasons.js)
+    closeLife(this, a, card);
     const c = this.countries[a.country];
     const title = titleOf(this, a);
     this.news('death', `🕯️ ${title ? title + ' ' : ''}${ga(a.name)} ${age}세로 세상을 떠났다 (${cause})`, { anns: [a.id], country: a.country }, title ? 3 : a.owner ? 2 : 1);
@@ -1441,7 +1450,7 @@ export class World {
     const m5 = Math.floor(this.clock / 5);
     if (m5 !== this.last5) { this.last5 = m5; firstDayTick(this); }
     const hr = Math.floor(this.clock / 60);
-    if (hr !== this.lastHour) { this.lastHour = hr; challengeHourly(this); }
+    if (hr !== this.lastHour) { this.lastHour = hr; challengeHourly(this); joyHourly(this); }
     const day = Math.floor(this.clock / DAY);
     if (day !== this.lastDay) { this.lastDay = day; this.daily(); }
   }
@@ -1460,7 +1469,7 @@ export class World {
     return {
       v: 1, id: this.id, name: this.name, created: this.created, timeScale: this.timeScale, clock: this.clock, nextIdV: this.nextIdV, paused: !!this.paused, worldSeeded: this.worldSeeded, seededFor: this.seededFor,
       nextEventId: this.nextEventId, countries: this.countries, settlements: [...this.settlements.values()], buildings: [...this.buildings.values()],
-      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], lifeV: this.lifeV || 2, players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
+      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], hunt: this.hunt || null, birthCredit: this.birthCredit || 0, lifeV: this.lifeV || 2, players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
     };
   }
   static fromJSON(o) {
@@ -1474,6 +1483,8 @@ export class World {
     w.players = o.players || {};
     w.creations = new Map((o.creations || []).map(c => [c.id, c]));
     w.bets = o.bets || [];
+    w.hunt = o.hunt || null;
+    w.birthCredit = o.birthCredit || 0;
     w.events = o.events || [];
     w.chat = o.chat || [];
     w.lastDay = Math.floor(w.clock / DAY);

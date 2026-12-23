@@ -10,6 +10,8 @@ import { AskPanel } from './ui/asks.js';
 import { sound } from './audio.js';
 import { account, accountModal, settingsModal, inboxModal, recapModal, reportModal, tutorial, tutorialDone, googleReturn, sheet } from './ui/extras.js';
 import { whisperSheet, whisperReply, fameSheet, treeSheet } from './ui/play.js';
+import { Joy } from './ui/joy.js';
+import { shareCard, annLink } from './ui/share.js';
 // 휴대폰 세로 화면: 아래쪽 시트에 가리지 않게 지구를 위로 올린다
 const phoneLift = v => (innerWidth <= 860 && innerHeight > innerWidth ? v : 0);
 
@@ -502,6 +504,20 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
       try { hud.setPlay(await hud.playApi.reroll(i)); hud.toast('다른 도전으로 바꿨어요'); } catch (e) { hud.toast(e.message); }
     };
     hud.pollPlay(true);
+    // 오늘의 놀이: 선물 · 보물찾기 · 낚시 · 도감 · 별 가게 · 인생 결산
+    const jget = k => api(`${base}/joy/${k}?token=${encodeURIComponent(tk)}`), jpost = (k, b = {}) => api(`${base}/joy/${k}`, { token: tk, ...b });
+    hud.joy = new Joy({
+      hud, w3d, state, sheet, sound,
+      api: {
+        gift: () => jpost('gift'), huntGet: () => jget('hunt'), hunt: (lat, lon) => jpost('hunt', { lat, lon }), fishStart: () => jpost('fish/start'), fishEnd: (fid, hits) => jpost('fish/end', { fid, hits }),
+        dexGet: () => jget('dex'), dex: (k, sid) => jpost('dex', { k, sid }), shop: () => jget('shop'), buy: k => jpost('shop', { k }), lives: () => jget('lives'), legacy: k => jpost('legacy', { k }),
+      },
+      onDeploy: () => hud.onDeployMore?.(),
+      shareLife: x => shareCard({
+        ann: { id: x.id, n: x.name, g: x.g, lk: x.lk, age: x.age }, color: state.players.get(ctx.session?.player?.id)?.color, icon: '📜',
+        title: `${x.title.n} — ${x.score}점`, sub: `${x.age}세 · ${x.rank}`, lines: [x.title.d, ...(x.bright ? [`가장 빛난 순간: ${x.bright}`] : []), ...x.lines], foot: ctx.server?.name || '', url: annLink(ctx.server.id, x.id),
+      }, { modal, toast: t => hud.toast(t) }),
+    });
   }
   // 예측 대결 (구경꾼도 볼 수 있다)
   hud.betApi = { get: () => api(`/api/servers/${ctx.server.id}/bets${ctx.session ? `?token=${encodeURIComponent(ctx.session.token)}` : ''}`) };
@@ -543,8 +559,11 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
         // 다시 들어왔을 때: 그동안 있었던 일 (게임 속 하루 이상 지났을 때)
         api(`/api/servers/${ctx.session.serverId}/recap?token=${encodeURIComponent(ctx.session.token)}&since=${since}`).then(r => {
           if (ctx.mode !== 'observe') return;
-          if (r.days >= 1 && since > 0) recapModal(r, { scale: state.scale, onAnn: id => hud.select(id, true) });
+          // 그동안 있었던 일을 닫으면 오늘의 선물 (아직 안 받았으면)
+          const gift = () => { if (ctx.mode === 'observe' && hud?.play?.joy?.visit.can && $('#modal').classList.contains('hidden') && !document.getElementById('coach')) hud.joy?.open('gift'); };
+          if (r.days >= 1 && since > 0) recapModal(r, { scale: state.scale, onAnn: id => hud.select(id, true), onClose: () => setTimeout(gift, 350) });
           else if (!tutorialDone()) setTimeout(() => tutorial({ hasMine: true }), 1500);
+          else setTimeout(gift, 2200);
         }).catch(() => null);
       }
       if (ctx.session) {

@@ -836,8 +836,14 @@ function maybeConceive(world, a, b) {
   if (!eager && mother.kids.length >= Math.max(want(mother), want(father)) + 0.6) return;
   if (mother.kids.length && world.clock - (mother.lastBirth || 0) < LIFE * (eager ? 0.9 : 1.2)) return;
   // 세계 인구가 서버가 감당할 몫을 한참 넘으면 아이가 덜 생긴다 (capacity.js)
-  const fert = clamp(1 - (age - 28) / 22, 0.15, 1) * 0.3 * (eager ? 1.6 : 1) * birthDamp(world.alivePop, world.popTarget);
+  // — 플레이어의 앤이 꾸린 집은 몇 안 되니 예외 (아이가 없으면 대를 이을 수 없다)
+  //   인구가 넘쳐 완전히 멈췄을 때도, 떠난 사람 다섯에 넷꼴로는 태어난다 (인구는 줄되 아기 울음은 끊기지 않게)
+  let damp = mother.owner || father.owner ? 1 : birthDamp(world.alivePop, world.popTarget);
+  const credit = damp <= 0 && (world.birthCredit || 0) >= 1;
+  if (credit) damp = 0.6;
+  const fert = clamp(1 - (age - 28) / 22, 0.15, 1) * 0.3 * (eager ? 1.6 : 1) * damp;
   if (chance(fert)) {
+    if (credit) world.birthCredit--;
     if (eager) { mother.kidPlan = null; father.kidPlan = null; }
     mother.preg = { father: father.id, due: Math.round(world.clock + 270 * DAY * LIFE_K) };   // 열 달 (인생 기준)
     remember(world, mother, '아기가 생겼다!', 9, 0.9, [father.id], 'family');
