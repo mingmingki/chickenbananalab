@@ -1,9 +1,9 @@
 // 연애와 결혼의 단계
 //   설렘 → (소개팅·맞선·중매) → 고백 → 연애 (100일 · 1주년 · 부모님께 인사) → 청혼 → 약혼 (상견례 · 결혼 준비)
 //   → 결혼식 (시대마다 다른 예식) → 신혼여행 → 신혼 → 결혼기념일 … 동거(근대 이후) · 파혼 · 이혼 · 재혼
-import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, ga, neun, reul, wa, ro, callName } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, LIFE, ga, neun, reul, wa, ro, callName } from './util.js';
 import { remember, think, feel, lifeEvent } from './ann.js';
-import { rel, marry, updateKind } from './social.js';
+import { rel, marry, updateKind, attraction } from './social.js';
 import { BUILDINGS } from './data.js';
 import { book, refMonth } from './budget.js';
 import { consult } from './dilemma.js';
@@ -40,7 +40,7 @@ export function engage(world, a, b) {
   if (a.plan?.k === 'propose') a.plan = null;
   if (era === 0) { wedding(world, a, b); return; }
   const now = Math.round(world.clock);
-  const days = era <= 1 ? 8 + rand() * 10 : era <= 3 ? 20 + rand() * 25 : 50 + rand() * 70;
+  const days = era <= 1 ? 8 + rand() * 10 : era <= 3 ? 16 + rand() * 18 : 30 + rand() * 40;   // 약혼 기간 (압축된 인생에 맞춰 짧게)
   const date = Math.round(now + days * DAY);
   a.engaged = { to: b.id, at: now, date, style: null, meet: now + Math.round(days * 0.3 * DAY) };
   b.engaged = { to: a.id, at: now, date, style: null, meet: a.engaged.meet };
@@ -144,9 +144,30 @@ export function cohabit(world, a, b) {
 }
 
 /** 하루에 한 번: 연인·부부의 기념일과 단계 (한 쌍에 한 번만: id가 작은 쪽이 처리) */
+/** 중매: 혼기가 찬 혼자인 사람에게 어른들·중매쟁이·친구가 짝을 소개한다 (내 앤은 '소개팅·맞선' 질문으로) */
+function matchmake(world, a) {
+  if (a.partner || a.spouse || a.travel) return;
+  const age = ageOf(a, world.clock);
+  if (age < 20 || age > 38) return;
+  const era = world.countries[a.country]?.era ?? 0;
+  if (!chance(era <= 4 ? 0.025 : 0.012)) return;
+  const pool = world.residents(a.sid).filter(b => b.id !== a.id && !b.partner && !b.spouse && !b.travel && Math.abs(ageOf(b, world.clock) - age) < 8 && attraction(world, a, b) > 35 && attraction(world, b, a) > 30);
+  const b = pool.sort((x, y) => attraction(world, a, y) - attraction(world, a, x))[0];
+  if (!b) return;
+  // 내 앤: 나가 볼지 묻는다 ('소개팅·맞선·중매' 질문)
+  if (a.owner) { if (!a.ask && !(a.rels[b.id]?.n > 3)) consult(world, a, 'blind_date', { b: b.id, by: null }); return; }
+  const r = rel(a, b), rb = rel(b, a);
+  r.r = clamp(r.r + 20); rb.r = clamp(rb.r + 16); r.f = clamp(r.f + 10); rb.f = clamp(rb.f + 10); r.a = clamp(r.a + 6, -100, 100); rb.a = clamp(rb.a + 6, -100, 100);
+  updateKind(world, a, b); updateKind(world, b, a);
+  const how = ['부족 어른들이 짝을 맺어 주려고', '마을 어른이', '중매쟁이가', '중매쟁이가', '중매쟁이가', '친구가', '친구가', '매칭 앱이'][Math.min(7, era)];
+  remember(world, a, `${how} ${reul(b.name)} 소개해 주었다. 마음이 설렌다`, 6, 0.6, [b.id], 'love');
+  remember(world, b, `${how} ${reul(a.name)} 소개해 주었다`, 5, 0.5, [a.id], 'love');
+}
+
 export function romanceDaily(world, a) {
   // 약혼 상대가 떠났거나 헤어졌으면 약혼도 끝난다
   if (a.engaged) { const t = world.anns.get(a.engaged.to); if (!t || !t.alive || (a.partner !== t.id && a.spouse !== t.id)) a.engaged = null; }
+  matchmake(world, a);
   const pid = a.spouse || a.partner;
   if (!pid || a.id > pid) return;
   const b = world.anns.get(pid);
@@ -188,7 +209,7 @@ export function romanceDaily(world, a) {
   }
   // 결혼기념일
   if (a.wedAt != null) {
-    const n = Math.floor((now - a.wedAt) / YEAR);
+    const n = Math.floor((now - a.wedAt) / LIFE);
     if (n > (a.annivN || 0)) {
       a.annivN = b.annivN = n;
       const forgot = chance(0.08 + (100 - a.tr.C) / 600 + (100 - b.tr.C) / 600);

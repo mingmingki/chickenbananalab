@@ -3,7 +3,7 @@
 //   · 족장이 똑똑할수록 불·돌도끼·나무 다루기·농사·흙벽 쌓기를 빨리 알아낸다 (tribes.js).
 //   · 농사를 알면 마을 사람들이 함께 논밭을 일구고, 흙벽 쌓는 법을 알면 초가집을 짓는다.
 //   · 플레이어의 앤은 이 마을 가정의 아기로 태어나고, 자라서 꾸린 가정에 다음 앤들이 태어난다.
-import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, LIFE } from './util.js';
 import { makeAnn, lifeEvent, remember } from './ann.js';
 import { rel, updateKind } from './social.js';
 import { placeBuilding, plazaPoint } from './settlement.js';
@@ -40,7 +40,7 @@ export function seedVillage(world, c, s, plan = VILLAGE, quiet = false) {
     const f = add({ name: randomName(c.culture, 'F'), gender: 'F', age: ageF, orient: 'straight' });
     m.spouse = m.partner = f.id; f.spouse = f.partner = m.id;
     const years = Math.max(0.5, Math.min(ageM, ageF) - 18 - rand() * 3);
-    m.wedAt = f.wedAt = Math.round(now - years * YEAR); m.annivN = f.annivN = Math.floor(years);
+    m.wedAt = f.wedAt = Math.round(now - years * LIFE); m.annivN = f.annivN = Math.floor(years);
     for (const [x, y] of [[m, f], [f, m]]) {
       const r = rel(x, y);
       r.f = 60 + rand() * 30; r.a = 45 + rand() * 40; r.t = 60 + rand() * 30; r.r = 40 + rand() * 40; r.n = 50; r.since = m.wedAt;

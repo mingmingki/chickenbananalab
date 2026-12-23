@@ -6,7 +6,7 @@ import { seasonDaily, funeral, natureOut } from './seasons.js';
 import { betsDaily } from './bets.js';
 import { seasonOf } from './thoughts.js';
 import { randomUUID } from 'node:crypto';
-import { clamp, rand, pick, chance, gauss, ageOf, dateOf, fmtDate, localHour, YEAR, DAY, ga, neun, reul, wa, ida, fixJosa } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, dateOf, fmtDate, localHour, YEAR, DAY, LIFE, LIFE_DAYS, LIFE_K, ga, neun, reul, wa, ida, fixJosa } from './util.js';
 import { ERAS, DISCOVERIES, BUILDINGS, PUBLIC, JOBS, GOALS, HOME_BY_ERA, SETTLEMENT_LEVELS, INDUSTRIES, SCHOOLS, EDU_NAMES, SHIFTS } from './data.js';
 import { makeAnn, makeBaby, remember, think, feel, lifeEvent, ageStage, STAGE_NAMES, TRAIT_NAMES, ABILITY_NAMES, deriveValues, deriveGoals } from './ann.js';
 import { makeSettlement, placeBuilding, removeBuilding, updateSettlementLevel, plazaPoint, CELL, siteFeatures, ensureSite, buildRule, doorPoint } from './settlement.js';
@@ -60,6 +60,7 @@ export class World {
     this.chat = [];
     this.creations = new Map();   // 앤들이 지은 노래·이야기·놀이… (culture.js)
     this.bets = [];               // 예측 대결 (bets.js)
+    this.lifeV = 2;               // 압축된 인생 (util.js LIFE)
     this.nextEventId = 1;
     this.lastDay = Math.floor(this.clock / DAY);
     this.resetDirty();
@@ -91,6 +92,59 @@ export class World {
     if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
     this.newEvents.push(e);
     return e;
+  }
+  /** 나이 먹는 속도가 바뀌기 전의 저장본: 모두의 나이가 그대로이도록 태어난 때·연대기 등을 지금 쪽으로 당긴다 (한 번만) */
+  migrateLife() {
+    if ((this.lifeV || 1) >= 2) return;
+    const now = this.clock, k = LIFE_K;
+    const mv = t => (t == null ? t : Math.round(now - (now - t) * k));
+    const ahead = t => (t == null || t <= now ? t : Math.round(now + (t - now) * k));
+    for (const a of this.anns.values()) {
+      const span = (a.alive ? now : (a.died ?? now)) - a.born;
+      if (!a.alive && a.died != null) a.died = mv(a.died);
+      a.born = Math.round((a.alive ? now : (a.died ?? now)) - span * k);
+      for (const f of ['wedAt', 'lastBirth']) if (a[f] != null) a[f] = mv(a[f]);
+      for (const l of a.life || []) l.t = mv(l.t);
+      for (const ch of a.chronic || []) if (ch.since != null) ch.since = mv(ch.since);
+      if (a.pet?.since != null) a.pet.since = mv(a.pet.since);
+      if (a.preg) a.preg.due = ahead(a.preg.due);
+      if (a.leave) { a.leave.until = ahead(a.leave.until); a.leave.from = Math.min(ahead(a.leave.from), a.leave.until); }
+      if (a.army) { a.army.until = ahead(a.army.until); if (a.travel?.kind === 'army') a.travel.until = a.army.until; }
+      for (const f of ['lastFound', 'noMigrateUntil', 'retireAfter', 'gapYear', 'armyAsk', 'indepWait']) if (a[f] > now) a[f] = ahead(a[f]);
+      if (a.kidPlan) a.kidPlan.until = ahead(a.kidPlan.until);
+    }
+    for (const c of Object.values(this.countries)) if (c.nextElection > now) c.nextElection = ahead(c.nextElection);
+    this.lifeV = 2;
+  }
+  /** 일주일에 한 번: 오래전에 세상을 떠난 이름 없는 사람은 세계에서 지운다 (메모리·첫 화면 크기)
+   *  남기는 사람: 플레이어 앤의 집안(조상·후손), 살아 있는 사람의 부모·배우자·자녀, 집·회사 주인, 지도자·족장, 이름난 사람, 최근에 떠난 사람 */
+  pruneDead() {
+    const now = this.clock;
+    const keep = new Set();
+    for (const p of Object.values(this.players)) {
+      const q = [...(p.anns || [])], seen = new Set();
+      while (q.length && seen.size < 4000) {
+        const id = q.shift(); if (seen.has(id)) continue; seen.add(id); keep.add(id);
+        const a = this.anns.get(id); if (!a) continue;
+        for (const k of a.kids || []) q.push(k);
+        for (const pa of a.parents || []) { keep.add(pa); const g = this.anns.get(pa); for (const gg of g?.parents || []) keep.add(gg); }
+      }
+    }
+    for (const a of this.anns.values()) if (a.alive) { for (const id of a.parents) keep.add(id); if (a.spouse) keep.add(a.spouse); for (const id of a.kids) keep.add(id); }
+    for (const b of this.buildings.values()) if (b.owner != null) keep.add(b.owner);
+    for (const co of this.companies.values()) { if (co.ceo != null) keep.add(co.ceo); if (co.founder != null) keep.add(co.founder); }
+    for (const c of Object.values(this.countries)) { if (c.leader != null) keep.add(c.leader); if (c.nation?.founder != null) keep.add(c.nation.founder); for (const t of Object.values(c.tribes || {})) if (t?.chief != null) keep.add(t.chief); }
+    const gone = [];
+    for (const a of this.anns.values()) {
+      if (a.alive || keep.has(a.id) || a.owner || now - (a.died ?? now) < LIFE * 6) continue;
+      if ((a.fame || 0) >= 40 || (a.discoveries || []).length) continue;
+      gone.push(a.id);
+    }
+    if (!gone.length) return 0;
+    const g = new Set(gone);
+    for (const id of gone) this.anns.delete(id);
+    for (const a of this.anns.values()) if (a.rels) for (const id in a.rels) if (g.has(+id)) delete a.rels[id];
+    return gone.length;
   }
   /** 하루에 한 번: 오늘 세상에서 가장 웃기거나 극적인 장면 하나를 골라 모두에게 */
   bestScene() {
@@ -446,7 +500,7 @@ export class World {
       updateKind(this, cd, winner);
     }
     this.setLeader(c, winner, `선거 ${Math.round(ranking[0][1] / total * 100)}% 득표`);
-    c.nextElection = Math.round(this.clock + YEAR * 4);
+    c.nextElection = Math.round(this.clock + LIFE * 4);
   }
 
   countryDaily(c) {
@@ -772,7 +826,7 @@ export class World {
       const mother = a.gender === 'F' ? a : b.gender === 'F' ? b : null;
       const father = a.gender === 'M' ? a : b.gender === 'M' ? b : null;
       const bio = !!(mother && father && ageOf(mother, now) <= 46 && !mother.preg);
-      const recent = mother && now - (mother.lastBirth || -1e9) < YEAR * 0.8;
+      const recent = mother && now - (mother.lastBirth || -1e9) < LIFE * 0.8;
       // 내 앤이 꾸린 가정이면 훨씬 자주 고른다 (처음엔 마을 가정, 나중엔 내 앤들의 아이로)
       const mine = prefer && (a.owner === prefer || b.owner === prefer) ? 25 : 1;
       const w = mine * (social.has(a.sid) ? 6 : 1) * (a.spouse ? 2 : 1) * (1 + (a.val.family + b.val.family) / 100) / (1 + a.kids.length * 0.5) * (recent ? 0.15 : 1);
@@ -838,7 +892,7 @@ export class World {
     const { a, b } = fam;
     const now = this.clock;
     const s = this.settlements.get(a.sid), c = this.countries[a.country];
-    me.born = Math.round(now - age * YEAR - rand() * YEAR * 0.6);
+    me.born = Math.round(now - age * LIFE - rand() * LIFE * 0.6);
     const home = a.home && this.buildings.get(a.home) || b.home && this.buildings.get(b.home);
     if (home) this.moveHome(me, home);
     me.x = a.x + 1; me.z = a.z + 1;
@@ -870,7 +924,7 @@ export class World {
     me.cre = [...known.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([id]) => id);
     for (const id of me.cre) { const cr = this.creations.get(id); if (cr) cr.n++; }
     // 어린 시절 연대기 (지난날로)
-    const at = y => Math.round(me.born + y * YEAR);
+    const at = y => Math.round(me.born + y * LIFE);
     const L = (y, text, icon) => me.life.push({ t: at(y), text: fixJosa(text), icon });
     me.life = [];
     L(0, `${c.name} ${s.name}, ${parentsTxt}의 ${home ? BUILDINGS[home.type].name : '천막'}에서 태어났다`, '👶');
@@ -903,7 +957,7 @@ export class World {
     if (cur && (!stage || stage.key !== cur.key)) {
       const def = SCHOOLS.find(x => x.key === cur.key);
       const years = def.ages[1] - def.ages[0];
-      const needDays = years * 140;
+      const needDays = years * 140 * LIFE_K;   // 인생 기준 학년
       const org = this.companies.get(cur.org);
       if (cur.days >= needDays * 0.55) {
         a.eduLv = Math.max(a.eduLv || 0, def.level);
@@ -1026,9 +1080,13 @@ export class World {
     faithDaily(this, a);                // 믿음: 물려받고, 깊어지고, 옅어지고, 옮겨 간다 — religion.js
     const c = this.countries[a.country];
     const s = this.settlements.get(a.sid);
-    const today = dateOf(now), bday = dateOf(a.born);
-    if (today.doy === bday.doy && age >= 1) {
-      const y = Math.floor(age + 0.01);
+    // 생일: 나이가 한 살 늘었을 때 (한 살 = 게임 48일 — 달력의 같은 날이 아니다)
+    const yNow = Math.floor(age);
+    if (a.ageY == null) a.ageY = yNow;
+    if (yNow > a.ageY && age >= 1) {
+      a.ageY = yNow;
+      const y = yNow;
+      if (a.owner && this.players[a.owner] && y < 100) this.pushNote(this.players[a.owner], { t: Math.round(now), ann: a.id, name: a.name, text: `${y}살 생일! ${pick(y < 13 ? ['키가 한 뼘 자랐다', '친구들이 축하해 주었다', '미역국을 먹었다'] : y < 20 ? ['어른이 되어 가는 기분이다', '부모님이 몰래 선물을 준비하셨다'] : y < 60 ? ['한 해가 또 갔다', '식구들이 모여 축하했다', '나이를 먹을수록 하루가 짧다'] : ['자식·손주들이 모였다', '건강한 게 제일이다'])}`, icon: '🎂', lvl: 1 });
       const before = ageStage(y - 1), after = ageStage(y);
       if (before !== after) {
         lifeEvent(this, a, `${STAGE_NAMES[after]}가 되었다`, '🎂');
@@ -1049,7 +1107,7 @@ export class World {
     if (a.sick > 60) mu += 0.6;
     if (a.nd.food < 3) mu += 0.8;
     const sickName = () => (a.chronic || []).some(k => k.k === 'cancer') && a.sick >= 50 ? '암' : illName(a) || '병';
-    if (chance(mu / 365)) { this.die(a, a.sick > 60 ? sickName() : a.nd.food < 3 ? '굶주림' : age > 60 ? '노환' : '사고'); return; }
+    if (chance(mu / LIFE_DAYS)) { this.die(a, a.sick > 60 ? sickName() : a.nd.food < 3 ? '굶주림' : age > 60 ? '노환' : '사고'); return; }
     // 병 (illness.js): 계절·나이·생활 습관에 따라 감기·독감·장염… 오래 가는 병, 갑자기 쓰러지는 병
     catchDaily(this, a, age);
     chronicDaily(this, a, age);
@@ -1369,7 +1427,7 @@ export class World {
     dailyAchievements(this);
     betsDaily(this);
     this.bestScene();
-    if (Math.floor(this.clock / DAY) % 7 === 0) pruneCreations(this);
+    if (Math.floor(this.clock / DAY) % 7 === 0) { pruneCreations(this); this.pruneDead(); }
   }
 
   // ── 시계 ──
@@ -1402,7 +1460,7 @@ export class World {
     return {
       v: 1, id: this.id, name: this.name, created: this.created, timeScale: this.timeScale, clock: this.clock, nextIdV: this.nextIdV, paused: !!this.paused, worldSeeded: this.worldSeeded, seededFor: this.seededFor,
       nextEventId: this.nextEventId, countries: this.countries, settlements: [...this.settlements.values()], buildings: [...this.buildings.values()],
-      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
+      companies: [...this.companies.values()], anns: [...this.anns.values()].map(annSave), creations: [...(this.creations || new Map()).values()], bets: this.bets || [], lifeV: this.lifeV || 2, players: this.players, events: this.events.slice(-300), chat: this.chat.slice(-60),
     };
   }
   static fromJSON(o) {
@@ -1430,6 +1488,8 @@ export class World {
       p.anns = p.anns.filter(id => { const a = w.anns.get(id); return !a || !a.alive || a === keep; });
       p.asks = (p.asks || []).filter(q => !keep || q.ann == null || q.ann === keep.id);
     }
+    w.lifeV = o.lifeV || 1;
+    w.migrateLife();   // 압축된 인생 (한 살 = 게임 48일) 이전 저장본
     migrateStart(w);
     w.rebuildResidents();
     migrateTribes(w, seedVillage);
@@ -1456,7 +1516,7 @@ export class World {
     const node = x => {
       if (!x) return null;
       const sp = x.spouse != null ? this.anns.get(x.spouse) : null;
-      const age = Math.floor(((x.alive ? now : x.died ?? now) - x.born) / YEAR);
+      const age = Math.floor(((x.alive ? now : x.died ?? now) - x.born) / LIFE);
       return {
         id: x.id, n: x.name, g: x.gender, lk: x.look, age, al: x.alive, gen: x.gen || 1,
         o: x.owner || null, on: x.owner ? this.players[x.owner]?.name || null : null, j: x.alive ? jobTitle(this, x) : null,
@@ -1472,7 +1532,7 @@ export class World {
     const great = grandkids.flatMap(k => get(k.kids)).sort((p, q) => p.born - q.born);
     // 대를 이어 온 앤들 (이 앤을 가진 플레이어의 앤들, 들어온 차례대로)
     const owner = a.owner ? this.players[a.owner] : Object.values(this.players).find(p => p.anns.includes(a.id));
-    const line = owner ? get(owner.anns).map(x => ({ id: x.id, n: x.name, al: x.alive, gen: x.gen || 1, age: Math.floor(((x.alive ? now : x.died ?? now) - x.born) / YEAR) })) : [];
+    const line = owner ? get(owner.anns).map(x => ({ id: x.id, n: x.name, al: x.alive, gen: x.gen || 1, age: Math.floor(((x.alive ? now : x.died ?? now) - x.born) / LIFE) })) : [];
     let alive = 0;
     for (const x of [a, ...kids, ...grandkids, ...great]) if (x.alive) alive++;
     return {

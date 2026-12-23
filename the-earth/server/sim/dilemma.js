@@ -11,7 +11,7 @@
 //   1) 상황 갈림길: 앤이 원래 혼자 정하던 순간(고백·청혼·이직·창업·이주·은퇴·진학·이혼…)에 끼어든다.
 //      묻지 못하면(질문함이 가득 찼거나 '묻지 않기') 예전처럼 앤이 바로 정한다.
 //   2) 일상 갈림길: 하루에 한 번, 나이와 형편에 맞는 고민이 문득 생긴다.
-import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, ga, neun, reul, wa, ro, callName, fixJosa } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, DAY, YEAR, LIFE, ga, neun, reul, wa, ro, callName, fixJosa } from './util.js';
 import { remember, think, feel, lifeEvent, ageStage } from './ann.js';
 import { rel, updateKind, attraction, converse } from './social.js';
 import { seeDoctor } from './illness.js';
@@ -308,7 +308,7 @@ D('found', {
   opts: (x, d) => [
     O('go', '창업한다', x => x.a.amb * 0.5 + x.a.tr.O * 0.2 + (x.a.goals.some(g => g.k === 'company' && !g.done) ? 18 : 0) - x.a.tr.N * 0.15, (x, d) => { x.plan('found', { ind: d.ind }, 10); x.think('해 보자. 내 이름을 건 가게를!'); return '창업을 결심했다'; }),
     O('later', '돈을 더 모은 뒤에', x => x.a.tr.C * 0.3 + x.a.tr.N * 0.2 + 10, (x) => { x.a.lastFound = Math.round(x.now + 90 * DAY); return '좀 더 준비한 뒤에 하기로 했다'; }),
-    O('drop', '꿈을 접는다', x => (100 - x.a.amb) * 0.4 - 10, (x) => { x.a.lastFound = Math.round(x.now + 2 * YEAR); x.a.amb = clamp(x.a.amb - 4); x.think('지금 삶도 나쁘지 않아.'); return '창업의 꿈을 접었다'; }),
+    O('drop', '꿈을 접는다', x => (100 - x.a.amb) * 0.4 - 10, (x) => { x.a.lastFound = Math.round(x.now + 2 * LIFE); x.a.amb = clamp(x.a.amb - 4); x.think('지금 삶도 나쁘지 않아.'); return '창업의 꿈을 접었다'; }),
   ],
 });
 D('migrate', {
@@ -316,8 +316,8 @@ D('migrate', {
   q: (x, d) => `${d.why === '모험심' ? '저 너머 새 땅이 자꾸 부른다.' : `${x.s.name}은(는) 너무 붐빈다.`} 가족과 함께 새 마을을 개척하러 떠날까?`,
   opts: (x, d) => [
     O('go', '떠난다', x => x.a.val.adventure * 0.6 + x.a.tr.O * 0.2 - Object.values(x.a.rels).filter(r => r.k === 'best').length * 4, (x, d) => { x.a.wantsMigrate = d.why; return '새 땅을 찾아 떠날 준비를 시작했다'; }),
-    O('stay', '여기 남는다', x => x.a.val.family * 0.3 + x.a.val.community * 0.3 + (x.a.home ? 10 : 0), (x) => { x.a.noMigrateUntil = Math.round(x.now + 2 * YEAR); return `${x.s.name}에 남기로 했다`; }),
-    O('wait', '1년쯤 더 생각해 본다', x => 18 + x.a.tr.N * 0.15, (x) => { x.a.noMigrateUntil = Math.round(x.now + YEAR); return '조금 더 생각해 보기로 했다'; }),
+    O('stay', '여기 남는다', x => x.a.val.family * 0.3 + x.a.val.community * 0.3 + (x.a.home ? 10 : 0), (x) => { x.a.noMigrateUntil = Math.round(x.now + 2 * LIFE); return `${x.s.name}에 남기로 했다`; }),
+    O('wait', '1년쯤 더 생각해 본다', x => 18 + x.a.tr.N * 0.15, (x) => { x.a.noMigrateUntil = Math.round(x.now + LIFE); return '조금 더 생각해 보기로 했다'; }),
   ],
 });
 D('retire', {
@@ -326,7 +326,7 @@ D('retire', {
   q: (x) => `${Math.floor(x.age)}살. ${jobTitle(x.w, x.a)} 일을 이제 그만 내려놓을까?`,
   opts: (x) => [
     O('retire', '은퇴한다', x => (x.age - 60) * 3 + (100 - x.a.health) * 0.3 + (x.a.money > x.M * 24 ? 15 : -10), (x) => { x.w.retire(x.a); return '은퇴했다'; }),
-    O('more', '몇 년 더 일한다', x => x.a.tr.C * 0.3 + x.a.val.mastery * 0.2 + (x.a.money < x.M * 12 ? 20 : 0), (x) => { x.a.retireAfter = Math.round(x.now + 2 * YEAR); return '아직은 일할 수 있다며 계속 일하기로 했다'; }),
+    O('more', '몇 년 더 일한다', x => x.a.tr.C * 0.3 + x.a.val.mastery * 0.2 + (x.a.money < x.M * 12 ? 20 : 0), (x) => { x.a.retireAfter = Math.round(x.now + 2 * LIFE); return '아직은 일할 수 있다며 계속 일하기로 했다'; }),
   ],
 });
 D('college', {
@@ -336,7 +336,7 @@ D('college', {
   opts: (x, d) => [
     O('univ', '대학에 간다', x => d.want, (x, d) => { const st = SCHOOLS.find(s => s.key === 'univ'); const org = x.w.companies.get(d.org); if (!org || org.dead) return '그사이 대학이 문을 닫았다'; x.w.enroll(x.a, st, org, x.s, x.c); return '대학에 들어갔다'; }),
     O('work', '바로 일을 시작한다', x => 52, (x) => { x.life('대학 대신 일을 시작하기로 했다', '🧰'); x.think('돈을 벌며 세상을 먼저 배우자.'); return '대학 대신 일을 시작했다'; }),
-    x.era >= 6 ? O('gap', '1년 쉬며 하고 싶은 일을 찾는다', x => x.a.tr.O * 0.4 + 5, (x) => { x.a.noSchool = x.a.noSchool || {}; x.a.noSchool.univ = 0; x.a.gapYear = Math.round(x.now + YEAR); x.fun(20); return '1년 동안 하고 싶은 일을 찾아보기로 했다'; }) : null,
+    x.era >= 6 ? O('gap', '1년 쉬며 하고 싶은 일을 찾는다', x => x.a.tr.O * 0.4 + 5, (x) => { x.a.noSchool = x.a.noSchool || {}; x.a.noSchool.univ = 0; x.a.gapYear = Math.round(x.now + LIFE); x.fun(20); return '1년 동안 하고 싶은 일을 찾아보기로 했다'; }) : null,
   ],
 });
 D('army', {
@@ -345,7 +345,7 @@ D('army', {
   q: (x) => `병역 의무. ${x.age < 20 ? '스무 살 전에' : '지금'} 입대할까, 조금 미룰까?`,
   opts: (x) => [
     O('now', '지금 입대한다', x => x.a.tr.C * 0.4 + (x.age > 22 ? 20 : 0) + (x.a.job ? -5 : 8), (x) => { x.w.enlist(x.a); return '입대했다'; }),
-    x.age < 27 ? O('later', '1년 뒤에 간다', x => 25 + (x.a.partner ? 10 : 0) + (x.a.job ? 8 : 0), (x) => { x.a.armyAsk = Math.round(x.now + YEAR); return '1년 뒤에 입대하기로 했다'; }) : null,
+    x.age < 27 ? O('later', '1년 뒤에 간다', x => 25 + (x.a.partner ? 10 : 0) + (x.a.job ? 8 : 0), (x) => { x.a.armyAsk = Math.round(x.now + LIFE); return '1년 뒤에 입대하기로 했다'; }) : null,
   ],
 });
 D('election', {
@@ -367,7 +367,7 @@ D('leave_home', {
   q: (x) => `아직 부모님 집에 산다. 독립해서 내 집을 마련할까?`,
   opts: (x) => [
     O('go', '독립한다', x => x.a.val.adventure * 0.3 + x.a.amb * 0.2 + (x.age - 22) * 2 + (x.a.money > x.M * 6 ? 10 : -10), (x) => { x.plan('indep', {}, 30); x.a.indepWait = 0; return '독립하기로 했다'; }),
-    O('save', '돈을 더 모은다', x => x.a.tr.C * 0.3 + (x.a.money < x.M * 6 ? 20 : 0) + x.a.val.family * 0.2, (x) => { x.a.indepWait = Math.round(x.now + YEAR); const p = x.parent(); if (p) x.bond(p, 3, 3); return '부모님 집에서 조금 더 지내며 돈을 모으기로 했다'; }),
+    O('save', '돈을 더 모은다', x => x.a.tr.C * 0.3 + (x.a.money < x.M * 6 ? 20 : 0) + x.a.val.family * 0.2, (x) => { x.a.indepWait = Math.round(x.now + LIFE); const p = x.parent(); if (p) x.bond(p, 3, 3); return '부모님 집에서 조금 더 지내며 돈을 모으기로 했다'; }),
   ],
 });
 
@@ -517,7 +517,7 @@ D('t_exam_night', {
 
 // ══════════════════════════ 일상 갈림길 — 청년 · 연애 ══════════════════════════
 D('blind_date', {
-  cat: 'love', icon: '☕', ages: [20, 45], w: 1.6, cool: 90,
+  cat: 'love', icon: '☕', ages: [20, 45], w: 1.6, cool: 30,
   when: x => {
     if (x.a.partner || x.a.spouse || x.age < 20) return null;
     const pool = x.w.residents(x.a.sid).filter(b => b.id !== x.a.id && !b.partner && !b.spouse && Math.abs(ageOf(b, x.now) - x.age) < 7 && attraction(x.w, x.a, b) > 30 && attraction(x.w, b, x.a) > 20 && !(x.a.rels[b.id]?.n > 3));

@@ -1,5 +1,5 @@
 // 앤(Ann): 성격·능력·야망·외모·기억·감정·목표를 가진 하나의 인간
-import { clamp, gauss, rand, pick, YEAR, ageOf, chance, fixJosa } from './util.js';
+import { clamp, gauss, rand, pick, YEAR, LIFE, ageOf, chance, fixJosa } from './util.js';
 import { GOALS } from './data.js';
 
 const SKIN = {
@@ -87,7 +87,7 @@ export function makeAnn(world, spec) {
     id, name: (spec.name || 'Ann').slice(0, 24), gender,
     orient: spec.orient || (r < 0.9 ? 'straight' : r < 0.95 ? 'gay' : 'bi'),
     culture, owner: spec.owner ?? null, country: spec.country, sid: spec.sid,
-    born: spec.born ?? Math.round(world.clock - age * YEAR - rand() * YEAR * 0.9),
+    born: spec.born ?? Math.round(world.clock - age * LIFE - rand() * LIFE * 0.9),
     gen: spec.gen || 1, alive: true, died: null, cause: null,
     tr, ab, amb, look,
     val: null, goals: [],

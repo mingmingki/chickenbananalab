@@ -6,7 +6,7 @@
 //     고혈압·당뇨는 심근경색·뇌졸중 위험을 키운다.
 //   · 의원·병원 — 가서 진찰받으면 병 이름을 알게 되고 빨리 낫는다. 근대 이후엔 약으로 고혈압·당뇨를 다스린다 (약값).
 //     항생제가 생긴 근대 이후엔 폐렴이 덜 무섭고, 병원이 있으면 심근경색·뇌졸중에서 살아날 가능성이 크다.
-import { clamp, rand, pick, chance, ageOf, dateOf, DAY } from './util.js';
+import { clamp, rand, pick, chance, ageOf, dateOf, DAY, LIFE, LIFE_DAYS } from './util.js';
 import { remember, think, feel, lifeEvent } from './ann.js';
 
 export const ACUTE = {
@@ -107,7 +107,7 @@ export function chronicDaily(world, a, age) {
   if (!a.chronic) initChronic(world, a, age);
   const f = a.fd || {};
   const bmi = f.bmi || 22.5, junk = f.junk || 25, drink = f.drinkAvg || 0;
-  const y = p => chance(p / 365);
+  const y = p => chance(p / LIFE_DAYS);   // 해마다의 확률 → 하루 (인생 기준 한 해)
   const mid = clamp((age - 30) / 30, 0, 2);
   const add = (k, note) => {
     if (has(a, k)) return;
@@ -135,7 +135,7 @@ export function chronicDaily(world, a, age) {
   // 암: 진행된다. 근대 이후 병원에서 치료하면 나을 수도
   const ca = a.chronic.find(c => c.k === 'cancer');
   if (ca) {
-    const yrs = (world.clock - ca.since) / (365 * DAY);
+    const yrs = (world.clock - ca.since) / LIFE;
     const care = medicalCare(world, a), era = eraOf(world, a);
     if (ca.dx && care && era >= 5 && !ca.treated && chance(0.02)) {
       ca.treated = true;
@@ -162,7 +162,7 @@ function initChronic(world, a, age) {
     const p = tab.find(([lim]) => age < lim)[1] * (k === 'htn' || k === 'dm' ? 1 + Math.max(0, bmi - 25) * 0.2 : 1) * (era <= 3 && (k === 'htn' || k === 'dm') ? 0.6 : 1);
     if (!chance(p)) continue;
     const dx = era >= 4 ? chance(0.7) : k === 'dementia';
-    a.chronic.push({ k, since: Math.round(world.clock - rand() * 3 * 365 * DAY), dx, ctl: dx && era >= 5 && k !== 'dementia' && k !== 'cancer' && chance(0.75) });
+    a.chronic.push({ k, since: Math.round(world.clock - rand() * 3 * LIFE), dx, ctl: dx && era >= 5 && k !== 'dementia' && k !== 'cancer' && chance(0.75) });
   }
 }
 const ctl = (a, k) => (a.chronic || []).some(c => c.k === k && c.ctl);

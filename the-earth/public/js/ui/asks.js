@@ -1,7 +1,7 @@
 // 앤이 묻는다 — 오른쪽 위 질문 카드.
 // 플레이어의 답은 '마음속 목소리'의 조언이다. 앤은 대개 따르지만 성격대로 할 때도 있고,
 // 시간 안에 답이 없으면 선택지 중 아무거나 고른다.
-import { MIN_YEAR } from '../state.js';
+import { MIN_LIFE } from '../state.js';
 import { icon } from './icons.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -138,7 +138,7 @@ export class AskPanel {
 
   annLine(q) {
     const a = this.state.anns.get(q.ann);
-    const age = a ? Math.floor((this.state.now() - a.b) / MIN_YEAR) : null;
+    const age = a ? Math.floor((this.state.now() - a.b) / MIN_LIFE) : null;
     return `<span class="linklike" data-ann="${q.ann}">${esc(q.name)}</span>${age != null ? ` <span class="sub small" style="margin:0">${a.g === 'M' ? '♂' : '♀'} ${age}세</span>` : '<i data-noage></i>'}`;
   }
   askHTML(q, i, n) {

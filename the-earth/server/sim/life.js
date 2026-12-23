@@ -1,5 +1,5 @@
 // 인생의 제도와 고비: 아이 계획, 육아휴직, 은퇴, 병역(대한민국 남성, 근대 이후)
-import { clamp, pick, chance, ageOf, DAY, YEAR, ga, wa, reul } from './util.js';
+import { clamp, pick, chance, ageOf, DAY, YEAR, LIFE, LIFE_K, ga, wa, reul } from './util.js';
 import { remember, think, feel, lifeEvent } from './ann.js';
 import { leaveJob } from './economy.js';
 import { book, refMonth } from './budget.js';
@@ -7,7 +7,7 @@ import { consult } from './dilemma.js';
 
 /** 부부의 아이 계획 (둘이 함께 정한다) */
 export function setKidPlan(world, a, want, years) {
-  const plan = { want, until: Math.round(world.clock + years * YEAR) };
+  const plan = { want, until: Math.round(world.clock + years * LIFE) };
   a.kidPlan = { ...plan };
   const sp = a.spouse && world.anns.get(a.spouse);
   if (sp?.alive) sp.kidPlan = { ...plan };
@@ -17,9 +17,10 @@ export function setKidPlan(world, a, want, years) {
 export function startLeave(world, a, why, days, delayDays = 0) {
   if (!a.job) return;
   const now = Math.round(world.clock);
-  a.leave = { why, from: now + Math.round(delayDays * DAY), until: now + Math.round((delayDays + days) * DAY), started: !delayDays };
+  // 기간은 인생 기준으로 (한 살 = 게임 48일): 1년 휴직 = 게임 48일
+  a.leave = { why, from: now + Math.round(delayDays * DAY * LIFE_K), until: now + Math.round((delayDays + days) * DAY * LIFE_K), started: !delayDays };
   if (!delayDays) {
-    lifeEvent(world, a, `${why} 시작 (${Math.round(days)}일)`, '🍼');
+    lifeEvent(world, a, `${why} 시작 (${days >= 330 ? '1년' : `${Math.round(days / 30)}개월`})`, '🍼');
     remember(world, a, `${reul(why)} 냈다`, 6, 0.4, [], 'family');
   }
 }
@@ -67,7 +68,7 @@ export function enlist(world, a, forced = false) {
   if (a.army || a.served) return;
   const [branch, months] = pick(BRANCH);
   const now = Math.round(world.clock);
-  const until = now + Math.round(months * 30.4 * DAY);
+  const until = now + Math.round(months / 12 * LIFE);   // 인생 기준 (18개월 = 한 살 반)
   if (a.job) leaveJob(world, a, '입대');
   a.act = null;
   a.army = { branch, since: now, until };

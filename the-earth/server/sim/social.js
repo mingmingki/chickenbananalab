@@ -233,7 +233,8 @@ export function converse(world, a, b, kind = 'chat') {
     const att = attraction(world, x, y);
     if (att > 52 && q > 0) {
       const before = rx.r;
-      rx.r = clamp(rx.r + (att - 45) * 0.12 + (kind === 'date' ? 6 : 0));
+      // 압축된 인생(한 살 = 현실 이틀)에 맞춰 설렘이 예전보다 빨리 자란다
+      rx.r = clamp(rx.r + ((att - 45) * 0.12 + (kind === 'date' ? 6 : 0)) * 2.5);
       if (before < 30 && rx.r >= 30) {
         remember(world, x, `${y.name}에게 설레는 마음이 생겼다`, 6, 0.6, [y.id], 'love');
         think(world, x, pick([`${callName(y.name, x.culture)} 생각이 자꾸 난다…`, `왜 ${y.name} 앞에서만 말이 꼬이지?`, `${wa(y.name)} 또 이야기하고 싶다.`]));

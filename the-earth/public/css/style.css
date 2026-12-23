@@ -1016,3 +1016,10 @@ svg.gl.t-blue { color: #2f80ed; } svg.gl.t-violet { color: #8e4ec6; } svg.gl.t-m
 .nw .bar { height: 7px; border: 1.5px solid var(--k); background: var(--surface); }
 .nw .bar > i { background: var(--m); }
 .nw b { text-align: right; font-variant-numeric: tabular-nums; }
+/* 다가오는 일 (ui/play.js) */
+.up-card { padding: 10px 12px; border-radius: 16px; background: var(--surface); border: var(--bw) solid var(--k); box-shadow: var(--hard-xs); }
+.up-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 4px 0; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 14%, transparent); }
+.up-row:first-of-type { border-top: 0; }
+.up-row .ic { width: 22px; text-align: center; }
+.up-row .tx { flex: 1; min-width: 0; }
+.up-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }

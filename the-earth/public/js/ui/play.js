@@ -46,6 +46,8 @@ export function playCardsHTML(play, { now, scale }) {
       <button class="btn ${can && !act && !wh.why ? 'primary' : 'ghost'} wh-btn" data-act="whisper" ${act ? 'disabled' : ''}>${act ? '앤이 마음에 두고 있어요' : wh.why ? esc(wh.why) : can ? '속삭이기' : `속삭임을 다 썼어요 · ${wh.next != null ? realLeft(wh.next - now, scale) + ' 하나 더' : ''}`}</button>
     </div>`;
   }
+  // 다가오는 일 (현실 시간으로)
+  if (play.up?.length) h += `<div class="up-card"><div class="wh-top"><b>⏳ 다가오는 일</b></div>${play.up.map(u => `<div class="up-row"><span class="ic">${u.icon}</span><span class="tx">${esc(u.t)}</span><b>${realLeft(u.at - now, scale)}</b></div>`).join('')}</div>`;
   if (ch && ch.list?.length) {
     h += `<div class="ch-card"><div class="wh-top"><b>🎯 이번 생의 도전</b><span class="chip star">⭐ ${ch.stars}</span></div>
       ${ch.list.map((c, i) => {

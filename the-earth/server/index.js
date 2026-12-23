@@ -20,7 +20,7 @@ import * as google from './lib/google.js';
 import { verifyIdToken, nativeEnabled } from './lib/idtoken.js';
 import { recap, ACHIEVEMENTS } from './sim/achieve.js';
 import { whisper, whisperOut } from './sim/whisper.js';
-import { challengesOut, rerollChallenge, fameBoard } from './sim/challenge.js';
+import { challengesOut, rerollChallenge, fameBoard, upcomingOut } from './sim/challenge.js';
 import { firstDayOut } from './sim/firstday.js';
 import { betsOut, pickBet } from './sim/bets.js';
 import { resolveAsk, ASK_MODES, DILEMMA_COUNT } from './sim/dilemma.js';
@@ -435,7 +435,7 @@ app.post('/api/servers/:id/asks-mode', askLimit, (req, res) => {
   res.json(w.asksOut(p));
 });
 // 속삭임과 도전: 질문을 기다리지 않고 내가 먼저 건네는 한마디, 이번 생의 목표
-const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)) });
+const playOut = (w, p) => ({ wh: whisperOut(w, p), ch: challengesOut(w, p), fd: firstDayOut(w, w.mainAnn(p)), up: upcomingOut(w, p) });
 app.get('/api/servers/:id/play', (req, res) => {
   const w = getWorld(req, res); if (!w) return;
   const p = playerOf(w, req);

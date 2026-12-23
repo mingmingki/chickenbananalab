@@ -2,7 +2,7 @@
 // 경찰(산업 시대 전에는 관청의 포졸)은 동네를 순찰하고, 도둑이 들면 잡으러 나선다. 많을수록 도둑이 줄어든다.
 // 불은 겨울과 가뭄에 잘 난다. 소방서가 있으면 소방관이 출동해 금방 끄지만, 없으면 이웃들이 물을 날라도 다 타 버리기 쉽다.
 import { JOBS, BUILDINGS } from './data.js';
-import { chance, pick, rand, clamp, ageOf, DAY, YEAR, ga, reul } from './util.js';
+import { chance, pick, rand, clamp, ageOf, DAY, YEAR, LIFE, ga, reul } from './util.js';
 import { lifeEvent, remember, think, feel } from './ann.js';
 import { logToday } from './mind.js';
 import { doorPoint } from './settlement.js';
@@ -29,7 +29,7 @@ export function policeResponse(world, victim, loss) {
   const guards = guardsOf(world, s);
   const res = world.residents(s.id);
   // 범인: 가난하고 덜 착한 어른 (없으면 떠돌이 도둑)
-  const suspects = res.filter(x => x.id !== victim.id && ageOf(x, world.clock) >= 16 && x.money < loss && x.tr.A + x.tr.C < 80 && !(x.caughtAt && world.clock - x.caughtAt < YEAR * 2));
+  const suspects = res.filter(x => x.id !== victim.id && ageOf(x, world.clock) >= 16 && x.money < loss && x.tr.A + x.tr.C < 80 && !(x.caughtAt && world.clock - x.caughtAt < LIFE * 2));
   const thief = suspects.length && chance(0.7) ? pick(suspects) : null;
   if (!guards.length) {
     if (thief) thief.money += loss * 0.8;

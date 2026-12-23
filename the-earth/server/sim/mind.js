@@ -1,5 +1,5 @@
 // 앤의 마음: 욕구 → 지각 → 고민(선택지마다 이유와 점수) → 행동 → 결과 → 기억/감정 → 밤마다 되돌아보기
-import { clamp, rand, pick, chance, gauss, ageOf, localHour, YEAR, DAY, ga, neun, reul, wa, ro, callName, fixJosa } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, localHour, YEAR, DAY, LIFE, LIFE_K, ga, neun, reul, wa, ro, callName, fixJosa } from './util.js';
 import { remember, think, feel, lifeEvent, ageStage } from './ann.js';
 import { JOBS, ERAS, BUILDINGS, HOME_BY_ERA, INDUSTRIES, GOALS, SHIFTS } from './data.js';
 import { rel, converse, attraction, updateKind } from './social.js';
@@ -834,12 +834,12 @@ function maybeConceive(world, a, b) {
   const era = world.countries[mother.country].era;
   const want = (x) => x.val.family / 22 + (x.tr.A - 50) / 50 + (era <= 3 ? 2 : era === 4 ? 1 : 0);
   if (!eager && mother.kids.length >= Math.max(want(mother), want(father)) + 0.6) return;
-  if (mother.kids.length && world.clock - (mother.lastBirth || 0) < YEAR * (eager ? 0.9 : 1.2)) return;
+  if (mother.kids.length && world.clock - (mother.lastBirth || 0) < LIFE * (eager ? 0.9 : 1.2)) return;
   // 세계 인구가 서버가 감당할 몫을 한참 넘으면 아이가 덜 생긴다 (capacity.js)
   const fert = clamp(1 - (age - 28) / 22, 0.15, 1) * 0.3 * (eager ? 1.6 : 1) * birthDamp(world.alivePop, world.popTarget);
   if (chance(fert)) {
     if (eager) { mother.kidPlan = null; father.kidPlan = null; }
-    mother.preg = { father: father.id, due: Math.round(world.clock + 270 * DAY) };
+    mother.preg = { father: father.id, due: Math.round(world.clock + 270 * DAY * LIFE_K) };   // 열 달 (인생 기준)
     remember(world, mother, '아기가 생겼다!', 9, 0.9, [father.id], 'family');
     remember(world, father, `${ga(mother.name)} 임신했다. 내가 아빠가 된다니!`, 9, 0.9, [mother.id], 'family');
     lifeEvent(world, mother, '임신', '🤰');

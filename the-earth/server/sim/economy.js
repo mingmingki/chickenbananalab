@@ -1,7 +1,7 @@
 // 경제: 회사·공공기관·일자리·임금·생산·세금
 import { INDUSTRIES, PUBLIC, JOBS, ERAS, BUILDINGS, RANKS, DISCOVERIES, EDU_NAMES, maxEduForEra, deptName, SHIFTS } from './data.js';
 import { knows } from './tribes.js';
-import { clamp, rand, pick, chance, ageOf, YEAR, ga, neun, reul, wa, ro } from './util.js';
+import { clamp, rand, pick, chance, ageOf, YEAR, LIFE, ga, neun, reul, wa, ro } from './util.js';
 import { remember, think, feel, lifeEvent } from './ann.js';
 import { placeBuilding, addWork, siteFeatures, buildRule } from './settlement.js';
 import { isWaiting } from './traffic.js';
@@ -386,7 +386,7 @@ export function bestIndustry(world, a) {
   for (const k in INDUSTRIES) {
     const ind = INDUSTRIES[k];
     if (ind.era > era) continue;
-    if (a.bust && a.bust.ind === k && world.clock - a.bust.t < YEAR * 2) continue; // 한 번 망해 본 업종
+    if (a.bust && a.bust.ind === k && world.clock - a.bust.t < LIFE * 2) continue; // 한 번 망해 본 업종
     // 가게·대장간처럼 고대 이후의 사업 건물은 건설회사가 지어 줘야 한다 (농장·공방·벽돌 가마·건설회사는 손수)
     if (!builder && (BUILDINGS[ind.building]?.era ?? 0) >= 2) continue;
     if (!featureOk(s, ind.needs)) continue;                       // 바다가 없으면 조선소도 없다

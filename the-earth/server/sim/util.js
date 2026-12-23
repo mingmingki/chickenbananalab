@@ -31,6 +31,8 @@ export function pairHash(a, b) {
 
 // ── 시간 (게임 분 단위, 0 = 1년 1월 1일 00:00) ──
 export const HOUR = 60, DAY = 1440, YEAR = 525600;
+// 나이 먹는 속도: 하루 일과·계절은 달력대로 흘러가지만, 한 살은 게임 48일(현실 이틀)에 먹는다 — 압축된 인생
+export const LIFE_DAYS = 48, LIFE = LIFE_DAYS * DAY, LIFE_K = LIFE / YEAR;
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export function dateOf(min) {
   const dayN = Math.floor(min / DAY);
@@ -50,7 +52,7 @@ export function fmtDateTime(min) {
   const d = dateOf(min);
   return `${d.year}년 ${d.month}월 ${d.day}일 ${String(d.hour).padStart(2, '0')}:${String(d.minute).padStart(2, '0')}`;
 }
-export const ageOf = (ann, now) => (now - ann.born) / YEAR;
+export const ageOf = (ann, now) => (now - ann.born) / LIFE;
 /** 경도에 따른 현지 시각 (시) */
 export const localHour = (now, lon) => ((((now / 60) + lon / 15) % 24) + 24) % 24;
 

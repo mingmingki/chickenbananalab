@@ -18,10 +18,12 @@ import { DISHES, dishesOf, dishById, cuisineOf, CUISINES, CAT_NAMES, FLAVOR_NAME
 const byName = (cu, n) => dishesOf(cu).find(d => d.n === n) || null;
 /** 오늘이 특별한 날이면 그날의 음식과 이름: 생일 미역국, 설날 떡국, 추석 송편, 동지 팥죽, 복날 삼계탕, 크리스마스… */
 function festive(world, a, h) {
-  const t = dateOf(world.clock), b = dateOf(a.born);
+  const t = dateOf(world.clock);
   const cu = a.fd?.cu;
   const era = world.countries[a.country]?.era ?? 0;
-  if (t.doy === b.doy && ageOf(a, world.clock) >= 1) {
+  // 생일: 나이가 막 한 살 늘어난 날 (한 살 = 게임 48일)
+  const age = ageOf(a, world.clock);
+  if (age >= 1 && age % 1 < 1 / 48) {
     if (cu === 'ko' && h < 11) return { d: byName('ko', '소고기미역국') || byName('ko', '미역국'), why: '생일 아침 미역국' };
     if (era >= 4 && h >= 17) return { d: byName('world', '생일 케이크'), why: '생일 케이크' };
   }

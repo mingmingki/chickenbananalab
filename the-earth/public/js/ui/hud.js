@@ -1,5 +1,5 @@
 // 관찰 화면: 앤은 조종할 수 없다. 대신 그들의 속마음과 인생을 들여다보고, 갈림길에서 물어 오면 조언할 수 있다.
-import { fmtDate, fmtTime, fmtDateTime, localHour, MIN_YEAR } from '../state.js';
+import { fmtDate, fmtTime, fmtDateTime, localHour, MIN_LIFE } from '../state.js';
 import { josa } from './josa.js';
 import { avatarHTML } from './avatar.js';
 import { icon } from './icons.js';
@@ -419,7 +419,7 @@ export class Hud {
   }
   setPlay(r) {
     if (!r?.wh) return;
-    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null };
+    this.play = { wh: r.wh, ch: r.ch, fd: r.fd || null, up: r.up || [] };
     if (this.tab === 'mine') this.renderLeft(true);
   }
 
@@ -590,7 +590,7 @@ export class Hud {
     if (!d || !this.serverId) return;
     const st = this.state, c = st.countries.get(d.c), meta = st.anns.get(d.id) || {};
     const ev = li != null ? d.life[li] : null;
-    const notable = d.life.filter(l => NOTABLE.has(l.icon) && l !== ev).slice(-5).reverse().map(l => `${l.text} (${l.t < 0 ? `${Math.floor((l.t - d.born) / MIN_YEAR)}살 때` : fmtDate(l.t).replace(/ \d+일$/, '')})`);
+    const notable = d.life.filter(l => NOTABLE.has(l.icon) && l !== ev).slice(-5).reverse().map(l => `${l.text} (${l.t < 0 ? `${Math.floor((l.t - d.born) / MIN_LIFE)}살 때` : fmtDate(l.t).replace(/ \d+일$/, '')})`);
     const polity = this.polityName(c, d.s);
     const now = d.al ? `지금: ${d.job ? d.job.title : d.school ? d.school.name : d.age < 4 ? '아기' : d.age < 13 ? '아이' : d.age < 19 ? '자기 길을 찾는 청소년' : '일을 찾는 중'}${d.ld ? ` · ${d.ld}` : ''}` : '세상을 떠났다';
     const owner = st.players.get(d.o);
@@ -848,7 +848,7 @@ export class Hud {
       body += `<div class="sec">기억 (중요한 것일수록 오래 남는다)</div>` + d.mem.map(m => `<div class="mem ${m.v > 0.2 ? 'pos' : m.v < -0.2 ? 'neg' : ''} ${m.imp >= 7 ? 'big' : ''}">${m.imp >= 8 ? '⭐ ' : ''}${esc(m.text)}<time>${fmtDateTime(m.t)}</time></div>`).join('');
     } else if (tab === 'chron') {
       // 연대기: 어느 집에서 태어나, 무엇을 하며, 어떻게 살아왔는가 (나이별)
-      const ageAt = t => Math.max(0, Math.floor((t - d.born) / MIN_YEAR));
+      const ageAt = t => Math.max(0, Math.floor((t - d.born) / MIN_LIFE));
       const now2 = d.al ? '지금' : '마지막';
       const doing = d.al ? `${act?.emoji || '🙂'} ${esc(act?.label || '쉬는 중')}${act?.target ? ` — ${esc(act.target.name)}` : ''}` : '🕯️ 세상을 떠남';
       const role = d.school ? `🎒 ${esc(d.school.name)} ${d.age}살 학생 (성적 ${d.school.grade})` : d.job ? `💼 ${esc(d.job.title)}` : d.age < 4 ? '🍼 아기' : d.age < 19 ? '🏠 집에서 지냄' : d.retired ? '🌿 은퇴' : '일자리를 찾는 중';
@@ -859,7 +859,7 @@ export class Hud {
         d.leave ? `🍼 ${esc(d.leave.why)} ${d.leave.from > now ? `예정 (${fmtDate(d.leave.from)}부터)` : `중 — ${fmtDate(d.leave.until)}까지`}` : null,
         d.engaged ? `💍 ${esc(josa(d.engaged.to?.name || '', '와/과'))} 약혼 — 결혼식 ${fmtDate(d.engaged.date)}` : null,
         d.cohab ? '🗝️ 연인과 함께 사는 중' : null,
-        d.wedAt != null && d.family?.spouse ? `💒 결혼 ${Math.floor((now - d.wedAt) / MIN_YEAR) + 1}년째` : null,
+        d.wedAt != null && d.family?.spouse ? `💒 결혼 ${Math.floor((now - d.wedAt) / MIN_LIFE) + 1}년째` : null,
       ].filter(Boolean);
       body += `<div class="chron-now"><b>${now2}</b> ${doing}${statusL.length ? `<div class="status-l">${statusL.map(x => `<div>${x}</div>`).join('')}</div>` : ''}<br><span class="sub small">${role} · 학력: ${esc(d.eduName || '')}${d.home ? ` · 집: ${esc(d.home.name)}` : ' · 집 없음'}${d.shift ? ` · 근무: ${esc(d.shift)}` : ''}</span>${d.site ? `<div class="sub small" style="margin-top:4px">🦺 ${esc(d.site.name)} 현장 — 공정 ${d.site.p}%</div>` : ''}</div>`;
       const day = d.today?.length > 2 ? d.today : d.yesterday?.length ? d.yesterday : d.today;

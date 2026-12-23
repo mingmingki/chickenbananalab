@@ -1,6 +1,8 @@
 // 클라이언트 쪽 세계 상태. 서버의 init/tick 을 받아 갱신하고, 앤 위치는 부드럽게 보간한다.
 
 export const MIN_DAY = 1440, MIN_YEAR = 525600;
+// 한 살 = 게임 48일 (현실 이틀) — 서버 util.js LIFE 와 같다
+export const MIN_LIFE = 48 * 1440;
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export function dateOf(min) {
   const dayN = Math.floor(min / MIN_DAY);
@@ -150,7 +152,7 @@ export class GameState {
   }
 
   annName(id) { return this.anns.get(id)?.n || '?'; }
-  ageOf(a) { return Math.floor(((a.al ? this.now() : a.d) - a.b) / MIN_YEAR); }
+  ageOf(a) { return Math.floor(((a.al ? this.now() : a.d) - a.b) / MIN_LIFE); }
   playerColor(id) { return this.players.get(id)?.color || '#9aa6bf'; }
 }
 

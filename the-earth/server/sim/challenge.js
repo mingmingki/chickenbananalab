@@ -2,10 +2,10 @@
 //  · 도전: 내 앤의 나이·시대·형편에 맞는 목표 세 개 ("친구 두 명 더 사귀기", "노래·이야기 하나 짓기", "족장이 되기"…).
 //    이루면 별과 덤 속삭임을 받는다 — 속삭임으로 앤을 이끌어 도전을 이루는 고리. 하루(게임)에 한 번 다른 도전으로 바꿀 수 있다.
 //  · 명예의 전당: 서버의 플레이어끼리 — 가문(살아 있는 후손), 별, 명성, 퍼진 작품, 업적. 그리고 세계에서 가장 널리 불리는 노래·이야기.
-import { ageOf, DAY, weighted, fixJosa, wa } from './util.js';
+import { ageOf, DAY, LIFE, weighted, fixJosa, wa } from './util.js';
 import { titleOf, leaderTitle } from './tribes.js';
 import { SKILLS } from './data.js';
-import { giveWhisper } from './whisper.js';
+import { giveWhisper, whState, WH_MAX } from './whisper.js';
 import { award } from './achieve.js';
 import { refMonth } from './budget.js';
 
@@ -121,6 +121,7 @@ export function challengeHourly(world) {
     if ((p.wh?.ok || 0) >= 10) award(world, p, 'whisper10');
     ensureChallenges(world, p);
   }
+  whisperFullNotes(world);
 }
 
 /** 하루(게임)에 한 번 다른 도전으로 바꾸기 */
@@ -206,4 +207,42 @@ export function fameBoard(world, me) {
     ],
     works, people, players: rows.length,
   };
+}
+
+/** '다가오는 일': 내 앤에게 곧 일어날 일 (다시 들어올 까닭) — 생일·아기·결혼식·제대·가을걷이 */
+export function upcomingOut(world, p) {
+  const a = world.mainAnn(p);
+  if (!a) return [];
+  const now = world.clock, out = [];
+  const age = ageOf(a, now);
+  out.push({ icon: '🎂', t: `${Math.floor(age) + 1}살 생일`, at: Math.round(a.born + (Math.floor(age) + 1) * LIFE) });
+  const sp = a.spouse != null ? world.anns.get(a.spouse) : null;
+  const mom = a.preg ? a : sp?.preg ? sp : null;
+  if (mom?.preg?.due > now) out.push({ icon: '👶', t: mom === a ? '아기가 태어난다' : `${sp.name}의 아기가 태어난다`, at: mom.preg.due });
+  if (a.engaged?.date > now) { const b = world.anns.get(a.engaged.to); out.push({ icon: '💒', t: `${b ? wa(b.name) + ' ' : ''}결혼식`, at: a.engaged.date }); }
+  if (a.army?.until > now) out.push({ icon: '🎖️', t: '제대', at: a.army.until });
+  if (a.leave?.until > now && a.leave.from <= now) out.push({ icon: '🍼', t: `${a.leave.why} 끝`, at: a.leave.until });
+  const s = world.settlements.get(a.sid);
+  if (s?.harvestAt > now) out.push({ icon: '🌾', t: `${s.name} 가을걷이`, at: s.harvestAt });
+  // 아이가 학교에 갈 나이·어른이 되는 날
+  for (const k of a.kids.map(id => world.anns.get(id)).filter(x => x?.alive)) {
+    const g = ageOf(k, now);
+    if (g < 15 && g >= 12) out.push({ icon: '🎉', t: `${k.name} 성인식 (열다섯)`, at: Math.round(k.born + 15 * LIFE) });
+    else if (g < 1) out.push({ icon: '🍼', t: `${k.name} 돌`, at: Math.round(k.born + LIFE) });
+  }
+  return out.filter(x => x.at > now).sort((x, y) => x.at - y.at).slice(0, 5).map(x => ({ ...x, t: fixJosa(x.t) }));
+}
+
+/** 게임 한 시간마다: 속삭임이 가득 차면 한 번 알린다 (다시 들어올 까닭) */
+export function whisperFullNotes(world) {
+  for (const p of Object.values(world.players)) {
+    const a = world.mainAnn(p);
+    if (!a || !p.wh) continue;
+    const st = whState(world, p);
+    const full = st.n >= WH_MAX;
+    if (full && !p.wh.fullNoted && (p.wh.used || 0) > 0 && !a.wh) {
+      p.wh.fullNoted = true;
+      world.pushNote(p, { t: Math.round(world.clock), ann: a.id, name: a.name, text: `속삭임 ${WH_MAX}개가 가득 찼어요 — ${a.name}에게 한마디 건네 보세요`, icon: '💬', lvl: 2, whfull: true });
+    } else if (!full) p.wh.fullNoted = false;
+  }
 }

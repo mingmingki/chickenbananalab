@@ -1,6 +1,6 @@
 // 인생의 사건들: 나이·성격·가족·직업·지형(산·바다·강·숲)·계절·날씨·시대에 따라 일어난다.
 // 하루에 한 앤에게 최대 한 가지. 같은 사건은 한동안 반복되지 않는다.
-import { clamp, rand, pick, chance, gauss, ageOf, dateOf, DAY, YEAR, ga, wa, reul, neun, callName } from './util.js';
+import { clamp, rand, pick, chance, gauss, ageOf, dateOf, DAY, YEAR, LIFE, ga, wa, reul, neun, callName } from './util.js';
 import { remember, think, feel, lifeEvent } from './ann.js';
 import { rel, updateKind, attraction } from './social.js';
 import { ERAS, JOBS, BUILDINGS, DISCOVERIES } from './data.js';
@@ -136,7 +136,7 @@ E('praised', [4, 13], 0.012, c => c.parent(), c => { const p = c.parent(); const
 E('scolded', [4, 16], 0.012, c => c.parent(), c => { const p = c.parent(); const why = pick(['늦게까지 놀다 와서', '동생을 울려서', '거짓말을 해서', '심부름을 잊어서', '옷을 다 버려서']); c.mem(`${why} ${p.name}께 혼났다`, 3, -0.4, [p.id]); c.think(c.a.tr.A < 40 ? '나만 맨날 혼나.' : '다음엔 안 그래야지.'); }, 25);
 E('pet_adopt', [5, 70], 0.004, c => !c.a.pet, c => { const kind = pick(PETS); const n = pick(PET_NAMES); c.a.pet = { kind, name: n, since: Math.round(c.w.clock) }; c.life(`${kind} '${n}'을(를) 키우기 시작했다`, '🐾'); c.feel(15, '기쁨', n); }, ONCE);
 E('pet_play', [4, 90], 0.02, c => c.a.pet && !c.a.pet.gone, c => { const p = c.a.pet; c.mem(`${p.name}와(과) 한참을 놀았다`, 2, 0.6); c.fun(20); c.stress(-6); }, 8);
-E('pet_gone', [4, 95], 0.0015, c => c.a.pet && !c.a.pet.gone && c.w.clock - c.a.pet.since > YEAR * 6, c => { const p = c.a.pet; p.gone = true; c.life(`오랜 친구 ${p.name}을(를) 떠나보냈다`, '🌈'); c.feel(-25, '슬픔', p.name); c.think(`${p.name}, 고마웠어. 거기선 아프지 마.`); }, ONCE);
+E('pet_gone', [4, 95], 0.0015, c => c.a.pet && !c.a.pet.gone && c.w.clock - c.a.pet.since > LIFE * 6, c => { const p = c.a.pet; p.gone = true; c.life(`오랜 친구 ${p.name}을(를) 떠나보냈다`, '🌈'); c.feel(-25, '슬픔', p.name); c.think(`${p.name}, 고마웠어. 거기선 아프지 마.`); }, ONCE);
 E('dream_job', [7, 13], 0.01, null, c => {
   const a = c.a;
   const cand = [['과학자', a.ab.int + a.tr.O], ['화가', a.ab.cre * 2], ['운동선수', a.ab.ath * 2], ['선생님', a.tr.A + a.ab.int], ['의사', a.ab.int + a.tr.A], ['사장님', a.amb * 2], ['요리사', a.ab.cre + a.tr.C], ['탐험가', a.tr.O + a.ab.ath], [leaderTitle(c.c), a.amb + a.ab.cha]].sort((x, y) => y[1] - x[1]);
