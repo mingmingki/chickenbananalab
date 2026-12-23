@@ -154,6 +154,9 @@ export function landMaterial(gt, geoU, map, t) {
       vec2 mUv = vOp / ${2 * TR}.0 + 0.5;
       vec4 A = texture2D(uA, mUv), B = texture2D(uB, mUv);
       float dist = length(vViewPosition) * 1000.0;            // 카메라까지 (m)
+      // 강은 마을에서 멀어질수록 가늘어지고, 물길 파인 자리도 메워진다
+      float thin = uRiver * smoothstep(${(TR * 0.42).toFixed(1)}, ${(TR * 0.84).toFixed(1)}, length(vOp)), fillK = smoothstep(0.35, 0.9, thin) * (1.0 - smoothstep(25.0, 110.0, A.b));
+      B.xy *= 1.0 - fillK * 0.9; B.a = mix(B.a, 1.0, fillK * 0.85);
       float hgt = B.b, sl = length(B.xy), alat = abs(uLat);
       vec3 ter = texture2D(terrMap, uGeo).rgb; float red = texture2D(climMap, uGeo).g;
       float veg = max(ter.r, uBio.x), dry = clamp(ter.g, uBio.y, uBio.z);
@@ -199,10 +202,10 @@ export function landMaterial(gt, geoU, map, t) {
       col *= 1.0 + (n4.r - 0.5) * 0.35 * mid + (n4.a - 0.5) * 0.10 * close;
       gd += (vec2(n4.r, n4.g) - 0.5) * 0.35 * close;
       col *= 0.70 + 0.34 * B.a;
-      // 강: 둔치의 자갈밭 → 젖은 흙 → 얕은 물 → 깊은 물
+      // 강: 둔치의 자갈밭 → 젖은 흙 → 얕은 물 → 깊은 물 (마을에서 멀어질수록 실개천으로 가늘어져 들판에 스민다)
       float water = 0.0, foam = 0.0;
       if (uRiver > 0.5) {
-        float wob = (n2.g - 0.5) * 9.0 + (n3.r - 0.5) * 7.0 * mid, rd = A.b + wob, fw = max(fwidth(A.b), 0.3);
+        float wob = (n2.g - 0.5) * 9.0 + (n3.r - 0.5) * 7.0 * mid, rd = A.b + wob + thin * 46.0, fw = max(fwidth(A.b), 0.3);
         float grav = (1.0 - smoothstep(3.0, 9.0 + n2.r * 10.0, rd));
         col = mix(col, lush * 0.9, (1.0 - smoothstep(12.0, 60.0, rd)) * 0.55 * (1.0 - wood));
         col = mix(col, mix(vec3(0.36, 0.32, 0.26), vec3(0.235, 0.20, 0.155), n4.g) * (0.8 + n4.a * 0.4 * close + 0.2 * (1.0 - close)), grav);
@@ -233,7 +236,7 @@ export function landMaterial(gt, geoU, map, t) {
       totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.36, 0.44) * (0.13 + 0.87 * smoothstep(0.1, 0.55, sl)) * (0.05 + 0.95 * day);      // 그늘진 비탈에도 하늘빛이 든다
       { float fz = pow(1.0 - clamp(dot(gN, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += water * mix(vec3(0.012, 0.018, 0.032), vec3(0.30, 0.42, 0.56), day) * (0.10 + 0.75 * fz); }`);
   };
-  mat.customProgramCacheKey = () => 'town-land-3';
+  mat.customProgramCacheKey = () => 'town-land-5';
   return mat;
 }
 
