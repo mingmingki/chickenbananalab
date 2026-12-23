@@ -1,9 +1,9 @@
-<a class="cbl-list-card" href="{{ post.get_absolute_url }}">
+{% load small_images %}<a class="cbl-list-card" href="{{ post.get_absolute_url }}">
   <div class="cbl-list-thumb{% if not post.thumbnail and not post.shorts_cover %} is-empty{% endif %}">
     {% if post.shorts_cover %}
-      <img src="{{ post.shorts_cover.url }}" alt="" loading="lazy" decoding="async">
+      <img src="{{ post.shorts_cover|small }}" alt="" loading="lazy" decoding="async">
     {% elif post.thumbnail %}
-      <img src="{{ post.thumbnail.url }}" alt="" loading="lazy" decoding="async">
+      <img src="{{ post.thumbnail|small }}" alt="" loading="lazy" decoding="async">
     {% endif %}
     {% if post.display_category %}<span class="cbl-list-chip">{{ post.display_category }}</span>{% endif %}
     {% if show_video_badge %}<em class="cbl-list-badge">{% if post.shorts_video or "post_videos/shorts_" in post.video_file.name %}SHORTS{% else %}VIDEO{% endif %}</em>{% endif %}

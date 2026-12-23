@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load small_images %}
 {% load static %}
 {# 영상 모음(/videos/): 글 목록과 따로. 쇼츠는 세로 카드 줄(누르면 전체 화면 쇼츠), 가로 영상은 큰 표지 카드. #}
 
@@ -45,7 +46,7 @@
                data-cbl-shorts-poster="{{ video.cover_url }}"
                data-cbl-shorts-title="{{ video.title }}"
                href="{{ video.get_absolute_url }}">
-                {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
+                {% if video.cover_url %}<img src="{{ video.cover_url|small }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
                 <span class="cbl-shorts-card-text">
                     <strong>{{ video.title|truncatechars:44 }}</strong>
                     <small>조회수 {{ video.views }}회</small>
@@ -65,7 +66,7 @@
             {% for video in longs %}
             <a class="vh-card" data-vh-group="{{ video.group }}" href="{{ video.get_absolute_url }}">
                 <span class="vh-thumb">
-                    {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
+                    {% if video.cover_url %}<img src="{{ video.cover_url|small }}" alt="{{ video.title }}" loading="lazy" decoding="async">{% endif %}
                     {% if video.length %}<em>{{ video.length }}</em>{% endif %}
                 </span>
                 <span class="vh-card-body">

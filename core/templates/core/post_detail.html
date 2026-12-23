@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load small_images %}
 {% load naver_copy %}
 {% load static %}
 {% load shorts_tags %}
@@ -960,7 +961,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         {% if post.thumbnail and post.post_type != "video" %}
             <div class="post-main-image-wrap thumbnail-detail-wrap">
-                <img src="{{ post.thumbnail.url }}" alt="{{ post.title }}" class="post-main-image">
+                <img src="{% if user.is_staff %}{{ post.thumbnail.url }}{% else %}{{ post.thumbnail|small:1280 }}{% endif %}" alt="{{ post.title }}" class="post-main-image">
 
                 {% if post.thumbnail_text %}
                     <div class="thumbnail-detail-text-overlay {% if post.pk|divisibleby:'5' %}thumb-style-light-left{% elif post.pk|divisibleby:'4' %}thumb-style-dark-bottom{% elif post.pk|divisibleby:'3' %}thumb-style-light-bottom{% elif post.pk|divisibleby:'2' %}thumb-style-outline-right{% else %}thumb-style-dark-center{% endif %}">

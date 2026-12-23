@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load small_images %}
 {% load static %}
 {% load shorts_tags %}
 {% block home_head %}
@@ -388,20 +389,7 @@ body.cbl-webcad-lock{
 </style>
 <!-- CBL_WEBCAD_AD_STYLE_END -->
 
-<style id="cbl-hero-tabs-three-only">
-  /* 히어로 하단 탭 버튼 4개 -> 3개 */
-  .hero-dots > *:nth-child(n+4),
-  .hero-indicators > *:nth-child(n+4),
-  .hero-pagination > *:nth-child(n+4),
-  .hero-slider-dots > *:nth-child(n+4),
-  .main-hero-dots > *:nth-child(n+4),
-  .home-hero-dots > *:nth-child(n+4),
-  .hero-tabs > *:nth-child(n+4),
-  .cbl-hero-dots > *:nth-child(n+4),
-  .cbl-hero-pagination > *:nth-child(n+4) {
-    display: none !important;
-  }
-</style>
+
 <!-- CBL_HOME_FIRST_PAINT_START -->
 {% comment %}
 새로고침할 때 홈 첫 화면이 흐트러지지 않게 한다. 아래 세 CSS는 원래 페이지 뒤쪽(히어로 슬라이더, 모바일 히어로, base.html 카테고리 카드)에만 있어서,
@@ -11136,7 +11124,7 @@ body.cbl-modal-open {
           {% for post in latest_all %}
           <a class="cblx-post-card" href="{{ post.get_absolute_url }}">
             <div class="cblx-thumb">
-              {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
+              {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
               <span>{{ post.get_category_display }}</span>
             </div>
             <div class="cblx-post-body">
@@ -11155,7 +11143,7 @@ body.cbl-modal-open {
           {% for post in latest_architecture %}
           <a class="cblx-post-card" href="{{ post.get_absolute_url }}">
             <div class="cblx-thumb">
-              {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
+              {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
               <span>{{ post.get_category_display }}</span>
             </div>
             <div class="cblx-post-body">
@@ -11174,7 +11162,7 @@ body.cbl-modal-open {
           {% for post in latest_bim %}
           <a class="cblx-post-card" href="{{ post.get_absolute_url }}">
             <div class="cblx-thumb">
-              {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
+              {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
               <span>{{ post.get_category_display }}</span>
             </div>
             <div class="cblx-post-body">
@@ -11193,7 +11181,7 @@ body.cbl-modal-open {
           {% for post in latest_tech %}
           <a class="cblx-post-card" href="{{ post.get_absolute_url }}">
             <div class="cblx-thumb">
-              {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
+              {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
               <span>{{ post.get_category_display }}</span>
             </div>
             <div class="cblx-post-body">
@@ -11212,7 +11200,7 @@ body.cbl-modal-open {
           {% for post in latest_program %}
           <a class="cblx-post-card" href="{{ post.get_absolute_url }}">
             <div class="cblx-thumb">
-              {% if post.thumbnail %}<img src="{{ post.thumbnail.url }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
+              {% if post.thumbnail %}<img src="{{ post.thumbnail|small }}" alt="{{ post.title|striptags }}" loading="lazy" decoding="async" fetchpriority="low">{% else %}<div class="cblx-placeholder">CBL</div>{% endif %}
               <span>{{ post.get_category_display }}</span>
             </div>
             <div class="cblx-post-body">
@@ -11778,7 +11766,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
         data-cbl-shorts-poster="{{ video.cover_url }}"
         data-cbl-shorts-title="{{ video.title }}"
         href="{{ video.get_absolute_url }}">
-        {% if video.cover_url %}<img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
+        {% if video.cover_url %}<img src="{{ video.cover_url|small }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">{% endif %}
         <span class="cbl-shorts-card-text">
           <strong>{{ video.title|truncatechars:44 }}</strong>
           <small>조회수 {{ video.views }}회</small>
@@ -11799,7 +11787,7 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini span {
         href="{{ video.get_absolute_url }}">
         <div class="cblx-thumb cbl-second-video-thumb cbl-landscape-thumb">
           {% if video.cover_url %}
-            <img src="{{ video.cover_url }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">
+            <img src="{{ video.cover_url|small }}" alt="{{ video.title }}" loading="lazy" decoding="async" fetchpriority="low">
           {% endif %}
           <span>{% if video.group == 'bim' %}BIM{% elif video.group == 'tech' %}테크{% elif video.group == 'program' %}프로그램{% else %}건설{% endif %}</span>
           <i class="cbl-second-play"></i>
@@ -13218,184 +13206,6 @@ body[data-cbl-url-name="home"] .cblx-latest [data-cbl-latest-more] span {
 </style>
 <!-- CBL_HOME_FORCE_4CARDS_ONELINE_V2_END -->
 
-<!-- CBL_AI_JOB_CLEAN_FINAL_V6_START -->
-<style>
-/* AI건설 구인구직 카드 최종: 왼쪽/오른쪽 카드와 같은 배치감 */
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card {
-  position: relative !important;
-  display: block !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  aspect-ratio: 774 / 420 !important;
-  height: auto !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  border-radius: 20px !important;
-  overflow: hidden !important;
-  background:
-    radial-gradient(circle at 82% 18%, rgba(255,255,255,.54), transparent 26%),
-    linear-gradient(135deg, #fff8dc 0%, #fff0b9 58%, #ffe38a 100%) !important;
-  border: 1px solid rgba(15,23,42,.08) !important;
-  box-shadow: 0 10px 30px rgba(15,23,42,.055) !important;
-}
-
-/* 기존 잔재 숨김 */
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-main,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-topline,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-icon-circle,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-title-wrap,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-title,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-subtitle,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-desc,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-actions,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-side-visual,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-kicker,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-job-bg-mark {
-  display: none !important;
-}
-
-/* 아이콘: 수량산출 카드와 동일한 위치감 */
-body[data-cbl-url-name="home"] .cbl-ai-clean-icon {
-  position: absolute !important;
-  left: 7.25% !important;
-  top: 13.8% !important;
-  width: 14.2% !important;
-  aspect-ratio: 1 / 1 !important;
-  border-radius: 999px !important;
-  background: rgba(255,255,255,.96) !important;
-  border: 1px solid rgba(15,23,42,.06) !important;
-  box-shadow: 0 10px 24px rgba(15,23,42,.08) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  z-index: 5 !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-ai-clean-icon svg {
-  width: 52% !important;
-  height: 52% !important;
-  display: block !important;
-}
-
-/* 제목/설명: 수량산출 카드 위치와 맞춤 */
-body[data-cbl-url-name="home"] .cbl-ai-clean-copy {
-  position: absolute !important;
-  left: 25.1% !important;
-  top: 18.2% !important;
-  width: 47% !important;
-  z-index: 5 !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-ai-clean-copy h2 {
-  display: block !important;
-  margin: 0 0 14.5% !important;
-  color: #111827 !important;
-  font-size: clamp(18px, 1.32vw, 30px) !important;
-  font-weight: 950 !important;
-  line-height: 1.08 !important;
-  letter-spacing: -0.055em !important;
-  white-space: nowrap !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-ai-clean-copy p {
-  display: block !important;
-  margin: 0 !important;
-  color: rgba(15,23,42,.72) !important;
-  font-size: clamp(10.5px, .78vw, 16px) !important;
-  font-weight: 800 !important;
-  line-height: 1.52 !important;
-  letter-spacing: -0.035em !important;
-  white-space: nowrap !important;
-}
-
-/* 버튼: 자세히 보기 위치와 맞춤 */
-body[data-cbl-url-name="home"] .cbl-ai-clean-btn {
-  position: absolute !important;
-  left: 25.1% !important;
-  top: 68.1% !important;
-  width: 27.8% !important;
-  height: 14.6% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  border-radius: 11px !important;
-  border: 1.5px solid rgba(15,23,42,.18) !important;
-  background: rgba(255,255,255,.36) !important;
-  color: #111827 !important;
-  font-size: clamp(10.5px, .76vw, 15px) !important;
-  font-weight: 950 !important;
-  letter-spacing: -0.04em !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 10px !important;
-  box-shadow: none !important;
-  cursor: pointer !important;
-  z-index: 6 !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-ai-clean-btn span {
-  font-size: 1.35em !important;
-  line-height: 1 !important;
-}
-
-/* 오른쪽 그림: 본문/버튼 침범 금지 */
-body[data-cbl-url-name="home"] .cbl-ai-clean-art {
-  position: absolute !important;
-  right: 1.5% !important;
-  bottom: 8.5% !important;
-  width: 36% !important;
-  z-index: 2 !important;
-  opacity: .92 !important;
-  pointer-events: none !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-ai-clean-art svg {
-  display: block !important;
-  width: 100% !important;
-  height: auto !important;
-}
-
-/* 노트북 한 줄 압축 */
-@media (min-width: 821px) and (max-width: 1500px) {
-  body[data-cbl-url-name="home"] .cbl-ai-clean-copy h2 {
-    font-size: clamp(16px, 1.08vw, 23px) !important;
-    margin-bottom: 13% !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-ai-clean-copy p {
-    font-size: clamp(9.5px, .65vw, 13px) !important;
-    line-height: 1.45 !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-ai-clean-btn {
-    font-size: clamp(9.5px, .65vw, 12.5px) !important;
-    gap: 8px !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-ai-clean-art {
-    width: 34% !important;
-    right: 0.5% !important;
-  }
-}
-
-/* 모바일: 카드 보임 + 글자 과대 확대 금지 */
-@media (max-width: 820px) {
-  body[data-cbl-url-name="home"] .cbl-ai-clean-copy h2 {
-    font-size: clamp(19px, 5.5vw, 28px) !important;
-    margin-bottom: 13.5% !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-ai-clean-copy p {
-    font-size: clamp(11px, 3.3vw, 16px) !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-ai-clean-btn {
-    font-size: clamp(11px, 3.2vw, 15px) !important;
-  }
-}
-</style>
-<!-- CBL_AI_JOB_CLEAN_FINAL_V6_END -->
 
 <!-- CBL_AI_CARD_HEIGHT_WEIGHT_TUNE_V7_START -->
 <style>
@@ -13666,68 +13476,6 @@ body[data-cbl-url-name="home"] .cbl-ai-clean-art {
 </style>
 <!-- CBL_FEATURE_WIDTH_ALIGN_CATEGORY_V2_END -->
 
-<!-- CBL_AI_JOB_ART_FINAL_FORCE_START -->
-<style>
-/* AI건설 구인구직 오른쪽 그림 최종 강제 확대 - 이 블록이 최종값 */
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card {
-  position: relative !important;
-  overflow: hidden !important;
-}
-
-/* 오른쪽 작은 이력서 그림 크게 */
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-art {
-  position: absolute !important;
-  right: -1.5% !important;
-  bottom: 6.5% !important;
-  width: 48% !important;
-  height: auto !important;
-  z-index: 1 !important;
-  opacity: 1 !important;
-  pointer-events: none !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-art svg {
-  display: block !important;
-  width: 100% !important;
-  height: auto !important;
-  transform: none !important;
-}
-
-/* 글자, 아이콘, 버튼은 그림 위 */
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-icon,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-copy,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-btn {
-  position: absolute !important;
-  z-index: 3 !important;
-}
-
-/* 노트북 4칸 한 줄에서는 살짝만 줄임 */
-@media (min-width: 821px) and (max-width: 1500px) {
-  body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-art {
-    right: -2% !important;
-    bottom: 7% !important;
-    width: 44% !important;
-  }
-}
-
-/* 모바일에서는 안 겹치게 유지 */
-@media (max-width: 820px) {
-  body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-art {
-    right: -2% !important;
-    bottom: 7% !important;
-    width: 44% !important;
-  }
-}
-
-@media (max-width: 420px) {
-  body[data-cbl-url-name="home"] .cbl-home-ai-job-card .cbl-ai-clean-art {
-    right: -4% !important;
-    bottom: 7% !important;
-    width: 42% !important;
-  }
-}
-</style>
-<!-- CBL_AI_JOB_ART_FINAL_FORCE_END -->
 
 <!-- CBL_HERO_SAME_SIZE_SLIDER_START -->
 {% include "core/partials/home_hero_slider_css.html" %}
@@ -14611,73 +14359,6 @@ body[data-cbl-url-name="home"] .cbl-home-calendar-card .cbl-home-calendar-action
 <!-- CBL_HOME_CALENDAR_ACTIONS_TOP_END -->
 
 
-<!-- CBL_HOME_AD_ONLY_FINAL_START -->
-<style>
-/* 최종: 메인 4번째 칸은 달력 제거 후 AD 박스 */
-@media (min-width: 821px) {
-  body[data-cbl-url-name="home"] .cbl-home-visual-pair {
-    width: min(1960px, calc(100% - 36px)) !important;
-    max-width: none !important;
-    margin: 0 auto 22px !important;
-    padding: 0 !important;
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 14px !important;
-    align-items: stretch !important;
-    box-sizing: border-box !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-home-visual-card,
-  body[data-cbl-url-name="home"] .cbl-home-ai-job-card,
-  body[data-cbl-url-name="home"] .cbl-home-ad-card {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    aspect-ratio: 774 / 420 !important;
-    height: auto !important;
-    min-height: 0 !important;
-    grid-column: auto !important;
-    align-self: stretch !important;
-    box-sizing: border-box !important;
-  }
-}
-
-body[data-cbl-url-name="home"] .cbl-home-ad-card {
-  display: grid !important;
-  place-items: center !important;
-  border-radius: 22px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.06) !important;
-  overflow: hidden !important;
-}
-
-body[data-cbl-url-name="home"] .cbl-home-ad-text {
-  color: #98a2b3 !important;
-  font-size: 58px !important;
-  line-height: 1 !important;
-  font-weight: 950 !important;
-  letter-spacing: -0.05em !important;
-}
-
-@media (max-width: 820px) {
-  body[data-cbl-url-name="home"] .cbl-home-visual-pair {
-    width: min(100% - 18px, 720px) !important;
-    grid-template-columns: 1fr !important;
-    gap: 12px !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-home-ad-card {
-    min-height: 180px !important;
-    aspect-ratio: auto !important;
-  }
-
-  body[data-cbl-url-name="home"] .cbl-home-ad-text {
-    font-size: 44px !important;
-  }
-}
-</style>
-<!-- CBL_HOME_AD_ONLY_FINAL_END -->
 
 
 <style>
@@ -14945,153 +14626,22 @@ body[data-cbl-url-name="home"] .cblx-post-card {
 
 
 
-<style>
-/* 1. 첫 번째 AI 수량산출 카드: 이미지 자체의 흰색 테두리 날리기 */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child {
-  background: transparent !important;
-  overflow: hidden !important;
-  border-radius: 20px !important; /* 둥근 박스 형태 강제 유지 */
-}
-
-/* 2. 이미지를 살짝 확대해서 흰색 배경을 박스 밖으로 밀어냄 */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child > img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  transform: scale(1.05) !important; /* 5% 확대 */
-  transform-origin: center center !important;
-}
-</style>
 
 
 
-<!-- CBL_AI_QUANTITY_IMAGE_FIX_START -->
-<style>
-/* 이미지 겉면의 흰 여백 투명화 및 둥근 테두리 강제 적용 */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child {
-  background: transparent !important;
-  overflow: hidden !important;
-  border-radius: 20px !important;
-}
-/* 사진을 5% 확대해서 흰색 여백을 박스 바깥으로 밀어내어 자름(Crop) */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child > img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  transform: scale(1.05) !important;
-  transform-origin: center center !important;
-}
-</style>
-<!-- CBL_AI_QUANTITY_IMAGE_FIX_END -->
 
 
 
-<!-- CBL_CARD1_TONEDOWN_PATCH_START -->
-<style>
-/* 첫 번째 카드 톤다운 (우윳빛 반투명 오버레이) */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  /* 흰색을 35% 정도 덮어서 파스텔톤 느낌으로 중화 */
-  background: rgba(255, 255, 255, 0.35) !important;
-  pointer-events: none; /* 클릭 방해 금지 */
-  z-index: 2; /* 이미지 위, 클릭 버튼 아래 */
-}
-</style>
-<!-- CBL_CARD1_TONEDOWN_PATCH_END -->
 
 
 
-<!-- CBL_CARD_PERFECT_MATCH_START -->
-<style>
-/* 1. 억지로 확대했던(scale 1.05) 효과 완전 제거 (여백과 글자 크기 원상복구) */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child > img {
-  transform: none !important;
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-}
-
-/* 2. 임시로 덮어씌웠던 우윳빛 톤다운 필터 제거 */
-body[data-cbl-url-name="home"] .cbl-home-visual-card:first-child::after {
-  display: none !important;
-}
-
-/* 3. 왼쪽, 가운데, 오른쪽 카드의 테두리 선, 둥근 모서리, 그림자 효과를 100% 똑같이 통일 */
-body[data-cbl-url-name="home"] .cbl-home-visual-card,
-body[data-cbl-url-name="home"] .cbl-home-ai-job-card {
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  border-radius: 22px !important;
-  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.06) !important;
-  overflow: hidden !important;
-  background-color: #fff !important;
-  box-sizing: border-box !important;
-}
-</style>
-<!-- CBL_CARD_PERFECT_MATCH_END -->
 
 
 
-<!-- CBL_QUANTITY_HTML_REWRITE_START -->
-<style>
-/* 1. 수량산출 카드 배경색 덮어쓰기 (가운데 카드 뼈대 재활용) */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card {
-  background: linear-gradient(135deg, #098177 0%, #05665d 100%) !important;
-}
-
-/* 2. 글자 색상을 흰색으로 고정 */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-copy h2 {
-  color: #ffffff !important;
-  margin-bottom: 12% !important;
-}
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-copy p {
-  color: rgba(255, 255, 255, 0.85) !important;
-}
-
-/* 3. 버튼 테두리 투명 및 흰색 조화 */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-btn {
-  background: transparent !important;
-  border-color: rgba(255, 255, 255, 0.4) !important;
-  color: #ffffff !important;
-}
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-btn:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* 4. 오른쪽 건물 SVG 크기 위치 정밀 조정 */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-art {
-  width: 48% !important;
-  right: -2% !important;
-  bottom: 4% !important;
-  opacity: 0.9 !important;
-}
-
-@media (max-width: 820px) {
-  body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-art {
-    width: 42% !important;
-    bottom: 5% !important;
-    right: -3% !important;
-  }
-}
-</style>
-<!-- CBL_QUANTITY_HTML_REWRITE_END -->
 
 
 
-<!-- CBL_QUANTITY_BTN_POS_FIX_START -->
-<style>
-/* 1. 자세히 보기 버튼을 아래로 충분히 내림 (기존 67% -> 75%) */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-btn {
-  top: 75% !important;
-}
 
-/* 2. 제목(h2)과 본문(p) 사이의 여백을 살짝 줄여서 위아래 숨통 트기 */
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-copy h2 {
-  margin-bottom: 8% !important;
-}
-</style>
-<!-- CBL_QUANTITY_BTN_POS_FIX_END -->
 
 
 
@@ -19032,6 +18582,7 @@ document.addEventListener('click', function(e){
 
 
 
+{% if user.is_staff or user.is_superuser %}{# 수량산출 작업 창용: 관리자에게만 (2026-12-23) #}
 <!-- CBL_QUANTITY_FUNCTIONS_V8_START -->
 <script>
 (function () {
@@ -19421,24 +18972,9 @@ document.addEventListener('click', function(e){
 })();
 </script>
 <!-- CBL_QUANTITY_FUNCTIONS_V8_END -->
+{% endif %}
 
 
-<!-- CBL_QUANTITY_CARD_TITLE_ONLY_V16_START -->
-<style>
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-copy h2 {
-  white-space: nowrap !important;
-  word-break: keep-all !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  font-size: 22px !important;
-  line-height: 1.04 !important;
-  letter-spacing: -1.2px !important;
-}
-body[data-cbl-url-name="home"] .cbl-home-ai-quantity-card .cbl-quantity-copy h2 br {
-  display: none !important;
-}
-</style>
-<!-- CBL_QUANTITY_CARD_TITLE_ONLY_V16_END -->
 
 
 <!-- CBL_PROGRAM_CARD_TITLE_ONLY_V1_START -->
@@ -19591,6 +19127,7 @@ body[data-cbl-url-name="home"] .cbl-home-program-card strong br {
 })();
 </script>
 <!-- CBL_CAD_HOME_START_AUTOVERSION_V1_END -->
+{% if user.is_staff or user.is_superuser %}{# 수량산출 작업 창용: 관리자에게만 (2026-12-23) #}
 <!-- CBL_MOBILE_CHAT_VIEWPORT_V8_START -->
 <style>
 #cblAiJobMessengerModal .job-wrap {
@@ -19739,4 +19276,5 @@ body[data-cbl-url-name="home"] .cbl-home-program-card strong br {
 })();
 </script>
 <!-- CBL_MOBILE_CHAT_VIEWPORT_V8_END -->
+{% endif %}
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load small_images %}
 {% load static %}
 {# 가로 영상 보기(/videos/<번호>/): 유튜브처럼 영상 → 제목 → 채널 줄 → 접힌 설명. 글 화면 도구·태그·광고 없음. #}
 
@@ -65,7 +66,7 @@
                 {% for other in more %}
                 <a class="vh-card" href="{{ other.get_absolute_url }}">
                     <span class="vh-thumb">
-                        {% if other.cover_url %}<img src="{{ other.cover_url }}" alt="{{ other.title }}" loading="lazy" decoding="async">{% endif %}
+                        {% if other.cover_url %}<img src="{{ other.cover_url|small }}" alt="{{ other.title }}" loading="lazy" decoding="async">{% endif %}
                         {% if other.length %}<em>{{ other.length }}</em>{% endif %}
                     </span>
                     <span class="vh-card-body">
@@ -86,7 +87,7 @@
                    data-cbl-shorts-poster="{{ short.cover_url }}"
                    data-cbl-shorts-title="{{ short.title }}"
                    href="{{ short.get_absolute_url }}">
-                    {% if short.cover_url %}<img src="{{ short.cover_url }}" alt="{{ short.title }}" loading="lazy" decoding="async">{% endif %}
+                    {% if short.cover_url %}<img src="{{ short.cover_url|small }}" alt="{{ short.title }}" loading="lazy" decoding="async">{% endif %}
                     <span class="cbl-shorts-card-text"><strong>{{ short.title|truncatechars:40 }}</strong><small>조회수 {{ short.views }}회</small></span>
                 </a>
                 {% endfor %}

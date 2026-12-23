@@ -21,3 +21,10 @@ class CoreConfig(AppConfig):
 
         # 글을 공개하거나 고치면 검색엔진에 바로 알린다.
         post_save.connect(indexnow.on_post_saved, sender=Post, dispatch_uid="core.indexnow.post_saved")
+
+        # 목록용 작은 사진(WebP)을 썸네일이 바뀔 때 만든다. 2026-12-23.
+        from . import small_images
+        from .models import Video
+
+        post_save.connect(small_images.on_post_saved, sender=Post, dispatch_uid="core.small_images.post_saved")
+        post_save.connect(small_images.on_video_saved, sender=Video, dispatch_uid="core.small_images.video_saved")
