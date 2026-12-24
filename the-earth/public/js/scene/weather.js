@@ -74,7 +74,7 @@ export class Weather {
     if (!town || !(this.rain.visible || this.snow.visible)) return { dim: cloud * near * 0.5, flash: this.flash };
     this.inv.copy(town.g.matrixWorld).invert();
     const cam = this.v.copy(camera.position).applyMatrix4(this.inv);
-    const ground = town.hAt(cam.x, cam.z);
+    const ground = town.hF(cam.x, cam.z);
     const hgt = Math.max(5, cam.y - ground);
     const B = THREE.MathUtils.clamp(hgt * 0.9, 35, 900);
     const wind = (w.wind || 0.12);

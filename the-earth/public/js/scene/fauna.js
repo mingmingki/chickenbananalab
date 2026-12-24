@@ -1,6 +1,6 @@
 // 동물: 기르는 짐승(소·물소·돼지·양·염소·말·낙타·라마·닭·오리·개·고양이), 들짐승(사슴·멧돼지·토끼·여우·늑대·곰·다람쥐·
 // 순록·북극여우·코끼리·얼룩말·영양·원숭이), 새(참새·까치·까마귀·비둘기·갈매기·제비·기러기·매·백로·앵무새),
-// 곤충(나비·벌·잠자리·반딧불이). 시대·지역·기후·계절·낮밤·날씨에 따라 나타나고, 마을과 같이 휜다(warp.js).
+// 곤충(나비·벌·잠자리·반딧불이). 시대·지역·기후·계절·낮밤·날씨에 따라 나타나고, 마을과 같은 짜임 위에 옮겨 그린다(townplan.js).
 // 모형은 상자 몇 개를 합친 저다각형, 걸음·날갯짓·풀 뜯기·꼬리는 셰이더에서 움직인다 (한 종류 = 한 번 그리기).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -323,9 +323,9 @@ export class Fauna {
     }
   }
 
-  /** 매 프레임: 자리·방향·걸음 (time: 실제 초, env: { night, rain, P, rot, hAt, near, close }) */
+  /** 매 프레임: 자리·방향·걸음 (time: 실제 초, env: { night, rain, P, hF(그린 자리의 땅 높이), near, close }) */
   update(time, env) {
-    const { night, rain, P, rot, hAt, near, close } = env;
+    const { night, rain, P, hF, near, close } = env;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
     const bank = new THREE.Quaternion(), zAx = new THREE.Vector3(0, 0, 1);
     const idx = new Map();
@@ -362,12 +362,12 @@ export class Fauna {
         z = cz + a.off[1] + a.rad * (0.7 * Math.cos(w1 * 0.9) + 0.3 * Math.cos(w2 * 1.1));
         dx = 0.7 * Math.cos(w1) + 0.69 * Math.cos(w2); dz = -0.63 * Math.sin(w1 * 0.9) - 0.76 * Math.sin(w2 * 1.1);
       }
-      const head = Math.atan2(dx, dz) + rot(x, z);
-      let y = hAt(x, z) + 0.45;
+      const [wx, wz] = P(x, z), l = 0.8 / (Math.hypot(dx, dz) || 1), [fx, fz] = P(x + dx * l, z + dz * l);
+      const head = Math.atan2(fx - wx, fz - wz);
+      let y = hF(wx, wz) + 0.45;
       if (a.fly) y += a.alt + Math.sin(T0 * 0.7 + a.ph) * 2;
       else if (a.bug) y += a.alt + Math.sin(T0 * 3.1 + a.ph) * 0.25;
       else if (a.hop) y += Math.abs(Math.sin(time * 6 + a.ph)) * 0.22 * go;
-      const [wx, wz] = P(x, z);
       p.set(wx, y, wz);
       q.setFromAxisAngle(up, head);
       if (a.fly) q.multiply(bank.setFromAxisAngle(zAx, Math.sin(T0 * 0.5 + a.ph) * 0.25));
@@ -395,7 +395,7 @@ export class Fauna {
           const blink = Math.max(0, Math.sin(time * 2.2 * f.sp + f.ph));
           const x = f.x + Math.sin(time * 0.3 * f.sp + f.ph) * 3, z = f.z + Math.cos(time * 0.25 * f.sp + f.ph * 2) * 3;
           const [wx, wz] = P(x, z);
-          p.set(wx, hAt(x, z) + 0.45 + f.alt + Math.sin(time * 0.8 + f.ph) * 0.3, wz);
+          p.set(wx, hF(wx, wz) + 0.45 + f.alt + Math.sin(time * 0.8 + f.ph) * 0.3, wz);
           s.setScalar(0.3 + blink * 1.1);
           m.compose(p, q.identity(), s);
           this.firefly.setMatrixAt(n++, m);

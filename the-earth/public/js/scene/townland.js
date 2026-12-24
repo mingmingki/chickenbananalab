@@ -89,9 +89,19 @@ export function riverDist(site, x, z) {
   return Math.abs(v - (rv.off + rv.m * Math.sin(u / 950 + rv.p) + rv.m * 0.35 * Math.sin(u / 330 + rv.p2))) - rv.w * 0.85;
 }
 
+const N = PHONE ? 176 : 240, n1 = N + 1, at = i => { const u = i / N * 2 - 1; return TR * (0.42 * u + 0.58 * u * u * u); };
+const cellAt = v => { const q = v / TR; let u = q / 0.42; for (let k = 0; k < 6; k++) u -= (0.42 * u + 0.58 * u * u * u - q) / (0.42 + 1.74 * u * u); return (u + 1) / 2 * N; };
+/** 땅 그물의 면이 지나는 높이 (제자리 x, z): 그물눈 사이의 언덕배기는 실제 높이보다 높이 떠 있을 수 있어, 길과 집은 이것보다 낮게 두지 않는다 */
+export function landH(T, cache, x, z) {
+  const fi = cellAt(x), fj = cellAt(z), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+  if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+  const h = (a, b) => { const k = b * n1 + a; let y = cache.get(k); if (y === undefined) { y = Math.max(0, T.height(at(a), at(b))); cache.set(k, y); } return y; };
+  const a = h(i + 1, j), b = h(i, j + 1);
+  if (u + v <= 1) { const o = h(i, j); return o + (a - o) * u + (b - o) * v; }
+  const c = h(i + 1, j + 1); return c + (b - c) * (1 - u) + (a - c) * (1 - v);
+}
 /** 땅 그물: 가운데는 촘촘, 바깥은 성기게. 한꺼번에 하면 화면이 멈칫하므로 조금씩 만든다 (yield) */
 export function* landGrid(T, W) {
-  const N = PHONE ? 176 : 240, n1 = N + 1, at = i => { const u = i / N * 2 - 1; return TR * (0.42 * u + 0.58 * u * u * u); };
   const pos = new Float32Array(n1 * n1 * 3), op = new Float32Array(n1 * n1 * 2);
   for (let j = 0; j <= N; j++) {
     const z = at(j);
@@ -117,7 +127,6 @@ export function* landGrid(T, W) {
   geo.setAttribute('uv', new THREE.BufferAttribute(op, 2));      // 휘기 전 자리 (m) — 땅 그림과 강을 읽는 좌표
   geo.setIndex(idx);
   geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n1 * n1 * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));   // 실제 빛은 땅 그림의 비탈로
-  geo.userData.warped = true;
   geo.computeBoundingSphere();
   return geo;
 }

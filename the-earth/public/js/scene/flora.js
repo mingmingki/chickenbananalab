@@ -92,8 +92,8 @@ export class TreeSet {
     }
     this.nc = nc; this.fx = this.fz = 0; this.items = [];
   }
-  /** list: [[x, y, z, 크기, kind, 종]] (휘기 전 자리) · P: 휘기 · sea: 계절 */
-  fill(list, P, sea, biome) {
+  /** list: [[x, y, z, 크기, kind, 종]] (그린 자리) · sea: 계절 */
+  fill(list, sea, biome) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     const shade = [], n = Math.min(list.length, this.cap);
     this.mats = new Float32Array(n * 16); this.cols = new Float32Array(n * 3); this.items = new Array(n);
@@ -105,8 +105,7 @@ export class TreeSet {
       const k = ever ? 1 : 0, rr = ever ? r : r * 0.59;
       const hs = sp === 'bush' ? s * 0.9 : s * (kind ? 1.18 : 1);
       sc.set(s * (bare && sp !== 'bush' ? 0.72 : 1), hs, s * (bare && sp !== 'bush' ? 0.72 : 1));
-      const [wx, wz] = P(x, z);
-      p.set(wx, h - 0.3, wz);
+      p.set(x, h - 0.3, z);
       q.setFromAxisAngle(up, r * 6.28);
       m.compose(p, q, sc); m.toArray(this.mats, i * 16);
       treeColor(col, sea.season, sea.month, sea.snow, k, rr, biome).toArray(this.cols, i * 3);

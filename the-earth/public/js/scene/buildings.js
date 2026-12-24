@@ -143,13 +143,13 @@ export function wallCyl(r, h, tw, th) {
  * 땅에 칠하는 마당(cities.js)과 3D 담장이 같은 모양을 쓴다.
  */
 export function yardPoly(b) {
-  const n = 7 + Math.floor(hash(b.id * 3) * 3);
-  const maxR = Math.max(b.w, b.d) / 2 + 6;
-  const lim = 9.3;   // 한 칸(20m) 안에 머물게
+  const n = 8 + Math.floor(hash(b.id * 3) * 4);
+  const maxR = Math.max(b.w, b.d) / 2 + 5.5;
+  const lim = 9.9;   // 이웃 마당과 겹치지 않게 (townplan.js 의 집터 크기)
   const pts = [];
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2 + (hash(b.id * 11 + k) - 0.5) * 0.5;
-    const r = Math.min(lim, maxR * (0.86 + hash(b.id * 7 + k) * 0.16));
+    const r = Math.min(lim, maxR * (0.74 + hash(b.id * 7 + k) * 0.34));
     // 직사각형 집을 감싸도록: 방향마다 필요한 최소 반지름
     const need = Math.min(Math.abs((b.w / 2 + 2) / (Math.cos(a) || 1e-6)), Math.abs((b.d / 2 + 2) / (Math.sin(a) || 1e-6)));
     const rr = Math.min(lim, Math.max(r, need));
@@ -162,9 +162,10 @@ const TRAD = new Set(['hut', 'cottage', 'house', 'brickhouse', 'granary', 'seoda
 export const bRot = b => b.rot ?? (TRAD.has(b.type) ? (hash(b.id * 19) - 0.5) * 0.36 : 0);
 /** 시대·종류별 마당이 있나: 'wall' 돌담 · 'fence' 싸리 울타리 · 'hedge' 생울타리 · null */
 export function yardKind(b) {
-  if (b.type === 'cottage') return 'fence';
-  if (b.type === 'house') return 'wall';
-  if (b.type === 'brickhouse') return hash(b.id * 5) < 0.5 ? 'hedge' : 'wall';
+  const h = hash(b.id * 5);                                               // 담 없이 사는 집도 있다
+  if (b.type === 'cottage') return h < 0.78 ? 'fence' : null;
+  if (b.type === 'house') return h < 0.86 ? 'wall' : null;
+  if (b.type === 'brickhouse') return h < 0.4 ? 'hedge' : h < 0.72 ? 'wall' : null;
   return null;
 }
 
@@ -603,7 +604,7 @@ function finished(cx, b, def, grp, add, { era, hex, snowy, v, cold }) {
   if (b.type === 'firestation') { for (let k = 0; k < 2; k++) { add(GEO.box, M('#c62828'), 3.8, 3.4, 0.3, -W * 0.25 + k * W * 0.5, 0, D / 2 + 0.06); add(GEO.box, M('#d32f2f'), 2.4, 2.2, 6, -W * 0.25 + k * W * 0.5, 0, D / 2 + 4); } }
   if (b.type === 'police') { add(GEO.box, M('#f5f5f5'), 2, 1.5, 4.4, W * 0.3, 0, D / 2 + 3.5); add(GEO.box, M('#1d4ed8'), 2.05, 0.4, 4.45, W * 0.3, 0.8, D / 2 + 3.5); add(GEO.box, M('#e53935', { emissive: '#e53935' }), 0.8, 0.3, 0.4, W * 0.3, 1.5, D / 2 + 3.5); }
   if (b.type === 'hospital') { add(GEO.box, M('#e53935'), 1.2, 4, 0.3, 0, H * 0.82, D / 2 + 0.2); add(GEO.box, M('#e53935'), 4, 1.2, 0.3, 0, H * 0.82 + 1.4, D / 2 + 0.2); }
-  if (b.type === 'school' || b.type === 'middle' || b.type === 'high') { add(GEO.box, M('#b5925a'), W * 1.2, 0.05, D * 1.4, 0, -0.2, D * 1.3); add(GEO.box, M('#e8e8e8'), 0.2, 6, 0.2, W * 0.45, 0, D * 0.9); } // 운동장과 국기 게양대
+  if (b.type === 'school' || b.type === 'middle' || b.type === 'high') { add(GEO.box, M('#b5925a'), W * 1.02, 0.05, D * 0.9, 0, -0.2, D * 1.02); add(GEO.box, M('#e8e8e8'), 0.2, 6, 0.2, W * 0.45, 0, D * 0.7); } // 운동장과 국기 게양대
   if (b.type === 'temple') add(GEO.box, M('#b23a2a'), 1, H * 0.5, 1, W * 0.55, 0, D * 0.55);
   // 방송국: 옥상의 격자 송신탑(빨간 항공등) + 위성 접시 + 큰 로고판
   if (b.type === 'broadcast') {

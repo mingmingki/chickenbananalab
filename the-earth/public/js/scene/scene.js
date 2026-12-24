@@ -129,6 +129,23 @@ export class World3D {
     if (have < need && (c.alt > 3 || !this.inTown)) { this.camera.position.setLength(R + need); this.camera.lookAt(this.rig.focus); }
   }
 
+  /** 새 소식이 온 마을을 다시 짓는다: 보러 가는 곳과 가까운 곳부터, 한 장면에 조금씩.
+      먼 마을은 다가갈 때 짓는다 (처음에 온 세계 마을을 다 지으면 휴대폰이 오래 멈춘다) */
+  buildTowns(st) {
+    const wait = st.dirty.buildings, C = this.cities, q = [];
+    if (!wait.size) return;
+    const to = this.rig.tgt.alt < 60 ? llToVec(this.rig.tgt.lat, this.rig.tgt.lon, R) : null;
+    for (const sid of wait) {
+      const t = C.towns.get(sid);
+      if (!t) { wait.delete(sid); continue; }
+      const d = Math.min(t.center.distanceTo(this.camera.position), to ? t.center.distanceTo(to) * 6 : Infinity);
+      if (d < 260) q.push([d, sid]);
+    }
+    q.sort((a, b) => a[0] - b[0]);
+    const t0 = performance.now();
+    for (const [, sid] of q) { C.rebuild(st, sid); wait.delete(sid); if (performance.now() - t0 > 10) break; }
+  }
+
   onMove(e) {
     if (this.mode === 'observe' && e.pointerType === 'mouse' && !e.buttons) {
       const c = this.labels.hitAnn(e.clientX, e.clientY, 2) ? 'pointer' : '';
@@ -352,9 +369,7 @@ export class World3D {
         st.dirty.settlements = false;
       }
       if (st.dirty.all) { for (const sid of st.settlements.keys()) st.dirty.buildings.add(sid); st.dirty.all = false; }
-      // 한 프레임에 몇 개씩만 다시 짓는다
-      let n = 0;
-      for (const sid of st.dirty.buildings) { this.cities.rebuild(st, sid); st.dirty.buildings.delete(sid); if (++n >= 3) break; }
+      this.buildTowns(st);
       // 초점 지점의 밤 정도 (창문 불빛)
       const fp = this.rig.focus || this.camera.position;
       const nd = fp.clone().normalize().dot(this.space.sunDir);
@@ -371,7 +386,7 @@ export class World3D {
         if (nt && alt < 4 && this.rig.focus) {
           this._inv = (this._inv || new THREE.Matrix4()).copy(nt.g.matrixWorld).invert();
           const lp = this.rig.focus.clone().setLength(R).applyMatrix4(this._inv);
-          if (Math.hypot(lp.x, lp.z) < 4000) { h = nt.base - R + Math.max(0, nt.hAt(lp.x, lp.z)) / 1000; this.inTown = true; }
+          if (Math.hypot(lp.x, lp.z) < 4000) { h = nt.base - R + Math.max(0, nt.hF(lp.x, lp.z)) / 1000; this.inTown = true; }
         }
         this.rig.tgt.h = h;
       }
