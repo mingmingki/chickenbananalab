@@ -10434,3 +10434,7 @@ def cblcad_free_dwg_save_local_api(request):
             }, status=400, json_dumps_params={"ensure_ascii": False})
         return _cbl_JsonResponse({"ok": False, "oda_executed": False, "error": str(exc)}, status=500)
 # CBL_FREE_DWG_LOCAL_SAVE_V1_END
+
+
+def hangul_privacy(request):
+    return render(request, "core/hangul_privacy.html")
