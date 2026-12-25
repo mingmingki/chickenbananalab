@@ -498,6 +498,7 @@ fly deploy
 RATE_LIMIT=off WS_PER_IP=10000 npm start
 npm run loadtest -- --server s1 --clients 200 --players 30 --seconds 60            # 실제 세계 말고 복사본에서: 가짜 플레이어가 남는다
 npm run loadtest -- --server s1 --clients 200 --players 0 --page 1 --seconds 60    # 첫 화면 파일까지 받는 사람들 (구경만)
+# 실제 사이트는 앞단(nginx)이 IP 하나에 동시 연결 40개까지만 받는다 → 한 컴퓨터에서는 그 안에서만 잴 수 있다
 ```
 
 ### 링크 미리보기와 검색

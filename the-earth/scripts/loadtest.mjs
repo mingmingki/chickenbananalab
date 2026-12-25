@@ -38,7 +38,9 @@ if (PAGE) {
 const pages = [];
 async function page() {
   const t = performance.now();
-  for (let i = 0; i < files.length; i += 6) await Promise.all(files.slice(i, i + 6).map(p => fetch(URL_ + p).then(r => r.arrayBuffer()))).catch(() => { stats.pageFail = (stats.pageFail || 0) + 1; });
+  let bad = 0;
+  for (let i = 0; i < files.length; i += 6) await Promise.all(files.slice(i, i + 6).map(p => fetch(URL_ + p).then(async r => { await r.arrayBuffer(); if (!r.ok) bad++; }, () => { bad++; })));
+  if (bad) { stats.pageFail = (stats.pageFail || 0) + 1; return; }
   pages.push(performance.now() - t);
 }
 console.log(`관전자 ${N}명 접속 중…`);
@@ -85,7 +87,7 @@ while (Date.now() - t0 < SEC * 1000) {
   await new Promise(r => setTimeout(r, 5000));
   const h = await fetch(URL_ + '/healthz').then(r => r.json()).catch(() => null);
   samples.push(h?.tickMs ?? -1);
-  process.stdout.write(`  ${Math.round((Date.now() - t0) / 1000)}초: 접속 ${stats.open - stats.closed}, 1초 처리 ${h?.tickMs ?? '?'}ms\n`);
+  process.stdout.write(`  ${Math.round((Date.now() - t0) / 1000)}초: 접속 ${socks.filter(s => s.readyState === 1).length}, 1초 처리 ${h?.tickMs ?? '?'}ms\n`);
 }
 if (PAGE) await new Promise(r => setTimeout(r, 1000));
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return Math.round(s[Math.floor(s.length * p)] || 0); };
