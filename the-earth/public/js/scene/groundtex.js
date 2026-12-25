@@ -30,7 +30,7 @@ export class Pass {
 export const floatOK = renderer => renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
 
 // 상하좌우로 이어지는 기울기 잡음: 격자를 주기 P 로 감고, 단계마다 정수 행렬(2,1,-1,2)로 돌려 키우면 이음매가 안 생긴다
-const NOISE = `
+export const NOISE = `
   uniform float P;
   vec2 hs(vec2 p) { p = mod(p, P); vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
   vec2 hg(vec2 p) { return hs(p) * 2.0 - 1.0; }

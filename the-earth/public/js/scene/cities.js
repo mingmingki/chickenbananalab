@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { R, frameAt, llToVec, localToLL } from './geo.js';
 import { glowTexture } from './space.js';
 import { Terrain, TERRAIN_R } from '../shared/terrain.js';
-import { makeBuilding, BGEO, yardPoly, yardKind, bRot, shapeOf } from './buildings.js';
-import { paintRoads, snowCover, buildRoadProps, roadLampMats, signalPhase, workState } from './roads.js';
+import { makeBuilding, BGEO, bRot, shapeOf } from './buildings.js';
+import { snowCover, buildRoadProps, roadLampMats, signalPhase, workState } from './roads.js';
 import { TownVehicles } from './vehicles.js';
 import { buildRoadMeshes } from './roadmesh.js';
+import { buildGround } from './groundmesh.js';
 import { People, dress } from './people.js';
 import { makeWarp } from './warp.js';
 import { planTown, barePlan } from './townplan.js';
@@ -73,45 +74,7 @@ function boxWithUV(w, h, d) {
   return g;
 }
 
-// 땅의 결: 풀잎·흙 알갱이 무늬를 아주 잘게 겹쳐, 가까이 가도 뭉개져 보이지 않게
-let DETAIL = null;
-function detailTex() {
-  if (DETAIL) return DETAIL;
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d');
-  g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
-  let seed = 977; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 2600; i++) {
-    const x = r() * S, y = r() * S, l = 2 + r() * 6, a = -Math.PI / 2 + (r() - 0.5) * 1.2, v = r() < 0.5 ? 40 + r() * 50 : 170 + r() * 60;
-    g.strokeStyle = `rgba(${v},${v},${v},0.55)`; g.lineWidth = 1 + r();
-    for (const dx of [0, -S, S]) for (const dy of [0, -S, S]) { g.beginPath(); g.moveTo(x + dx, y + dy); g.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); g.stroke(); }
-  }
-  for (let i = 0; i < 60; i++) { const v = r() < 0.5 ? 90 : 160; g.fillStyle = `rgba(${v},${v},${v},0.12)`; g.beginPath(); g.arc(r() * S, r() * S, 6 + r() * 20, 0, Math.PI * 2); g.fill(); }
-  DETAIL = new THREE.CanvasTexture(c);
-  DETAIL.wrapS = DETAIL.wrapT = THREE.RepeatWrapping; DETAIL.anisotropy = 8;
-  return DETAIL;
-}
-/** 재질에 땅의 결을 입힌다 (k: 미터당 반복, amp: 세기). 멀리선 평균이 1이라 색이 그대로다 */
-function withDetail(mat, k = 1 / 2.5, amp = 0.34) {
-  const tex = detailTex();
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uDetail = { value: tex };
-    sh.vertexShader = 'varying vec2 vDetailUv;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>\n  vDetailUv = position.xz * ${k.toFixed(4)};`);
-    sh.fragmentShader = 'uniform sampler2D uDetail;\nvarying vec2 vDetailUv;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  { float d1 = texture2D(uDetail, vDetailUv).r, d2 = texture2D(uDetail, vDetailUv * 0.137 + 0.31).r; diffuseColor.rgb *= ${(1 - amp * 0.5).toFixed(3)} + ${amp.toFixed(3)} * (d1 * 0.65 + d2 * 0.35); }`);
-  };
-  mat.customProgramCacheKey = () => 'gdetail' + k + amp;
-  return mat;
-}
-
 const TOWN_NEAR = 27, TOWN_FAR = 48, MAX_LAND = PHONE ? 3 : 5;   // 이 거리(km) 안에 들면 땅을 만들고, 멀어지면 치운다 (한꺼번에 몇 마을까지)
-
-/** 둥그스름한 둘레: 점과 점의 가운데를 지나는 곡선 */
-function roundPath(g, pts) {
-  const n = pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m0 = mid(pts[n - 1], pts[0]);
-  g.beginPath(); g.moveTo(...m0);
-  pts.forEach((p, k) => g.quadraticCurveTo(p[0], p[1], ...mid(p, pts[(k + 1) % n])));
-  g.closePath();
-}
 
 export class Cities {
   constructor(parent, meta, earthMesh) {
@@ -271,7 +234,7 @@ export class Cities {
   /** 자연: 산과 언덕(지형), 물(바다·강·호수), 숲. 가까워졌을 때 만든다. 화면이 멈칫하지 않게 여러 장면에 나눠서 (yield) */
   *natureJob(t) {
     const T = t.terrain, TR = TERRAIN_R, site = t.s.site;
-    t.snowU ||= { value: t.s.snow || 0 }; t.detailTex = detailTex();
+    t.snowU ||= { value: t.s.snow || 0 };
     const map = bakeLand(this.renderer, site);
     t.landMap = map;
     yield;
@@ -353,7 +316,7 @@ export class Cities {
     t.cover.update(p.x, p.z, eye, time, {
       key: `${sea.season}|${Math.round(sea.snow * 8)}|${t.bver}`, look,
       clear: (wx, wz) => {
-        if (t.mask && Math.abs(wx) < t.groundR && Math.abs(wz) < t.groundR) { const S = t.maskS, i = (wx + t.groundR) / (2 * t.groundR) * S | 0, j = (wz + t.groundR) / (2 * t.groundR) * S | 0; if (t.mask[(j * S + i) * 4 + 3] > 60) return null; }
+        if (t.mask && Math.abs(wx) < t.groundR && Math.abs(wz) < t.groundR) { const S = t.maskS, i = (wx + t.groundR) / (2 * t.groundR) * S | 0, j = (wz + t.groundR) / (2 * t.groundR) * S | 0; if (t.mask[j * S + i] > 60) return null; }
         const [x, z] = t.W.inv(wx, wz);
         if (riverDist(t.s.site, x, z) < 9) return null;
         const h = t.terrain.height(x, z);
@@ -400,29 +363,9 @@ export class Cities {
     plan.works = works.map(w => ({ w, ws: workState(w) })).filter(o => o.ws);
     t.lastBlds = real;
     t.vis = real.map(b => { const p = plan.place.get(b.id); return { ...b, x: p.x, z: p.z, w: p.w, d: p.d, rot: p.rot }; });
-    // 지면: 도로·광장·밭을 지형 위에 덮는 얇은 막 (지형의 높낮이를 따른다)
-    const rg = Math.ceil((plan.reachR + 50) / 60) * 60;
-    if (!t.ground || t.groundR !== rg) {
-      if (t.ground) { t.g.remove(t.ground); t.ground.geometry.dispose(); t.ground.material.map.dispose(); }
-      const canvas = document.createElement('canvas'); canvas.width = canvas.height = rg > 300 && !PHONE ? 2048 : 1024;
-      const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const ground = new THREE.Mesh(this.sheet(t, rg, 0.45), withDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
-      ground.renderOrder = 1;
-      t.g.add(ground);
-      t.ground = ground; t.groundR = rg; t.canvas = canvas; t.groundTex = tex;
-    }
-    // 마을에서 멀리 떨어진 밭: 작은 그림 한 장씩
-    const lone = plan.farms.filter(f => f.lone);
-    for (const f of t.fields || []) { t.g.remove(f); f.geometry.dispose(); f.material.map.dispose(); f.material.dispose(); }
-    t.fields = lone.map(f => {
-      const r = Math.ceil((Math.max(f.w, f.d) * 0.75 + 8) / GRID) * GRID, ci = Math.round(f.x / GRID), cj = Math.round(f.z / GRID), S = PHONE ? 128 : 256, cv = document.createElement('canvas'); cv.width = cv.height = S;
-      this.paintFarm(cv.getContext('2d'), t, f, S / (2 * r), v => (v - ci * GRID + r) / (2 * r) * S, v => (v - cj * GRID + r) / (2 * r) * S);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const m = new THREE.Mesh(this.sheet(t, r, 0.45, ci, cj), withDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 1, transparent: true, depthWrite: false })));
-      m.renderOrder = 1; t.g.add(m); return m;
-    });
+    t.groundR = Math.ceil((plan.reachR + 50) / 60) * 60;                   // 그림자와 풀 없는 자리를 재는 넓이
     if (t.treesKey !== pk) { t.treesKey = pk; this.refreshTrees(t); }
-    this.paintGround(t, t.vis, era);
+    this.layGround(t, era);
     // 도로 소품 (가로등·가로수·신호등·공사 고깔)
     const roadKey = pk + works.map(w => w.id + ':' + Math.round((w.p || 0) * 20) + ':' + (w.stage ?? '')).join(',') + '|' + (t.trafficKey || '');
     if (roadKey !== t.roadKey) {
@@ -432,7 +375,7 @@ export class Cities {
       t.g.add(t.roadProps.grp);
       // 입체 노면·보도 (가까이서도 또렷하게)
       if (t.roadMesh) { t.g.remove(t.roadMesh.grp); t.roadMesh.grp.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
-      t.roadMesh = buildRoadMeshes(plan, t.hF, { signals: s.signals, era });
+      t.roadMesh = buildRoadMeshes(plan, t.hF, this.surfEnv(t), { signals: s.signals, era });
       t.roadMesh.snow.value = snowCover(s.snow || 0);
       t.g.add(t.roadMesh.grp);
       this.colorRoadTrees(t);
@@ -459,13 +402,13 @@ export class Cities {
     t.bver++;
   }
 
-  /** 마을 바닥에 덮는 얇은 막 (높이를 재 둔 눈에 꼭 맞춘다). 큰 도시는 눈을 건너뛰며 성기게. ci, cj: 한가운데의 눈 */
-  sheet(t, rg, lift, ci = 0, cj = 0) {
+  /** 마을 바닥에 덮는 얇은 막 — 그림자용 (높이를 재 둔 눈에 꼭 맞춘다). 큰 도시는 눈을 건너뛰며 성기게 */
+  sheet(t, rg, lift) {
     const n = Math.round(rg / GRID), step = Math.max(1, Math.ceil(n / 80)), m = Math.ceil(n / step), r = m * step * GRID;
     const geo = new THREE.PlaneGeometry(2 * r, 2 * r, 2 * m, 2 * m).rotateX(-Math.PI / 2), pa = geo.attributes.position, uv = geo.attributes.uv;
     for (let j = 0, k = 0; j <= 2 * m; j++) for (let i = 0; i <= 2 * m; i++, k++) {
       const x = (i - m) * step, z = (j - m) * step;
-      pa.setXYZ(k, (x + ci) * GRID, t.hL(x + ci, z + cj) + lift, (z + cj) * GRID); uv.setXY(k, 0.5 + x * GRID / (2 * rg), 0.5 - z * GRID / (2 * rg));
+      pa.setXYZ(k, x * GRID, t.hL(x, z) + lift, z * GRID); uv.setXY(k, 0.5 + x * GRID / (2 * rg), 0.5 - z * GRID / (2 * rg));
     }
     geo.computeVertexNormals();
     return geo;
@@ -538,7 +481,10 @@ export class Cities {
     const rg = t.groundR, S = PHONE ? 1024 : 2048;
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = S;
     const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4;
-    const mesh = new THREE.Mesh(this.sheet(t, rg, 0.68), new THREE.MeshBasicMaterial({ color: 0x141c2a, alphaMap: tex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const mat = new THREE.MeshBasicMaterial({ color: 0x141c2a, alphaMap: tex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    // 그림은 성기지만 (1m 에 점 한둘) 그늘의 가장자리는 또렷하게 세우고, 바닥에 닿은 옅은 그늘만 부드럽게 둔다
+    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'float shA = texture2D(alphaMap, vAlphaMapUv).g; diffuseColor.a *= max(min(shA, 0.42), smoothstep(0.46, 0.72, shA));'); };
+    const mesh = new THREE.Mesh(this.sheet(t, rg, 0.68), mat);
     mesh.renderOrder = 5;
     t.g.add(mesh);
     t.shadow = { canvas, tex, mesh, rg, key: '', at: 0 };
@@ -617,95 +563,27 @@ export class Cities {
     return roads;
   }
 
-  /** 땅바닥 그림: 광장·마당·밭·길섶. blds: 그린 자리의 건물들 */
-  paintGround(t, blds, era) {
-    const c = t.canvas, g = c.getContext('2d'), S = c.width, rg = t.groundR, plan = t.plan;
-    const px = v => (v + rg) / (2 * rg) * S, sc = S / (2 * rg);
-    g.clearRect(0, 0, S, S);
-    const snow = t.s.snow || 0, sea = this.seasonOf(t);
-    const path = pts => { g.beginPath(); pts.forEach(([x, z], k) => (k ? g.lineTo(x, z) : g.moveTo(x, z))); g.closePath(); };
-    const round = pts => roundPath(g, pts.map(p => [px(p[0]), px(p[1])]));
-    // 광장: 농경 시대부터. 원시 시대엔 모닥불 둘레만 밟혀 흙이 드러난다
-    const pz = plan.plaza;
-    if (pz?.r) {
-      g.fillStyle = '#937f5d';
-      for (const [r, a] of [[4.5, 0.22], [2.2, 0.4], [0, 1]]) { g.globalAlpha = a; round(pz.pts.map(([an, q]) => [pz.x + Math.cos(an) * (q + r), pz.z + Math.sin(an) * (q + r)])); g.fill(); }
-      g.globalAlpha = 1;
-    }
-    for (const b of blds) if (b.type === 'campfire' && b.done && !pz?.r) {
-      const gr = g.createRadialGradient(px(b.x), px(b.z), 0, px(b.x), px(b.z), 11 * sc);
-      gr.addColorStop(0, 'rgba(120,96,64,0.75)'); gr.addColorStop(1, 'rgba(120,96,64,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(px(b.x), px(b.z), 11 * sc, 0, 6.28); g.fill();
-    }
-    for (const f of plan.farms) if (!f.lone) this.paintFarm(g, t, f, sc, px, px);
-    // 건물 좌표 기준 점 (x, z) → 화면, 건물이 틀어 앉은 만큼 돌려서
-    const toPx = (b, rot) => ([x, z]) => { const c = Math.cos(rot), sn = Math.sin(rot); return [px(b.x + x * c + z * sn), px(b.z - x * sn + z * c)]; };
-    for (const b of blds) {
-      if (b.type === 'farm' || b.type === 'campfire') continue;
-      const at = toPx(b, b.rot);
-      if (yardKind(b)) {
-        // 옛 집 마당: 들쭉날쭉한 마당 + 한쪽에 텃밭 (담장은 3D로 세운다)
-        const pts = yardPoly(b).map(at);
-        g.fillStyle = snow > 0.3 ? '#cfd4db' : era >= 4 ? '#b9b0a0' : '#b8a27c'; path(pts); g.fill();
-        if (hash(b.id * 23) < 0.6 && snow < 0.3) {
-          const side = hash(b.id * 29) < 0.5 ? -1 : 1;
-          const gx = side * (b.w / 2 + 2.6), patch = [[gx - 1.8, -3], [gx + 1.8, -3], [gx + 1.8, 3], [gx - 1.8, 3]].map(at);
-          g.fillStyle = sea.season === '겨울' ? '#7d6c52' : '#506b2e'; path(patch); g.fill();
-          g.strokeStyle = 'rgba(60,40,20,0.4)'; g.lineWidth = 1; path(patch); g.stroke();
-        }
-      } else {
-        // 모서리가 둥근 바닥 + 근대의 집·공공건물은 둘레에 풀밭(조경)
-        const m = 2.4, w = b.w + 2 * m, d = b.d + 2 * m, r = Math.min(w, d) * ((b.w + b.d) > 40 ? 0.08 : 0.24), kind = this.meta.buildings[b.type]?.kind;
-        g.save(); g.translate(px(b.x), px(b.z)); g.rotate(-b.rot); g.scale(sc, sc);
-        if ((kind === 'home' || kind === 'civic') && era >= 4 && snow < 0.3) { g.fillStyle = '#66793f'; g.beginPath(); g.roundRect(-w / 2 - 2.5, -d / 2 - 2.5, w + 5, d + 5, r + 2.5); g.fill(); }
-        g.fillStyle = era >= 4 ? 'rgba(150,150,150,0.85)' : 'rgba(120,100,70,0.55)';
-        g.beginPath(); g.roundRect(-w / 2, -d / 2, w, d, r); g.fill();
-        g.restore();
-      }
-    }
-    paintRoads(g, px, sc, plan, snow);
-    const fade = g.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S / 2);
-    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.75, 'rgba(0,0,0,0.75)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
-    g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, S, S);
-    g.globalCompositeOperation = 'source-over';
-    t.groundTex.needsUpdate = true;
-    // 풀이 나면 안 되는 곳 (길·마당·밭): 작게 줄인 그림의 투명도로 안다
-    const M = t.maskS = 256, mc = this.maskCv ||= Object.assign(document.createElement('canvas'), { width: M, height: M }), mg = mc.getContext('2d', { willReadFrequently: true });
-    mg.clearRect(0, 0, M, M); mg.drawImage(c, 0, 0, M, M);
-    t.mask = mg.getImageData(0, 0, M, M).data;
-  }
+  /** 겉면 재질(surface.js)이 쓰는 값: 결 그림과 이 마을의 동·위·남쪽 */
+  surfEnv(t) { return { T: this.surfTex, ax: t, snow: (t.surfSnow ||= { value: snowCover(t.s.snow || 0) }) }; }
 
-  /** 밭 한 뙈기. px·pz: 그린 자리(m) → 그림 점 */
-  paintFarm(g, t, { b, pts, x, z, w, d, rot }, sc, px, pz) {
-    const cover = snowCover(t.s.snow || 0), sea = this.seasonOf(t), round = q => roundPath(g, q.map(p => [px(p[0]), pz(p[1])]));
-    // 건물 바닥과 밭 (밭은 계절 따라: 봄 갈아엎은 흙, 여름 초록, 가을 누런 벼, 겨울 빈 밭)
-    const fieldCol = { 봄: ['#7d6a4a', '#6f8040'], 여름: ['#54702f', '#6b7d3a'], 가을: ['#b39a50', '#a58c44'], 겨울: ['#83735a', '#766750'] }[sea.season] || ['#ab9a55', '#6f8040'];
-    // 논: 벼농사 고장 (동아시아·동남아·남아시아) — 봄엔 물을 대고, 여름엔 푸르고, 가을엔 누렇다
-    const rice = t.s.lon > 60 && t.s.lon < 150 && Math.abs(t.s.lat) < 42;
-    const paddyCol = { 봄: '#6d858a', 여름: '#55752f', 가을: '#b7994a', 겨울: '#85765b' }[sea.season] || '#55752f';
-    // 밭: 땅 생긴 대로 둥그스름한 둘레 안에, 밭이 놓인 방향으로 이랑과 논두렁을 긋는다
-    const jit = (k, a) => (hash(b.id * 31 + k) - 0.5) * a, ww = w * 1.3, dd = d * 1.3, x0 = -ww / 2, z0 = -dd / 2;
-    g.save(); round(pts); g.clip();
-    g.translate(px(x), pz(z)); g.rotate(-rot); g.scale(sc, sc);
-    if (rice && b.done) {
-      g.fillStyle = paddyCol; g.fillRect(x0, z0, ww, dd);
-      if (sea.season === '봄') { g.fillStyle = 'rgba(160,200,120,0.55)'; for (let k = 0; k < 140; k++) g.fillRect(x0 + hash(b.id + k * 13) * ww, z0 + hash(b.id * 3 + k * 7) * dd, 0.7, 0.7); }
-      g.strokeStyle = '#6f6a45'; g.lineWidth = Math.max(1.1, 1.2 / sc);
-      // 논배미: 세 칸 남짓으로 나뉘고, 논두렁은 땅을 따라 휜다
-      const n = 2 + Math.floor(hash(b.id * 9) * 3);
-      for (let k = 1; k < n; k++) { const zz = z0 + dd * (k / n) + jit(k + 20, 6); g.beginPath(); g.moveTo(x0, zz + jit(k + 50, 8)); g.bezierCurveTo(x0 + ww * 0.33, zz + jit(k + 30, 12), x0 + ww * 0.66, zz + jit(k + 40, 12), x0 + ww, zz + jit(k + 60, 8)); g.stroke(); }
-      if (hash(b.id * 41) < 0.6) { const xx = jit(70, ww * 0.4), k = 1 + Math.floor(hash(b.id * 43) * (n - 1)); g.beginPath(); g.moveTo(xx, z0 + dd * (k - 1) / n); g.quadraticCurveTo(xx + jit(71, 6), z0 + dd * (k - 0.5) / n, xx + jit(72, 5), z0 + dd * k / n); g.stroke(); }
-    } else {
-      g.fillStyle = b.done ? fieldCol[hash(b.id) < 0.5 ? 0 : 1] : '#8a7350'; g.fillRect(x0, z0, ww, dd);
-      // 이랑: 밭마다 방향이 다르고, 살짝 휜다
-      g.strokeStyle = 'rgba(70,50,20,0.35)'; g.lineWidth = Math.max(0.8, 1 / sc);
-      const L = Math.max(ww, dd) * 0.75, bend = jit(80, 14); g.rotate(jit(17, 1.2));
-      for (let k = -L; k < L; k += 2.5) { g.beginPath(); g.moveTo(-L, k); g.quadraticCurveTo(0, k + bend, L, k); g.stroke(); }
-    }
-    g.restore();
-    if (cover > 0.02) { g.fillStyle = `rgba(206,211,219,${cover})`; round(pts); g.fill(); }
-    // 밭둑: 풀밭으로 번지는 흙 가장자리
-    for (const [w2, a] of [[5, 0.10], [3.2, 0.18], [1.4, 0.5]]) { g.strokeStyle = `rgba(104,88,54,${a})`; g.lineWidth = Math.max(1.2, w2 * sc); round(pts); g.stroke(); }
+  /** 마당·밭·집 둘레·공사 구간의 바닥 (groundmesh.js). 집이나 철이 바뀌었을 때만 다시 */
+  layGround(t, era) {
+    const plan = t.plan, season = this.seasonOf(t).season, rice = t.s.lon > 60 && t.s.lon < 150 && Math.abs(t.s.lat) < 42;
+    t.surfSnow && (t.surfSnow.value = snowCover(t.s.snow || 0));
+    const key = `${t.planKey}|${season}|${t.vis.map(b => (b.done ? 1 : 0)).join('')}|${plan.works.map(({ w, ws }) => `${w.id}:${ws.i}:${Math.round(ws.frac * 24)}`)}`;
+    if (key === t.groundKey) return;
+    t.groundKey = key;
+    if (t.ground) { t.g.remove(t.ground); t.ground.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    const { grp, shapes } = buildGround(plan, t.vis, t.hF, this.surfEnv(t), { era, season, rice, dry: t.s.site?.biome === 'desert', kindOf: ty => this.meta.buildings[ty]?.kind });
+    t.ground = grp; t.g.add(grp);
+    // 풀이 나면 안 되는 자리 (길·마당·밭)
+    const M = t.maskS = 512, rg = t.groundR, px = v => (v + rg) / (2 * rg) * M, cv = this.maskCv ||= Object.assign(document.createElement('canvas'), { width: M, height: M }), g = cv.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, M, M); g.fillStyle = g.strokeStyle = '#000'; g.lineJoin = g.lineCap = 'round';
+    if (plan.plaza?.r) shapes.push([plan.plaza.x, plan.plaza.z, plan.plaza.pts]);
+    for (const [x, z, r] of shapes) { g.beginPath(); for (const [a, q] of r) g.lineTo(px(x + Math.cos(a) * q), px(z + Math.sin(a) * q)); g.fill(); }
+    for (const e of [...plan.lanes, ...plan.shown, ...plan.works.map(({ w, ws }) => plan.edge(w.segs[ws.i]))]) { g.lineWidth = (e.w + 0.6) * M / (2 * rg); g.beginPath(); for (let i = 0; i < e.n; i++) g.lineTo(px(e.X[i]), px(e.Z[i])); g.stroke(); }
+    const d = g.getImageData(0, 0, M, M).data, m = t.mask = new Uint8Array(M * M);
+    for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3];
   }
 
   /** 가로수 색도 계절을 따른다 */
@@ -795,6 +673,7 @@ export class Cities {
           t.seasonKey = sk;
           this.refreshTrees(t); this.colorRoadTrees(t); this.applySnow(t);
           if (t.roadMesh) t.roadMesh.snow.value = snowCover(sea.snow || 0);
+          if (t.vis) this.layGround(t, state.countries.get(t.s.country)?.era ?? 0);
           const snowB = Math.round(Math.min(1, sea.snow) * 4) / 4, cold = sea.season === '겨울' || sea.temp < 6;
           if (t.snowB !== undefined && (snowB !== t.snowB || cold !== t.cold)) state.dirty.buildings.add(t.s.id);
         }

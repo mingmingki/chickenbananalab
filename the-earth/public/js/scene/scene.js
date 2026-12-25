@@ -14,6 +14,7 @@ import { Weather } from './weather.js';
 import { TerrainDetail } from './terrain.js';
 import { Relief } from './relief.js';
 import { makeGroundTextures } from './groundtex.js';
+import { makeSurfaceTextures } from './surface.js';
 import { PHONE, TOUCH } from '../device.js';
 
 export class World3D {
@@ -21,8 +22,8 @@ export class World3D {
     this.meta = meta;
     this.countries = countries;
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-    // 휴대폰은 화면 밀도가 3배라 그대로 그리면 느리고 뜨거워진다 → 1.5배까지만
-    renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 1.75, devicePixelRatio));
+    // 그림의 촘촘함: 2배로 시작해, 넉넉한 기기에선 더 또렷하게 · 버거운 기기에선 성기게 (tuneQuality)
+    renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
@@ -44,6 +45,7 @@ export class World3D {
     this.earthRoot.add(this.earth.group);
     // 땅의 결 (바위 주름·숲 지붕·얼룩): 마을 땅도 같이 쓴다
     const gt = this.groundTex = makeGroundTextures(renderer);
+    const st = makeSurfaceTextures(renderer, gt.nse); gt.grass = st.grass; gt.soil = st.soil;
     { const U = this.earth.uniforms; U.mtnT.value = gt.mtn; U.cnpT.value = gt.cnp; U.nseT.value = gt.nse; }
     // 실제 지형: 보고 있는 곳 둘레의 실제 고도 타일을 받아 산줄기·골짜기·섬·바다 밑까지 그린다
     this.detail = new TerrainDetail();
@@ -65,7 +67,7 @@ export class World3D {
       this.tex.setRiverBanks(h.rivers.map(r => ({ rank: r[0], pts: decodeLine(r, 1, h.q) })));
     }).catch(() => {});
     this.cities = new Cities(this.earthRoot, meta, this.earth.mesh);
-    this.cities.relief = this.relief; this.cities.detail = this.detail; this.cities.groundTex = gt; this.cities.earthU = this.earth.uniforms; this.cities.renderer = renderer;
+    this.cities.relief = this.relief; this.cities.detail = this.detail; this.cities.groundTex = gt; this.cities.surfTex = st; this.cities.earthU = this.earth.uniforms; this.cities.renderer = renderer;
     this.weather = new Weather(this.scene);
     this.rig = new CameraRig(this.camera, renderer.domElement);
     this.rig.pickLL = (x, y) => this.earthHit({ clientX: x, clientY: y });
@@ -133,6 +135,7 @@ export class World3D {
       먼 마을은 다가갈 때 짓는다 (처음에 온 세계 마을을 다 지으면 휴대폰이 오래 멈춘다) */
   buildTowns(st) {
     const wait = st.dirty.buildings, C = this.cities, q = [];
+    this.building = false;
     if (!wait.size) return;
     const to = this.rig.tgt.alt < 60 ? llToVec(this.rig.tgt.lat, this.rig.tgt.lon, R) : null;
     for (const sid of wait) {
@@ -141,6 +144,7 @@ export class World3D {
       const d = Math.min(t.center.distanceTo(this.camera.position), to ? t.center.distanceTo(to) * 6 : Infinity);
       if (d < 260) q.push([d, sid]);
     }
+    this.building = q.length > 0;
     q.sort((a, b) => a[0] - b[0]);
     const t0 = performance.now();
     for (const [, sid] of q) { C.rebuild(st, sid); wait.delete(sid); if (performance.now() - t0 > 10) break; }
@@ -297,16 +301,26 @@ export class World3D {
     this.scene.add(this.pathG);
   }
 
-  /** 그리는 게 버거운 기기에서는 해상도를 한 단계씩 낮춘다 (움직이는 동안의 장면 간격으로 판단, 1배 아래로는 안 내린다) */
+  /** 움직이는 동안의 장면 간격을 보고 그림의 촘촘함을 한 단계씩 고른다 (휴대폰 3배 화면에선 2.5배까지) */
   tuneQuality(ms) {
-    const q = this.q || (this.q = { n: 0, sum: 0 }), pr = this.renderer.getPixelRatio();
-    if (ms > 250) { q.n = q.sum = 0; return; }                         // 다른 창에 갔다 왔거나 한꺼번에 불러오는 중
-    if (pr <= 1 || document.hidden || (PHONE && !this.rig.busy())) return;
+    const q = this.q ||= { n: 0, sum: 0, bad: 0, good: 0, until: 0 }, pr = this.renderer.getPixelRatio(), now = performance.now();
+    const steps = (PHONE ? [1, 1.25, 1.5, 2, 2.5] : [1, 1.25, 1.5, 2]).filter(x => x <= devicePixelRatio), i = steps.findLastIndex(x => x <= pr + 0.01);
+    const reset = () => { q.n = q.sum = 0; };
+    // 다른 창에 갔다 왔거나 마을을 짓고 지형을 받는 중에 버벅이는 건 화면 탓이 아니다
+    // (버리지 않고 건너뛰기만 한다: 지형을 조금씩 이어 받는 동안에도 잰 것이 쌓이게)
+    const still = PHONE && !this.rig.busy(), rest = q.rest; q.rest = still;
+    if (ms > 250 || document.hidden || !this.detail.idle || this.building || now < 5000 || still || rest) return;
     q.n++; q.sum += ms;
-    if (q.sum < 1500 || q.n < 12) return;
-    q.bad = q.sum / q.n > 28 ? (q.bad || 0) + 1 : 0;
-    if (q.bad >= 2) { this.renderer.setPixelRatio(Math.max(1, pr * (q.sum / q.n > 45 ? 0.72 : 0.86))); this.vec.resize(); q.bad = 0; }
-    q.n = q.sum = 0;
+    if (q.sum < 1200 || q.n < 12) return;
+    const avg = q.sum / q.n; reset();
+    const set = x => { this.renderer.setPixelRatio(x); this.vec.resize(); q.bad = q.good = 0; };
+    // 낮췄는데도 그대로면 기기가 장면 수를 묶어 둔 것이다 (절전 모드의 초당 30장) → 되돌리고 그만 낮춘다
+    if (q.from) { const { pr: p, avg: a } = q.from; q.from = null; if (avg > a * 0.9) { q.flat = true; return set(p); } }
+    // 올렸더니 덜 부드러워졌으면 도로 내리고, 한동안 다시 올리지 않는다
+    if (q.up) { const p = q.up; q.up = 0; if (avg > 20) { q.until = now + 600000; return set(p); } }
+    q.bad = avg > 25 && !q.flat ? q.bad + 1 : 0; q.good = avg < 18.2 ? q.good + 1 : 0;
+    if (q.bad >= 2 && i > 0) { q.until = now + 120000; q.from = { pr, avg }; set(steps[avg > 45 ? Math.max(0, i - 2) : i - 1]); }
+    else if (q.good >= 3 && i < steps.length - 1 && now > q.until) { q.up = pr; set(steps[i + 1]); }
   }
 
   loop(ts = 0) {
@@ -389,6 +403,11 @@ export class World3D {
           if (Math.hypot(lp.x, lp.z) < 4000) { h = nt.base - R + Math.max(0, nt.hF(lp.x, lp.z)) / 1000; this.inTown = true; }
         }
         this.rig.tgt.h = h;
+      }
+      // 언덕배기에 카메라가 파묻히지 않게 (땅속에서 보면 화면이 하얗게 빈다)
+      if (nt && alt < 1 && this.rig.focus) {
+        const cp = (this._cp ||= new THREE.Vector3()).copy(this.camera.position).applyMatrix4((this._inv ||= new THREE.Matrix4()).copy(nt.g.matrixWorld).invert()), low = Math.hypot(cp.x, cp.z) < 4000 ? nt.hF(cp.x, cp.z) + 1.5 - cp.y : 0;
+        if (low > 0) { this.camera.position.addScaledVector(nt.up, low / 1000); this.camera.lookAt(this.rig.focus); this.camera.updateMatrixWorld(); }
       }
       // 날씨: 가장 가까운 마을의 하늘
       const wx = this.weather.update(dt, this.camera, this.cities.nearest?.t || null, alt, this.cities.night);

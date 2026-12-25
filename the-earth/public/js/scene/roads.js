@@ -1,5 +1,5 @@
 // 도로: 구간마다 등급이 다르다 (흙길·자갈길·돌길·포장도로·대로).
-// 지면 캔버스에 노면·길섶·인도를 그리고, 가로등·가로수·신호등·공사 고깔은 3D로 세운다. 길의 굽이는 마을 짜임(townplan.js)을 따른다.
+// 노면은 roadmesh.js 가 깔고, 여기서는 가로등·가로수·신호등·공사 고깔은 3D로 세운다. 길의 굽이는 마을 짜임(townplan.js)을 따른다.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atLine, offLine, eachStep } from './way.js';
@@ -32,37 +32,6 @@ export function signalPhase(off, axis, clockMin) {
 }
 /** 쌓인 눈(0~1)이 땅을 덮는 정도: 옅은 눈은 얼룩만 지고 녹는다 (마을 땅 셰이더와 같은 기준) */
 export const snowCover = s => Math.min(0.85, Math.max(0, (s * 1.35 - 0.3) / 0.45));
-/** 지면 캔버스에 도로를 그린다: 또렷한 노면은 입체 길(roadmesh.js)이 덮고, 이 그림은 길섶(밟힌 흙)과 멀리서 보는 바탕 */
-export function paintRoads(g, px, sc, plan, snow) {
-  const line = (e, s0 = 0, s1 = e.len, c = 0) => { g.beginPath(); const n = Math.max(2, Math.ceil((s1 - s0) / 4)); for (let i = 0; i <= n; i++) { const p = offLine(e, s0 + (s1 - s0) * i / n, c); if (i) g.lineTo(px(p[0]), px(p[1])); else g.moveTo(px(p[0]), px(p[1])); } };
-  const stroke = (e, w, style, s0, s1, c) => { g.strokeStyle = style; g.lineWidth = Math.max(1, w * sc); line(e, s0, s1, c); g.stroke(); };
-  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-  const low = e => (e.gr ?? 0) <= 2, all = [...plan.lanes, ...plan.shown].sort((a, b) => (a.gr ?? -1) - (b.gr ?? -1));
-  // 길섶: 밟혀서 풀이 성긴 흙이 풀밭으로 번진다
-  for (const e of all) if (low(e) && e.kind !== 'walk') { const k = e.kind === 'path' ? 1.4 : 2.6; stroke(e, e.w + k, 'rgba(140,116,80,0.16)'); stroke(e, e.w + k * 0.45, 'rgba(140,116,80,0.26)'); }
-  for (const e of all) {
-    const st = ROAD_STYLE[Math.max(0, e.gr ?? 0)];
-    if (st.side) stroke(e, e.w + st.side * 2, st.sideCol);
-    stroke(e, e.w * (low(e) ? 0.85 : 1), e.kind === 'walk' ? '#bdb8ae' : low(e) && e.kind !== 'road' ? 'rgba(156,133,99,0.85)' : st.col);
-    if (st.center) stroke(e, 0.25, st.center);
-  }
-  // 공사 구간: 새 노면이 앞에서부터 깔리고, 파헤친 흙이 양옆에 쌓인다. 다음 구간은 측량 표시
-  for (const { w, ws } of plan.works) {
-    const st = ROAD_STYLE[w.grade], e = plan.edge(w.segs[ws.i]);
-    if (!st) continue;
-    stroke(e, st.w + 1.4, 'rgba(122,96,62,0.8)');
-    if (ws.frac > 0.02) stroke(e, st.w * 0.9, st.col, 0, e.len * ws.frac);
-    for (const c of [-1, 1]) stroke(e, 1.6, 'rgba(112,86,54,0.55)', 0, e.len, c * (st.w / 2 + 0.6));
-    g.setLineDash([1.5 * sc, 3 * sc]);
-    for (let j = ws.i + 1; j < w.segs.length; j++) for (const c of [-1, 1]) { const f = plan.edge(w.segs[j]); stroke(f, 0.35, 'rgba(255,140,26,0.7)', 0, f.len, c * st.w / 2); }
-    g.setLineDash([]);
-  }
-  // 눈: 흙길은 하얗게 덮이고, 포장도로는 제설이 되어 덜 쌓인다
-  const cover = snowCover(snow);
-  if (cover > 0.02) for (const e of all) stroke(e, e.w + (ROAD_STYLE[Math.max(0, e.gr ?? 0)].side || 0) * 2, `rgba(206,211,219,${cover * ((e.gr ?? 0) >= 3 ? 0.4 : 1)})`);
-  g.restore();
-}
-
 // ── 3D 소품 ──
 const PG = {
   pole: new THREE.CylinderGeometry(0.12, 0.16, 1, 6).translate(0, 0.5, 0),
@@ -219,7 +188,7 @@ export function buildRoadProps(plan, works, hF, extra = {}) {
     if (gr >= 4 && e.h) for (const end of [0, 1]) for (const c of [-1, 1]) for (let b = 0; b < 3; b++) bollards.push(offLine(e, end ? e.len - hw - 0.6 - b * 1.1 : hw + 0.6 + b * 1.1, c * (hw + 0.35)));
   }
   // (신호등은 저절로 생기지 않는다 — 관청 교통과가 세운 것만 아래에서 그린다)
-  for (const { w, ws } of plan.works) { const e = plan.edge(w.segs[ws.i]), st = ROAD_STYLE[w.grade]; if (st) eachStep(e, 4, s => { for (const c of [-1, 1]) cones.push(offLine(e, s, c * (st.w / 2 + 0.5))); }); }
+  for (const { w, ws } of plan.works) { const e = plan.edge(w.segs[ws.i]), st = ROAD_STYLE[w.grade]; if (st) eachStep(e, 4, s => { for (const c of [-1, 1]) { const p = offLine(e, s, c * (st.w / 2 + 0.5)), pz = plan.plaza; if (!pz?.r || Math.hypot(p[0] - pz.x, p[1] - pz.z) > pz.r * 1.05) cones.push(p); } }); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), yAx = new THREE.Vector3(0, 1, 0);
   const inst = (geo, mat, list, fn) => {
     if (!list.length) return null;
