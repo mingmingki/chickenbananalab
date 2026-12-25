@@ -10438,3 +10438,7 @@ def cblcad_free_dwg_save_local_api(request):
 
 def hangul_privacy(request):
     return render(request, "core/hangul_privacy.html")
+
+
+def subway_privacy(request):
+    return render(request, "core/subway_privacy.html")
