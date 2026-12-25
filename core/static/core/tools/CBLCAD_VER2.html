@@ -9833,57 +9833,6 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
   if (window.__CBL_CAD_WORKSPACE_BASE_V1__) return;
   window.__CBL_CAD_WORKSPACE_BASE_V1__ = true;
 
-  function cleanTextNode(node) {
-    if (!node || node.nodeType !== Node.TEXT_NODE) return;
-
-    var before = node.nodeValue || "";
-    var after = before;
-
-    after = after.replace(/DWG\/DWG\/DXF 파일/g, "DWG/DWG/DXF 파일");
-    after = after.replace(/DWG\/DXF 파일/g, "DWG/DWG/DXF 파일");
-    after = after.replace(/DWG\/DXF 도면/g, "DWG/DWG/DXF 도면");
-
-    /*
-      예전 안내문 중 DWG 경고성 문구가 남아있으면 숨김 처리.
-      전체 텍스트를 무리하게 삭제하지 않고, 짧은 안내 문장만 대상으로 한다.
-    */
-    if (
-      /DWG/.test(after) &&
-      /(지원하지|불러올 수|열 수|변환|주의|경고)/.test(after) &&
-      after.length < 120
-    ) {
-      after = "";
-    }
-
-    if (before !== after) {
-      node.nodeValue = after;
-    }
-  }
-
-  function walkTextNodes(root) {
-    if (!root) return;
-
-    var walker = document.createTreeWalker(
-      root,
-      NodeFilter.SHOW_TEXT,
-      {
-        acceptNode: function (node) {
-          var parent = node.parentElement;
-          if (!parent) return NodeFilter.FILTER_REJECT;
-          var tag = parent.tagName ? parent.tagName.toLowerCase() : "";
-          if (tag === "script" || tag === "style" || tag === "textarea" || tag === "input") {
-            return NodeFilter.FILTER_REJECT;
-          }
-          return NodeFilter.FILTER_ACCEPT;
-        }
-      }
-    );
-
-    var nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    nodes.forEach(cleanTextNode);
-  }
-
   function isHugeLayoutNode(el) {
     if (!el || !el.getBoundingClientRect) return true;
     var r = el.getBoundingClientRect();
@@ -9986,7 +9935,6 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
   }
 
   function run() {
-    walkTextNodes(document.body);
     hideAutoCADPropertiesPanel();
     stabilizeBottomPanels();
   }
@@ -41145,6 +41093,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         window.cblOpenDwgWithNativePickerV1().catch(function(err){
           if (err && err.name === 'AbortError') return;
           try { if (typeof setHint === 'function') setHint('DWG 열기 실패: '+(err.message || err)); } catch(e) {}
+          alert('DWG 열기 실패\n\n'+(err && err.message || err));
         });
         return true;
       }
