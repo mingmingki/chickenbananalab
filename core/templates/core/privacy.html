@@ -149,6 +149,13 @@
 <div class="legal-wrap">
 
     <h1 class="legal-title">개인정보처리방침</h1>
+    {# The App Store listing of ABCHICKEND PDF points to this page: keep the app policy link first. #}
+    <p class="legal-app-link" data-no-translate style="margin:0 0 22px;padding:14px 16px;border:1px solid #cfe6e2;border-radius:12px;background:#f2faf8;font-size:15.5px;line-height:1.6;color:#22343a">
+        <strong>ABCHICKEND PDF (iPhone · iPad)</strong><br>
+        <a href="{% url 'pdf_privacy' %}" lang="en" style="color:#007f7a;font-weight:800;text-decoration:underline">App Privacy Policy (English)</a>
+        <span aria-hidden="true"> · </span>
+        <a href="{% url 'pdf_privacy' %}#ko" style="color:#007f7a;font-weight:800;text-decoration:underline">앱 개인정보처리방침 (한국어)</a>
+    </p>
     {% include "core/partials/site_lang_korean_note.html" with note_kind="policy" %}
 
     <p class="legal-intro">
