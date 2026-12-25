@@ -11,7 +11,7 @@ class HangulPrivacyTests(SimpleTestCase):
         response = self.client.get(url, HTTP_HOST="www.abchickend.com")
         self.assertEqual(response.status_code, 200)
         for phrase in ("ABCHICKEND 한글 개인정보처리방침", "ABCHICKEND 한글 Privacy Policy", "어린이 대상(COPPA)",
-                       "non-personalized ads only", "계정과 백업 삭제", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
+                       "non-personalized ads only", "놀이 기록 모두 지우기", "로그인이나 계정이 없고", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
             self.assertContains(response, phrase)
         # The policy page itself carries no ads and no scripts.
         self.assertNotContains(response, "adsbygoogle")
