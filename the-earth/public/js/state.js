@@ -139,7 +139,7 @@ export class GameState {
     this.clockAt = performance.now();
     if (m.scale != null) this.scale = m.scale; // 0 = 운영자가 일시정지한 서버
     if (m.anns) { for (const a of m.anns) this.anns.set(a.id, a); this.dirty.anns = true; }
-    this.applyPos(m.pos, false, !!m.full);
+    if (m.pos) this.applyPos(m.pos, false, !!m.full);   // 없으면 바로 뒤에 'pos' 로 따로 온다 (보고 있는 마을 것만)
     if (m.buses) this.applyBuses(m.buses);
     if (m.buildings) for (const b of m.buildings) { this.buildings.set(b.id, b); this.dirty.buildings.add(b.sid); }
     if (m.removed) for (const id of m.removed) { const b = this.buildings.get(id); if (b) { this.dirty.buildings.add(b.sid); this.buildings.delete(id); } }

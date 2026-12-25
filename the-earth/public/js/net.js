@@ -25,6 +25,10 @@ export async function api(path, body, method) {
   return data;
 }
 
+// 서버는 모두에게 같은 소식을 한 번만 압축해 보낸다 (gzip). 옛 브라우저(아이폰 16.3 이하 등)는 웹소켓이 스스로 푸는 방식으로 받는다
+const CAN_UNZIP = typeof DecompressionStream === 'function';
+const unzip = async buf => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+
 export class Live {
   constructor(serverId, handlers, playerToken = null) {
     this.serverId = serverId;
@@ -45,7 +49,10 @@ export class Live {
   }
   connect() {
     const base = SERVER ? SERVER.replace(/^http/, 'ws') : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-    const ws = this.ws = new WebSocket(`${base}/ws?server=${encodeURIComponent(this.serverId)}`);
+    const z = CAN_UNZIP && !this.noZip;
+    const ws = this.ws = new WebSocket(`${base}/ws?server=${encodeURIComponent(this.serverId)}${z ? '&z=1' : ''}`);
+    ws.binaryType = 'arraybuffer';
+    let line = Promise.resolve();   // 압축을 푸는 동안 뒤에 온 것이 앞지르지 않게 줄을 세운다
     ws.onopen = () => {
       this.retry = 0;
       if (this.playerToken) ws.send(JSON.stringify({ t: 'hello', token: this.playerToken }));
@@ -56,9 +63,16 @@ export class Live {
     };
     ws.onmessage = ev => {
       this.lastMsg = Date.now();
-      let m;
-      try { m = JSON.parse(ev.data); } catch { return; }
-      this.h[m.t]?.(m);
+      const text = typeof ev.data === 'string' ? ev.data : unzip(ev.data).catch(e => {
+        // 못 풀면 다음부터 웹소켓이 스스로 푸는 방식으로 받는다
+        console.error('압축을 풀지 못했습니다', e); this.noZip = true; try { ws.close(); } catch { /* */ }
+      });
+      line = line.then(async () => {
+        const t = await text;
+        if (!t || this.ws !== ws || this.closed) return;
+        const m = JSON.parse(t);
+        this.h[m.t]?.(m);
+      }).catch(e => console.error(e));
     };
     ws.onclose = () => {
       if (this.closed) return;

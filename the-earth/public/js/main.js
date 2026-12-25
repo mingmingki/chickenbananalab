@@ -286,6 +286,7 @@ function connect(serverId) {
       if (ctx.mode === 'country') refreshCountryInfo();
       for (const e of m.events || []) if (e.kind === 'space' && e.sid) { w3d.launchRocket(e.sid); sound.sfx('rocket'); }
     },
+    pos: m => state.applyPos(m.pos, false, !!m.full),
     ann: m => hud?.onAnnDetail(m.ann),
   }, ctx.session?.serverId === serverId ? ctx.session.token : null);
   return live;

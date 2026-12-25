@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import express from 'express';
 import compression from 'compression';
 import { WebSocketServer } from 'ws';
@@ -14,6 +15,7 @@ import { loadWorlds, saveWorld, deleteWorld } from './store.js';
 import * as db from './db.js';
 import { terrainTiles } from './tiles.js';
 import { badName } from './lib/names-filter.js';
+import { packedStatic, packedText } from './lib/packed.js';
 import { securityHeaders, inlineScriptHashes, limiter, clientIp } from './lib/security.js';
 import { initPush, pushPublicKey, queuePush, flushPush, sendPush } from './push.js';
 import * as google from './lib/google.js';
@@ -107,7 +109,9 @@ for (const page of ['privacy', 'terms']) {
     res.type('html').send(legalCache[page]);
   });
 }
+app.use(packedStatic(PUBLIC_DIR));   // js·css·json 은 한 번 압축해 두고 준다. 그림·글꼴은 아래에서
 app.use(express.static(PUBLIC_DIR, { extensions: ['html'], setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
+app.use('/vendor/three', packedStatic(join(ROOT, 'node_modules', 'three'), { cache: 'public, max-age=604800' }));
 app.use('/vendor/three', express.static(join(ROOT, 'node_modules', 'three'), { maxAge: '7d' }));
 // 실제 지형 높이 타일 (받아서 보관해 두고 나눠 준다)
 terrainTiles(app, db.DATA_DIR);
@@ -324,23 +328,16 @@ app.post('/api/auth/claim', needAuth, (req, res) => {
 });
 
 // ── 게임 정보 ──
-app.get('/api/geo', (req, res) => {
-  res.set('Cache-Control', 'public, max-age=86400');
-  res.type('json').send(geo.publicJson);
-});
+app.get('/api/geo', packedText(() => geo.publicJson, 'application/json; charset=utf-8', 'public, max-age=86400'));
 
-let metaCache = null;
-app.get('/api/meta', (req, res) => {
-  metaCache = metaCache || JSON.stringify({
+app.get('/api/meta', packedText(() => JSON.stringify({
     acts: ACTS, eras: ERAS, buildings: BUILDINGS, industries: INDUSTRIES, publicOrgs: PUBLIC, levels: SETTLEMENT_LEVELS, eduNames: EDU_NAMES, depts: DEPTS, roadGrades: ROAD_GRADES,
     // 시대의 돈: 단위 → 그 시대 돈(perUnit), 오늘날(2026) 가치 만원(to2026), 4대보험 요율, 직업별 연봉표(단위/년)
     money: ERA_MONEY.map((m, e) => ({ ...m, perUnit: perUnit(e), to2026: WON / eraF(e) / 1e4, ins: INS_RATE[e] })),
     payTable: ERA_MONEY.map((_, e) => Object.fromEntries(Object.keys(JOBS).map(k => [k, Math.round(listedSalary(k, e))]))),
     jobs: Object.fromEntries(Object.entries(JOBS).map(([k, j]) => [k, { name: j.name, era: j.era, maxEra: j.maxEra ?? null, pay: j.pay, cat: j.cat, edu: j.edu || 0, self: !!j.self, shift: j.shift }])),
     traitNames: TRAIT_NAMES, abilityNames: ABILITY_NAMES, maxAnns: MAX_ANNS_PER_PLAYER, openServers: OPEN_SERVERS, home: PUBLIC_URL || null, achievements: ACHIEVEMENTS, googleLogin: google.googleEnabled(), nativeLogin: { google: nativeEnabled('google'), apple: nativeEnabled('apple') },
-  });
-  res.type('json').send(metaCache);
-});
+  }), 'application/json; charset=utf-8', 'no-cache'));
 
 app.get('/api/random-name', (req, res) => {
   const culture = String(req.query.culture || 'en').slice(0, 4);
@@ -369,6 +366,19 @@ app.post('/api/servers', (req, res, next) => (OPEN_SERVERS ? next() : needAdmin(
   res.json(createServer(name).summary());
 });
 
+// 저장은 세계를 통째로 적느라 서버가 잠깐 멈춘다 → 새로 들어온 사람마다 하지 않고 모아서 한 번에.
+// 저장이 오래 걸리는 큰 세계일수록 더 뜸하게 (10초~1분). 서버를 끌 때는 언제나 저장한다
+const saveTimers = new Map();
+function saveSoon(w) {
+  if (saveTimers.has(w.id)) return;
+  saveTimers.set(w.id, setTimeout(() => {
+    saveTimers.delete(w.id);
+    if (worlds.get(w.id) !== w) return;
+    w._savedAt = Date.now();
+    try { saveWorld(w); } catch (e) { console.error('저장 실패', w.id, e); db.logError('save ' + w.id, e); }
+  }, Math.min(60_000, Math.max(10_000, (w._saveMs || 0) * 20))));
+}
+
 const joinLimit = limiter(40, 3600_000);
 app.post('/api/servers/:id/join', joinLimit, (req, res) => {
   const w = getWorld(req, res); if (!w) return;
@@ -382,7 +392,7 @@ app.post('/api/servers/:id/join', joinLimit, (req, res) => {
   if (acc && db.gameOn(acc.id, w.id).length >= 3) return res.status(409).json({ error: '한 계정은 한 서버에서 게임을 3개까지 만들 수 있습니다. 이어하기를 눌러 주세요.' });
   const p = w.joinPlayer(name, country);
   if (acc) db.addGame(acc.id, w.id, p.id, p.token);
-  saveWorld(w);
+  saveSoon(w);
   res.json({ token: p.token, player: w.playerOut(p) });
 });
 
@@ -579,7 +589,7 @@ app.post('/api/servers/:id/deploy', deployLimit, (req, res) => {
   }
   try {
     const out = w.deployAnns(p, specs);
-    saveWorld(w);
+    saveSoon(w);
     res.json({ anns: out.map(a => w.annMeta(a)) });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -591,7 +601,7 @@ app.post('/api/servers/:id/heir', deployLimit, (req, res) => {
   const w = getWorld(req, res); if (!w) return;
   const p = playerOf(w, req);
   if (!p) return res.status(404).json({ error: '플레이어를 찾을 수 없습니다' });
-  try { const a = w.takeHeir(p, +req.body?.ann); saveWorld(w); res.json({ ann: w.annMeta(a) }); }
+  try { const a = w.takeHeir(p, +req.body?.ann); saveSoon(w); res.json({ ann: w.annMeta(a) }); }
   catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -762,10 +772,31 @@ app.use((err, req, res, next) => {
 
 // ── 실시간 ──
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: { threshold: 1024 } });
+// 압축 사전은 이어 쓰지 않는다 (접속마다 0.3MB 씩 쥐고 있지 않게)
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096, perMessageDeflate: { threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true, zlibDeflateOptions: { level: 4 }, concurrencyLimit: 4 } });
 const clients = new Set();
 const wsPerIp = new Map();
-const WS_PER_IP = +process.env.WS_PER_IP || 12;
+const WS_PER_IP = +process.env.WS_PER_IP || 60;   // 통신사는 여러 사람이 IP 하나를 함께 쓴다
+
+// ── 처음 들어온 화면에 보내는 세계 전체 (1MB 넘음) ──
+// 사람마다 새로 만들면 몰릴 때 서버가 멈춘다 → 한 번 만들어 압축해 두고, 다음 틱까지 온 사람에게 같은 것을 준다.
+// 새로 만드는 건 2초에 한 번까지. 그 사이에 온 사람은 다음 것을 기다린다 (기다리는 동안 틱은 보내지 않는다)
+const INIT_EVERY = 2000;
+const inits = new Map();   // 세계 id → { seq, at, text, gz }
+const tickSeq = new Map(); // 세계 id → 지금까지 보낸 틱 수
+const packed = o => gzipSync(typeof o === 'string' ? o : JSON.stringify(o), { level: 4 });
+function initOf(w) {
+  const it = inits.get(w.id), seq = tickSeq.get(w.id) || 0, now = Date.now();
+  if (it && it.w === w && it.seq === seq) return it;
+  if (it && it.w === w && now - it.at < INIT_EVERY) return null;
+  const text = JSON.stringify({ t: 'init', v: VERSION.commit, ...w.initPayload() });
+  const made = { w, seq, at: now, text, gz: packed(text) };
+  inits.set(w.id, made);
+  return made;
+}
+const sendInit = (c, it) => { c.wait = false; if (c.z) c.ws.send(it.gz, { compress: false }); else c.ws.send(it.text); };
+// 아무도 안 들어오면 붙들고 있던 것을 놓는다
+setInterval(() => { for (const [id, it] of inits) if (Date.now() - it.at > 30_000) inits.delete(id); }, 30_000).unref();
 
 wss.on('connection', (ws, req) => {
   // 프록시가 덧붙인 마지막 값이 진짜 접속 IP (맨 앞 값은 접속자가 마음대로 넣을 수 있다)
@@ -775,10 +806,12 @@ wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   const w = worlds.get(url.searchParams.get('server'));
   if (!w) { ws.close(4004, 'no server'); wsPerIp.set(ip, wsPerIp.get(ip) - 1); return; }
-  const client = { ws, world: w, watch: null, view: null, fresh: null, lastDetail: 0, pid: null, visible: true, seenAt: Date.now(), msgs: 0, msgReset: Date.now() + 10_000 };
+  // z=1: 압축을 스스로 풀 줄 아는 화면 (net.js). 모두에게 같은 것은 한 번만 압축해서 보낸다
+  const client = { ws, world: w, z: url.searchParams.get('z') === '1', wait: false, watch: null, view: null, fresh: null, lastDetail: 0, pid: null, visible: true, seenAt: Date.now(), msgs: 0, msgReset: Date.now() + 10_000 };
   clients.add(client);
   stats.wsPeak = Math.max(stats.wsPeak, clients.size);
-  ws.send(JSON.stringify({ t: 'init', v: VERSION.commit, ...w.initPayload() }));
+  const first = initOf(w);
+  if (first) sendInit(client, first); else client.wait = true;
   ws.on('message', raw => {
     if (Date.now() > client.msgReset) { client.msgs = 0; client.msgReset = Date.now() + 10_000; }
     if (++client.msgs > 60) return; // 10초에 60개 넘게 보내면 무시
@@ -786,7 +819,7 @@ wss.on('connection', (ws, req) => {
     try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'watch') {
       client.watch = m.id ? +m.id : null;
-      if (client.watch) ws.send(JSON.stringify({ t: 'ann', ann: w.annDetail(client.watch) }));
+      if (client.watch && !client.wait) ws.send(JSON.stringify({ t: 'ann', ann: w.annDetail(client.watch) }));
     } else if (m.t === 'hello') {
       const p = w.playerByToken(String(m.token || ''));
       client.pid = p?.id || null;
@@ -828,7 +861,7 @@ setInterval(() => {
     }
     const { pos: allPos, ...rest } = w.tickPayload();
     const scale = w.paused ? 0 : (w.runScale || w.timeScale);
-    let payload = null;   // 위치를 모두 담은 것 (화면이 어느 마을을 보는지 아직 모르는 접속)
+    let payload = null, payloadZ = null, baseZ = null;   // payload = 위치를 모두 담은 것 (화면이 어느 마을을 보는지 아직 모르는 접속)
     const base = JSON.stringify({ t: 'tick', ...rest, scale });
     // 위치는 그 화면이 들여다보는 마을 것만 (사람이 수천 명이어도 휴대폰 데이터가 적게)
     const bySid = new Map(), byId = new Map();
@@ -847,10 +880,17 @@ setInterval(() => {
     const notesBy = new Map();
     for (const n of w.newNotes) { if (!notesBy.has(n.pid)) notesBy.set(n.pid, []); notesBy.get(n.pid).push(n); }
     for (const c of clients) {
-      if (c.world !== w || c.ws.readyState !== 1) continue;
+      if (c.world !== w || c.ws.readyState !== 1 || c.wait) continue;
       if (c.ws.bufferedAmount > 4e6) continue; // 느린 연결은 건너뛴다 (메모리 보호)
-      if (c.view) c.ws.send(base.slice(0, -1) + ',"pos":' + JSON.stringify(posFor(c)) + '}');
-      else c.ws.send(payload || (payload = base.slice(0, -1) + ',"pos":' + JSON.stringify(allPos) + '}'));
+      const all = () => (payload ||= base.slice(0, -1) + ',"pos":' + JSON.stringify(allPos) + '}');
+      if (!c.z) c.ws.send(c.view ? base.slice(0, -1) + ',"pos":' + JSON.stringify(posFor(c)) + '}' : all());
+      else if (!c.view) c.ws.send(payloadZ ||= packed(all()), { compress: false });
+      else {
+        // 모두에게 같은 소식 + 그 화면만의 위치
+        c.ws.send(baseZ ||= packed(base), { compress: false });
+        const pos = posFor(c);
+        if (pos.length || rest.full) c.ws.send(JSON.stringify({ t: 'pos', pos, full: rest.full }));
+      }
       if (c.pid && notesBy.has(c.pid)) c.ws.send(JSON.stringify({ t: 'notes', notes: notesBy.get(c.pid) }));
       if (c.watch && (w.dirtyDetail.has(c.watch) || w.dirtyAct.has(c.watch) || now - c.lastDetail > 2500)) {
         c.lastDetail = now;
@@ -863,6 +903,11 @@ setInterval(() => {
       if (acc) for (const n of list) if (n.lvl >= 2) queuePush(acc, n, w.name);
     }
     w.resetDirty();
+    tickSeq.set(w.id, (tickSeq.get(w.id) || 0) + 1);
+    // 기다리던 사람들에게 방금 상태를 한꺼번에
+    let waiting = false; for (const c of clients) if (c.wait && c.world === w) { waiting = true; break; }
+    const it = waiting && initOf(w);
+    if (it) for (const c of clients) if (c.wait && c.world === w && c.ws.readyState === 1) sendInit(c, it);
   }
   const took = performance.now() - now;
   stats.ticks++;
