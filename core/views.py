@@ -10442,3 +10442,7 @@ def hangul_privacy(request):
 
 def subway_privacy(request):
     return render(request, "core/subway_privacy.html")
+
+
+def pdf_privacy(request):
+    return render(request, "core/pdf_privacy.html")
