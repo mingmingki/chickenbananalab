@@ -42,3 +42,16 @@ class CadBetaNoticeTests(TestCase):
         self.assertEqual(editor.count("setHint('DWG 저장 완료(AutoCAD 2004 형식): '"), 2)
         self.assertEqual(editor.count("setHint('DWG 다운로드 시작(AutoCAD 2004 형식): '"), 1)
         self.assertNotIn("setHint('DWG 저장 완료: '", editor)
+
+    def test_no_script_blanks_dwg_messages(self):
+        # A cleaner for old notices emptied every short text with DWG + 변환/열 수:
+        # the AutoCAD 2004 sentence above and "DWG 변환 중..." in the status line.
+        editor = (Path(settings.BASE_DIR) / "core" / "static" / "core" / "tools" / "CBLCAD_VER2.html").read_text(encoding="utf-8")
+        self.assertNotIn("cleanTextNode", editor)
+        self.assertNotIn("walkTextNodes(document.body)", editor)
+
+    def test_a_failed_open_is_told_in_the_browser_mode(self):
+        editor = (Path(settings.BASE_DIR) / "core" / "static" / "core" / "tools" / "CBLCAD_VER2.html").read_text(encoding="utf-8")
+        start = editor.index("window.cblOpenDwgWithNativePickerV1().catch(function(err){")
+        handler = editor[start:start + 500]
+        self.assertLess(handler.index("'AbortError') return;"), handler.index("alert('DWG 열기 실패"))
