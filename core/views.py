@@ -10444,5 +10444,9 @@ def subway_privacy(request):
     return render(request, "core/subway_privacy.html")
 
 
+def pdf_privacy(request):
+    return render(request, "core/pdf_privacy.html")
+
+
 def english_privacy(request):
     return render(request, "core/english_privacy.html")
