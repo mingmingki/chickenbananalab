@@ -11,7 +11,8 @@ class SubwayPrivacyTests(SimpleTestCase):
         response = self.client.get(url, HTTP_HOST="www.abchickend.com")
         self.assertEqual(response.status_code, 200)
         for phrase in ("ABCHICKEND SUBWAY 개인정보처리방침", "ABCHICKEND SUBWAY Privacy Policy", "화면을 꺼도 잠금화면 갱신", "늦어도 4시간 뒤",
-                       "non-personalized ads only", "after 4 hours at the latest", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
+                       "non-personalized ads only", "위치는 ‘가까운 역’을 열 때만 기기 안에서 쓰고", "never leaves the device",
+                       "after 4 hours at the latest", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
             self.assertContains(response, phrase)
         # The policy page itself carries no ads and no scripts.
         self.assertNotContains(response, "adsbygoogle")
