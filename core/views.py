@@ -10448,5 +10448,9 @@ def pdf_privacy(request):
     return render(request, "core/pdf_privacy.html")
 
 
+def discovery_privacy(request):
+    return render(request, "core/discovery_privacy.html")
+
+
 def english_privacy(request):
     return render(request, "core/english_privacy.html")
