@@ -7582,7 +7582,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>배치(종이)의 내용과 외부 참조(XREF) 도면 고치기(보기와 인쇄는 됩니다)</li><li>3D 객체 편집</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>3D 객체를 새로 만들거나 합치고 깎기 (위에서 본 모습으로 보고, 옮기기·회전·크기·대칭·복사·지우기는 됩니다)</li><li>배치에서 3D로 비스듬히 본 뷰포트의 그림</li><li>배치 탭을 새로 만들거나 지우기 (있는 배치의 내용은 고칠 수 있습니다)</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
@@ -8580,8 +8580,10 @@ def cblcad_free_dwg_local_api(request):
                     source.write_bytes(upload_data)
                 # One runtime run writes the DXF and the --metadata JSON from a
                 # single DWG read (a second read took ~2 s on large plans).
+                # --wires: solids, regions and meshes as the lines of their edges,
+                # for the editor's picture (never in a DXF the user downloads).
                 run = _cbl_acadsharp_run_v1(
-                    [str(executable), "--dxf", str(source), str(output), str(metadata_path)], timeout=600)
+                    [str(executable), "--dxf", str(source), str(output), str(metadata_path), "--wires"], timeout=600)
                 if run.returncode != 0 or not output.is_file() or not _cbl_free_dwg_local_valid_dxf_v1(output):
                     detail = run.stderr.decode("utf-8", errors="replace")[-1200:]
                     _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_LOCAL endpoint=free-dwg-local event=convert_failed bytes=%s detail=%s",
@@ -9335,10 +9337,15 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         if item.get("entity") == "REGION" and not any(item.get("acis_data") or [])
     }
 
+    # A REGION the ops copy, delete or edit has another payload or layer; the
+    # others keep theirs.
+    edited_handles = {canonical_ref(op.get("handle")) for op in ops or [] if isinstance(op, dict)} - {""}
+    original_handles = {handle(item) for item in entities(original_json)}
+
     def region_signatures(document):
         values = []
         for item in entities(document):
-            if item.get("entity") != "REGION":
+            if item.get("entity") != "REGION" or handle(item) in edited_handles or handle(item) not in original_handles:
                 continue
             stored = _cbl_json.dumps(item.get("handle")) in stored_region_payloads
             values.append(_cbl_json.dumps({
@@ -9396,11 +9403,38 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     saved_semantic_index = semantic_index(saved_semantic)
     expected_semantic_counts = dict(original_semantic_index["modelspace"])
     semantic_deltas = {}
+
+    def sheet_counts(counts_by_type):
+        return semantic_type_counts({"modelspace": {"typeCounts": counts_by_type or {}}})
+
+    # What an edited sheet (paper space block) should hold, by its block name.
+    expected_sheet_counts = {}
+    sheet_block_names = {
+        str(layout.get("associatedBlock")).casefold(): str(layout.get("associatedBlock"))
+        for layout in original_semantic_index["layouts"].values()
+        if layout.get("paperSpace") and layout.get("associatedBlock")
+    }
+
+    def sheet_of(name):
+        """The sheet block an op or an entity ("sheet:NAME") names, None for the model."""
+        name = str(name or "").strip()
+        if name.lower().startswith("sheet:"):
+            name = name[6:]
+        if not name or name.lower() == "modelspace":
+            return None
+        return sheet_block_names.get(name.casefold())
+
+    def applied_entry(op_index):
+        applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
+        return applied[op_index] if op_index < len(applied) and isinstance(applied[op_index], dict) else {}
+
     structural_ops = {"add_dimension": False}
     # Kinds the manifest lists as unsupported that delete ops removed.
     deleted_unsupported = {}
     copied_unsupported = {}
-    unsupported_names = {"_3DFACE": "FACE3D", "3DFACE": "FACE3D", "MLEADER": "MULTILEADER"}
+    unsupported_names = {"_3DFACE": "FACE3D", "3DFACE": "FACE3D", "MLEADER": "MULTILEADER",
+                         "3DSOLID": "SOLID3D", "_3DSOLID": "SOLID3D", "BODY": "CADBODY",
+                         "POLYLINE_PFACE": "POLYFACEMESH", "POLYLINE_MESH": "POLYGONMESH"}
 
     def add_delta(entity_type, amount, op_index, operation_type):
         entity_type = canonical_entity_type(entity_type)
@@ -9415,8 +9449,13 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             "delta": int(amount),
         })
 
-    def add_semantic_delta(entity_type, amount):
+    def add_semantic_delta(entity_type, amount, sheet=None):
         canonical = canonical_entity_type(entity_type)
+        if sheet:
+            block = original_semantic_index["blocks"].get(sheet) or {}
+            held = expected_sheet_counts.setdefault(sheet, sheet_counts(block.get("childTypeCounts")))
+            held[canonical] = held.get(canonical, 0) + int(amount)
+            return
         expected_semantic_counts[canonical] = expected_semantic_counts.get(canonical, 0) + int(amount)
         semantic_deltas[canonical] = semantic_deltas.get(canonical, 0) + int(amount)
 
@@ -9435,6 +9474,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         "add_leader": "LEADER",
         "add_point": "POINT",
         "add_insert": "INSERT",
+        "add_viewport": "VIEWPORT",
     }
     def dimension_block_counts(op):
         """What the writer puts in the block of a dimension: the editor's picture of it."""
@@ -9474,12 +9514,32 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                     add_delta(item.get("type"), 1, op_index, kind)
         return source_type
 
+    def add_viewport_outline(op_index, amount, sheet, kind):
+        """A viewport's own outline is copied and deleted with it (the writer names its kind)."""
+        outline = str(applied_entry(op_index).get("outline") or "").upper()
+        if not outline:
+            return
+        add_delta(outline, amount, op_index, kind)
+        add_semantic_delta(outline, amount, sheet)
+        changed = copied_unsupported if amount > 0 else deleted_unsupported
+        changed[outline] = changed.get(outline, 0) + 1
+
     for op_index, op in enumerate(ops or []):
         kind = str(op.get("type", "")).lower()
         entity_type = operation_entity_types.get(kind)
+        sheet = None
+        if op.get("space"):
+            sheet = sheet_of(op.get("space"))
+            if sheet is None:
+                raise _CBLFreeDwgSaveValidationError("저장 검증 실패: 도면에 없는 배치를 고치는 명령입니다.")
         if entity_type:
             add_delta(entity_type, 1, op_index, kind)
-            add_semantic_delta(entity_type, 1)
+            add_semantic_delta(entity_type, 1, sheet)
+            if kind == "add_viewport" and applied_entry(op_index).get("sheetFrame") is True:
+                # The first viewport of a sheet that was never opened: the
+                # writer adds the sheet's own frame before it.
+                add_delta(entity_type, 1, op_index, kind)
+                add_semantic_delta(entity_type, 1, sheet)
             if kind in ("add_text", "add_mtext"):
                 expected_texts[fingerprint_key({
                     "family": "TEXT",
@@ -9504,7 +9564,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             add_delta(dimension_entity, 1, op_index, kind)
             for generated_type, amount in dimension_block_counts(op).items():
                 add_delta(generated_type, amount, op_index, kind)
-            add_semantic_delta(dimension_entity, 1)
+            add_semantic_delta(dimension_entity, 1, sheet)
         elif kind == "update" and isinstance(op.get("picture"), dict):
             # An edited dimension drawn in the editor gets its block anew.
             structural_ops["add_dimension"] = True
@@ -9521,7 +9581,11 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             # earlier save deleted is copied from the drawing as opened.
             applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
             entry = applied[op_index] if op_index < len(applied) and isinstance(applied[op_index], dict) else {}
-            add_semantic_delta(add_copied_object(op, entry.get("sourceBlock"), op_index, kind), 1)
+            add_semantic_delta(add_copied_object(op, entry.get("sourceBlock"), op_index, kind), 1, sheet)
+            add_viewport_outline(op_index, 1, sheet, kind)
+            if entry.get("sheetFrame") is True:
+                add_delta("VIEWPORT", 1, op_index, kind)
+                add_semantic_delta("VIEWPORT", 1, sheet)
         elif kind == "create_layer":
             name = str(op.get("name", ""))
             if name not in expected_layers:
@@ -9556,8 +9620,10 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             deleted_unsupported[raw_type] = deleted_unsupported.get(raw_type, 0) + 1
             add_delta(source_type, -1, op_index, kind)
             source_space = str(source.get("space") or "").lower()
-            if not source_space or source_space == "modelspace":
-                add_semantic_delta(source_type, -1)
+            source_sheet = sheet_of(source_space) or sheet
+            if source_sheet or not source_space or source_space == "modelspace":
+                add_semantic_delta(source_type, -1, source_sheet)
+            add_viewport_outline(op_index, -1, source_sheet, kind)
             if canonical_entity_type(source_type) in ("TEXT", "MTEXT"):
                 source_text = text_family(source)
                 if source_text:
@@ -9607,7 +9673,12 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                 "expected": expected_semantic_counts,
                 "output": saved_semantic_index["modelspace"],
             }
-        if original_semantic_index["paperspace"] != saved_semantic_index["paperspace"]:
+        expected_sheets = {name: {k: v for k, v in held.items() if v} for name, held in expected_sheet_counts.items()}
+        first_sheet = expected_sheets.get("*Paper_Space")
+        if first_sheet is None and any(name.casefold() == "*paper_space" for name in expected_sheets):
+            first_sheet = next(held for name, held in expected_sheets.items() if name.casefold() == "*paper_space")
+        if (sheet_counts(saved_semantic_index["paperspace"]) != first_sheet if first_sheet is not None
+                else original_semantic_index["paperspace"] != saved_semantic_index["paperspace"]):
             mismatches["paperspace.typeCounts"] = {
                 "original": original_semantic_index["paperspace"],
                 "output": saved_semantic_index["paperspace"],
@@ -9628,6 +9699,11 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                         "expectedTypeCounts": expected_semantic_counts,
                         "outputTypeCounts": output_model_types,
                     }
+                continue
+            if name in expected_sheets:
+                held = sheet_counts(after_block.get("childTypeCounts"))
+                if held != expected_sheets[name] or int(after_block.get("childCount", 0)) != sum(expected_sheets[name].values()):
+                    mismatches[f"blocks.{name}"] = {"original": before_block, "expected": expected_sheets[name], "output": after_block}
                 continue
             if int(after_block.get("childCount", 0)) < int(before_block.get("childCount", 0)):
                 mismatches[f"blocks.{name}.childCount"] = {
@@ -9668,6 +9744,13 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                         "expected": {"entityCount": expected_entity_count, "typeCounts": expected_semantic_counts},
                         "output": after_layout,
                     }
+            elif before_layout.get("associatedBlock") in expected_sheets:
+                held = expected_sheets[before_layout["associatedBlock"]]
+                same = {key: value for key, value in before_layout.items() if key not in ("entityCount", "typeCounts")}
+                if (any(after_layout.get(key) != value for key, value in same.items())
+                        or sheet_counts(after_layout.get("typeCounts")) != held
+                        or int(after_layout.get("entityCount", 0)) != sum(held.values())):
+                    mismatches[f"layouts.{name}"] = {"original": before_layout, "expected": held, "output": after_layout}
             elif before_layout != after_layout:
                 mismatches[f"layouts.{name}"] = {"original": before_layout, "output": after_layout}
         # add_dimension/update ops may create their named dimension style
@@ -9756,12 +9839,11 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         raise RuntimeError("저장 검증 실패: REGION 보존 수가 달라졌습니다.")
     if after.get("MINSERT", 0) != before.get("MINSERT", 0) + operation_deltas.get("MINSERT", 0):
         raise RuntimeError("저장 검증 실패: MINSERT 보존 수가 달라졌습니다.")
-    # ACadSharp 3.6.51's DWG writer does not serialize the legacy SHAPE and
-    # 3DSOLID payloads.  Do not silently accept loss of ordinary CAD
-    # entities, dimensions, hatches, inserts, text, or regions; report these
-    # two documented writer limitations separately instead of rejecting an
-    # otherwise valid AC1018 file.
-    writer_unsupported = {"SHAPE", "3DSOLID"}
+    # ACadSharp 3.6.51's DWG writer does not serialize the legacy SHAPE.  Do
+    # not silently accept loss of ordinary CAD entities, dimensions, hatches,
+    # inserts, text, regions or solids; report this documented writer
+    # limitation separately instead of rejecting an otherwise valid AC1018 file.
+    writer_unsupported = {"SHAPE"}
     expected_without_writer_unsupported = {
         key: value for key, value in expected.items()
         if value and key not in writer_unsupported
@@ -9796,7 +9878,11 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             "mismatch_detail": detail,
             "operation_sources": operation_sources,
         }
+        lost_solids = [name for name in ("SOLID3D", "3DSOLID", "CADBODY", "BODY")
+                       if int(after.get(name, 0)) < int(expected.get(name, 0) or 0)]
         raise _CBLFreeDwgSaveValidationError(
+            "이 도면에는 모양 자료를 읽지 못한 3D 객체가 있어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다."
+            if lost_solids and set(mismatches) <= {"SOLID3D", "3DSOLID", "CADBODY", "BODY"} else
             "저장 검증 실패: 엔티티 종류별 보존 수가 달라졌습니다.", diagnostics
         )
     def layer_records(document):
@@ -9808,7 +9894,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     def layer_entity_refs(document):
         result = {}
         for item in entities(document):
-            if item.get("entity") in {"SHAPE", "3DSOLID"}:
+            if item.get("entity") == "SHAPE":
                 continue
             ref = canonical_ref(item.get("layer"))
             result[ref] = result.get(ref, 0) + 1
@@ -9915,7 +10001,8 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     if original_entities is None:
         original_entities = _cbl_free_dwg_acadsharp_metadata_v1(original).get("entities", [])
     acad_original = {"ModelSpaceEntities": [
-        item for item in original_entities if str(item.get("space", "")).lower() == "modelspace"
+        item for item in original_entities
+        if str(item.get("space", "")).lower() == "modelspace" or str(item.get("space", "")).lower().startswith("sheet:")
     ]}
     # ACadSharp may expose the same source text as TextEntity on one read and
     # MText on another.  Compare one TEXT-family semantic multiset instead of
@@ -9955,7 +10042,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             if value:
                 key = fingerprint_key(value)
                 expected_text_counter[key] = expected_text_counter.get(key, 0) - 1
-        elif kind == "update" and str(op.get("entity", "")).upper() in ("TEXT", "MTEXT"):
+        elif kind in ("move", "transform") or kind == "update" and str(op.get("entity", "")).upper() in ("TEXT", "MTEXT"):
             target = canonical_ref(op.get("handle"))
             source = next((item for item in acad_original.get("ModelSpaceEntities", []) if canonical_ref(item.get("handle")) == target), None)
             value = text_family(source) if source else None
@@ -10117,6 +10204,13 @@ def _cbl_free_dwg_writer_error_message_v1(detail, ops=None):
         # the writer refuses instead of dropping the REGION.
         return ("이 도면의 면 영역(REGION) 객체는 무료 DWG 저장에서 보존할 수 없어 저장을 중단했습니다. "
                 "원본 파일은 바뀌지 않았습니다. (AutoCAD 2013 이후 형식의 REGION은 아직 지원하지 않습니다.)")
+    if "Viewport (the sheet itself)" in (detail or ""):
+        return "배치 종이 자체의 틀은 옮기거나 지울 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 그 편집을 되돌린 뒤 다시 저장해 주세요."
+    if "a solid with history" in (detail or ""):
+        return ("만든 과정이 함께 저장된 3D 솔리드는 옮기거나 돌릴 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. "
+                "그 편집을 되돌린 뒤 다시 저장해 주세요.")
+    if "sheet not found" in (detail or ""):
+        return "고친 배치가 도면 파일에 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 도면을 다시 연 뒤 고쳐 주세요."
     refused = _cbl_re.search(r"NotSupportedException: (Move|Update|Transform) is not supported for ([A-Za-z0-9]+)(?=[\\\" (\r\n]|$)(?: \(([^)]*)\))?", detail or "")
     if refused:
         action = {"Move": "이동", "Update": "수정", "Transform": "회전·크기 변경·대칭"}[refused.group(1)]
@@ -10131,6 +10225,8 @@ def _cbl_free_dwg_writer_error_message_v1(detail, ops=None):
                       "mirrored upside down or at a slant": "대칭(위아래·기울어진 축)"}.get(refused.group(3) or "", action)
         elif refused.group(3) == "multiline value":
             action = "값 수정(여러 줄 속성)"
+        if refused.group(3) == "no data":
+            action += "(모양 자료가 없는 객체)"
         if refused.group(3) == "tilted":
             # Its plan view is not its own shape (3D); a flipped MTEXT or dimension reads mirrored.
             action += "(3D로 기울어진·뒤집힌 객체)"
@@ -10190,6 +10286,8 @@ _CBL_FREE_DWG_KIND_NAMES_V1 = {
     "Spline": "스플라인", "Ellipse": "타원", "Hatch": "해치", "Solid": "솔리드(SOLID)", "Face3D": "3D 면",
     "Point": "점", "Leader": "지시선", "MultiLeader": "다중 지시선", "Wipeout": "가림막(WIPEOUT)",
     "MLine": "다중선", "Ray": "반무한선", "XLine": "무한선", "Region": "영역(REGION)", "Solid3D": "3D 솔리드",
+    "CadBody": "3D 바디(BODY)", "Mesh": "3D 메시", "PolyfaceMesh": "3D 폴리면 메시", "PolygonMesh": "3D 다각형 메시",
+    "Polyline3D": "3D 폴리선", "Viewport": "뷰포트",
     "Dimension": "치수", "DimensionLinear": "치수", "DimensionAligned": "치수", "DimensionRadius": "반지름 치수",
     "DimensionDiameter": "지름 치수", "DimensionAngular2Line": "각도 치수", "DimensionAngular3Pt": "각도 치수",
     "DimensionOrdinate": "좌표 치수", "Arc": "호", "Circle": "원", "Line": "선", "LwPolyline": "폴리선",

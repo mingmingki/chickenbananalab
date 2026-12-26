@@ -1,0 +1,127 @@
+--- a/src/ACadSharp/Entities/ModelerGeometry.cs
++++ b/src/ACadSharp/Entities/ModelerGeometry.cs
+@@ -14,12 +14,12 @@
+ 	{
+ 		public XYZ Point { get; set; }
+ 
+-		public List<Silhouette> Silhouettes { get; } = new();
++		public List<Silhouette> Silhouettes { get; private set; } = new();
+ 
+ 		/// <inheritdoc/>
+ 		public override string SubclassMarker => DxfSubclassMarker.ModelerGeometry;
+ 
+-		public List<Wire> Wires { get; } = new();
++		public List<Wire> Wires { get; private set; } = new();
+ 
+ 		[DxfCodeValue(2)]
+ 		internal Guid Guid { get; set; }
+@@ -51,7 +51,7 @@
+ 		public byte[] RawAcisData { get; internal set; }
+ 
+ 		/// <summary>Original AC1018 SAT block boundaries and bytes.</summary>
+-		public List<byte[]> RawAcisBlocks { get; } = new();
++		public List<byte[]> RawAcisBlocks { get; private set; } = new();
+ 
+ 		/// <summary>Embedded ACIS payload format version read from DWG.</summary>
+ 		public short RawAcisVersion { get; internal set; }
+@@ -97,6 +97,32 @@
+ 
+ 		//Signature that marks the start of a binary SAB payload
+ 		private static readonly byte[] _acisBinarySignature = Encoding.ASCII.GetBytes("ACIS BinaryFile");
++
++		/// <summary>
++		/// Replaces the ACIS payload with an edited one of the same form (SAT text or SAB).
++		/// </summary>
++		/// <remarks>
++		/// The stored bytes and block boundaries belong to the old payload, and so does the
++		/// wireframe drawn from it.
++		/// </remarks>
++		public void ReplaceAcisData(byte[] data)
++		{
++			this.AcisData = data;
++			this.RawAcisBlocks = new();
++			this.RawAcisData = this.RawAcisVersion == 2 ? data : null;
++			this.Wires = new();
++			this.Silhouettes = new();
++		}
++
++		/// <inheritdoc/>
++		public override CadObject Clone()
++		{
++			ModelerGeometry clone = (ModelerGeometry)base.Clone();
++			clone.RawAcisBlocks = new(this.RawAcisBlocks);
++			clone.Wires = new(this.Wires);
++			clone.Silhouettes = new(this.Silhouettes);
++			return clone;
++		}
+ 
+ 		/// <inheritdoc/>
+ 		public override void ApplyTransform(Transform transform)
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Entities.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Entities.cs
+@@ -594,6 +594,9 @@
+ 			case Region region:
+ 				this.writeModelerGeometry(region);
+ 				break;
++			case CadBody body:
++				this.writeModelerGeometry(body);
++				break;
+ 			case Spline spline:
+ 				this.writeSpline(spline);
+ 				break;
+@@ -2220,6 +2223,8 @@
+ 		if (acisVersion == 2)
+ 		{
+ 			this._writer.WriteBytes(encoded);
++			//Wireframe data present B: none, the reading program draws it from the payload.
++			this._writer.WriteBit(false);
+ 			return;
+ 		}
+ 		if (geometry.RawAcisBlocks.Count > 0)
+@@ -2241,6 +2246,8 @@
+ 			}
+ 		}
+ 		this._writer.WriteBitLong(0);
++		//Wireframe data present B
++		this._writer.WriteBit(false);
+ 	}
+ 
+ 	private void writeSpline(Spline spline)
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
+@@ -778,7 +778,8 @@
+ 		//330 associated paperspace block record handle(soft pointer)
+ 		this._writer.HandleReference(DwgReferenceType.SoftPointer, layout.AssociatedBlock);
+ 		//331 last active viewport handle(soft pointer)
+-		this._writer.HandleReference(DwgReferenceType.SoftPointer, layout.LastActiveViewport);
++		//(none when it is no longer in the layout)
++		this._writer.HandleReference(DwgReferenceType.SoftPointer, layout.LastActiveViewport?.Owner == layout.AssociatedBlock ? layout.LastActiveViewport : null);
+ 
+ 		//If not present and 76 code is non-zero, then base UCS is taken to be WORLD
+ 		if (layout.UcsOrthographicType == OrthographicType.None)
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.cs
+@@ -138,14 +138,21 @@
+ 		{
+ 			case UnknownEntity:
+ 				return false;
++			//A 3DSOLID or BODY is its ACIS payload; without one there is nothing to write.
++			case Solid3D:
++			case CadBody:
++				if (((ModelerGeometry)entity).AcisData?.Length > 0)
++				{
++					return true;
++				}
++				this.notify($"Entity without ACIS payload {entity.GetType().FullName}", NotificationType.NotImplemented);
++				return false;
+ 			case Shape:
+ 				return this.WriteShapes;
+ 			case TableEntity when !this.R2010Plus:
+ 			case Wall:
+ 			case MechanicalEntity:
+ 			case ProxyEntity:
+-			case Solid3D:
+-			case CadBody:
+ 				this.notify($"Entity type not implemented {entity.GetType().FullName}", NotificationType.NotImplemented);
+ 				return false;
+ 			default:

@@ -27,11 +27,11 @@ class CadBetaNoticeTests(TestCase):
     def test_notice_lists_what_the_beta_cannot_do_yet(self):
         html = self.page()
         self.assertIn('id="cblCadBetaNoticeLimitsV1"', html)
-        for item in ("배치(종이)의 내용과 외부 참조(XREF) 도면 고치기(보기와 인쇄는 됩니다)", "3D 객체 편집", "저장이 막힙니다 (원본 파일은 바뀌지 않습니다)"):
+        for item in ("3D 객체를 새로 만들거나 합치고 깎기", "3D로 비스듬히 본 뷰포트의 그림", "배치 탭을 새로 만들거나 지우기", "저장이 막힙니다 (원본 파일은 바뀌지 않습니다)"):
             with self.subTest(item=item):
                 self.assertIn(item, html)
         # These work now.
-        for item in ("블록 속성(ATTRIB) 문자 편집", "객체 하나의 선두께 저장", "다른 블록이 들어간 블록 만들기", "다중 지시선(MULTILEADER) 글자 고치기", "도면 보기와 편집", "외부 참조(XREF) 도면 표시"):
+        for item in ("블록 속성(ATTRIB) 문자 편집", "객체 하나의 선두께 저장", "다른 블록이 들어간 블록 만들기", "다중 지시선(MULTILEADER) 글자 고치기", "도면 보기와 편집", "외부 참조(XREF) 도면", "3D 객체 편집", "배치(종이)의 내용"):
             with self.subTest(item=item):
                 self.assertNotIn(item, html)
 

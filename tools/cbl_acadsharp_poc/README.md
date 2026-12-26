@@ -46,7 +46,7 @@ git -C ~/chickenbanana-work/_build/ACadSharp-3.6.51-cbl submodule update --init 
 ./tools/cbl_acadsharp_poc/apply_acadsharp_region_minsert_patch.sh ~/chickenbanana-work/_build/ACadSharp-3.6.51-cbl
 ```
 
-Build from a clean copy of `CblAcadSharpPoc.csproj` + `Program.cs`: stale
+Build from a clean copy of `CblAcadSharpPoc.csproj` + the `.cs` files: stale
 `obj/` output in this folder is compiled in again and fails with duplicate
 assembly attributes. After a rebuild, compare old vs new runtime output on
 real drawings (`--metadata`, `--dxf` and an empty-ops save) before committing.
@@ -175,7 +175,7 @@ AutoCAD 2013 이후 형식(ZWCAD 포함)은 REGION/3DSOLID의 ACIS 데이터를 
 `Program.cs`의 `AttachStoredAcis`가 저장할 때 SAB를 엔티티에 붙이고(다른 형식이면 붙이지 않아 예전처럼
 거절), 이 패치는 그 SAB를 AC1018 엔티티의 version 2 데이터로 그대로 쓴다. 사무동 도면과
 `core/test_fixtures/cad/region_acds_ac1032.dwg`에서 ODA(검토용)가 원본과 저장본의 REGION을 같은
-데이터로 읽었다. 3DSOLID/BODY는 ACadSharp writer가 원래 쓰지 않아 저장 검증이 거절한다(변경 없음).
+데이터로 읽었다. 3DSOLID/BODY는 `acadsharp-modeler-write.patch`부터 저장된다(아래).
 
 
 ## 쓰기 속도 (`acadsharp-writer-lookups.patch`)와 저장 한 번의 변환기 실행
@@ -346,3 +346,23 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 배치의 뷰포트를 원이나 다각형으로 자른 도면은 VIEWPORT가 그 도형을 340으로 가리킨다.
 라이브러리는 DXF를 읽을 때 이 값을 버려서, DXF를 열어 DWG로 저장하면 둥근 뷰포트가
 네모로 바뀌었다. DWG 읽기와 쓰기, DXF 쓰기는 원래 이 값을 다룬다.
+
+## 배치(종이 공간) 고치기 (`space`, `add_viewport`, `viewport`)
+
+- 모든 명령은 `space`(배치의 블록 이름, 예: `*Paper_Space`)를 받으면 그 배치에서 일한다. 없으면 모형 공간이다.
+- `add_viewport {center, width, height, viewCenter, viewHeight, twist, on, viewLocked, frozenLayers}`: 새 뷰포트. 한 번도 열지 않은
+  배치에는 종이 자체의 틀(첫 VIEWPORT)이 없어서 먼저 만든다. `update`로 같은 값을 고친다.
+- 뷰포트의 틀은 늘 똑바른 네모다. 비스듬히 돌리면 틀은 가까운 직각으로 두고 안의 그림만 그 각도로 돈다. 정확한 틀은 편집기가
+  `viewport`로 함께 보낸다. 대칭이면 자리만 옮기고 그림은 뒤집지 않는다. 잘린 모양(원·다각형)은 뷰포트와 함께 복사되고 지워진다.
+- `add_copy`는 다른 공간의 객체도 복제한다(모형 → 배치, 배치 → 모형). `fromOpened`는 이미 지웠거나 고친 객체를 연 파일에서 가져온다.
+- 종이 자체의 틀은 옮기거나 지울 수 없다. `core/test_cad_dwg_sheets_solids.py`.
+
+## 3D 솔리드·영역·메시 (`AcisBody.cs`, `--wires`, `acadsharp-modeler-write.patch`)
+
+- 3DSOLID·REGION·BODY의 모양은 ACIS 데이터(글자로 된 SAT 또는 이진 SAB)다. `AcisBody`는 그 데이터의 변환 행렬만 바꿔 옮기고, 돌리고,
+  크기를 바꾸고, 뒤집는다. 면과 모서리의 식은 건드리지 않는다. MESH와 폴리면·다각형 메시는 꼭짓점을 바꾼다.
+- `--dxf ... --wires`: 이 객체들의 모서리를 위에서 본 LWPOLYLINE으로 함께 쓴다. 확장데이터 `CBL_WIRES`에 종류와 원래 객체의 handle이
+  있어서 편집기는 선들을 한 객체로 다룬다. 화면용이며, 사용자가 받는 DXF에는 쓰지 않는다.
+- 패치: ACadSharp의 DWG writer는 3DSOLID와 BODY를 쓰지 않았고(저장이 막혔다), 복제한 객체가 원본의 데이터 목록을 함께 썼다. 와이어
+  표시 비트가 빠져 뒤의 값이 한 비트씩 밀렸다. 배치에서 지운 뷰포트를 LAYOUT이 계속 가리켰다.
+- 모양 데이터가 없는 객체와 만든 과정(history)이 든 솔리드는 고치지 않고 거절한다. 솔리드를 새로 만들거나 합치고 깎는 기능은 없다.

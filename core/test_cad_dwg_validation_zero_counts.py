@@ -31,7 +31,13 @@ class CadDwgSaveValidationZeroCountTests(SimpleTestCase):
         output = self.tmp / "saved.dwg"
         report = _run_writer([original, output, "AC1018", ops_path])
         core_views._cbl_free_dwg_save_local_validate_v1(original, output, None, ops, report)
-        return [item.get("type") for item in core_views._cbl_free_dwg_acadsharp_metadata_v1(output).get("entities", [])]
+        return [item.get("type") for item in self.model_entities(output)]
+
+    @staticmethod
+    def model_entities(dwg):
+        # The list names the objects of the sheets too: their own frames are not looked at here.
+        return [item for item in core_views._cbl_free_dwg_acadsharp_metadata_v1(dwg).get("entities", [])
+                if not str(item.get("space")).startswith("sheet:")]
 
     def test_deleting_the_only_circle_passes_validation(self):
         original = self.tmp / "original.dwg"
@@ -65,7 +71,7 @@ class CadDwgSaveValidationZeroCountTests(SimpleTestCase):
             {"type": "add_line", "layer": "0", "start": [0, 10, 0], "end": [100, 10, 0]},
         ]}), encoding="utf-8")
         _run_writer(["--create", original, "AC1018", create])
-        handles = [item["handle"] for item in core_views._cbl_free_dwg_acadsharp_metadata_v1(original)["entities"]]
+        handles = [item["handle"] for item in self.model_entities(original)]
         self.assertEqual(len(handles), 2)
         types = self.save(original, [{"type": "delete", "handle": h, "entity": "LINE"} for h in handles])
         self.assertEqual(types, [])
@@ -78,7 +84,7 @@ class CadDwgSaveValidationZeroCountTests(SimpleTestCase):
             {"type": "add_line", "layer": "0", "start": [0, 10, 0], "end": [100, 10, 0]},
         ]}), encoding="utf-8")
         _run_writer(["--create", original, "AC1018", create])
-        handles = [item["handle"] for item in core_views._cbl_free_dwg_acadsharp_metadata_v1(original)["entities"]]
+        handles = [item["handle"] for item in self.model_entities(original)]
         # The writer deletes both lines, but the ops given to the validator claim only one delete.
         original_for_ops = core_views._cbl_free_dwg_save_local_json_v1(original, None)
         writer_ops = core_views._cbl_normalize_free_dwg_ops_v1(original_for_ops, [{"type": "delete", "handle": h, "entity": "LINE"} for h in handles])

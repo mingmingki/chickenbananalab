@@ -13,7 +13,7 @@ using CSMath;
 
 namespace CblAcadSharpPoc;
 
-internal static class Program
+internal static partial class Program
 {
     private const int DefaultTimeoutSeconds = 900;
 
@@ -23,8 +23,11 @@ internal static class Program
             return CreateNew(args[1], args[2], args.Length >= 4 ? args[3] : null);
         if (args.Length == 2 && string.Equals(args[0], "--metadata", StringComparison.OrdinalIgnoreCase))
             return WriteMetadata(args[1]);
+        // "--wires": solids and meshes as the lines of their edges, for the editor's picture.
+        var wires = args.Any(x => string.Equals(x, "--wires", StringComparison.OrdinalIgnoreCase));
+        if (wires) args = args.Where(x => !string.Equals(x, "--wires", StringComparison.OrdinalIgnoreCase)).ToArray();
         if ((args.Length == 3 || args.Length == 4) && string.Equals(args[0], "--dxf", StringComparison.OrdinalIgnoreCase))
-            return WriteDxfFromDwg(args[1], args[2], args.Length == 4 ? args[3] : null);
+            return WriteDxfFromDwg(args[1], args[2], args.Length == 4 ? args[3] : null, wires);
         if (args.Length == 3 && string.Equals(args[0], "--dwg-from-dxf", StringComparison.OrdinalIgnoreCase))
             return WriteDwgFromDxf(args[1], args[2]);
         // "--reread-metadata <path>": also write the --metadata report of the
@@ -207,7 +210,7 @@ internal static class Program
         return false;
     }
 
-    private static int WriteDxfFromDwg(string inputPath, string outputPath, string? metadataPath = null)
+    private static int WriteDxfFromDwg(string inputPath, string outputPath, string? metadataPath = null, bool wires = false)
     {
         var input = Path.GetFullPath(inputPath);
         var output = Path.GetFullPath(outputPath);
@@ -227,6 +230,8 @@ internal static class Program
             // reading the DWG a second time.
             if (metadataPath != null)
                 File.WriteAllText(Path.GetFullPath(metadataPath), JsonSerializer.Serialize(BuildMetadata(document, input, notifications), new JsonSerializerOptions { WriteIndented = true }));
+            var snapshot = Snapshot(document);
+            if (wires) DrawWires(document, notifications);
             DxfWriter.Write(temp, document, false, notification: (_, e) => notifications.Add(new
             {
                 phase = "write-dxf", type = e.NotificationType.ToString(), e.Message,
@@ -242,7 +247,7 @@ internal static class Program
             {
                 input, output, sourceSha256 = Sha256(input), outputSha256 = Sha256(output),
                 sourceBytes = new FileInfo(input).Length, outputBytes = new FileInfo(output).Length,
-                elapsedMs = sw.Elapsed.TotalMilliseconds, source = Snapshot(document),
+                elapsedMs = sw.Elapsed.TotalMilliseconds, source = snapshot,
                 notifications, status = "dxf_written"
             };
             Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
@@ -431,6 +436,7 @@ internal static class Program
                 block.Name.StartsWith("*Paper", StringComparison.OrdinalIgnoreCase)) continue;
             AddMetadata(block.Entities, $"block:{block.Name}", entities);
         }
+        foreach (var sheet in SheetsOf(document)) AddMetadata(sheet.Entities, $"sheet:{sheet.Name}", entities);
         var layers = document.Layers
             .Select(layer => new
             {
@@ -812,7 +818,7 @@ internal static class Program
                 case "add_point":
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
-                    document.ModelSpace.Entities.Add(entity);
+                    SpaceOf(document, op).Entities.Add(entity);
                     applied.Add(new { type, handle = entity.Handle.ToString("X"), dimensionStyle = (entity as Leader)?.Style?.Name });
                     break;
                 }
@@ -821,14 +827,14 @@ internal static class Program
                     var insert = CreateInsert(document, op);
                     insert.Layer = ResolveLayer(document, op);
                     ApplyEntityDisplayProperties(document, insert, op);
-                    document.ModelSpace.Entities.Add(insert);
+                    SpaceOf(document, op).Entities.Add(insert);
                     applied.Add(new { type, handle = insert.Handle.ToString("X") });
                     break;
                 }
                 case "add_lwpolyline":
                 {
                     var poly = (LwPolyline)NewSimpleEntity(document, op, type)!;
-                    document.ModelSpace.Entities.Add(poly);
+                    SpaceOf(document, op).Entities.Add(poly);
                     applied.Add(new { type, handle = poly.Handle.ToString("X"), points = poly.Vertices.Count });
                     break;
                 }
@@ -836,14 +842,24 @@ internal static class Program
                 case "add_mtext":
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
-                    document.ModelSpace.Entities.Add(entity);
+                    SpaceOf(document, op).Entities.Add(entity);
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
+                    break;
+                }
+                case "add_viewport":
+                {
+                    if (!op.TryGetProperty("space", out _)) throw new InvalidDataException("a viewport belongs to a sheet");
+                    var viewport = CreateViewport(document, op);
+                    var sheet = SpaceOf(document, op);
+                    bool framed = EnsureSheetFrame(sheet);
+                    sheet.Entities.Add(viewport);
+                    applied.Add(new { type, handle = viewport.Handle.ToString("X"), sheetFrame = framed });
                     break;
                 }
                 case "add_dimension":
                 {
                     var dimension = CreateDimension(document, op);
-                    document.ModelSpace.Entities.Add(dimension);
+                    SpaceOf(document, op).Entities.Add(dimension);
                     // The visible dimension is its anonymous block.  Build it after
                     // the entity is attached to the document so the written DIMENSION
                     // has its block reference and can be rendered on reload.
@@ -856,6 +872,7 @@ internal static class Program
                     // Rotate / scale / mirror from the editor, as one plan similarity.
                     var entity = FindModelEntity(document, RequiredString(op, "handle"), op);
                     TransformEntity(entity, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    SetView(document, entity, op);
                     ApplyProperties(document, entity, op);
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
@@ -873,10 +890,12 @@ internal static class Program
                     // A copy keeps the source's kind (hatch, spline, dimension ...):
                     // the source is cloned, added and placed by the copy's transform.
                     var source = FindCopySource(document, op);
-                    var copy = CopyEntity(document, source);
+                    bool framed = source is Viewport && EnsureSheetFrame(SpaceOf(document, op));
+                    var copy = CopyEntity(document, source, SpaceOf(document, op));
                     TransformEntity(copy, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    SetView(document, copy, op);
                     ApplyProperties(document, copy, op);
-                    applied.Add(new { type, handle = copy.Handle.ToString("X"), copyOf = source.Handle.ToString("X"), sourceBlock = (source as Dimension)?.Block?.Name });
+                    applied.Add(new { type, handle = copy.Handle.ToString("X"), copyOf = source.Handle.ToString("X"), sourceBlock = (source as Dimension)?.Block?.Name, outline = (copy as Viewport)?.Boundary?.GetType().Name.ToUpperInvariant(), sheetFrame = framed });
                     break;
                 }
                 case "move":
@@ -886,8 +905,12 @@ internal static class Program
                     var entity = FindModelEntity(document, RequiredString(op, "handle"), op);
                     if (type == "delete")
                     {
-                        document.ModelSpace.Entities.Remove(entity);
-                        applied.Add(new { type, handle = entity.Handle.ToString("X") });
+                        var space = SpaceOf(document, op);
+                        // A viewport's outline goes with it.
+                        var outline = (entity as Viewport)?.Boundary;
+                        if (outline != null && ReferenceEquals(outline.Owner, space)) space.Entities.Remove(outline); else outline = null;
+                        space.Entities.Remove(entity);
+                        applied.Add(new { type, handle = entity.Handle.ToString("X"), outline = outline?.GetType().Name.ToUpperInvariant() });
                         break;
                     }
                     if (type == "move")
@@ -1238,7 +1261,8 @@ internal static class Program
         var canonical = NormalizeHandle(rawHandle);
         if (string.IsNullOrEmpty(canonical) || !ulong.TryParse(canonical, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var handle))
             throw new InvalidDataException($"Invalid entity handle: {rawHandle}");
-        var entity = document.ModelSpace.Entities.FirstOrDefault(x => x.Handle == handle);
+        var space = operation is { } where ? SpaceOf(document, where) : document.ModelSpace;
+        var entity = space.Entities.FirstOrDefault(x => x.Handle == handle);
         // ACadSharp and LibreDWG can assign different handles while reading
         // the same source INSERT.  The browser operation carries the stable
         // INSERT identity; resolve only an unambiguous block/name+point match.
@@ -1250,7 +1274,7 @@ internal static class Program
             {
                 var wantedName = blockName.GetString() ?? string.Empty;
                 var wantedPoint = ReadPoint(op, "insert");
-                var matches = document.ModelSpace.Entities.OfType<Insert>()
+                var matches = space.Entities.OfType<Insert>()
                     .Where(x => x.Block != null && string.Equals(x.Block.Name, wantedName, StringComparison.OrdinalIgnoreCase))
                     .Where(x => Math.Abs(x.InsertPoint.X - wantedPoint.X) <= 1e-5 && Math.Abs(x.InsertPoint.Y - wantedPoint.Y) <= 1e-5)
                     .ToList();
@@ -1261,7 +1285,7 @@ internal static class Program
             {
                 var wantedStart = ReadPoint(op, "start");
                 var wantedEnd = ReadPoint(op, "end");
-                var matches = document.ModelSpace.Entities.OfType<Line>().Where(x =>
+                var matches = space.Entities.OfType<Line>().Where(x =>
                     (Math.Abs(x.StartPoint.X - wantedStart.X) <= 1e-5 && Math.Abs(x.StartPoint.Y - wantedStart.Y) <= 1e-5 &&
                      Math.Abs(x.EndPoint.X - wantedEnd.X) <= 1e-5 && Math.Abs(x.EndPoint.Y - wantedEnd.Y) <= 1e-5) ||
                     (Math.Abs(x.StartPoint.X - wantedEnd.X) <= 1e-5 && Math.Abs(x.StartPoint.Y - wantedEnd.Y) <= 1e-5 &&
@@ -1270,8 +1294,9 @@ internal static class Program
                 if (matches.Count == 1) entity = matches[0];
             }
         }
-        if (entity == null) throw new InvalidDataException($"Modelspace entity not found: {rawHandle}");
-        if (entity is Region) throw new NotSupportedException("REGION editing is not supported");
+        if (entity == null) throw new InvalidDataException($"entity not found: {rawHandle}");
+        // The first viewport of a sheet is the sheet itself, not a window on it.
+        if (entity is Viewport { RepresentsPaper: true }) throw new NotSupportedException("Edit is not supported for Viewport (the sheet itself)");
         return entity;
     }
 
@@ -1346,6 +1371,17 @@ internal static class Program
             case Hatch hatch: MoveHatch(hatch, delta); break;
             case Dimension dimension: MoveDimension(dimension, delta); break;
             case MultiLeader multiLeader: MoveMultiLeader(multiLeader, delta); break;
+            case ModelerGeometry solid: PlaceSolid(solid, new Similarity(1, 0, 0, 1, delta.X, delta.Y), delta.Z); break;
+            case Mesh mesh:
+                for (int i = 0; i < mesh.Vertices.Count; i++) mesh.Vertices[i] += delta;
+                break;
+            case PolyfaceMesh mesh:
+                foreach (var vertex in mesh.Vertices) vertex.Location += delta;
+                break;
+            case PolygonMesh mesh:
+                foreach (var vertex in mesh.Vertices) vertex.Location += delta;
+                break;
+            case Viewport viewport: viewport.Center += delta; if (viewport.Boundary != null) MoveEntity(viewport.Boundary, delta); break;
             default: throw new NotSupportedException($"Move is not supported for {entity.GetType().Name}");
         }
     }
@@ -1355,15 +1391,19 @@ internal static class Program
     private readonly struct Similarity
     {
         public readonly double A, B, C, D, E, F;
-        public Similarity(double a, double b, double c, double d, double e, double f) { A = a; B = b; C = c; D = d; E = e; F = f; }
+        // How far the object's plane goes up: only a tilted one, whose plane does not stay where it is.
+        public readonly double Up;
+        public Similarity(double a, double b, double c, double d, double e, double f, double up = 0) { A = a; B = b; C = c; D = d; E = e; F = f; Up = up; }
         public double Determinant => A * D - B * C;
         public double Scale => Math.Sqrt(Math.Abs(Determinant));
         public bool Mirror => Determinant < 0;
         public double Rotation => Math.Atan2(B, A);
         public bool Linear => Math.Abs(A - 1) < 1e-12 && Math.Abs(B) < 1e-12 && Math.Abs(C) < 1e-12 && Math.Abs(D - 1) < 1e-12;
-        public XYZ Point(XYZ p) => new XYZ(A * p.X + C * p.Y + E, B * p.X + D * p.Y + F, p.Z);
+        // A height over the plan grows with the object.
+        public double Height(double z) => Math.Abs(Scale - 1) < 1e-12 ? z + Up : z * Scale + Up;
+        public XYZ Point(XYZ p) => new XYZ(A * p.X + C * p.Y + E, B * p.X + D * p.Y + F, Height(p.Z));
         public XY Point(XY p) => new XY(A * p.X + C * p.Y + E, B * p.X + D * p.Y + F);
-        public XYZ Vector(XYZ v) => new XYZ(A * v.X + C * v.Y, B * v.X + D * v.Y, v.Z);
+        public XYZ Vector(XYZ v) => new XYZ(A * v.X + C * v.Y, B * v.X + D * v.Y, Height(v.Z) - Up);
         public XY Vector(XY v) => new XY(A * v.X + C * v.Y, B * v.X + D * v.Y);
         // The image of an angle measured from the X axis (radians).
         public double Angle(double angle) => Rotation + (Mirror ? -angle : angle);
@@ -1396,13 +1436,18 @@ internal static class Program
         }
         // An object kept in its own coordinates turns there.  Flipped (normal
         // straight down), x runs the other way, so the transform is flipped too;
-        // a tilted one cannot be turned in plan.
+        // a tilted one turns with its plane.
         if (OcsNormalOf(entity) is XYZ normal && !IsPlanNormal(normal))
         {
-            if (!IsFlippedNormal(normal)) throw new NotSupportedException($"Transform is not supported for {entity.GetType().Name} (tilted)");
-            m = m.Flipped;
+            if (IsFlippedNormal(normal)) m = m.Flipped;
+            else
+            {
+                (m, var turned) = InPlane(m, normal);
+                SetOcsNormal(entity, turned);
+            }
         }
         double s = m.Scale;
+        if (Math.Abs(s - 1) > 1e-12) ScaleThickness(entity, s);
         switch (entity)
         {
             case Line line: line.StartPoint = m.Point(line.StartPoint); line.EndPoint = m.Point(line.EndPoint); break;
@@ -1418,6 +1463,7 @@ internal static class Program
             }
             case Circle circle: circle.Center = m.Point(circle.Center); circle.Radius *= s; break;
             case LwPolyline poly:
+                poly.Elevation = m.Height(poly.Elevation);
                 foreach (var vertex in poly.Vertices)
                 {
                     vertex.Location = m.Point(vertex.Location);
@@ -1427,9 +1473,11 @@ internal static class Program
                 poly.ConstantWidth *= s;
                 break;
             case Polyline2D heavy:
+                heavy.Elevation = m.Height(heavy.Elevation);
                 foreach (var vertex in heavy.Vertices)
                 {
-                    vertex.Location = m.Point(vertex.Location);
+                    var at = m.Point(new XY(vertex.Location.X, vertex.Location.Y));
+                    vertex.Location = new XYZ(at.X, at.Y, m.Height(vertex.Location.Z) - m.Up);
                     if (m.Mirror) vertex.Bulge = -vertex.Bulge;
                     // The tangent a curve fit uses at the vertex.
                     if (vertex.Flags.HasFlag(VertexFlags.CurveFitTangent)) vertex.CurveTangent = NormalizeAngle(m.Angle(vertex.CurveTangent));
@@ -1450,8 +1498,7 @@ internal static class Program
             {
                 // Centre and axis are world points; facing down only runs the
                 // parameter the other way round, which a plan transform keeps.
-                if (!IsPlanNormal(ellipse.Normal) && !IsFlippedNormal(ellipse.Normal))
-                    throw new NotSupportedException("Transform is not supported for Ellipse (tilted)");
+                if (!IsPlanNormal(ellipse.Normal) && !IsFlippedNormal(ellipse.Normal)) ellipse.Normal = m.Vector(ellipse.Normal).Normalize();
                 double start = ellipse.StartParameter, end = ellipse.EndParameter;
                 ellipse.Center = m.Point(ellipse.Center);
                 ellipse.MajorAxisEndPoint = m.Vector(ellipse.MajorAxisEndPoint);
@@ -1493,6 +1540,15 @@ internal static class Program
                 text.Rotation = m.Mirror ? ReadableAngle(m.Angle(text.Rotation)) : text.Rotation + m.Rotation;
                 text.Height *= s;
                 break;
+            case MText mtext when !IsPlanNormal(mtext.Normal):
+                // Its direction and its normal turn with it; mirrored it would have to be read from behind.
+                if (m.Mirror) throw new NotSupportedException("Transform is not supported for MText (tilted)");
+                mtext.InsertPoint = m.Point(mtext.InsertPoint);
+                mtext.AlignmentPoint = m.Vector(mtext.AlignmentPoint).Normalize();
+                mtext.Normal = m.Vector(mtext.Normal).Normalize();
+                mtext.Height *= s;
+                mtext.RectangleWidth *= s;
+                break;
             case MText mtext:
             {
                 mtext.InsertPoint = m.Point(mtext.InsertPoint);
@@ -1513,6 +1569,19 @@ internal static class Program
             case Hatch hatch: TransformHatch(hatch, m); break;
             case Dimension dimension: TransformDimension(dimension, m); break;
             case MultiLeader multiLeader: TransformMultiLeader(multiLeader, m, textLocation, textRotation); break;
+            case ModelerGeometry solid: PlaceSolid(solid, m); break;
+            case Mesh mesh:
+                for (int i = 0; i < mesh.Vertices.Count; i++) mesh.Vertices[i] = m.Point(mesh.Vertices[i]);
+                // Seen from the other side, each face runs the other way round.
+                if (m.Mirror) for (int i = 0; i < mesh.Faces.Count; i++) mesh.Faces[i] = Enumerable.Reverse(mesh.Faces[i]).ToArray();
+                break;
+            case PolyfaceMesh mesh:
+                foreach (var vertex in mesh.Vertices) vertex.Location = m.Point(vertex.Location);
+                break;
+            case PolygonMesh mesh:
+                foreach (var vertex in mesh.Vertices) vertex.Location = m.Point(vertex.Location);
+                break;
+            case Viewport viewport: TransformViewport(viewport, m); break;
             default: throw new NotSupportedException($"Transform is not supported for {entity.GetType().Name}");
         }
     }
@@ -1533,6 +1602,7 @@ internal static class Program
     private static void TransformHatch(Hatch hatch, Similarity m)
     {
         bool patterned = !hatch.IsSolid && hatch.Pattern.Lines.Count > 0;
+        hatch.Elevation = m.Height(hatch.Elevation);
         double s = m.Scale;
         foreach (var path in hatch.Paths)
         {
@@ -1807,15 +1877,19 @@ internal static class Program
     private static Entity FindRestoredEntity(JsonElement op)
     {
         if (RestoreSourcePath == null) throw new InvalidDataException("restore source is required for fromOpened");
-        RestoreDocument ??= Read(RestoreSourcePath, new List<object>());
-        return FindModelEntity(RestoreDocument, RequiredString(op, "copyOf"), op);
+        if (RestoreDocument == null)
+        {
+            RestoreDocument = Read(RestoreSourcePath, new List<object>());
+            AttachStoredAcis(RestoreDocument);
+        }
+        return FindCopySource(RestoreDocument, op, true);
     }
 
     // What a copy is made of: an object of the drawing, of the drawing as it was
     // opened ("fromOpened"), or of a block ("inBlock", out of an exploded reference).
-    private static Entity FindCopySource(CadDocument document, JsonElement op)
+    private static Entity FindCopySource(CadDocument document, JsonElement op, bool here = false)
     {
-        if (FromOpened(op)) return FindRestoredEntity(op);
+        if (!here && FromOpened(op)) return FindRestoredEntity(op);
         var raw = RequiredString(op, "copyOf");
         if (!op.TryGetProperty("inBlock", out var inBlock) || inBlock.ValueKind != JsonValueKind.True) return FindModelEntity(document, raw, op);
         if (!ulong.TryParse(NormalizeHandle(raw), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var handle))
@@ -1840,6 +1914,7 @@ internal static class Program
             copyDimension.Block = block;
         }
         (target ?? document.ModelSpace).Entities.Add(copy);
+        if (source is Viewport sourceViewport && copy is Viewport copyViewport) FinishViewportCopy(document, sourceViewport, copyViewport, target ?? document.ModelSpace);
         return copy;
     }
 
@@ -1869,6 +1944,45 @@ internal static class Program
         Hatch hatch => hatch.Normal,
         _ => null,
     };
+
+    private static void SetOcsNormal(Entity entity, XYZ normal)
+    {
+        switch (entity)
+        {
+            case Circle circle: circle.Normal = normal; break;
+            case LwPolyline poly: poly.Normal = normal; break;
+            case Polyline2D heavy: heavy.Normal = normal; break;
+            case TextEntity text: text.Normal = normal; break;
+            case Insert insert: insert.Normal = normal; break;
+            case Solid solid: solid.Normal = normal; break;
+            case Hatch hatch: hatch.Normal = normal; break;
+        }
+    }
+
+    // A plan transform as the coordinates of a tilted plane see it, and that plane's
+    // normal after it.  The plane turns (or is mirrored) about the vertical: what the
+    // transform does within it is again a similarity, with a shift along the normal.
+    private static (Similarity M, XYZ Normal) InPlane(Similarity m, XYZ normal)
+    {
+        var (x, y, z) = OcsAxes(normal);
+        var (nx, ny, nz) = OcsAxes(m.Vector(z));
+        XYZ ix = m.Vector(x), iy = m.Vector(y), shift = new XYZ(m.E, m.F, 0);
+        return (new Similarity(ix.Dot(nx), ix.Dot(ny), iy.Dot(nx), iy.Dot(ny), shift.Dot(nx), shift.Dot(ny), shift.Dot(nz)), nz);
+    }
+
+    private static void ScaleThickness(Entity entity, double s)
+    {
+        switch (entity)
+        {
+            case Line line: line.Thickness *= s; break;
+            case Circle circle: circle.Thickness *= s; break;
+            case LwPolyline poly: poly.Thickness *= s; break;
+            case Polyline2D heavy: heavy.Thickness *= s; break;
+            case TextEntity text: text.Thickness *= s; break;
+            case Solid solid: solid.Thickness *= s; break;
+            case Point point: point.Thickness *= s; break;
+        }
+    }
 
     private static bool IsPlanNormal(XYZ n) => Math.Abs(n.X) <= 1e-9 && Math.Abs(n.Y) <= 1e-9 && n.Z > 0;
     private static bool IsFlippedNormal(XYZ n) => Math.Abs(n.X) <= 1e-9 && Math.Abs(n.Y) <= 1e-9 && n.Z < 0;
@@ -2009,15 +2123,28 @@ internal static class Program
         switch (entity)
         {
             case Line line:
-                if (op.TryGetProperty("start", out _)) line.StartPoint = ReadPoint(op, "start");
-                if (op.TryGetProperty("end", out _)) line.EndPoint = ReadPoint(op, "end");
+            {
+                // Seen from above, an end that slides along the line goes up or down with it.
+                XYZ a = line.StartPoint, b = line.EndPoint;
+                XYZ At(string name, XYZ old)
+                {
+                    if (!op.TryGetProperty(name, out _)) return old;
+                    var p = ReadPoint(op, name);
+                    double dx = b.X - a.X, dy = b.Y - a.Y, long2 = dx * dx + dy * dy;
+                    if (a.Z == b.Z || long2 < 1e-18) return new XYZ(p.X, p.Y, old.Z);
+                    double off = Math.Abs((p.X - a.X) * dy - (p.Y - a.Y) * dx) / Math.Sqrt(long2);
+                    return new XYZ(p.X, p.Y, off > 1e-6 * Math.Sqrt(long2) ? old.Z : a.Z + (b.Z - a.Z) * ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / long2);
+                }
+                line.StartPoint = At("start", a);
+                line.EndPoint = At("end", b);
                 break;
+            }
             // Arc derives from Circle, so it must be matched first.  The editor's
             // values are seen from above (world); a flipped object keeps them in
             // its OCS, where x runs the other way.
             case Arc arc:
                 RequireAxisNormal(arc.Normal, arc, "Update");
-                if (op.TryGetProperty("center", out _)) arc.Center = ToOcs(ReadPoint(op, "center"), arc.Normal);
+                if (op.TryGetProperty("center", out _)) arc.Center = ToOcs(ReadPlace(op, "center", FromOcs(arc.Center, arc.Normal)), arc.Normal);
                 if (op.TryGetProperty("radius", out _)) arc.Radius = ReadDouble(op, "radius", arc.Radius);
                 if (IsPlanNormal(arc.Normal))
                 {
@@ -2034,7 +2161,7 @@ internal static class Program
                 break;
             case Circle circle:
                 RequireAxisNormal(circle.Normal, circle, "Update");
-                if (op.TryGetProperty("center", out _)) circle.Center = ToOcs(ReadPoint(op, "center"), circle.Normal);
+                if (op.TryGetProperty("center", out _)) circle.Center = ToOcs(ReadPlace(op, "center", FromOcs(circle.Center, circle.Normal)), circle.Normal);
                 if (op.TryGetProperty("radius", out _)) circle.Radius = ReadDouble(op, "radius", circle.Radius);
                 break;
             case LwPolyline poly:
@@ -2072,7 +2199,7 @@ internal static class Program
             }
             case TextEntity text:
                 if (op.TryGetProperty("text", out var value)) text.Value = value.GetString() ?? string.Empty;
-                PlaceTextSeenFromAbove(text, op.TryGetProperty("insert", out _) ? ReadPoint(op, "insert") : FromOcs(text.InsertPoint, text.Normal),
+                PlaceTextSeenFromAbove(text, op.TryGetProperty("insert", out _) ? ReadPlace(op, "insert", FromOcs(text.InsertPoint, text.Normal)) : FromOcs(text.InsertPoint, text.Normal),
                     op.TryGetProperty("rotation", out _) ? ReadDouble(op, "rotation", text.Rotation) : null, ReadDouble(op, "height", text.Height));
                 if (op.TryGetProperty("widthFactor", out _)) text.WidthFactor = ReadDouble(op, "widthFactor", text.WidthFactor);
                 if (op.TryGetProperty("obliqueAngle", out _)) text.ObliqueAngle = ReadDouble(op, "obliqueAngle", text.ObliqueAngle);
@@ -2083,7 +2210,7 @@ internal static class Program
                 // places it by its attachment as if it did not.
                 if (!IsPlanNormal(mtext.Normal)) throw new NotSupportedException("Update is not supported for MText (tilted)");
                 if (op.TryGetProperty("text", out var mvalue)) mtext.Value = mvalue.GetString() ?? string.Empty;
-                if (op.TryGetProperty("insert", out _)) mtext.InsertPoint = ReadPoint(op, "insert");
+                if (op.TryGetProperty("insert", out _)) mtext.InsertPoint = ReadPlace(op, "insert", mtext.InsertPoint);
                 if (op.TryGetProperty("height", out _)) mtext.Height = ReadDouble(op, "height", mtext.Height);
                 // An MTEXT keeps its rotation as the direction of its x axis (DXF 11).
                 if (op.TryGetProperty("rotation", out _))
@@ -2093,9 +2220,11 @@ internal static class Program
                 }
                 ApplyTextStyle(document, mtext, op);
                 break;
+            case Insert insert when !IsPlanNormal(insert.Normal) && !IsFlippedNormal(insert.Normal):
+                TransformEntity(insert, TiltedInsertEdit(insert, op));
+                break;
             case Insert insert:
             {
-                RequireAxisNormal(insert.Normal, insert, "Update");
                 var previous = insert.InsertPoint;
                 double rotation = insert.Rotation, xs = insert.XScale, ys = insert.YScale, zs = insert.ZScale;
                 if (op.TryGetProperty("rotation", out _)) rotation = InsertRotationSeenFromAbove(insert, ReadDouble(op, "rotation", insert.Rotation));
@@ -2110,7 +2239,7 @@ internal static class Program
                 var placed = op.TryGetProperty("attributes", out var placedAttributes) && placedAttributes.ValueKind == JsonValueKind.Array;
                 if (insert.Attributes.Any() && turned && !placed)
                     throw new NotSupportedException("rotating or scaling an INSERT with attributes is not supported");
-                if (op.TryGetProperty("insert", out _)) insert.InsertPoint = ToOcs(ReadPoint(op, "insert"), insert.Normal);
+                if (op.TryGetProperty("insert", out _)) insert.InsertPoint = ToOcs(ReadPlace(op, "insert", FromOcs(insert.InsertPoint, insert.Normal)), insert.Normal);
                 insert.Rotation = rotation;
                 insert.XScale = xs;
                 insert.YScale = ys;
@@ -2122,6 +2251,7 @@ internal static class Program
                 else MoveAttributes(insert, FromOcs(insert.InsertPoint - previous, insert.Normal));
                 break;
             }
+            case Viewport viewport: SetViewport(document, viewport, op); break;
             case Dimension dimension:
                 if (!IsPlanNormal(dimension.Normal)) throw new NotSupportedException($"Update is not supported for {entity.GetType().Name} (tilted)");
                 UpdateDimension(dimension, document, op);
@@ -2277,6 +2407,25 @@ internal static class Program
 
     // A copy ("copyOf") clones the source INSERT so attribute values and XData stay;
     // otherwise a fresh INSERT of the named block is created.
+    // What an edit does to a block reference in a tilted plane: the editor keeps the
+    // reference's own rotation and scales and shows where it stands seen from above, so
+    // the new ones tell how it was turned, scaled or mirrored on the plan.
+    private static Similarity TiltedInsertEdit(Insert insert, JsonElement op)
+    {
+        double rotation = ReadDouble(op, "rotation", insert.Rotation), xs = insert.XScale, ys = insert.YScale;
+        if (op.TryGetProperty("scale", out var scale) && scale.ValueKind == JsonValueKind.Array && scale.GetArrayLength() > 1)
+            (xs, ys) = (ReadDouble(scale, 0), ReadDouble(scale, 1));
+        double kx = xs / insert.XScale, ky = ys / insert.YScale;
+        if (!double.IsFinite(kx) || !double.IsFinite(ky) || Math.Abs(Math.Abs(kx) - Math.Abs(ky)) > 1e-9 * Math.Abs(kx))
+            throw new NotSupportedException("Update is not supported for Insert (tilted)");
+        double c = Math.Cos(rotation), s = Math.Sin(rotation), c0 = Math.Cos(insert.Rotation), s0 = Math.Sin(insert.Rotation);
+        double a = kx * c * c0 + ky * s * s0, b = kx * s * c0 - ky * c * s0, cc = kx * c * s0 - ky * s * c0, d = kx * s * s0 + ky * c * c0;
+        if (Math.Abs(a - 1) < 1e-12 && Math.Abs(d - 1) < 1e-12 && Math.Abs(b) < 1e-12 && Math.Abs(cc) < 1e-12) (a, b, cc, d) = (1, 0, 0, 1);
+        var from = FromOcs(insert.InsertPoint, insert.Normal);
+        var to = op.TryGetProperty("insert", out _) ? ReadPoint(op, "insert") : from;
+        return new Similarity(a, b, cc, d, to.X - (a * from.X + cc * from.Y), to.Y - (b * from.X + d * from.Y));
+    }
+
     private static Insert CreateInsert(CadDocument document, JsonElement op)
     {
         var copyOf = op.TryGetProperty("copyOf", out var copyProperty) ? copyProperty.GetString() : null;
@@ -2296,7 +2445,11 @@ internal static class Program
             insert = new Insert(block);
         }
         // A copy keeps its source's normal: the editor's placement is seen from above.
-        RequireAxisNormal(insert.Normal, insert, "Update");
+        if (!IsPlanNormal(insert.Normal) && !IsFlippedNormal(insert.Normal))
+        {
+            TransformEntity(insert, TiltedInsertEdit(insert, op));
+            return insert;
+        }
         var previous = insert.InsertPoint;
         var rotation = op.TryGetProperty("rotation", out _) ? InsertRotationSeenFromAbove(insert, ReadDouble(op, "rotation", insert.Rotation)) : insert.Rotation;
         double xs = insert.XScale, ys = insert.YScale, zs = insert.ZScale;
@@ -2311,7 +2464,7 @@ internal static class Program
         var placed = op.TryGetProperty("attributes", out var placedAttributes) && placedAttributes.ValueKind == JsonValueKind.Array;
         if (!fresh && insert.Attributes.Any() && turned && !placed)
             throw new NotSupportedException("rotating or scaling a copied INSERT with attributes is not supported");
-        insert.InsertPoint = ToOcs(ReadPoint(op, "insert"), insert.Normal);
+        insert.InsertPoint = ToOcs(ReadPlace(op, "insert", FromOcs(insert.InsertPoint, insert.Normal)), insert.Normal);
         insert.Rotation = rotation;
         insert.XScale = xs;
         insert.YScale = ys;
@@ -2741,6 +2894,8 @@ internal static class Program
     private static int ReadInt(JsonElement obj, string name, int fallback) => obj.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : fallback;
     private static double ReadDouble(JsonElement obj, string name, double fallback) => obj.TryGetProperty(name, out var value) && value.TryGetDouble(out var result) && double.IsFinite(result) ? result : fallback;
     private static double ReadDouble(JsonElement value, int index) => value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > index && value[index].TryGetDouble(out var result) ? result : throw new InvalidDataException("invalid point");
+    // A point the editor moved in plan: it stays at its height.
+    private static XYZ ReadPlace(JsonElement obj, string name, XYZ old) { var p = ReadPoint(obj, name); return new XYZ(p.X, p.Y, old.Z); }
     private static XYZ ReadPoint(JsonElement obj, string name) { var value = obj.GetProperty(name); return new XYZ(ReadDouble(value, 0), ReadDouble(value, 1), value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 2 ? ReadDouble(value, 2) : 0); }
 
     // "bulges" holds one bulge per vertex (arc segment to the next vertex).  Clients
@@ -2869,6 +3024,7 @@ internal static class Program
         // rotation, or height.
         var modelSpaceRecords = new List<object>();
         AddMetadata(document.ModelSpace.Entities, "ModelSpace", modelSpaceRecords);
+        foreach (var sheet in SheetsOf(document)) AddMetadata(sheet.Entities, $"sheet:{sheet.Name}", modelSpaceRecords);
         var layerRecords = document.Layers
             .Select(x => new { name = x.Name, handle = x.Handle.ToString("X"), owner = x.Owner?.Handle.ToString("X") })
             .OrderBy(x => x.name, StringComparer.Ordinal)

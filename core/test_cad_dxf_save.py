@@ -91,7 +91,7 @@ class CadDxfSaveEditorTests(SimpleTestCase):
         self.assertIn("return window.cblFreeDwgExportDxfV1();", menu)
         self.assertIn("return window.cblSimpleDxfSaveV1();", menu)
         # The simple export stays for other modes and as the fallback.
-        self.assertIn("window.cblSimpleDxfSaveV1=function(){try{var dxf=buildDXF();", html)
+        self.assertIn("window.cblSimpleDxfSaveV1=function(){try{if(window.cblSheetViewV1)window.cblSheetViewV1.close();var dxf=buildDXF();", html)
 
     @skipUnless(__import__("shutil").which("node"), "node is required to execute the CAD editor helpers")
     def test_skipped_objects_message(self):
