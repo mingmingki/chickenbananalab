@@ -1057,7 +1057,12 @@ internal static class Program
                     var mtext = new MText(value ?? string.Empty) { InsertPoint = ReadPoint(op, "insert"), Layer = layer };
                     mtext.Height = ReadDouble(op, "height", 250);
                     var turn = ReadDouble(op, "rotation", 0);
-                    mtext.AttachmentPoint = AttachmentPointType.TopLeft;
+                    // Held by its top left corner, or the middle or right end of its top (2, 3).
+                    mtext.AttachmentPoint = ReadInt(op, "attachment", 1) switch { 2 => AttachmentPointType.TopCenter, 3 => AttachmentPointType.TopRight, _ => AttachmentPointType.TopLeft };
+                    var wrap = ReadDouble(op, "width", 0);
+                    if (double.IsFinite(wrap) && wrap > 0) mtext.RectangleWidth = wrap;
+                    var spacing = ReadDouble(op, "lineSpacing", 1);
+                    if (double.IsFinite(spacing) && spacing > 0) mtext.LineSpacing = Math.Clamp(spacing, 0.25, 4);
                     if (Math.Abs(turn) > 1e-12) mtext.AlignmentPoint = new XYZ(Math.Cos(turn), Math.Sin(turn), 0);
                     ApplyEntityDisplayProperties(document, mtext, op);
                     ApplyTextStyle(document, mtext, op);
@@ -2638,6 +2643,33 @@ internal static class Program
             numbered.Text = value;
             if (texts[0] is MText shown) shown.Value = value;
             else ((TextEntity)texts[0]).Value = (number.GetString() ?? string.Empty).Replace("\r", string.Empty).Replace('\n', ' ');
+        }
+        if (entity is MultiLeader leader && look.TryGetProperty("leaderText", out var label) && label.ValueKind == JsonValueKind.String)
+        {
+            // Another text, where the editor shows it: it keeps the side its leader meets.
+            var context = leader.ContextData;
+            if (!context.HasTextContents) throw new NotSupportedException("Update is not supported for MultiLeader (without text)");
+            context.TextLabel = MTextValue(label.GetString() ?? string.Empty);
+            if (look.TryGetProperty("leaderTextAt", out _))
+            {
+                var at = ReadPoint(look, "leaderTextAt");
+                context.TextLocation = new XYZ(at.X, at.Y, context.TextLocation.Z);
+            }
+        }
+        if (entity is MultiLeader tagged && look.TryGetProperty("leaderAttributes", out var tags) && tags.ValueKind == JsonValueKind.Object)
+            // The texts of its block, by the attribute definition they fill in.
+            foreach (var tag in tags.EnumerateObject())
+            {
+                var shown = tagged.BlockAttributes.FirstOrDefault(a => a.AttributeDefinition != null && string.Equals(a.AttributeDefinition.Handle.ToString("X"), tag.Name, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new NotSupportedException("Update is not supported for MultiLeader (unknown block attribute)");
+                shown.Text = tag.Value.GetString() ?? string.Empty;
+            }
+        if (entity is MultiLeader colored && look.TryGetProperty("aci", out _))
+        {
+            // Its lines, text and block take the new colour instead of one of their own.
+            colored.LineColor = colored.TextColor = colored.BlockContentColor = Color.ByBlock;
+            colored.ContextData.TextColor = colored.ContextData.BlockContentColor = Color.ByBlock;
+            colored.PropertyOverrideFlags |= MultiLeaderPropertyOverrideFlags.LineColor | MultiLeaderPropertyOverrideFlags.TextColor | MultiLeaderPropertyOverrideFlags.BlockContentColor;
         }
         // What is seen of a dimension is its block: its parts take the layer, colour and lineweight
         // too, as when AutoCAD draws the dimension anew (its definition points stay on Defpoints).

@@ -1,0 +1,218 @@
+--- a/src/ACadSharp/DxfPropertyBase.cs
++++ b/src/ACadSharp/DxfPropertyBase.cs
+@@ -298,9 +298,18 @@
+ 						this._property.SetValue(obj, new Color((short)value));
+ 						break;
+ 					case 90:
+-						byte[] b = LittleEndianConverter.Instance.GetBytes((int)(value));
+-						// true color
+-						this._property.SetValue(obj, new Color(b[2], b[1], b[0]));
++					case 91:
++					case 92:
++					case 93:
++					case 94:
++						byte[] b = LittleEndianConverter.Instance.GetBytes(Convert.ToInt32(value));
++						// The high byte tells what it is: by layer, by block, an index or a true color
++						this._property.SetValue(obj, b[3] switch
++						{
++							0b1100_0000 => Color.ByLayer,
++							0b1100_0001 or 0b1100_0011 => new Color((short)b[0]),
++							_ => new Color(b[2], b[1], b[0])
++						});
+ 						break;
+ 					case 420:
+ 						b = LittleEndianConverter.Instance.GetBytes((int)value);
+--- a/src/ACadSharp/Entities/MultiLeader.cs
++++ b/src/ACadSharp/Entities/MultiLeader.cs
+@@ -588,7 +588,7 @@
+ 		/// should be equal, the value <see cref="MultiLeaderObjectContextData.BlockContentRotation"/> is
+ 		/// assumed to be used.
+ 		/// </remarks>
+-		[DxfCodeValue(DxfReferenceType.IsAngle, 43)]
++		[DxfCodeValue(43)]
+ 		public double BlockContentRotation { get; set; }
+ 
+ 		/// <summary>
+--- a/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs
+@@ -423,6 +423,9 @@
+ 		{
+ 			case 44:
+ 			case 46:
++				return true;
++			//	The attribute has its own 72 and 11 (0): they say nothing about the alignment of its text.
++			case 72 or 11 or 21 or 31 when this.currentSubclass == template.CadObject.SubclassMarker:
+ 				return true;
+ 			case 101:
+ 				var att = tmp.CadObject as AttributeBase;
+@@ -1368,6 +1371,7 @@
+ 				return true;
+ 			case 300:
+ 				this.readMultiLeaderObjectContextData(tmp.CadMLeaderAnnotContextTemplate);
++				tmp.ContextRead = true;
+ 				return true;
+ 			case 340:
+ 				tmp.LeaderStyleHandle = this._reader.ValueAsHandle;
+@@ -1377,7 +1381,25 @@
+ 				return true;
+ 			case 343:
+ 				tmp.MTextStyleHandle = this._reader.ValueAsHandle;
++				return true;
++			case 344:
++				tmp.BlockContentHandle = this._reader.ValueAsHandle;
++				return true;
++			//	Block attributes: 330, 177, 44 and 302 for each.  Before the context data 330 is the owner.
++			case 330 when tmp.ContextRead:
++				var attribute = new MultiLeader.BlockAttribute { Text = string.Empty };
++				((MultiLeader)tmp.CadObject).BlockAttributes.Add(attribute);
++				tmp.BlockAttributeHandles.Add(attribute, this._reader.ValueAsHandle);
++				return true;
++			case 177 when tmp.BlockAttributeHandles.Count > 0:
++				((MultiLeader)tmp.CadObject).BlockAttributes.Last().Index = this._reader.ValueAsShort;
++				return true;
++			case 44 when tmp.BlockAttributeHandles.Count > 0:
++				((MultiLeader)tmp.CadObject).BlockAttributes.Last().Width = this._reader.ValueAsDouble;
+ 				return true;
++			case 302 when tmp.BlockAttributeHandles.Count > 0:
++				((MultiLeader)tmp.CadObject).BlockAttributes.Last().Text = this._reader.ValueAsString;
++				return true;
+ 			default:
+ 				return this.tryAssignCurrentValue(template.CadObject, map.SubClasses[tmp.CadObject.SubclassMarker]);
+ 		}
+@@ -1389,6 +1411,7 @@
+ 
+ 		var map = DxfClassMap.Create<MultiLeaderObjectContextData>();
+ 		var contextData = template.CadObject as MultiLeaderObjectContextData;
++		var matrix = new List<double>();
+ 
+ 		bool end = false;
+ 		while (this._reader.DxfCode != DxfCode.Start)
+@@ -1403,6 +1426,12 @@
+ 					break;
+ 				case 340:
+ 					template.TextStyleHandle = this._reader.ValueAsHandle;
++					break;
++				case 341:
++					template.BlockRecordHandle = this._reader.ValueAsHandle;
++					break;
++				case 47:
++					matrix.Add(this._reader.ValueAsDouble);
+ 					break;
+ 				default:
+ 					if (!this.tryAssignCurrentValue(contextData, map))
+@@ -1419,6 +1448,11 @@
+ 
+ 			this._reader.ReadNext();
+ 		}
++
++		if (contextData.HasContentsBlock)
++		{
++			contextData.TransformationMatrix = matrix.Count == 16 ? new Matrix4(matrix.ToArray()) : Matrix4.Identity;
++		}
+ 	}
+ 
+ 	private MultiLeaderObjectContextData.LeaderRoot readMultiLeaderLeader(CadMLeaderAnnotContextTemplate template)
+--- a/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfSectionWriterBase.Entities.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfSectionWriterBase.Entities.cs
+@@ -937,6 +937,8 @@
+ 		this._writer.WriteCmColor(92, multiLeader.TextColor);
+ 
+ 		this._writer.Write(292, multiLeader.TextFrame);
++
++		this._writer.WriteHandle(344, multiLeader.BlockContent);
+ 
+ 		this._writer.WriteCmColor(93, multiLeader.BlockContentColor);
+ 
+@@ -945,6 +947,13 @@
+ 		this._writer.Write(43, multiLeader.BlockContentRotation);
+ 		this._writer.Write(176, (short)multiLeader.BlockContentConnection);
+ 		this._writer.Write(293, multiLeader.EnableAnnotationScale);
++		foreach (MultiLeader.BlockAttribute attribute in multiLeader.BlockAttributes)
++		{
++			this._writer.WriteHandle(330, attribute.AttributeDefinition);
++			this._writer.Write(177, attribute.Index);
++			this._writer.Write(44, attribute.Width);
++			this._writer.Write(302, attribute.Text);
++		}
+ 		this._writer.Write(294, multiLeader.TextDirectionNegative);
+ 		this._writer.Write(178, multiLeader.TextAligninIPE);
+ 		this._writer.Write(179, multiLeader.TextAttachmentPoint);
+@@ -1002,8 +1011,29 @@
+ 		this._writer.Write(294, contextData.ColumnFlowReversed);
+ 		this._writer.Write(295, contextData.WordBreak);
+ 
+-		this._writer.Write(296, contextData.HasContentsBlock);
++		//	As in the DWG: the block only without text contents
++		bool hasBlock = contextData.HasContentsBlock && !contextData.HasTextContents;
++		this._writer.Write(296, hasBlock);
++		if (hasBlock)
++		{
++			this._writer.WriteHandle(341, contextData.BlockContent);
++			this._writer.Write(14, contextData.BlockContentNormal);
++			this._writer.Write(15, contextData.BlockContentLocation);
++			this._writer.Write(16, contextData.BlockContentScale);
++			this._writer.Write(46, contextData.BlockContentRotation);
++			this._writer.WriteCmColor(93, contextData.BlockContentColor);
+ 
++			var m4 = contextData.TransformationMatrix;
++			foreach (double value in new[] {
++				m4.M00, m4.M10, m4.M20, m4.M30,
++				m4.M01, m4.M11, m4.M21, m4.M31,
++				m4.M02, m4.M12, m4.M22, m4.M32,
++				m4.M03, m4.M13, m4.M23, m4.M33 })
++			{
++				this._writer.Write(47, value);
++			}
++		}
++
+ 		this._writer.Write(110, contextData.BasePoint);
+ 
+ 		this._writer.Write(111, contextData.BaseDirection);
+--- a/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfStreamWriterBase.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfStreamWriterBase.cs
+@@ -88,9 +88,13 @@
+ 					arr[2] = (byte)color.R;
+ 					arr[3] = 0b1100_0010;   //	0xC2
+ 				}
++				else if (color.IsByLayer)
++				{
++					arr[3] = 0b1100_0000;
++				}
+ 				else
+ 				{
+-					arr[3] = 0b1100_0001;
++					arr[3] = color.IsByBlock ? (byte)0b1100_0001 : (byte)0b1100_0011;
+ 					arr[0] = (byte)color.Index;
+ 				}
+ 
+--- a/src/ACadSharp/IO/Templates/CadMLeaderTemplate.cs
++++ b/src/ACadSharp/IO/Templates/CadMLeaderTemplate.cs
+@@ -17,6 +17,8 @@
+ 
+ 		public CadMLeaderAnnotContextTemplate CadMLeaderAnnotContextTemplate { get; set; }
+ 
++		public bool ContextRead { get; set; }
++
+ 		public ulong? LeaderLineTypeHandle { get; set; }
+ 
+ 		public ulong LeaderStyleHandle { get; set; }
+--- a/src/ACadSharp/Objects/MultiLeaderObjectContextData.cs
++++ b/src/ACadSharp/Objects/MultiLeaderObjectContextData.cs
+@@ -162,7 +162,7 @@
+ 		/// <value>
+ 		/// The rotation angle in radians.
+ 		/// </value>
+-		[DxfCodeValue(DxfReferenceType.IsAngle, 46)]
++		[DxfCodeValue(46)]
+ 		public double BlockContentRotation { get; set; }
+ 
+ 		/// <summary>
+@@ -480,7 +480,7 @@
+ 		/// <value>
+ 		/// The rotation angle in radians.
+ 		/// </value>
+-		[DxfCodeValue(DxfReferenceType.IsAngle, 42)]
++		[DxfCodeValue(42)]
+ 		public double TextRotation { get; set; }
+ 
+ 		/// <summary>

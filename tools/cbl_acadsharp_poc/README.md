@@ -328,3 +328,21 @@ writer가 블록에서 복제해 행렬로 놓으므로 해치·타원·스플�
 
 ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적는 프로그램이 있다. ACadSharp는 그 속성을 어느 INSERT에도 붙이지
 못해 버렸다. DXF에서 속성은 자기 INSERT 바로 뒤에 오므로, 이 패치는 앞선 INSERT를 주인으로 삼는다.
+
+## 다중 지시선의 글자와 블록 (`leaderText`, `leaderAttributes`, `acadsharp-mleader-dxf-block.patch`)
+
+- 글자를 고치면 `properties.leaderText`(줄바꿈은 `\\P`가 아닌 그대로의 줄)와 `properties.leaderTextAt`(글자의 붙는 점)를 보낸다. 자리는
+  편집기가 정한다: 지시선이 닿는 쪽 끝과, 지시선이 가리키는 줄(첫 줄·가운데·마지막 줄)이 그대로 있게 한다.
+- 블록 지시선의 번호는 `properties.leaderAttributes {속성 정의 handle: 글자}`로 고친다. 모르는 handle이면 거절한다.
+- 색을 바꾸면 선·글자·블록의 자기 색을 ByBlock으로 돌려 새 색을 따르게 한다. 블록 안의 객체는 블록에서처럼 ByBlock인 것만 따른다.
+- `add_mtext`는 `attachment`(1·2·3: 위쪽 왼쪽·가운데·오른쪽), `width`(줄이 바뀌는 너비), `lineSpacing`을 받는다(지시선을 분해한 글자).
+- 패치: ACadSharp는 DXF에 블록 지시선의 블록(341, 14·15·16, 46, 47×16, 93), 344와 속성(330, 177, 44, 302)을 쓰지도 읽지도
+  않아서 화면에 선만 보였고, DXF로 연 도면은 저장하면 블록이 사라졌다. 각도 42·43·46은 라디안인데 도로 읽었고, 색 91~94는
+  읽지 않거나(ByLayer·ByBlock·번호 색) 90은 검정으로 읽었다. ATTDEF·ATTRIB가 가진 두 번째 72·11(0)이 가운데 맞춤을 지웠다.
+- `core/test_cad_dwg_mleader_text.py`.
+
+## DXF 뷰포트의 잘린 모양 (`acadsharp-dxf-viewport-clip.patch`)
+
+배치의 뷰포트를 원이나 다각형으로 자른 도면은 VIEWPORT가 그 도형을 340으로 가리킨다.
+라이브러리는 DXF를 읽을 때 이 값을 버려서, DXF를 열어 DWG로 저장하면 둥근 뷰포트가
+네모로 바뀌었다. DWG 읽기와 쓰기, DXF 쓰기는 원래 이 값을 다룬다.

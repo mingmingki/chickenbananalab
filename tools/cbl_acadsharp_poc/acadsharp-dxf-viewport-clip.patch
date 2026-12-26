@@ -1,0 +1,12 @@
+--- a/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs	2026-12-26 16:53:12
++++ b/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs	2026-12-26 16:53:12
+@@ -1772,6 +1772,9 @@
+ 			case 69:
+ 				tmp.ViewportId = this._reader.ValueAsShort;
+ 				return true;
++			case 340:
++				tmp.BoundaryHandle = this._reader.ValueAsHandle;
++				return true;
+ 			case 331:
+ 				tmp.FrozenLayerHandles.Add(this._reader.ValueAsHandle);
+ 				return true;
