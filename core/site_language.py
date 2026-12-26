@@ -845,3 +845,40 @@ EN_PATTERNS.append((r"^(\d+)종$", "· $1 forms"))
 EN_PATTERNS.append((r"^(.+) 양식$", "%1 form"))
 EN_PATTERNS.append((r"^A4 (가로|세로) · 1쪽$", "A4 %1 · 1 page"))
 EN_TEXT.update({"가로": "landscape", "세로": "portrait"})
+
+# 모바일 앱 5개 (core/mobile_apps.py, 2026-12-26)
+EN_TEXT.update({
+    "공학용 · 건설 계산까지 되는 계산기": "Everyday, scientific and construction calculator",
+    "단위 변환 15종, 건설·금융·도형 등 전문 계산 도구 44개": "15 unit categories and 44 tools for construction, finance, geometry and more",
+    "PRO: 손글씨로 수식을 쓰는 필기 계산, 광고 없음": "PRO: handwriting blackboard for formulas, no ads",
+    "사진 · 동영상 용량 줄이기": "Make photos and videos smaller",
+    "접수 사이트에 맞춰 200KB처럼 정한 용량으로 사진 줄이기": "Shrink photos to an exact size, such as 200 KB for an upload form",
+    "메신저와 메일에 맞게 동영상 줄이기, 원본은 그대로": "Fit videos to messengers and email; originals stay untouched",
+    "PRO: 개수 제한 없는 일괄 압축, 4K, 광고 없음": "PRO: unlimited batches, 4K, no ads",
+    "사진 정리 · 저장공간 확보": "Tidy your photos and free up space",
+    "똑같은 사진, 흐린 사진, 스크린샷, 큰 동영상 찾기": "Find exact duplicates, blurry photos, screenshots and large videos",
+    "밀어서 남길 사진과 지울 사진 고르기, 지우기 전 한 번 더 확인": "Swipe to keep or remove, then review once more before deleting",
+    "PRO: 비슷한 사진 정리, 중복 연락처 합치기, 광고 없음": "PRO: similar photos, duplicate contact merge, no ads",
+    "필름 느낌 카메라 · 사진 보정": "Film-look camera and photo editor",
+    "필름 필터 90종을 화면으로 보면서 바로 촬영": "Shoot with 90 film filters shown live",
+    "얼굴 스티커, 메이크업, 네 컷 사진, 날짜 표시": "Face stickers, makeup, four-cut photo booth and date stamp",
+    "PRO: 잡티·물체 지우개, 여러 장 한 번에 보정, 광고 없음": "PRO: blemish and object eraser, batch editing, no ads",
+    "배우면서 두는 체스": "Learn and play chess",
+    "컴퓨터와 연습, 한 기기로 둘이서, 온라인 대국": "Play the computer, a friend on one device, or online",
+    "규칙부터 배우는 단계별 강의와 체스 퍼즐": "Step-by-step lessons from the rules up, plus puzzles",
+    "연습과 강의는 로그인 없이 오프라인에서도": "Practice and lessons work offline without signing in",
+    "무료 다운로드 · PRO는 선택 구매(앱 내 구입, 한 번 결제)": "Free download · PRO is an optional one-time in-app purchase",
+    "완전 무료 · 광고 없음 · 앱 내 구입 없음": "Completely free · no ads · no in-app purchases",
+    "iPhone·iPad 계산기 · 공학용 계산, 단위 변환, 건설 계산 도구 · 무료(PRO 한 번 구매)": "iPhone & iPad calculator · scientific, unit conversion and construction tools · free (one-time PRO)",
+    "iPhone·iPad 사진·동영상 용량 줄이기 · 200KB처럼 정한 용량에 맞추기 · 무료(PRO 한 번 구매)": "Shrink photos and videos on iPhone & iPad · hit an exact size such as 200 KB · free (one-time PRO)",
+    "iPhone·iPad 사진·동영상 정리 · 똑같은 사진, 흐린 사진, 스크린샷, 큰 동영상 찾기 · 무료(PRO 한 번 구매)": "Tidy photos and videos on iPhone & iPad · duplicates, blurry photos, screenshots, large videos · free (one-time PRO)",
+    "iPhone·iPad 필름 카메라 · 필터 90종, 얼굴 스티커, 네 컷 사진 · 무료(PRO 한 번 구매)": "Film camera for iPhone & iPad · 90 filters, face stickers, four-cut photos · free (one-time PRO)",
+    "iPhone·iPad 체스 · 컴퓨터 대국, 온라인 대국, 강의와 퍼즐 · 완전 무료, 광고 없음": "Chess for iPhone & iPad · computer and online games, lessons and puzzles · completely free, no ads",
+    "PDF 보기, 화면 캡처·녹화, 압축부터 계산기, 사진 정리, 카메라 앱까지.": "From PDF viewing, screen capture and file compression to calculator, photo cleanup and camera apps.",
+    "Mac·Windows 프로그램과 iPhone·iPad 앱을 무료로 내려받으세요. 앱의 PRO 기능은 선택 구매할 수 있어요.": "Download our Mac and Windows programs and iPhone and iPad apps for free. PRO features in the apps are an optional purchase.",
+    "모바일 앱": "Mobile apps",
+    "PC 프로그램과 iPhone·iPad 앱 5개를 직접 만들어 무료로 제공합니다.": "PC programs and five iPhone and iPad apps, made by us and free to download.",
+    "앱 바로가기": "App shortcuts",
+})
+EN_PATTERNS.append((r"^iOS (\d+) 이상$", "iOS $1 or later"))
+EN_PATTERNS.append((r"^(ABCHICKEND .+) 아이콘$", "$1 icon"))

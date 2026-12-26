@@ -15,11 +15,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import calculators as calc
+from .mobile_apps import APP_BY_KEY, store_url
 from .worksite_forms import FORM_BY_SLUG
 
-APP_STORE_URL = "https://apps.apple.com/kr/app/id6846139109"
-CLEANER_STORE_URL = "https://apps.apple.com/kr/app/id6847222019"  # 2026-12-22 수익 엔진: App Store에 나온 두 번째 앱
-STORE_KEYS = {"app", "cleaner"}
+APP_STORE_URL = store_url("app")
+CLEANER_STORE_URL = store_url("cleaner")  # 2026-12-22 수익 엔진: App Store에 나온 두 번째 앱
+STORE_KEYS = set(APP_BY_KEY)  # 앱 목록은 core/mobile_apps.py
 CAMPAIGN_MAX = 40  # App Store 캠페인 이름 길이 한도
 MAX_ITEMS = 2
 
@@ -56,6 +57,9 @@ CALC_HINT_WORDS = ("계산", "산출", "단가", "견적", "수량", "물량", "
 # 현장 사진·휴대폰 용량 이야기 → 사진·동영상 정리 앱
 CLEANER_WORDS = ("현장 사진", "공사 사진", "사진대지", "사진 대지", "사진 정리", "사진정리", "저장공간", "저장 공간", "용량 부족",
                  "아이폰", "iPhone", "아이패드", "iPad", "스크린샷", "중복 사진")
+# 용량 줄이기 이야기 → 압축 앱. '압축'만으로 찾으면 콘크리트 압축강도 글에 걸리므로 쓰지 않는다.
+COMPRESSOR_WORDS = ("용량 줄이", "용량줄이", "사진 압축", "사진압축", "동영상 압축", "동영상압축", "영상 압축", "사진 용량", "동영상 용량",
+                    "이미지 용량", "첨부 용량", "용량 제한", "용량 초과")
 
 # 양식 모음은 건설 현장 글에만 (전세 계약 '체크리스트' 같은 부동산 글에는 내지 않는다)
 SITE_WORK_CATEGORIES = {"architecture", "construction_work", "construction_tech", "bim", "four_d_five_d", "dynamo_automation"}
@@ -102,17 +106,14 @@ def _fixed_item(key):
     if key == "cad":
         return {"title": "ABCHICKEND CAD", "text": "설치 없이 웹에서 DWG 도면을 열어 보는 CAD.",
                 "cta": "열기", "icon": "◫", "url": reverse("webcad_tool")}
-    if key == "app":
-        return {"title": "ABCHICKEND Calculator Pro", "text": "iPhone·iPad 계산기 · 공학용 계산과 손글씨 수식 입력 · 무료",
-                "cta": "App Store", "icon": "⌗", "url": APP_STORE_URL}
-    if key == "cleaner":
-        return {"title": "ABCHICKEND CLEANER PRO", "text": "iPhone·iPad 사진·동영상 정리 · 똑같은 사진, 흐린 사진, 스크린샷, 큰 동영상 찾기 · 무료(PRO 한 번 구매)",
-                "cta": "App Store", "icon": "▣", "url": CLEANER_STORE_URL}
+    if key in APP_BY_KEY:
+        app = APP_BY_KEY[key]
+        return {"title": app["name"], "text": app["box_text"], "cta": "App Store", "icon": app["box_icon"], "url": store_url(key)}
     return None
 
 
 def item_for(key):
-    """키(calc-concrete, form-daily-report, calc, forms, quantity, cad, app, cleaner)의 상자 항목. 모르는 키는 None."""
+    """키(calc-concrete, form-daily-report, calc, forms, quantity, cad, 앱 키)의 상자 항목. 모르는 키는 None."""
     key = str(key or "")
     if key.startswith("calc-"):
         found = _calc_item(key[5:])
@@ -162,6 +163,8 @@ def keys_for(post):
         add("cad")
     if _has(text, FORMS_WORDS) and str(getattr(post, "category", "") or "") in SITE_WORK_CATEGORIES:
         add("forms")
+    if _has(text, COMPRESSOR_WORDS):
+        add("compressor")
     if _has(text, CLEANER_WORDS):
         add("cleaner")
     # 3) 카테고리 기본

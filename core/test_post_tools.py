@@ -128,3 +128,21 @@ class CleanerAppTests(TestCase):
             response = self.client.get(f"/go/tool/cleaner/?from={post.pk}", HTTP_USER_AGENT=BROWSER)
             self.assertEqual(response["Location"], post_tools.CLEANER_STORE_URL + f"?pt=118000&ct=main-post-{post.pk}&mt=8")
         self.assertEqual(PostToolClick.objects.get().tool, "cleaner")
+
+
+class CompressorAppTests(TestCase):
+    """2026-12-26 앱 홍보: 용량 줄이기 글에는 압축 앱, 콘크리트 압축강도 글에는 내지 않는다."""
+
+    def test_size_posts_get_the_compressor_first(self):
+        self.assertEqual(post_tools.keys_for(fake("아이폰 사진 용량 줄이는 법, 접수 사이트 200KB 맞추기", category="realestate")),
+                         ["compressor", "cleaner"])
+        self.assertIn("compressor", post_tools.keys_for(fake("동영상 압축해서 메일로 보내기")))
+
+    def test_concrete_strength_posts_do_not(self):
+        self.assertNotIn("compressor", post_tools.keys_for(fake("콘크리트 압축강도 시험 결과 읽는 법", tags="압축강도, 레미콘")))
+
+    def test_every_app_has_a_box(self):
+        for key in ("app", "compressor", "cleaner", "camera", "chess"):
+            item = post_tools.item_for(key)
+            self.assertTrue(item["title"].startswith("ABCHICKEND "), key)
+            self.assertRegex(item["url"], r"^https://apps\.apple\.com/kr/app/id\d{10}$")

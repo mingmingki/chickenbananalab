@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block title %}ABCHICKEND PC·모바일 프로그램 다운로드 | ABCHICKEND{% endblock %}
-{% block meta_description %}Mac·Windows용 PC 프로그램과 iPhone·iPad용 모바일 앱을 만나보세요. PDF 뷰어, 화면 캡처·녹화, 압축 프로그램부터 ABCHICKEND Calculator Pro까지 무료 다운로드. 계산기 Pro 기능은 선택 구매할 수 있어요.{% endblock %}
+{% block meta_description %}Mac·Windows용 PC 프로그램과 iPhone·iPad용 모바일 앱을 만나보세요. PDF 뷰어, 화면 캡처·녹화, 압축 프로그램부터 계산기, 사진 용량 줄이기, 사진 정리, 필름 카메라, 체스 앱까지 무료 다운로드. PRO 기능은 선택 구매할 수 있어요.{% endblock %}
 {% block og_title %}ABCHICKEND PC·모바일 프로그램 다운로드{% endblock %}
-{% block og_description %}Mac·Windows용 PC 프로그램과 iPhone·iPad용 모바일 앱 ABCHICKEND Calculator Pro를 무료로 내려받으세요. 기본·공학용 계산과 필기 입력을 지원하며, Pro 기능은 선택 구매할 수 있어요.{% endblock %}
+{% block og_description %}Mac·Windows용 PC 프로그램과 iPhone·iPad용 모바일 앱(계산기, 사진 용량 줄이기, 사진 정리, 필름 카메라, 체스)을 무료로 내려받으세요. PRO 기능은 선택 구매할 수 있어요.{% endblock %}
 
 {% block content %}
 {% comment %}
@@ -99,6 +99,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
   }
   .pd-icon-top { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 8px; }
   .pd-icon-top img { display: block; width: 58px; height: 58px; object-fit: contain; }
+  .pd-app-icon { flex: 0 0 96px; width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 16px rgba(15, 23, 42, .14); }
   .pd-icon-label {
     display: flex; align-items: center; justify-content: center; min-height: 32px;
     background: var(--app-accent); color: #fff; font-size: 19px; font-weight: 900; letter-spacing: -.02em;
@@ -217,6 +218,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
     .pd-card { padding: 20px; border-radius: 20px; }
     .pd-info { gap: 16px; }
     .pd-icon { flex-basis: 72px; width: 72px; border-radius: 18px; }
+    .pd-app-icon { flex-basis: 72px; width: 72px; height: 72px; border-radius: 17px; }
     .pd-icon-top { padding: 7px; }
     .pd-icon-top img { width: 42px; height: 42px; }
     .pd-icon-label { min-height: 26px; font-size: 15px; }
@@ -238,10 +240,11 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
           업무에 바로 쓰는<br>
           <span class="pd-mint">AB치킨D PC·모바일 프로그램</span>
         </h1>
-        <p class="pd-hero-sub">PDF 보기, 화면 캡처·녹화, 압축부터 모바일 계산기까지.<br>Mac·Windows 프로그램과 iPhone·iPad 앱을 무료로 내려받으세요. 계산기 Pro 기능은 선택 구매할 수 있어요.</p>
+        <p class="pd-hero-sub">PDF 보기, 화면 캡처·녹화, 압축부터 계산기, 사진 정리, 카메라 앱까지.<br>Mac·Windows 프로그램과 iPhone·iPad 앱을 무료로 내려받으세요. 앱의 PRO 기능은 선택 구매할 수 있어요.</p>
         <div class="pd-hero-chips">
           <span>PC 프로그램 <b>{{ public_program_count }}개</b></span>
           <span>Mac · Windows</span>
+          <span>모바일 앱 <b>{{ mobile_apps|length }}개</b></span>
           <span>iPhone · iPad</span>
           <span>무료 다운로드</span>
         </div>
@@ -434,33 +437,33 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
           <h2 class="pd-section-title" id="pdMobileTitle">MOBILE 프로그램 다운로드</h2>
           <p class="pd-section-desc">iPhone · iPad에서 쓰는 앱을 공식 App Store에서 내려받아요.</p>
         </div>
+        <nav class="pd-jump" aria-label="앱 바로가기">
+          {% for app in mobile_apps %}<a href="#pd-{{ app.icon }}">{{ app.name|cut:"ABCHICKEND "|cut:" PRO"|cut:" Pro"|upper }}</a>{% endfor %}
+        </nav>
       </div>
       <div class="pd-cards">
-        <article class="pd-card" id="pd-calculator">
+        {% for app in mobile_apps %}
+        <article class="pd-card" id="pd-{{ app.icon }}">
           <div class="pd-info">
-            <div class="pd-icon" aria-hidden="true">
-              <div class="pd-icon-top"><img src="{% static 'core/images/abchickend_mark.png' %}?v=3" alt="" width="58" height="58" loading="lazy"></div>
-              <div class="pd-icon-label">CALC</div>
-            </div>
+            <img class="pd-app-icon" src="{% static app.icon_path %}?v=1" alt="{{ app.name }} 아이콘" width="96" height="96" loading="lazy">
             <div class="pd-info-body">
-              <h3 class="pd-name">ABCHICKEND Calculator Pro</h3>
-              <p class="pd-desc">iPhone · iPad용 계산기</p>
+              <h3 class="pd-name">{{ app.name }}</h3>
+              <p class="pd-desc">{{ app.tagline }}</p>
               <ul class="pd-features">
-                <li>일상에 필요한 기본 계산과 공학용 계산</li>
-                <li>손글씨로 수식을 입력하는 필기 계산</li>
-                <li>무료 다운로드 · Pro 기능은 선택 구매(앱 내 구입)</li>
+                {% for feature in app.features %}<li>{{ feature }}</li>{% endfor %}
               </ul>
             </div>
           </div>
-          <div class="pd-platform" aria-label="ABCHICKEND Calculator Pro iPhone·iPad용">
+          <div class="pd-platform" aria-label="{{ app.name }} iPhone·iPad용">
             <div class="pd-platform-head">
               <span class="pd-os">iPhone · iPad</span>
-              <span class="pd-version">App Store</span>
+              <span class="pd-version">{{ app.requires }}</span>
             </div>
-            <a class="pd-download" href="https://apps.apple.com/kr/app/id6846139109">App Store에서 무료 다운로드</a>
-            <p class="pd-note">Pro 기능은 앱 내에서 선택 구매할 수 있어요.</p>
+            <a class="pd-download" href="{{ app.href }}" data-store-url="{{ app.store_url }}">App Store에서 무료 다운로드</a>
+            <p class="pd-note">{{ app.note }}</p>
           </div>
         </article>
+        {% endfor %}
       </div>
     </div>
   </section>

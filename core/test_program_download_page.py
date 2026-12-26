@@ -3,11 +3,15 @@ import shutil
 import tempfile
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 
+from .mobile_apps import MOBILE_APPS
 from .models import ProgramDownload
+from .post_tools_models import PostToolClick
 from .program_downloads import _ensure_programs, _version_from_filename
+from .site_language import EN_TEXT
 
 MEDIA_ROOT = tempfile.mkdtemp(prefix="program-download-page-")
 
@@ -63,23 +67,33 @@ class ProgramDownloadPageTests(TestCase):
         self.assertIn("ads-partners.coupang.com/g.js", html)
         self.assertNotIn('class="adsbygoogle"', html)
 
-    def test_visitors_get_the_released_mobile_app_and_official_store_link(self):
+    def test_visitors_get_every_released_app_with_counted_links_to_the_store(self):
         html = self.page()
-        self.assertIn('id="pd-mobile"', html)
         mobile = html.split('id="pd-mobile"', 1)[1].split("</section>", 1)[0]
-        self.assertEqual(mobile.count("<article "), 1)
-        self.assertIn("ABCHICKEND Calculator Pro", mobile)
-        self.assertIn("iPhone", mobile)
-        self.assertIn("iPad", mobile)
-        self.assertIn('href="https://apps.apple.com/kr/app/id6846139109"', mobile)
-        self.assertIn("무료 다운로드", mobile)
-        self.assertIn("선택", mobile)
-        self.assertIn("앱 내 구입", mobile)
-        self.assertIn("기본", mobile)
-        self.assertIn("공학용", mobile)
-        self.assertIn("필기", mobile)
+        self.assertEqual(mobile.count("<article "), len(MOBILE_APPS))
+        for app in MOBILE_APPS:
+            self.assertIn(app["name"], mobile)
+            self.assertIn(f'href="/go/tool/{app["key"]}/"', mobile)
+            self.assertIn(f'data-store-url="https://apps.apple.com/kr/app/id{app["store_id"]}"', mobile)
+            self.assertIn(f'core/images/apps/{app["icon"]}.webp', mobile)
+            self.assertIsNotNone(finders.find(f'core/images/apps/{app["icon"]}.webp'), app["icon"])
+        for text in ("iPhone", "iPad", "무료 다운로드", "선택", "앱 내 구입", "공학용", "PRO: 손글씨"):
+            self.assertIn(text, mobile)
         self.assertNotIn("data-pd-", mobile)
         self.assertNotIn(" download", mobile)
+        self.assertIn(f"모바일 앱 <b>{len(MOBILE_APPS)}개</b>", html)
+
+    def test_every_app_text_has_an_english_version(self):
+        for app in MOBILE_APPS:
+            for text in (app["tagline"], app["note"], app["box_text"], *app["features"]):
+                self.assertIn(text, EN_TEXT)
+
+    def test_store_link_counts_a_person_and_opens_the_app_store(self):
+        for app in MOBILE_APPS:
+            response = self.client.get(f'/go/tool/{app["key"]}/', HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1")
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response["Location"], f'https://apps.apple.com/kr/app/id{app["store_id"]}')
+        self.assertEqual(PostToolClick.objects.filter(post_id=None).count(), len(MOBILE_APPS))
 
     @override_settings(COUPANG_ADS_ENABLED=False)
     def test_mobile_app_remains_public_without_pc_files_or_ads(self):
@@ -87,7 +101,7 @@ class ProgramDownloadPageTests(TestCase):
         html = self.page()
         self.assertIn('class="pd-empty"', html)
         self.assertIn("ABCHICKEND Calculator Pro", html)
-        self.assertIn('href="https://apps.apple.com/kr/app/id6846139109"', html)
+        self.assertIn('href="/go/tool/app/"', html)
         self.assertNotIn('class="pd-ads"', html)
 
     def test_hero_and_seo_include_pc_and_mobile_downloads(self):
