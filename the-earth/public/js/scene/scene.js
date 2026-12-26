@@ -14,6 +14,7 @@ import { Weather } from './weather.js';
 import { TerrainDetail } from './terrain.js';
 import { Relief } from './relief.js';
 import { makeGroundTextures } from './groundtex.js';
+import { WildWood } from './wildwood.js';
 import { makeSurfaceTextures } from './surface.js';
 import { PHONE, TOUCH } from '../device.js';
 
@@ -46,21 +47,23 @@ export class World3D {
     this.tex = buildEarthTextures(countries);
     this.earth = makeEarth(this.tex);
     // 땅과 바다는 셰이더가 직접 그린다. 어디가 숲·사막·얼음인지, 바다가 얼마나 깊은지 담은 자료만 받는다
-    this.ready = loadEarthData().then(d => { if (d) { this.earth.setData(d); this.relief.setAux(d.aux.image); } });
+    this.ready = loadEarthData().then(d => { if (d) { this.earth.setData(d); this.relief.setAux(d.aux.image); this.wild.setVeg?.(d.terrain.image); } });
     this.earthRoot.add(this.earth.group);
     // 땅의 결 (바위 주름·숲 지붕·얼룩): 마을 땅도 같이 쓴다
     const gt = this.groundTex = makeGroundTextures(renderer);
     const st = makeSurfaceTextures(renderer, gt.nse); gt.grass = st.grass; gt.soil = st.soil;
-    { const U = this.earth.uniforms; U.mtnT.value = gt.mtn; U.cnpT.value = gt.cnp; U.nseT.value = gt.nse; }
+    { const U = this.earth.uniforms; U.mtnT.value = gt.mtn; U.cnpT.value = gt.cnp; U.nseT.value = gt.nse; U.grsT.value = gt.grass; }
     // 실제 지형: 보고 있는 곳 둘레의 실제 고도 타일을 받아 산줄기·골짜기·섬·바다 밑까지 그린다
     this.detail = new TerrainDetail();
     // 가까이선 매끈한 공 대신, 실제 높이만큼 솟은 그물을 깐다
     this.relief = new Relief(renderer, this.detail, this.earth.uniforms);
     if (this.relief.ok) {
-      this.land = new THREE.Mesh(this.relief.geo, this.earth.patchMaterial());
+      this.landMats = [this.earth.patchMaterial()];            // [높은 곳용, 코앞용(푸른 고장), 코앞용(메마른 고장)]
+      this.land = new THREE.Mesh(this.relief.geo, this.landMats[0]);
       this.land.frustumCulled = false; this.land.visible = false; this.land.name = 'land';
       this.earth.group.add(this.land);
     }
+    this.wild = new WildWood(renderer, this.relief, this.earth, this.earth.group);     // 마을 밖 산과 들의 진짜 나무
     // 국경선·나라 테두리는 선으로 (확대해도 또렷하게)
     this.vec = new EarthVectors(this.earth.group, countries, borders, renderer, this.earth.uniforms);
     // 강과 호수 (Natural Earth): 강은 선으로, 호수는 땅 모양 그림에 칠한다
@@ -356,7 +359,16 @@ export class World3D {
     // 솟은 땅 그물 (해 방향이 정해진 뒤에 — 산 그림자를 그린다)
     this.camera.updateMatrixWorld();
     const rl = this.relief.update(this.rig.cur, this.camera, this.earth.uniforms.sunDir.value, dt);
-    if (this.land) this.land.visible = rl.on;
+    if (this.land) {
+      this.land.visible = rl.on;
+      // 낮게 내려오면 코앞의 땅까지 그리는 셰이더로 바꾼다 (뒤에서 미리 준비해 두고, 준비가 끝난 뒤에 — 화면이 멈칫하지 않게)
+      const c = this.rig.cur, low = rl.on && alt < 600 ? (this.wild.dry(c.lat, ((c.lon + 540) % 360) - 180) ? 2 : 1) : 0, M = this.landMats;
+      if (low && !M[low]) {
+        const m = M[low] = this.earth.patchMaterial(true, low === 2), tmp = new THREE.Scene(), q = new THREE.Mesh(this.relief.geo, m), ok = () => { m.userData.ready = true; };
+        q.frustumCulled = false; tmp.add(q); this.renderer.compileAsync(tmp, this.camera, this.scene).then(ok, ok);
+      }
+      this.land.material = low && M[low].userData.ready && alt < (this.land.material === M[0] ? 10 : 11.5) ? M[low] : M[0];
+    }
     this.earth.mesh.visible = rl.globe;
     this.earth.mesh.scale.setScalar(rl.on ? 0.9985 : 1);
     // 도시 불빛 텍스처는 우주에서 볼 때만 (가까이서는 실제 건물 창문 불빛)
@@ -400,6 +412,7 @@ export class World3D {
       this.space.ambient.color.copy(SKY_DAY).lerp(SKY_NIGHT, this.cities.night);
       this.space.ambient.groundColor.copy(GND_DAY).lerp(GND_NIGHT, this.cities.night);
       labels = this.cities.update(st, this.camera, this.rig, this.time);
+      const br = this.cities.stream; this.earth.setTown(br?.t, br ? THREE.MathUtils.clamp((55 - br.dist) / 20, 0, 1) : 0);
       // 마을 가까이에서는 카메라 초점을 실제 땅 높이에 맞춘다 (지구 구면은 마을 땅보다 높을 수 있다)
       const nt = this.cities.nearest?.t;
       if (!this.rig.follow) {
@@ -437,6 +450,8 @@ export class World3D {
       this.space.light.intensity = 3.2; this.space.light.color.copy(NOON);
       this.sense = { alt, night: 0, s: null, flash: 0, mode: this.mode };
     }
+    // 카메라가 자리를 잡은 뒤에 (화면에 드는 나무만 그린다)
+    if (alt < 6 && rl.on) { this.camera.updateMatrixWorld(); this.wild.update(this.camera, alt, this.cities.nearest?.dist < 14 ? this.cities.nearest.t : null, dt); } else this.wild.hide();
     this.updateRockets();
     if (this.mode === 'observe' || this.mode === 'pick-country') labels.push(...geoLabels(alt));
     if (this.paths) this.drawPaths();

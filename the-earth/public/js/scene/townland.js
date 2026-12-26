@@ -3,8 +3,9 @@
 //     이 그림의 비탈·트임·숲·강에서 색과 빛을 정하므로, 그물(삼각형)이 성겨도 산 주름이 또렷하다
 //   · 색표와 결 그림은 지구와 같은 것(groundtex.js)이라 마을 땅과 지구가 이어져 보인다
 import * as THREE from 'three';
-import { Pass, LAND_GLSL } from './groundtex.js';
+import { Pass, LAND_GLSL, FIELD_GLSL, RIVER_GLSL, FARM_K } from './groundtex.js';
 import { TERRAIN_R as TR } from '../shared/terrain.js';
+import { mercY } from './terrain.js';
 import { PHONE } from '../device.js';
 
 const S = PHONE ? 768 : 1024;      // 땅 그림 한 변
@@ -35,7 +36,7 @@ const TERRAIN_GLSL = `
       float c = cos(uRivA.x), s = sin(uRivA.x), u = p.x * c + p.y * s, v = -p.x * s + p.y * c;
       float ct = uRivA.y + uRivB.x * sin(u / 950.0 + uRivB.y) + uRivB.x * 0.35 * sin(u / 330.0 + uRivB.z), d = abs(v - ct), w = uRivA.z;
       h *= 0.22 + 0.78 * sm(w, w + 650.0, d);
-      if (d < w + 14.0) { float t = sm(w * 0.55, w + 14.0, d); h = -2.4 * (1.0 - t) + h * t; }
+      if (d < w + 14.0) { float t = sm(w * 0.55, w + 14.0, d); h = min(h, 0.0) < -2.4 ? h : -2.4 * (1.0 - t) + h * t; }      // (바다 밑에선 물길을 따로 두지 않는다)
       rivD = d - w * 0.85;
     }
     if (uLake.w > 0.5) {
@@ -144,6 +145,9 @@ const HEAD = (gt, geoU, map, t) => ({
   terrMap: geoU.terrMap, climMap: geoU.climMap, uGeo: { value: new THREE.Vector2((t.s.lon + 180) / 360, 0.5 + t.s.lat / 180) },
   uBio: { value: { desert: new THREE.Vector4(0.04, 0.8, 1, 0), tropical: new THREE.Vector4(0.62, 0, 0.12, 0), snow: new THREE.Vector4(0.3, 0, 0.3, 0) }[t.s.site?.biome] || new THREE.Vector4(0.5, 0, 0.42, 0) },
   uLat: { value: t.s.lat }, uSnow: t.snowU, uE: { value: t.east }, uUp: { value: t.up }, uS: { value: t.south }, doyF: landShared.doyF, season: landShared.season, time: landShared.time, day: landShared.day,
+  // 지구에서의 자리 (논밭과 큰 얼룩을 지구 땅과 똑같은 자리에 그리려고): 논밭 칸 번호 · 얼룩 그림의 자리 · 한 바퀴 길이(m)
+  uFm: { value: new THREE.Vector2((t.s.lon + 180) / 360 * 256 % 1 * FARM_K / 256, mercY(t.s.lat) * 256 % 1 * FARM_K / 256) }, uM64: { value: new THREE.Vector4(...[64, 512].flatMap(k => [(t.s.lon + 180) / 360 * k % 1, mercY(t.s.lat) * k % 1])) }, uMk: { value: 40075016 * Math.cos(t.s.lat * Math.PI / 180) },
+  uVil: t.vilU ||= { value: 330 }, uHk: t.hkU ||= { value: 0 },          // 집들이 모인 넓이(m) · 그 고장의 높이(km)
   uRiver: { value: t.s.site?.river ? 1 : 0 }, uSea: { value: t.s.site?.coast || t.s.site?.lake ? 1 : 0 },
 });
 
@@ -156,19 +160,21 @@ export function landMaterial(gt, geoU, map, t) {
     sh.vertexShader = 'varying vec2 vOp; varying vec2 vWp; varying float vY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOp = uv; vWp = position.xz; vY = position.y;');
     sh.fragmentShader = `varying vec2 vOp; varying vec2 vWp; varying float vY;
       uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D nseT; uniform sampler2D mtnT; uniform sampler2D cnpT; uniform sampler2D grsT; uniform sampler2D soiT; uniform sampler2D terrMap; uniform sampler2D climMap;
-      uniform vec2 uGeo; uniform vec4 uBio; uniform float uLat; uniform float uSnow; uniform vec3 uE; uniform vec3 uUp; uniform vec3 uS; uniform float doyF; uniform float season; uniform float time; uniform float day; uniform float uRiver; uniform float uSea; uniform float camAlt;
+      uniform vec2 uGeo; uniform vec4 uBio; uniform float uLat; uniform float uSnow; uniform vec3 uE; uniform vec3 uUp; uniform vec3 uS; uniform float doyF; uniform float season; uniform float time; uniform float day; uniform float uRiver; uniform float uSea; uniform float camAlt; uniform vec2 uFm; uniform vec4 uM64; uniform float uMk; uniform float uVil; uniform float uHk;
       ${LAND_GLSL}
+      ${FIELD_GLSL}
+      ${RIVER_GLSL}
       ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
       vec2 mUv = vOp / ${2 * TR}.0 + 0.5;
       vec4 A = texture2D(uA, mUv), B = texture2D(uB, mUv);
       float dist = length(vViewPosition) * 1000.0;            // 카메라까지 (m)
-      // 강은 마을에서 멀어질수록 가늘어지고, 물길 파인 자리도 메워진다
-      float thin = uRiver * smoothstep(${(TR * 0.42).toFixed(1)}, ${(TR * 0.84).toFixed(1)}, length(vOp)), fillK = smoothstep(0.35, 0.9, thin) * (1.0 - smoothstep(25.0, 110.0, A.b));
-      B.xy *= 1.0 - fillK * 0.9; B.a = mix(B.a, 1.0, fillK * 0.85);
+      // 강은 마을에서 멀어질수록 가늘어지고, 마을 땅 바깥은 지구(earth.js)가 이어 그린다
+      float thin = uRiver * riverThin(length(vOp));
       float hgt = B.b, sl = length(B.xy), alat = abs(uLat);
       vec3 ter = texture2D(terrMap, uGeo).rgb; float red = texture2D(climMap, uGeo).g;
-      float veg = max(ter.r, uBio.x), dry = clamp(ter.g, uBio.y, uBio.z);
+      float rim = smoothstep(${(TR * 0.5).toFixed(1)}, ${(TR * 0.93).toFixed(1)}, length(vOp));                       // 가장자리로 갈수록 그 고장의 본디 땅으로
+      float veg = mix(max(ter.r, uBio.x), ter.r, rim), dry = mix(clamp(ter.g, uBio.y, uBio.z), ter.g, rim);
       float win = uLat > 0.0 ? season : 1.0 - season, aut = smoothstep(0.11, 0.03, abs(fract(doyF + (uLat > 0.0 ? 0.0 : 0.5)) - 0.82)) * smoothstep(25.0, 36.0, alat);
       // 얼룩: 큰 것(1.9km) · 중간(310m) · 잔 것(47m) · 아주 잔 것(7m)
       vec4 n1 = texture2D(nseT, vWp / 1900.0), n2 = texture2D(nseT, mat2(0.8, 0.6, -0.6, 0.8) * vWp / 310.0), n3 = texture2D(nseT, vWp / 47.0), n4 = texture2D(nseT, mat2(0.6, -0.8, 0.8, 0.6) * vWp / 7.3);
@@ -186,6 +192,30 @@ export function landMaterial(gt, geoU, map, t) {
       float dirt = smoothstep(0.62, 0.70, n2.g * 0.50 + n3.g * 0.28 + n4.g * 0.20 + (0.34 - blade) * 0.16 * close + smoothstep(0.35, 0.75, dry) * 0.16);
       col = mix(col, mix(G.bare, vec3(0.27, 0.205, 0.125), 0.5) * mix(1.0, 0.55 + so.a * 0.95, close), dirt * 0.72);
       col = mix(col, G.bare, smoothstep(0.55, 0.8, dry) * 0.75);
+      // 논밭: 마을을 벗어난 평평한 땅에. 지구 땅의 논밭과 같은 자리·같은 색이라 마을 땅 끝에서 끊기지 않는다
+      float farm = 0.0, furrow = 0.0;
+      {
+        vec2 vd = vWp / uMk;
+        vec4 e1 = texture2D(nseT, uM64.xy + vd * 64.0), e2 = texture2D(nseT, mat2(2.0, -1.0, 1.0, 2.0) * (uM64.zw + vd * 512.0));
+        float vr = length(vWp - 10.0) + (n2.r - 0.5) * 130.0;
+        float flat0 = (1.0 - smoothstep(0.13, 0.24, sl)) * (1.0 - smoothstep(60.0, 110.0, hgt)) * smoothstep(1.6, 3.0, hgt) * smoothstep(uVil, uVil + 16.0, vr);
+        farm = flat0 * farmAmt(veg, dry, 0.0, alat, 1.0, 1.0, mix(vec2(e1.g, e2.g), vec2(0.36 + n1.b * 0.34, 0.32 + n2.b * 0.60), 1.0 - smoothstep(2300.0, 3500.0, vr))) * (1.0 - smoothstep(0.22, 0.34, A.g + (n2.r - 0.5) * 0.3));
+        if (uRiver > 0.5) farm *= smoothstep(34.0, 62.0, A.b);
+        if (uSea > 0.5) farm *= smoothstep(40.0, 90.0, A.a);
+        if (farm > 0.004) {
+          float px = max(length(fwidth(vWp)) * 0.0007, dist * 0.0000012);
+          Farm F = farmland(uFm + vWp / uMk * 65536.0, uMk / 65536000.0, px, aut, smoothstep(0.6, 0.9, win) * smoothstep(20.0, 34.0, alat), G.grass);
+          // 가까이서: 이랑과 고랑 — 조각마다 결의 방향과 넓이가 다르다
+          float sp = mix(1.3, 2.6, fract(F.id * 17.0)); vec2 fd = F.dir;
+          float ph = dot(vWp, fd) / sp + (n3.r - 0.5) * 0.35, rowK = smoothstep(sp * 0.45, sp * 0.12, px * 1000.0) * (1.0 - F.dyke), row = 0.5 - 0.5 * cos(ph * 6.2831853);
+          vec3 fc = max(vec3(0.02), mix(vec3(0.125, 0.165, 0.052), F.col, 1.15)) * (0.86 + n3.r * 0.28);
+          fc = mix(fc, mix(G.bare * 0.62 + 0.02, fc * 1.25, smoothstep(0.25, 0.75, row)), rowK * 0.48);
+          fc = mix(fc, mix(G.bare, g0, 0.45) * 0.95, F.dyke * 0.62);                       // 밭둑: 풀이 난 흙길
+          col = mix(col, fc, farm * mix(0.66, 0.94, smoothstep(0.03, 0.006, px)));
+          furrow = farm * rowK * cos(ph * 6.2831853 - 1.5708) * 0.34;
+          B.xy += fd * furrow; dirt *= 1.0 - farm;
+        }
+      }
       // 숲: 짙은 바닥 위로 둥근 나무 지붕이 덮인다 (멀리선 이 무늬만으로 빽빽한 숲으로 보인다)
       float fr = A.g + (n2.r - 0.5) * 0.55 + (n3.r - 0.5) * 0.30 * mid;
       float wood = smoothstep(0.26, 0.46, fr) * smoothstep(1.0, 4.0, hgt);
@@ -195,6 +225,7 @@ export function landMaterial(gt, geoU, map, t) {
       vec3 fcol = mix(fl, G.forest * mix(1.0, 0.42 + c1.b * 0.95, smoothstep(9000.0, 2500.0, dist)) * (0.8 + c1.a * 0.45), roof);
       col = mix(col, fcol, wood);
       vec2 gd = B.xy;
+      { float tl = mix(3.9, 0.35, smoothstep(22.0, 68.0, alat)), alp = smoothstep(tl - 0.3, tl + 0.3, uHk + (n2.r - 0.5) * 0.5) * rim * (1.0 - wood * 0.6); col = mix(col, G.alp, alp * (1.0 - smoothstep(0.55, 0.85, dry))); col = mix(col, G.bare * 1.04, rim * smoothstep(0.55, 0.8, dry) * (1.0 - wood) * 0.8); }
       gd += (c1.xy - 0.5) * 1.15 * wood * roof * smoothstep(9000.0, 2500.0, dist);
       // 바위: 가파른 곳과 높은 곳
       vec4 r1 = texture2D(mtnT, vWp / 620.0), r2 = texture2D(mtnT, mat2(0.6, -0.8, 0.8, 0.6) * vWp / 118.0);
@@ -203,13 +234,15 @@ export function landMaterial(gt, geoU, map, t) {
       float slD = mix(sl, length(gd), 0.55);
       float hi = smoothstep(230.0, 420.0, hgt + (n2.g - 0.5) * 160.0);
       col = mix(col, G.alp, hi * (1.0 - wood) * 0.8);
-      float rk = smoothstep(0.46, 0.80, slD + (cav - 0.5) * 0.45 + (n3.b - 0.4) * 0.2 - wood * 0.16 + hi * 0.14);
+      float lk = lushK(veg, dry, 1.0 - hi), scr = lk * (1.0 - wood) * smoothstep(0.24, 0.55, sl + (n3.r - 0.5) * 0.32 + (n2.g - 0.5) * 0.2);
+      col = mix(col, G.forest * mix(0.85, 1.75, n3.g) * (0.62 + cav * 0.7), scr * 0.85);
+      float rk = smoothstep(0.46 + 0.40 * lk, 0.80 + 0.70 * lk, slD + (cav - 0.5) * 0.45 + (n3.b - 0.4) * 0.2 - wood * 0.16 + hi * 0.14);
       col = mix(col, G.rock * (0.62 + cav * 0.85) * mix(vec3(1.0), vec3(1.12, 1.0, 0.86), n2.r), rk);
       // 물가: 바다·호수의 모래톱
       float wet = uSea * (1.0 - smoothstep(16.0, 34.0, A.a + (n2.g - 0.5) * 50.0 + (n3.r - 0.5) * 16.0)) * (1.0 - smoothstep(3.0, 9.0, hgt)) * (1.0 - rk);
       col = mix(col, mix(vec3(0.60, 0.49, 0.31), vec3(0.34, 0.27, 0.17), smoothstep(0.7, -0.2, hgt)) * (0.92 + n4.r * 0.16), wet);
       // 풀잎의 밝고 어두움, 더미마다 다른 빛깔 (멀어지면 평균으로 돌아간다)
-      float turf = close * (1.0 - wet) * (1.0 - rk), sand = smoothstep(0.55, 0.8, dry) * (1.0 - wood), gr = turf * (1.0 - dirt * 0.85) * (1.0 - sand * 0.8);
+      float turf = close * (1.0 - wet) * (1.0 - rk), sand = smoothstep(0.55, 0.8, dry) * (1.0 - wood), gr = turf * (1.0 - dirt * 0.85) * (1.0 - sand * 0.8) * (1.0 - farm * 0.65);
       col *= mix(1.0, 0.72 + so.a * 0.42 + (n4.r - 0.5) * 0.30 + (n5.g - 0.5) * 0.30, turf * sand);
       col *= mix(1.0, 0.50 + 1.35 * blade, gr); col *= mix(vec3(1.0), mix(vec3(0.86, 0.96, 0.80), vec3(1.16, 1.07, 0.92), b1.a * 0.6 + b2.a * 0.4), gr * 0.8);
       col *= 1.0 + (clump - 0.38) * 0.42 * mid * (1.0 - wet) + (n4.b - 0.38) * 0.34 * close;
@@ -219,7 +252,7 @@ export function landMaterial(gt, geoU, map, t) {
       // 강: 둔치의 자갈밭 → 젖은 흙 → 얕은 물 → 깊은 물 (마을에서 멀어질수록 실개천으로 가늘어져 들판에 스민다)
       float water = 0.0, foam = 0.0;
       if (uRiver > 0.5) {
-        float wob = (n2.g - 0.5) * 9.0 + (n3.r - 0.5) * 7.0 * mid, rd = A.b + wob + thin * 46.0, fw = max(fwidth(A.b), 0.3);
+        float wob = (n2.g - 0.5) * 9.0 + (n3.r - 0.5) * 7.0 * mid, rd = A.b + wob + thin + uSea * 90.0 * smoothstep(20.0, -40.0, A.a), fw = max(fwidth(A.b), 0.3);
         float grav = (1.0 - smoothstep(3.0, 9.0 + n2.r * 10.0, rd));
         col = mix(col, lush * 0.9, (1.0 - smoothstep(12.0, 60.0, rd)) * 0.55 * (1.0 - wood));
         col = mix(col, mix(vec3(0.36, 0.32, 0.26), vec3(0.235, 0.20, 0.155), n4.g) * (0.8 + n4.a * 0.4 * close + 0.2 * (1.0 - close)), grav);
@@ -250,7 +283,7 @@ export function landMaterial(gt, geoU, map, t) {
       totalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.36, 0.44) * (0.13 + 0.87 * smoothstep(0.1, 0.55, sl)) * (0.05 + 0.95 * day);      // 그늘진 비탈에도 하늘빛이 든다
       { float fz = pow(1.0 - clamp(dot(gN, normalize(vViewPosition)), 0.0, 1.0), 3.0); totalEmissiveRadiance += water * mix(vec3(0.012, 0.018, 0.032), vec3(0.30, 0.42, 0.56), day) * (0.10 + 0.75 * fz); }`);
   };
-  mat.customProgramCacheKey = () => 'town-land-6';
+  mat.customProgramCacheKey = () => 'town-land-9';
   return mat;
 }
 

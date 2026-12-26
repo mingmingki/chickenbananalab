@@ -60,14 +60,14 @@ function lineGroup(chunks, U, size, o) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: {
-      ...Object.fromEntries(['dF', 'dM', 'dG', 'auxMap', 'oF', 'oM', 'oG', 'lvA', 'lvT', 'exK', 'auxK', 'mRef', 'ringO', 'ringC', 'sunDir', 'camAlt', 'camUp'].map(k => [k, U[k]])),
+      ...Object.fromEntries(['dF', 'dM', 'dG', 'auxMap', 'oF', 'oM', 'oG', 'lvA', 'lvT', 'exK', 'auxK', 'mRef', 'ringO', 'ringC', 'sunDir', 'camAlt', 'camUp', 'nseT'].map(k => [k, U[k]])),
       res: { value: size }, color: { value: new THREE.Color(o.color) }, opacity: { value: 0 }, km: { value: o.km || 0 }, minPx: { value: o.px }, water: { value: o.water ? 1 : 0 },
     },
     vertexShader: `#include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec4 seg;
       uniform vec2 ringO[${RINGS}]; uniform float ringC[${RINGS}]; uniform vec4 mRef; uniform vec2 res; uniform float km; uniform float minPx; uniform vec3 sunDir;
-      varying vec4 vL; varying float vW1; varying float vDay; varying float vD;
+      varying vec4 vL; varying float vW1; varying float vDay; varying float vD; varying vec2 vM; varying float vS;
       ${HEIGHT_GLSL}
       vec3 dir0;
       vec4 at(vec2 m) {
@@ -86,31 +86,44 @@ function lineGroup(chunks, U, size, o) {
         vec4 a = at(seg.xy); vec3 da = dir0; vec4 b = at(seg.zw);
         vDay = smoothstep(-0.12, 0.22, dot(position.y < 0.5 ? da : dir0, sunDir));
         const float N = 0.05;                                 // 카메라 바로 앞에서 자른다
-        if (a.z > -N && b.z > -N) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = vec4(0.0); vW1 = 1.0; vD = 0.0; return; }
+        if (a.z > -N && b.z > -N) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vL = vec4(0.0); vW1 = 1.0; vD = 0.0; vM = vec2(0.0); vS = 0.0; return; }
         if (a.z > -N) a = mix(a, b, (-N - a.z) / (b.z - a.z)); else if (b.z > -N) b = mix(b, a, (-N - b.z) / (a.z - b.z));
         vec4 ca = projectionMatrix * a, cb = projectionMatrix * b;
         vec2 pa = ca.xy / ca.w * res * 0.5, pb = cb.xy / cb.w * res * 0.5, dir = pb - pa;
         float L = length(dir); dir = L > 1e-3 ? dir / L : vec2(1.0, 0.0);
         bool st = position.y < 0.5;
         vec4 c = st ? ca : cb;
-        float hw = max(km * 0.5 * projectionMatrix[1][1] * res.y * 0.5 / c.w, minPx * 0.5), g = hw + 1.0;
+        float hw = max(km * 0.5 * projectionMatrix[1][1] * res.y * 0.5 / c.w, minPx * 0.5), g = hw * (km > 0.0 ? 1.4 : 1.0) + 1.0;
         vec2 p = (st ? pa : pb) + vec2(-dir.y, dir.x) * position.x * g + dir * (st ? -g : g);
         gl_Position = vec4(p / (res * 0.5) * c.w, c.z, c.w);
         vL = vec4(st ? -g : L + g, position.x * g, hw, L) * c.w; vW1 = c.w; vD = length((st ? a : b).xyz);
+        vM = (st ? seg.xy : seg.zw) - mRef.xy; vM.x -= floor(vM.x + 0.5); vS = position.x;
+        { vec2 md = seg.zw - seg.xy; vM += vec2(-md.y, md.x) / max(length(md), 1e-9) * position.x * km * 0.7 / 40075.0; }
         #include <logdepthbuf_vertex>
         vFragDepth = 1.0 + gl_Position.w * 0.975;             // 땅 그물보다 살짝 앞으로 (파묻혀 끊기지 않게)
       }`,
     fragmentShader: `#include <common>
       #include <logdepthbuf_pars_fragment>
       uniform vec3 color; uniform float opacity; uniform float water; uniform float camAlt; uniform vec3 camUp; uniform vec3 sunDir;
-      varying vec4 vL; varying float vW1; varying float vDay; varying float vD;
+      uniform sampler2D nseT;
+      varying vec4 vL; varying float vW1; varying float vDay; varying float vD; varying vec2 vM; varying float vS;
       void main() {
         vec4 l = vL / vW1;
-        float d = length(vec2(l.x - clamp(l.x, 0.0, l.w), l.y)), al = opacity * clamp(l.z - d + 0.5, 0.0, 1.0);
+        float d = length(vec2(l.x - clamp(l.x, 0.0, l.w), l.y)), al = opacity * clamp(l.z - d + 0.5, 0.0, 1.0), sand = 0.0, deep = 0.5;
+        if (water > 0.5 && l.z > 1.2) {
+          // 넓은 강: 폭이 넓어졌다 좁아지고, 물가가 들쭉날쭉하며, 모래톱과 숲 우거진 섬이 있다
+          float wk = smoothstep(1.2, 4.0, l.z); vec4 a = texture2D(nseT, vM * 3072.0), b = texture2D(nseT, vM * 14336.0);
+          float hb = l.z * (1.0 + ((a.r - 0.5) * 1.1 + (b.g - 0.5) * 0.7) * wk), e = hb - d, w = (hb - abs(l.y)) / l.z, mid = step(0.0, l.x) * step(l.x, l.w);     // 모래톱은 마디의 옆가에만 (이음매의 둥근 끝에는 없다)
+          float isle = smoothstep(0.60, 0.64, a.g * 0.62 + b.r * 0.38) * smoothstep(0.12, 0.30, w) * smoothstep(3.0, 8.0, l.z);
+          al = mix(opacity, 1.0, wk) * clamp(e + 0.5, 0.0, 1.0) * (1.0 - isle) * smoothstep(0.0, 0.3, opacity);
+          sand = wk * max(mid * (1.0 - smoothstep(0.08, 0.26, w)) * smoothstep(0.44, 0.56, b.b * 0.5 + a.b * 0.5), smoothstep(0.05, 0.5, isle));
+          deep = smoothstep(0.05, 0.75, w) + (b.r - 0.5) * 0.4;
+        }
         if (al < 0.004) discard;
         #include <logdepthbuf_fragment>
         vec3 c = color;
         if (water > 0.5) {
+          c = mix(c, mix(c * vec3(1.9, 1.5, 1.25), c * 0.85, deep), 0.75); c = mix(c, vec3(0.42, 0.34, 0.21), sand * 0.85);
           c *= mix(0.05, 1.45, vDay);
           // 땅과 똑같은 공기 (earth.js)
           float lowK = smoothstep(420.0, 60.0, camAlt), up = dot(camUp, sunDir), hc = max(camAlt, 1.0) / 9.0;

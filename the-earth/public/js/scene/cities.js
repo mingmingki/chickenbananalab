@@ -240,7 +240,7 @@ export class Cities {
   /** 자연: 산과 언덕(지형), 물(바다·강·호수), 숲. 가까워졌을 때 만든다. 화면이 멈칫하지 않게 여러 장면에 나눠서 (yield) */
   *natureJob(t) {
     const T = t.terrain, TR = TERRAIN_R, site = t.s.site;
-    t.snowU ||= { value: t.s.snow || 0 };
+    t.snowU ||= { value: t.s.snow || 0 }; t.hkU ||= { value: 0 }; t.hkU.value = Math.max(0, this.relief?.groundM(t.s.lat, t.s.lon) || 0) / 1000;
     const map = bakeLand(this.renderer, site);
     t.landMap = map;
     yield;
@@ -394,6 +394,8 @@ export class Cities {
     plan.works = works.map(w => ({ w, ws: workState(w) })).filter(o => o.ws);
     t.lastBlds = real;
     t.vis = real.map(b => { const p = plan.place.get(b.id); return { ...b, x: p.x, z: p.z, w: p.w, d: p.d, rot: p.rot }; });
+    { const r = t.vis.map(b => Math.hypot(b.x - 10, b.z - 10) + Math.max(b.w, b.d) / 2).sort((a, b) => a - b);        // 논밭은 집들이 모인 자리 바깥부터 (townland.js) — 외딴집 몇 채는 밭 가운데 선다
+      (t.vilU ||= { value: 0 }).value = Math.max(60, r[Math.floor(r.length * 0.9)] || 0) + 22; }
     t.groundR = Math.ceil((plan.reachR + 50) / 60) * 60;                   // 그림자와 풀 없는 자리를 재는 넓이
     if (t.treesKey !== pk) { t.treesKey = pk; this.refreshTrees(t); }
     this.layGround(t, era);
@@ -666,7 +668,7 @@ export class Cities {
     for (const j of this.cranes) j.rotation.y = j.userData.r0 + Math.sin(time * 0.12 + j.userData.ph) * 1.1;
     for (const m of this.winMats) m.emissiveIntensity = this.night * 1.4;
     lightRoads(this.night);
-    this.nearest = null;
+    this.nearest = null; this.stream = null;
     const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     this.selMarker.visible = false;
     if (!this.selected) this.greet = null;
@@ -697,6 +699,7 @@ export class Cities {
       } else t.born = 0;
       if (t.g.visible && dist < 80 || t.nature || t.job) around.push([dist, t]);
       if (t.g.visible && (!this.nearest || dist < this.nearest.dist)) this.nearest = { t, dist };
+      if (dist < 60 && (!this.stream || dist < this.stream.dist)) this.stream = { t, dist };   // 강과 눈을 마을 땅 밖으로 이어 그릴 마을 (earth.js)
       // 계절·눈이 바뀌면 나무 색과 눈 덮인 땅·지붕을 다시
       if (t.g.visible && t.nature) {
         const sea = this.seasonOf(t);

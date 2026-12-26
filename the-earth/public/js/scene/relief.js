@@ -12,7 +12,7 @@ import { mercY } from './terrain.js';
 import { PHONE } from '../device.js';
 
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
-const EQ = 40075.016686;          // 적도 둘레(km)
+export const EQ = 40075.016686;          // 적도 둘레(km)
 export const RINGS = 9;
 export const PATCH_ALT = 1800;    // 이보다 높이 올라가면 다시 매끈한 공
 const NG = PHONE ? 128 : 192;     // 고리 하나의 한 변 (칸)
@@ -46,7 +46,7 @@ const DERIVE = `
     float psi = 3.14159265 * (1.0 - 2.0 * (my0 + vUv.y * myS));
     float m = texM / cosh(psi);                         // 한 칸의 실제 크기 (m)
     vec4 c = rd(vUv); float h0 = dec(c), hl = max(h0, -40.0), d = 1.0 / W;
-    vec2 g1 = vec2(0.0), g2 = vec2(0.0), g3 = vec2(0.0); float op = 0.0, cb = c.b * 2.0;
+    vec2 g1 = vec2(0.0), g2 = vec2(0.0), g3 = vec2(0.0), g4 = vec2(0.0); float op = 0.0, cb = c.b * 2.0;
     bool sea = h0 < -40.0;
     float lo = h0 > 0.0 ? 0.0 : -12000.0;               // 땅에서 잴 때 바다 밑은 0m 로 (바닷가 벼랑이 과장되지 않게)
     for (int i = 0; i < 8; i++) {
@@ -56,16 +56,18 @@ const DERIVE = `
       cb += t1.b + t2.b * 0.5;
       g1 += dir * (h1 - h0); g2 += dir * (h2 - h0); g3 += dir * (h3 - h0);
       if (!sea) {
-        float h4 = H(vUv + dir * d * 12.0), h5 = H(vUv + dir * d * 26.0);
+        float h4 = H(vUv + dir * d * 12.0); g4 += dir * (max(h4, max(lo, -40.0)) - hl); float h5 = H(vUv + dir * d * 26.0);
         float s = max(max(max((h1 - hl) / 1.2, (h2 - hl) / 2.6), max((h3 - hl) / 5.5, (h4 - hl) / 12.0)), (h5 - hl) / 26.0) / m;
         s = max(s, 0.0) * 1.6; op += s / sqrt(1.0 + s * s);
       }
     }
-    g1 *= 0.25 / (1.2 * m); g2 *= 0.25 / (2.6 * m); g3 *= 0.25 / (5.5 * m);
+    g1 *= 0.25 / (1.2 * m); g2 *= 0.25 / (2.6 * m); g3 *= 0.25 / (5.5 * m); g4 *= 0.25 / (12.0 * m);
     // 평평한 땅은 넓게 재서 1m 단위 계단무늬를 없앤다
     // (칸이 클수록 1m 계단의 비탈은 작으므로 넓게 볼 까닭도 줄어든다)
     float q = clamp(45.0 / m, 0.12, 1.0);
     vec2 g = mix(g3, mix(g2, g1, smoothstep(0.05 * q, 0.16 * q, length(g2))), smoothstep(0.012 * q, 0.05 * q, length(g3) + length(g2) * 0.3));
+    // 거의 평평한 벌판(사막·평야)은 더 넓게 재고, 비탈이 거의 없으면 눕힌다 — 1m 계단이 등고선 같은 줄로 보이지 않게
+    if (!sea) { float f3 = length(g3); g = mix(g4 * smoothstep(0.0004 * q, 0.004 * q, length(g4)), g, smoothstep(0.005 * q, 0.020 * q, f3)); }
     // 해안선은 '땅 표시'를 한 번 더 번지게 한 값(cb)이 반이 되는 선으로만 정한다: 바닷가 벼랑이 톱니처럼 깨지지 않게 물가로 갈수록 높이를 눌러 준다
     cb /= 14.0;
     float k = cb * 2.0 - 1.0, hz = min((k > 0.0 ? max(h0, 0.0) : h0) * 0.001, max(k, 0.0) * 0.1 / (1.005 - min(cb, 1.0))) + k * 0.01;
@@ -110,10 +112,9 @@ function ringGeometry(n, rings) {
   return g;
 }
 
-/** 그물의 꼭짓점 셰이더 (earth.js 의 조각 셰이더와 짝) */
-export const PATCH_VERT = `
-  uniform vec2 ringO[${RINGS}]; uniform float ringC[${RINGS}]; uniform vec4 mRef; uniform vec3 fU; uniform vec3 fE; uniform vec3 fN; uniform vec3 p0v;
-  varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec2 vD;
+/** 기준점에서 잰 메르카토르 자리 → 지구 위의 자리 (rel = 기준점에서 잰 km, 돌려주는 값 = 위쪽 방향) */
+export const PLACE_GLSL = `
+  uniform vec4 mRef; uniform vec3 fU; uniform vec3 fE; uniform vec3 fN; uniform vec3 p0v;
   // 기준점에서 잰 자리 d → 기준점의 위·동·북 좌표로 (작은 차이도 정확하게) + 위경도 자리
   vec3 rel; vec2 ll;
   vec3 place(vec2 d) {
@@ -125,7 +126,12 @@ export const PATCH_VERT = `
     ll = vec2(mRef.x + d.x, ph / 3.14159265 + 0.5);
     rel = (fE * e + fN * n + fU * um) * ${R}.0;
     return fE * e + fN * n + fU * (1.0 + um);
-  }
+  }`;
+/** 그물의 꼭짓점 셰이더 (earth.js 의 조각 셰이더와 짝) */
+export const PATCH_VERT = `
+  uniform vec2 ringO[${RINGS}]; uniform float ringC[${RINGS}];
+  varying vec2 vUv; varying vec3 vN; varying vec3 vW; varying vec3 vP; varying vec2 vD; varying float vH;
+  ${PLACE_GLSL}
   void main() {
     int k = int(position.z + 0.5);
     vec2 g = position.xy; float c = ringC[k];
@@ -142,7 +148,7 @@ export const PATCH_VERT = `
       vec2 o = mod(g, 2.0); o.y = -o.y;
       if (o.x + abs(o.y) > 0.5) { float hc = 0.5 * (liftKm(d + o * c, cell, vec2(fract(ll.x), ll.y), far) + liftKm(d - o * c, cell, vec2(fract(ll.x), ll.y), far)); h = mix(h, hc, al); }
     }
-    vUv = ll; vN = dir; vP = dir * ${R}.0; vD = d;
+    vUv = ll; vN = dir; vP = dir * ${R}.0; vD = d; vH = h;
     vec3 v = rel + p0v + dir * h; vW = v;                                    // 카메라에서 잰 자리 (작은 떨림이 없다)
     gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * v, 1.0);
     #include <logdepthbuf_vertex>

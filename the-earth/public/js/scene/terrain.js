@@ -201,7 +201,7 @@ export class TerrainDetail {
       if (!sea) for (let k = 0; k < t.length; k += 3) if (t[k] <= sea0) { sea = true; break; }
     }
     if (!any) return;
-    this.flatten(H, W, w);
+    this.flatten(H, W, w, has);
     const px = new Uint8Array(W * W * 4);
     for (let k = 0, o = 0; k < H.length; k++, o += 4) { const v = H[k]; px[o] = v >> 8; px[o + 1] = v & 255; px[o + 2] = 255; }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (has[j * N + i]) for (let y = 0; y < TS; y++) { let o = ((j * TS + y) * W + i * TS) * 4 + 3; for (let x = 0; x < TS; x++, o += 4) px[o] = 255; }
@@ -237,7 +237,7 @@ export class TerrainDetail {
   }
 
   /** 마을 둘레는 고른 땅으로: 마을은 저마다의 땅(townland.js)을 깔고 앉으므로, 실제 산비탈이 뚫고 나오지 않게 한다 */
-  flatten(H, W, w) {
+  flatten(H, W, w, has) {
     const n = 2 ** w.z, sea0 = OFF * PK;
     for (const t of this.towns) {
       let x = t.mx - w.x0 / n; x -= Math.floor(x);
@@ -248,15 +248,22 @@ export class TerrainDetail {
       if (t.z < 9 && w.z > t.z) {
         const r = Math.max(1, 2500 / m); let s = 0, c = 0;
         for (let j = Math.max(0, cy - r | 0); j <= Math.min(W - 1, cy + r); j++) for (let i = Math.max(0, cx - r | 0); i <= Math.min(W - 1, cx + r); i++) { const v = H[j * W + i]; if (v > sea0) { s += v; c++; } }
-        if (c) { t.elev = s / c; t.z = w.z; }
+        if (c) {
+          t.elev = s / c; t.z = w.z;
+          // 뭍 깊숙한 마을: 둘레에 0m 인 점(강바닥·저지대)이 조금뿐이면 그것도 같이 메운다 — 남겨 두면 고른 들판에 깊은 구덩이가 파인다
+          let wet = 0, all = 0; const q = Math.max(1, R1 / 60 | 0);
+          for (let j = Math.max(0, cy - R1 | 0); j <= Math.min(W - 1, cy + R1); j += q) for (let i = Math.max(0, cx - R1 | 0); i <= Math.min(W - 1, cx + R1); i += q) if (Math.hypot(i - cx, j - cy) < R1 && has[(j / TS | 0) * w.N + (i / TS | 0)]) { all++; if (H[j * W + i] <= sea0) wet++; }
+          t.fill = wet < all * 0.1;
+        }
       }
       if (t.z < 0) continue;
       const el = Math.max(t.elev, sea0 + 4 * PK);
       for (let j = Math.max(0, cy - R1 | 0); j <= Math.min(W - 1, cy + R1); j++) for (let i = Math.max(0, cx - R1 | 0); i <= Math.min(W - 1, cx + R1); i++) {
         const d = Math.hypot(i - cx, j - cy), k = j * W + i;
-        if (d > R1 || H[k] <= sea0) continue;
+        if (d > R1 || H[k] <= sea0 && !t.fill) continue;
         const a = clamp((R1 - d) / (R1 - R0), 0, 1), f = a * a * (3 - 2 * a);
-        H[k] = H[k] + (el - H[k]) * f + 0.5;
+        if (H[k] <= sea0 && f < 0.03) continue;
+        const h0 = Math.max(H[k], sea0); H[k] = h0 + (el - h0) * f + 0.5;
       }
     }
   }

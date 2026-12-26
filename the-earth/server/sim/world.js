@@ -950,7 +950,7 @@ export class World {
     if (cr0) remember(this, me, `어릴 때 '${cr0.name}'을(를) 수없이 ${cr0.kind === 'song' ? '불렀다' : cr0.kind === 'game' ? '하고 놀았다' : '들었다'}`, 5, 0.6, [], 'art');
     think(this, me, pick(['열일곱. 이제 나도 어른이다. 뭘 하며 살까?', '아버지 어머니처럼 살 수도, 전혀 다르게 살 수도 있다.', '세상은 넓다. 이 마을 밖엔 뭐가 있을까.']));
     for (const p of [a, b]) remember(this, p, `${child} ${ga(me.name)} 어느새 열일곱이 되었다`, 5, 0.6, [me.id], 'family');
-    this.news('family', `🌱 ${parentsTxt}의 ${child} ${me.name}(${age}세) — ${this.players[player.id]?.name}의 앤이 자기 삶을 시작한다`, { anns: [me.id, a.id, b.id], country: c.code, sid: s.id }, 2);
+    this.news('family', `🌱 ${parentsTxt}의 ${child} ${me.name}(${Math.floor(age)}세) — ${this.players[player.id]?.name}의 앤이 자기 삶을 시작한다`, { anns: [me.id, a.id, b.id], country: c.code, sid: s.id }, 2);
     this.dirtyAnnMeta.add(me.id); this.dirtyAnnMeta.add(a.id); this.dirtyAnnMeta.add(b.id);
     // 첫날: 처음 하루에 일이 몰려온다 (firstday.js)
     startFirstDay(this, player, me);

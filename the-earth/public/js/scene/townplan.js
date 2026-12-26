@@ -75,6 +75,20 @@ export function planTown({ id, W, roads = {}, blds = [], works = [], era = 0, wa
     nodes.set(nk, q);
     return q;
   };
+  // 물속을 따라가는 길은 없다: 곧게 건너는 길(다리)만 남기고, 물속에서 꺾이거나 끝나는 길은 물가에서 끊는다
+  const cut = new Map();                                                 // 길 → 물에 잠긴 끝 (0 | 1)
+  for (let go = true; go;) {
+    go = false; nodes.clear(); cut.clear();
+    const drop = k => { seg.delete(k); go = true; };
+    for (const k of [...seg.keys()]) {
+      const [o, a, b] = k.split(','), i = +a, j = +b, q0 = node(i, j), q1 = o === 'h' ? node(i + 1, j) : node(i, j + 1), w0 = water(q0.x, q0.z), w1 = water(q1.x, q1.z);
+      if (w0 && w1) { drop(k); continue; }
+      if (!w0 && !w1) continue;
+      const q = w0 ? q0 : q1, d = (o === 'h' ? E : S) + (w0 ? 2 : 0), m = node(q.i + DIR[d][0], q.j + DIR[d][1]);   // 물속 만남에서 맞은편으로 곧장 나가는 길
+      if (q.on[d] && !water(m.x, m.z)) continue;
+      cut.set(k, w0 ? 0 : 1);
+    }
+  }
   const tans = q => {
     if (q.tan) return q.tan;
     const u = DIR.map(([dx, dz]) => { const m = node(q.i + dx, q.j + dz); return norm(m.x - q.x, m.z - q.z); }), out = u.map(v => v.slice());
@@ -114,7 +128,23 @@ export function planTown({ id, W, roads = {}, blds = [], works = [], era = 0, wa
     return e;
   };
   for (const k of seg.keys()) edge(k);
-  const shown = [...seg.keys()].map(edge).filter(e => e.kind !== 'site');
+  /** 물에 잠긴 끝을 물가에서 끊는다 (남는 길이 짧으면 그리지 않는다) */
+  const trim = e => {
+    const end = cut.get(e.key); if (end == null) return e;
+    const len = Math.round(e.len), dry = s => { const p = atLine(e, end ? s : e.len - s); return !water(p[0], p[1]); };
+    let s = 0; while (s < len && dry(s)) s += 2;
+    s -= 9; if (s < 22) return null;
+    const pts = []; for (let n = 0; n <= 36; n++) pts.push(atLine(e, end ? n / 36 * s : e.len - s + n / 36 * s));
+    const p = pts[end ? 36 : 0], tip = { i: 'w', j: 'w', x: p[0], z: p[1], on: [], deg: 1, hi: e.gr, tan: null };
+    return Object.assign({}, e, polyline(pts, e.h), end ? { q1: tip } : { q0: tip });
+  };
+  /** 공사 중인 길: 물속이면 없는 셈 치고, 한쪽이 물에 잠겼으면 물가까지만 닦는다 */
+  const workEdge = k => {
+    const e = edge(k), w0 = water(e.q0.x, e.q0.z), w1 = water(e.q1.x, e.q1.z);
+    if (w0 !== w1 && !cut.has(k)) cut.set(k, w0 ? 0 : 1);
+    return !(w0 && w1) && trim(e) || { ...e, len: 0 };
+  };
+  const shown = [...seg.keys()].map(edge).filter(e => e.kind !== 'site').map(trim).filter(Boolean);
   // 물을 건너는 자리에는 다리를 놓는다: [시작, 끝] (길 위 거리)
   for (const e of shown) {
     e.bridges = [];
@@ -399,14 +429,14 @@ export function planTown({ id, W, roads = {}, blds = [], works = [], era = 0, wa
   { const core = reachR; for (const f of farms) { const d = Math.hypot(f.x, f.z) + Math.max(f.w, f.d) * 0.6; f.lone = d > core + 110; if (!f.lone) reachR = Math.max(reachR, d); } }   // 멀리 떨어진 밭은 따로 그린다
   const crossing = q => q.deg >= 3 || q.deg === 2 && !q.bend && !(q.on[E] && q.on[WW]) && !(q.on[S] && q.on[N]);
   return {
-    P, base, W, edge, seg, shown, node: k => { const [i, j] = k.split(',').map(Number); return node(i, j); }, nodes: () => [...nodes.values()].filter(q => q.deg), crossing, place, farms, lanes, plaza, trees, onWay, onLot, reachR,
+    P, base, W, edge: workEdge, seg, shown, node: k => { const [i, j] = k.split(',').map(Number); return node(i, j); }, nodes: () => [...nodes.values()].filter(q => q.deg && !water(q.x, q.z)), crossing, place, farms, lanes, plaza, trees, onWay, onLot, reachR,
     /** 제자리에서 h 쪽을 볼 때, 그린 자리에서 보는 쪽 */
     dir(x, z, h) { const s = Math.sin(h) * 0.6, c = Math.cos(h) * 0.6, a = P(x - s, z - c), b = P(x + s, z + c); return Math.atan2(b[0] - a[0], b[1] - a[1]); },
     rot: (x, z) => frame(P, x, z),
     /** 네거리의 앉은 각 (신호등) */
     nodeRot(q) { const t = tans(q); let c = 0, s = 0; for (let d = 0; d < 4; d++) if (q.on[d]) { const a = Math.atan2(t[d][1], t[d][0]) - d * Math.PI / 2; c += Math.cos(a); s += Math.sin(a); } return -Math.atan2(s, c); },
     near,
-    works: works.map(w => ({ w, ws: workState(w) })).filter(o => o.ws),
+    works: works.map(w => ({ w, ws: workState(w) })).filter(o => o.ws && workEdge(o.w.segs[o.ws.i]).len),
   };
 }
 

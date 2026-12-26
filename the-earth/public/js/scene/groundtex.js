@@ -97,6 +97,8 @@ export function makeGroundTextures(renderer) {
 /** 땅 색표 (빛 세기와 같은 자리의 '선형' 색). 지구와 마을 땅이 함께 쓴다.
  *  veg 푸름 · dry 메마름 · red 붉은 땅 · alat 위도(절댓값) · aut 단풍 · win 겨울 · r 얼룩(0~1) */
 export const LAND_GLSL = `
+  // 푸른 고장의 비탈은 떨기나무와 풀로 덮이고, 바위는 아주 가파른 벼랑에서만 드러난다 (low: 나무 한계선 아래)
+  float lushK(float veg, float dry, float low) { return smoothstep(0.22, 0.48, veg) * (1.0 - smoothstep(0.45, 0.75, dry)) * low; }
   struct Ground { vec3 forest; vec3 grass; vec3 bare; vec3 rock; vec3 alp; };
   const vec3 SNOWC = vec3(0.80, 0.86, 0.95);
   Ground landColors(float veg, float dry, float red, float alat, float aut, float win, vec2 r) {
@@ -125,4 +127,101 @@ export const LAND_GLSL = `
     // 나무가 못 사는 높은 곳의 풀밭
     G.alp = mix(vec3(0.150, 0.150, 0.066), vec3(0.23, 0.185, 0.115), smoothstep(0.2, 0.6, dry)) * (0.85 + r.x * 0.3);
     return G;
+  }`;
+
+/** 3차원 구름무늬 */
+export const NOISE3_GLSL = `
+  // 격자 번호를 1024 로 감아서 해시한다 — 땅을 아주 가까이서 볼 때(좌표가 수십만 칸) 숫자 정밀도가 무너져 줄무늬가 생기지 않게
+  float hash3(vec3 p){ p = mod(p, 1024.0); p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float noise3(vec3 x){ vec3 i=floor(x); vec3 f=fract(x); f=f*f*(3.0-2.0*f);
+    return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+/** 논밭: 지구(earth.js)와 마을 땅(townland.js)이 같은 자리(메르카토르 자리 × 65536)에서 같은 조각을 그려, 마을 가장자리에서 밭이 끊기지 않는다.
+ *  큰 들(약 500m, 들쭉날쭉한 여러모꼴)마다 결의 방향이 다르고, 그 안을 반듯한 밭뙈기로 나눈다. 들 사이엔 농로, 밭 사이엔 둑 */
+export const FARM_K = 65536;
+export const FIELD_GLSL = `
+${NOISE3_GLSL}
+  const mat3 M3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
+  // 칸 번호를 256 으로 감는다: 기준점(1/256 칸마다)이 바뀌어도 같은 밭이 나온다
+  vec2 hf(vec2 p) { p = mod(p, 256.0); vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+  struct Farm { vec3 col; float dyke; float w; float id; vec2 dir; };
+  // m: 자리 (들 한 칸 = 1) · km: 한 칸의 실제 크기 · px: 화면 한 점의 크기(km) · fall: 추수철 · win: 겨울 정도 · grass: 그 고장의 풀빛
+  Farm farmland(vec2 m, float km, float px, float fall, float win, vec3 grass) {
+    Farm F;
+    m += vec2(sin(m.y * 0.7363) + 0.45 * sin(m.y * 2.0862 + 1.3), sin(m.x * 0.6136 + 0.8) + 0.45 * sin(m.x * 2.3317)) * 0.13;     // 농로를 구불구불하게 (주기 256 의 약수)
+    vec2 c = floor(m), f = m - c, id = c, br = 0.1 + hf(c) * 0.8 - f; float d1 = dot(br, br), d2 = 9.0;      // 제 칸부터
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) if (x != 0 || y != 0) {
+      vec2 g = vec2(float(x), float(y)), nb = max(abs(g + 0.5 - f) - 0.4, 0.0); if (dot(nb, nb) >= d2) continue;      // 아무리 가까워도 지금 것보다 먼 칸은 건너뛴다
+      vec2 r = g + 0.1 + hf(c + g) * 0.8 - f; float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; br = r; id = c + g; } else if (d < d2) d2 = d;
+    }
+    vec2 a = hf(id + 57.0), b = hf(id + 131.0);
+    float an = a.x * 3.1416, wd = mix(0.13, 0.27, b.x), ln = mix(0.32, 0.72, b.y), pick = a.y;
+    vec2 dir = vec2(cos(an), sin(an)), q = vec2(dot(-br, dir), dot(-br, vec2(-dir.y, dir.x)));
+    float j = floor(q.y / ln + 0.5); q.x += (hf(vec2(j + 9.0, pick * 200.0)).x - 0.5) * wd * 1.4;
+    float i = floor(q.x / wd); vec2 e = vec2(min(fract(q.x / wd), 1.0 - fract(q.x / wd)) * wd, (0.5 - abs(q.y / ln + 0.5 - floor(q.y / ln + 0.5) - 0.5)) * ln);
+    vec2 h = hf(id * 3.0 + vec2(i * 7.0 + 11.0, j * 13.0 + 29.0));
+    float wB = smoothstep(px * 2.3, px * 9.0, km), wP = smoothstep(px * 2.0, px * 6.0, km * 0.2);      // 들·밭뙈기가 화면에 보일 만한가
+    vec3 crop = vec3(0.090, 0.160, 0.036), light = vec3(0.185, 0.225, 0.070), soil = vec3(0.190, 0.140, 0.082), gold = vec3(0.33, 0.255, 0.095);
+    // 계절: 봄·여름은 초록, 가을은 누렇게, 겨울은 갈아엎은 흙빛
+    #define CROP(c) ((c) < 0.42 ? crop : (c) < 0.70 ? light : (c) < 0.84 ? soil : gold)
+    vec3 fc = mix(CROP(pick), CROP(h.x), wP * 0.72);
+    fc = mix(fc, mix(gold, soil, step(0.6, mix(pick, h.y, wP))), fall * 0.7);
+    fc = mix(fc, mix(soil, grass, 0.35), win * 0.75);
+    F.col = mix((crop + light) * 0.5, fc, max(wB, 0.16)) * (1.0 + (h.y - 0.5) * 0.24 * wP);
+    float aw = max(px * 1.1, 0.0016) / km, ar = max(px * 1.1, 0.0028) / km;
+    F.dyke = max((1.0 - smoothstep(aw * 0.5, aw * 1.5, min(e.x, e.y))) * wP * 0.8, (1.0 - smoothstep(ar * 0.5, ar * 1.5, (sqrt(d2) - sqrt(d1)) * 0.5)) * wB);   // 둑·농로
+    F.w = wB; F.id = h.x; F.dir = dir;
+    return F;
+  }
+  // 이 고장에 논밭이 얼마나 있나 (flat0: 평평하고 낮은 땅 · valley: 골짜기 바닥 · nz: 큰 얼룩)
+  float farmAmt(float veg, float dry, float ice, float alat, float flat0, float valley, vec2 nz) {
+    float k = flat0 * max(smoothstep(0.16, 0.38, veg), 1.0 - smoothstep(0.42, 0.62, dry)) * (1.0 - smoothstep(0.42, 0.58, veg) * (1.0 - smoothstep(10.0, 20.0, alat))) * (1.0 - smoothstep(0.82, 0.96, veg) * mix(1.0, 0.25, valley * smoothstep(14.0, 28.0, alat))) * (1.0 - smoothstep(0.5, 0.78, dry)) * (1.0 - ice) * (1.0 - smoothstep(54.0, 63.0, alat));
+    // 식생이 옅은데 메마르지도 않은 온대 평야(프랑스·폴란드·팜파스)는 거의 다 밭이다
+    float plain = (1.0 - smoothstep(0.22, 0.5, veg)) * (1.0 - smoothstep(0.44, 0.62, dry)) * smoothstep(22.0, 32.0, alat);
+    return k * smoothstep(0.38, 0.56, nz.x * 0.45 + nz.y * 0.55 + (min(veg, 0.7) - 0.45) * 0.2 * (1.0 - plain) + plain * 0.13);
+  }`;
+
+/** 마을 강까지의 거리(m, 음수 = 강물)와 멀어질수록 가늘어지는 정도 — shared/terrain.js 의 강과 같은 물길 */
+export const RIVER_GLSL = `
+  float riverM(vec2 p, vec4 a, vec4 b) {
+    float c = cos(a.x), s = sin(a.x), u = p.x * c + p.y * s, v = -p.x * s + p.y * c;
+    return abs(v - (a.y + b.x * sin(u / 950.0 + b.y) + b.x * 0.35 * sin(u / 330.0 + b.z))) - a.z * 0.85;
+  }
+  float riverThin(float r) { return smoothstep(2400.0, 10500.0, r) * 40.0; }`;
+
+/** 마을 앞바다의 물가 (shared/terrain.js 의 해안과 같은 셈): 바다 쪽으로 들어간 거리(m) */
+export const SHORE_GLSL = `
+  float th2(int ix, int iy, int s) { uint h = uint(ix) * 374761393u ^ uint(iy) * 668265263u ^ uint(s) * 1442695041u; h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u; return float(h) / 4294967296.0; }
+  float tvn(vec2 p, int s) { vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f); int x = int(i.x), y = int(i.y);
+    float a = th2(x, y, s), b = th2(x + 1, y, s), c = th2(x, y + 1, s), d = th2(x + 1, y + 1, s);
+    return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y; }
+  float shoreM(vec2 p, vec4 co, int seed) { float v = 0.0, a = 0.5, f = 1.0; for (int i = 0; i < 5; i++) { v += a * tvn(p / 650.0 * f, seed + 21 + i * 17); a *= 0.5; f *= 2.03; } return dot(p, co.xy) - co.w + (v / 0.96875 - 0.5) * 760.0; }`;
+
+/** 어디에 숲이 있나 — 지구 그림(earth.js)과 가까이서 서는 나무(wildwood.js)가 같은 셈을 쓴다 */
+export const WOOD_GLSL = `
+  // 사람 사는 골짜기 바닥은 들판이 된다
+  float valleyK(float sw, float hk) { return (1.0 - smoothstep(0.025, 0.10, sw)) * (1.0 - smoothstep(0.7, 1.8, hk)); }
+  // 식생 + 얼룩으로 덩어리지고, 비탈엔 더 남아 있다 (열대 우림과 북쪽 침엽수림은 바닥까지 숲). steep: 비탈져서 남은 정도 · gy: 북쪽 비탈
+  float woodBase(float veg, float dry, float alat, float hemi, float steep, float gy, float valley, vec3 n) {
+    return veg + (n.x - 0.5) * 0.24 + (n.y - 0.5) * 0.46 + (n.z - 0.5) * 0.24 + steep * 0.40 * (1.0 - smoothstep(0.08, 0.36, dry)) + (1.0 - smoothstep(12.0, 22.0, alat)) * 0.30 * smoothstep(0.3, 0.5, veg) - valley * mix(0.12, 0.55, smoothstep(12.0, 28.0, alat)) * (1.0 - 0.8 * smoothstep(50.0, 58.0, alat)) - max(-gy * hemi, 0.0) * 0.12;
+  }
+  float woodAmt(float veg, float dry, float alat, float hemi, float sw, float gy, float valley, vec3 n) { return woodBase(veg, dry, alat, hemi, smoothstep(0.05, 0.22, sw), gy, valley, n); }
+  // 나무 한계선: 추운 고장일수록 낮다
+  float lineKm(float alat) { return mix(3.9, 0.35, smoothstep(22.0, 68.0, alat)); }
+  float treeLine(float alat, float hk, float n) { float tl = lineKm(alat); return 1.0 - smoothstep(tl - 0.35, tl + 0.15, hk + (n - 0.5) * 0.5); }`;
+
+/** 공기: 멀리 있는 땅일수록 푸르스름하게 물든다. 공기는 낮은 곳에 짙으므로, 높이서 내려다보면 맑고 낮게 멀리 보면 뿌옇다 */
+export const AIR_GLSL = `
+  // 달빛: 마을 높이로 내려오면 마을의 밤빛(scene.js 의 LIT.night)과 같은 밝기로
+  vec3 moonK(float alt) { return mix(vec3(0.05, 0.065, 0.11), vec3(0.085, 0.20, 0.48), smoothstep(60.0, 6.0, alt)); }
+  vec3 airTint(vec3 c, float dist, float land, float alt, float sunUp) {
+    float lowK = smoothstep(420.0, 60.0, alt);
+    if (lowK <= 0.0) return c;
+    vec3 hzc = mix(vec3(0.012, 0.018, 0.03), vec3(0.50, 0.66, 0.86), smoothstep(-0.12, 0.18, sunUp));
+    hzc = mix(hzc, vec3(0.85, 0.55, 0.38), smoothstep(0.3, 0.0, abs(sunUp)) * smoothstep(-0.15, 0.05, sunUp) * 0.45);
+    float hc = max(alt, 1.0) / 9.0;
+    float tau = dist / mix(30.0, 330.0, smoothstep(0.3, 3.0, alt)) * (1.0 - exp(-hc)) / hc * lowK;
+    vec3 T = exp(-tau * vec3(0.72, 1.0, 1.45));
+    return c * T + hzc * (1.0 - T) * mix(1.0, 0.92, land);
   }`;
