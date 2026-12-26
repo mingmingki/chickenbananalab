@@ -392,7 +392,7 @@ function refreshCountryInfo() {
   if (selectedIdx < 0) return;
   const c = geo.countries[selectedIdx];
   const st = state.countries.get(c.code);
-  const players = [...state.players.values()].filter(p => p.country === c.code);
+  const players = [...state.players.values()].filter(p => p.country === c.code && p.anns);
   const card = $('#country-card');
   card.classList.remove('hidden');
   const tribes = (st?.tribes || []).filter(t => !t.gone);

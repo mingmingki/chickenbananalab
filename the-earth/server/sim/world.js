@@ -1521,7 +1521,7 @@ export class World {
     const d = dateOf(this.clock);
     return {
       id: this.id, name: this.name, created: this.created, timeScale: this.timeScale, clock: this.clock,
-      date: `${d.year}년 ${d.month}월 ${d.day}일`, players: Object.keys(this.players).length, population: alive,
+      date: `${d.year}년 ${d.month}월 ${d.day}일`, players: Object.values(this.players).filter(p => p.anns.length).length, population: alive,   // 앤을 보낸 사람만 센다 (시작하다 만 손님은 빼고)
       countries: Object.keys(this.countries).length, paused: !!this.paused,
     };
   }
