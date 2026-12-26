@@ -10532,3 +10532,7 @@ def discovery_privacy(request):
 
 def english_privacy(request):
     return render(request, "core/english_privacy.html")
+
+
+def passport_privacy(request):
+    return render(request, "core/passport_privacy.html")
