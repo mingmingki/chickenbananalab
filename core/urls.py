@@ -391,6 +391,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("privacy/pdf/", views.pdf_privacy, name="pdf_privacy"),
     path("privacy/discovery/", views.discovery_privacy, name="discovery_privacy"),
     path("privacy/english/", views.english_privacy, name="english_privacy"),
+    path("privacy/passport/", views.passport_privacy, name="passport_privacy"),
     path("dashboard/ai-auto-writer/", views.ai_auto_writer_manage, name="ai_auto_writer_manage"),
     path("post/<int:post_id>/generate-shorts/", views.post_generate_shorts, name="post_generate_shorts"),
 ]
