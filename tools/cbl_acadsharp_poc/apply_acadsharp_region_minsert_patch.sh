@@ -15,8 +15,8 @@ here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 # then the AC1018 MLEADER layout (R2007- arrowhead count, has-contents-block bit),
 # then the attributes of DXF files that name the block, not the INSERT, as owner,
 # then the block, attributes, colours and angles of MULTILEADERs in DXF, then the
-# clip shape of VIEWPORTs in DXF.
-for patch_file in "$here/acadsharp-region-minsert.patch" "$here/acadsharp-unicode-escape.patch" "$here/acadsharp-xrecord-text.patch" "$here/acadsharp-text-height-zero.patch" "$here/acadsharp-sortents-key.patch" "$here/acadsharp-legacy-text-lengths.patch" "$here/acadsharp-dxf-codepage-ansi949.patch" "$here/acadsharp-misdeclared-utf8.patch" "$here/acadsharp-region-sab.patch" "$here/acadsharp-writer-lookups.patch" "$here/acadsharp-mleader-ac1018.patch" "$here/acadsharp-dxf-attribute-owner.patch" "$here/acadsharp-mleader-dxf-block.patch" "$here/acadsharp-dxf-viewport-clip.patch"; do
+# clip shape of VIEWPORTs in DXF, then writing 3DSOLID/BODY and edited ACIS data.
+for patch_file in "$here/acadsharp-region-minsert.patch" "$here/acadsharp-unicode-escape.patch" "$here/acadsharp-xrecord-text.patch" "$here/acadsharp-text-height-zero.patch" "$here/acadsharp-sortents-key.patch" "$here/acadsharp-legacy-text-lengths.patch" "$here/acadsharp-dxf-codepage-ansi949.patch" "$here/acadsharp-misdeclared-utf8.patch" "$here/acadsharp-region-sab.patch" "$here/acadsharp-writer-lookups.patch" "$here/acadsharp-mleader-ac1018.patch" "$here/acadsharp-dxf-attribute-owner.patch" "$here/acadsharp-mleader-dxf-block.patch" "$here/acadsharp-dxf-viewport-clip.patch" "$here/acadsharp-modeler-write.patch"; do
   patch -d "$fork_root" -p1 --forward < "$patch_file"
 done
-printf '%s\n' "Applied ACadSharp REGION/MINSERT, unicode-escape, xrecord-text, text-height-zero, sortents-key, legacy-text-lengths, dxf-codepage-ansi949, misdeclared-utf8, region-sab, writer-lookups, mleader-ac1018, dxf-attribute-owner, mleader-dxf-block and dxf-viewport-clip patches to $fork_root"
+printf '%s\n' "Applied ACadSharp REGION/MINSERT, unicode-escape, xrecord-text, text-height-zero, sortents-key, legacy-text-lengths, dxf-codepage-ansi949, misdeclared-utf8, region-sab, writer-lookups, mleader-ac1018, dxf-attribute-owner, mleader-dxf-block, dxf-viewport-clip and modeler-write patches to $fork_root"

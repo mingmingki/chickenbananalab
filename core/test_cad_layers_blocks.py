@@ -264,6 +264,7 @@ class CadDwgBlockTests(SimpleTestCase):
     PAGE = """
         window.cblIsDimV1 = function(){ return false; };
         window.cblIsBlockChildV1 = function(s){ return !!s.owner || !!s.rendererOnly; };
+        window.cblBlockKeyV1 = function(s){ return s.cblBlockKey || s.ownerSourceHandle || s.owner || ''; };
         window.cblMakeStandaloneShapeV1 = function(c){ delete c.handle; delete c.sourceHandle; delete c.owner; return c; };
         window.cblBlockHasPartsV1 = function(){ return true; };
         window.cblShowByLayerV1 = function(c, l){ c.stroke = l.color; };
@@ -470,7 +471,7 @@ class CadLayerBlockWiringTests(SimpleTestCase):
     def test_each_drawing_tab_keeps_its_linetypes(self):
         self.assertIn("window.CBL_FREE_DWG_LINETYPES_V1 = typeof window.cblDxfLinetypesV1 === 'function' ? window.cblDxfLinetypesV1(result && result.dxf) : null;", self.html)
         self.assertIn("window.CBL_FREE_DWG_BLOCK_NAMES_V1 = typeof window.cblDxfTableNamesV1 === 'function' ? window.cblDxfTableNamesV1(result && result.dxf, 'BLOCK_RECORD') : null;", self.html)
-        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1','CBL_FREE_DWG_SHEETS_V1','CBL_FREE_DWG_XREFS_V1'];", self.html)
+        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1','CBL_FREE_DWG_SHEETS_V1','CBL_FREE_DWG_SPACES_V1','CBL_FREE_DWG_XREFS_V1','CBL_FREE_DWG_OPENED_SHAPES_V1','CBL_FREE_DWG_OPENED_FILE_V1'];", self.html)
         # So are the blocks made in it.
         self.assertIn("st.ownBlocks = clone(window.cblOwnBlocksV1 || {});", self.html)
         self.assertIn("window.cblOwnBlocksV1 = clone(st.ownBlocks || {});", self.html)

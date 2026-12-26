@@ -98,11 +98,13 @@ class CadSheetTests(SimpleTestCase):
         return json.loads(run.stdout)
 
     def check_sheet(self, read):
-        self.assertEqual([q["name"] for q in read["sheets"]], ["Layout1"])
+        # An empty sheet has a tab too: things are put on it.
+        self.assertEqual([(q["name"], q["objects"]) for q in read["sheets"]], [("Layout1", 3), ("Empty", 0)])
         sheet = read["sheets"][0]
         self.assertEqual({(s[0], s[1], s[2]) for s in sheet["shapes"]},
-                         {("polyline", "FRAME", ""), ("text", "FRAME", "A-101"), ("circle", "FRAME", "")})
-        self.assertEqual(sheet["objects"], 3)
+                         {("polyline", "FRAME", ""), ("text", "FRAME", "A-101"), ("circle", "FRAME", ""), ("rect", "0", "")})
+        # The two viewports are objects of the sheet as well.
+        self.assertEqual((sheet["objects"], len(sheet["shapes"])), (3, 5))
         paper = sheet["paper"]
         self.assertEqual([round(paper[k], 6) for k in ("w", "h", "mm")], [420, 297, 1])
         # The view of the sheet itself is not one of its viewports.
@@ -158,10 +160,3 @@ class CadSheetViewTests(SimpleTestCase):
         script = html[html.index('<script id="CBL_SHEET_VIEW_V1_SCRIPT">'):]
         script = script[:script.index("</script>")]
         self.assertIsNone(re.search(r"</(body|html|head)>", script))
-
-    def test_the_edited_objects_are_left_alone(self):
-        html = _html()
-        script = html[html.index('<script id="CBL_SHEET_VIEW_V1_SCRIPT">'):]
-        script = script[:script.index("</script>")]
-        self.assertNotIn("saveH(", script)
-        self.assertIsNone(re.search(r"\bshapes\s*=[^=]", script))

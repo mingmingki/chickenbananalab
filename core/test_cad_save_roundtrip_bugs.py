@@ -426,7 +426,7 @@ class CadEmptyDrawingSaveTests(SimpleTestCase):
         flow = html[start:start + 6000]
         self.assertIn("if(pack.emptiesDrawing&&", flow)
         self.assertIn("window.confirm(", flow[:flow.index("var fd=new FormData()")])
-        self.assertEqual(html.count("shapes:pack.mappedShapes,allowEmpty:pack.emptyModel===true"), 3)
+        self.assertEqual(html.count("shapes:pack.mappedShapes,spaces:pack.mappedSpaces,allowEmpty:pack.emptyModel===true"), 3)
 
 
 @skipUnless(NODE, "node is required to execute the CAD save helpers")

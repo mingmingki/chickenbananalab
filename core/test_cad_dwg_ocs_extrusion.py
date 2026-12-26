@@ -180,17 +180,24 @@ class CadDwgOcsExtrusionTests(SimpleTestCase):
                 copy = after.entitydb[handles[str(index)]]
                 self.assertDrawnAs(copy, self.moved(layer, matrix), "copy " + layer)
 
-    def test_tilted_objects_move_but_other_edits_are_refused(self):
+    def test_tilted_arcs_turn_scale_and_mirror_as_arcs(self):
+        """A turned tilted arc was refused, then saved as a polyline."""
+        arc = self.on("ARC_TILT")
+        for name, matrix in (("turned", TURN), ("mirrored", MIRROR), ("scaled", [0, 2, -2, 0, 10, 20])):
+            with self.subTest(name):
+                after, _ = self.saved([{"type": "transform", "handle": arc.dxf.handle, "entity": "ARC", "matrix": matrix}])
+                changed = self.on("ARC_TILT", after)
+                self.assertEqual((changed.dxftype(), changed.dxf.handle), ("ARC", arc.dxf.handle))
+                self.assertDrawnAs(changed, self.moved("ARC_TILT", matrix), name)
+
+    def test_tilted_objects_move_but_a_new_shape_is_refused(self):
         arc = self.on("ARC_TILT")
         after, handles = self.saved([{"type": "add_copy", "copyOf": arc.dxf.handle, "matrix": MOVE, "clientShapeId": "c0"}])
         self.assertDrawnAs(after.entitydb[handles["0"]], self.moved("ARC_TILT", MOVE), "moved copy")
-        for op in ({"type": "update", "entity": "ARC", "handle": arc.dxf.handle, "layer": "ARC_TILT", "center": [0, 0, 0], "radius": 100,
-                    "startAngle": 0, "endAngle": 1},
-                   {"type": "transform", "handle": arc.dxf.handle, "entity": "ARC", "matrix": TURN}):
-            with self.subTest(op["type"]):
-                response = self.save([op])
-                self.assertNotEqual(response.status_code, 200)
-                self.assertIn("3D로 기울어진", json.loads(response.content)["error"])
+        response = self.save([{"type": "update", "entity": "ARC", "handle": arc.dxf.handle, "layer": "ARC_TILT", "center": [0, 0, 0],
+                               "radius": 100, "startAngle": 0, "endAngle": 1}])
+        self.assertNotEqual(response.status_code, 200)
+        self.assertIn("3D로 기울어진", json.loads(response.content)["error"])
 
     def test_plain_objects_are_unchanged_by_the_conversion(self):
         arc = self.on("ARC_REF")

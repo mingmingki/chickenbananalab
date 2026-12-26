@@ -15,13 +15,14 @@ from .test_cad_entity_display import _single_model_module
 # The reader and the reference script of the page, with the little they need around them.
 HARNESS = r"""
 const fs = require('fs'), path = require('path');
-globalThis.window = globalThis;
+globalThis.window = globalThis; globalThis.addEventListener = () => {};
 const element = () => ({style: {}, addEventListener() {}, appendChild() {}, remove() {}});
 globalThis.document = {getElementById: id => id === 'carea' ? element() : null, querySelectorAll: () => [], addEventListener() {}, createElement: element};
 globalThis.setTimeout = () => 0; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => 0;
 console.log = () => {};
 globalThis.parseDXF = () => []; globalThis.requestCadRenderV1 = () => {};
 globalThis.cblRenderTransformScaleV1 = 1; globalThis.hints = []; globalThis.setHint = t => hints.push(t);
+globalThis.cblOpenedLayerNameV1 = l => String(l && l._cblDwgName || l && l.name || '');
 globalThis.cblShapeOwnStyleV1 = s => ({color: s.cblRawAci != null && ![0, 256].includes(Number(s.cblRawAci))});
 globalThis.cblGetCullBBV1 = s => {
   const p = s.pts || (s.type === 'line' ? [{x: s.x1, y: s.y1}, {x: s.x2, y: s.y2}] : s.r ? [{x: s.cx - s.r, y: s.cy - s.r}, {x: s.cx + s.r, y: s.cy + s.r}] : [{x: s.x, y: s.y}]);

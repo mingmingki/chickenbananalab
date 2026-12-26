@@ -4614,6 +4614,7 @@ function drawShape(s,isSel,blockPath){
  // normal shape fill path: HATCH/SOLID/filled primitives could otherwise
  // flood the viewport with their selection color.
  if(isSel)isSel=false;
+ if(s.cblHiddenV1||window.cblSheetViewV1&&window.cblSheetViewV1.skips(s)){ctx.restore();return;}
  // A hatch shows its fill; its outlines are other objects' lines, if any.
  if(s.cblHatchOutlineV1||!cblIsDisplayableShapeV1(s)){ctx.restore();return;}
  if(s.type==='group'){s.ch.forEach(function(c){drawShape(c,isSel,blockPath);});if(isSel)drawGBox(s);ctx.restore();return;}
@@ -4940,6 +4941,13 @@ function getKP(s){
  return[];
 }
 
+// What an object that is drawn as pieces is called.
+window.cblOwnerNamesV1={DIMENSION:'치수',LEADER:'지시선',MULTILEADER:'다중 지시선',HATCH:'해치','3DSOLID':'3D 솔리드',REGION:'영역',BODY:'3D 바디',MESH:'메시',POLYFACE:'다면 메시',POLYGONMESH:'다각형 메시'};
+// The name of the only object among the pieces, or ''.
+window.cblOneObjectNameV1=function(list){
+ var first=list&&list[0],key=first&&first.cblOwnerTypeV1?cblBlockKeyV1(first):'';
+ return key&&list.every(function(s){return cblBlockKeyV1(s)===key;})?window.cblOwnerNamesV1[String(first.cblOwnerTypeV1)]||'':'';
+};
 // ===== MOUSE =====
 function cblSelectionTypeV1(s){
  var raw=s&&((s.type!=null&&s.type!=='')?s.type:s.rawDxfType);
@@ -5129,6 +5137,10 @@ function cblRekeyCopiedBlocksV1(copies){
 // Text rotation: the renderer reads rot (radians) before a bare rotation (degrees),
 // while DWG save reads rotation as radians, so keep both in radians.
 function cblSetTextRotationV1(s,rad){s.rot=rad;s.rotation=rad;if(s.rotationRad!=null)s.rotationRad=rad;}
+// The name a layer has in the drawing that was opened ('' for one made since).
+function cblOpenedLayerNameV1(l){
+ return String(l._cblOpenedName!==undefined?l._cblOpenedName:(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name||'');
+}
 // The objects of a block of the opened file, on the layers they have now.  Each says
 // which object of which block it is (cblFromBlockV1); at: see the importer's blockShapes.
 function cblFileBlockShapesV1(name,at){
@@ -5138,7 +5150,7 @@ function cblFileBlockShapesV1(name,at){
  try{window.layers=[];window.cblApplyOriginalSourceStyleAuditV1(list,window.CBL_CAD_SOURCE_LAYER_MANIFEST_V1);}catch(e){}
  window.layers=now;kept.forEach(function(k){window[k[0]]=k[1];});
  var byName={};
- (now||[]).forEach(function(l){var f=(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;byName[String(f).toLowerCase()]=l;});
+ (now||[]).forEach(function(l){byName[cblOpenedLayerNameV1(l).toLowerCase()]=l;});
  list.forEach(function(s){
   var l=byName[String(s.cblSourceLayerName||'0').toLowerCase()]||byName['0'],h=s.cblOwnerTypeV1?s.ownerSourceHandle:cblIsBlockChildV1(s)?'':s.sourceHandle;
   if(l){s.layId=l.id;if(typeof window.cblShowByLayerV1==='function')window.cblShowByLayerV1(s,l);}
@@ -6113,6 +6125,8 @@ cvs.addEventListener('dblclick',function(e){
   if(cblOpenTextEditV1(wp,hit))return;
   if(hit&&(String(hit.type||'').toLowerCase()==='text'||String(hit.type||'').toLowerCase()==='mtext')&&String(hit.rawDxfType||'').toUpperCase()!=='DIMENSION'&&!cblBlockKeyV1(hit)){sel=[hit];showTed(wp,hit);render();return;}
   if(hit&&cblBlockKeyV1(hit)&&cblIsBlockChildV1(hit)&&(String(hit.type||'').toLowerCase()==='text'||String(hit.type||'').toLowerCase()==='mtext')){setHint('블록 안의 글자는 분해(X)한 뒤 수정할 수 있습니다');return;}
+  // Into the model through a viewport.
+  if((!hit||hit.cblViewV1||hit.type==='hatchfill')&&window.cblSheetViewV1&&window.cblSheetViewV1.into(wp))return;
   // 그리드 버블 더블클릭 → 라벨 수정
   if(hit&&hit.type==='cadgrid'){
    var br=14/vScale;
@@ -6235,8 +6249,10 @@ function ungroupSel(){var gs=sel.filter(function(s){return s.type==='group';});i
 function dupSel(){if(!sel.length)return;var d=cblRekeyCopiedBlocksV1(sel.map(function(s){var c=cloneJ(s);mvS(c,20,-20);return c;}));d.forEach(function(c){shapes.push(c);});sel=d;saveH();updUI();requestCadRenderV1();}
 function doArrayDup(){if(!sel.length){setHint('배열복제: 객체 선택');return;}var cols=parseInt(document.getElementById('arrC').value)||3,rows=parseInt(document.getElementById('arrR').value)||3,gx=parseFloat(document.getElementById('arrGX').value)||20,gy=parseFloat(document.getElementById('arrGY').value)||20,orig=sel.slice(),bb=getBB(orig[0]),news=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){if(r===0&&c===0)continue;news=news.concat(cblRekeyCopiedBlocksV1(orig.map(function(s){var d=cloneJ(s);mvS(d,c*(bb.w+gx),-r*(bb.h+gy));return d;})));}news.forEach(function(d){shapes.push(d);});saveH();updUI();requestCadRenderV1();}
 function delSel(){if(!sel.length)return;shapes=shapes.filter(function(s){return sel.indexOf(s)<0;});sel=[];saveH();updUI();requestCadRenderV1();}
-function copySel(){clip=cloneJ(sel);setHint(clip.length+'개 복사됨');}
-function pasteSel(){if(!clip.length)return;var d=cblRekeyCopiedBlocksV1(clip.map(function(s){var c=cloneJ(s);mvS(c,20,-20);return c;}));d.forEach(function(c){shapes.push(c);});sel=d;saveH();updUI();requestCadRenderV1();}
+function cblClipSpaceV1(){var c=window.cblSheetViewV1&&window.cblSheetViewV1.current();return c?c.sheet.block:'';}
+function copySel(){clip=cloneJ(sel);cblClipFromV1=cblClipSpaceV1();setHint(clip.length+'개 복사됨');}
+var cblClipFromV1='';
+function pasteSel(){if(!clip.length)return;if(cblClipFromV1!==cblClipSpaceV1()){cblEditV2.start('PASTE');return;}var d=cblRekeyCopiedBlocksV1(clip.map(function(s){var c=cloneJ(s);mvS(c,20,-20);return c;}));d.forEach(function(c){shapes.push(c);});sel=d;saveH();updUI();requestCadRenderV1();}
 // The buttons and menus of these commands start them in the command engine (CBL_EDIT_COMMANDS_V2).
 function startCopy(){cblEditV2.start('CO');}
 function startMirror(){cblEditV2.start('MI');}
@@ -6247,6 +6263,7 @@ function applyMirror(shps,pt1,pt2){
  var dx=pt2.x-pt1.x,dy=pt2.y-pt1.y,len2=dx*dx+dy*dy||1;
  function mPt(p){var t=((p.x-pt1.x)*dx+(p.y-pt1.y)*dy)/len2;return{x:2*(pt1.x+t*dx)-p.x,y:2*(pt1.y+t*dy)-p.y};}
  function mS(s){var c=cloneJ(s);
+  if(c.cblViewV1)return cblViewTurnV1(c,mPt,ang,true);
   if(c.type==='line'){var a=mPt({x:c.x1,y:c.y1}),b=mPt({x:c.x2,y:c.y2});c.x1=a.x;c.y1=a.y;c.x2=b.x;c.y2=b.y;}
   else if(c.type==='rect')cblRectMapV1(c,mPt,Math.abs(Math.sin(4*Math.atan2(dy,dx)))<1e-9);
   else if(c.type==='circle'||c.type==='arc'){var nc=mPt({x:c.cx,y:c.cy});c.cx=nc.x;c.cy=nc.y;
@@ -6269,6 +6286,35 @@ function applyMirror(shps,pt1,pt2){
   return c;
  }var ang=Math.atan2(dy,dx);return shps.map(mS);
 }
+// CBL_VIEWPORT_SHAPE_V1: a viewport of a sheet is its frame -- a rectangle, or the outline
+// it is seen through -- with what it shows of the model in cblViewV1: the centre of the
+// view (cx, cy) of the target (tx, ty), turned by twist, k model units for one of the
+// sheet.  The frame never stands at a slant, and what it shows is never mirrored.
+function cblViewFrameV1(s){
+ if(s.type==='circle')return{x:s.cx-s.r,y:s.cy-s.r,w:2*s.r,h:2*s.r};
+ if(s.type==='polyline'){var b=cblPolylineBoundsV1(s);if(b)return{x:b.x,y:b.y,w:b.w,h:b.h};}
+ var x=Number(s.x)||0,y=Number(s.y)||0,w=Number(s.w)||0,h=Number(s.h)||0;
+ return{x:Math.min(x,x+w),y:Math.min(y,y+h),w:Math.abs(w),h:Math.abs(h)};
+}
+// Its frame was changed alone: what it shows stays where it lies on the sheet.
+function cblViewStayV1(s,was){
+ var f=cblViewFrameV1(s),v=s.cblViewV1;
+ s.cblViewV1=Object.assign({},v,{cx:v.cx+(f.x+f.w/2-was.x-was.w/2)*v.k,cy:v.cy+(f.y+f.h/2-was.y-was.h/2)*v.k});
+}
+// Turned by rad or mirrored (f: where a point of the sheet goes): what it shows turns with
+// it.  A plain frame stays upright, turned by the nearest quarter (m: a mirror of the eighth).
+function cblViewTurnV1(s,f,rad,mirror){
+ var b=cblViewFrameV1(s),m={x:b.x+b.w/2,y:b.y+b.h/2},to=f(m),v=s.cblViewV1,a=mirror?Math.round(rad/(Math.PI/4))*Math.PI/2:Math.round(rad/(Math.PI/2))*Math.PI/2,c=Math.round(Math.cos(a)),q=Math.round(Math.sin(a));
+ if(s.type==='circle'){var o=f({x:s.cx,y:s.cy});s.cx=o.x;s.cy=o.y;}
+ else if(s.type==='polyline')s.pts=s.pts.map(function(p){var r=f(p);if(p.bulge)r.bulge=mirror?-p.bulge:p.bulge;return{x:r.x,y:r.y,...(r.bulge?{bulge:r.bulge}:{})};});
+ else cblRectMapV1(s,function(p){var x=p.x-m.x,y=p.y-m.y;return mirror?{x:to.x+c*x+q*y,y:to.y+q*x-c*y}:{x:to.x+c*x-q*y,y:to.y+q*x+c*y};},true);
+ var z=cblViewFrameV1(s),dx=z.x+z.w/2-to.x,dy=z.y+z.h/2-to.y;
+ if(mirror){a=0;c=1;q=0;}
+ else if(Math.abs(rad-a)>1e-9){a=rad;c=Math.cos(a);q=Math.sin(a);}
+ if(Math.abs(dx)+Math.abs(dy)<1e-9*(1+z.w+z.h))dx=dy=0;
+ if(a||dx||dy)s.cblViewV1=Object.assign({},v,{twist:Math.atan2(Math.sin(v.twist+a),Math.cos(v.twist+a)),cx:c*v.cx-q*v.cy+dx*v.k,cy:q*v.cx+c*v.cy+dy*v.k});
+ return s;
+}
 // Map a rectangle's corners.  A quarter turn (or a 45° mirror) keeps it a
 // rectangle; any other angle makes it a closed polyline, which is how it is
 // saved to the DWG (LWPOLYLINE) anyway.
@@ -6287,6 +6333,7 @@ function cblRectMapV1(s,f,keepRect){
 function cblRotateShapeV1(s,rad,c){
  var cos=Math.cos(rad),sin=Math.sin(rad);
  function rPt(p){var dx=p.x-c.x,dy=p.y-c.y;return{x:c.x+dx*cos-dy*sin,y:c.y+dx*sin+dy*cos};}
+ if(s.cblViewV1){cblViewTurnV1(s,rPt,rad);return;}
  if(s.type==='line'){var a=rPt({x:s.x1,y:s.y1}),b=rPt({x:s.x2,y:s.y2});s.x1=a.x;s.y1=a.y;s.x2=b.x;s.y2=b.y;}
  else if(s.type==='rect')cblRectMapV1(s,rPt,Math.abs(Math.sin(2*rad))<1e-9);
  else if(s.type==='circle'||s.type==='arc'){var nc2=rPt({x:s.cx,y:s.cy});s.cx=nc2.x;s.cy=nc2.y;if(s.type==='arc'){s.a1+=rad;s.a2+=rad;}}
@@ -6319,6 +6366,8 @@ function cblScaleDimTextV1(text,f){
 // Makes s f times as large around c.
 function cblScaleShapeV1(s,f,c){
  function sP(p){return{x:c.x+(p.x-c.x)*f,y:c.y+(p.y-c.y)*f};}
+ // A viewport keeps showing the same, larger.
+ if(s.cblViewV1&&f)s.cblViewV1=Object.assign({},s.cblViewV1,{k:s.cblViewV1.k/Math.abs(f)});
  if(s.type==='line'){var a=sP({x:s.x1,y:s.y1}),b=sP({x:s.x2,y:s.y2});s.x1=a.x;s.y1=a.y;s.x2=b.x;s.y2=b.y;}
  else if(s.type==='rect'){var nc=sP({x:s.x,y:s.y});s.x=nc.x;s.y=nc.y;s.w*=f;s.h*=f;}
  else if(s.type==='circle'||s.type==='arc'){var nc2=sP({x:s.cx,y:s.cy});s.cx=nc2.x;s.cy=nc2.y;s.r*=f;}
@@ -6567,6 +6616,7 @@ var PAPER={a4p:{w:794,h:1123,lbl:'A4 세로'},a4l:{w:1123,h:794,lbl:'A4 가로'}
  a2p:{w:1587,h:2245,lbl:'A2 세로'},a1l:{w:2380,h:1587,lbl:'A1 가로'}};
 
 function showPrintModal(){
+ if(window.cblSheetViewV1&&window.cblSheetViewV1.current()){window.cblSheetViewV1.printHere();return;}
  showModal('printModal');
  setTimeout(updatePrintPreview,100);
 }
@@ -6767,9 +6817,9 @@ window.cblBuildFullDxfBlockSnapIndexV1=cblBuildFullDxfBlockSnapIndexV1;
 window.cblInstallFullDxfBlockSnapV1=cblInstallFullDxfBlockSnapV1;
 
 // ===== FILE =====
-function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
-function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
-function fileSave(){var d=JSON.stringify({shapes:shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
+function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;if(window.cblSheetViewV1)window.cblSheetViewV1.close();shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
+function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(window.cblSheetViewV1)window.cblSheetViewV1.close();shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
+function fileSave(){var d=JSON.stringify({shapes:(window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
 function filePrint(){var u=cvs.toDataURL('image/png');var w=window.open('','_blank');if(!w){alert('팝업을 허용하세요');return;}w.document.write('<html><head><title>ABCHICKEND CAD</title><style>body{margin:0}img{max-width:100%;max-height:100%}</s'+'tyle></head><body><img src="'+u+'" onload="window.print()"/></bo'+'dy></html>');w.document.close();}
 function filePrintFit(){
@@ -7390,7 +7440,7 @@ function execCmd(val){
  // 도구 명령어
  var tmap={GR:'cadgrid',GRID:'cadgrid',DAN:'dimangle2',L:'line',LINE:'line',PL:'polyline',POLYLINE:'polyline',C:'circle',CIRCLE:'circle',A:'arc',ARC:'arc',D:'dimlinear',DLI:'dimlinear',DAL:'dimaligned',T:'text',TEXT:'text',V:'select',SELECT:'select',REC:'rect',RECTANGLE:'rect'};
  if(tmap[v]){setTool(tmap[v]);return;}
- var fmap={XA:xAttach,XATTACH:xAttach,XO:xOverlay,XD:xDetach,XDETACH:xDetach,XR:xReload,XBIND:xBind,HOME:resetView,U:doUndo,UNDO:doUndo,REDO:doRedo,ZA:zoomFit,ZE:zoomFit,G:groupSel,B:makeBlock,I:startInsert,LAYUNISO:layuniso,LAYON:layon,LAYMCH:laymch,SAVE:fileSave,OPEN:fileOpen,NEW:fileNew,PRINT:filePrint,CALC:runCalc};
+ var fmap={XOPEN:function(){window.cblXrefV1.openChosen();},XA:xAttach,XATTACH:xAttach,XO:xOverlay,XD:xDetach,XDETACH:xDetach,XR:xReload,XBIND:xBind,HOME:resetView,U:doUndo,UNDO:doUndo,REDO:doRedo,ZA:zoomFit,ZE:zoomFit,G:groupSel,B:makeBlock,I:startInsert,LAYUNISO:layuniso,LAYON:layon,LAYMCH:laymch,SAVE:fileSave,OPEN:fileOpen,NEW:fileNew,PRINT:filePrint,CALC:runCalc};
  if(fmap[v]){fmap[v]();return;}
  setHint('알 수 없는 명령: '+v);
 }
@@ -7471,7 +7521,7 @@ function syncSt(key,val){
 }
 function changeSelLayer(id){sel.forEach(function(s){s.layId=id;});render();}
 function applyPos(){if(sel.length!==1)return;var s=sel[0],x=parseFloat(document.getElementById('pX').value),y=parseFloat(document.getElementById('pY').value),bb=getBB(s);mvS(s,x-bb.x,y-bb.y);saveH();render();}
-function applySz(){if(sel.length!==1)return;var s=sel[0],nw=parseFloat(document.getElementById('pWs').value),nh=parseFloat(document.getElementById('pH').value);if(s.type==='rect'){s.w=nw;s.h=nh;}else if(s.type==='circle')s.r=nw/2;saveH();render();}
+function applySz(){if(sel.length!==1)return;var s=sel[0],nw=parseFloat(document.getElementById('pWs').value),nh=parseFloat(document.getElementById('pH').value);if(s.cblViewV1&&(s.type!=='rect'||!(nw>0&&nh>0))){updUI();return;}var was=s.cblViewV1&&cblViewFrameV1(s);if(s.type==='rect'){s.w=nw;s.h=nh;}else if(s.type==='circle')s.r=nw/2;if(was)cblViewStayV1(s,was);saveH();render();}
 function cblByLayerButtonV1(){
  var n=Array.isArray(sel)&&sel.length?window.cblSetObjectByLayerV1(sel):0;
  if(!n){setHint('먼저 객체를 선택하세요');return;}
@@ -22501,6 +22551,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var paperEntities = [];
     var insBase = [0, 0];
     var xrefUses = [];
+    var blockPlain = false;
     var filterDicts = {};
     var clips = {};
     var sheets = [];
@@ -22709,7 +22760,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     }
 
     function parseEntities(start){
-      var i = start;
+      var i = start, onPaper = false;
 
       while(i < lines.length - 1){
         var c = codeAt(lines, i);
@@ -22721,7 +22772,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
         if(c === '0'){
           var ent = readEntityAnyFixed(lines, i);
-          if(Number(first(ent.p,'67',0)) === 1){
+          if(ent.type !== 'ATTRIB' && ent.type !== 'VERTEX' && ent.type !== 'SEQEND') onPaper = Number(first(ent.p,'67',0)) === 1;
+          if(onPaper){
             paperEntities.push(ent);
           }else if(ent.type && ent.type !== 'ENDSEC'){
             mainEntities.push(ent);
@@ -22866,7 +22918,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         x:n('10', 0), y:n('20', 0), w:n('40', 0), h:n('41', 0),
         cx:n('12', 0), cy:n('22', 0), vh:n('45', 0), tx:n('17', 0), ty:n('27', 0),
         twist:n('51', 0) * Math.PI / 180, dir:[n('16', 0), n('26', 0), n('36', 1)],
-        clip:(flags & 0x10000) ? String(first(p,'340','') || '').toUpperCase() : '',
+        clip:(flags & 0x10000) ? String(first(p,'340','') || '').toUpperCase() : '', locked:!!(flags & 0x4000),
         frozen:arr(p,'331').concat(arr(p,'341')).map(function(x){ return layerByHandle[String(x).toUpperCase()]; }).filter(Boolean)
       };
     }
@@ -22888,7 +22940,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         return v.w > 0 && v.h > 0 && v.vh > 0 && !(v.id === 1 && Math.abs(v.h - v.vh) < v.h * 1e-6 && Math.abs(v.x - v.cx) < v.h * 1e-3 && Math.abs(v.y - v.cy) < v.h * 1e-3);
       });
       delete sheet.record;
-      return sheet.objects || sheet.views.length ? sheet : null;
+      return sheet;
     }).filter(Boolean).sort(function(a, b){ return a.order - b.order; });
 
     var layers = [];
@@ -23871,6 +23923,15 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
     // Where the block being taken apart stands (cblBlockShapesV1 below).
     var blockMatrix = null;
+    var hiddenInserts = {};
+    stats.wired = {};
+    // {kind, handle} of the object that a line of the converter is an edge of.
+    function wireOf(p){
+      var pairs = Array.isArray(p.__pairs) ? p.__pairs : [];
+      for(var i = 0; i < pairs.length - 2; i++)
+        if(pairs[i][0] === '1001' && String(pairs[i][1]).trim() === 'CBL_WIRES') return {kind:String(pairs[i + 1][1]).trim(), handle:String(pairs[i + 2][1]).trim()};
+      return null;
+    }
     function convertEnt(ent, ctx, depth){
       if(!ent || !ent.type) return;
 
@@ -23883,10 +23944,34 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       var type = ent.type;
       var m = ctx ? ctx.matrix || null : blockMatrix;
       var p = ent.p || {};
-      var style = baseStyle(ent, ctx);
+      // CBL_HIDDEN_V1: an object that is switched off by itself (60; the other states of a
+      // dynamic block), a definition whose value the block shows instead (only a constant one
+      // is shown itself), and an attribute that is not to be seen.
+      var bits = type === 'ATTDEF' || type === 'ATTRIB' ? num(first(p,'70',0),0) : 0;
+      if(num(first(p,'60',0),0) === 1 && type !== 'ATTRIB'){ if(!ctx && type === 'INSERT') hiddenInserts[String(first(p,'5','') || '')] = 1; return; }
+      if(ctx && (type === 'ATTDEF' && !(bits & 2) || bits & 1)) return;
+      var wire = type === 'LWPOLYLINE' && p['1001'] ? wireOf(p) : null;
+      if(wire){
+        p = Object.assign({}, p, {'5':[wire.handle]}); ent = {type:type, p:p};
+        stats.wired[wire.handle] = 1;
+      }
+      var style = baseStyle(ent, wire && !ctx ? cblOwnedCtxV2({type:wire.kind, p:p}, null) : ctx);
+      if(type === 'ATTRIB' && (bits & 1 || num(first(p,'60',0),0) === 1)) style.cblHiddenV1 = true;
+      if(style.cblAttribOwnerHandle && hiddenInserts[style.cblAttribOwnerHandle]) return;
       // CBL_OCS_IMPORT_V1: an object kept in its own coordinates is drawn through them.
       var ocs = cblEntityOcsMatrixV1(type, p, first, num);
       if(ocs) m = m ? matMul(m, ocs) : ocs;
+
+      if(type === 'VIEWPORT'){
+        var viewHandle = String(first(p,'5','') || ''), view = null;
+        if(!ctx && blockMatrix) sheets.forEach(function(q){ q.views.forEach(function(v){ if(v.handle === viewHandle) view = v; }); });
+        if(view) pushShape(Object.assign({}, style, {
+          type:'rect', x:view.x - view.w / 2, y:view.y - view.h / 2, w:view.w, h:view.h,
+          cblViewV1:{on:view.on, k:view.vh / view.h, cx:view.cx, cy:view.cy, twist:view.twist, tx:view.tx, ty:view.ty, dx:view.dir[0], dy:view.dir[1], dz:view.dir[2], perspective:view.perspective, frozen:'', clip:view.clip, locked:view.locked},
+          cblViewFrozenV1:view.frozen
+        }));
+        return;
+      }
 
       if(type === 'LINE'){
         var a = pt(ent, '10', '20', m);
@@ -24212,7 +24297,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
             if(block.xref){
               // of: the reference in the model that puts it there, and where that one lies.
-              var ref = !ctx && !blockMatrix ? shapes[shapes.length - 1] : null;
+              var ref = !ctx && (!blockMatrix || blockPlain) ? shapes[shapes.length - 1] : null;
               xrefUses.push({name:bn, m:eachCtx.matrix, layer:layerName, clip:clipOf(ent), of:ref ? {handle:ref.sourceHandle, at:[ref.x, ref.y, ref.rotation, ref.scaleX, ref.scaleY].join()} : null});
               continue;
             }
@@ -24335,7 +24420,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         blockMatrix = [c * at.scaleX, s * at.scaleX, -s * at.scaleY, c * at.scaleY, 0, 0];
         blockMatrix[4] = at.x - blockMatrix[0] * x0 - blockMatrix[2] * y0;
         blockMatrix[5] = at.y - blockMatrix[1] * x0 - blockMatrix[3] * y0;
-      }else blockMatrix = matIdentity();
+      }else{ blockMatrix = matIdentity(); blockPlain = true; }
       shapes = []; cblPieceSeqV1 = {};
       var usesBefore = xrefUses; xrefUses = [];
       try{
@@ -24351,7 +24436,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         var made = fills(true).concat(fills(false));
         made.cblXrefUsesV1 = xrefUses;
         return made;
-      }finally{ shapes = all; blockMatrix = null; xrefUses = usesBefore; }
+      }finally{ shapes = all; blockMatrix = null; blockPlain = false; xrefUses = usesBefore; }
     }
 
     stats.layerCount = layers.length;
@@ -25580,7 +25665,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function exportShape(out,s){if(!s||!s.type)return;if(s.type==='group'&&Array.isArray(s.ch)){s.ch.forEach(function(c){if(c.layId==null)c.layId=s.layId;exportShape(out,c);});return;}if(typeof cblIsDimV1==='function'&&cblIsDimV1(s)){cblDimAsShapesV1(s).forEach(function(q){exportShape(out,q);});return;}if(s.type==='line'||s.type==='cadgrid'){p(out,0,'LINE');entCommon(out,s);p(out,10,n(s.x1));p(out,20,n(s.y1));p(out,30,0);p(out,11,n(s.x2));p(out,21,n(s.y2));p(out,31,0);return;}if(s.type==='rect'){var x=Number(s.x)||0,y=Number(s.y)||0,w=Number(s.w)||0,h=Number(s.h)||0;[[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]].forEach(function(a){p(out,0,'LINE');entCommon(out,s);p(out,10,n(a[0]));p(out,20,n(a[1]));p(out,30,0);p(out,11,n(a[2]));p(out,21,n(a[3]));p(out,31,0);});return;}if(s.type==='circle'){p(out,0,'CIRCLE');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));return;}if(s.type==='arc'){p(out,0,'ARC');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));p(out,50,n((Number(s.a1)||0)*180/Math.PI));p(out,51,n((Number(s.a2)||0)*180/Math.PI));return;}if(s.type==='polyline'&&Array.isArray(s.pts)&&s.pts.length>1){p(out,0,'LWPOLYLINE');entCommon(out,s);p(out,90,s.pts.length);p(out,70,0);s.pts.forEach(function(pt){p(out,10,n(pt.x));p(out,20,n(pt.y));});return;}if(s.type==='text'||s.type==='mtext'){var txt=String(s.text||s.content||'').trim();if(!txt)return;var ent=String(s.rawDxfType||s.type).toUpperCase()==='MTEXT'?'MTEXT':'TEXT';p(out,0,ent);entCommon(out,s);p(out,10,n(s.x));p(out,20,n(s.y));p(out,30,0);p(out,40,n(s.size||14));p(out,1,ent==='MTEXT'?txt.replace(/\r?\n/g,'\\P'):txt.replace(/\r?\n/g,' '));p(out,50,n((Number(s.rot)||0)*180/Math.PI));p(out,7,s.textStyle||'STANDARD');return;}}
   function buildDXF(){applyAllLayerStyles();var used=collectUsedLayers();var layerList=Object.keys(used).map(function(k){return used[k];});var out=[];p(out,0,'SECTION');p(out,2,'HEADER');p(out,9,'$ACADVER');p(out,1,'AC1015');p(out,9,'$DWGCODEPAGE');p(out,3,'ANSI_949');p(out,9,'$INSUNITS');p(out,70,4);p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'TABLES');addLtypes(out,used);p(out,0,'TABLE');p(out,2,'LAYER');p(out,70,layerList.length);layerList.forEach(function(l){var aci=colorToAci(l.color);if(l.visible===false)aci=-Math.abs(aci);p(out,0,'LAYER');p(out,2,cleanLayerName(l.name));p(out,70,l.locked?4:0);p(out,62,aci);p(out,420,trueColorInt(l.color));p(out,6,dxfLTName(l.rawLineType||l.lineType));p(out,370,l.lw&&l.lw.kind==='mm'?Math.round(Number(l.lw.mm||0)*100):-3);});p(out,0,'ENDTAB');p(out,0,'TABLE');p(out,2,'STYLE');p(out,70,1);p(out,0,'STYLE');p(out,2,'STANDARD');p(out,70,0);p(out,40,0);p(out,41,1);p(out,50,0);p(out,71,0);p(out,42,2.5);p(out,3,'');p(out,4,'');p(out,0,'ENDTAB');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'BLOCKS');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'ENTITIES');getShapes().forEach(function(s){exportShape(out,s);});p(out,0,'ENDSEC');p(out,0,'EOF');return asciiDxf(out.join('\r\n')+'\r\n');}
   function wrapParse(){var fn=g('parseDXF',null);if(typeof fn!=='function')return false;if(fn.__cblLayerOriginalStyleV2)return true;var old=fn;var wrapped=function(txt){var meta=readDxfMeta(txt);var res=old.apply(this,arguments);try{applyMetaToLayers(meta,Array.isArray(res)?res:null);}catch(e){console.warn('CBL layer original style V2 apply failed',e);}try{window.cblLastLayerOriginalStyleV2=meta;}catch(e){}return res;};wrapped.__cblLayerOriginalStyleV2=true;wrapped.__originalParseDXF=old;sg('parseDXF',wrapped);return true;}
-  function install(){overrideUiFunctions();wrapParse();window.cblBuildLayeredDXF=buildDXF;window.cblMakeLayeredRoundtripDXF=buildDXF;window.cblBuildOdaSafeDXFV2=buildDXF;window.cblBuildUltraSafeDXFV3=buildDXF;window.cblBuildDxfOriginalStyleV2=buildDXF;window.cblSimpleDxfSaveV1=function(){try{var dxf=buildDXF();var blob=new Blob([dxf],{type:'application/dxf;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=String(g('curFile','drawing')||'drawing').replace(/\.[^.]+$/,'')+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);try{if(typeof setHint==='function')setHint('DXF 저장 완료: 레이어 원본 선종류/Default 선두께 유지');}catch(e){}}catch(e){alert('DXF 저장 오류: '+e.message);}};window.fileSaveDXF=function(){if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true&&typeof window.cblFreeDwgExportDxfV1==='function')return window.cblFreeDwgExportDxfV1();return window.cblSimpleDxfSaveV1();};try{fileSaveDXF=window.fileSaveDXF;}catch(e){}applyAllLayerStyles();renderLayerRows();refreshDropdowns();}
+  function install(){overrideUiFunctions();wrapParse();window.cblBuildLayeredDXF=buildDXF;window.cblMakeLayeredRoundtripDXF=buildDXF;window.cblBuildOdaSafeDXFV2=buildDXF;window.cblBuildUltraSafeDXFV3=buildDXF;window.cblBuildDxfOriginalStyleV2=buildDXF;window.cblSimpleDxfSaveV1=function(){try{if(window.cblSheetViewV1)window.cblSheetViewV1.close();var dxf=buildDXF();var blob=new Blob([dxf],{type:'application/dxf;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=String(g('curFile','drawing')||'drawing').replace(/\.[^.]+$/,'')+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);try{if(typeof setHint==='function')setHint('DXF 저장 완료: 레이어 원본 선종류/Default 선두께 유지');}catch(e){}}catch(e){alert('DXF 저장 오류: '+e.message);}};window.fileSaveDXF=function(){if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true&&typeof window.cblFreeDwgExportDxfV1==='function')return window.cblFreeDwgExportDxfV1();return window.cblSimpleDxfSaveV1();};try{fileSaveDXF=window.fileSaveDXF;}catch(e){}applyAllLayerStyles();renderLayerRows();refreshDropdowns();}
   document.addEventListener('change',function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#pp-layer')){setTimeout(function(){install();refreshAllSoon(true);},0);setTimeout(function(){install();refreshAllSoon(true);},120);setTimeout(function(){install();refreshAllSoon(true);},300);}},true);
   document.addEventListener('click',function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#pp-layer')){setTimeout(function(){install();refreshAllSoon(false);},0);setTimeout(function(){install();refreshAllSoon(false);},120);}},true);
   window.cblLayerOriginalStyleV2=function(){install();refreshAllSoon(true);console.log('CBL layer original style V2',getLayers().map(function(l){normalizeLayer(l);return {name:l.name,lineType:l.cblRawLineType,lineWeight:l.cblLineWeightKind==='mm'?l.cblLineWeightMm:'Default',color:l.color};}));return true;};
@@ -25791,7 +25876,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     if(selected.length > 1){
       var firstLayer = layerById(selected[0] && selected[0].layId);
       var sameLayer = selected.every(function(s){ return Number(s && (s.layId || 1)) === Number(selected[0] && (selected[0].layId || 1)); });
-      var msg = '<div style="color:var(--ac);font-weight:700;padding:2px 0">'+selected.length+'개 선택됨</div>';
+      var one = window.cblOneObjectNameV1(selected), msg = one ? rowHtml('유형','<b style="color:var(--a2)">'+esc(one)+'</b>') : '<div style="color:var(--ac);font-weight:700;padding:2px 0">'+selected.length+'개 선택됨</div>';
       if(sameLayer && firstLayer){
         msg += rowHtml('레이어',esc(firstLayer.name || '0'));
         msg += rowHtml('선색',swatch(firstLayer.color || '#ffffff'));
@@ -25809,7 +25894,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var lt = shapeLTLabel(s,l);
     var c = colorOf(s,l);
     var rows = [
-      ['유형','<b style="color:var(--a2)">'+esc(tn[s.type] || s.type || '객체')+'</b>'],
+      ['유형','<b style="color:var(--a2)">'+esc(s.cblViewV1?'뷰포트':s.cblOwnerTypeV1&&window.cblOwnerNamesV1[s.cblOwnerTypeV1]||tn[s.type] || s.type || '객체')+'</b>'],
       ['레이어',esc(l ? (l.name || '0') : '?')],
       ['선색',swatch(c)],
       ['선종류',esc(lt)],
@@ -28789,19 +28874,19 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   var lastSeenFile = '';
 
   function capture(){
-    var st = {};
-    try { st.shapes = clone(shapes || []); } catch(e){ st.shapes = []; }
+    var st = {}, model = window.cblSpacesV1 && window.cblSpacesV1.model();
+    try { st.shapes = clone((model || window).shapes || []); } catch(e){ st.shapes = []; }
     try { st.layers = clone(layers || defaultLayer()); } catch(e){ st.layers = defaultLayer(); }
     try { st.blocks = clone(blocks || {}); } catch(e){ st.blocks = {}; }
     try { st.ownBlocks = clone(window.cblOwnBlocksV1 || {}); } catch(e){ st.ownBlocks = {}; }
-    try { st.hist = clone(hist || []); } catch(e){ st.hist = []; }
+    try { st.hist = clone((model || window).hist || []); } catch(e){ st.hist = []; }
     try { st.xrefs = clone(xrefs || []); } catch(e){ st.xrefs = []; }
     try { st.styl = clone(styl || {stroke:'#3b82f6',fill:'none',lineWidth:1.5,opacity:1,dash:'solid'}); } catch(e){ st.styl = {stroke:'#3b82f6',fill:'none',lineWidth:1.5,opacity:1,dash:'solid'}; }
-    try { st.vOff = {x:(vOff&&Number.isFinite(vOff.x))?vOff.x:0, y:(vOff&&Number.isFinite(vOff.y))?vOff.y:0}; } catch(e){ st.vOff = {x:0,y:0}; }
-    try { st.vScale = Number.isFinite(vScale) ? vScale : 1; } catch(e){ st.vScale = 1; }
+    try { var off = (model || window).vOff; st.vOff = {x:(off&&Number.isFinite(off.x))?off.x:0, y:(off&&Number.isFinite(off.y))?off.y:0}; } catch(e){ st.vOff = {x:0,y:0}; }
+    try { var zoom = (model || window).vScale; st.vScale = Number.isFinite(zoom) ? zoom : 1; } catch(e){ st.vScale = 1; }
     try { st.actLay = actLay || 1; } catch(e){ st.actLay = 1; }
     try { st.layCtr = layCtr || 2; } catch(e){ st.layCtr = 2; }
-    try { st.hIdx = Number.isFinite(hIdx) ? hIdx : -1; } catch(e){ st.hIdx = -1; }
+    try { var at = (model || window).hIdx; st.hIdx = Number.isFinite(at) ? at : -1; } catch(e){ st.hIdx = -1; }
     try { st.UNITS = UNITS || 'mm'; } catch(e){ st.UNITS = 'mm'; }
     try { st.SCALE_F = SCALE_F || 1; } catch(e){ st.SCALE_F = 1; }
     st.curFile = getFile();
@@ -28845,7 +28930,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function activeTab(){ return tabs.find(function(t){ return t.id === activeId; }) || null; }
   function saveActive(){
     var t = activeTab();
-    if (t) t.state = capture();
+    if (t) { try { t.dirty = !!(window.cblFreeDwgHasUnsavedChangesV1 && window.cblFreeDwgHasUnsavedChangesV1()); } catch(e) { t.dirty = false; } t.state = capture(); }
   }
   function syncActiveName(){
     if (syncingName) return;
@@ -28906,6 +28991,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     bar.appendChild(nb);
   }
   function newTab(){
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     saveActive();
     var st = blankState('untitled.wcd');
     var tab = {id: tabSeq++, state: st};
@@ -28918,6 +29004,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   }
   function switchTab(id){
     if (id === activeId) return;
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     saveActive();
     var tab = tabs.find(function(t){ return t.id === id; });
     if (!tab) return;
@@ -28942,6 +29029,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     go();
   }
   function closeTabNow(id){
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     var idx = tabs.findIndex(function(t){ return t.id === id; });
     if (idx < 0) return;
     if (tabs.length <= 1) {
@@ -29014,6 +29102,15 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     window.cblDocNewTabV1 = newTab;
     window.fileOpenNewTab = openNewTab;
     window.cblDocOpenNewTabV1 = openNewTab;
+    // For the external references: the drawings that are open, each with its file.
+    window.cblDocTabsV1 = {
+      list:function(){ return tabs.map(function(t){
+        var on = t.id === activeId, st = on ? window : t.state.freeDwg || {}, dirty = false;
+        try { dirty = on ? window.cblIsDocumentDirtyV1() : !!t.dirty; } catch(e) {}
+        return {id:t.id, name:t.state.curFile, handle:st.CBL_NATIVE_DWG_CURRENT_HANDLE_V1 || st.CBL_FREE_DWG_NATIVE_FILE_HANDLE || null, bytes:st.CBL_FREE_DWG_CURRENT_BUFFER_V1 || null, dirty:dirty};
+      }); },
+      active:function(){ return activeId; }, go:switchTab, add:newTab, close:closeTabNow
+    };
     window.cblDocTabsStatusV1 = function(){
       syncActiveName();
       return {ok:true, version:VER, count:tabs.length, activeId:activeId, files:tabs.map(function(t){return t.state.curFile;}), activeFile:getFile()};
@@ -29156,7 +29253,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   // The points of these are not saved one by one (the parts of a block, a dimension
   // or a hatch, a curve shown as short lines).
   function editable(s){
-    return !(cblBlockKeyV1(s) || s.cblOwnerTypeV1 || s.cblFromPoint || /^(SPLINE|ELLIPSE|SOLID|TRACE|3DFACE|POINT|ARC|CIRCLE|HATCH)$/i.test(String(s.rawDxfType||'')) && s.type === 'polyline');
+    return !(cblBlockKeyV1(s) || s.cblOwnerTypeV1 || s.cblFromPoint || s.cblViewV1 && s.cblViewV1.clip || /^(SPLINE|ELLIPSE|SOLID|TRACE|3DFACE|POINT|ARC|CIRCLE|HATCH)$/i.test(String(s.rawDxfType||'')) && s.type === 'polyline');
   }
   // An imported closed polyline ends with a copy of its first point.
   function closingCopy(s){
@@ -29213,6 +29310,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function applyGrip(g, wp){
     if (!g || !g.shape || !wp) return;
     var s = g.shape;
+    // A viewport's frame changes over what it shows.
+    if (s.cblViewV1 && !g.framed) { var was = cblViewFrameV1(s); applyGrip(Object.assign({}, g, {framed:true}), wp); cblViewStayV1(s, was); return; }
     if (g.kind === 'line-p1') { s.x1=wp.x; s.y1=wp.y; }
     else if (g.kind === 'line-p2') { s.x2=wp.x; s.y2=wp.y; }
     else if (g.kind === 'poly-pt') {
@@ -39205,6 +39304,14 @@ window.cblSnapResidueGateStatusV12 = function(){
       '(10월 1일 이전 무료 DWG 저장의 오류). 내용은 온전히 읽었으니 한 번 저장하면 바로잡힙니다.';
   }
   // Objects the editor cannot draw yet; they stay in the DWG.
+  function cblUndrawnSolidsV1(stats,manifest){
+    var out=Object.assign({},stats.skipped),kinds={SOLID3D:'3DSOLID',REGION:'REGION',CADBODY:'BODY',MESH:'MESH'};
+    (manifest&&manifest.entities||[]).forEach(function(e){
+      var kind=e&&e.space==='modelspace'&&kinds[e.entityType];
+      if(kind&&!(stats.wired||{})[e.handle])out[kind]=(out[kind]||0)+1;
+    });
+    return out;
+  }
   function cblUndisplayedObjectsMessageV1(skipped){
     var names={LEADER:'지시선',MULTILEADER:'다중 지시선',MLINE:'다중선',XLINE:'무한선',RAY:'반무한선',WIPEOUT:'가림막(WIPEOUT)',REGION:'영역(REGION)','3DSOLID':'3D 솔리드',BODY:'바디',IMAGE:'이미지',OLE2FRAME:'OLE 객체',ACAD_TABLE:'표',MESH:'메쉬',DIMENSION_NO_BLOCK:'치수',SPLINE_NO_PTS:'스플라인'};
     var ignore={SEQEND:1,VERTEX:1,ENDBLK:1,VIEWPORT:1,ATTDEF:1};
@@ -39223,6 +39330,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       'UTF-8로 읽었으니 한 번 저장하면 AutoCAD에서도 이 편집기와 같은 글자로 보입니다(그 전에 이미 깨진 채 기록된 글자는 되살릴 수 없습니다).';
   }
   async function cblFreeDwgOpenFileObjectV1(file,handle){
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     var nativeOpenPickerCount=window.CBL_NATIVE_FILE_STATUS_V1&&Number(window.CBL_NATIVE_FILE_STATUS_V1.openPickerCount||0)||0;
     var openStarted=performance.now(),openTiming={commandEntered:Date.now(),userActivation:navigator.userActivation?!!navigator.userActivation.isActive:null,pickerStarted:null,pickerResolved:null,pickerRejected:null,getFileStarted:null,getFileResolved:null,coreOpenStarted:Date.now(),coreOpenResolved:null,coreOpenRejected:null,pendingStage:null,finalResolved:null,finalRejected:null,picker_ms:window.__CBL_DWG_PICKER_MS_V1==null?null:Number(window.__CBL_DWG_PICKER_MS_V1),file_read_ms:null,hash_ms:null,upload_ms:null,server_metadata_ms:null,server_convert_ms:null,response_ms:null,parse_ms:null,shape_build_ms:null,first_render_ms:null,zoom_fit_ms:null,total_ms:null,pickerCount:nativeOpenPickerCount||0,uploadCount:1,convertCount:1,parseCount:1,renderCount:1,retryCount:0,stages:{},settled:false};
     try{delete window.__CBL_DWG_PICKER_MS_V1;}catch(_pickerTimingCleanupError){}
@@ -39623,7 +39731,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     } catch(_integrityFinalError) {}
     window.CBLCAD_FREE_DWG_LOCAL_LAST = result;
     var importStats = window.cblSingleModelImportStatsV1;
-    var undisplayed = importStats && importStats.dxfLength === String(result.dxf || '').length ? cblUndisplayedObjectsMessageV1(importStats.skipped) : '';
+    var undisplayed = importStats && importStats.dxfLength === String(result.dxf || '').length ? cblUndisplayedObjectsMessageV1(cblUndrawnSolidsV1(importStats,result.source_layer_manifest)) : '';
     try { if (typeof setHint === 'function') setHint((result.converted_from_dxf ? 'DXF 열기 완료: '+file.name+' ('+count+'개) - 저장하면 새 DWG 파일('+openedName+')로 저장됩니다.' : 'DWG 열기 완료: '+file.name+' ('+count+'개)')+(undisplayed ? ' · '+undisplayed : '')); } catch(e) {}
     var unreadableMessage=window.CBL_FREE_DWG_SAVE_BLOCKED_V1||cblUnreadableObjectsMessageV1(result.unreadable_objects);
     // A drawing that cannot be saved gets only that notice: saving is what repairs legacy lengths.
@@ -39728,7 +39836,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     'CBL_FREE_DWG_CURRENT_BUFFER_V1','CBL_FREE_DWG_ORIGINAL_SHAPES','CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1','CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES',
     'CBL_FREE_DWG_ORIGINAL_LAYER_NAMES','CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1','CBL_FREE_DWG_SAVED_REVISION_V1','CBL_FREE_DWG_DIRTY',
     'CBL_FREE_DWG_SAVE_BLOCKED_V1','CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1','CBL_CAD_SOURCE_LAYER_MANIFEST_V1','CBL_CAD_TEXT_STYLES_V1',
-    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1','CBL_FREE_DWG_SHEETS_V1','CBL_FREE_DWG_XREFS_V1'];
+    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1','CBL_FREE_DWG_SHEETS_V1','CBL_FREE_DWG_SPACES_V1','CBL_FREE_DWG_XREFS_V1','CBL_FREE_DWG_OPENED_SHAPES_V1','CBL_FREE_DWG_OPENED_FILE_V1'];
   window.cblFreeDwgDocumentStateV1=function(){
     var state={};
     CBL_FREE_DWG_DOCUMENT_KEYS_V1.forEach(function(key){state[key]=window[key];});
@@ -39737,6 +39845,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // The current shapes stop belonging to any DWG: the next DWG save is a
   // Save As of a new file.  options.unsaved marks them as not saved yet.
   window.cblFreeDwgDetachSourceV1=function(name,options){
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
     window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
@@ -39857,9 +39966,12 @@ window.cblSnapResidueGateStatusV12 = function(){
   // Copy/paste/duplicate clone the whole shape, DWG identity included.  The first
   // shape holding a handle stays that DWG entity; later holders are new entities
   // (a copied INSERT remembers its source so the writer can clone its attributes).
+  // An arc or circle of the file in a tilted plane: drawn as its points, it can be
+  // copied, moved, turned, scaled and mirrored, but not redrawn.
+  function tiltedV1(raw,s){return !!(s&&s.cblOcsTiltedV1&&s.type==='polyline'&&/^(ARC|CIRCLE)$/.test(String(raw||'').toUpperCase()));}
   function detachCopiedIdentityV1(s,sourceHandle){
     ['sourceHandle','originalHandle','handle','sourcePath','cblRenderIdentity','clientShapeId','objectId'].forEach(function(k){delete s[k];});
-    if(String(s.type||'').toLowerCase()==='blockref'||{SPLINE:1,ELLIPSE:1,SOLID:1,TRACE:1,'3DFACE':1,POINT:1,MTEXT:1,POLYLINE:1,LWPOLYLINE:1}[String(s.rawDxfType||'').toUpperCase()])s.cblCopiedFromHandle=sourceHandle;
+    if(String(s.type||'').toLowerCase()==='blockref'||{SPLINE:1,ELLIPSE:1,SOLID:1,TRACE:1,'3DFACE':1,POINT:1,MTEXT:1,POLYLINE:1,LWPOLYLINE:1,VIEWPORT:1}[String(s.rawDxfType||'').toUpperCase()]||tiltedV1(s.rawDxfType,s))s.cblCopiedFromHandle=sourceHandle;
     // An attribute of a copied block is cloned by the writer together with its
     // INSERT; it remembers the attribute it copies to be placed after a turn.
     if(s.cblAttribOwnerHandle){s.cblAttribCopy=true;if(!s.cblAttribCopyOfHandleV1)s.cblAttribCopyOfHandleV1=sourceHandle;}
@@ -39937,7 +40049,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var owner=owners&&owners[cblBlockKeyV1(s)];
     if(what==='layer'){
       // A dimension is drawn anew: all of it is on the dimension's layer.
-      if(!s.cblLeaderBlockV1&&/^(DIMENSION|HATCH|LEADER|MULTILEADER)$/.test(String(s.cblOwnerTypeV1||owner&&owner.kind||'')))return false;
+      if(!s.cblLeaderBlockV1&&/^(DIMENSION|HATCH|LEADER|MULTILEADER|3DSOLID|REGION|BODY|MESH|POLYFACE|POLYGONMESH)$/.test(String(s.cblOwnerTypeV1||owner&&owner.kind||'')))return false;
       if(String(s.cblRawLayer||s.rawLayerName||'0')!=='0')return true;
       return !s.cblOwnerTypeV1&&!!owner&&!!owner.layer&&!!s.cblInsertLayer&&!sameNameV1(s.cblInsertLayer,owner.layer);
     }
@@ -40091,7 +40203,8 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(t==='insert')t='blockref';
     if(t==='attrib'||t==='attdef')t='text';
     var visual=shapeVisualProperties(s);
-    var sig={type:t,layer:{id:String(firstShapeValue(s,['layId','layerId'],'')||''),name:layerName(s),raw:String(firstShapeValue(s,['rawLayerName','layer'],'')||'')},visual:{aci:visual.aci,trueColor:visual.trueColor,linetype:visual.linetype,lineweight:visual.lineweight}};
+    var view=s.cblViewV1&&window.cblSheetViewV1?viewportSignV1(s):'';
+    var sig={type:t,view:view||undefined,layer:{id:String(firstShapeValue(s,['layId','layerId'],'')||''),name:layerName(s),raw:String(firstShapeValue(s,['rawLayerName','layer'],'')||'')},visual:{aci:visual.aci,trueColor:visual.trueColor,linetype:visual.linetype,lineweight:visual.lineweight}};
     if(t==='line')sig.geometry={start:[q(s.x1),q(s.y1),q(s.z1)],end:[q(s.x2),q(s.y2),q(s.z2)]};
     else if(t==='circle')sig.geometry={center:[q(s.cx),q(s.cy),q(s.cz)],radius:q(s.r)};
     else if(t==='arc')sig.geometry={center:[q(s.cx),q(s.cy),q(s.cz)],radius:q(s.r),start:q(firstShapeValue(s,['startAngle','a1'],0)),end:q(firstShapeValue(s,['endAngle','a2'],0))};
@@ -40301,35 +40414,178 @@ window.cblSnapResidueGateStatusV12 = function(){
     (Array.isArray(list)?list:[]).forEach(add);
     return out;
   }
+  // CBL_SPACES_V1: the model, then the sheets that were opened, each with its objects,
+  // as they were at the last save (base) and as the drawing was opened (opened).
+  function spaceListV1(){
+    var api=window.cblSpacesV1,list=api?api.list():null;
+    return list&&list.length?list:[{name:'',title:'',shapes:shapes(),base:window.CBL_FREE_DWG_ORIGINAL_SHAPES,opened:window.CBL_FREE_DWG_OPENED_SHAPES_V1}];
+  }
+  function lookAtSpaceV1(sp){
+    var g={name:sp.name,title:sp.title,ss:flattenGroupsV1(sp.shapes),base:flattenGroupsV1(sp.base),openedShapes:flattenGroupsV1(sp.opened),before:{},opened:{}};
+    [['base','before'],['openedShapes','opened']].forEach(function(k){g[k[0]].forEach(function(s){var h=ownerHandleOf(s);if(h&&isTopLevelEditable(s))g[k[1]][h]=s;});});
+    g.ownedBefore=ownedPiecesV1(g.base);g.openedOwned=ownedPiecesV1(g.openedShapes);
+    return g;
+  }
+  // CBL_OWNED_PIECES_V1: a DIMENSION, LEADER, MULTILEADER or HATCH is drawn as
+  // render-only pieces of one DWG object.  It is deleted when all its pieces
+  // are gone, moved / rotated / scaled / mirrored when all of them changed by
+  // one similarity, and copied (as the same kind) when a copy of its pieces
+  // appears; any other change (a single piece) is refused instead of being
+  // silently left out of the save.  A copy's pieces carry the copy's own
+  // block key ("copy-...") next to the source's owner handle.
+  function ownedPiecesV1(list){var g={};(list||[]).forEach(function(s){if(!s||!s.cblOwnerTypeV1)return;var h=normHandle(s.ownerSourceHandle||'');if(!h)return;var key=s.cblBlockKey&&/^copy-/.test(String(s.cblBlockKey))?String(s.cblBlockKey):h;(g[key]||(g[key]={type:String(s.cblOwnerTypeV1),owner:h,copy:key!==h,pieces:[]})).pieces.push(s);});return g;}
+  // A viewport's frame and what it shows, as the writer takes them.
+  function viewportFieldsV1(s){
+    var v=s.cblViewV1,f=window.cblSheetViewV1.frame(s),out={center:[f.x+f.w/2,f.y+f.h/2],width:f.w,height:f.h,viewHeight:n(v.k)*f.h,viewCenter:[n(v.cx),n(v.cy)],twist:n(v.twist),on:v.on!==false,viewLocked:v.locked===true};
+    out.frozenLayers=String(v.frozen||'').split(',').filter(Boolean).map(function(id){var l=layers().filter(function(x){return String(x.id)===id;})[0];return l?String(l.name):null;}).filter(Boolean);
+    return out;
+  }
+  function viewportSignV1(s){
+    var f=viewportFieldsV1(s);
+    return JSON.stringify([f.center,f.width,f.height,f.viewHeight,f.viewCenter,f.twist].map(function(x){return Array.isArray(x)?x.map(function(y){return Math.round(y*1e6)/1e6;}):Math.round(x*1e6)/1e6;}).concat([f.on,f.viewLocked,f.frozenLayers]));
+  }
+  // How the outline of a viewport was moved, turned, scaled or mirrored.
+  function viewportMatrixV1(a,b){
+    if(a.type==='circle'&&b.type==='circle'&&n(a.r)>0&&n(b.r)>0){var k=n(b.r)/n(a.r);if(Math.abs(k-1)<1e-12)k=1;return [k,0,0,k,n(b.cx)-k*n(a.cx),n(b.cy)-k*n(a.cy)];}
+    var sim=cblShapeSimilarityV1([[Object.assign({},a,{cblViewV1:null}),Object.assign({},b,{cblViewV1:null})]],true);return sim?sim.matrix:null;
+  }
+  function restingV1(m){return Math.abs(m[0]-1)+Math.abs(m[1])+Math.abs(m[2])+Math.abs(m[3]-1)<1e-9&&Math.abs(m[4])+Math.abs(m[5])<1e-6;}
+  // The edits of a viewport: moved, a new look, or its frame and view as they are now.
+  // One seen through an outline is changed together with it.
+  function viewportOpsV1(h,a,b){
+    var look=lookChangesV1([[a,b]]),out=[],clip=String(b.cblViewV1.clip||''),same=viewportSignV1(a)===viewportSignV1(b);
+    if(clip){
+      var matrix=viewportMatrixV1(a,b);if(!matrix)return null;
+      if(!same||!restingV1(matrix))out.push({type:'transform',handle:h,sourceHandle:h,entity:'VIEWPORT',matrix:matrix,viewport:viewportFieldsV1(b)});
+      if(look){
+        if(out.length)out[0].properties=look;else out.push({type:'set_properties',handle:h,sourceHandle:h,entity:'VIEWPORT',properties:look});
+        out.push({type:'set_properties',handle:clip,sourceHandle:clip,entity:String(b.cblViewV1.clipKind||''),properties:look});
+      }
+      return out;
+    }
+    if(same)return look?[{type:'set_properties',handle:h,sourceHandle:h,entity:'VIEWPORT',properties:look}]:[];
+    out.push(Object.assign({type:'update',handle:h,sourceHandle:h,entity:'VIEWPORT'},viewportFieldsV1(b)));
+    if(look)out.push({type:'set_properties',handle:h,sourceHandle:h,entity:'VIEWPORT',properties:look});
+    return out;
+  }
   function buildOps(){
     var importedFullDxf=window.CBL_ACADSHARP_FULL_DXF_ACTIVE===true;
     var baselineReady=Array.isArray(window.CBL_FREE_DWG_ORIGINAL_SHAPES);
     if(importedFullDxf&&!baselineReady)throw new Error('저장 기준 baseline이 준비되지 않았습니다. DWG를 다시 연 뒤 저장해 주세요.');
-    var base=flattenGroupsV1(baselineReady?window.CBL_FREE_DWG_ORIGINAL_SHAPES:[]);
-    var before={},after={},ops=[],ss=flattenGroupsV1(shapes()),topLevelHandles={};
-    var sourceHandles={},rendererOnlyCount=0,blockChildCount=0,newEditableCount=0,unsupported={};
+    var kindNames={cadgrid:'그리드',grid:'그리드',ellipse:'타원',hatch:'해치',point:'점',spline:'스플라인',raw:'원본 객체',group:'그룹',blockref:'블록',dimension:'치수',leader:'지시선',multileader:'다중 지시선',solid:'솔리드',trace:'솔리드','3dface':'3D 면',viewport:'뷰포트','3dsolid':'3D 솔리드',region:'영역',body:'3D 바디',mesh:'메시',polyface:'다면 메시',polygonmesh:'다각형 메시'};
+    var shared={unsupported:{},usedClientIds:{},kindNames:kindNames,spaces:spaceListV1().map(lookAtSpaceV1)};
+    var parts=shared.spaces.map(function(space){return spaceOpsV1(space,shared);}),model=parts[0];
+    var unsupported=shared.unsupported,defineOwnBlockV1=model.defineOwnBlockV1,ownBlockOfV1=model.ownBlockOfV1,blocksMade=model.blocksMade,blockOps=model.blockOps,dwgBlockNames=model.dwgBlockNames,editorBlocks=model.editorBlocks;
+    var ops=[],newOps=[],newOpShapes=[];
+    parts.forEach(function(part){
+      [part.ops,part.newOps].forEach(function(list){if(part.name)list.forEach(function(o){o.space=part.name;});});
+      ops=ops.concat(part.ops);newOps=newOps.concat(part.newOps);newOpShapes=newOpShapes.concat(part.newOpShapes);
+    });
+    var refused=Object.keys(unsupported);
+    if(refused.length)throw new Error('DWG로 저장할 수 없는 편집이 있어 저장을 멈췄습니다: '+refused.map(function(k){return k+' '+unsupported[k]+'개';}).join(', ')+'. 해당 객체를 지우거나 편집을 되돌린 뒤 다시 저장해 주세요.');
+    // Every layer the drawing does not have yet is created, an empty one too
+    // (AutoCAD keeps empty layers), in its own colour; "0" is in every DWG.
+    // Its linetype, lineweight and state follow as an update_layer.
+    var originalLayers=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES||[],createdNames={};
+    layers().forEach(function(l){var nm=String(l&&l.name||'');if(!nm||nm.toLowerCase()==='0'||dwgLayerNameV1(l))return;var cf=colorFieldsV1(l.color);ops.unshift({type:'create_layer',name:nm,color:cf&&cf.aci?cf.aci:7,linetype:l.lineType||'Continuous'});createdNames[nm.toLowerCase()]=true;});
+    var createCount=ops.filter(function(o){return o.type==='create_layer';}).length;
+    var layerUpdates=layerUpdateOpsV1(createdNames),layerOpCount=createCount+layerUpdates.length;
+    Array.prototype.splice.apply(ops,[createCount,0].concat(layerUpdates));
+    // Renames go first: a new layer may take a renamed layer's old name.
+    var renameOps=layers().map(function(l){var was=dwgLayerNameV1(l),nm=String(l&&l.name||'');return was&&was!==nm?{type:'rename_layer',name:was,newName:nm}:null;}).filter(Boolean);
+    Array.prototype.unshift.apply(ops,renameOps);layerOpCount+=renameOps.length;
+    // Deleted layers of the file go last, after the edits that emptied them.
+    var deletedLayers=Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1)?window.CBL_FREE_DWG_DELETED_LAYERS_V1:[];
+    var deleteLayerOps=deletedLayers.filter(function(nm,i){
+      return deletedLayers.indexOf(nm)===i&&originalLayers.indexOf(nm)>=0&&!layers().some(function(l){return dwgLayerNameV1(l)===nm;});
+    }).map(function(nm){
+      // A layer renamed before it was deleted: the save's messages name it as the user knew it.
+      var label=deletedLayers.labels&&Object.prototype.hasOwnProperty.call(deletedLayers.labels,nm)?String(deletedLayers.labels[nm]||''):'';
+      return label&&label!==nm?{type:'delete_layer',name:nm,label:label}:{type:'delete_layer',name:nm};
+    });
+    newOps.forEach(function(o){
+      if(!o||o.type!=='add_insert'||o.copyOf)return;
+      if(ownBlockOfV1(String(o.blockName||''))){defineOwnBlockV1(String(o.blockName));return;}
+      var nm=String(o.blockName||''),def=Object.prototype.hasOwnProperty.call(editorBlocks,nm)?editorBlocks[nm]:null;
+      if(!def||blocksMade[nm]||dwgBlockNames.indexOf(nm.toLowerCase())>=0)return;
+      var parts=(Array.isArray(def.shapes)?def.shapes:[]).map(function(sh){return opForShape(sh,false);});
+      if(!parts.length||parts.some(function(x){return !x||!/^add_(line|circle|arc|lwpolyline|text|mtext)$/.test(x.type);}))
+        throw new Error("블록 '"+nm+"'에 DWG 블록으로 저장할 수 없는 객체가 있습니다. 선·원·호·폴리선·문자로만 블록을 만들어 주세요.");
+      blockOps.push({type:'create_block',name:nm,basePoint:[0,0,0],entities:parts.map(function(x){var c=Object.assign({},x);delete c.clientShapeId;delete c.handle;return c;})});
+      blocksMade[nm]=true;
+    });
+    window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=Object.keys(blocksMade);
+    var textStyles=Object.keys(window.CBL_CAD_TEXT_STYLES_V1||{}).map(function(k){var st=window.CBL_CAD_TEXT_STYLES_V1[k]||{};return {handle:String(st.handle||''),name:String(st.name||k),fontFile:String(st.fontFile||''),bigFontFile:String(st.bigFontFile||''),fixedHeight:n(st.fixedHeight,0),widthFactor:n(st.widthFactor,1),obliqueAngle:n(st.obliqueAngle,0),flags:Number(st.flags||0)};}).filter(function(st){return st.handle||st.name;});
+    // A copy (add_copy, a copied INSERT) is cloned from its source, so it goes
+    // before the edits of that source: a deleted or moved original still copies
+    // as it was.
+    var copyOps=newOps.filter(function(o){return !!(o&&o.copyOf);});
+    var merged=ops.slice(0,layerOpCount).concat(blockOps,copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);}),deleteLayerOps),seenDelete={},seenMutation={},normalized=[];
+    merged.forEach(function(o){
+      if(!o||!o.type){return;}
+      var k=String(o.type).toLowerCase();
+      if(k==='delete'||k==='update'||k==='move'){
+        var h=normHandle(o.sourceHandle||o.originalHandle||o.handle);if(!h)return;
+        o=Object.assign({},o,{handle:h,sourceHandle:h});
+        if(k==='delete'){if(seenDelete[h])return;seenDelete[h]=true;normalized=normalized.filter(function(x){return normHandle(x&&x.handle)!==h||String(x.type).toLowerCase()==='delete';});normalized.push(o);return;}
+        if(seenDelete[h]||seenMutation[h])return;seenMutation[h]=true;
+      }
+      normalized.push(o);
+    });
+    var pendingAddRefs=[];
+    normalized.forEach(function(operation,opIndex){
+      var newIndex=newOps.indexOf(operation);
+      if(newIndex>=0)pendingAddRefs.push({opIndex:opIndex,shape:newOpShapes[newIndex]});
+    });
+    var diagnostics=Object.assign({},model.counts,{opsCount:normalized.length,spaces:parts.length});
+    window.CBL_DWG_BUILD_OPS_DIAGNOSTICS_V1=diagnostics;
+    return {ops:normalized,textStyles:textStyles,shapeCount:model.counts.shapesCount,sourceCount:model.counts.baselineCount,diagnostics:diagnostics,pendingAddRefs:pendingAddRefs,
+      emptyModel:!model.counts.shapesCount,emptiesDrawing:!model.counts.shapesCount&&shared.spaces[0].base.some(function(b){return isTopLevelEditable(b);})};
+  }
+  // The edits of one space.
+  function spaceOpsV1(space,shared){
+    var base=space.base,before=space.before,opened=space.opened,openedShapes=space.openedShapes,ownedBefore=space.ownedBefore,ss=space.ss;
+    var after={},ops=[],topLevelHandles={},unsupported=shared.unsupported,kindNames=shared.kindNames;
+    var sourceHandles={},rendererOnlyCount=0,blockChildCount=0,newEditableCount=0;
+    // What a copy was made from: an object of this space, of another one, or of the
+    // drawing as it was opened.  mark: where the writer finds it.
+    function sourceIn(h,now,then){
+      var hit=null;
+      if(h)[space].concat(shared.spaces.filter(function(g){return g!==space;})).some(function(g){
+        var s=g[now][h]||g[then][h];if(!s)return false;
+        hit={s:s,list:g[now][h]?g.base:g.openedShapes,mark:function(op){if(!g[now][h])op.fromOpened=true;if(g!==space)op.inBlock=true;return op;}};
+        return true;
+      });
+      return hit;
+    }
+    function sourceV1(h){return sourceIn(h,'before','opened');}
+    function ownedSourceV1(h){return sourceIn(h,'ownedBefore','openedOwned');}
     var claimed={};
     ss.forEach(function(s){if(!isTopLevelEditable(s))return;var h=sourceHandleOf(s);if(!h)return;if(claimed[h])detachCopiedIdentityV1(s,h);else claimed[h]=true;});
-    var kindNames={cadgrid:'그리드',grid:'그리드',ellipse:'타원',hatch:'해치',point:'점',spline:'스플라인',raw:'원본 객체',group:'그룹',blockref:'블록',dimension:'치수',leader:'지시선',multileader:'다중 지시선',solid:'솔리드',trace:'솔리드','3dface':'3D 면'};
     var restoredRefusals=[];
     // CBL_RESTORE_FROM_OPENED_V1: an object an earlier save deleted and undo
     // brought back is no longer in the DWG.  The kinds the editor cannot
     // rebuild (and blocks with attributes) are cloned from the drawing as it
     // was opened ("fromOpened"), so they keep their kind and values.
-    var openedShapes=Array.isArray(window.CBL_FREE_DWG_OPENED_SHAPES_V1)?flattenGroupsV1(window.CBL_FREE_DWG_OPENED_SHAPES_V1):[];
-    var opened={};openedShapes.forEach(function(o){var oh=ownerHandleOf(o);if(oh&&isTopLevelEditable(o))opened[oh]=o;});
     var restoreKinds={SPLINE:1,ELLIPSE:1,SOLID:1,TRACE:1,'3DFACE':1,POINT:1};
     // A handle missing from the committed baseline is no longer in the DWG: an
     // earlier save deleted it and undo brought the shape back.  Write it again
     // as a new entity instead of treating it as saved.  A restored INSERT is
     // re-inserted by block name; with attributes the values would reset, so
     // that case stops the save.
-    var baseHandles={};base.forEach(function(b){var bh=ownerHandleOf(b);if(bh&&isTopLevelEditable(b))baseHandles[bh]=true;});
     ss.forEach(function(s){
       if(!isTopLevelEditable(s)||s.cblAttribOwnerHandle||s.cblAttribCopy)return;
-      var h=sourceHandleOf(s);if(!h||baseHandles[h])return;
+      var h=sourceHandleOf(s);if(!h||before[h])return;
       var isInsert=String(s.type||'').toLowerCase()==='blockref';
-      var restorable=!!opened[h]&&(isInsert||!!restoreKinds[String(s.rawDxfType||'').toUpperCase()]);
+      // Pasted here from another space: a copy of the object there.
+      if(!opened[h]&&sourceV1(h)){
+        if(isInsert&&!s.cblBlockKey)s.cblBlockKey=h;
+        if(isInsert)attribsOfInsertV1(s,ss).forEach(function(a){var ah=sourceHandleOf(a);if(ah)detachCopiedIdentityV1(a,ah);});
+        detachCopiedIdentityV1(s,h);return;
+      }
+      // A viewport is made again, except one with an outline of its own.
+      if(s.cblViewV1&&s.cblViewV1.clip){restoredRefusals.push(s);return;}
+      var restorable=!!opened[h]&&(isInsert||!!restoreKinds[String(s.rawDxfType||'').toUpperCase()]||tiltedV1(s.rawDxfType,s));
       if(isInsert&&!restorable&&ss.some(function(o){return o&&normHandle(o.cblAttribOwnerHandle)===h&&!o.cblAttribCopy;})){restoredRefusals.push(s);return;}
       if(isInsert&&!s.cblBlockKey)s.cblBlockKey=h;
       // A restored block's attributes are cloned with it, like a copy's.
@@ -40349,7 +40605,15 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(!s)return '';if(s.cblBlockKey)return String(s.cblBlockKey);if(s.cblAttribOwnerHandle)return String(s.cblAttribOwnerHandle);
       return String(s.type||'').toLowerCase()==='blockref'&&s.sourceHandle?String(s.sourceHandle):'';
     }
-    function attribsOfInsertV1(ins,list){var key=ins?attribGroupKeyV1(ins):'';if(!key)return [];return (list||[]).filter(function(a){return !!(a&&a.cblAttribOwnerHandle&&attribGroupKeyV1(a)===key);});}
+    function attribsOfInsertV1(ins,list){
+      var key=ins?attribGroupKeyV1(ins):'';if(!key||!list)return [];
+      var seen=attribsOfInsertV1.seen||(attribsOfInsertV1.seen=new Map()),ix=seen.get(list);
+      if(!ix||ix.n!==list.length){
+        ix={n:list.length,by:new Map()};seen.set(list,ix);
+        list.forEach(function(a){if(!a||!a.cblAttribOwnerHandle)return;var k=attribGroupKeyV1(a);if(ix.by.has(k))ix.by.get(k).push(a);else ix.by.set(k,[a]);});
+      }
+      return (ix.by.get(key)||[]).slice();
+    }
     function attribPlacementV1(a){return {handle:a.cblAttribCopy?'':sourceHandleOf(a),sourceHandle:a.cblAttribCopy?normHandle(a.cblAttribCopyOfHandleV1||''):sourceHandleOf(a),tag:String(a.cblAttribTagV1||''),insert:p(a.x,a.y),rotation:shapeRotation(a),height:n(firstShapeValue(a,['size','height','textHeight'],0))};}
     // The attribute an attribute shows (or was copied from): by handle, else
     // by its tag when that is unique.
@@ -40392,14 +40656,14 @@ window.cblSnapResidueGateStatusV12 = function(){
       return true;
     }
     function sameTransform(a,b){var x=[shapeRotation(a),shapeScale(a,'scaleX',0),shapeScale(a,'scaleY',1),shapeScale(a,'scaleZ',2)],y=[shapeRotation(b),shapeScale(b,'scaleX',0),shapeScale(b,'scaleY',1),shapeScale(b,'scaleZ',2)];return x.every(function(v,i){return Math.abs(v-y[i])<=1e-9;});}
-    function refuse(prefix,s){var t=String(s&&(s.type||s.rawDxfType)||'unknown').toLowerCase(),k=prefix+' '+(kindNames[t]?kindNames[t]+'('+t+')':t);unsupported[k]=(unsupported[k]||0)+1;}
-    restoredRefusals.forEach(function(s){refuse('되돌리기로 되살린 속성',s);});
+    function refuse(prefix,s){var t=s&&s.cblViewV1?'viewport':String(s&&(s.type||s.rawDxfType)||'unknown').toLowerCase(),k=(space.name?"배치 '"+space.title+"'의 ":'')+prefix+' '+(kindNames[t]?kindNames[t]+'('+t+')':t);unsupported[k]=(unsupported[k]||0)+1;}
+    restoredRefusals.forEach(function(s){refuse(s.cblViewV1?'되돌리기로 되살린':'되돌리기로 되살린 속성',s);});
     ss.forEach(function(s){
       var source=sourceHandleOf(s);if(source)sourceHandles[source]=true;
       if(s&&(s.rendererOnly===true||s.displayOnly===true||s.synthetic===true||s.helper===true||s.isDisplayOnly===true))rendererOnlyCount++;
       if(s&&(s.blockChild===true||s.isBlockChild===true||s.fromBlock===true||s.parentBlockName||s.parentInsertName))blockChildCount++;
     });
-    base.forEach(function(s){var h=ownerHandleOf(s);if(isTopLevelEditable(s)&&h){before[h]=s;topLevelHandles[h]=true;}});
+    Object.keys(before).forEach(function(h){topLevelHandles[h]=true;});
     ss.forEach(function(s){var h=ownerHandleOf(s);if(isTopLevelEditable(s)&&h)after[h]=s;});
     // Attribute texts are written through their INSERT: they follow a moved or
     // deleted block, and an edited value or place goes with the INSERT's
@@ -40421,14 +40685,6 @@ window.cblSnapResidueGateStatusV12 = function(){
       else{var op=editOpV1(h,raw,sim,lookChangesV1([[before[h],a]]));if(op&&topLevelHandles[h])ops.push(op);}
       attribSkip[h]=true;
     });
-    // CBL_OWNED_PIECES_V1: a DIMENSION, LEADER, MULTILEADER or HATCH is drawn as
-    // render-only pieces of one DWG object.  It is deleted when all its pieces
-    // are gone, moved / rotated / scaled / mirrored when all of them changed by
-    // one similarity, and copied (as the same kind) when a copy of its pieces
-    // appears; any other change (a single piece) is refused instead of being
-    // silently left out of the save.  A copy's pieces carry the copy's own
-    // block key ("copy-...") next to the source's owner handle.
-    function ownedPiecesV1(list){var g={};(list||[]).forEach(function(s){if(!s||!s.cblOwnerTypeV1)return;var h=normHandle(s.ownerSourceHandle||'');if(!h)return;var key=s.cblBlockKey&&/^copy-/.test(String(s.cblBlockKey))?String(s.cblBlockKey):h;(g[key]||(g[key]={type:String(s.cblOwnerTypeV1),owner:h,copy:key!==h,pieces:[]})).pieces.push(s);});return g;}
     function ownedSimilarityV1(fromPieces,toPieces){
       var byId={},seen={},pairs=[];
       if(fromPieces.length!==toPieces.length)return null;
@@ -40450,7 +40706,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(text){op.textLocation=textInsertV1(text);op.textRotation=shapeRotation(text);}
       return op;
     }
-    var ownedBefore=ownedPiecesV1(base),ownedAfter=ownedPiecesV1(ss),ownedCopies=[];
+    var ownedAfter=ownedPiecesV1(ss),ownedCopies=[];
     Object.keys(ownedBefore).forEach(function(h){
       var b=ownedBefore[h],a=ownedAfter[h],kind={type:b.type.toLowerCase()};
       if(!a){ops.push({type:'delete',handle:h,sourceHandle:h,entity:b.type});return;}
@@ -40484,7 +40740,6 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(!op){refuse('새',{type:'hatch'});return;}
       ownedCopies.push({op:op,marker:{clientShapeId:key,cblOwnedPiecesV1:pieces}});
     });
-    var openedOwned=ownedPiecesV1(openedShapes);
     // CBL_EXPLODED_BLOCK_V1: an object out of an exploded block of the file is
     // cloned from that block ("inBlock"), so it stays the kind it is there.
     var fileBlocks={};
@@ -40524,20 +40779,24 @@ window.cblSnapResidueGateStatusV12 = function(){
     Object.keys(ownedAfter).forEach(function(key){
       var a=ownedAfter[key];
       if(ownedBefore[key])return;
-      var source=a.copy?ownedBefore[a.owner]:null,fromOpened=false;
-      if(!source&&openedOwned[a.owner]){source=openedOwned[a.owner];fromOpened=true;}
-      var sim=source?ownedSimilarityV1(source.pieces,a.pieces):null,out=sim?null:outOfBlockOpV1(a.type,a.pieces);
+      var source=ownedSourceV1(a.owner);
+      var sim=source?ownedSimilarityV1(source.s.pieces,a.pieces):null,out=sim?null:outOfBlockOpV1(a.type,a.pieces);
       if(out){out.clientShapeId=key;ownedCopies.push({op:out,marker:{clientShapeId:key,cblOwnedPiecesV1:a.pieces}});return;}
       if(!sim){refuse('새',{type:a.type.toLowerCase()});return;}
       if(ownedLimitV1(a.type,sim)){refuse(ownedLimitV1(a.type,sim),{type:a.type.toLowerCase()});return;}
       var copyOp=ownedTextLocationV1(a.type,sim,a.pieces,{type:'add_copy',copyOf:a.owner,entity:a.type,matrix:sim.matrix,clientShapeId:key});
-      if(fromOpened)copyOp.fromOpened=true;
+      source.mark(copyOp);
       if(sim.look)copyOp.properties=sim.look;
       ownedCopies.push({op:copyOp,marker:{clientShapeId:key,cblOwnedPiecesV1:a.pieces}});
     });
     Object.keys(before).forEach(function(h){
       if(attribSkip[h])return;
       if(!after[h]){ops.push(deleteOpForShape(before[h],h));return;}
+      if(before[h].cblViewV1){
+        var viewOps=after[h].cblViewV1&&viewportOpsV1(h,before[h],after[h]);
+        if(viewOps)ops=ops.concat(viewOps);else refuse('수정된',before[h]);
+        return;
+      }
       // A block whose attributes were edited is updated even when it stayed put.
       var placeAttribs=String(after[h].type||'').toLowerCase()==='blockref'&&(!sameTransform(before[h],after[h])||attribsEditedV1(before[h],after[h],base));
       if(sameGeometry(before[h],after[h])&&!placeAttribs)return;
@@ -40545,10 +40804,9 @@ window.cblSnapResidueGateStatusV12 = function(){
         var lookOnly=editOpV1(h,String(after[h].rawDxfType||after[h].type||'').toUpperCase(),null,lookChangesV1([[before[h],after[h]]]));
         if(lookOnly)ops.push(lookOnly);return;
       }
-      // A tilted arc or circle can be moved too, though not redrawn.
       var ownKind=String(after[h].rawDxfType||'').toUpperCase();
       if(/^(LINE|ARC|CIRCLE|(LW)?POLYLINE)$/.test(ownKind)&&topLevelHandles[h]){
-        var ownSim=cblShapeSimilarityV1([[before[h],after[h]]],true),ownOp=ownSim&&(ownSim.translation||/^ARC$|POLYLINE$/.test(ownKind))&&editOpV1(h,ownKind,ownSim,lookChangesV1([[before[h],after[h]]]));
+        var ownSim=cblShapeSimilarityV1([[before[h],after[h]]],true),ownOp=ownSim&&(ownSim.translation||/^ARC$|POLYLINE$/.test(ownKind)||tiltedV1(ownKind,after[h]))&&editOpV1(h,ownKind,ownSim,lookChangesV1([[before[h],after[h]]]));
         if(ownOp){ops.push(ownOp);return;}
       }
       var u=opForShape(after[h],true);if(!u){refuse('수정된',after[h]);return;}
@@ -40565,7 +40823,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(topLevelHandles[h])ops.push(u);
     });
     var unhandledBase=base.filter(function(b){return isTopLevelEditable(b)&&!ownerHandleOf(b)&&!b.cblAttribOwnerHandle;}),usedUnhandledBase=[];
-    var newOps=[],newOpShapes=[],usedClientIds={};ss.forEach(function(s){
+    var newOps=[],newOpShapes=[],usedClientIds=shared.usedClientIds;ss.forEach(function(s){
       if(!isTopLevelEditable(s)||sourceHandleOf(s)||s.cblAttribCopy)return;
       // A shape read from the file without a handle stays handle-less in the
       // baseline; its twin in the live model is that entity, not a new one.
@@ -40576,9 +40834,22 @@ window.cblSnapResidueGateStatusV12 = function(){
       var alreadyPersisted=unhandledBase.some(function(b){if(usedUnhandledBase.indexOf(b)>=0||!sameGeometry(b,s))return false;usedUnhandledBase.push(b);return true;});
       if(alreadyPersisted)return;
       newEditableCount++;
+      // A new viewport, or a copy of one.
+      if(s.cblViewV1){
+        if(!space.name){refuse('모형에 놓인',s);return;}
+        var viewId=ensureClientShapeIdV1(s),viewFrom=sourceV1(normHandle(s.cblCopiedFromHandle||'')),viewSim=null,viewOp=null;
+        if(usedClientIds[viewId])viewId=assignFreshClientShapeIdV1(s);usedClientIds[viewId]=true;
+        if(viewFrom&&viewFrom.s.cblViewV1&&(viewSim=s.cblViewV1.clip?viewportMatrixV1(viewFrom.s,s):[1,0,0,1,0,0])){
+          viewOp=viewFrom.mark({type:'add_copy',copyOf:normHandle(s.cblCopiedFromHandle),entity:'VIEWPORT',matrix:viewSim,viewport:viewportFieldsV1(s),clientShapeId:viewId});
+          var viewLook=lookChangesV1([[viewFrom.s,s]]);if(viewLook)viewOp.properties=viewLook;
+        }else if(s.cblViewV1.clip){refuse('새',s);return;}
+        else viewOp=Object.assign({type:'add_viewport',layer:layerName(s)},shapeVisualProperties(s,true),viewportFieldsV1(s),{clientShapeId:viewId});
+        newOps.push(viewOp);newOpShapes.push(s);
+        return;
+      }
       var copied=String(s.type||'').toLowerCase()==='blockref'?normHandle(s.cblCopiedFromHandle||''):'';
-      var copiedRaw=String(s.rawDxfType||'').toUpperCase(),copiedFrom=normHandle(s.cblCopiedFromHandle||''),restoredFrom=normHandle(s.cblRestoredFromV1||'');
-      if(restoredFrom&&opened[restoredFrom]&&moveOnlyKinds[copiedRaw]){
+      var copiedRaw=String(s.rawDxfType||'').toUpperCase(),copiedFrom=normHandle(s.cblCopiedFromHandle||''),restoredFrom=normHandle(s.cblRestoredFromV1||''),origin=sourceV1(copiedFrom);
+      if(restoredFrom&&opened[restoredFrom]&&(moveOnlyKinds[copiedRaw]||tiltedV1(copiedRaw,s))){
         var restoreSim=cblShapeSimilarityV1([[opened[restoredFrom],s]],true);
         if(!restoreSim){refuse('새',{type:copiedRaw.toLowerCase()});return;}
         var restoreOp={type:'add_copy',copyOf:restoredFrom,fromOpened:true,entity:copiedRaw,matrix:restoreSim.matrix,clientShapeId:ensureClientShapeIdV1(s)};
@@ -40590,11 +40861,11 @@ window.cblSnapResidueGateStatusV12 = function(){
       }
       // A copied MTEXT (moved or scaled, same text) is cloned: it keeps its
       // lines, attachment and formatting.  Otherwise it is added as a TEXT.
-      if(copiedFrom&&(copiedRaw==='MTEXT'||/^(LW)?POLYLINE$/.test(copiedRaw)&&s.type==='polyline')&&before[copiedFrom]){
-        var textSim=cblShapeSimilarityV1([[before[copiedFrom],s]],true);
-        if(textSim&&(copiedRaw!=='MTEXT'||!textSim.mirror&&Math.abs(shapeRotation(before[copiedFrom])-shapeRotation(s))<=1e-9)){
-          var textCopy={type:'add_copy',copyOf:copiedFrom,entity:copiedRaw,matrix:textSim.matrix,clientShapeId:ensureClientShapeIdV1(s)};
-          var textCopyLook=lookChangesV1([[before[copiedFrom],s]]);if(textCopyLook)textCopy.properties=textCopyLook;
+      if(copiedFrom&&(copiedRaw==='MTEXT'||/^(LW)?POLYLINE$/.test(copiedRaw)&&s.type==='polyline'||tiltedV1(copiedRaw,s))&&origin){
+        var textSim=cblShapeSimilarityV1([[origin.s,s]],true);
+        if(textSim&&(copiedRaw!=='MTEXT'||!textSim.mirror&&Math.abs(shapeRotation(origin.s)-shapeRotation(s))<=1e-9)){
+          var textCopy=origin.mark({type:'add_copy',copyOf:copiedFrom,entity:copiedRaw,matrix:textSim.matrix,clientShapeId:ensureClientShapeIdV1(s)});
+          var textCopyLook=lookChangesV1([[origin.s,s]]);if(textCopyLook)textCopy.properties=textCopyLook;
           if(usedClientIds[textCopy.clientShapeId])textCopy.clientShapeId=assignFreshClientShapeIdV1(s);
           usedClientIds[textCopy.clientShapeId]=true;
           newOps.push(textCopy);newOpShapes.push(s);
@@ -40603,12 +40874,12 @@ window.cblSnapResidueGateStatusV12 = function(){
       }
       if(copiedFrom&&moveOnlyKinds[copiedRaw]){
         // A copied SPLINE/ELLIPSE/SOLID/3DFACE/POINT stays that kind.
-        var copySim=before[copiedFrom]?cblShapeSimilarityV1([[before[copiedFrom],s]],true):null;
+        var copySim=origin?cblShapeSimilarityV1([[origin.s,s]],true):null;
         var redrawn=!copySim&&(s.cblFromPoint||typeof window.cblNewCurveOpV1==='function'&&window.cblNewCurveOpV1(s));
         if(!copySim&&!redrawn){refuse('새',{type:copiedRaw.toLowerCase()});return;}
         if(copySim){
-          var copyOp={type:'add_copy',copyOf:copiedFrom,entity:copiedRaw,matrix:copySim.matrix,clientShapeId:ensureClientShapeIdV1(s)};
-          var copyOpLook=lookChangesV1([[before[copiedFrom],s]]);if(copyOpLook)copyOp.properties=copyOpLook;
+          var copyOp=origin.mark({type:'add_copy',copyOf:copiedFrom,entity:copiedRaw,matrix:copySim.matrix,clientShapeId:ensureClientShapeIdV1(s)});
+          var copyOpLook=lookChangesV1([[origin.s,s]]);if(copyOpLook)copyOp.properties=copyOpLook;
           if(usedClientIds[copyOp.clientShapeId])copyOp.clientShapeId=assignFreshClientShapeIdV1(s);
           usedClientIds[copyOp.clientShapeId]=true;
           newOps.push(copyOp);newOpShapes.push(s);
@@ -40619,7 +40890,10 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(o)o.clientShapeId=ensureClientShapeIdV1(s);else o=opForShape(s,false);
       if(!o){refuse('새',s);return;}
       if(String(s.type||'').toLowerCase()==='blockref'&&!innerInsertV1(o,s,ss))return;
-      if(copied&&before[copied]&&(!sameTransform(before[copied],s)||attribsEditedV1(before[copied],s,base))&&!placeAttribsV1(o,before[copied],s))return;
+      if(copied&&origin){
+        origin.mark(o);
+        if((!sameTransform(origin.s,s)||attribsEditedV1(origin.s,s,origin.list))&&!placeAttribsV1(o,origin.s,s,origin.list))return;
+      }
       if(String(s.type||'').toLowerCase()==='blockref'&&restoredFrom&&opened[restoredFrom]){
         // A restored block is cloned from the opened drawing: attribute values stay.
         o.copyOf=restoredFrom;o.fromOpened=true;
@@ -40633,28 +40907,6 @@ window.cblSnapResidueGateStatusV12 = function(){
     // Copies of owned objects: the writer reports each copy's handle, which the
     // copy's pieces take as their owner after the save.
     ownedCopies.forEach(function(c){newOps.push(c.op);newOpShapes.push(c.marker);});
-    var refused=Object.keys(unsupported);
-    if(refused.length)throw new Error('DWG로 저장할 수 없는 편집이 있어 저장을 멈췄습니다: '+refused.map(function(k){return k+' '+unsupported[k]+'개';}).join(', ')+'. 해당 객체를 지우거나 편집을 되돌린 뒤 다시 저장해 주세요.');
-    // Every layer the drawing does not have yet is created, an empty one too
-    // (AutoCAD keeps empty layers), in its own colour; "0" is in every DWG.
-    // Its linetype, lineweight and state follow as an update_layer.
-    var originalLayers=window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES||[],createdNames={};
-    layers().forEach(function(l){var nm=String(l&&l.name||'');if(!nm||nm.toLowerCase()==='0'||dwgLayerNameV1(l))return;var cf=colorFieldsV1(l.color);ops.unshift({type:'create_layer',name:nm,color:cf&&cf.aci?cf.aci:7,linetype:l.lineType||'Continuous'});createdNames[nm.toLowerCase()]=true;});
-    var createCount=ops.filter(function(o){return o.type==='create_layer';}).length;
-    var layerUpdates=layerUpdateOpsV1(createdNames),layerOpCount=createCount+layerUpdates.length;
-    Array.prototype.splice.apply(ops,[createCount,0].concat(layerUpdates));
-    // Renames go first: a new layer may take a renamed layer's old name.
-    var renameOps=layers().map(function(l){var was=dwgLayerNameV1(l),nm=String(l&&l.name||'');return was&&was!==nm?{type:'rename_layer',name:was,newName:nm}:null;}).filter(Boolean);
-    Array.prototype.unshift.apply(ops,renameOps);layerOpCount+=renameOps.length;
-    // Deleted layers of the file go last, after the edits that emptied them.
-    var deletedLayers=Array.isArray(window.CBL_FREE_DWG_DELETED_LAYERS_V1)?window.CBL_FREE_DWG_DELETED_LAYERS_V1:[];
-    var deleteLayerOps=deletedLayers.filter(function(nm,i){
-      return deletedLayers.indexOf(nm)===i&&originalLayers.indexOf(nm)>=0&&!layers().some(function(l){return dwgLayerNameV1(l)===nm;});
-    }).map(function(nm){
-      // A layer renamed before it was deleted: the save's messages name it as the user knew it.
-      var label=deletedLayers.labels&&Object.prototype.hasOwnProperty.call(deletedLayers.labels,nm)?String(deletedLayers.labels[nm]||''):'';
-      return label&&label!==nm?{type:'delete_layer',name:nm,label:label}:{type:'delete_layer',name:nm};
-    });
     // A block made with BLOCK (B) is defined in the DWG before its first insert.
     var dwgBlockNames=(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1)?window.CBL_FREE_DWG_BLOCK_NAMES_V1:[]).map(function(x){return String(x).toLowerCase();});
     var editorBlocks=window.blocks&&typeof window.blocks==='object'?window.blocks:{},blockOps=[],blocksMade={};
@@ -40665,26 +40917,25 @@ window.cblSnapResidueGateStatusV12 = function(){
     function blockContentsV1(nm,list){
       var out=[],pieces={},order=[];
       function fail(t){t=String(t||'객체').toLowerCase();throw new Error("블록 '"+nm+"'에 DWG로 저장할 수 없는 객체가 있습니다: "+(kindNames[t]||t)+'. 되돌리기로 블록을 푼 뒤 그 객체를 빼고 다시 만들어 주세요.');}
-      function cloned(h,type,sim,look){var op={type:'add_copy',copyOf:h,entity:type,matrix:sim.matrix};if(look)op.properties=look;if(!baseHandles[h]&&!ownedBefore[h])op.fromOpened=true;return op;}
+      function cloned(source,h,type,sim,look){var op={type:'add_copy',copyOf:h,entity:type,matrix:sim.matrix};if(look)op.properties=look;return source.mark(op);}
       list.forEach(function(s){
         if(s.cblAttribOwnerHandle||s.cblAttribCopy)return;  // with its block
         if(s.cblOwnerTypeV1){var k=String(s.cblBlockKey||s.ownerSourceHandle||'');if(!pieces[k]){pieces[k]=[];order.push(k);}pieces[k].push(s);return;}
         var t=String(s.type||'').toLowerCase(),raw=String(s.rawDxfType||t).toUpperCase();
         if(t!=='blockref'&&!isTopLevelEditable(s))return;  // drawn from a block inside
-        var h=sourceHandleOf(s)||normHandle(s.cblCopiedFromHandle||'')||normHandle(s.cblRestoredFromV1||''),from=h&&(before[h]||opened[h])||null;
+        var h=sourceHandleOf(s)||normHandle(s.cblCopiedFromHandle||'')||normHandle(s.cblRestoredFromV1||''),source=sourceV1(h),from=source&&source.s;
         if(t==='blockref'){
           var ins=opForShape(s,false);
           if(from){
-            ins.copyOf=h;if(!before[h])ins.fromOpened=true;
-            var fromList=before[h]?base:openedShapes;
-            if((!sameTransform(from,s)||attribsEditedV1(from,s,fromList,list))&&!placeAttribsV1(ins,from,s,fromList,list))fail('blockref');
+            ins.copyOf=h;source.mark(ins);
+            if((!sameTransform(from,s)||attribsEditedV1(from,s,source.list,list))&&!placeAttribsV1(ins,from,s,source.list,list))fail('blockref');
           }else if(ownBlockOfV1(ins.blockName))defineOwnBlockV1(ins.blockName);
           else if(!innerInsertV1(ins,s,list))fail('blockref');
           out.push(ins);return;
         }
         if(from){
           var sim=cblShapeSimilarityV1([[from,s]],true);
-          if(sim){out.push(cloned(h,raw,sim,lookChangesV1([[from,s]])));return;}
+          if(sim){out.push(cloned(source,h,raw,sim,lookChangesV1([[from,s]])));return;}
         }
         var out1=!from&&outOfBlockOpV1(raw,[s]);if(out1){out.push(out1);return;}
         var made=!moveOnlyKinds[raw]||s.cblFromPoint||typeof window.cblNewCurveOpV1==='function'&&window.cblNewCurveOpV1(s)?opForShape(s,false):null;
@@ -40694,8 +40945,8 @@ window.cblSnapResidueGateStatusV12 = function(){
       order.forEach(function(k){
         var list=pieces[k],type=String(list[0].cblOwnerTypeV1),h=normHandle(list[0].ownerSourceHandle||''),op=null;
         if(h){
-          var src=ownedBefore[h]||openedOwned[h],sim=src&&ownedSimilarityV1(src.pieces,list);
-          op=sim?ownedTextLocationV1(type,sim,list,cloned(h,type,sim,sim.look)):outOfBlockOpV1(type,list);
+          var src=ownedSourceV1(h),sim=src&&ownedSimilarityV1(src.s.pieces,list);
+          op=sim?ownedTextLocationV1(type,sim,list,cloned(src,h,type,sim,sim.look)):outOfBlockOpV1(type,list);
         }else op=type==='HATCH'?newHatchOpV1(k,list):type==='LEADER'?newLeaderOpV1(k,list):null;
         if(!op)fail(type);
         out.push(op);
@@ -40709,51 +40960,15 @@ window.cblSnapResidueGateStatusV12 = function(){
       var entities=blockContentsV1(nm,flattenGroupsV1(ownBlockOfV1(nm).source));
       blockOps.push({type:'create_block',name:nm,basePoint:[0,0,0],entities:entities});
     }
-    newOps.forEach(function(o){
-      if(!o||o.type!=='add_insert'||o.copyOf)return;
-      if(ownBlockOfV1(String(o.blockName||''))){defineOwnBlockV1(String(o.blockName));return;}
-      var nm=String(o.blockName||''),def=Object.prototype.hasOwnProperty.call(editorBlocks,nm)?editorBlocks[nm]:null;
-      if(!def||blocksMade[nm]||dwgBlockNames.indexOf(nm.toLowerCase())>=0)return;
-      var parts=(Array.isArray(def.shapes)?def.shapes:[]).map(function(sh){return opForShape(sh,false);});
-      if(!parts.length||parts.some(function(x){return !x||!/^add_(line|circle|arc|lwpolyline|text|mtext)$/.test(x.type);}))
-        throw new Error("블록 '"+nm+"'에 DWG 블록으로 저장할 수 없는 객체가 있습니다. 선·원·호·폴리선·문자로만 블록을 만들어 주세요.");
-      blockOps.push({type:'create_block',name:nm,basePoint:[0,0,0],entities:parts.map(function(x){var c=Object.assign({},x);delete c.clientShapeId;delete c.handle;return c;})});
-      blocksMade[nm]=true;
-    });
-    window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=Object.keys(blocksMade);
-    var textStyles=Object.keys(window.CBL_CAD_TEXT_STYLES_V1||{}).map(function(k){var st=window.CBL_CAD_TEXT_STYLES_V1[k]||{};return {handle:String(st.handle||''),name:String(st.name||k),fontFile:String(st.fontFile||''),bigFontFile:String(st.bigFontFile||''),fixedHeight:n(st.fixedHeight,0),widthFactor:n(st.widthFactor,1),obliqueAngle:n(st.obliqueAngle,0),flags:Number(st.flags||0)};}).filter(function(st){return st.handle||st.name;});
-    // A copy (add_copy, a copied INSERT) is cloned from its source, so it goes
-    // before the edits of that source: a deleted or moved original still copies
-    // as it was.
-    var copyOps=newOps.filter(function(o){return !!(o&&o.copyOf);});
-    var merged=ops.slice(0,layerOpCount).concat(blockOps,copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);}),deleteLayerOps),seenDelete={},seenMutation={},normalized=[];
-    merged.forEach(function(o){
-      if(!o||!o.type){return;}
-      var k=String(o.type).toLowerCase();
-      if(k==='delete'||k==='update'||k==='move'){
-        var h=normHandle(o.sourceHandle||o.originalHandle||o.handle);if(!h)return;
-        o=Object.assign({},o,{handle:h,sourceHandle:h});
-        if(k==='delete'){if(seenDelete[h])return;seenDelete[h]=true;normalized=normalized.filter(function(x){return normHandle(x&&x.handle)!==h||String(x.type).toLowerCase()==='delete';});normalized.push(o);return;}
-        if(seenDelete[h]||seenMutation[h])return;seenMutation[h]=true;
-      }
-      normalized.push(o);
-    });
-    var pendingAddRefs=[];
-    normalized.forEach(function(operation,opIndex){
-      var newIndex=newOps.indexOf(operation);
-      if(newIndex>=0)pendingAddRefs.push({opIndex:opIndex,shape:newOpShapes[newIndex]});
-    });
-    var diagnostics={shapesCount:ss.length,baselineCount:base.length,sourceHandleCount:Object.keys(sourceHandles).length,rendererOnlyCount:rendererOnlyCount,blockChildCount:blockChildCount,newEditableCount:newEditableCount,opsCount:normalized.length};
-    window.CBL_DWG_BUILD_OPS_DIAGNOSTICS_V1=diagnostics;
-    return {ops:normalized,textStyles:textStyles,shapeCount:ss.length,sourceCount:base.length,diagnostics:diagnostics,pendingAddRefs:pendingAddRefs,
-      emptyModel:!ss.length,emptiesDrawing:!ss.length&&base.some(function(b){return isTopLevelEditable(b);})};
+    return {name:space.name,ops:ops,newOps:newOps,newOpShapes:newOpShapes,defineOwnBlockV1:defineOwnBlockV1,ownBlockOfV1:ownBlockOfV1,blocksMade:blocksMade,blockOps:blockOps,dwgBlockNames:dwgBlockNames,editorBlocks:editorBlocks,
+      counts:{shapesCount:ss.length,baselineCount:base.length,sourceHandleCount:Object.keys(sourceHandles).length,rendererOnlyCount:rendererOnlyCount,blockChildCount:blockChildCount,newEditableCount:newEditableCount}};
   }
   // Unsaved changes are exactly what a save would send.  A whole-model
   // snapshot (cblIsDocumentDirtyV1) also sees the post-open display fixes, so
   // it called a just-opened drawing dirty.  An edit the save would refuse
   // (buildOps throws) is unsaved as well.
   function hasUnsavedChangesV1(){
-    var live=Array.isArray(window.shapes)?window.shapes:[];
+    var live=spaceListV1()[0].shapes||[];
     if(!Array.isArray(window.CBL_FREE_DWG_ORIGINAL_SHAPES)&&!live.length)return false;
     try{return buildOps().ops.length>0;}catch(e){return true;}
   }
@@ -40872,7 +41087,8 @@ window.cblSnapResidueGateStatusV12 = function(){
   async function applyOutputHandlesV1(outputHandles,pack){
     var handles=await resolveOutputHandlesV1(outputHandles),applied=0,seen={};
     var pending=(pack&&pack.pendingAddRefs)||[];
-    var current=Array.isArray(window.shapes)?window.shapes:[],mapped=current.slice();
+    var lists=spaceListV1().map(function(sp){var live=Array.isArray(sp.shapes)?sp.shapes:[];return {name:sp.name,live:live,shapes:live.slice()};});
+    function inPlace(shape,copy){lists.some(function(q){var at=q.live.indexOf(shape);if(at<0)return false;q.shapes[at]=copy;return true;});}
     // The live shapes get their new handles before the file is written.  If the
     // save then fails, a leftover handle makes the next save treat the shape as
     // already in the DWG and silently skip it, so remember how to undo this.
@@ -40895,8 +41111,7 @@ window.cblSnapResidueGateStatusV12 = function(){
           ownKeys.forEach(function(k){own[k]=Object.prototype.hasOwnProperty.call(piece,k);values[k]=piece[k];});
           restore.push({shape:piece,own:own,values:values,keys:ownKeys});
           piece.ownerSourceHandle=handle;piece.parentSourceHandle=handle;piece.parentHandle=handle;delete piece.cblBlockKey;
-          var pieceIndex=current.indexOf(piece);
-          if(pieceIndex>=0){var pieceCopy=Object.assign({},piece);mapped[pieceIndex]=pieceCopy;}
+          inPlace(piece,Object.assign({},piece));
         });
         applied++;
         return;
@@ -40904,13 +41119,12 @@ window.cblSnapResidueGateStatusV12 = function(){
       ref.shape.sourceHandle=handle;
       ref.shape.originalHandle=handle;
       ref.shape.handle=handle;
-      var shapeIndex=current.indexOf(ref.shape);
-      if(shapeIndex>=0){var copy=Object.assign({},ref.shape);copy.sourceHandle=handle;copy.originalHandle=handle;copy.handle=handle;mapped[shapeIndex]=copy;}
+      inPlace(ref.shape,Object.assign({},ref.shape));
       applied++;
     });
     if(applied!==pending.length)throw new Error('신규 객체의 저장 후 handle mapping이 모호합니다.');
     if(window.CBL_NATIVE_FILE_STATUS_V1)window.CBL_NATIVE_FILE_STATUS_V1.outputHandleCount=applied;
-    if(pack)pack.mappedShapes=mapped;
+    if(pack){pack.mappedShapes=lists[0].shapes;pack.mappedSpaces=lists.slice(1).map(function(q){return {name:q.name,shapes:q.shapes};});}
     return applied;
   }
   function prepareDwgSaveCommitV1(result){
@@ -40922,7 +41136,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var filename=safeName(result.filename||((handle&&handle.name)||window.CBL_FREE_DWG_CURRENT_FILENAME||'ABCHICKEND_CAD.dwg'));
     if(handle&&handle.name)filename=safeName(handle.name)||filename;
     if(!filename)filename='ABCHICKEND_CAD.dwg';
-    var committedShapes=Array.isArray(result.shapes)?result.shapes:(Array.isArray(window.shapes)?window.shapes:null);
+    var modelShapes=spaceListV1()[0].shapes,committedShapes=Array.isArray(result.shapes)?result.shapes:(Array.isArray(modelShapes)?modelShapes:null);
     if(!committedShapes)throw new Error('저장 기준 모델이 없어 저장 상태를 확정할 수 없습니다.');
     if(window.CBL_ACADSHARP_FULL_DXF_ACTIVE===true&&!committedShapes.length&&result.allowEmpty!==true)throw new Error('저장 기준 모델이 없어 저장 상태를 확정할 수 없습니다.');
     var committedBaseline,missing=[],rendererOnly=0,failing=null;
@@ -40942,10 +41156,16 @@ window.cblSnapResidueGateStatusV12 = function(){
       throw new Error('저장 기준 스냅샷 생성에 실패했습니다.');
     }
     if(saveStatus)saveStatus.snapshotDiagnostics={snapshotShapeCount:committedShapes.length,mappedShapeCount:committedBaseline.length,missingHandleShapes:missing,rendererOnlyCount:rendererOnly,baselineCount:Array.isArray(window.CBL_FREE_DWG_ORIGINAL_SHAPES)?window.CBL_FREE_DWG_ORIGINAL_SHAPES.length:0,failingShape:null,failingOpIndex:null,outputHandles:saveStatus.outputHandles||null,clientShapeId:null};
+    var committedSpaces=(result.spaces||[]).map(function(q){
+      return {name:q.name,shapes:q.shapes,baseline:flattenGroupsV1(q.shapes).map(function(s,index){
+        if(s.rendererOnly!==true&&s.blockChild!==true&&isTopLevelEditable(s)&&!ownerHandleOf(s)&&!clientShapeIdOf(s)&&!s.cblAttribCopy)missing.push(q.name+' '+index);
+        return window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotShape(s);
+      })};
+    });
     if(missing.length)throw new Error('신규 편집 객체의 저장 후 handle이 없어 저장 기준을 확정할 수 없습니다.');
-    return {bytes:bytes,handle:handle,filename:filename,baseline:committedBaseline,shapes:committedShapes,
+    return {bytes:bytes,handle:handle,filename:filename,baseline:committedBaseline,shapes:committedShapes,spaces:committedSpaces,
       layers:Array.isArray(window.layers)?window.layers.map(function(l){return String(l&&l.name||'');}):[],
-      styles:cblRevisionCleanV1(window.CBL_CAD_TEXT_STYLES_V1||{},[],0),revision:cblComputeDocumentRevisionV1()};
+      styles:cblRevisionCleanV1(window.CBL_CAD_TEXT_STYLES_V1||{},[],0),revision:cblComputeDocumentRevisionV1(true)};
   }
   var freeDwgSaveInFlightV1=false;
   function resetFreeDwgSaveStateV1(){
@@ -40966,16 +41186,20 @@ window.cblSnapResidueGateStatusV12 = function(){
       var v=cblRevisionCleanV1(value[k],seen,depth+1);if(v!==undefined)out[k]=v;
     });seen.pop();return out;
   }
-  function cblComputeDocumentRevisionV1(){
-    var model={shapes:Array.isArray(window.shapes)?window.shapes:[],layers:Array.isArray(window.layers)?window.layers:[],blocks:window.blocks||{},textStyles:window.CBL_CAD_TEXT_STYLES_V1||{}};
+  // The model as it is, and every sheet that is not as it was saved (saved: none).
+  function cblComputeDocumentRevisionV1(saved){
+    var spaces=spaceListV1(),model={shapes:Array.isArray(spaces[0].shapes)?spaces[0].shapes:[],layers:Array.isArray(window.layers)?window.layers:[],blocks:window.blocks||{},textStyles:window.CBL_CAD_TEXT_STYLES_V1||{}};
+    if(saved!==true)spaces.slice(1).forEach(function(q){
+      var text=function(list){return JSON.stringify(cblRevisionCleanV1(flattenGroupsV1(list).map(window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotShape),[],0));};
+      try{var now=text(q.shapes);if(now!==text(q.base))(model.sheets||(model.sheets=[])).push([q.name,now]);}catch(e){}
+    });
     try{return JSON.stringify(cblRevisionCleanV1(model,[],0));}catch(e){return 'revision-error:'+String(e&&e.message||e);}
   }
   window.cblComputeDocumentRevisionV1=cblComputeDocumentRevisionV1;
   window.cblIsDocumentDirtyV1=function(){
     var saved=window.CBL_FREE_DWG_SAVED_REVISION_V1;
     if(saved===null||saved===undefined){
-      var ss=Array.isArray(window.shapes)?window.shapes:[];
-      return ss.length>0;
+      return (spaceListV1()[0].shapes||[]).length>0;
     }
     return cblComputeDocumentRevisionV1()!==String(saved);
   };
@@ -40984,7 +41208,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     var prepared=result.prepared||prepareDwgSaveCommitV1(result);
     var bytes=prepared.bytes,handle=prepared.handle,filename=prepared.filename;
     var committedBaseline=prepared.baseline;
-    if(Array.isArray(prepared.shapes))window.shapes=prepared.shapes;
+    // The names the layers have in the drawing that was opened: the blocks and sheets read from it use them.
+    (Array.isArray(window.layers)?window.layers:[]).forEach(function(l){if(l&&l._cblOpenedName===undefined)l._cblOpenedName=dwgLayerNameV1(l)||'';});
+    if(Array.isArray(prepared.shapes)){if(window.cblSpacesV1)window.cblSpacesV1.commit(prepared);else window.shapes=prepared.shapes;}
     window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=handle;
     window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=handle;
     window.CBL_FREE_DWG_CURRENT_FILENAME=filename;
@@ -41108,7 +41334,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         var binaryOutputHandles=res.headers.get('X-CBL-FREE-DWG-OUTPUT-HANDLES')||'';
         if(window.CBL_NATIVE_FILE_STATUS_V1)window.CBL_NATIVE_FILE_STATUS_V1.outputHandles=binaryOutputHandles||null;
         await applyOutputHandlesV1(binaryOutputHandles,pack);
-        var binaryPrepared=prepareDwgSaveCommitV1({bytes:binaryBytes,filename:nativeHandle.name||requested,handle:nativeHandle,shapes:pack.mappedShapes,allowEmpty:pack.emptyModel===true});
+        var binaryPrepared=prepareDwgSaveCommitV1({bytes:binaryBytes,filename:nativeHandle.name||requested,handle:nativeHandle,shapes:pack.mappedShapes,spaces:pack.mappedSpaces,allowEmpty:pack.emptyModel===true});
         try{
           await writeNativeDwgBytesV1(binaryBytes,requested,nativeHandle,options.preparedWritable||null);
         }catch(writeError){
@@ -41148,7 +41374,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         var stableSavedFile=new File([savedBytes],delivery.filename,{type:'application/acad'});
         window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=delivery.file_token||options.targetFileToken||window.CBL_FREE_DWG_LOCAL_FILE_TOKEN;
         writeCompleted=true;
-        var savedPrepared=prepareDwgSaveCommitV1({bytes:savedBytes,filename:delivery.filename,handle:options.nativeHandle||window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1||null,shapes:pack.mappedShapes,allowEmpty:pack.emptyModel===true});
+        var savedPrepared=prepareDwgSaveCommitV1({bytes:savedBytes,filename:delivery.filename,handle:options.nativeHandle||window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1||null,shapes:pack.mappedShapes,spaces:pack.mappedSpaces,allowEmpty:pack.emptyModel===true});
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:savedPrepared});pack.restoreOutputHandlesV1=null;
         if(typeof setHint==='function')setHint('저장 완료: '+commitResult.filename);
         if(options.saveAs&&window.CBL_FREE_DWG_SAVE_AS_STATUS_V1){window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveStarted=false;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.downloadedName=delivery.filename;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveCompleted=true;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.dialogOpened=false;}
@@ -41157,7 +41383,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         if(!delivery.download_url)throw new Error('DWG 내보내기 주소를 받지 못했습니다.');
         var nativeSaved=browserMode()&&!!nativeHandle&&await saveTokenToNativePickerV1(delivery,delivery.filename,nativeHandle,options.preparedWritable||null);
         if(nativeSaved)writeCompleted=true;
-        var tokenPrepared=prepareDwgSaveCommitV1({filename:(nativeSaved&&nativeHandle&&nativeHandle.name)||delivery.filename,handle:nativeSaved?nativeHandle:null,shapes:pack.mappedShapes,allowEmpty:pack.emptyModel===true});
+        var tokenPrepared=prepareDwgSaveCommitV1({filename:(nativeSaved&&nativeHandle&&nativeHandle.name)||delivery.filename,handle:nativeSaved?nativeHandle:null,shapes:pack.mappedShapes,spaces:pack.mappedSpaces,allowEmpty:pack.emptyModel===true});
         var commitResult=window.cblCommitSuccessfulDwgSaveV1({prepared:tokenPrepared});pack.restoreOutputHandlesV1=null;
         if(options.saveAs&&window.CBL_FREE_DWG_SAVE_AS_STATUS_V1){window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveStarted=false;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.downloadedName=delivery.filename;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveCompleted=true;window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.dialogOpened=false;}
         if(nativeSaved){
@@ -41338,6 +41564,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   }
   function openNow(ev){status.lastCommand='open';try{return typeof window.cblFreeDwgLocalOpenV1==='function'?window.cblFreeDwgLocalOpenV1():false;}catch(e){status.lastError=String(e&&e.message||e);return false;}}
   function resetNew(){
+    try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     try{window.shapes=[];shapes=[];}catch(e){}
     try{window.sel=[];sel=[];window.hist=[];hist=[];window.hIdx=-1;hIdx=-1;}catch(e){}
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
@@ -41547,7 +41774,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     }
     var onSheets=window.cblSheetViewV1?window.cblSheetViewV1.using(l):[];
     if(onSheets.length){
-      hint("'"+nm+"' 레이어는 배치 "+onSheets.map(function(q){return "'"+q.name+"'";}).join(', ')+"의 객체 "+onSheets.reduce(function(t,q){return t+q.n;},0)+"개가 쓰고 있어 지울 수 없습니다");
+      hint("'"+nm+"' 레이어는 "+onSheets.map(function(q){return q.name;}).join(', ')+"의 객체 "+onSheets.reduce(function(t,q){return t+q.n;},0)+"개가 쓰고 있어 지울 수 없습니다");
       return false;
     }
     var ls=allLayers(),idx=ls.indexOf(l);if(idx<0)return false;
@@ -41629,7 +41856,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // one is copied from: an unrotated, unscaled one from the file if there is.
   function dwgBlocks(){
     var out={},own=window.blocks&&typeof window.blocks==='object'?window.blocks:{};
-    allShapes().forEach(function(s){
+    (window.cblSpacesV1?window.cblSpacesV1.everything():allShapes()).forEach(function(s){
       if(!s||String(s.type||'').toLowerCase()!=='blockref')return;
       var name=String(s.name||s.blockName||'');
       if(!name||name.charAt(0)==='*'||Object.prototype.hasOwnProperty.call(own,name))return;
@@ -41789,7 +42016,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     window.sel=[];
     try{window.saveH();window.updUI();window.updBlkList();}catch(e){}
     refresh();
-    return{ref:ref,count:all.filter(function(s){return !cblIsBlockChildV1(s)&&!s.cblAttribOwnerHandle;}).length};
+    return{ref:ref,count:all.filter(function(s){return !cblIsBlockChildV1(s)&&!s.cblAttribOwnerHandle;}).length+new Set(all.filter(function(s){return s.cblOwnerTypeV1;}).map(cblBlockKeyV1)).size};
   };
   window.cblNextBlockNameV1=function(){var taken=takenBlockNames(),i=1;while(taken['blk'+i])i++;return 'BLK'+i;};
   function makeDwgBlock(){
@@ -41988,14 +42215,12 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
 #cblSheetTabsV1 button{flex:none;font:inherit;font-size:12px;line-height:1.3;padding:4px 12px;border:0;border-radius:5px;background:none;color:#a9b8d0;cursor:pointer;white-space:nowrap}
 #cblSheetTabsV1 button:hover{background:#1c2946;color:#e2e8f0}
 #cblSheetTabsV1 button.on{background:#2563eb;color:#fff}
-#cblSheetViewV1{display:none;position:absolute;inset:0;z-index:30;background:#5b6270}
-#cblSheetViewV1 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
-#cblSheetViewV1 canvas.g{cursor:grabbing}
-#cblSheetViewV1 .n{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100% - 72px);box-sizing:border-box;padding:7px 12px;border-radius:9px;background:rgba(13,19,33,.94);border:1px solid rgba(96,165,250,.45);color:#cbd5e1;font-size:12.5px;line-height:1.45}
-#cblSheetViewV1 .n b{color:#93c5fd}
-#cblSheetViewV1 .n button{font:inherit;font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#17213a;color:#dbeafe;cursor:pointer;white-space:nowrap}
-#cblSheetViewV1 .n button:hover{background:#1e3a8a;border-color:#3b82f6}
-body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:none!important}
+#cblSheetNoteV1{display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:31;flex-wrap:wrap;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100% - 72px);box-sizing:border-box;padding:7px 12px;border-radius:9px;background:rgba(13,19,33,.94);border:1px solid rgba(96,165,250,.45);color:#cbd5e1;font-size:12.5px;line-height:1.45}
+#cblSheetNoteV1 b{color:#93c5fd}
+#cblSheetNoteV1 button,#cblSheetNoteV1 select{font:inherit;font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#17213a;color:#dbeafe;cursor:pointer;white-space:nowrap}
+#cblSheetNoteV1 button:hover,#cblSheetNoteV1 select:hover{background:#1e3a8a;border-color:#3b82f6}
+body:has(#cblEditBarV2.on:not(.done,.bad)) #cblSheetNoteV1{display:none!important}
+body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
 
 #cblXrefBarV1{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:32;display:flex;align-items:center;gap:7px;width:max-content;max-width:calc(100% - 72px);box-sizing:border-box;padding:8px 12px;border-radius:9px;background:rgba(13,19,33,.96);border:1px solid rgba(245,158,11,.55);color:#cbd5e1;font-size:12.5px;line-height:1.5;box-shadow:0 3px 12px rgba(0,0,0,.4)}
 #cblXrefBarV1 b{color:#fcd34d;font-weight:600}
@@ -42905,10 +43130,10 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   if(window.cblEditV2)return;
   var G=window.cblGeomV2;
   var NAMES={M:'이동',CO:'복사',RO:'회전',SC:'크기',MI:'대칭',S:'늘이기',AR:'배열',O:'간격 띄우기',TR:'자르기',EX:'연장',F:'모깎기',CHA:'모따기',BR:'끊기',J:'결합',
-    MA:'특성 맞추기',X:'분해',E:'지우기',DI:'거리 재기',POL:'다각형',EL:'타원',H:'해치',HE:'해치 고치기',ED:'글자 고치기',B:'블록 만들기',BO:'테두리 만들기',PL:'폴리선',SPL:'곡선',LE:'지시선',PO:'점',RV:'구름 표시',DLI:'치수',DAL:'사선치수',DAN:'각도치수',DRA:'반지름치수',DDI:'지름치수',DCO:'연속치수',DBA:'기준치수',GR:'그리드',LAYOFF:'레이어 끄기',LAYISO:'레이어만 보기',LAYLCK:'레이어 잠금',LAYULK:'레이어 잠금 풀기'};
+    MA:'특성 맞추기',X:'분해',E:'지우기',DI:'거리 재기',POL:'다각형',EL:'타원',H:'해치',HE:'해치 고치기',ED:'글자 고치기',B:'블록 만들기',BO:'테두리 만들기',PL:'폴리선',SPL:'곡선',LE:'지시선',PO:'점',RV:'구름 표시',MV:'뷰포트 넣기',PASTE:'붙이기',VP:'뷰포트 안의 도면 옮기기',DLI:'치수',DAL:'사선치수',DAN:'각도치수',DRA:'반지름치수',DDI:'지름치수',DCO:'연속치수',DBA:'기준치수',GR:'그리드',LAYOFF:'레이어 끄기',LAYISO:'레이어만 보기',LAYLCK:'레이어 잠금',LAYULK:'레이어 잠금 풀기'};
   var ALIAS={M:'M',MOVE:'M',CO:'CO',CP:'CO',COPY:'CO',RO:'RO',ROTATE:'RO',SC:'SC',SCALE:'SC',MI:'MI',MIRROR:'MI',S:'S',STRETCH:'S',AR:'AR',ARRAY:'AR',O:'O',OFFSET:'O',
     TR:'TR',TRIM:'TR',EX:'EX',EXTEND:'EX',F:'F',FILLET:'F',CHA:'CHA',CHAMFER:'CHA',BR:'BR',BREAK:'BR',J:'J',JOIN:'J',MA:'MA',MATCHPROP:'MA',X:'X',EXPLODE:'X',
-    E:'E',ERASE:'E',DEL:'E',DI:'DI',DIST:'DI',POL:'POL',POLYGON:'POL',EL:'EL',ELLIPSE:'EL',H:'H',HATCH:'H',BH:'H',BHATCH:'H',HE:'HE',HATCHEDIT:'HE',ED:'ED',TEXTEDIT:'ED',DDEDIT:'ED',MTEDIT:'ED',DIMEDIT:'ED',B:'B',BLOCK:'B',BO:'BO',BOUNDARY:'BO',PL:'PL',PLINE:'PL',POLYLINE:'PL',SPL:'SPL',SPLINE:'SPL',LE:'LE',QLEADER:'LE',LEADER:'LE',PO:'PO',POINT:'PO',REVCLOUD:'RV',RV:'RV',D:'DLI',DLI:'DLI',DIMLINEAR:'DLI',DAL:'DAL',DIMALIGNED:'DAL',DAN:'DAN',DIMANGULAR:'DAN',DRA:'DRA',DIMRADIUS:'DRA',DDI:'DDI',DIMDIAMETER:'DDI',DCO:'DCO',DIMCONTINUE:'DCO',DBA:'DBA',DIMBASELINE:'DBA',GR:'GR',GRID:'GR',LAYOFF:'LAYOFF',LAYISO:'LAYISO',LAYLCK:'LAYLCK',LAYULK:'LAYULK'};
+    E:'E',ERASE:'E',DEL:'E',DI:'DI',DIST:'DI',POL:'POL',POLYGON:'POL',EL:'EL',ELLIPSE:'EL',H:'H',HATCH:'H',BH:'H',BHATCH:'H',HE:'HE',HATCHEDIT:'HE',ED:'ED',TEXTEDIT:'ED',DDEDIT:'ED',MTEDIT:'ED',DIMEDIT:'ED',B:'B',BLOCK:'B',BO:'BO',BOUNDARY:'BO',PL:'PL',PLINE:'PL',POLYLINE:'PL',SPL:'SPL',SPLINE:'SPL',LE:'LE',QLEADER:'LE',LEADER:'LE',PO:'PO',POINT:'PO',REVCLOUD:'RV',RV:'RV',MV:'MV',MVIEW:'MV',VPORTS:'MV',VP:'VP',VPPAN:'VP',D:'DLI',DLI:'DLI',DIMLINEAR:'DLI',DAL:'DAL',DIMALIGNED:'DAL',DAN:'DAN',DIMANGULAR:'DAN',DRA:'DRA',DIMRADIUS:'DRA',DDI:'DDI',DIMDIAMETER:'DDI',DCO:'DCO',DIMCONTINUE:'DCO',DBA:'DBA',DIMBASELINE:'DBA',GR:'GR',GRID:'GR',LAYOFF:'LAYOFF',LAYISO:'LAYISO',LAYLCK:'LAYLCK',LAYULK:'LAYULK'};
   var TOOL={DLI:'dimlinear',DAL:'dimaligned',DAN:'dimangle2',DRA:'dimradius',DDI:'dimdiameter',DCO:'dimcontinue',DBA:'dimbaseline',GR:'cadgrid',DI:'distance',POL:'polygon',EL:'ellipse',H:'hatch',PL:'polyline',SPL:'spline',LE:'leader',PO:'point',RV:'revcloud',BO:'boundary',HE:'hatchedit',ED:'textedit',B:'block',M:'move',CO:'copy',MI:'mirror',RO:'rotate',SC:'scale',O:'offset',TR:'trim',EX:'extend',F:'fillet',CHA:'chamfer',S:'stretch',AR:'array',BR:'break',J:'join',MA:'matchprop',X:'explode'};
   var DRAW={L:1,LINE:1,C:1,CIRCLE:1,A:1,ARC:1,REC:1,RECTANGLE:1,T:1,TEXT:1};
   // Values asked for once and offered again, as AutoCAD does.
@@ -42927,8 +43152,8 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   function layerOk(s,forBound){var l=null;try{l=cblSelectionLayerV1(s);}catch(e){}return!l||(l.visible!==false&&(forBound||!l.locked));}
 
   // ---- what an edit of the outline can work on ----
-  var RAW_KIND={SPLINE:'스플라인',ELLIPSE:'타원',SOLID:'솔리드',TRACE:'솔리드','3DFACE':'3D 면',POINT:'점'};
-  var OWNER_KIND={DIMENSION:'치수',LEADER:'지시선',MULTILEADER:'지시선',HATCH:'해치'};
+  var RAW_KIND={SPLINE:'스플라인',ELLIPSE:'타원',SOLID:'솔리드',TRACE:'솔리드','3DFACE':'3D 면',POINT:'점',VIEWPORT:'뷰포트'};
+  var OWNER_KIND=Object.assign({},window.cblOwnerNamesV1,{MULTILEADER:'지시선'});
   // Why the outline of s cannot be changed ('' when it can).
   function refusal(s){
     if(s.cblOwnerTypeV1)return(OWNER_KIND[String(s.cblOwnerTypeV1)]||'이 객체')+'에는 쓸 수 없습니다';
@@ -43037,7 +43262,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     var host=document.getElementById('carea');if(!host||!cvs)return null;
     if(!over){
       over=document.createElement('canvas');over.id='cblEditOverlayV2';
-      host.insertBefore(over,cvs.nextSibling);octx=over.getContext('2d');
+      host.insertBefore(over,cvs.nextSibling);octx=over.getContext('2d');if(window.cblSheetViewV1)window.cblSheetViewV1.overlay(octx);
     }
     var r=window.devicePixelRatio||1,w=Math.round(cvs.width*r),h=Math.round(cvs.height*r);
     if(over.width!==w||over.height!==h){over.width=w;over.height=h;}
@@ -43493,7 +43718,8 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     var a=(r.num!=null?r.num*Math.PI/180:Math.atan2(r.p.y-c.y,r.p.x-c.x))-ref;
     if(keep)edit([],function(){var k=copies(set);rotSet(k,a,c);addShapes(k);});
     else edit(set,function(){rotSet(set,a,c);});
-    return countOf(set)+'개를 '+deg(a)+'° 돌렸습니다';
+    var upright=Math.abs(a/(Math.PI/2)-Math.round(a/(Math.PI/2)))>1e-9&&set.some(function(s){return s.cblViewV1&&s.type==='rect';});
+    return countOf(set)+'개를 '+deg(a)+'° 돌렸습니다'+(upright?'. 뷰포트의 틀은 똑바로 두고 안의 도면을 돌렸습니다':'');
   }
   function* scale(){
     var set=yield* pickSet('크기를 바꿀'),ol=outlineOf(set),keep=false,r;
@@ -43542,6 +43768,15 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
       var c=Object.assign({},s);cblDimGripV1(c,i1?'dim-p1':'dim-p2',i1?{x:s.x1+dx,y:s.y1+dy}:{x:s.x2+dx,y:s.y2+dy});
       return{x1:c.x1,y1:c.y1,x2:c.x2,y2:c.y2,off:c.off,dimType:c.dimType,offFromFirst:c.offFromFirst};
     }
+    // The frame of a viewport stays upright: a side moves when both its corners are taken
+    // along, or the only one that is.
+    if(s.cblViewV1){
+      var f=cblViewFrameV1(s),x1=f.x,y1=f.y,x2=f.x+f.w,y2=f.y+f.h,ll=inside({x:x1,y:y1}),lr=inside({x:x2,y:y1}),ur=inside({x:x2,y:y2}),ul=inside({x:x1,y:y2}),n=ll+lr+ur+ul;
+      if(n===4)return'all';if(!n||s.cblViewV1.clip||s.type!=='rect')return'none';
+      if(n===1||ll&&ul){if(ll||ul)x1+=dx;}if(n===1||lr&&ur){if(lr||ur)x2+=dx;}
+      if(n===1||ll&&lr){if(ll||lr)y1+=dy;}if(n===1||ul&&ur){if(ul||ur)y2+=dy;}
+      return{type:'rect',x:Math.min(x1,x2),y:Math.min(y1,y2),w:Math.abs(x2-x1),h:Math.abs(y2-y1)};
+    }
     var p=G.pathOf(s);if(!p)return'none';
     var r=G.stretchSegs(p,inside,dx,dy);
     if(r.all)return'all';if(!r.moved)return'none';
@@ -43565,7 +43800,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
       if(!wins.length)return whole.push(s);
       var raw=RAW_KIND[String(s.rawDxfType||'').toUpperCase()],r=stretched(s,inside,0,0);
       if(r==='all'||(raw&&inside(centerOf(s))))whole.push(s);
-      else if(r!=='none'){if(raw)left[raw]=(left[raw]||0)+1;else fixed.push(s);}
+      else if(r!=='none'){if(raw&&!s.cblViewV1)left[raw]=(left[raw]||0)+1;else fixed.push(s);}
     });
     if(!whole.length&&!fixed.length)return{text:'고른 구역 안에 움직일 점이 없습니다. 늘일 쪽 끝점이 들어오게 다시 골라 주세요',bad:true};
     var note=Object.keys(left).map(function(k){return k+' '+left[k]+'개';}).join(', ');
@@ -43579,7 +43814,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     var dx=b.x-a.x,dy=b.y-a.y;
     edit(whole.concat(fixed),function(){
       moveSet(whole,dx,dy);
-      fixed.forEach(function(s){var g=stretched(s,inside,dx,dy);if(typeof g!=='object')return;if(g.type)reshape(s,g);else Object.assign(s,g);});
+      fixed.forEach(function(s){var g=stretched(s,inside,dx,dy);if(typeof g!=='object')return;if(s.cblViewV1){var was=cblViewFrameV1(s);if(g.w>0&&g.h>0){Object.assign(s,g);cblViewStayV1(s,was);}}else if(g.type)reshape(s,g);else Object.assign(s,g);});
     });
     return countOf(whole.concat(fixed))+'개를 늘였습니다'+(note?' ('+note+'는 걸쳐 있어 그대로 두었습니다)':'');
   }
@@ -43859,6 +44094,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   // BLOCK: the objects, the base point, a name.
   function* blockMake(){
     var set=yield* pickSet('블록으로 만들'),b=null;
+    if(set.some(function(s){return s.cblViewV1;}))return{text:'뷰포트는 블록에 넣을 수 없습니다. 빼고 다시 골라 주세요',bad:true};
     set.forEach(function(s){var x=getBB(s);if(x)b=b?{x0:Math.min(b.x0,x.x),y0:Math.min(b.y0,x.y),x1:Math.max(b.x1,x.x+x.w),y1:Math.max(b.y1,x.y+x.h)}:{x0:x.x,y0:x.y,x1:x.x+x.w,y1:x.y+x.h};});
     var r=yield{kind:'point',msg:'블록의 기준점을 누르세요 (넣을 때 마우스가 잡는 점)',enter:'가운데로'};
     var base=r.p||{x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2},name=window.prompt('블록 이름:',window.cblNextBlockNameV1());
@@ -43866,6 +44102,36 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     var made=window.cblMakeDwgBlockV1(set,base,name);
     if(made.error)return{text:made.error,bad:true};
     return"블록 '"+String(name).trim()+"'을(를) 만들었습니다 (객체 "+made.count+'개). 저장하면 DWG 블록으로 들어갑니다';
+  }
+  // ---- viewports of a sheet ----
+  function onSheet(){return window.cblSheetViewV1&&window.cblSheetViewV1.current()?window.cblSheetViewV1:null;}
+  function* viewportMake(){
+    var v=onSheet();if(!v)return{text:'뷰포트는 배치에 넣습니다. 아래의 배치 탭을 먼저 누르세요',bad:true};
+    var a=(yield{kind:'point',msg:'뷰포트의 한쪽 모서리를 누르세요'}).p,b;
+    for(;;){
+      b=(yield{kind:'point',ref:a,noline:true,msg:'반대쪽 모서리를 누르세요',hover:function(p){return{segs:[G.segsOfPoints([a,{x:p.x,y:a.y},p,{x:a.x,y:p.y}],true)],tip:fmt(Math.abs(p.x-a.x))+' × '+fmt(Math.abs(p.y-a.y))};}}).p;
+      if(Math.abs(b.x-a.x)>1e-6&&Math.abs(b.y-a.y)>1e-6)break;S.note='너비와 높이가 있어야 합니다';
+    }
+    var s=Object.assign(fresh({type:'rect'}),v.make(a,b));
+    edit([],function(){addShapes([s]);sel=[s];});return'뷰포트를 넣었습니다 (축척 '+v.said(s.cblViewV1.k/v.current().mm)+'). 위에서 축척을 바꿀 수 있습니다';
+  }
+  // Objects copied in the model or on another sheet: where they go here is asked for.
+  function* pasteFrom(){
+    var set=(window.clip||[]).filter(function(s){return onSheet()||!s.cblViewV1;}),left=(window.clip||[]).length-set.length,box=null;
+    if(!set.length)return{text:left?'뷰포트는 배치에만 붙일 수 있습니다':'먼저 복사할 객체를 고르고 Ctrl+C(⌘C)를 누르세요',bad:true};
+    set.forEach(function(s){var b=getBB(s);if(b&&isFinite(b.x+b.y+b.w+b.h))box=box?{x:Math.min(box.x,b.x),y:Math.min(box.y,b.y)}:{x:b.x,y:b.y};});
+    box=box||{x:0,y:0};
+    var ol=outlineOf(set),q=yield{kind:'point',msg:'붙일 자리를 누르세요 (왼쪽 아래)',enter:'원래 좌표에 붙이기',hover:function(p){return{set:ol,m:moveM(p.x-box.x,p.y-box.y)};}},made;
+    edit([],function(){made=copies(set);if(!q.enter)moveSet(made,q.p.x-box.x,q.p.y-box.y);addShapes(made);sel=made.slice();});
+    return countOf(set)+'개를 붙였습니다'+(left?'. 뷰포트는 배치에만 붙일 수 있어 뺐습니다':'');
+  }
+  function* viewportPan(){
+    var v=onSheet();if(!v)return{text:'배치의 뷰포트에 쓰는 명령입니다',bad:true};
+    var s=sel.filter(function(q){return q.cblViewV1;})[0],a=(yield{kind:'point',msg:s?'옮길 도면의 한 점을 누르세요':'뷰포트 안에서 옮길 도면의 한 점을 누르세요'}).p;
+    s=s||v.viewAt(a);if(!s)return{text:'그 자리에 뷰포트가 없습니다',bad:true};
+    var b=(yield{kind:'point',ref:a,msg:'그 점이 갈 곳을 누르세요'}).p,k=s.cblViewV1.k;
+    edit([s],function(){s.cblViewV1=Object.assign({},s.cblViewV1,{cx:s.cblViewV1.cx-(b.x-a.x)*k,cy:s.cblViewV1.cy-(b.y-a.y)*k});});
+    return'뷰포트 안의 도면을 옮겼습니다';
   }
   // The text box opens once this command has ended.
   function* editText(){
@@ -44365,7 +44631,13 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
 
   // ---- DIMENSIONS: DLI, DAL, DAN, DRA, DDI, DCO, DBA ----
   var lastDim=null;
-  function newDim(g){return cblNewDimV1(g);}
+  // On a sheet, what is measured through a viewport is told in its real length.
+  function newDim(g){
+    var s=cblNewDimV1(g),on=g.type==='dimradius'?[{x:g.cx,y:g.cy},{x:g.cx+Math.cos(g.ang)*g.r,y:g.cy+Math.sin(g.ang)*g.r}]:g.x1!=null?[{x:g.x1,y:g.y1},{x:g.x2,y:g.y2}]:[];
+    var k=window.cblSheetViewV1&&window.cblSheetViewV1.realLength?window.cblSheetViewV1.realLength(on):1;
+    if(k!==1){s.ds=Object.assign({},s.ds||dimStyle);s.ds.scale=(Number(s.ds.scale)||1)*k;}
+    return s;
+  }
   function putDim(s){edit([],function(){addShapes([s]);});lastDim=s;return s;}
   function* otherPoint(a,msg,more){
     for(;;){
@@ -44531,7 +44803,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   }
 
   var RUN={M:move,CO:copy,RO:rotate,SC:scale,MI:mirror,S:stretch,AR:array,O:offset,TR:function(){return trimExtend('trim');},EX:function(){return trimExtend('extend');},
-    F:function(){return cornerCommand('F');},CHA:function(){return cornerCommand('CHA');},BR:breakAt,J:joinAll,MA:matchProps,X:explodeAny,E:erase,DI:distance,POL:polygon,EL:ellipse,H:hatch,HE:hatchEdit,ED:editText,B:blockMake,BO:boundary,PL:polyline,SPL:spline,LE:leader,DLI:dimLinear,DAL:dimAligned,DAN:dimAngle,DRA:dimRound(false),DDI:dimRound(true),DCO:dimChain(false),DBA:dimChain(true),GR:grid,PO:pointAt,RV:revcloud,
+    F:function(){return cornerCommand('F');},CHA:function(){return cornerCommand('CHA');},BR:breakAt,J:joinAll,MA:matchProps,X:explodeAny,E:erase,DI:distance,POL:polygon,EL:ellipse,H:hatch,HE:hatchEdit,ED:editText,B:blockMake,BO:boundary,PL:polyline,SPL:spline,LE:leader,DLI:dimLinear,DAL:dimAligned,DAN:dimAngle,DRA:dimRound(false),DDI:dimRound(true),DCO:dimChain(false),DBA:dimChain(true),GR:grid,PO:pointAt,RV:revcloud,PASTE:pasteFrom,MV:viewportMake,VP:viewportPan,
     LAYOFF:layerCommand('끌',function(ids){layers.forEach(function(l){if(ids[l.id])l.visible=false;});},'레이어를 껐습니다 (LAYON으로 모두 켭니다)'),
     LAYISO:layerCommand('남길',function(ids){layISObak=layers.map(function(l){return{id:l.id,visible:l.visible};});layers.forEach(function(l){l.visible=!!ids[l.id];});},'고른 레이어만 보입니다 (LAYUNISO로 되돌립니다)'),
     LAYLCK:layerCommand('잠글',function(ids){layers.forEach(function(l){if(ids[l.id])l.locked=true;});},'레이어를 잠갔습니다'),LAYULK:unlockLayer};
@@ -44556,6 +44828,8 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
       }
       if(!other&&!layerOk(s,true))return;
       var t=String(s.type).toLowerCase(),p=G.pathOf(s);if(!p)return;
+      // A point is drawn as a small circle: only its place counts.
+      if(s.cblFromPoint){if(other&&SNAP_M.cen)chk({x:s.cx,y:s.cy},'cen');return;}
       if(other){
         if(SNAP_M.cen&&(t==='arc'||t==='circle'))chk({x:s.cx,y:s.cy},'cen');
         if(t!=='arc'&&t!=='circle')p.segs.forEach(function(g){if(SNAP_M.end){chk(G.startOf(g),'end');chk(G.endOf(g),'end');}if(SNAP_M.mid)chk(G.at(g,0.5),'mid');});
@@ -44640,21 +44914,29 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
 })();
 </script>
 <script id="CBL_SHEET_VIEW_V1_SCRIPT">
-// The sheets of a drawing (paper space), to look at and to print.  Each sheet has a
-// tab under the drawing; its viewports show the model as it is now.  Nothing here
-// touches the objects that are edited and saved.
+// The sheets of a drawing (paper space).  Each sheet has a tab under the drawing.  Its
+// objects are edited like those of the model: a sheet that is opened takes the place of
+// the model in the editor (shapes, undo list, view) until another tab is chosen.  Its
+// viewports show the model as it is now.
 (function(){
   'use strict';
   var carea=document.getElementById('carea');if(!carea)return;
-  var LIST=null,OPEN=null,TABS=null,BOX=null,CV=null,NOTE=null,raf=0,settle=0;
-  var DESK='#5b6270',WHITE={'#ffffff':1,'#fff':1,'white':1,'#e5e7eb':1,'#d7dee9':1};
+  var LIST=null,STORE=null,HERE=null,TABS=null,NOTE=null,version=0;
+  var DESK='#5b6270',PAPER='#fefefe',WHITE={'#ffffff':1,'#fff':1,'white':1,'#e5e7eb':1,'#d7dee9':1,'#f8fafc':1};
+  var RAW={};['fillStyle','strokeStyle'].forEach(function(k){RAW[k]=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,k);});
 
+  // The sheets of the drawing that was opened; what is open and edited belongs to them.
   Object.defineProperty(window,'CBL_FREE_DWG_SHEETS_V1',{configurable:true,enumerable:true,
     get:function(){return LIST;},
-    set:function(v){if(v===LIST)return;LIST=Array.isArray(v)&&v.length?v:null;close();clearTimeout(settle);setTimeout(tabs,0);}});
+    set:function(v){if(v===LIST)return;close();LIST=Array.isArray(v)&&v.length?v:null;STORE=null;setTimeout(tabs,0);}});
+  // {items: {'': the model while a sheet is open, block: what a sheet holds}}
+  Object.defineProperty(window,'CBL_FREE_DWG_SPACES_V1',{configurable:true,enumerable:true,
+    get:function(){return STORE;},set:function(v){if(v===STORE)return;close();STORE=v||null;}});
 
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
   function el(tag,id,html){var e=document.createElement(tag);e.id=id;if(html)e.innerHTML=html;return e;}
+  function say(t){try{setHint(t);}catch(e){}}
+  function redraw(){try{requestCadRenderV1();}catch(e){}}
 
   // ---- tabs ----
   function tabs(){
@@ -44670,217 +44952,366 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   function mark(){
     if(!TABS)return;
     Array.prototype.forEach.call(TABS.children,function(b){
-      var on=OPEN?b.dataset.n===String(OPEN.n):b.dataset.n==='';
+      var on=HERE?b.dataset.n===String(HERE.n):b.dataset.n==='';
       b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');
-      if(on&&OPEN)b.scrollIntoView({block:'nearest',inline:'nearest'});
+      if(on&&HERE)b.scrollIntoView({block:'nearest',inline:'nearest'});
     });
   }
 
   // ---- what a sheet is made of ----
   function boxOf(s){try{var b=cblGetCullBBV1(s);return b&&isFinite(b.x1+b.x2+b.y1+b.y2)?b:null;}catch(e){return null;}}
   function join(a,b){return!a?b:!b?a:{x1:Math.min(a.x1,b.x1),y1:Math.min(a.y1,b.y1),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};}
-  function load(n){
-    var q=LIST[n],list=[],all=null;
-    try{list=cblFileBlockShapesV1(q.block,null)||[];}catch(e){console.warn('sheet',e);}
-    var byHandle={},refs=list.cblXrefUsesV1||[];
-    list.forEach(function(s){var h=String(s.sourceHandle||'').toUpperCase();if(h&&!byHandle[h])byHandle[h]=s;all=join(all,boxOf(s));});
-    var vp=null;q.views.forEach(function(v){vp=join(vp,{x1:v.x-v.w/2,y1:v.y-v.h/2,x2:v.x+v.w/2,y2:v.y+v.h/2});});
+  function frameBox(s){var f=cblViewFrameV1(s);return{x1:f.x,y1:f.y,x2:f.x+f.w,y2:f.y+f.h};}
+  function layerByName(name){
+    var n=String(name||'').toLowerCase(),out=null;
+    (window.layers||[]).forEach(function(l){if(cblOpenedLayerNameV1(l).toLowerCase()===n)out=l;});return out;
+  }
+  // The sheet as it is in the file that was opened.
+  function read(n){
+    var q=LIST[n],list=null,all=null,vp=null,by={};
+    try{list=cblFileBlockShapesV1(q.block,null);}catch(e){console.warn('sheet',e);}
+    list=list||[];var refs=list.cblXrefUsesV1||[];list=list.slice();
+    list.forEach(function(s){
+      delete s.cblFromBlockV1;
+      // The editor shows lower texts of a model at 2; on paper they are as high as they are.
+      var h=Number(s.cblRawTextHeightV1);
+      if(s.type==='text'&&h>0&&h<Number(s.size)){var f=h/s.size;s.size=h;['tw','cblWrapV1'].forEach(function(k){if(Number(s[k])&&k==='tw')s[k]*=f;});}
+      var id=String(s.sourceHandle||'').toUpperCase();if(id&&!by[id])by[id]=s;
+    });
+    // A viewport seen through an outline has the outline as its frame.
+    var gone=[];
+    list=list.map(function(s){
+      if(!s.cblViewV1)return s;
+      var v=s.cblViewV1,o=v.clip&&by[v.clip];
+      v.frozen=(s.cblViewFrozenV1||[]).map(layerByName).filter(Boolean).map(function(l){return l.id;}).join();delete s.cblViewFrozenV1;
+      if(!v.clip)return s;
+      if(!o||o.type!=='circle'&&!(o.type==='polyline'&&o.pts&&o.pts.length>2)){v.clipKind=o?String(o.rawDxfType||''):'';if(o){gone.push(o);v.outline='';}return s;}
+      gone.push(o);v.clipKind=String(o.rawDxfType||'');
+      var was=cblViewFrameV1(s),f=Object.assign({},s);['x','y','w','h'].forEach(function(k){delete f[k];});
+      f.type=o.type;if(o.type==='circle'){f.cx=o.cx;f.cy=o.cy;f.r=o.r;}else{f.pts=o.pts;f.closed=true;}
+      ['layId','stroke','color','lineType','cblLineType','linetype','dash','lineWidth','cblEffectiveColor','cblRawAci','cblRawTrueColor','cblRawLinetype','cblRawLineType','cblRawLineWeight','rawLayerName','cblSourceLayerName','cblEffectiveLayerName'].forEach(function(k){if(o[k]!==undefined)f[k]=o[k];else delete f[k];});
+      cblViewStayV1(f,was);return f;
+    }).filter(function(s){return gone.indexOf(s)<0;});
+    list.forEach(function(s){if(s.cblViewV1)vp=join(vp,frameBox(s));else all=join(all,boxOf(s));});
     var paper=q.paper&&{x1:q.paper.x,y1:q.paper.y,x2:q.paper.x+q.paper.w,y2:q.paper.y+q.paper.h},used=join(all,vp),page=paper||used||{x1:0,y1:0,x2:420,y2:297};
     // A sheet drawn bigger than its paper is white as far as it is drawn, but not up to one stray object.
     if(paper&&used){var u=join(paper,used),w=paper.x2-paper.x1,h=paper.y2-paper.y1;page=u.x2-u.x1<w*3&&u.y2-u.y1<h*3?u:join(paper,vp);
       if(page.x2-page.x1<w*1.02&&page.y2-page.y1<h*1.02)page=paper;}
-    return{n:n,sheet:q,list:list,byHandle:byHandle,refs:refs,page:page,mm:q.paper?q.paper.mm:1,view:null,shot:null,slow:0};
+    var asFile=window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotArray(list);
+    return{shapes:list,hist:null,hIdx:-1,vOff:null,vScale:0,dim:null,base:asFile,opened:asFile,refs:refs,page:page,mm:q.paper?q.paper.mm:1};
+  }
+  function item(n){STORE=STORE||{items:{}};var k=LIST[n].block;return STORE.items[k]||(STORE.items[k]=read(n));}
+
+  // ---- the spaces, for saving and for the other parts of the page ----
+  function modelStore(){return HERE?STORE.items['']:null;}
+  function modelShapes(){return HERE?STORE.items[''].shapes:shapes;}
+  function spaces(){
+    if(!STORE||!LIST)return null;
+    var out=[{name:'',title:'모형',shapes:modelShapes(),base:window.CBL_FREE_DWG_ORIGINAL_SHAPES,opened:window.CBL_FREE_DWG_OPENED_SHAPES_V1}];
+    LIST.forEach(function(q){var it=STORE.items[q.block];if(it)out.push({name:q.block,title:q.name,shapes:HERE&&HERE.block===q.block?shapes:it.shapes,base:it.base,opened:it.opened});});
+    return out;
+  }
+  // A save went through: the objects have the handles of the file now.
+  function commit(done){
+    (done.spaces||[]).forEach(function(q){var it=STORE&&STORE.items[q.name];if(!it)return;it.base=q.baseline;it.shapes=q.shapes;});
+    if(HERE){STORE.items[''].shapes=done.shapes;window.shapes=STORE.items[HERE.block].shapes;version++;}
+    else window.shapes=done.shapes;
+  }
+  // The objects of all spaces that are open, those of the current one first.
+  function everything(){
+    var out=shapes.slice();(spaces()||[]).forEach(function(q){if(q.shapes!==shapes)out=out.concat(q.shapes);});return out;
+  }
+  window.cblSpacesV1={list:spaces,model:modelStore,modelShapes:modelShapes,commit:commit,everything:everything};
+
+  // ---- changing the space ----
+  function settle(){
+    // A running command and the selection belong to the space they were started in.
+    try{window.cblEditV2&&window.cblEditV2.cancel();}catch(e){}
+    try{window.cblClearSelectionOnEscapeV1();}catch(e){}
+    try{cblSaveHFlushV1(true);}catch(e){}
+    sel=[];
+  }
+  function take(){return{shapes:shapes,hist:hist,hIdx:hIdx,vOff:{x:vOff.x,y:vOff.y},vScale:vScale,dim:window.CBL_DIM_TEXT_HEIGHT_V1||null,w:cvs.width,h:cvs.height};}
+  function put(it){
+    shapes=it.shapes;sel=[];window.CBL_DIM_TEXT_HEIGHT_V1=it.dim;
+    if(it.hist){hist=it.hist;hIdx=it.hIdx;}else cblStartHistoryV1();
+    if(it.vOff){vOff={x:it.vOff.x+(cvs.width-it.w)/2,y:it.vOff.y};vScale=it.vScale;}
+  }
+  function changed(){
+    version++;
+    try{__cblStaticKeyV11='';}catch(e){}
+    try{cblSnapGridInvalidateV5('space');}catch(e){}
+    var native=window.__CBL_SMALL_DWG_NATIVE_BLOCK_SNAP_SELECT_V1__;if(native)native.enabled=!HERE;
+    window.cblSelectedNativeBlockV1=null;
+    document.body.classList.toggle('cbl-sheet-open',!!HERE);
+    note();mark();
+    try{updUI();}catch(e){}
+    var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);
+    redraw();
+  }
+  function show(n){
+    if(!LIST||!LIST[n]||HERE&&HERE.n===n)return;
+    settle();
+    var it=item(n);
+    STORE.items[HERE?HERE.block:'']=HERE?Object.assign(STORE.items[HERE.block],take()):take();
+    HERE={n:n,block:LIST[n].block,sheet:LIST[n],it:it};
+    inks(true);put(it);if(!it.vOff)fit();
+    delete modelShapes().cells;
+    changed();
+  }
+  function close(){
+    if(!HERE)return;
+    settle();
+    Object.assign(STORE.items[HERE.block],take());
+    var m=STORE.items[''];delete STORE.items[''];HERE=null;PIC=null;clearTimeout(timer);
+    inks(false);put(m);changed();
+  }
+
+  // ---- looking at a part ----
+  function look(b,room){
+    var w=b.x2-b.x1,h=b.y2-b.y1,top=room||0;if(!(w>0&&h>0))return;
+    vScale=Math.max(0.0001,Math.min(100000,Math.min(cvs.width/w,(cvs.height-top)/h)));
+    vOff.x=cvs.width/2-(b.x1+b.x2)/2*vScale;vOff.y=(b.y1+b.y2)/2*vScale+top/2;
+    var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);
+    redraw();
+  }
+  function fit(){
+    var p=HERE.it.page,mx=(p.x2-p.x1)*0.03,my=(p.y2-p.y1)*0.03;
+    look({x1:p.x1-mx,y1:p.y1-my,x2:p.x2+mx,y2:p.y2+my},24);
+    vOff.y-=20;  // the tabs lie over the lower edge
   }
 
   // ---- drawing ----
   // Black instead of white on the paper, everything black for a black and white print.
   function ink(g,mono){
-    var P=CanvasRenderingContext2D.prototype;
+    if(!g)return;
     ['strokeStyle','fillStyle'].forEach(function(k){
-      var d=Object.getOwnPropertyDescriptor(P,k);
-      Object.defineProperty(g,k,{configurable:true,get:function(){return d.get.call(this);},set:function(v){
-        if(typeof v==='string'){var c=v.trim().toLowerCase();if(!/^rgba\(.*,\s*0(\.0*)?\)$/.test(c)&&c!=='transparent'&&(mono||WHITE[c]&&!g.cblTrueWhite))v='#000000';}
-        d.set.call(this,v);
+      Object.defineProperty(g,k,{configurable:true,get:function(){return RAW[k].get.call(this);},set:function(v){
+        if(typeof v==='string'){var c=v.trim().toLowerCase();
+          if(c==='#0b0d12')v=PAPER;
+          else if((mono||WHITE[c]&&!g.cblTrueWhite)&&!/^rgba\(.*,\s*0(\.0*)?\)$/.test(c)&&c!=='transparent')v='#000000';}
+        RAW[k].set.call(this,v);
       }});
     });
   }
+  function plain(g){if(g){delete g.strokeStyle;delete g.fillStyle;delete g.cblTrueWhite;}}
+  // The canvases of the editor, while a sheet is open.
+  function inks(on){
+    if(on&&!__cblStaticCanvasV11){__cblStaticCanvasV11=document.createElement('canvas');__cblStaticCtxV11=__cblStaticCanvasV11.getContext('2d');}
+    var over=document.getElementById('cblEditOverlayV2');
+    [ctx,__cblStaticCtxV11,over&&over.getContext('2d')].forEach(function(g){on?ink(g,false):plain(g);});
+  }
+  function fill(g,color,x,y,w,h){RAW.fillStyle.set.call(g,color);g.fillRect(x,y,w,h);}
+  function trueWhite(s){return Number(s.cblRawTrueColor)===0xffffff&&s.cblRawTrueColor!==null&&s.cblRawTrueColor!=='';}
   function layerOn(s){var l=getLayerFastV1(s.layId||1);return!!l&&l.visible!==false;}
   function plots(s){var l=getLayerFastV1(s.layId||1);return!l||l.plot!==false&&!/^defpoints$/i.test(l.name||'');}
-  function path(g,v,o){
-    g.beginPath();
-    var c=v.clip&&o.byHandle[v.clip];
-    if(c&&(c.type==='circle'||c.type==='ellipse'&&!c.ratio)){g.arc(c.cx,c.cy,c.r,0,Math.PI*2);return;}
-    var p=c&&(c.pts||c.boundary);
-    if(p&&p.length>2){p.forEach(function(q,i){i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);});g.closePath();return;}
-    g.rect(v.x-v.w/2,v.y-v.h/2,v.w,v.h);
+  function views(){return shapes.filter(function(s){return s.cblViewV1;});}
+  function plan(v){return!v.perspective&&Math.abs(v.dx)<1e-6*Math.abs(v.dz)&&Math.abs(v.dy)<1e-6*Math.abs(v.dz)&&v.dz>0;}
+  // sheet = centre of the frame + (turned model - target ... - view centre) / k
+  function lens(s){
+    var f=cblViewFrameV1(s),v=s.cblViewV1,c=Math.cos(v.twist),q=Math.sin(v.twist),x=f.x+f.w/2,y=f.y+f.h/2;
+    return{f:f,k:v.k,
+      model:function(p){var a=(p.x-x)*v.k+v.cx,b=(p.y-y)*v.k+v.cy;return{x:v.tx+a*c+b*q,y:v.ty-a*q+b*c};},
+      sheet:function(p){var a=p.x-v.tx,b=p.y-v.ty;return{x:x+(a*c-b*q-v.cx)/v.k,y:y+(a*q+b*c-v.cy)/v.k};},
+      set:function(g){g.translate(x,y);g.scale(1/v.k,1/v.k);g.translate(-v.cx,-v.cy);g.rotate(v.twist);g.translate(-v.tx,-v.ty);}};
   }
-  function plan(v){return!v.perspective&&Math.abs(v.dir[0])<1e-6*Math.abs(v.dir[2])&&Math.abs(v.dir[1])<1e-6*Math.abs(v.dir[2])&&v.dir[2]>0;}
   // The part of the model a viewport shows.
-  function seen(v){
-    var c=Math.cos(v.twist),s=Math.sin(v.twist),k=v.vh/v.h,b=null;
-    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(q){
-      var x=v.cx+q[0]*v.w*k/2,y=v.cy+q[1]*v.vh/2,p={x:v.tx+x*c+y*s,y:v.ty-x*s+y*c};b=join(b,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});
-    });
+  function seen(s){
+    var z=lens(s),f=z.f,b=null;
+    [[0,0],[1,0],[1,1],[0,1]].forEach(function(q){var p=z.model({x:f.x+q[0]*f.w,y:f.y+q[1]*f.h});b=join(b,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});});
     return b;
   }
-  // view: {s, x, y}: a point p of the sheet is drawn at (x + p.x*s, y - p.y*s).
-  function paint(canvas,o,view,print){
-    var g=canvas.getContext('2d'),keep={ctx:ctx,cvs:cvs,scale:vScale,off:vOff,sel:sel,ap:apSt,turn:cblRenderTransformScaleV1},bad=0;
-    ink(g,!!(print&&print.mono));
-    g.save();g.setTransform(1,0,0,1,0,0);
-    Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'fillStyle').set.call(g,print?'#ffffff':DESK);
-    g.fillRect(0,0,canvas.width,canvas.height);
-    if(!print){
-      var pg=o.page,X=view.x+pg.x1*view.s,Y=view.y-pg.y2*view.s,W=(pg.x2-pg.x1)*view.s,H=(pg.y2-pg.y1)*view.s;
-      g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=14;g.shadowOffsetY=3;
-      Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'fillStyle').set.call(g,'#fefefe');g.fillRect(X,Y,W,H);
-    }
-    g.restore();
-    function one(s){
-      g.cblTrueWhite=Number(s.cblRawTrueColor)===0xffffff&&s.cblRawTrueColor!==null&&s.cblRawTrueColor!=='';
+  function path(g,s){
+    g.beginPath();
+    if(s.type==='circle')g.arc(s.cx,s.cy,s.r,0,Math.PI*2);
+    else if(s.type==='polyline')cblPolylinePathV1(g,s);
+    else{var f=cblViewFrameV1(s);g.rect(f.x,f.y,f.w,f.h);}
+  }
+  function frozen(v){var o={};String(v.frozen||'').split(',').forEach(function(id){if(id)o[id]=true;});return o;}
+  function drawList(g,list,area,scale,off,print){
+    var small=!print&&list.length>20000,bad=0;
+    list.forEach(function(s){
+      if(!s||off&&off[s.layId||1]||!layerOn(s)||print&&!plots(s))return;
+      var b=area&&boxOf(s);
+      if(b&&(b.x2<area.x1||b.x1>area.x2||b.y2<area.y1||b.y1>area.y2||small&&Math.max(b.x2-b.x1,b.y2-b.y1)*scale<0.4))return;
+      g.cblTrueWhite=trueWhite(s);
       try{drawShape(s,false);}catch(e){bad++;}
-    }
-    function draw(list,area,scale,off){
-      var small=!print&&list.length>20000;
-      list.forEach(function(s){
-        if(!s||off&&off[s.layId||1]||!layerOn(s)||print&&!plots(s))return;
-        var b=area&&boxOf(s);
-        if(b&&(b.x2<area.x1||b.x1>area.x2||b.y2<area.y1||b.y1>area.y2||small&&Math.max(b.x2-b.x1,b.y2-b.y1)*scale<0.4))return;
-        one(s);
-      });
-    }
+    });
+    if(bad)console.warn('sheet objects not drawn',bad);
+  }
+  // Draws on another canvas with the editor's own functions.
+  // view: {s, x, y}: a point p of the sheet is drawn at (x + p.x*s, y - p.y*s).
+  function onCanvas(canvas,view,print,work){
+    var g=canvas.getContext('2d'),keep={ctx:ctx,cvs:cvs,scale:vScale,off:vOff,sel:sel,ap:apSt,turn:cblRenderTransformScaleV1};
+    ink(g,!!(print&&print.mono));
     try{
       ctx=g;cvs=canvas;sel=[];cblRenderTransformScaleV1=1;
       if(print)apSt=function(s,on){keep.ap(s,on);var m=g.getTransform(),mm=print.weight(s);g.lineWidth=Math.max(0.8,mm*print.dpmm)/Math.max(Math.hypot(m.a,m.b),1e-9);};
-      var whole={x1:-view.x/view.s,x2:(canvas.width-view.x)/view.s,y1:(view.y-canvas.height)/view.s,y2:view.y/view.s};
-      function onSheet(list){
-        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);vScale=view.s;vOff={x:view.x,y:view.y-canvas.height/2};
-        draw(list,whole,view.s,null);g.restore();
-      }
-      // The drawings the sheet itself refers to lie under everything.
-      if(o.refs.length&&window.cblXrefV1){
-        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);vScale=view.s;
-        window.cblXrefV1.draw(o.refs,whole,view.s,{print:!!print});g.restore();
-      }
-      onSheet(o.list.filter(function(s){return s.type==='hatchfill';}));
-      o.sheet.views.forEach(function(v){
-        if(!v.on||v.x+v.w/2<whole.x1||v.x-v.w/2>whole.x2||v.y+v.h/2<whole.y1||v.y-v.h/2>whole.y2)return;
-        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);path(g,v,o);g.clip();
-        if(plan(v)){
-          var k=v.h/v.vh,off=null,names=null,area=seen(v);
-          if(v.frozen.length){off={};names={};v.frozen.forEach(function(x){names[String(x).toLowerCase()]=1;});
-            (window.layers||layers).forEach(function(l){var f=(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;if(names[String(f).toLowerCase()])off[l.id]=true;});}
-          g.translate(v.x,v.y);g.scale(k,k);g.translate(-v.cx,-v.cy);g.rotate(v.twist);g.translate(-v.tx,-v.ty);
-          vScale=view.s*k;vOff={x:0,y:0};
-          if(window.cblXrefV1)window.cblXrefV1.draw(null,area,vScale,{off:names,print:!!print});
-          draw(shapes,area,vScale,off);
-        }else if(!print){
-          g.setTransform(1,0,0,1,0,0);g.font=Math.round(12*(window.devicePixelRatio||1))+'px sans-serif';g.fillStyle='#64748b';g.textAlign='center';
-          g.fillText('입체로 보는 뷰포트는 아직 표시하지 못합니다',view.x+v.x*view.s,view.y-v.y*view.s);
-        }
-        g.restore();
-        var l=(window.layers||layers).filter(function(x){return x.name===v.layer;})[0];
-        if(!print&&!v.clip&&!(l&&l.visible===false)){
-          g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);path(g,v,o);g.strokeStyle='#94a3b8';g.lineWidth=(window.devicePixelRatio||1)/view.s;g.setLineDash([]);g.stroke();g.restore();
-        }
-      });
-      onSheet(o.list.filter(function(s){return s.type!=='hatchfill';}));
+      function paper(){g.setTransform(view.s,0,0,-view.s,view.x,view.y);vScale=view.s;vOff={x:view.x,y:view.y-canvas.height/2};}
+      work(g,{x1:-view.x/view.s,x2:(canvas.width-view.x)/view.s,y1:(view.y-canvas.height)/view.s,y2:view.y/view.s},paper);
     }finally{
-      ctx=keep.ctx;cvs=keep.cvs;vScale=keep.scale;vOff=keep.off;sel=keep.sel;apSt=keep.ap;cblRenderTransformScaleV1=keep.turn;
-      delete g.strokeStyle;delete g.fillStyle;delete g.cblTrueWhite;
+      ctx=keep.ctx;cvs=keep.cvs;vScale=keep.scale;vOff=keep.off;sel=keep.sel;apSt=keep.ap;cblRenderTransformScaleV1=keep.turn;plain(g);
     }
-    if(bad)console.warn('sheet objects not drawn',bad);
+  }
+  function drawRefs(area,scale,print){if(window.cblXrefV1)window.cblXrefV1.draw(null,area,scale,{print:!!print});}
+  // What the viewports show of the model.
+  function drawViews(g,whole,paper,scale,print){
+    var model=modelShapes(),refs=window.cblXrefV1?window.cblXrefV1.placed(true):[];
+    views().forEach(function(s){
+      var v=s.cblViewV1,f=cblViewFrameV1(s);
+      if(v.on===false||!(f.w>0&&f.h>0)||f.x+f.w<whole.x1||f.x>whole.x2||f.y+f.h<whole.y1||f.y>whole.y2)return;
+      g.save();paper();path(g,s);g.clip();
+      if(plan(v)){
+        var off=frozen(v),names={},area=seen(s);
+        (window.layers||[]).forEach(function(l){if(off[l.id])names[cblOpenedLayerNameV1(l).toLowerCase()]=1;});
+        lens(s).set(g);vScale=scale/v.k;vOff={x:0,y:0};
+        if(refs.length)window.cblXrefV1.draw(refs,area,vScale,{off:names,print:!!print});
+        drawList(g,model,area,vScale,off,print);
+      }else if(!print){
+        var m=g.getTransform(),x=m.a*(f.x+f.w/2)+m.e,y=m.d*(f.y+f.h/2)+m.f;
+        g.setTransform(1,0,0,1,0,0);g.font='12px sans-serif';g.fillStyle='#64748b';g.textAlign='center';
+        g.fillText('입체로 보는 뷰포트는 아직 표시하지 못합니다',x,y);
+      }
+      g.restore();
+    });
   }
 
-  // ---- the view ----
-  function size(){
-    var r=window.devicePixelRatio||1,w=Math.max(1,Math.round(carea.clientWidth*r)),h=Math.max(1,Math.round(carea.clientHeight*r));
-    if(CV.width!==w||CV.height!==h){CV.width=w;CV.height=h;return true;}
-    return false;
-  }
-  function fit(o){
-    var r=window.devicePixelRatio||1,pad=16*r,head=(NOTE.offsetHeight+12)*r,foot=30*r,p=o.page,w=CV.width-pad*2,h=CV.height-pad*2-foot-head,s=Math.min(w/(p.x2-p.x1||1),h/(p.y2-p.y1||1));
-    if(!(s>0&&isFinite(s)))s=1;
-    o.view={s:s,x:pad+w/2-(p.x1+p.x2)/2*s,y:pad+head+h/2+(p.y1+p.y2)/2*s};
-  }
-  // A heavy sheet moves as a picture and is drawn again when the hand rests.
-  function refresh(sharp){
-    if(!OPEN)return;
-    clearTimeout(settle);
-    if(!sharp&&OPEN.slow>28&&OPEN.shot){settle=setTimeout(function(){refresh(true);},140);if(!raf)raf=requestAnimationFrame(quick);return;}
-    if(raf)cancelAnimationFrame(raf);
-    raf=requestAnimationFrame(function(){
-      raf=0;if(!OPEN)return;
-      var t=performance.now(),v=OPEN.view;paint(CV,OPEN,v,null);OPEN.slow=performance.now()-t;
-      if(OPEN.slow>28){if(!OPEN.shot)OPEN.shot=document.createElement('canvas');OPEN.shot.width=CV.width;OPEN.shot.height=CV.height;OPEN.shot.getContext('2d').drawImage(CV,0,0);OPEN.at={s:v.s,x:v.x,y:v.y};}
-      else OPEN.shot=null;
-    });
-  }
-  function quick(){
-    raf=0;if(!OPEN||!OPEN.shot)return;
-    var g=CV.getContext('2d'),a=OPEN.at,v=OPEN.view,k=v.s/a.s;
-    g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle=DESK;g.fillRect(0,0,CV.width,CV.height);
-    g.setTransform(k,0,0,k,v.x-a.x*k,v.y-a.y*k);g.drawImage(OPEN.shot,0,0);g.restore();
-  }
-  function build(){
-    BOX=el('div','cblSheetViewV1','<canvas></canvas><div class="n"></div>');CV=BOX.firstChild;NOTE=BOX.lastChild;
-    carea.insertBefore(BOX,TABS);
-    NOTE.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.dataset.a==='print')print(b.dataset.c==='mono');else if(b.dataset.a==='fit'){fit(OPEN);refresh(true);}});
-    BOX.addEventListener('contextmenu',function(ev){ev.preventDefault();});
-    var touch={},last=null;
-    function at(ev){var r=CV.getBoundingClientRect();return{x:(ev.clientX-r.left)*CV.width/(r.width||1),y:(ev.clientY-r.top)*CV.height/(r.height||1)};}
-    function zoom(p,k){var v=OPEN.view,s=Math.max(1e-6,Math.min(1e7,v.s*k));k=s/v.s;v.x=p.x-(p.x-v.x)*k;v.y=p.y-(p.y-v.y)*k;v.s=s;}
-    CV.addEventListener('wheel',function(ev){
-      if(!OPEN)return;ev.preventDefault();
-      zoom(at(ev),Math.exp(-Math.max(-240,Math.min(240,ev.deltaY*(ev.deltaMode===1?16:1)))*0.0022));refresh();
-    },{passive:false});
-    CV.addEventListener('pointerdown',function(ev){try{CV.setPointerCapture(ev.pointerId);}catch(e){}touch[ev.pointerId]=at(ev);last=null;CV.classList.add('g');});
-    CV.addEventListener('pointermove',function(ev){
-      if(!OPEN||!touch[ev.pointerId])return;
-      var was=touch[ev.pointerId],now=at(ev),ids=Object.keys(touch);touch[ev.pointerId]=now;
-      if(ids.length===1){OPEN.view.x+=now.x-was.x;OPEN.view.y+=now.y-was.y;}
-      else if(ids.length===2){
-        var a=touch[ids[0]],b=touch[ids[1]],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1};
-        if(last){OPEN.view.x+=m.x-last.x;OPEN.view.y+=m.y-last.y;zoom(m,m.d/last.d);}
-        last=m;
+  // Under the objects of the sheet on the screen: the desk, the paper, the hatches and
+  // what the viewports show.  Called where the editor draws what lies under the model.
+  var PIC=null,timer=0;
+  function viewKey(){return views().map(function(s){var f=cblViewFrameV1(s);return[f.x,f.y,f.w,f.h,s.type==='polyline'?JSON.stringify(s.pts):'',JSON.stringify(s.cblViewV1)].join();}).join('|');}
+  function layerKey(){return(window.layers||[]).map(function(l){return(l.visible===false?'-':'')+l.color+(l.lineType||'')+(l.lineWidth||'');}).join();}
+  function under(){
+    if(!HERE)return false;
+    var g=ctx,view={s:vScale,x:vOff.x,y:vOff.y+cvs.height/2},p=HERE.it.page,w=cvs.width,h=cvs.height;
+    g.save();g.setTransform(1,0,0,1,0,0);
+    fill(g,DESK,0,0,w,h);
+    g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=14;g.shadowOffsetY=3;
+    fill(g,PAPER,view.x+p.x1*view.s,view.y-p.y2*view.s,(p.x2-p.x1)*view.s,(p.y2-p.y1)*view.s);
+    g.restore();
+    var whole={x1:-view.x/view.s,x2:(w-view.x)/view.s,y1:(view.y-h)/view.s,y2:view.y/view.s};
+    g.save();drawRefs(whole,vScale,false);g.restore();
+    drawing2=true;try{drawList(g,shapes.filter(function(s){return s.type==='hatchfill';}),whole,vScale,null,false);}finally{drawing2=false;g.cblTrueWhite=false;}
+    if(!views().length)return true;
+    var what=viewKey(),key=[view.s,view.x,view.y,w,h,version,window.cblXrefV1?window.cblXrefV1.version():0,layerKey(),what].join(' ');
+    if(!PIC||PIC.key!==key){
+      if(PIC&&PIC.ms>25&&!PIC.now&&PIC.w===w&&PIC.h===h){
+        clearTimeout(timer);timer=setTimeout(function(){if(PIC)PIC.now=true;redraw();},140);
+        quick(g,view);return true;
       }
-      refresh();
+      var t=performance.now(),c=PIC&&PIC.c||document.createElement('canvas');c.width=w;c.height=h;
+      onCanvas(c,view,null,function(o,area,paper){drawViews(o,area,paper,view.s,null);});
+      PIC={c:c,key:key,view:view,w:w,h:h,ms:performance.now()-t,now:false,old:views().map(function(s){return{s:s,f:cblViewFrameV1(s),v:s.cblViewV1};})};
+    }
+    g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(PIC.c,0,0);g.restore();
+    return true;
+  }
+  var drawing2=false;
+  // While the hand moves: the last picture of each viewport, where it belongs now.
+  function quick(g,view){
+    var a=PIC.view;
+    views().forEach(function(s){
+      var o=PIC.old.filter(function(x){return x.s===s;})[0];if(!o||s.cblViewV1.on===false)return;
+      var f=cblViewFrameV1(s),v=s.cblViewV1,b=o.v.k/v.k,k=b*view.s/a.s;
+      var ax=f.x+f.w/2-v.cx/v.k-b*(o.f.x+o.f.w/2-o.v.cx/o.v.k),ay=f.y+f.h/2-v.cy/v.k-b*(o.f.y+o.f.h/2-o.v.cy/o.v.k);
+      g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);path(g,s);g.clip();
+      g.setTransform(k,0,0,k,view.x+view.s*ax-k*a.x,view.y-view.s*ay-k*a.y);g.drawImage(PIC.c,0,0);g.restore();
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){CV.addEventListener(n,function(ev){delete touch[ev.pointerId];last=null;if(!Object.keys(touch).length)CV.classList.remove('g');});});
-    // A double click in a viewport goes to that part of the model.
-    CV.addEventListener('dblclick',function(ev){
-      if(!OPEN)return;
-      var p=at(ev),v=OPEN.view,x=(p.x-v.x)/v.s,y=(v.y-p.y)/v.s;
-      var hit=OPEN.sheet.views.filter(function(q){return q.on&&plan(q)&&Math.abs(x-q.x)<=q.w/2&&Math.abs(y-q.y)<=q.h/2;}).pop();
-      if(!hit)return;
-      var b=seen(hit);close();look(b);
-    });
-    if(window.ResizeObserver)new ResizeObserver(function(){if(OPEN&&size()){fit(OPEN);refresh(true);}}).observe(carea);
   }
-  function look(b){
-    var w=b.x2-b.x1,h=b.y2-b.y1;if(!(w>0&&h>0))return;
-    vScale=Math.max(0.0001,Math.min(100000,Math.min(cvs.width/w,cvs.height/h)));
-    vOff.x=cvs.width/2-(b.x1+b.x2)/2*vScale;vOff.y=(b.y1+b.y2)/2*vScale;
-    var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);
-    requestCadRenderV1();
+  // The editor draws this object: not a hatch of the sheet (it lies under the viewports).
+  function skips(s){
+    if(!HERE||ctx!==MAIN&&ctx!==__cblStaticCtxV11)return false;
+    if(drawing2)return false;
+    ctx.cblTrueWhite=trueWhite(s);
+    return s.type==='hatchfill';
   }
-  function show(n){
-    if(!LIST||!LIST[n])return;
-    if(!BOX)build();
-    // A running command and the selection belong to the model.
-    try{window.cblEditV2&&window.cblEditV2.cancel();}catch(e){}
-    try{window.cblClearSelectionOnEscapeV1();}catch(e){}
-    OPEN=load(n);BOX.style.display='block';document.body.classList.add('cbl-sheet-open');
-    var far=OPEN.sheet.views.some(function(v){return v.on&&!plan(v);});
-    NOTE.innerHTML='<b>'+esc(OPEN.sheet.name)+'</b><span>보기 전용입니다. 고치려면 아래 <b>모형</b>을 누르거나 뷰포트를 두 번 누르세요.'+(far?' 입체 뷰포트는 비어 보입니다.':'')+'</span><button type="button" data-a="fit">전체 보기</button><button type="button" data-a="print" data-c="mono">인쇄(검정)</button><button type="button" data-a="print">인쇄(색)</button>';
-    size();fit(OPEN);mark();refresh(true);
+  var MAIN=ctx;
+
+  // ---- snapping to the model through a viewport ----
+  function through(wp,tol,from,find){
+    if(!HERE)return null;
+    var hit=null;views().forEach(function(s){var f=cblViewFrameV1(s);if(s.cblViewV1.on!==false&&plan(s.cblViewV1)&&wp.x>=f.x&&wp.x<=f.x+f.w&&wp.y>=f.y&&wp.y<=f.y+f.h)hit=s;});
+    if(!hit)return null;
+    var z=lens(hit),off=frozen(hit.cblViewV1),p=z.model(wp),t=tol*z.k,near=window.cblXrefV1.around(modelShapes(),p.x,p.y,t).filter(function(s){return!off[s.layId||1]&&layerOn(s);});
+    if(!near.length||near.length>4000)return null;
+    var e=find(p,{list:near,tol:t,ref:from?z.model(from):null});if(!e)return null;
+    var q=z.sheet(e.pt);return{d:Math.hypot(q.x-wp.x,q.y-wp.y),pt:q,type:e.type};
   }
-  function close(){
-    if(!OPEN)return;
-    OPEN=null;clearTimeout(settle);if(raf){cancelAnimationFrame(raf);raf=0;}
-    BOX.style.display='none';document.body.classList.remove('cbl-sheet-open');mark();
-    try{requestCadRenderV1();}catch(e){}
+
+  // ---- viewports ----
+  var SCALES=[1,2,5,10,20,25,30,40,50,60,75,80,100,120,150,200,250,300,400,500,600,1000,1200,2000,3000,5000];
+  function scaleOf(s){return s.cblViewV1.k/HERE.it.mm;}
+  function said(n){return n>=1?'1:'+(Math.round(n*100)/100).toLocaleString('en-US'):(Math.round(100/n)/100)+':1';}
+  function picked(){return HERE?sel.filter(function(s){return s.cblViewV1;}):[];}
+  function change(list,what){
+    list.forEach(function(s){s.cblViewV1=Object.assign({},s.cblViewV1,typeof what==='function'?what(s.cblViewV1):what);});
+    saveH();try{updUI();}catch(e){}redraw();
   }
+  function setScale(value){
+    var list=picked(),n=Number(value);
+    if(value==='own'){
+      var t=window.prompt('축척을 1:N으로 정합니다. N을 입력하세요 (예: 50)',String(Math.round(scaleOf(list[0])*100)/100));if(t==null){note();return;}
+      var m=/^\s*(?:([\d.]+)\s*[:\/]\s*)?([\d.]+)\s*$/.exec(t);n=m?Number(m[2])/(m[1]?Number(m[1]):1):0;
+    }
+    if(!(n>0&&isFinite(n))){say('0보다 큰 숫자가 필요합니다');note();return;}
+    change(list,{k:n*HERE.it.mm});say('뷰포트 축척을 '+said(n)+'로 바꿨습니다');
+  }
+  // A new viewport in the rectangle a-b, with all of the model at a usual scale.
+  function make(a,b){
+    var f={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)},box=null;
+    modelShapes().forEach(function(s){if(layerOn(s))box=join(box,boxOf(s));});
+    if(window.cblXrefV1)window.cblXrefV1.boxes(true).forEach(function(q){box=join(box,{x1:q.minX,y1:q.minY,x2:q.maxX,y2:q.maxY});});
+    box=box||{x1:0,y1:0,x2:f.w,y2:f.h};
+    var need=Math.max((box.x2-box.x1)/f.w,(box.y2-box.y1)/f.h)/HERE.it.mm||1,n=SCALES.filter(function(q){return q>=need*0.999;})[0]||Math.ceil(need/1000)*1000;
+    return{type:'rect',x:f.x,y:f.y,w:f.w,h:f.h,fill:'none',rawDxfType:'VIEWPORT',
+      cblViewV1:{on:true,k:n*HERE.it.mm,cx:(box.x1+box.x2)/2,cy:(box.y1+box.y2)/2,twist:0,tx:0,ty:0,dx:0,dy:0,dz:1,perspective:false,frozen:'',clip:'',locked:false}};
+  }
+  function viewAt(p){return views().filter(function(s){var f=cblViewFrameV1(s);return p.x>=f.x&&p.x<=f.x+f.w&&p.y>=f.y&&p.y<=f.y+f.h;}).pop()||null;}
+  // How long one unit of the paper is in the model, when all the points lie in one viewport.
+  function realLength(points){
+    if(!HERE||!points.length)return 1;
+    var s=viewAt(points[0]);
+    return s&&s.cblViewV1.on!==false&&plan(s.cblViewV1)&&points.every(function(p){return viewAt(p)===s;})&&s.cblViewV1.k>0?Number(s.cblViewV1.k):1;
+  }
+  // A double click in a viewport goes to that part of the model.
+  function into(wp){
+    if(!HERE)return false;
+    var s=viewAt(wp);if(!s||s.cblViewV1.on===false||!plan(s.cblViewV1))return false;
+    var b=seen(s);close();look(b);return true;
+  }
+
+  // ---- the bar over the sheet ----
+  function note(){
+    if(!HERE){if(NOTE)NOTE.style.display='none';return;}
+    if(!NOTE){
+      NOTE=el('div','cblSheetNoteV1');carea.appendChild(NOTE);
+      ['mousedown','mouseup','click','dblclick','wheel'].forEach(function(t){NOTE.addEventListener(t,function(e){e.stopPropagation();});});
+      NOTE.addEventListener('click',function(ev){
+        var b=ev.target.closest('button');if(!b||!HERE)return;var list=picked();
+        ({print:function(){print(b.dataset.c==='mono');},fit:function(){fit();},make:function(){window.cblEditV2.start('MV');},pan:function(){window.cblEditV2.start('VP');},
+          on:function(){var on=list.some(function(s){return s.cblViewV1.on===false;});change(list,{on:on});say(on?'뷰포트를 켰습니다':'뷰포트를 껐습니다. 안의 도면이 보이지 않고 인쇄되지 않습니다');},
+          go:function(){var b2=seen(list[0]);close();look(b2);}})[b.dataset.a]();
+      });
+      NOTE.addEventListener('change',function(ev){if(ev.target.tagName==='SELECT')setScale(ev.target.value);});
+    }
+    var list=picked(),h='<b>'+esc(HERE.sheet.name)+'</b>',b=function(a,t,n,c){return'<button type="button" data-a="'+a+'"'+(c?' data-c="'+c+'"':'')+(n?' title="'+n+'"':'')+'>'+t+'</button>';};
+    if(list.length){
+      var n=scaleOf(list[0]),same=list.every(function(s){return Math.abs(scaleOf(s)/n-1)<1e-6;}),at=SCALES.filter(function(q){return Math.abs(q/n-1)<1e-6;})[0];
+      h+='<span>뷰포트'+(list.length>1?' '+list.length+'개':'')+' 축척</span><select title="뷰포트 축척">'+(same&&at?'':'<option selected value="">'+(same?said(n):'여러 값')+'</option>')
+        +SCALES.map(function(q){return'<option value="'+q+'"'+(same&&at===q?' selected':'')+'>1:'+q.toLocaleString('en-US')+'</option>';}).join('')+'<option value="own">직접 입력…</option></select>'
+        +b('pan','안의 도면 옮기기','뷰포트가 보여 주는 곳을 옮깁니다 (VP)')+b('on',list.some(function(s){return s.cblViewV1.on===false;})?'켜기':'끄기','')+(list.length===1&&plan(list[0].cblViewV1)?b('go','모형에서 고치기','이 뷰포트가 보여 주는 모형으로 갑니다 (두 번 누르기)'):'');
+    }else{
+      var far=views().some(function(s){return s.cblViewV1.on!==false&&!plan(s.cblViewV1);});
+      h+='<span>종이 위의 글자·표·도곽을 여기서 고칩니다. 도면은 <b>모형</b>에서 고칩니다.'+(far?' 입체 뷰포트는 비어 보입니다.':'')+'</span>'+b('make','뷰포트 넣기','모형을 보여 주는 창을 만듭니다 (MV)')+b('fit','전체 보기')+b('print','인쇄(검정)','','mono')+b('print','인쇄(색)');
+    }
+    if(NOTE.shown!==h){NOTE.innerHTML=h;NOTE.shown=h;}
+    NOTE.style.display='flex';
+  }
+  // The bar follows the selection.
+  (function follow(){
+    var was=window.updUI||(typeof updUI==='function'?updUI:null);if(typeof was!=='function'||was.cblSheets)return;
+    var f=function(){var r=was.apply(this,arguments);if(HERE)note();return r;};f.cblSheets=true;window.updUI=f;try{updUI=f;}catch(e){}
+  })();
 
   // ---- printing ----
   // Millimetres: the object's own weight, its layer's, else the usual 0.25.
@@ -44889,70 +45320,74 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     if(w===-1){var l=getLayerFastV1(s&&s.layId||1)||{};w=l.cblLineWeightKind==='mm'?Number(l.cblLineWeightMm)*100:own(l.cblRawLineWeight);}
     return w>=0?Math.max(0.09,Math.min(2.11,w/100)):0.25;
   }
-  function picture(o,mono){
-    var p=o.page,wmm=(p.x2-p.x1)*o.mm,hmm=(p.y2-p.y1)*o.mm;
+  function picture(mono){
+    var p=HERE.it.page,wmm=(p.x2-p.x1)*HERE.it.mm,hmm=(p.y2-p.y1)*HERE.it.mm;
     // A sheet without paper of its own goes on A3.
-    if(!o.sheet.paper||!(wmm>20&&hmm>20&&wmm<5000&&hmm<5000)){var a3=p.x2-p.x1>=p.y2-p.y1?[420,297]:[297,420],k=Math.min(a3[0]/(p.x2-p.x1),a3[1]/(p.y2-p.y1));wmm=(p.x2-p.x1)*k;hmm=(p.y2-p.y1)*k;}
+    if(!HERE.sheet.paper||!(wmm>20&&hmm>20&&wmm<5000&&hmm<5000)){var a3=p.x2-p.x1>=p.y2-p.y1?[420,297]:[297,420],k=Math.min(a3[0]/(p.x2-p.x1),a3[1]/(p.y2-p.y1));wmm=(p.x2-p.x1)*k;hmm=(p.y2-p.y1)*k;}
     var dot=Math.min(200/25.4,Math.sqrt(24e6/(wmm*hmm))),c=document.createElement('canvas');
     c.width=Math.round(wmm*dot);c.height=Math.round(hmm*dot);
-    var s=c.width/(p.x2-p.x1);
-    paint(c,o,{s:s,x:-p.x1*s,y:p.y2*s},{mono:mono,dpmm:dot,weight:weight});
+    var s=c.width/(p.x2-p.x1),how={mono:mono,dpmm:dot,weight:weight};
+    fill(c.getContext('2d'),'#ffffff',0,0,c.width,c.height);
+    onCanvas(c,{s:s,x:-p.x1*s,y:p.y2*s},how,function(g,whole,paper){
+      var some=function(want){g.save();paper();drawList(g,shapes.filter(want),whole,s,null,how);g.restore();};
+      g.save();paper();drawRefs(whole,s,how);g.restore();
+      some(function(q){return q.type==='hatchfill';});
+      drawViews(g,whole,paper,s,how);
+      // The frame of a viewport is not printed, the outline it is seen through is.
+      some(function(q){return q.type!=='hatchfill'&&!(q.cblViewV1&&!q.cblViewV1.clip);});
+    });
     return{canvas:c,w:wmm,h:hmm};
   }
   function print(mono){
-    if(!OPEN)return;
+    if(!HERE)return;
     var win=window.open('','_blank');if(!win){alert('인쇄 창을 열 수 없습니다. 이 사이트의 팝업을 허용해 주세요.');return;}
-    var r=picture(OPEN,mono),w=r.w.toFixed(2)+'mm',h=r.h.toFixed(2)+'mm';
+    var r=picture(mono),w=r.w.toFixed(2)+'mm',h=r.h.toFixed(2)+'mm';
     win.document.open();
-    win.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(OPEN.sheet.name)+' - ABCHICKEND CAD</title><style>@page{size:'+w+' '+h+';margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+';height:'+h+';-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><img src="'+r.canvas.toDataURL('image/png')+'" onload="setTimeout(function(){window.print();},250)">');
+    win.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(HERE.sheet.name)+' - ABCHICKEND CAD</title><style>@page{size:'+w+' '+h+';margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+';height:'+h+';-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><img src="'+r.canvas.toDataURL('image/png')+'" onload="setTimeout(function(){window.print();},250)">');
     win.document.close();
   }
+  function printHere(){say('배치는 위의 인쇄(검정)나 인쇄(색)로 종이 크기 그대로 인쇄합니다');}
 
-  // Commands, typing and the other panels work on the model: they bring it back first.
-  document.addEventListener('keydown',function(ev){
-    if(!OPEN)return;
-    if((ev.ctrlKey||ev.metaKey)&&/^[s]$/i.test(ev.key)||/^(Shift|Control|Alt|Meta|Tab|CapsLock|F5|F11|F12)$/.test(ev.key))return;
-    if(/^(Escape|Delete|Backspace)$/.test(ev.key)){ev.preventDefault();ev.stopImmediatePropagation();return;}
-    close();
-  },true);
-  document.addEventListener('mousedown',function(ev){
-    if(!OPEN||!ev.target.closest||ev.target.closest('#cblSheetViewV1,#cblSheetTabsV1,.rp,#cblDocTabsSafeV1'))return;
-    if(ev.target.closest('.rbn,.ribbon,.ltb,.cmd'))close();
-  },true);
-
-  // The sheets with objects on a layer, for deleting the layer.
+  // The other spaces with objects on a layer, for deleting the layer.
   function using(l){
-    var file=(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;
-    return(LIST||[]).map(function(q){
-      var n=q.views.filter(function(v){return v.layer===file;}).length;
-      try{(cblFileBlockShapesV1(q.block,null)||[]).forEach(function(s){if(s.layId===l.id)n++;});}catch(e){}
-      return{name:q.name,n:n};
-    }).filter(function(x){return x.n;});
+    var file=cblOpenedLayerNameV1(l),out=[],on=function(list){return list.filter(function(s){return s.layId===l.id;}).length;};
+    if(HERE)out.push({name:'모형',n:on(modelShapes())});
+    (LIST||[]).forEach(function(q){
+      if(HERE&&HERE.block===q.block)return;
+      var it=STORE&&STORE.items[q.block],n=0;
+      if(it)n=on(it.shapes);
+      else{n=q.views.filter(function(v){return v.layer===file;}).length;try{n+=on((cblFileBlockShapesV1(q.block,null)||[]).filter(function(s){return!s.cblViewV1;}));}catch(e){}}
+      out.push({name:"배치 '"+q.name+"'",n:n});
+    });
+    return out.filter(function(x){return x.n;});
   }
 
-  window.cblSheetViewV1={using:using,show:show,close:close,paint:paint,picture:picture,redraw:function(){refresh(true);},current:function(){return OPEN;}};
+  window.cblSheetViewV1={using:using,show:show,close:close,look:look,fit:fit,picture:picture,print:print,printHere:printHere,under:under,skips:skips,through:through,into:into,make:make,viewAt:viewAt,realLength:realLength,views:views,change:change,scale:setScale,said:said,
+    frame:cblViewFrameV1,lens:lens,modelShapes:modelShapes,redraw:function(){version++;redraw();},refs:function(){return HERE?HERE.it.refs:null;},page:function(){return HERE?HERE.it.page:null;},overlay:function(g){if(HERE)ink(g,false);},
+    current:function(){return HERE&&{n:HERE.n,sheet:HERE.sheet,list:shapes,page:HERE.it.page,mm:HERE.it.mm};},timing:function(){return PIC&&PIC.ms;}};
 })();
 </script>
 <script id="CBL_XREF_V1_SCRIPT">
 // External references: other drawings a DWG shows without holding them.  The browser
 // cannot open them by their path, so the user picks the files; they are read like any
-// drawing and drawn faded under the model.  They are only looked at: nothing of them
-// is selected, edited or saved.
+// drawing and drawn faded under the model.  Here they are only looked at; one is edited in
+// a tab of its own (open), and what is saved there shows here again.
 (function(){
   'use strict';
   var KEY='CBL_FREE_DWG_XREFS_V1',FADE=0.5,version=1,pic=null,timer=0,busy='',BAR=null;
   function state(){return window[KEY]||null;}
   function refs(){var s=state();return s?s.list:[];}
   function docs(){var s=state();return s?s.docs||(s.docs={}):{};}
-  function layerName(l){return(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;}
+  function layerName(l){return cblOpenedLayerNameV1(l)||l.name;}
+  function sheet(){return window.cblSheetViewV1&&window.cblSheetViewV1.current()?window.cblSheetViewV1:null;}
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
   function base(path){return String(path||'').split(/[\\\/]/).pop();}
   function same(path){return base(path).normalize('NFC').toLowerCase().replace(/\.(dwg|dxf|wcd)$/,'');}
   function hint(t){try{setHint(t);}catch(e){}}
-  function redraw(){version++;try{requestCadRenderV1();}catch(e){}if(window.cblSheetViewV1&&window.cblSheetViewV1.current())window.cblSheetViewV1.redraw();}
+  function redraw(){version++;try{requestCadRenderV1();}catch(e){}if(sheet())sheet().redraw();}
 
   // The drawing that was opened tells what it refers to.
-  Object.defineProperty(window,KEY,{configurable:true,enumerable:true,get:function(){return store;},set:function(v){if(v===store)return;store=v||null;version++;pic=null;setTimeout(function(){list();bar();},0);}});
+  Object.defineProperty(window,KEY,{configurable:true,enumerable:true,get:function(){return store;},set:function(v){if(v===store)return;store=v||null;version++;pic=null;setTimeout(function(){list();bar();fresh();},0);}});
   var store=null;
 
   // ---- reading a file ----
@@ -44988,7 +45423,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
       if(own[l.name]&&!own[l.name].on)return;
       var b=boxOf(s);if(b)box=join(box,b);
     });
-    return{file:name,shapes:ready,layers:own,base:insBase,refs:inner,box:box};
+    return{file:name,shapes:ready,layers:own,base:insBase,refs:inner,box:box,handle:file.cblHandleV1||null,modified:file.lastModified,source:file,bytes:file.cblBytesV1||null};
   }
   function boxOf(s){try{var b=cblGetCullBBV1(s);return b&&isFinite(b.x1+b.x2+b.y1+b.y2)?b:null;}catch(e){return null;}}
   function join(a,b){return!a?b:!b?a:{x1:Math.min(a.x1,b.x1),y1:Math.min(a.y1,b.y1),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};}
@@ -45044,12 +45479,13 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   }
   // The places in the model: those of its block references as they are now (moved, copied
   // or deleted ones, too), of references inside its blocks, and of drawings laid under it.
-  function placed(){
-    var out=[],by={},some=false;
-    refs().forEach(function(r){r.uses.forEach(function(u){if(!u.of)out.push(u);});if(!r.own){by[r.name]=r;some=true;}});
-    if(some)(window.shapes||[]).forEach(function(s){
+  // On a sheet: those that stand on the sheet itself, unless the model's are wanted.
+  function placed(model){
+    var out=[],by={},some=false,on=model?null:sheet(),uses=on?on.refs():null;
+    refs().forEach(function(r){var its=uses?uses.filter(function(u){return u.name===r.name;}):r.uses;its.forEach(function(u){if(!u.of)out.push(u);});if(!r.own){by[r.name]=its;some=true;}});
+    if(some)(model&&window.cblSheetViewV1?window.cblSheetViewV1.modelShapes():window.shapes||[]).forEach(function(s){
       if(s.type!=='blockref'||!by[s.name])return;
-      var one=by[s.name].uses.filter(function(u){return u.of&&u.of.handle===s.sourceHandle;}),l=(window.layers||[]).filter(function(x){return x.id===s.layId;})[0],layer=l?layerName(l):'0';
+      var one=by[s.name].filter(function(u){return u.of&&u.of.handle===s.sourceHandle;}),l=(window.layers||[]).filter(function(x){return x.id===s.layId;})[0],layer=l?layerName(l):'0';
       if(one.length&&one[0].of.at===[s.x,s.y,s.rotation,s.scaleX,s.scaleY].join()){one.forEach(function(u){out.push(u.layer===layer?u:{name:u.name,m:u.m,clip:u.clip,layer:layer});});return;}
       var a=Number(s.rotation)||0,c=Math.cos(a),q=Math.sin(a),w=s.scale!=null?Number(s.scale):1,sx=s.scaleX!=null?Number(s.scaleX):w,sy=s.scaleY!=null?Number(s.scaleY):w;
       for(var i=0;i<Math.max(1,s.rows||1);i++)for(var j=0;j<Math.max(1,s.cols||1);j++){
@@ -45096,6 +45532,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   function layerSign(){return(window.layers||[]).map(function(l){return(l.visible===false?'-':'')+l.color;}).join();}
   // Under the model on the screen: one faded picture, moved while the hand moves.
   function paint(){
+    if(sheet()){sheet().under();return;}
     if(!any()||!cvs.width||!cvs.height)return;
     var uses=placed(),seen=version+'/'+layerSign()+'/'+uses.map(function(u){return u.m.join()+u.layer;}).join(';'),key=[vOff.x,vOff.y,vScale,cvs.width,cvs.height,seen].join(' '),g=ctx,k=1,x=0,y=0;
     if(!pic||pic.key!==key){
@@ -45113,7 +45550,9 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     g.save();g.setTransform(k,0,0,k,x,y);g.globalAlpha=FADE;g.drawImage(pic.c,0,0);g.restore();
   }
   // The boxes of what is shown, for "zoom to everything" and the printed area.
-  function boxes(){var out=[];walk(null,function(d,m,r,layer,t,clips){
+  function boxes(model){var out=[],on=model?null:sheet();
+    if(on)[on.page()].concat(on.views().map(function(s){var f=on.frame(s);return{x1:f.x,y1:f.y,x2:f.x+f.w,y2:f.y+f.h};})).forEach(function(b){out.push({type:'rect',x:b.x1,y:b.y1,w:b.x2-b.x1,h:b.y2-b.y1,minX:b.x1,minY:b.y1,maxX:b.x2,maxY:b.y2});});
+    walk(placed(model),function(d,m,r,layer,t,clips){
     if(!d.box)return;
     var b=around(m,d.box);
     clips.forEach(function(c){var q=null;c.forEach(function(p){q=join(q,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});});b={x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1),x2:Math.min(b.x2,q.x2),y2:Math.min(b.y2,q.y2)};});
@@ -45144,7 +45583,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   function inside(c,p){var o=false;for(var i=0,j=c.length-1;i<c.length;j=i++)if((c[i].y>p.y)!==(c[j].y>p.y)&&p.x<(c[j].x-c[i].x)*(p.y-c[i].y)/(c[j].y-c[i].y)+c[i].x)o=!o;return o;}
   // find: the object snaps of the editor, among a list of objects.
   function snap(wp,tol,from,find){
-    var best=null;if(!any())return null;
+    var best=sheet()?sheet().through(wp,tol,from,find):null;if(!any())return best;
     walk(null,function(d,m,r,layer,t,clips){
       var inv=back(m),k=Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]));
       if(!inv||clips.some(function(c){return!inside(c,wp);}))return;
@@ -45158,7 +45597,16 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
   }
 
   // ---- picking files ----
-  function pick(many){
+  // With the file handles of the browser, where it has them: a reference is saved back to
+  // its own file and read again when that file has changed.
+  async function pick(many){
+    if(typeof window.showOpenFilePicker==='function'){
+      try{
+        var hs=await window.showOpenFilePicker({multiple:!!many,types:[{description:'도면 파일',accept:{'application/acad':['.dwg','.dxf','.wcd']}}]}),out=[];
+        for(var n=0;n<hs.length;n++){var f=await hs[n].getFile();f.cblHandleV1=hs[n];out.push(f);}
+        return out;
+      }catch(e){if(e&&e.name==='AbortError')return[];}
+    }
     return new Promise(function(done){
       var i=document.createElement('input');i.type='file';i.accept='.dwg,.dxf,.wcd';i.multiple=!!many;i.style.display='none';document.body.appendChild(i);
       i.addEventListener('change',function(){var f=Array.prototype.slice.call(i.files||[]);i.remove();done(f);});
@@ -45207,6 +45655,72 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     }
     busy='';redraw();list();bar();
   }
+  // ---- editing a reference: its file in a tab of its own ----
+  var OPENED=[];  // {d: the file as it was read, tab}
+  function tabsOf(){return window.cblDocTabsV1||null;}
+  async function tabWith(d){
+    var api=tabsOf(),list=api?api.list():[];
+    for(var i=0;i<list.length;i++){
+      if(OPENED.some(function(o){return o.d===d&&o.tab===list[i].id;}))return list[i].id;
+      if(d.handle&&list[i].handle)try{if(await d.handle.isSameEntry(list[i].handle))return list[i].id;}catch(e){}
+    }
+    return null;
+  }
+  async function open(i){
+    var r=refs()[i],api=tabsOf();if(!r||!api)return;
+    if(!docOf(r)){await again(i);if(!docOf(r))return;}
+    var d=docOf(r),host=api.active(),all=docs(),there=await tabWith(d);
+    if(/\.wcd$/i.test(d.file)){hint('WCD 파일은 파일 메뉴의 열기로 열어 고치세요');return;}
+    if(there!=null){api.go(there);hint(d.file+'은(는) 이 탭에 열려 있습니다');return;}
+    var file=d.source;try{if(d.handle)file=await d.handle.getFile();}catch(e){}
+    api.add();var mine=api.active();
+    try{await window.cblFreeDwgOpenFileObjectV1(file,d.handle);}
+    catch(e){api.close(mine);api.go(host);hint(d.file+'을(를) 열지 못했습니다: '+(e&&e.message||''));return;}
+    OPENED.push({d:d,tab:mine,bytes:window.CBL_FREE_DWG_CURRENT_BUFFER_V1||null});
+    // Its own references are those that were picked before.
+    if(state()){state().docs=all;redraw();list();bar();}
+    hint(d.file+'을(를) 새 탭에 열었습니다. 고치고 '+(/\.dxf$/i.test(d.file)?'저장하면 DWG 파일이 됩니다. 저장한 뒤 ':d.handle?'저장한 뒤 ':'저장하면 새 파일로 받습니다. 그 파일을 원래 파일 자리에 넣어 주세요. ')+'원래 도면의 탭으로 돌아가면 바뀐 모습이 보입니다');
+  }
+  // The reference that is chosen, or the only one.
+  function openChosen(){
+    var all=refs(),names=(window.sel||[]).filter(function(s){return s.type==='blockref'&&has(s.name);}).map(function(s){return s.name;}),i=-1;
+    all.forEach(function(r,n){if(names.length?r.name===names[0]:all.length===1)i=n;});
+    if(i<0)hint(all.length?'고칠 참조를 도면에서 고른 뒤 다시 입력하거나, 외부참조 탭의 목록에서 고치기를 누르세요':'이 도면에는 외부 참조가 없습니다');
+    else open(i);
+  }
+  // The file as it is now, when it is not what was read: saved in its tab, or by another program.
+  async function newer(d){
+    if(d.handle){
+      try{var f=await d.handle.getFile();if(f.lastModified!==d.modified){f.cblHandleV1=d.handle;return f;}}catch(e){}
+      return null;
+    }
+    var o=OPENED.filter(function(x){return x.d===d;})[0],t=o&&tabsOf()&&tabsOf().list().filter(function(x){return x.id===o.tab;})[0];
+    if(!t||!t.bytes||t.bytes===o.bytes)return null;
+    var g=new File([t.bytes],d.file.replace(/\.dxf$/i,'.dwg'));g.cblBytesV1=o.bytes=t.bytes;return g;
+  }
+  async function fresh(){
+    var s=state();if(!s||s.looking)return;s.looking=true;
+    var had=[],told=[];
+    try{
+      (function used(list){list.forEach(function(r){var d=docOf(r);if(d&&had.indexOf(d)<0){had.push(d);used(d.refs);}});})(s.list);
+      for(var i=0;i<had.length;i++){
+        var f=await newer(had[i]),d=null;if(!f)continue;
+        try{d=await read(f);}catch(e){continue;}
+        d.file=had[i].file;
+        Object.keys(s.docs||{}).forEach(function(k){if(s.docs[k]===had[i])s.docs[k]=d;});
+        s.list.forEach(function(r){if(r.doc===had[i])r.doc=d;});
+        OPENED.forEach(function(o){if(o.d===had[i])o.d=d;});
+        told.push(d.file);
+      }
+    }finally{s.looking=false;}
+    if(told.length&&state()===s){redraw();list();bar(told.join(', ')+'의 바뀐 내용을 다시 읽었습니다');}
+    // What was changed in its tab but not saved does not show.
+    else if(state()===s){
+      var api=tabsOf(),open=api?api.list():[],not=OPENED.filter(function(o){return had.indexOf(o.d)>=0&&open.some(function(t){return t.id===o.tab&&t.id!==api.active()&&t.dirty;});});
+      if(not.length)hint(not.map(function(o){return o.d.file;}).join(', ')+'에 저장하지 않은 고침이 있습니다. 그 탭에서 저장하면 여기에 보입니다');
+    }
+  }
+  window.addEventListener('focus',function(){fresh();});
   function drop(i){var r=refs()[i];if(!r||!r.own)return;state().list.splice(i,1);redraw();list();hint(r.path+' 참조를 뗐습니다');}
   function toggle(i){var r=refs()[i];if(!r)return;r.on=r.on===false;redraw();list();}
   // Its references in the model, to move, copy or delete them.
@@ -45252,12 +45766,12 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     el.innerHTML=all.map(function(r,i){
       var d=docOf(r),b=function(a,t,n){return'<button type="button" data-a="'+a+'" data-i="'+i+'" title="'+n+'">'+t+'</button>';};
       return'<div class="r'+(d?'':' no')+'">'+b('eye',r.on===false?'보이기':'숨기기','이 참조를 화면에서 보이거나 숨깁니다')+'<b title="'+esc(r.path)+'">'+esc(r.own?r.path:r.name)+'</b><span class="m">'
-        +(d?count(d)+(r.own?' · 화면에만':''):'파일 없음: '+esc(base(r.path)))+'</span>'+b('again',d?'다시 읽기':'파일 고르기','파일을 골라 읽습니다')+(r.own?b('bind','합치기','이 도면의 객체로 만듭니다')+b('drop','떼기','이 참조를 뗍니다'):b('choose','고르기','이 참조를 골라 옮기거나 복사하거나 지웁니다'))+'</div>';
+        +(d?count(d)+(r.own?' · 화면에만':''):'파일 없음: '+esc(base(r.path)))+'</span>'+(d&&!/\.wcd$/i.test(d.file)?b('edit','고치기','이 참조 도면을 새 탭에 열어 고칩니다 (XOPEN)'):'')+b('again',d?'파일 바꾸기':'파일 고르기','파일을 골라 읽습니다')+(r.own?b('bind','합치기','이 도면의 객체로 만듭니다')+b('drop','떼기','이 참조를 뗍니다'):b('choose','선택','이 참조를 골라 옮기거나 복사하거나 지웁니다'))+'</div>';
     }).join('');
   }
   document.addEventListener('click',function(ev){
     var b=ev.target.closest&&ev.target.closest('#xrefRibList button');if(!b)return;
-    var i=Number(b.dataset.i);({eye:toggle,choose:choose,again:again,bind:bind,drop:drop})[b.dataset.a](i);
+    var i=Number(b.dataset.i);({eye:toggle,choose:choose,edit:open,again:again,bind:bind,drop:drop})[b.dataset.a](i);
   });
   // A bar over the drawing while files are missing.
   function bar(note){
@@ -45275,7 +45789,7 @@ body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:
     if(!need.length)el.off=setTimeout(function(){el.style.display='none';},6000);
   }
 
-  window.cblXrefV1={has:has,choose:choose,find:find,attach:function(){return attach();},add:attach,load:load,toggleAll:toggleAll,toggle:toggle,drop:drop,bind:bind,list:list,paint:paint,draw:draw,boxes:boxes,snap:snap,missing:missing,refs:refs};
+  window.cblXrefV1={open:open,openChosen:openChosen,fresh:fresh,has:has,choose:choose,find:find,attach:function(){return attach();},add:attach,load:load,toggleAll:toggleAll,toggle:toggle,drop:drop,bind:bind,list:list,paint:paint,draw:draw,placed:placed,around:around1,version:function(){return version;},boxes:boxes,snap:snap,missing:missing,refs:refs};
 })();
 </script>
 <!-- CBL_EDIT_COMMANDS_V2_END -->

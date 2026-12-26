@@ -99,4 +99,4 @@ class CadDwgArcAndBulgeSaveTests(SimpleTestCase):
                              capture_output=True, timeout=300)
         self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8", "replace")[-800:])
         meta = core_views._cbl_free_dwg_acadsharp_metadata_v1(output)
-        self.assertEqual([e["type"] for e in meta["entities"]], ["ARC"])
+        self.assertEqual([e["type"] for e in meta["entities"] if e["space"] == "modelspace"], ["ARC"])
