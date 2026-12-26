@@ -128,7 +128,7 @@ class CadWriterLayerBlockOpsTests(SimpleTestCase):
         self.assertEqual(sorted(e.dxftype() for e in doc.blocks.get("BOX")), ["LWPOLYLINE", "TEXT"])
         inserts = [(e.dxf.name, tuple(e.dxf.insert)[:2]) for e in doc.modelspace().query("INSERT")]
         self.assertEqual(inserts, [("BOX", (500.0, 500.0))])
-        self.assertEqual(report["editReport"]["applied"][0], {"type": "create_block", "name": "BOX", "entities": 2})
+        self.assertEqual(report["editReport"]["applied"][0], {"type": "create_block", "name": "BOX", "entities": 2, "sourceBlocks": [None, None]})
 
     def test_create_block_refusals(self):
         block = {"type": "create_block", "name": "BOX", "entities": [

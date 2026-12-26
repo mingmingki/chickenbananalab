@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -7,6 +8,7 @@ using ACadSharp;
 using ACadSharp.Entities;
 using ACadSharp.IO;
 using ACadSharp.Tables;
+using ACadSharp.Types.Units;
 using CSMath;
 
 namespace CblAcadSharpPoc;
@@ -784,7 +786,8 @@ internal static class Program
                 {
                     // A block definition from the editor's BLOCK command; add_insert
                     // ops with its blockName place it.  Contents are add ops in
-                    // block coordinates (the base point is the block's origin).
+                    // block coordinates (the base point is the block's origin);
+                    // add_copy clones an object of the file into the block.
                     var name = RequiredString(op, "name").Trim();
                     RequireTableName(name, "block");
                     if (name.StartsWith('*')) throw new InvalidDataException($"invalid block name: {name}");
@@ -792,26 +795,25 @@ internal static class Program
                         throw new InvalidDataException($"block already exists: {name}");
                     if (!op.TryGetProperty("entities", out var parts) || parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() == 0)
                         throw new InvalidDataException("create_block requires entities");
-                    var built = parts.EnumerateArray().Select(part =>
-                    {
-                        var partType = RequiredString(part, "type").ToLowerInvariant();
-                        return NewSimpleEntity(document, part, partType)
-                            ?? throw new NotSupportedException($"Unsupported block entity: {partType}");
-                    }).ToList();
                     var record = new BlockRecord(name);
                     if (op.TryGetProperty("basePoint", out _)) record.BlockEntity.BasePoint = ReadPoint(op, "basePoint");
                     document.BlockRecords.Add(record);
-                    foreach (var entity in built) record.Entities.Add(entity);
-                    applied.Add(new { type, name, entities = record.Entities.Count });
+                    var sourceBlocks = parts.EnumerateArray().Select(part => AddBlockEntity(document, record, part)).ToList();
+                    applied.Add(new { type, name, entities = record.Entities.Count, sourceBlocks });
                     break;
                 }
                 case "add_line":
                 case "add_circle":
                 case "add_arc":
+                case "add_ellipse":
+                case "add_spline":
+                case "add_hatch":
+                case "add_leader":
+                case "add_point":
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
                     document.ModelSpace.Entities.Add(entity);
-                    applied.Add(new { type, handle = entity.Handle.ToString("X") });
+                    applied.Add(new { type, handle = entity.Handle.ToString("X"), dimensionStyle = (entity as Leader)?.Style?.Name });
                     break;
                 }
                 case "add_insert":
@@ -842,12 +844,11 @@ internal static class Program
                 {
                     var dimension = CreateDimension(document, op);
                     document.ModelSpace.Entities.Add(dimension);
-                    // ACadSharp stores the visible dimension geometry in the
-                    // anonymous dimension block.  Build it after the entity
-                    // is attached to the document so the written DIMENSION
+                    // The visible dimension is its anonymous block.  Build it after
+                    // the entity is attached to the document so the written DIMENSION
                     // has its block reference and can be rendered on reload.
-                    dimension.UpdateBlock();
-                    applied.Add(new { type, kind = dimension is DimensionLinear ? "linear" : "aligned", handle = dimension.Handle.ToString("X") });
+                    BuildDimensionBlock(document, dimension, op);
+                    applied.Add(new { type, kind = DimensionKind(dimension), handle = dimension.Handle.ToString("X"), dimensionStyle = dimension.Style.Name });
                     break;
                 }
                 case "transform":
@@ -855,6 +856,15 @@ internal static class Program
                     // Rotate / scale / mirror from the editor, as one plan similarity.
                     var entity = FindModelEntity(document, RequiredString(op, "handle"), op);
                     TransformEntity(entity, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    ApplyProperties(document, entity, op);
+                    applied.Add(new { type, handle = entity.Handle.ToString("X") });
+                    break;
+                }
+                case "set_properties":
+                {
+                    // Another layer, colour, linetype or lineweight; the object itself stays as it is.
+                    var entity = FindModelEntity(document, RequiredString(op, "handle"), op);
+                    ApplyProperties(document, entity, op);
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
                 }
@@ -862,9 +872,10 @@ internal static class Program
                 {
                     // A copy keeps the source's kind (hatch, spline, dimension ...):
                     // the source is cloned, added and placed by the copy's transform.
-                    var source = FromOpened(op) ? FindRestoredEntity(op) : FindModelEntity(document, RequiredString(op, "copyOf"), op);
+                    var source = FindCopySource(document, op);
                     var copy = CopyEntity(document, source);
                     TransformEntity(copy, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    ApplyProperties(document, copy, op);
                     applied.Add(new { type, handle = copy.Handle.ToString("X"), copyOf = source.Handle.ToString("X"), sourceBlock = (source as Dimension)?.Block?.Name });
                     break;
                 }
@@ -883,11 +894,18 @@ internal static class Program
                     {
                         var delta = ReadPoint(op, "delta");
                         MoveEntity(entity, delta);
+                        ApplyProperties(document, entity, op);
                     }
                     else
                     {
+                        var block = (entity as Dimension)?.Block?.Name;
                         UpdateEntity(document, entity, op);
-                        if (entity is Dimension dimension) dimension.UpdateBlock();
+                        if (entity is Dimension dimension)
+                        {
+                            BuildDimensionBlock(document, dimension, op);
+                            applied.Add(new { type, handle = entity.Handle.ToString("X"), sourceBlock = block, dimensionStyle = dimension.Style.Name });
+                            break;
+                        }
                     }
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
@@ -897,11 +915,48 @@ internal static class Program
             }
         }
 
-        return new { operationCount = applied.Count, applied, loadedLineTypes = LoadedLineTypes.ToArray() };
+        return new { operationCount = applied.Count, applied, loadedLineTypes = LoadedLineTypes.ToArray(), scaledDimensionStyles = ScaledStyles.ToArray() };
     }
 
-    // The entity of an add_line/add_circle/add_arc/add_lwpolyline/add_text/add_mtext
-    // op, not yet in any block; null for other ops.
+    // One object of a new block's contents; the anonymous block of a cloned dimension
+    // is returned, for the save's count of objects.
+    private static string? AddBlockEntity(CadDocument document, BlockRecord record, JsonElement part)
+    {
+        var type = RequiredString(part, "type").ToLowerInvariant();
+        switch (type)
+        {
+            case "add_copy":
+            {
+                var source = FindCopySource(document, part);
+                var copy = CopyEntity(document, source, record);
+                TransformEntity(copy, ReadSimilarity(part), TextLocationOf(part), TextRotationOf(part));
+                ApplyProperties(document, copy, part);
+                return (source as Dimension)?.Block?.Name;
+            }
+            case "add_insert":
+            {
+                var insert = CreateInsert(document, part);
+                insert.Layer = ResolveLayer(document, part);
+                ApplyEntityDisplayProperties(document, insert, part);
+                record.Entities.Add(insert);
+                return null;
+            }
+            case "add_dimension":
+            {
+                var dimension = CreateDimension(document, part);
+                record.Entities.Add(dimension);
+                BuildDimensionBlock(document, dimension, part);
+                return null;
+            }
+            default:
+                record.Entities.Add(NewSimpleEntity(document, part, type) ?? throw new NotSupportedException($"Unsupported block entity: {type}"));
+                return null;
+        }
+    }
+
+    // The entity of an add_line/add_circle/add_arc/add_lwpolyline/add_text/add_mtext/
+    // add_ellipse/add_spline/add_hatch/add_leader/add_point op, not yet in any block;
+    // null for other ops.
     private static Entity? NewSimpleEntity(CadDocument document, JsonElement op, string type)
     {
         switch (type)
@@ -933,9 +988,64 @@ internal static class Program
                 if (points.Length < 2) throw new InvalidDataException("add_lwpolyline requires two points");
                 ApplyBulges(points, op, null);
                 var poly = new LwPolyline(points) { IsClosed = ReadBool(op, "closed") };
+                var width = ReadDouble(op, "width", 0);
+                if (width > 0) poly.ConstantWidth = width;
+                else if (op.TryGetProperty("widths", out var widths) && widths.ValueKind == JsonValueKind.Array)
+                    // [start, end] of each vertex: an arrow head, a tapered line.
+                    for (var i = 0; i < points.Length && i < widths.GetArrayLength(); i++)
+                        (points[i].StartWidth, points[i].EndWidth) = (FiniteAt(widths[i], 0), FiniteAt(widths[i], 1));
                 poly.Layer = ResolveLayer(document, op);
                 ApplyEntityDisplayProperties(document, poly, op);
                 return poly;
+            }
+            case "add_ellipse":
+            {
+                // The major axis is a vector from the centre; parameters are radians.
+                var axis = ReadPoint(op, "majorAxis");
+                var ratio = ReadDouble(op, "ratio", 1);
+                if (Math.Sqrt(axis.X * axis.X + axis.Y * axis.Y) < 1e-12 || !(ratio > 1e-9 && ratio <= 1 + 1e-9))
+                    throw new InvalidDataException("invalid ellipse axes");
+                var ellipse = new Ellipse
+                {
+                    Center = ReadPoint(op, "center"), MajorAxisEndPoint = axis, RadiusRatio = Math.Min(1, ratio),
+                    StartParameter = ReadDouble(op, "startParameter", 0), EndParameter = ReadDouble(op, "endParameter", 2 * Math.PI),
+                    Layer = ResolveLayer(document, op),
+                };
+                ApplyEntityDisplayProperties(document, ellipse, op);
+                return ellipse;
+            }
+            case "add_spline":
+            {
+                // A clamped, non-rational B-spline by its control points and knots.
+                var spline = new Spline { Degree = ReadInt(op, "degree", 3) };
+                foreach (var x in op.GetProperty("controlPoints").EnumerateArray()) spline.ControlPoints.Add(new XYZ(FiniteAt(x, 0), FiniteAt(x, 1), 0));
+                foreach (var x in op.GetProperty("knots").EnumerateArray()) spline.Knots.Add(x.GetDouble());
+                if (spline.Degree is < 1 or > 5 || spline.ControlPoints.Count <= spline.Degree ||
+                    spline.Knots.Count != spline.ControlPoints.Count + spline.Degree + 1 ||
+                    spline.Knots.Where((k, i) => !double.IsFinite(k) || i > 0 && k < spline.Knots[i - 1]).Any())
+                    throw new InvalidDataException("invalid spline control points or knots");
+                spline.Layer = ResolveLayer(document, op);
+                ApplyEntityDisplayProperties(document, spline, op);
+                return spline;
+            }
+            case "add_hatch":
+                return NewHatch(document, op);
+            case "add_leader":
+            {
+                var leader = new Leader { ArrowHeadEnabled = !op.TryGetProperty("arrow", out _) || ReadBool(op, "arrow"), PathType = LeaderPathType.StraightLineSegments };
+                foreach (var x in op.GetProperty("points").EnumerateArray()) leader.Vertices.Add(new XYZ(FiniteAt(x, 0), FiniteAt(x, 1), 0));
+                if (leader.Vertices.Count < 2) throw new InvalidDataException("add_leader requires two points");
+                leader.Style = ResolveDimensionStyle(document, op);
+                leader.TextHeight = leader.Style.TextHeight;
+                leader.Layer = ResolveLayer(document, op);
+                ApplyEntityDisplayProperties(document, leader, op);
+                return leader;
+            }
+            case "add_point":
+            {
+                var point = new Point(ReadPoint(op, "point")) { Layer = ResolveLayer(document, op) };
+                ApplyEntityDisplayProperties(document, point, op);
+                return point;
             }
             case "add_text":
             case "add_mtext":
@@ -946,6 +1056,9 @@ internal static class Program
                 {
                     var mtext = new MText(value ?? string.Empty) { InsertPoint = ReadPoint(op, "insert"), Layer = layer };
                     mtext.Height = ReadDouble(op, "height", 250);
+                    var turn = ReadDouble(op, "rotation", 0);
+                    mtext.AttachmentPoint = AttachmentPointType.TopLeft;
+                    if (Math.Abs(turn) > 1e-12) mtext.AlignmentPoint = new XYZ(Math.Cos(turn), Math.Sin(turn), 0);
                     ApplyEntityDisplayProperties(document, mtext, op);
                     ApplyTextStyle(document, mtext, op);
                     return mtext;
@@ -960,6 +1073,65 @@ internal static class Program
             default:
                 return null;
         }
+    }
+
+    private static double FiniteAt(JsonElement array, int index)
+    {
+        var value = ReadDouble(array, index);
+        return double.IsFinite(value) ? value : throw new InvalidDataException("invalid coordinate");
+    }
+
+    // A HATCH drawn in the editor: closed polyline loops (the first one outside,
+    // islands after it) filled solid or by pattern line families.  The families
+    // come as the file stores them: already turned and scaled, dash lengths with
+    // gaps negative.
+    private static Hatch NewHatch(CadDocument document, JsonElement op)
+    {
+        var solid = ReadBool(op, "solid");
+        var name = op.TryGetProperty("pattern", out var patternName) ? patternName.GetString() ?? "SOLID" : "SOLID";
+        if (solid) name = "SOLID";
+        RequireTableName(name, "hatch pattern");
+        var hatch = new Hatch { IsSolid = solid, Pattern = new HatchPattern(name), PatternType = (HatchPatternType)1 /* predefined (DXF 76) */, Style = HatchStyleType.Normal, Layer = ResolveLayer(document, op) };
+        var vertexCount = 0;
+        foreach (var path in op.GetProperty("paths").EnumerateArray())
+        {
+            var points = path.GetProperty("points");
+            var bulges = path.TryGetProperty("bulges", out var b) && b.ValueKind == JsonValueKind.Array ? b : (JsonElement?)null;
+            var count = points.GetArrayLength();
+            if (count < 2 || count < 3 && bulges == null) throw new InvalidDataException("a hatch boundary needs three points");
+            if (bulges is JsonElement given && given.GetArrayLength() != count) throw new InvalidDataException("hatch bulges must match the point count");
+            if ((vertexCount += count) > 200000) throw new InvalidDataException("the hatch boundary has too many points");
+            var vertices = new List<XYZ>(count);
+            for (var i = 0; i < count; i++) vertices.Add(new XYZ(FiniteAt(points[i], 0), FiniteAt(points[i], 1), bulges is JsonElement z ? FiniteAt(z, i) : 0));
+            var boundary = new Hatch.BoundaryPath { Flags = hatch.Paths.Count == 0 ? BoundaryPathFlags.External : BoundaryPathFlags.Default };
+            boundary.Edges.Add(new Hatch.BoundaryPath.Polyline(vertices));
+            hatch.Paths.Add(boundary);
+        }
+        if (hatch.Paths.Count == 0) throw new InvalidDataException("a hatch needs a boundary");
+        if (!solid)
+        {
+            foreach (var family in op.GetProperty("lines").EnumerateArray())
+            {
+                var origin = family.GetProperty("base");
+                var offset = family.GetProperty("offset");
+                var line = new HatchPattern.Line { Angle = ReadDouble(family, "angle", 0), BasePoint = new XY(FiniteAt(origin, 0), FiniteAt(origin, 1)), Offset = new XY(FiniteAt(offset, 0), FiniteAt(offset, 1)) };
+                if (family.TryGetProperty("dashes", out var dashes) && dashes.ValueKind == JsonValueKind.Array)
+                    for (var i = 0; i < dashes.GetArrayLength(); i++) line.DashLengths.Add(FiniteAt(dashes, i));
+                if (Math.Abs(line.LineOffset) < 1e-12 || line.DashLengths.Count > 12) throw new InvalidDataException("invalid hatch pattern line");
+                hatch.Pattern.Lines.Add(line);
+            }
+            if (hatch.Pattern.Lines.Count is 0 or > 100) throw new InvalidDataException("invalid hatch pattern");
+            // The setters would turn and scale the lines again; set the values only.
+            SetField(hatch, "_patternAngle", NormalizeAngle(ReadDouble(op, "angle", 0)));
+            SetField(hatch, "_patternScale", Math.Max(1e-9, ReadDouble(op, "scale", 1)));
+        }
+        if (op.TryGetProperty("seed", out _))
+        {
+            var seed = ReadPoint(op, "seed");
+            hatch.SeedPoints.Add(new XY(seed.X, seed.Y));
+        }
+        ApplyEntityDisplayProperties(document, hatch, op);
+        return hatch;
     }
 
     private static Layer? FindLayer(CadDocument document, string name) =>
@@ -1002,6 +1174,8 @@ internal static class Program
     // imperial drawing), loaded when an edit uses one the drawing does not have.
     private static readonly Dictionary<string, (string Description, double[] Pattern)> StandardLineTypes = BuildStandardLineTypes();
     private static readonly List<string> LoadedLineTypes = new();
+    // Styles made because a leader was scaled; the save's check of the styles knows them by this.
+    private static readonly List<string> ScaledStyles = new();
 
     private static Dictionary<string, (string, double[])> BuildStandardLineTypes()
     {
@@ -1123,6 +1297,18 @@ internal static class Program
                 poly.Elevation += d.Z;
                 break;
             }
+            // The old kind of polyline (POLYLINE with VERTEX objects): a 2D one is
+            // in its own coordinates like an LWPOLYLINE, a 3D one in the world's.
+            case Polyline2D heavy:
+            {
+                var d = ToOcs(delta, heavy.Normal);
+                foreach (var vertex in heavy.Vertices) vertex.Location += new XYZ(d.X, d.Y, 0);
+                heavy.Elevation += d.Z;
+                break;
+            }
+            case Polyline3D heavy:
+                foreach (var vertex in heavy.Vertices) vertex.Location += delta;
+                break;
             case TextEntity text: text.InsertPoint += ToOcs(delta, text.Normal); break;
             case MText mtext: mtext.InsertPoint += delta; break;
             case Insert insert:
@@ -1231,7 +1417,23 @@ internal static class Program
                 {
                     vertex.Location = m.Point(vertex.Location);
                     if (m.Mirror) vertex.Bulge = -vertex.Bulge;
+                    vertex.StartWidth *= s; vertex.EndWidth *= s;
                 }
+                poly.ConstantWidth *= s;
+                break;
+            case Polyline2D heavy:
+                foreach (var vertex in heavy.Vertices)
+                {
+                    vertex.Location = m.Point(vertex.Location);
+                    if (m.Mirror) vertex.Bulge = -vertex.Bulge;
+                    // The tangent a curve fit uses at the vertex.
+                    if (vertex.Flags.HasFlag(VertexFlags.CurveFitTangent)) vertex.CurveTangent = NormalizeAngle(m.Angle(vertex.CurveTangent));
+                    vertex.StartWidth *= s; vertex.EndWidth *= s;
+                }
+                heavy.StartWidth *= s; heavy.EndWidth *= s;
+                break;
+            case Polyline3D heavy:
+                foreach (var vertex in heavy.Vertices) vertex.Location = m.Point(vertex.Location);
                 break;
             case Spline spline:
                 for (int i = 0; i < spline.ControlPoints.Count; i++) spline.ControlPoints[i] = m.Point(spline.ControlPoints[i]);
@@ -1269,6 +1471,12 @@ internal static class Program
             case Leader leader:
                 for (int i = 0; i < leader.Vertices.Count; i++) leader.Vertices[i] = m.Point(leader.Vertices[i]);
                 leader.HorizontalDirection = m.Vector(leader.HorizontalDirection).Normalize();
+                if (Math.Abs(s - 1) > 1e-9)
+                {
+                    // Its arrow has the size of its style.
+                    leader.TextHeight *= s;
+                    if (leader.Document != null && leader.Style != null) leader.Style = ScaledDimensionStyle(leader.Document, leader.Style, s);
+                }
                 break;
             // Mirrored (a dimension's text), a text stays readable (AutoCAD's
             // MIRRTEXT 0): its points are mirrored and it runs along the mirrored
@@ -1598,9 +1806,22 @@ internal static class Program
         return FindModelEntity(RestoreDocument, RequiredString(op, "copyOf"), op);
     }
 
+    // What a copy is made of: an object of the drawing, of the drawing as it was
+    // opened ("fromOpened"), or of a block ("inBlock", out of an exploded reference).
+    private static Entity FindCopySource(CadDocument document, JsonElement op)
+    {
+        if (FromOpened(op)) return FindRestoredEntity(op);
+        var raw = RequiredString(op, "copyOf");
+        if (!op.TryGetProperty("inBlock", out var inBlock) || inBlock.ValueKind != JsonValueKind.True) return FindModelEntity(document, raw, op);
+        if (!ulong.TryParse(NormalizeHandle(raw), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var handle))
+            throw new InvalidDataException($"Invalid entity handle: {raw}");
+        return document.BlockRecords.SelectMany(block => block.Entities).FirstOrDefault(x => x.Handle == handle)
+            ?? throw new InvalidDataException($"entity not found in a block: {raw}");
+    }
+
     // The copy of a model-space entity, added to model space.  A dimension gets
     // its own copy of its block, as every dimension owns one.
-    private static Entity CopyEntity(CadDocument document, Entity source)
+    private static Entity CopyEntity(CadDocument document, Entity source, BlockRecord? target = null)
     {
         var copy = (Entity)source.Clone();
         // Leader.Clone keeps the source's vertex list; the copy needs its own.
@@ -1613,7 +1834,7 @@ internal static class Program
             document.BlockRecords.Add(block);
             copyDimension.Block = block;
         }
-        document.ModelSpace.Entities.Add(copy);
+        (target ?? document.ModelSpace).Entities.Add(copy);
         return copy;
     }
 
@@ -1636,6 +1857,7 @@ internal static class Program
     {
         Circle circle => circle.Normal,
         LwPolyline poly => poly.Normal,
+        Polyline2D heavy => heavy.Normal,
         TextEntity text => text.Normal,
         Insert insert => insert.Normal,
         Solid solid => solid.Normal,
@@ -1822,11 +2044,27 @@ internal static class Program
                     // Seen from above, each arc of a flipped polyline turns the other way.
                     if (flipped && op.TryGetProperty("bulges", out var sentBulges) && sentBulges.ValueKind == JsonValueKind.Array)
                         foreach (var vertex in vertices) vertex.Bulge = vertex.Bulge == 0 ? 0 : -vertex.Bulge;
+                    CarryWidths(poly.Vertices.Select(v => (v.Location.X, v.Location.Y, v.StartWidth, v.EndWidth)).ToArray(), vertices);
                     poly.Vertices.Clear();
                     foreach (var vertex in vertices) poly.Vertices.Add(vertex);
                 }
                 if (op.TryGetProperty("closed", out var closed)) poly.IsClosed = closed.ValueKind == JsonValueKind.True;
                 break;
+            case Polyline2D heavy: UpdateHeavyPolyline(heavy, op); break;
+            case Polyline3D heavy:
+            {
+                // Only the plan is edited: each vertex keeps its height, so none
+                // may be added or taken away.
+                var points3 = op.GetProperty("points");
+                if (points3.GetArrayLength() != heavy.Vertices.Count) throw new NotSupportedException("Update is not supported for Polyline3D (vertex count)");
+                var at = 0;
+                foreach (var vertex in heavy.Vertices)
+                {
+                    vertex.Location = new XYZ(FiniteAt(points3[at], 0), FiniteAt(points3[at], 1), vertex.Location.Z);
+                    at++;
+                }
+                break;
+            }
             case TextEntity text:
                 if (op.TryGetProperty("text", out var value)) text.Value = value.GetString() ?? string.Empty;
                 PlaceTextSeenFromAbove(text, op.TryGetProperty("insert", out _) ? ReadPoint(op, "insert") : FromOcs(text.InsertPoint, text.Normal),
@@ -1879,16 +2117,85 @@ internal static class Program
                 else MoveAttributes(insert, FromOcs(insert.InsertPoint - previous, insert.Normal));
                 break;
             }
-            case DimensionLinear linear:
-                if (!IsPlanNormal(linear.Normal)) throw new NotSupportedException("Update is not supported for DimensionLinear (tilted)");
-                UpdateDimension(linear, document, op);
-                break;
-            case DimensionAligned aligned:
-                if (!IsPlanNormal(aligned.Normal)) throw new NotSupportedException("Update is not supported for DimensionAligned (tilted)");
-                UpdateDimension(aligned, document, op);
+            case Dimension dimension:
+                if (!IsPlanNormal(dimension.Normal)) throw new NotSupportedException($"Update is not supported for {entity.GetType().Name} (tilted)");
+                UpdateDimension(dimension, document, op);
                 break;
             default: throw new NotSupportedException($"Update is not supported for {entity.GetType().Name}");
         }
+    }
+
+    // The line widths of a polyline's old vertices on its new ones: the width of
+    // the vertex that was at the same place; a new point takes its predecessor's.
+    private static void CarryWidths((double X, double Y, double Start, double End)[] old, LwPolyline.Vertex[] next)
+    {
+        if (old.Length == 0 || old.All(v => v.Start == 0 && v.End == 0)) return;
+        for (var i = 0; i < next.Length; i++)
+        {
+            var (x, y) = (next[i].Location.X, next[i].Location.Y);
+            var from = next.Length == old.Length ? i : Array.FindIndex(old, v => Math.Abs(v.X - x) <= 1e-6 && Math.Abs(v.Y - y) <= 1e-6);
+            if (from >= 0) { next[i].StartWidth = old[from].Start; next[i].EndWidth = old[from].End; }
+            else next[i].StartWidth = next[i].EndWidth = i > 0 ? next[i - 1].EndWidth : old[0].Start;
+        }
+    }
+
+    // Whether the op leaves the outline as it is (only the layer or colour changed).
+    private static bool SameOutline(Polyline2D poly, JsonElement op)
+    {
+        if (op.TryGetProperty("closed", out var closed) && closed.ValueKind == JsonValueKind.True != poly.IsClosed) return false;
+        if (!op.TryGetProperty("points", out var points)) return true;
+        if (points.GetArrayLength() != poly.Vertices.Count()) return false;
+        var flip = IsFlippedNormal(poly.Normal) ? -1 : 1;
+        var i = 0;
+        foreach (var vertex in poly.Vertices)
+        {
+            var point = points[i];
+            if (Math.Abs(ReadDouble(point, 0) * flip - vertex.Location.X) > 1e-9 || Math.Abs(ReadDouble(point, 1) - vertex.Location.Y) > 1e-9) return false;
+            if (op.TryGetProperty("bulges", out var bulges) && bulges.ValueKind == JsonValueKind.Array && bulges.GetArrayLength() > i &&
+                Math.Abs(ReadDouble(bulges, i) * flip - vertex.Bulge) > 1e-9) return false;
+            i++;
+        }
+        return true;
+    }
+
+    // New vertices for an old POLYLINE.  The VERTEX objects are kept as far as
+    // they go (their handles and layers stay); a line width follows its point.
+    private static void UpdateHeavyPolyline(Polyline2D poly, JsonElement op)
+    {
+        RequireAxisNormal(poly.Normal, poly, "Update");
+        if (SameOutline(poly, op)) return;
+        if ((poly.Flags & (PolylineFlags.CurveFit | PolylineFlags.SplineFit)) != 0 || poly.SmoothSurface != SmoothSurfaceType.NoSmooth)
+            throw new NotSupportedException("Update is not supported for Polyline2D (curve fit)");
+        if (op.TryGetProperty("points", out var points))
+        {
+            var flipped = IsFlippedNormal(poly.Normal);
+            var next = points.EnumerateArray().Select(x => new LwPolyline.Vertex(flipped ? -FiniteAt(x, 0) : FiniteAt(x, 0), FiniteAt(x, 1))).ToArray();
+            if (next.Length < 2) throw new InvalidDataException("update polyline requires two points");
+            var old = poly.Vertices.Select(v => (v.Location, v.Bulge, v.StartWidth, v.EndWidth)).ToArray();
+            ApplyBulges(next, op, old.Select(v => v.Bulge).ToArray());
+            if (flipped && op.TryGetProperty("bulges", out var sent) && sent.ValueKind == JsonValueKind.Array)
+                foreach (var vertex in next) vertex.Bulge = vertex.Bulge == 0 ? 0 : -vertex.Bulge;
+            CarryWidths(old.Select(v => (v.Location.X, v.Location.Y, v.StartWidth, v.EndWidth)).ToArray(), next);
+            var kept = poly.Vertices.ToList();
+            for (var i = kept.Count - 1; i >= next.Length; i--) poly.Vertices.Remove(kept[i]);
+            var z = kept[0].Location.Z;
+            for (var i = 0; i < next.Length; i++)
+            {
+                var vertex = i < kept.Count ? kept[i] : new Vertex2D();
+                vertex.Location = new XYZ(next[i].Location.X, next[i].Location.Y, z);
+                vertex.Bulge = next[i].Bulge;
+                vertex.StartWidth = next[i].StartWidth;
+                vertex.EndWidth = next[i].EndWidth;
+                if (i < kept.Count) continue;
+                vertex.Layer = poly.Layer;
+                poly.Vertices.Add(vertex);
+            }
+        }
+        // IsClosed of ACadSharp also sets the mesh bit; a plain polyline has only bit 1.
+        if (op.TryGetProperty("closed", out var closed))
+            poly.Flags = closed.ValueKind == JsonValueKind.True
+                ? poly.Flags | PolylineFlags.ClosedPolylineOrClosedPolygonMeshInM
+                : poly.Flags & ~(PolylineFlags.ClosedPolylineOrClosedPolygonMeshInM | PolylineFlags.ClosedPolygonMeshInN);
     }
 
     // Puts a TEXT (or ATTRIB) at the insertion point, rotation and height the
@@ -1972,7 +2279,7 @@ internal static class Program
         Insert insert;
         if (!fresh)
         {
-            var source = (FromOpened(op) ? FindRestoredEntity(op) : FindModelEntity(document, copyOf)) as Insert
+            var source = FindCopySource(document, op) as Insert
                 ?? throw new InvalidDataException($"copy source is not an INSERT: {copyOf}");
             insert = (Insert)source.Clone();
         }
@@ -2011,7 +2318,7 @@ internal static class Program
             foreach (var attribute in insert.Attributes) attribute.ApplyTransform(transform);
             return insert;
         }
-        if (insert.Attributes.Any() && placed) PlaceAttributes(insert, (Insert)(FromOpened(op) ? FindRestoredEntity(op) : FindModelEntity(document, copyOf!)), placedAttributes);
+        if (insert.Attributes.Any() && placed) PlaceAttributes(insert, (Insert)FindCopySource(document, op), placedAttributes);
         else MoveAttributes(insert, FromOcs(insert.InsertPoint - previous, insert.Normal));
         return insert;
     }
@@ -2041,54 +2348,230 @@ internal static class Program
     private static Dimension CreateDimension(CadDocument document, JsonElement op)
     {
         var kind = op.TryGetProperty("dimensionKind", out var k) ? (k.GetString() ?? "aligned") : "aligned";
-        Dimension dimension = string.Equals(kind, "linear", StringComparison.OrdinalIgnoreCase)
-            ? new DimensionLinear()
-            : new DimensionAligned();
-        UpdateDimension((DimensionAligned)dimension, document, op);
+        Dimension dimension = kind.ToLowerInvariant() switch
+        {
+            "linear" => new DimensionLinear(),
+            "angular" => new DimensionAngular3Pt(),
+            "radius" => new DimensionRadius(),
+            "diameter" => new DimensionDiameter(),
+            _ => new DimensionAligned(),
+        };
+        UpdateDimension(dimension, document, op);
         return dimension;
     }
 
-    private static void UpdateDimension(DimensionAligned dimension, CadDocument document, JsonElement op)
+    private static void UpdateDimension(Dimension dimension, CadDocument document, JsonElement op)
     {
-        dimension.FirstPoint = ReadPoint(op, "firstPoint");
-        dimension.SecondPoint = ReadPoint(op, "secondPoint");
         dimension.DefinitionPoint = ReadPoint(op, "definitionPoint");
+        switch (dimension)
+        {
+            case DimensionAligned aligned:
+                aligned.FirstPoint = ReadPoint(op, "firstPoint");
+                aligned.SecondPoint = ReadPoint(op, "secondPoint");
+                if (aligned is DimensionLinear linear) { if (op.TryGetProperty("rotation", out _)) linear.Rotation = ReadDouble(op, "rotation", 0); }
+                else if (op.TryGetProperty("rotation", out _)) aligned.ExtLineRotation = ReadDouble(op, "rotation", 0);
+                break;
+            case DimensionAngular3Pt angular:
+                angular.AngleVertex = ReadPoint(op, "vertex");
+                angular.FirstPoint = ReadPoint(op, "firstPoint");
+                angular.SecondPoint = ReadPoint(op, "secondPoint");
+                break;
+            case DimensionRadius radius: radius.AngleVertex = ReadPoint(op, "vertex"); break;
+            case DimensionDiameter diameter: diameter.AngleVertex = ReadPoint(op, "vertex"); break;
+            default: throw new NotSupportedException($"Update is not supported for {dimension.GetType().Name}");
+        }
         if (op.TryGetProperty("textPosition", out _))
         {
             dimension.TextMiddlePoint = ReadPoint(op, "textPosition");
             dimension.IsTextUserDefinedLocation = true;
         }
         if (op.TryGetProperty("overrideText", out var text) && text.ValueKind == JsonValueKind.String)
-            dimension.Text = text.GetString() ?? string.Empty;
-        if (dimension is DimensionLinear linear && op.TryGetProperty("rotation", out _))
-            linear.Rotation = ReadDouble(op, "rotation", 0);
-        if (dimension is DimensionAligned aligned && dimension is not DimensionLinear && op.TryGetProperty("rotation", out _))
-            aligned.ExtLineRotation = ReadDouble(op, "rotation", 0);
+            dimension.Text = MTextValue(text.GetString() ?? string.Empty);
         dimension.Layer = ResolveLayer(document, op);
         dimension.Style = ResolveDimensionStyle(document, op);
     }
 
+    private static string DimensionKind(Dimension dimension) => dimension switch
+    {
+        DimensionLinear => "linear",
+        DimensionAligned => "aligned",
+        DimensionRadius => "radius",
+        DimensionDiameter => "diameter",
+        _ => "angular",
+    };
+
+    // Builds the dimension's own block.  The editor sends what it shows ("picture"):
+    // lines, arcs, arrow heads and the number with its place, turn and height, so
+    // the file shows the dimension exactly as it was drawn.
+    private static void BuildDimensionBlock(CadDocument document, Dimension dimension, JsonElement op)
+    {
+        dimension.UpdateBlock();
+        if (!op.TryGetProperty("picture", out var picture) || picture.ValueKind != JsonValueKind.Object) return;
+        var block = dimension.Block ?? throw new InvalidDataException("the dimension has no block");
+        block.Entities.Clear();
+        var colors = picture.TryGetProperty("colors", out var c) ? c : default;
+        Color Of(string part, short fallback) => PictureColor(colors, part, fallback);
+        Color lineColor = Of("line", 7), extensionColor = Of("ext", 7), textColor = Of("text", 3);
+        double[][] Rows(string name) => picture.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(row => row.EnumerateArray().Select((_, i) => FiniteAt(row, i)).ToArray()).ToArray() : [];
+        foreach (var q in Rows("points"))
+            block.Entities.Add(new Point(new XYZ(q[0], q[1], 0)) { Layer = document.Layers.FirstOrDefault(l => string.Equals(l.Name, "Defpoints", StringComparison.OrdinalIgnoreCase)) ?? Layer.Defpoints });
+        foreach (var q in Rows("lines"))
+            block.Entities.Add(new Line(new XYZ(q[0], q[1], 0), new XYZ(q[2], q[3], 0)) { Color = q[4] > 0 ? extensionColor : lineColor });
+        foreach (var q in Rows("arcs"))
+        {
+            if (!(q[2] > 0)) throw new InvalidDataException("invalid dimension arc");
+            block.Entities.Add(new Arc { Center = new XYZ(q[0], q[1], 0), Radius = q[2], StartAngle = NormalizeAngle(q[3]), EndAngle = NormalizeAngle(q[4]), Color = lineColor });
+        }
+        if (picture.TryGetProperty("heads", out var heads) && heads.ValueKind == JsonValueKind.Array)
+            foreach (var head in heads.EnumerateArray())
+            {
+                XYZ At(int i) => new(FiniteAt(head[i], 0), FiniteAt(head[i], 1), 0);
+                block.Entities.Add(new Solid { FirstCorner = At(0), SecondCorner = At(1), ThirdCorner = At(2), FourthCorner = At(2), Color = lineColor });
+            }
+        // A filled dot is a ring as wide as its radius.
+        foreach (var q in Rows("dots"))
+        {
+            var dot = new LwPolyline { IsClosed = true, ConstantWidth = q[2], Color = lineColor };
+            dot.Vertices.Add(new LwPolyline.Vertex(new XY(q[0] - q[2] / 2, q[1])) { Bulge = 1 });
+            dot.Vertices.Add(new LwPolyline.Vertex(new XY(q[0] + q[2] / 2, q[1])) { Bulge = 1 });
+            block.Entities.Add(dot);
+        }
+        if (picture.TryGetProperty("text", out var number) && number.ValueKind == JsonValueKind.Object)
+        {
+            var at = ReadPoint(number, "at");
+            var turn = ReadDouble(number, "rotation", 0);
+            dimension.TextMiddlePoint = at;
+            dimension.AttachmentPoint = AttachmentPointType.MiddleCenter;
+            // The number of a radius or diameter is where the user put it.
+            dimension.IsTextUserDefinedLocation = dimension is DimensionRadius or DimensionDiameter;
+            block.Entities.Add(new MText
+            {
+                Value = MTextValue(number.TryGetProperty("value", out var value) ? value.GetString() ?? string.Empty : string.Empty),
+                InsertPoint = at, AttachmentPoint = AttachmentPointType.MiddleCenter, AlignmentPoint = new XYZ(Math.Cos(turn), Math.Sin(turn), 0),
+                Height = Math.Max(0.0001, ReadDouble(number, "height", 2.5)), Color = textColor, Style = dimension.Style.Style,
+            });
+        }
+    }
+
+    // Plain text as an MTEXT value: its own control characters are escaped, and the
+    // signs that not every font and code page has are written as AutoCAD writes them.
+    private static string MTextValue(string text) => text.Replace("\\", "\\\\").Replace("{", "\\{").Replace("}", "\\}")
+        .Replace("Ø", "%%c").Replace("°", "%%d").Replace("±", "%%p").Replace("\r\n", "\\P").Replace("\n", "\\P");
+
+    private static Color PictureColor(JsonElement colors, string part, short fallback)
+    {
+        if (colors.ValueKind != JsonValueKind.Object || !colors.TryGetProperty(part, out var value) || value.ValueKind != JsonValueKind.Object) return new Color(fallback);
+        if (value.TryGetProperty("trueColor", out var rgb) && rgb.ValueKind == JsonValueKind.Number && rgb.TryGetUInt32(out var number)) return ColorFromRgb(number);
+        return new Color((short)ReadInt(value, "aci", fallback));
+    }
+
+    // The dimension style of an op.  A style the drawing has keeps its values, as the
+    // dimensions and leaders using it do: other values go to the next free name
+    // (CBL_DIMSTYLE, CBL_DIMSTYLE_2 ...).
     private static DimensionStyle ResolveDimensionStyle(CadDocument document, JsonElement op)
     {
-        var name = SafeName(op.TryGetProperty("dimensionStyle", out var styleName) ? styleName.GetString() ?? "CBL_DIMSTYLE" : "CBL_DIMSTYLE");
-        var style = document.DimensionStyles.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (style == null)
+        const string own = "CBL_DIMSTYLE";
+        var name = SafeName(op.TryGetProperty("dimensionStyle", out var styleName) ? styleName.GetString() ?? own : own);
+        DimensionStyle? Named(string n) => document.DimensionStyles.FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
+        if (!name.StartsWith(own, StringComparison.OrdinalIgnoreCase) && Named(name) is { } existing) return existing;
+
+        var colors = op.TryGetProperty("picture", out var picture) && picture.ValueKind == JsonValueKind.Object && picture.TryGetProperty("colors", out var c) ? c : default;
+        // Styles keep an index colour: older DWG versions have no other.
+        Color Index(string part, string field, short fallback)
         {
-            style = new DimensionStyle(name);
-            document.DimensionStyles.Add(style);
+            var color = colors.ValueKind == JsonValueKind.Object ? PictureColor(colors, part, fallback) : new Color((short)ReadInt(op, field, fallback));
+            return color.IsTrueColor ? new Color(color.GetApproxIndex()) : color;
         }
-        style.ArrowSize = Math.Max(0, ReadDouble(op, "arrowSize", 11));
-        style.TextHeight = Math.Max(0.0001, ReadDouble(op, "textHeight", 20));
-        style.DimensionLineColor = new Color((short)ReadInt(op, "lineColor", 7));
-        style.ExtensionLineColor = new Color((short)ReadInt(op, "extensionColor", 7));
-        style.TextColor = new Color((short)ReadInt(op, "textColor", 3));
-        if (op.TryGetProperty("textStyle", out var textStyleValue) && textStyleValue.ValueKind == JsonValueKind.String)
+        var height = Math.Max(0.0001, ReadDouble(op, "textHeight", 20));
+        var arrow = Math.Max(0, ReadDouble(op, "arrowSize", height * 0.55));
+        var arrowType = op.TryGetProperty("arrowType", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : "filled";
+        var suffix = op.TryGetProperty("suffix", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() ?? "" : "";
+        var precision = (short)Math.Clamp(ReadInt(op, "precision", 0), 0, 8);
+        var factor = ReadDouble(op, "linearScale", 1);
+        var textStyle = op.TryGetProperty("textStyle", out var t) && t.ValueKind == JsonValueKind.String
+            ? document.TextStyles.FirstOrDefault(x => string.Equals(x.Name, t.GetString(), StringComparison.OrdinalIgnoreCase)) : null;
+        Color line = Index("line", "lineColor", 7), extension = Index("ext", "extensionColor", 7), number = Index("text", "textColor", 3);
+
+        void Fill(DimensionStyle style)
         {
-            var textStyleName = textStyleValue.GetString();
-            var textStyle = document.TextStyles.FirstOrDefault(x => string.Equals(x.Name, textStyleName, StringComparison.OrdinalIgnoreCase));
+            style.TextHeight = height;
+            style.ArrowSize = arrowType == "none" ? 0 : arrow;
+            style.TickSize = arrowType == "tick" ? arrow / 2 : 0;
+            style.DimensionLineGap = height * 0.3;
+            style.ExtensionLineOffset = height * 0.25;
+            style.ExtensionLineExtension = height * 0.4;
+            style.CenterMarkSize = 0;
+            style.ScaleFactor = 1;
+            style.LinearScaleFactor = factor;
+            style.DecimalPlaces = precision;
+            style.AngularDecimalPlaces = (short)Math.Max((int)precision, 1);
+            style.AngularZeroHandling = AngularZeroHandling.SupressTrailingZeroes;
+            style.ZeroHandling = ZeroHandling.SuppressZeroFeetAndInches;
+            // The Windows number format writes 12,000 with its comma.
+            style.LinearUnitFormat = LinearUnitFormat.WindowsDesktop;
+            style.PostFix = suffix.Length > 0 ? "<>" + suffix : "<>";
+            style.TextVerticalAlignment = DimensionTextVerticalAlignment.Above;
+            style.TextHorizontalAlignment = DimensionTextHorizontalAlignment.Centered;
+            style.TextInsideHorizontal = false;
+            style.TextOutsideHorizontal = false;
+            style.TextInsideExtensions = true;
+            style.DimensionLineColor = line;
+            style.ExtensionLineColor = extension;
+            style.TextColor = number;
             if (textStyle != null) style.Style = textStyle;
         }
-        return style;
+        static bool Near(double x, double y) => Math.Abs(x - y) <= 1e-6 * Math.Max(1, Math.Max(Math.Abs(x), Math.Abs(y)));
+        // Leaders use only the sizes, so they take any style with the same ones.
+        var sizesOnly = !op.TryGetProperty("dimensionKind", out _);
+        bool Same(DimensionStyle style)
+        {
+            if (!Near(style.TextHeight, height) || !Near(style.ArrowSize, arrowType == "none" ? 0 : arrow)) return false;
+            return sizesOnly || Near(style.TickSize, arrowType == "tick" ? arrow / 2 : 0) && Near(style.LinearScaleFactor, factor) && style.DecimalPlaces == precision &&
+                style.LinearUnitFormat == LinearUnitFormat.WindowsDesktop && (style.PostFix ?? "<>") == (suffix.Length > 0 ? "<>" + suffix : "<>") &&
+                style.DimensionLineColor.Equals(line) && style.ExtensionLineColor.Equals(extension) && style.TextColor.Equals(number);
+        }
+        for (var i = 1; ; i++)
+        {
+            var candidate = i == 1 ? name : $"{name}_{i}";
+            var style = Named(candidate);
+            if (style == null)
+            {
+                style = new DimensionStyle(candidate);
+                Fill(style);
+                document.DimensionStyles.Add(style);
+                return style;
+            }
+            if (Same(style)) return style;
+        }
+    }
+
+    // The same style with its sizes times `scale` (DIMSCALE): one the drawing has from
+    // an earlier scaling, or a new one.
+    private static DimensionStyle ScaledDimensionStyle(CadDocument document, DimensionStyle style, double scale)
+    {
+        var properties = typeof(DimensionStyle).GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(p => p.CanRead && p.GetSetMethod() != null && p.GetIndexParameters().Length == 0 && p.Name != nameof(DimensionStyle.ScaleFactor)).ToList();
+        var factor = (style.ScaleFactor > 0 ? style.ScaleFactor : 1) * scale;
+        bool Same(DimensionStyle other) => Math.Abs(other.ScaleFactor - factor) <= 1e-6 * factor && properties.All(p => Equals(p.GetValue(other), p.GetValue(style)));
+        var name = Regex.Replace(style.Name, "_S[0-9]+$", "");
+        DimensionStyle? Named(string n) => document.DimensionStyles.FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
+        if (Named(name) is { } first && Same(first)) return first;
+        for (var i = 1; ; i++)
+        {
+            var candidate = $"{name}_S{i}";
+            if (Named(candidate) is { } found)
+            {
+                if (Same(found)) return found;
+                continue;
+            }
+            var made = new DimensionStyle(candidate);
+            foreach (var property in properties) property.SetValue(made, property.GetValue(style));
+            made.ScaleFactor = factor;
+            document.DimensionStyles.Add(made);
+            ScaledStyles.Add(candidate);
+            return made;
+        }
     }
 
     private static void ApplyTextStyle(CadDocument? document, Entity entity, JsonElement op)
@@ -2139,6 +2622,34 @@ internal static class Program
     }
 
     private static string SafeName(string value) => string.IsNullOrWhiteSpace(value) ? "CBL_LOCAL_LAYER" : value.Trim()[..Math.Min(255, value.Trim().Length)];
+
+    // The layer, colour, linetype and lineweight in an op's "properties", if any.
+    private static void ApplyProperties(CadDocument document, Entity entity, JsonElement op)
+    {
+        if (!op.TryGetProperty("properties", out var look) || look.ValueKind != JsonValueKind.Object) return;
+        if (look.TryGetProperty("layer", out _)) entity.Layer = ResolveLayer(document, look);
+        ApplyEntityDisplayProperties(document, entity, look);
+        if (entity is Dimension numbered && look.TryGetProperty("dimensionText", out var number) && number.ValueKind == JsonValueKind.String)
+        {
+            // A text of its own instead of the measured value, in the record and in what is seen.
+            var texts = numbered.Block?.Entities.Where(e => e is MText or TextEntity).ToList();
+            if (texts is not { Count: 1 }) throw new NotSupportedException("Update is not supported for Dimension (text of several parts)");
+            var value = MTextValue(number.GetString() ?? string.Empty);
+            numbered.Text = value;
+            if (texts[0] is MText shown) shown.Value = value;
+            else ((TextEntity)texts[0]).Value = (number.GetString() ?? string.Empty).Replace("\r", string.Empty).Replace('\n', ' ');
+        }
+        // What is seen of a dimension is its block: its parts take the layer, colour and lineweight
+        // too, as when AutoCAD draws the dimension anew (its definition points stay on Defpoints).
+        if (entity is Dimension { Block: not null } dimension)
+            foreach (var part in dimension.Block.Entities)
+            {
+                if (look.TryGetProperty("layer", out _) && !string.Equals(part.Layer?.Name, "Defpoints", StringComparison.OrdinalIgnoreCase) && part.Layer?.Name != "0")
+                    part.Layer = entity.Layer;
+                if (look.TryGetProperty("aci", out _)) part.Color = entity.Color;
+                if (look.TryGetProperty("lineweight", out _)) part.LineWeight = entity.LineWeight;
+            }
+    }
 
     private static void ApplyEntityDisplayProperties(CadDocument document, Entity entity, JsonElement op)
     {

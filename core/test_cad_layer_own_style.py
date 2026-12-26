@@ -32,7 +32,7 @@ SHAPES = [
     {"id": "drawn", "layId": 2, "stroke": "#8844cc", "cblRawLineType": "Continuous", "dash": "Continuous"},
     # own linetype and lineweight (from the DWG or the property panel)
     {"id": "own_lt_lw", "layId": 2, "stroke": "#8844cc", "cblRawAci": 256, "cblRawLinetype": "HIDDEN", "dash": "HIDDEN",
-     "cblRawLineWeight": 50, "lineWidth": 7},
+     "cblRawLineWeight": 100, "lineWidth": 6},
     {"id": "other_layer", "layId": 1, "stroke": "#ffffff"},
     {"id": "grp", "type": "group", "layId": 2, "ch": [
         {"id": "child_own", "layId": 2, "stroke": "#00ff00", "cblRawAci": 3},
@@ -66,7 +66,7 @@ process.stdout.write(JSON.stringify(out));
 PREDICATE = "function cblShapeOwnStyleV1(s){"
 MODULES = {
     # layer panel rows + their install() on every layer-panel click/change
-    "panel": (["function applyLayerToShapes(l){if(!l)return;normalizeLayer(l);"], "applyLayerToShapes(layers[1]);"),
+    "panel": (["function cblWeightPxV1(raw,l){", "function cblIsBlockChildV1(s){", "function applyLayerToShapes(l){if(!l)return;normalizeLayer(l);"], "applyLayerToShapes(layers[1]);"),
     # top toolbar "current layer colour"
     "toolbar": (["function shapeEachInLayer(layerId, fn){", "function applyLayerStyleToShapes(layer){"],
                 "applyLayerStyleToShapes(layers[1]);"),
@@ -107,7 +107,7 @@ class CadLayerKeepsOwnStyleTests(SimpleTestCase):
             with self.subTest(module=name):
                 out = self.run_module(name)
                 self.assertEqual(out["own_lt_lw"]["dash"], "HIDDEN")
-                self.assertEqual(out["own_lt_lw"]["lineWidth"], 7)
+                self.assertEqual(out["own_lt_lw"]["lineWidth"], 6)
                 self.assertNotEqual(out["drawn"]["dash"], "Continuous")  # a stale cblRawLineType is not "own"
                 self.assertNotEqual(out["bylayer"]["lineWidth"], None)
 

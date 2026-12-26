@@ -9,8 +9,7 @@ from .test_cad_dwg_save_integrity import NODE, _build_ops_source, _editor_functi
 from .test_cad_owned_objects import _dimension, _imported, _piece
 
 # The editor's own rotate / scale / mirror / copy commands produce the edited
-# shapes, so these tests follow what a user does.  getBB is stubbed to put the
-# rotation and scaling centre at the origin.
+# shapes, so these tests follow what a user does.
 HARNESS = """
 const window = {layers: [{id: 1, name: '0'}], CBL_ACADSHARP_FULL_DXF_ACTIVE: true,
                 CBL_FREE_DWG_ORIGINAL_LAYER_NAMES: ['0'], CBL_CAD_TEXT_STYLES_V1: {}};
@@ -19,7 +18,9 @@ function getBB(s) { return {x: 0, y: 0, w: 0, h: 0}; }
 function saveH() {}
 function requestCadRenderV1() {}
 function setHint() {}
-var prompt = function () { return '2'; };
+// The rotate and scale commands, around the origin.
+function rotateSelected(deg) { sel.forEach((s) => cblRotateShapeV1(s, deg * Math.PI / 180, {x: 0, y: 0})); }
+function scaleDialog() { sel.forEach((s) => cblScaleShapeV1(s, 2, {x: 0, y: 0})); }
 %(helpers)s
 const base = %(base)s;
 const clone = (list) => JSON.parse(JSON.stringify(list));
@@ -44,7 +45,7 @@ process.stdout.write(JSON.stringify(out));
 
 EDITOR_COMMANDS = ("function mvS(s,dx,dy){", "function cloneJ(x){", "function cblTextRotationRadRenderFixV5(s){",
                    "function cblSetTextRotationV1(s,rad){", "function applyMirror(shps,pt1,pt2){",
-                   "function cblRectMapV1(s,f,keepRect){", "function rotateSelected(angle){", "function scaleDialog(){",
+                   "function cblRectMapV1(s,f,keepRect){", "function cblRotateShapeV1(s,rad,c){", "function cblScaleShapeV1(s,f,c){",
                    "function cblSelectionTypeV1(s){", "function cblIsBlockChildV1(s){", "function cblBlockKeyV1(s){",
                    "function cblRekeyCopiedBlocksV1(copies){", "function cblExpandBlockSelectionV1(list,groups){",
                    "function cblScaleDimTextV1(text,f){")

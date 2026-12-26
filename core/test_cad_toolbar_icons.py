@@ -75,18 +75,15 @@ class CadRibbonIconTests(SimpleTestCase):
         missing = sorted(k for k, v in result.items() if v["v2"] not in self.symbols)
         self.assertEqual(missing, [])
 
-    def test_trim_and_extend_buttons_are_created_with_svg_icons(self):
-        block = self.html[self.html.index("<!-- CBL_TRIM_EXTEND_AUTOCAD_V3_QUICK_MODE_START -->"):
-                          self.html.index("<!-- CBL_TRIM_EXTEND_AUTOCAD_V3_QUICK_MODE_END -->")]
+    def test_every_ribbon_command_has_its_own_picture(self):
+        ribbon = sorted(set(re.findall(r'<button class="r[a-z]*"[^>]*data-tool="([a-z0-9]+)"', self.html)))
+        for tool in ("trim", "extend", "fillet", "hatch", "dimradius", "explode"):
+            self.assertIn(tool, ribbon)
         result = self.run_node(
-            _function(block, "addBtn", "installButtons") + "\n"
-            "addBtn('trim','자르기','TR','&#9986;'); addBtn('extend','연장','EX','&#8594;|');\n"
-            "process.stdout.write(JSON.stringify(created.map(b => b.innerHTML)));")
-        self.assertEqual(len(result), 2)
-        for markup, symbol in zip(result, ("trim", "extend")):
-            self.assertIn('href="#cbl-icon-%s"' % symbol, markup)
-            self.assertIn('data-cbl-command-key="%s"' % symbol, markup)
-            self.assertIn(symbol, self.symbols)
+            "const M = window.CBL_CAD_ICON_MANIFEST_V2, toolMap = %s;\n"
+            "process.stdout.write(JSON.stringify(%s.map(k => [k, M[toolMap[k]] || null])));"
+            % (re.search(r"var toolMap=(\{.*?\});", self.html).group(1), json.dumps(ribbon)))
+        self.assertEqual([k for k, symbol in result if symbol not in self.symbols], [])
 
 
 class CadBottomActionBoxStartupTests(SimpleTestCase):
