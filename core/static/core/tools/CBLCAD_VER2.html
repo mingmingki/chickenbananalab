@@ -1597,14 +1597,11 @@ canvas,
   <!-- XREF TAB -->
   <div class="rtc" id="rt-xref">
    <div class="rg"><div class="rgb" style="gap:4px">
-    <button class="rl" onclick="xAttach()"><span class="ic">&#128279;</span>ATTACH<span class="kk">XA</span></button>
-    <button class="rl" onclick="xOverlay()"><span class="ic">&#128274;</span>OVERLAY<span class="kk">XO</span></button>
-    <button class="rl" onclick="xReload()"><span class="ic">&#8635;</span>RELOAD<span class="kk">재로드</span></button>
-    <button class="rl" onclick="xDetach()"><span class="ic">&#128465;</span>DETACH<span class="kk">분리</span></button>
-    <button class="rl" onclick="xBind()"><span class="ic">&#128204;</span>BIND<span class="kk">도면통합</span></button>
-    <button class="rl" onclick="xToggleAll()"><span class="ic">&#128065;</span>표시<span class="kk">숨김토글</span></button>
+    <button class="rl" onclick="xReload()"><span class="ic">&#8635;</span>파일 찾기<span class="kk">XR</span></button>
+    <button class="rl" onclick="xAttach()"><span class="ic">&#128279;</span>겹쳐 보기<span class="kk">XA</span></button>
+    <button class="rl" onclick="xToggleAll()"><span class="ic">&#128065;</span>모두 숨기기<span class="kk">보이기</span></button>
    </div><div class="rgl">외부 참조 관리</div></div>
-   <div class="rg" style="flex:1;min-width:160px;border-right:none"><div class="rgb"><div id="xrefRibList" style="font-size:10px;color:var(--mu);padding:4px 6px;width:100%">없음 (XA로 첨부)</div></div><div class="rgl">참조 목록</div></div>
+   <div class="rg" style="flex:1;min-width:160px;border-right:none"><div class="rgb"><div id="xrefRibList"></div></div><div class="rgl">참조 목록</div></div>
   </div>
   <!-- DIMSTYLE TAB -->
   <div class="rtc" id="rt-dimst">
@@ -2294,7 +2291,7 @@ function cblUpdateOrangePointerV1(e){
   if(!cblOrangePointerStateV1.raf){
    cblOrangePointerStateV1.raf=requestAnimationFrame(function(){
     cblOrangePointerStateV1.raf=0;
-    try{if(cblOrangePointerStateV1.valid&&typeof render==='function')render();}catch(_renderErr){}
+    try{if(cblOrangePointerStateV1.valid){cblRafDirtyV1=true;cblRafFrameV1();}}catch(_renderErr){}
    });
   }
   return true;
@@ -3788,16 +3785,8 @@ function render(){
  ctx.fillStyle='#0b0d12';ctx.fillRect(0,0,cvs.width,cvs.height);
  if(showGrid)drawGrid();
  ctx.save();ctx.translate(vOff.x,vOff.y+cvs.height/2);ctx.scale(vScale,-vScale);
- // XREF 렌더링 (일반 객체보다 먼저, 흐리게)
- xrefs.forEach(function(xr){
-  if(!xr.visible)return;
-  ctx.save();ctx.globalAlpha=xr.opacity;ctx.translate(xr.x,xr.y);ctx.scale(xr.scale,xr.scale);
-  xr.shapes.forEach(function(s){
-   var ds=Object.assign({},s,{stroke:xr.color||'#64748b'});
-   try{drawShape(ds,false);}catch(e){}
-  });
-  ctx.restore();
- });
+ // External references lie under the model.
+ if(window.cblXrefV1)window.cblXrefV1.paint();
  if (!(typeof cblRenderStaticCachedV11 === 'function' && cblRenderStaticCachedV11())) {
   if (typeof cblRenderVisibleShapesV1 === 'function' && cblShouldUseViewportCullingV1()) {
    cblRenderVisibleShapesV1();
@@ -6456,85 +6445,15 @@ function exportCalc(){var txt=(document.getElementById('calcRes')||{}).innerText
 
 
 // ===== EXTERNAL REFERENCE (XREF) =====
-function xAttach(overlay){
- var inp=document.createElement('input');inp.type='file';inp.accept='.dxf,.wcd';
- inp.onchange=function(e){
-  var f=e.target.files[0];if(!f)return;
-  var reader=new FileReader();
-  reader.onload=function(ev){
-   try{
-    var shps;
-    if(f.name.endsWith('.wcd')){var d=JSON.parse(ev.target.result);shps=d.shapes||[];}
-    else shps=parseDXF(ev.target.result);
-    if(!shps.length){alert('참조 파일에 객체 없음');return;}
-    var xr={id:xrefCtr++,name:f.name.replace(/\.[^.]+$/,''),file:ev.target.result,ext:f.name.split('.').pop(),shapes:shps,visible:true,opacity:overlay?0.3:0.5,color:'#64748b',x:0,y:0,scale:1,overlay:!!overlay};
-    xrefs.push(xr);
-    updXrefList();requestCadRenderV1();
-    setHint('XREF 첨부: '+xr.name+' ('+shps.length+'개 객체)');
-   }catch(err){alert('XREF 읽기 오류: '+err.message);}
-  };reader.readAsText(f);
- };inp.click();
-}
-function xOverlay(){xAttach(true);}
-function xDetach(){
- var names=xrefs.map(function(x,i){return (i+1)+'. '+x.name;}).join(', ');
- if(!names){setHint('첨부된 XREF 없음');return;}
- var idx=parseInt(prompt('분리할 번호: '+names,'1'))-1;
- if(isNaN(idx)||idx<0||idx>=xrefs.length)return;
- xrefs.splice(idx,1);updXrefList();requestCadRenderV1();setHint('XREF 분리 완료');
-}
-function xReload(){
- var names=xrefs.map(function(x,i){return (i+1)+'. '+x.name;}).join(', ');
- if(!names){setHint('첨부된 XREF 없음');return;}
- var idx=parseInt(prompt('재로드할 번호: '+names,'1'))-1;
- if(isNaN(idx)||idx<0||idx>=xrefs.length)return;
- var xr=xrefs[idx];
- var inp=document.createElement('input');inp.type='file';inp.accept='.dxf,.wcd';
- inp.onchange=function(e){
-  var f=e.target.files[0];if(!f)return;
-  var reader=new FileReader();
-  reader.onload=function(ev){
-   try{
-    var shps;
-    if(f.name.endsWith('.wcd')){var d=JSON.parse(ev.target.result);shps=d.shapes||[];}
-    else shps=parseDXF(ev.target.result);
-    xr.shapes=shps;xr.file=ev.target.result;
-    updXrefList();requestCadRenderV1();setHint('XREF 재로드: '+xr.name);
-   }catch(err){alert('재로드 오류: '+err.message);}
-  };reader.readAsText(f);
- };inp.click();
-}
-function xBind(){
- if(!xrefs.length){setHint('첨부된 XREF 없음');return;}
- var names=xrefs.map(function(x,i){return (i+1)+'. '+x.name;}).join(', ');
- var idx=parseInt(prompt('통합번호(0=전체): '+names,'0'))-1;
- var toAdd=idx===-1?xrefs:[xrefs[idx]];
- if(!toAdd[0])return;
- toAdd.forEach(function(xr){
-  xr.shapes.forEach(function(s){
-   var c2=cloneJ(s);mvS(c2,xr.x,xr.y);c2.layId=actLay;shapes.push(c2);
-  });
- });
- if(idx===-1)xrefs=[];else xrefs.splice(idx+1,1);
- saveH();updUI();updXrefList();requestCadRenderV1();setHint('XREF 통합 완료 ('+shapes.length+'개 객체)');
-}
-function xToggleAll(){xrefs.forEach(function(x){x.visible=!x.visible;});updXrefList();requestCadRenderV1();}
-function xToggle(id){var xr=xrefs.find(function(x){return x.id===id;});if(xr){xr.visible=!xr.visible;updXrefList();requestCadRenderV1();}}
-function xSetOpacity(id,v){var xr=xrefs.find(function(x){return x.id===id;});if(xr){xr.opacity=v;requestCadRenderV1();}}
-function updXrefList(){
- // 리본탭 목록
- var rb=document.getElementById('xrefRibList');
- if(rb){
-  rb.innerHTML=xrefs.length?xrefs.map(function(xr){
-   return '<div style="display:flex;align-items:center;gap:4px;padding:2px 0;font-size:10px">'
-    +'<button onclick="xToggle('+xr.id+')" style="border:none;background:none;color:'+(xr.visible?'#22c55e':'#64748b')+';cursor:pointer;font-size:12px">'+(xr.visible?'👁':'🚫')+'</button>'
-    +'<span style="flex:1;color:var(--tx)">'+xr.name+'</span>'
-    +'<span style="color:var(--mu)">'+xr.shapes.length+'개</span>'
-    +'<input type="range" min="0.1" max="1" step="0.1" value="'+xr.opacity+'" oninput="xSetOpacity('+xr.id+',parseFloat(this.value))" style="width:45px;accent-color:var(--ac)">'
-    +'</div>';
-  }).join(''):'<span style="font-size:10px;color:var(--mu)">없음 (XA로 첨부)</span>';
- }
-}
+// The references of the DWG and drawings laid under it: see CBL_XREF_V1_SCRIPT.
+function xAttach(){window.cblXrefV1.attach();}
+function xOverlay(){xAttach();}
+function xReload(){window.cblXrefV1.find();}
+function xToggleAll(){window.cblXrefV1.toggleAll();}
+function xOwnV1(what,none){var list=window.cblXrefV1.refs(),i=list.map(function(r){return !!r.own;}).lastIndexOf(true);if(i<0)setHint(none);else window.cblXrefV1[what](i);}
+function xDetach(){xOwnV1('drop','겹쳐 보기로 붙인 도면이 없습니다');}
+function xBind(){xOwnV1('bind','겹쳐 보기로 붙인 도면이 없습니다');}
+function updXrefList(){if(window.cblXrefV1)window.cblXrefV1.list();}
 
 
 // ===== BLOCK BROWSER =====
@@ -6848,7 +6767,7 @@ window.cblBuildFullDxfBlockSnapIndexV1=cblBuildFullDxfBlockSnapIndexV1;
 window.cblInstallFullDxfBlockSnapV1=cblInstallFullDxfBlockSnapV1;
 
 // ===== FILE =====
-function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
+function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
 function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
 function fileSave(){var d=JSON.stringify({shapes:shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
@@ -7671,10 +7590,8 @@ function zoomFit(){
   var l=getLayerFastV1(s.layId||1);
   return l&&l.visible;
  });
- // XREF도 포함
- xrefs.forEach(function(xr){
-  if(xr.visible)xr.shapes.forEach(function(s){vis.push(s);});
- });
+ // With the external references that are shown.
+ if(window.cblXrefV1)vis=vis.concat(window.cblXrefV1.boxes());
  if(!vis.length){
   // 객체 없으면 기본화면으로
   vScale=1;vOff={x:0,y:0};
@@ -22249,7 +22166,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     if(aci === 7) return '#ffffff';
     if(aci === 8) return '#808080';
     if(aci === 9) return '#c0c0c0';
-    return '#e5e7eb';
+    return typeof window.cblAciColorV1 === 'function' && window.cblAciColorV1(aci) || '#e5e7eb';
   }
 
   function trueColorToHex(v){
@@ -22581,6 +22498,13 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var layerOrder = [];
     var blocks = {};
     var mainEntities = [];
+    var paperEntities = [];
+    var insBase = [0, 0];
+    var xrefUses = [];
+    var filterDicts = {};
+    var clips = {};
+    var sheets = [];
+    var layerByHandle = {};
     var cblPieceSeqV1 = {};
     var stats = {
       dxfLength:String(text || '').length,
@@ -22638,6 +22562,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     function readLayerEntity(ent){
       var p = ent.p || {};
       var name = normName(first(p,'2','0'));
+      layerByHandle[String(first(p,'5','')).toUpperCase()] = name;
 
       var color = '';
       var trueColor = first(p,'420', null);
@@ -22714,6 +22639,10 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       return i;
     }
 
+    // A name as it is written, without the text codes of the DXF.
+    function plainDxfName(v){
+      return String(v == null ? '' : v).replace(/\\U\+([0-9A-Fa-f]{4})/g, function(_, x){ return String.fromCharCode(parseInt(x, 16)); });
+    }
     function readBlock(start){
       var header = readEntity(lines, start);
       var hp = header.p || {};
@@ -22724,6 +22653,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         recordHandle:String(first(hp,'330','') || '').toUpperCase(),
         baseX:num(first(hp,'10',0)),
         baseY:num(first(hp,'20',0)),
+        xref:num(first(hp,'70',0), 0) & 12 ? {path:plainDxfName(first(hp,'1','')), overlay:!!(num(first(hp,'70',0), 0) & 8)} : null,
         ents:[]
       };
 
@@ -22791,7 +22721,9 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
         if(c === '0'){
           var ent = readEntityAnyFixed(lines, i);
-          if(ent.type && ent.type !== 'ENDSEC'){
+          if(Number(first(ent.p,'67',0)) === 1){
+            paperEntities.push(ent);
+          }else if(ent.type && ent.type !== 'ENDSEC'){
             mainEntities.push(ent);
             stats.entityTypes[ent.type] = (stats.entityTypes[ent.type] || 0) + 1;
             if(ent.type === 'INSERT') stats.insertCount++;
@@ -22816,6 +22748,13 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         var sec = String(valAt(lines, i + 2) || '').toUpperCase();
         i += 4;
 
+        if(sec === 'HEADER'){
+          for(; i < lines.length - 1 && !(codeAt(lines, i) === '0' && valAt(lines, i) === 'ENDSEC'); i += 2){
+            if(codeAt(lines, i) === '9' && valAt(lines, i) === '$INSBASE') insBase = [num(valAt(lines, i + 2), 0), num(valAt(lines, i + 4), 0)];
+          }
+          continue;
+        }
+
         if(sec === 'TABLES'){
           i = parseTables(i);
           continue;
@@ -22831,11 +22770,126 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           continue;
         }
 
+        if(sec === 'OBJECTS'){
+          i = parseSheets(i);
+          continue;
+        }
+
         continue;
       }
 
       i += 2;
     }
+
+    // The sheets (LAYOUT objects): their paper and their block.
+    function parseSheets(start){
+      var i = start;
+      while(i < lines.length - 1){
+        var c = codeAt(lines, i), v = valAt(lines, i);
+        if(c === '0' && v === 'ENDSEC') return i + 2;
+        if(c === '0' && v === 'LAYOUT'){
+          var ent = readEntity(lines, i), plot = {}, own = {}, to = null;
+          ent.p.__pairs.forEach(function(q){
+            if(q[0] === '100') to = q[1] === 'AcDbPlotSettings' ? plot : q[1] === 'AcDbLayout' ? own : null;
+            else if(to && to[q[0]] === undefined) to[q[0]] = q[1];
+          });
+          sheets.push({name:cleanDxfTextValue(own['1'] || ''), order:num(own['71'], 0), record:String(own['330'] || '').toUpperCase(), paper:sheetPaper(plot, own)});
+          i = ent.end;
+          continue;
+        }
+        if(c === '0' && (v === 'DICTIONARY' || v === 'SPATIAL_FILTER')){
+          var obj = readEntity(lines, i), h = String(first(obj.p,'5','')).toUpperCase();
+          if(v === 'SPATIAL_FILTER') clips[h] = readClip(obj.p.__pairs);
+          else{
+            var key = '';
+            obj.p.__pairs.forEach(function(q){
+              if(q[0] === '3') key = q[1];
+              else if((q[0] === '350' || q[0] === '360') && (key === 'ACAD_FILTER' || key === 'SPATIAL')){ filterDicts[h] = filterDicts[h] || {}; filterDicts[h][key] = String(q[1]).toUpperCase(); key = ''; }
+            });
+          }
+          i = obj.end;
+          continue;
+        }
+        i += 2;
+      }
+      return i;
+    }
+
+    // The clip of a reference as a polygon in the coordinates of what it shows.
+    function readClip(pairs){
+      var pts = [], v = [], on = true;
+      pairs.forEach(function(q){
+        if(q[0] === '10') pts.push({x:num(q[1], 0), y:0});
+        else if(q[0] === '20' && pts.length) pts[pts.length - 1].y = num(q[1], 0);
+        else if(q[0] === '40') v.push(num(q[1], 0));
+        else if(q[0] === '71') on = num(q[1], 1) !== 0;
+      });
+      if(!on || pts.length < 2) return null;
+      if(v.length % 12 === 1) v.shift();  // the distance of a front clip
+      if(v.length > 24) v = v.slice(0, 12).concat(v.slice(-12));
+      if(pts.length === 2) pts = [pts[0], {x:pts[1].x, y:pts[0].y}, pts[1], {x:pts[0].x, y:pts[1].y}];
+      if(v.length !== 24) return pts;
+      // back from the clip to the drawing it was made in, then into the reference
+      var a = v[12], b = v[13], c = v[16], d = v[17], det = a * d - b * c;
+      if(!det) return null;
+      return pts.map(function(q){
+        var x = q.x - v[15], y = q.y - v[19], wx = (d * x - b * y) / det, wy = (a * y - c * x) / det;
+        return {x:v[0] * wx + v[1] * wy + v[3], y:v[4] * wx + v[5] * wy + v[7]};
+      });
+    }
+    function clipOf(ent){
+      var d = filterDicts[String(first(ent.p,'360','')).toUpperCase()], f = d && filterDicts[d.ACAD_FILTER];
+      return f && clips[f.SPATIAL] || null;
+    }
+
+    // Where the paper lies on the sheet, in the units of the sheet; mm: millimetres per unit.
+    function sheetPaper(plot, own){
+      var turn = num(plot['73'], 0) & 3, w = num(plot['44'], 0), h = num(plot['45'], 0), inch = num(plot['72'], 0) === 0;
+      var m = [num(plot['40'], 0), num(plot['41'], 0), num(plot['42'], 0), num(plot['43'], 0)];  // left, bottom, right, top of the unturned paper
+      if(!(w > 0 && h > 0)) return null;
+      var ratio = num(plot['143'], 1) / num(plot['142'], 1), unit = (inch ? 1 / 25.4 : 1) * (ratio > 0 && isFinite(ratio) ? ratio : 1);
+      var left = [m[0], m[3], m[2], m[1]][turn] + num(plot['46'], 0), bottom = [m[1], m[0], m[3], m[2]][turn] + num(plot['47'], 0);
+      if(turn & 1){ var t = w; w = h; h = t; }
+      var box = {x:-left * unit, y:-bottom * unit, w:w * unit, h:h * unit, mm:1 / unit};
+      // AutoCAD keeps the same corners as the limits of the sheet.
+      var lw = num(own['11'], 0) - num(own['10'], 0), lh = num(own['21'], 0) - num(own['20'], 0);
+      if(Math.abs(lw - box.w) < box.w * 0.01 && Math.abs(lh - box.h) < box.h * 0.01){ box.x = num(own['10'], 0); box.y = num(own['20'], 0); }
+      return box;
+    }
+
+    // What a viewport shows of the model.
+    function readViewport(ent){
+      var p = ent.p || {}, flags = num(first(p,'90',0), 0), n = function(code, d){ return num(first(p, code, d), d); };
+      return {
+        id:n('69', 0), handle:String(first(p,'5','') || ''), layer:normName(first(p,'8','0')),
+        on:n('68', 1) !== 0 && !(flags & 0x20000), perspective:!!(flags & 1),
+        x:n('10', 0), y:n('20', 0), w:n('40', 0), h:n('41', 0),
+        cx:n('12', 0), cy:n('22', 0), vh:n('45', 0), tx:n('17', 0), ty:n('27', 0),
+        twist:n('51', 0) * Math.PI / 180, dir:[n('16', 0), n('26', 0), n('36', 1)],
+        clip:(flags & 0x10000) ? String(first(p,'340','') || '').toUpperCase() : '',
+        frozen:arr(p,'331').concat(arr(p,'341')).map(function(x){ return layerByHandle[String(x).toUpperCase()]; }).filter(Boolean)
+      };
+    }
+
+    // The objects of the sheet that was open come with the model's; they belong to its block.
+    if(paperEntities.length){
+      var paperName = Object.keys(blocks).filter(function(k){ return k.toUpperCase() === '*PAPER_SPACE'; })[0] || '*Paper_Space';
+      if(!blocks[paperName]) blocks[paperName] = {name:paperName, handle:'', recordHandle:'', baseX:0, baseY:0, ents:[]};
+      blocks[paperName].ents = blocks[paperName].ents.concat(paperEntities);
+    }
+    sheets = sheets.map(function(sheet){
+      var key = Object.keys(blocks).filter(function(k){ return sheet.record && blocks[k].recordHandle === sheet.record; })[0];
+      if(!key || key.toUpperCase() === '*MODEL_SPACE') return null;
+      var ents = blocks[key].ents, views = ents.filter(function(e){ return e.type === 'VIEWPORT'; }).map(readViewport);
+      sheet.block = key;
+      sheet.objects = ents.filter(function(e){ return e.type !== 'VIEWPORT' && e.type !== 'ATTDEF'; }).length;
+      // The first viewport is the view of the sheet itself.
+      sheet.views = views.filter(function(v){
+        return v.w > 0 && v.h > 0 && v.vh > 0 && !(v.id === 1 && Math.abs(v.h - v.vh) < v.h * 1e-6 && Math.abs(v.x - v.cx) < v.h * 1e-3 && Math.abs(v.y - v.cy) < v.h * 1e-3);
+      });
+      delete sheet.record;
+      return sheet.objects || sheet.views.length ? sheet : null;
+    }).filter(Boolean).sort(function(a, b){ return a.order - b.order; });
 
     var layers = [];
     var layerIdByName = {};
@@ -24126,7 +24180,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           insertPath:(ctx&&Array.isArray(ctx.insertPath)?ctx.insertPath:[]).concat(String(first(p,'5','')||'')),
           blockHandle:block&&block.handle?String(block.handle):'',
           linetype:resolveLtype(ent, layerName, ctx),
-          matrix:makeInsertMatrix(ent, block),
+          matrix:makeInsertMatrix(ent, block.xref ? null : block),
           ownerSourceHandle:ctx && (ctx.ownerSourceHandle || ctx.parentSourceHandle) || String(first(p,'5','') || ''),
           parentSourceHandle:ctx && (ctx.ownerSourceHandle || ctx.parentSourceHandle) || String(first(p,'5','') || ''),
           parentBlockName:bn,
@@ -24154,6 +24208,13 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
               eachCtx = Object.assign({}, insertCtx, {
                 matrix:matMul(insertCtx.matrix, [1,0,0,1,cc2 * colSpacing / (num(first(p,'41',1),1) || 1), rr * rowSpacing / (num(first(p,'42',1),1) || 1)])
               });
+            }
+
+            if(block.xref){
+              // of: the reference in the model that puts it there, and where that one lies.
+              var ref = !ctx && !blockMatrix ? shapes[shapes.length - 1] : null;
+              xrefUses.push({name:bn, m:eachCtx.matrix, layer:layerName, clip:clipOf(ent), of:ref ? {handle:ref.sourceHandle, at:[ref.x, ref.y, ref.rotation, ref.scaleX, ref.scaleY].join()} : null});
+              continue;
             }
 
             block.ents.forEach(function(be){
@@ -24276,6 +24337,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         blockMatrix[5] = at.y - blockMatrix[1] * x0 - blockMatrix[3] * y0;
       }else blockMatrix = matIdentity();
       shapes = []; cblPieceSeqV1 = {};
+      var usesBefore = xrefUses; xrefUses = [];
       try{
         var holder = '';
         block.ents.forEach(function(be){
@@ -24286,8 +24348,10 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           if(be.type === 'ATTRIB' && holder) shapes.slice(from).forEach(function(q){ q.cblAttribOwnerHandle = holder; });
         });
         fills = function(want){ return shapes.filter(function(q){ return (q.type === 'hatchfill') === want; }); };
-        return fills(true).concat(fills(false));
-      }finally{ shapes = all; blockMatrix = null; }
+        var made = fills(true).concat(fills(false));
+        made.cblXrefUsesV1 = xrefUses;
+        return made;
+      }finally{ shapes = all; blockMatrix = null; xrefUses = usesBefore; }
     }
 
     stats.layerCount = layers.length;
@@ -24344,6 +24408,21 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     window.CBL_DWG_COLOR_INTEGRITY_V1={layerTableCount:Object.keys(layerDefs).length,entityMetadataCount:mainEntities.length+Object.keys(blocks).reduce(function(total,k){return total+((blocks[k]&&blocks[k].ents)||[]).length;},0),sourcePathMappedCount:sourcePathMapped,sourcePathMissingCount:sourcePathMissing,byLayerCount:byLayer,byBlockCount:byBlock,trueColorCount:trueColors,explicitAciCount:explicitAcis,dimensionOverrideCount:dimensionOverrides,unresolvedColorCount:unresolved,perEffectiveColorCounts:perColor,missingSamples:missingSamples};
     stats.colorIntegrity=window.CBL_DWG_COLOR_INTEGRITY_V1;
 
+    // The references the model or a sheet shows, with their places in the model.
+    var onSheets = {}, looked = {};
+    function lookIn(name){
+      if(looked[name] || !blocks[name]) return; looked[name] = 1;
+      blocks[name].ents.forEach(function(e){
+        if(e.type !== 'INSERT') return;
+        var to = normName(first(e.p,'2',''));
+        if(blocks[to] && blocks[to].xref) onSheets[to] = 1; else lookIn(to);
+      });
+    }
+    sheets.forEach(function(q){ lookIn(q.block); });
+    var xrefList = Object.keys(blocks).filter(function(k){ return blocks[k].xref; }).map(function(k){
+      return {name:k, path:blocks[k].xref.path || k, overlay:blocks[k].xref.overlay, uses:xrefUses.filter(function(u){ return u.name === k; })};
+    }).filter(function(r){ return r.uses.length || onSheets[r.name]; });
+
     var drawn = shapes;
     shapes = []; mainEntities = null; lines = null; text = null;  // blockShapes keeps the rest
     return {
@@ -24351,6 +24430,9 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       layers:layers,
       blocks:blocks,
       blockShapes:blockShapes,
+      sheets:sheets,
+      xrefs:xrefList,
+      insBase:insBase,
       stats:stats
     };
   }
@@ -24399,9 +24481,11 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
       var parsed = cblParseDxfSingleModelV1(raw);
 
-      if(parsed && parsed.shapes && parsed.shapes.length){
+      if(parsed && parsed.shapes && (parsed.shapes.length || parsed.sheets.length)){
         applyLayers(parsed.layers);
         window.CBL_FREE_DWG_BLOCK_SHAPES_V1 = parsed.blockShapes;
+        window.CBL_FREE_DWG_SHEETS_V1 = parsed.sheets.length ? parsed.sheets : null;
+        window.CBL_FREE_DWG_XREFS_V1 = parsed.xrefs.length ? {list:parsed.xrefs} : null;
 
         window.cblSingleModelImportStatsV1 = parsed.stats;
         window.cblOriginalDxfSummary = {
@@ -25382,7 +25466,6 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     neutralizeBlockOverlay();
     var changed = false;
 
-    try { changed = cleanActiveShapes(); } catch(e) {}
     purgeHeavyDxfText();
 
     if (changed && renderAgain !== false) {
@@ -30836,30 +30919,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       X.translate(off.x || 0, (off.y || 0) + C.height / 2);
       X.scale(sc, -sc);
 
-      try {
-        var xs = val('xrefs', []);
-        if (Array.isArray(xs) && xs.length) {
-          xs.forEach(function(xr){
-            if (!xr || !xr.visible) return;
-
-            X.save();
-            try {
-              X.globalAlpha = xr.opacity == null ? 1 : xr.opacity;
-              X.translate(xr.x || 0, xr.y || 0);
-              X.scale(xr.scale || 1, xr.scale || 1);
-
-              (xr.shapes || []).forEach(function(s){
-                try {
-                  var ds = Object.assign({}, s, { stroke: xr.color || '#64748b' });
-                  drawShape(ds, false);
-                } catch(e) {}
-              });
-            } finally {
-              X.restore();
-            }
-          });
-        }
-      } catch(e) {}
+      if(window.cblXrefV1)window.cblXrefV1.paint();
 
       var rendered = false;
 
@@ -31142,23 +31202,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     ctx.scale(vScale, -vScale);
 
     try {
-      if (Array.isArray(xrefs)) {
-        xrefs.forEach(function(xr) {
-          if (!xr || !xr.visible) return;
-
-          ctx.save();
-          ctx.globalAlpha = xr.opacity;
-          ctx.translate(xr.x, xr.y);
-          ctx.scale(xr.scale, xr.scale);
-
-          xr.shapes.forEach(function(s) {
-            var ds = Object.assign({}, s, { stroke: xr.color || '#64748b' });
-            try { drawShape(ds, false); } catch(e) {}
-          });
-
-          ctx.restore();
-        });
-      }
+      if(window.cblXrefV1)window.cblXrefV1.paint();
 
       if (!(typeof cblRenderStaticCachedV11 === 'function' && cblRenderStaticCachedV11())) {
         if (typeof cblRenderVisibleShapesV1 === 'function' && cblShouldUseViewportCullingV1()) {
@@ -31985,8 +32029,9 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         // Some later render layers can point oldRequest back into this
         // router. Forward it once, but never re-enter the same chain.
         if (state.forwardingOld) {
-          state.skipped++;
-          state.lastMode = 'old-recursion-blocked';
+          state.lastMode = 'old-recursion-direct';
+          cblRafDirtyV1 = true;
+          cblRafScheduleV1();
           return;
         }
         state.forwardingOld = true;
@@ -35765,7 +35810,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         return !bb || intersects(bb,bounds);
       });
     } else {
-      bounds = unionBounds(all.map(shapeBB).filter(Boolean));
+      bounds = unionBounds(all.map(shapeBB).filter(Boolean).concat(window.cblXrefV1 ? window.cblXrefV1.boxes() : []));
     }
 
     if (!bounds) {
@@ -35881,20 +35926,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       };
 
       try {
-        if (Array.isArray(xrefs)) {
-          xrefs.forEach(function(xr){
-            if (!xr || xr.visible === false || !Array.isArray(xr.shapes)) return;
-            ctx.save();
-            ctx.globalAlpha = Number.isFinite(Number(xr.opacity)) ? Number(xr.opacity) : 0.55;
-            ctx.translate(Number(xr.x)||0,Number(xr.y)||0);
-            ctx.scale(Number(xr.scale)||1,Number(xr.scale)||1);
-            xr.shapes.forEach(function(s){
-              var ds = Object.assign({},s,{stroke:xr.color || s.stroke || '#64748b'});
-              try { drawShape(ds,false); } catch(e) {}
-            });
-            ctx.restore();
-          });
-        }
+        if (window.cblXrefV1) window.cblXrefV1.draw(null, {x1:job.bounds.minX, y1:job.bounds.minY, x2:job.bounds.maxX, y2:job.bounds.maxY}, placement.drawScale, {print:true});
       } catch(e) { pushError('print-xrefs',e); }
 
       job.shapes.forEach(function(shape){
@@ -39696,7 +39728,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     'CBL_FREE_DWG_CURRENT_BUFFER_V1','CBL_FREE_DWG_ORIGINAL_SHAPES','CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1','CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES',
     'CBL_FREE_DWG_ORIGINAL_LAYER_NAMES','CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1','CBL_FREE_DWG_SAVED_REVISION_V1','CBL_FREE_DWG_DIRTY',
     'CBL_FREE_DWG_SAVE_BLOCKED_V1','CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1','CBL_CAD_SOURCE_LAYER_MANIFEST_V1','CBL_CAD_TEXT_STYLES_V1',
-    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1'];
+    'CBL_ACADSHARP_FULL_DXF_ACTIVE','CBLCAD_FREE_DWG_LOCAL_DOCUMENT','CBLCAD_V29_SESSION_ID','CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1','CBL_FREE_DWG_SHEETS_V1','CBL_FREE_DWG_XREFS_V1'];
   window.cblFreeDwgDocumentStateV1=function(){
     var state={};
     CBL_FREE_DWG_DOCUMENT_KEYS_V1.forEach(function(key){state[key]=window[key];});
@@ -39706,7 +39738,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // Save As of a new file.  options.unsaved marks them as not saved yet.
   window.cblFreeDwgDetachSourceV1=function(name,options){
     var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
+    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1=null;window.CBL_FREE_DWG_CURRENT_BUFFER_V1=null;window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
     window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME=dwgName;window.CBLCAD_V29_ORIGINAL_FILE_NAME=dwgName;
@@ -41311,7 +41343,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
     try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
@@ -41341,6 +41373,7 @@ window.cblSnapResidueGateStatusV12 = function(){
  function parentChain(path,ins){return String(path||'').split('/').map(norm).filter(function(k){return !!ins[k];}).map(function(k){return ins[k];});}
  function resolve(a){a=a||{};var e=a.entity||{},m=a.layerManifest||window.CBL_CAD_SOURCE_LAYER_MANIFEST_V1||{},maps=mapsOf(m),ls=maps.ls,ins=maps.ins,chain=rows(a.insertChain),parent=chain.length?chain[chain.length-1]:null,rawLayer=String(e.layerName||'0'),effLayer=rawLayer;if(rawLayer==='0'&&parent&&parent.layer)effLayer=String(parent.layer);var l=ls[effLayer.toLowerCase()]||ls[rawLayer.toLowerCase()],rawAci=e.rawAci==null?256:parseInt(e.rawAci,10),tc=hex(e.trueColor),color,reason='ByLayer';if(tc){color=tc;reason='TrueColor';}else if(rawAci>=1&&rawAci<=255){color=ACI[rawAci]||'#ffffff';reason='explicitAci';}else if(rawAci===0&&parent){var pTc=hex(parent.trueColor),pA=parseInt(parent.rawAci,10);color=pTc||((pA>=1&&pA<=255)?(ACI[pA]||'#ffffff'):layerColor(ls[String(parent.layer||'').toLowerCase()]));reason='ByBlock';}else color=layerColor(l);var rawLt=String(e.linetype||'ByLayer'),effLt=rawLt;if(/^BYBLOCK$/i.test(rawLt))effLt=parent&&parent.linetype||l&&l.linetype||'Continuous';else if(/^BYLAYER$/i.test(rawLt)||!rawLt)effLt=l&&l.linetype||'Continuous';return{rawLayer:rawLayer,rawAci:rawAci,rawTrueColor:e.trueColor==null?null:e.trueColor,rawLinetype:rawLt,rawLineweight:e.lineweight==null?null:e.lineweight,effectiveLayer:effLayer,effectiveAci:rawAci,effectiveColor:color||'#ffffff',effectiveLinetype:effLt,effectiveLineweight:e.lineweight==null?(l&&l.lineweight):e.lineweight,colorReason:reason};}
  window.cblResolveOriginalEntityStyleV1=function(a){return resolve(a);};
+ window.cblAciColorV1=function(a){return ACI[Number(a)]||null;};
  window.cblApplyOriginalSourceStyleAuditV1=function(shapes,manifest){
   if(!manifest||manifest.source!=='acadsharp-original-dwg')throw new Error('독립 원본 layer manifest가 없습니다.');
   var em=by(rows(manifest.entities),'handle'),ls=layersOf(manifest),ins=by(rows(manifest.inserts),'insertHandle'),counts={},paths={},ids={},missing=0,dup=0,compared=0,pre=0,samples=[];
@@ -41510,6 +41543,11 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(blockNames.length){
       var m=blockNames.reduce(function(t,k){return t+inBlocks[k];},0);
       hint("'"+nm+"' 레이어는 블록 "+blockNames.map(function(k){return "'"+k+"'";}).join(', ')+" 안의 객체 "+m+"개가 쓰고 있어 지울 수 없습니다. 블록 정의에 쓰인 레이어는 그 블록 정의가 남아 있는 동안 지울 수 없습니다");
+      return false;
+    }
+    var onSheets=window.cblSheetViewV1?window.cblSheetViewV1.using(l):[];
+    if(onSheets.length){
+      hint("'"+nm+"' 레이어는 배치 "+onSheets.map(function(q){return "'"+q.name+"'";}).join(', ')+"의 객체 "+onSheets.reduce(function(t,q){return t+q.n;},0)+"개가 쓰고 있어 지울 수 없습니다");
       return false;
     }
     var ls=allLayers(),idx=ls.indexOf(l);if(idx<0)return false;
@@ -41945,6 +41983,31 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
 #cblEditBarV2 .sw canvas{width:64px;height:40px;border-radius:3px;background:#0b1020}
 #cblEditBarV2 .sw.now{border-color:#f59e0b}
 #cblEditBarV2 input{font:inherit;width:260px;max-width:60vw;padding:4px 9px;border-radius:6px;border:1px solid #3b82f6;background:#0b1020;color:#f8fafc;outline:none;user-select:text}
+
+#cblSheetTabsV1{position:absolute;left:28px;bottom:6px;z-index:31;display:flex;gap:2px;max-width:calc(100% - 56px);overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:8px;background:rgba(13,19,33,.94);border:1px solid #334155;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+#cblSheetTabsV1 button{flex:none;font:inherit;font-size:12px;line-height:1.3;padding:4px 12px;border:0;border-radius:5px;background:none;color:#a9b8d0;cursor:pointer;white-space:nowrap}
+#cblSheetTabsV1 button:hover{background:#1c2946;color:#e2e8f0}
+#cblSheetTabsV1 button.on{background:#2563eb;color:#fff}
+#cblSheetViewV1{display:none;position:absolute;inset:0;z-index:30;background:#5b6270}
+#cblSheetViewV1 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#cblSheetViewV1 canvas.g{cursor:grabbing}
+#cblSheetViewV1 .n{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100% - 72px);box-sizing:border-box;padding:7px 12px;border-radius:9px;background:rgba(13,19,33,.94);border:1px solid rgba(96,165,250,.45);color:#cbd5e1;font-size:12.5px;line-height:1.45}
+#cblSheetViewV1 .n b{color:#93c5fd}
+#cblSheetViewV1 .n button{font:inherit;font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#17213a;color:#dbeafe;cursor:pointer;white-space:nowrap}
+#cblSheetViewV1 .n button:hover{background:#1e3a8a;border-color:#3b82f6}
+body.cbl-sheet-open #cblEditBarV2,body.cbl-sheet-open #cblEditOverlayV2{display:none!important}
+
+#cblXrefBarV1{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:32;display:flex;align-items:center;gap:7px;width:max-content;max-width:calc(100% - 72px);box-sizing:border-box;padding:8px 12px;border-radius:9px;background:rgba(13,19,33,.96);border:1px solid rgba(245,158,11,.55);color:#cbd5e1;font-size:12.5px;line-height:1.5;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+#cblXrefBarV1 b{color:#fcd34d;font-weight:600}
+#cblXrefBarV1 i{font-style:normal;color:#8aa0c0}
+#cblXrefBarV1 button,#xrefRibList button{flex:none;font:inherit;font-size:12px;padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#17213a;color:#dbeafe;cursor:pointer;white-space:nowrap}
+#cblXrefBarV1 button.go{background:#2563eb;border-color:#2563eb;color:#fff}
+#cblXrefBarV1 button:hover,#xrefRibList button:hover{background:#1e3a8a;border-color:#3b82f6}
+#xrefRibList{display:flex;flex-direction:column;gap:3px;width:100%;max-height:62px;overflow-y:auto;padding:2px 6px;box-sizing:border-box;font-size:12px;color:#cbd5e1}
+#xrefRibList .r{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#xrefRibList .m{color:#94a3b8;font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+#xrefRibList .no b{color:#fcd34d}
+#xrefRibList button{font-size:11px;padding:1px 7px}
 </style>
 <script id="CBL_EDIT_GEOMETRY_V2_SCRIPT">
 // Plane geometry of the edit commands (TRIM, EXTEND, FILLET ...), without the
@@ -43835,7 +43898,9 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
   }
 
   function* explodeAny(){
-    var set=yield* pickSet('분해할');
+    var set=yield* pickSet('분해할'),outside=set.filter(function(s){return s.type==='blockref'&&window.cblXrefV1&&window.cblXrefV1.has(s.name);});
+    // A reference to another drawing has nothing here to be broken into.
+    if(outside.length){set=set.filter(function(s){return outside.indexOf(s)<0;});if(!set.length)return{text:'외부 참조는 분해할 수 없습니다',bad:true};}
     var lines=set.filter(function(s){return!refusal(s)&&/^(polyline|rect)$/.test(String(s.type).toLowerCase());}),blocksIn=set.filter(function(s){return/^(blockref|group)$/.test(String(s.type).toLowerCase())&&!s.cblOwnerTypeV1;}),dims=set.filter(cblIsDimV1),owned={},ownN=0;
     set.forEach(function(s){if(/^(DIMENSION|LEADER|MULTILEADER)$/.test(String(s.cblOwnerTypeV1)))(owned[cblBlockKeyV1(s)]||(owned[cblBlockKeyV1(s)]=[])).push(s);});
     var keys=Object.keys(owned);
@@ -44478,18 +44543,23 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
     try{if(tool==='polyline'&&polyPts.length)return polyPts[polyPts.length-1];if(drawing&&startPt)return startPt;}catch(e){}
     return null;
   }
-  function extraSnap(wp){
-    var tol=SNAP_R/vScale,list=shapes;
-    if(shapes.length>=700){list=cblSnapGridQueryV5(wp,tol);if(!list)return null;}
-    var best=null,near=[],ref=snapRef();
+  // other: {list, tol, ref} looks among objects that are not of this drawing (a reference).
+  function extraSnap(wp,other){
+    var tol=other?other.tol:SNAP_R/vScale,list=other?other.list:shapes;
+    if(!other&&shapes.length>=700){list=cblSnapGridQueryV5(wp,tol);if(!list)return null;}
+    var best=null,near=[],ref=other?other.ref:snapRef();
     function chk(p,type){var d=G.dist(p,wp);if(d<tol&&(!best||d<best.d))best={d:d,pt:{x:p.x,y:p.y},type:type};}
     list.forEach(function(s){
       if(!segsNear(s,wp.x-tol,wp.y-tol,wp.x+tol,wp.y+tol)){
-        if(SNAP_M.ins&&/^(text|mtext|blockref)$/.test(String(s.type))&&layerOk(s,true))chk({x:num(s.x),y:num(s.y)},'ins');
+        if(SNAP_M.ins&&/^(text|mtext|blockref)$/.test(String(s.type))&&(other||layerOk(s,true)))chk({x:num(s.x),y:num(s.y)},'ins');
         return;
       }
-      if(!layerOk(s,true))return;
+      if(!other&&!layerOk(s,true))return;
       var t=String(s.type).toLowerCase(),p=G.pathOf(s);if(!p)return;
+      if(other){
+        if(SNAP_M.cen&&(t==='arc'||t==='circle'))chk({x:s.cx,y:s.cy},'cen');
+        if(t!=='arc'&&t!=='circle')p.segs.forEach(function(g){if(SNAP_M.end){chk(G.startOf(g),'end');chk(G.endOf(g),'end');}if(SNAP_M.mid)chk(G.at(g,0.5),'mid');});
+      }
       if(t==='arc'){if(SNAP_M.end){chk(G.startOf(p.segs[0]),'end');chk(G.endOf(p.segs[0]),'end');}if(SNAP_M.mid)chk(G.at(p.segs[0],0.5),'mid');}
       if(SNAP_M.qua&&(t==='arc'||t==='circle'))for(var q=0;q<4;q++){var k={x:s.cx+s.r*Math.cos(q*Math.PI/2),y:s.cy+s.r*Math.sin(q*Math.PI/2)};if(G.nearest(p.segs[0],k).d<1e-6*(1+s.r))chk(k,'qua');}
       if(near.length<60)p.segs.forEach(function(g){var n=G.nearest(g,wp);if(n.d<tol&&near.length<60)near.push(g);});
@@ -44509,11 +44579,14 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
     var base=window.findSnap||findSnap;if(snapReady||typeof base!=='function')return;snapReady=true;
     var f=function(wp){
       var b=base.apply(this,arguments);if(!snapOn)return b;
-      var e=null;try{e=extraSnap(wp);}catch(x){}
-      if(!e)return b;
-      if(!b||!b.pt||b.type==='grid'||b.type==='raw'||b.type==='nea')return e;
-      var d=G.dist(b.pt,wp);
-      return e.d<d*(e.type==='per'||e.type==='nea'?0.5:0.999)?e:b;
+      function nearer(b,e){
+        if(!e)return b;
+        if(!b||!b.pt||b.type==='grid'||b.type==='raw'||b.type==='nea')return e;
+        return e.d<G.dist(b.pt,wp)*(e.type==='per'||e.type==='nea'?0.5:0.999)?e:b;
+      }
+      try{b=nearer(b,extraSnap(wp));}catch(x){}
+      try{if(window.cblXrefV1)b=nearer(b,window.cblXrefV1.snap(wp,SNAP_R/vScale,snapRef(),extraSnap));}catch(x){}
+      return b;
     };
     f.__cblNativeBlockSnapV1=base.__cblNativeBlockSnapV1;  // that module wraps again whatever does not carry its mark
     try{findSnap=f;}catch(x){}window.findSnap=f;
@@ -44564,6 +44637,645 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
 
   window.cblEditV2={start:start,cancel:cancel,feed:feed,memory:mem,latin:latin,
     status:function(){return{active:!!S.gen,name:S.name,kind:S.req&&S.req.kind,message:S.req&&S.req.msg,note:S.note,steps:S.journal.length,last:S.last};}};
+})();
+</script>
+<script id="CBL_SHEET_VIEW_V1_SCRIPT">
+// The sheets of a drawing (paper space), to look at and to print.  Each sheet has a
+// tab under the drawing; its viewports show the model as it is now.  Nothing here
+// touches the objects that are edited and saved.
+(function(){
+  'use strict';
+  var carea=document.getElementById('carea');if(!carea)return;
+  var LIST=null,OPEN=null,TABS=null,BOX=null,CV=null,NOTE=null,raf=0,settle=0;
+  var DESK='#5b6270',WHITE={'#ffffff':1,'#fff':1,'white':1,'#e5e7eb':1,'#d7dee9':1};
+
+  Object.defineProperty(window,'CBL_FREE_DWG_SHEETS_V1',{configurable:true,enumerable:true,
+    get:function(){return LIST;},
+    set:function(v){if(v===LIST)return;LIST=Array.isArray(v)&&v.length?v:null;close();clearTimeout(settle);setTimeout(tabs,0);}});
+
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
+  function el(tag,id,html){var e=document.createElement(tag);e.id=id;if(html)e.innerHTML=html;return e;}
+
+  // ---- tabs ----
+  function tabs(){
+    if(!LIST){if(TABS)TABS.style.display='none';return;}
+    if(!TABS){
+      TABS=el('div','cblSheetTabsV1');TABS.setAttribute('role','tablist');carea.appendChild(TABS);
+      TABS.addEventListener('click',function(ev){var b=ev.target.closest('button');if(b)b.dataset.n===''?close():show(Number(b.dataset.n));});
+    }
+    TABS.style.display='';
+    TABS.innerHTML='<button type="button" role="tab" data-n="">모형</button>'+LIST.map(function(q,i){return'<button type="button" role="tab" data-n="'+i+'">'+esc(q.name||'배치'+(i+1))+'</button>';}).join('');
+    mark();
+  }
+  function mark(){
+    if(!TABS)return;
+    Array.prototype.forEach.call(TABS.children,function(b){
+      var on=OPEN?b.dataset.n===String(OPEN.n):b.dataset.n==='';
+      b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');
+      if(on&&OPEN)b.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
+  }
+
+  // ---- what a sheet is made of ----
+  function boxOf(s){try{var b=cblGetCullBBV1(s);return b&&isFinite(b.x1+b.x2+b.y1+b.y2)?b:null;}catch(e){return null;}}
+  function join(a,b){return!a?b:!b?a:{x1:Math.min(a.x1,b.x1),y1:Math.min(a.y1,b.y1),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};}
+  function load(n){
+    var q=LIST[n],list=[],all=null;
+    try{list=cblFileBlockShapesV1(q.block,null)||[];}catch(e){console.warn('sheet',e);}
+    var byHandle={},refs=list.cblXrefUsesV1||[];
+    list.forEach(function(s){var h=String(s.sourceHandle||'').toUpperCase();if(h&&!byHandle[h])byHandle[h]=s;all=join(all,boxOf(s));});
+    var vp=null;q.views.forEach(function(v){vp=join(vp,{x1:v.x-v.w/2,y1:v.y-v.h/2,x2:v.x+v.w/2,y2:v.y+v.h/2});});
+    var paper=q.paper&&{x1:q.paper.x,y1:q.paper.y,x2:q.paper.x+q.paper.w,y2:q.paper.y+q.paper.h},used=join(all,vp),page=paper||used||{x1:0,y1:0,x2:420,y2:297};
+    // A sheet drawn bigger than its paper is white as far as it is drawn, but not up to one stray object.
+    if(paper&&used){var u=join(paper,used),w=paper.x2-paper.x1,h=paper.y2-paper.y1;page=u.x2-u.x1<w*3&&u.y2-u.y1<h*3?u:join(paper,vp);
+      if(page.x2-page.x1<w*1.02&&page.y2-page.y1<h*1.02)page=paper;}
+    return{n:n,sheet:q,list:list,byHandle:byHandle,refs:refs,page:page,mm:q.paper?q.paper.mm:1,view:null,shot:null,slow:0};
+  }
+
+  // ---- drawing ----
+  // Black instead of white on the paper, everything black for a black and white print.
+  function ink(g,mono){
+    var P=CanvasRenderingContext2D.prototype;
+    ['strokeStyle','fillStyle'].forEach(function(k){
+      var d=Object.getOwnPropertyDescriptor(P,k);
+      Object.defineProperty(g,k,{configurable:true,get:function(){return d.get.call(this);},set:function(v){
+        if(typeof v==='string'){var c=v.trim().toLowerCase();if(!/^rgba\(.*,\s*0(\.0*)?\)$/.test(c)&&c!=='transparent'&&(mono||WHITE[c]&&!g.cblTrueWhite))v='#000000';}
+        d.set.call(this,v);
+      }});
+    });
+  }
+  function layerOn(s){var l=getLayerFastV1(s.layId||1);return!!l&&l.visible!==false;}
+  function plots(s){var l=getLayerFastV1(s.layId||1);return!l||l.plot!==false&&!/^defpoints$/i.test(l.name||'');}
+  function path(g,v,o){
+    g.beginPath();
+    var c=v.clip&&o.byHandle[v.clip];
+    if(c&&(c.type==='circle'||c.type==='ellipse'&&!c.ratio)){g.arc(c.cx,c.cy,c.r,0,Math.PI*2);return;}
+    var p=c&&(c.pts||c.boundary);
+    if(p&&p.length>2){p.forEach(function(q,i){i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);});g.closePath();return;}
+    g.rect(v.x-v.w/2,v.y-v.h/2,v.w,v.h);
+  }
+  function plan(v){return!v.perspective&&Math.abs(v.dir[0])<1e-6*Math.abs(v.dir[2])&&Math.abs(v.dir[1])<1e-6*Math.abs(v.dir[2])&&v.dir[2]>0;}
+  // The part of the model a viewport shows.
+  function seen(v){
+    var c=Math.cos(v.twist),s=Math.sin(v.twist),k=v.vh/v.h,b=null;
+    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(q){
+      var x=v.cx+q[0]*v.w*k/2,y=v.cy+q[1]*v.vh/2,p={x:v.tx+x*c+y*s,y:v.ty-x*s+y*c};b=join(b,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});
+    });
+    return b;
+  }
+  // view: {s, x, y}: a point p of the sheet is drawn at (x + p.x*s, y - p.y*s).
+  function paint(canvas,o,view,print){
+    var g=canvas.getContext('2d'),keep={ctx:ctx,cvs:cvs,scale:vScale,off:vOff,sel:sel,ap:apSt,turn:cblRenderTransformScaleV1},bad=0;
+    ink(g,!!(print&&print.mono));
+    g.save();g.setTransform(1,0,0,1,0,0);
+    Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'fillStyle').set.call(g,print?'#ffffff':DESK);
+    g.fillRect(0,0,canvas.width,canvas.height);
+    if(!print){
+      var pg=o.page,X=view.x+pg.x1*view.s,Y=view.y-pg.y2*view.s,W=(pg.x2-pg.x1)*view.s,H=(pg.y2-pg.y1)*view.s;
+      g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=14;g.shadowOffsetY=3;
+      Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,'fillStyle').set.call(g,'#fefefe');g.fillRect(X,Y,W,H);
+    }
+    g.restore();
+    function one(s){
+      g.cblTrueWhite=Number(s.cblRawTrueColor)===0xffffff&&s.cblRawTrueColor!==null&&s.cblRawTrueColor!=='';
+      try{drawShape(s,false);}catch(e){bad++;}
+    }
+    function draw(list,area,scale,off){
+      var small=!print&&list.length>20000;
+      list.forEach(function(s){
+        if(!s||off&&off[s.layId||1]||!layerOn(s)||print&&!plots(s))return;
+        var b=area&&boxOf(s);
+        if(b&&(b.x2<area.x1||b.x1>area.x2||b.y2<area.y1||b.y1>area.y2||small&&Math.max(b.x2-b.x1,b.y2-b.y1)*scale<0.4))return;
+        one(s);
+      });
+    }
+    try{
+      ctx=g;cvs=canvas;sel=[];cblRenderTransformScaleV1=1;
+      if(print)apSt=function(s,on){keep.ap(s,on);var m=g.getTransform(),mm=print.weight(s);g.lineWidth=Math.max(0.8,mm*print.dpmm)/Math.max(Math.hypot(m.a,m.b),1e-9);};
+      var whole={x1:-view.x/view.s,x2:(canvas.width-view.x)/view.s,y1:(view.y-canvas.height)/view.s,y2:view.y/view.s};
+      function onSheet(list){
+        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);vScale=view.s;vOff={x:view.x,y:view.y-canvas.height/2};
+        draw(list,whole,view.s,null);g.restore();
+      }
+      // The drawings the sheet itself refers to lie under everything.
+      if(o.refs.length&&window.cblXrefV1){
+        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);vScale=view.s;
+        window.cblXrefV1.draw(o.refs,whole,view.s,{print:!!print});g.restore();
+      }
+      onSheet(o.list.filter(function(s){return s.type==='hatchfill';}));
+      o.sheet.views.forEach(function(v){
+        if(!v.on||v.x+v.w/2<whole.x1||v.x-v.w/2>whole.x2||v.y+v.h/2<whole.y1||v.y-v.h/2>whole.y2)return;
+        g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);path(g,v,o);g.clip();
+        if(plan(v)){
+          var k=v.h/v.vh,off=null,names=null,area=seen(v);
+          if(v.frozen.length){off={};names={};v.frozen.forEach(function(x){names[String(x).toLowerCase()]=1;});
+            (window.layers||layers).forEach(function(l){var f=(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;if(names[String(f).toLowerCase()])off[l.id]=true;});}
+          g.translate(v.x,v.y);g.scale(k,k);g.translate(-v.cx,-v.cy);g.rotate(v.twist);g.translate(-v.tx,-v.ty);
+          vScale=view.s*k;vOff={x:0,y:0};
+          if(window.cblXrefV1)window.cblXrefV1.draw(null,area,vScale,{off:names,print:!!print});
+          draw(shapes,area,vScale,off);
+        }else if(!print){
+          g.setTransform(1,0,0,1,0,0);g.font=Math.round(12*(window.devicePixelRatio||1))+'px sans-serif';g.fillStyle='#64748b';g.textAlign='center';
+          g.fillText('입체로 보는 뷰포트는 아직 표시하지 못합니다',view.x+v.x*view.s,view.y-v.y*view.s);
+        }
+        g.restore();
+        var l=(window.layers||layers).filter(function(x){return x.name===v.layer;})[0];
+        if(!print&&!v.clip&&!(l&&l.visible===false)){
+          g.save();g.setTransform(view.s,0,0,-view.s,view.x,view.y);path(g,v,o);g.strokeStyle='#94a3b8';g.lineWidth=(window.devicePixelRatio||1)/view.s;g.setLineDash([]);g.stroke();g.restore();
+        }
+      });
+      onSheet(o.list.filter(function(s){return s.type!=='hatchfill';}));
+    }finally{
+      ctx=keep.ctx;cvs=keep.cvs;vScale=keep.scale;vOff=keep.off;sel=keep.sel;apSt=keep.ap;cblRenderTransformScaleV1=keep.turn;
+      delete g.strokeStyle;delete g.fillStyle;delete g.cblTrueWhite;
+    }
+    if(bad)console.warn('sheet objects not drawn',bad);
+  }
+
+  // ---- the view ----
+  function size(){
+    var r=window.devicePixelRatio||1,w=Math.max(1,Math.round(carea.clientWidth*r)),h=Math.max(1,Math.round(carea.clientHeight*r));
+    if(CV.width!==w||CV.height!==h){CV.width=w;CV.height=h;return true;}
+    return false;
+  }
+  function fit(o){
+    var r=window.devicePixelRatio||1,pad=16*r,head=(NOTE.offsetHeight+12)*r,foot=30*r,p=o.page,w=CV.width-pad*2,h=CV.height-pad*2-foot-head,s=Math.min(w/(p.x2-p.x1||1),h/(p.y2-p.y1||1));
+    if(!(s>0&&isFinite(s)))s=1;
+    o.view={s:s,x:pad+w/2-(p.x1+p.x2)/2*s,y:pad+head+h/2+(p.y1+p.y2)/2*s};
+  }
+  // A heavy sheet moves as a picture and is drawn again when the hand rests.
+  function refresh(sharp){
+    if(!OPEN)return;
+    clearTimeout(settle);
+    if(!sharp&&OPEN.slow>28&&OPEN.shot){settle=setTimeout(function(){refresh(true);},140);if(!raf)raf=requestAnimationFrame(quick);return;}
+    if(raf)cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(function(){
+      raf=0;if(!OPEN)return;
+      var t=performance.now(),v=OPEN.view;paint(CV,OPEN,v,null);OPEN.slow=performance.now()-t;
+      if(OPEN.slow>28){if(!OPEN.shot)OPEN.shot=document.createElement('canvas');OPEN.shot.width=CV.width;OPEN.shot.height=CV.height;OPEN.shot.getContext('2d').drawImage(CV,0,0);OPEN.at={s:v.s,x:v.x,y:v.y};}
+      else OPEN.shot=null;
+    });
+  }
+  function quick(){
+    raf=0;if(!OPEN||!OPEN.shot)return;
+    var g=CV.getContext('2d'),a=OPEN.at,v=OPEN.view,k=v.s/a.s;
+    g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle=DESK;g.fillRect(0,0,CV.width,CV.height);
+    g.setTransform(k,0,0,k,v.x-a.x*k,v.y-a.y*k);g.drawImage(OPEN.shot,0,0);g.restore();
+  }
+  function build(){
+    BOX=el('div','cblSheetViewV1','<canvas></canvas><div class="n"></div>');CV=BOX.firstChild;NOTE=BOX.lastChild;
+    carea.insertBefore(BOX,TABS);
+    NOTE.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.dataset.a==='print')print(b.dataset.c==='mono');else if(b.dataset.a==='fit'){fit(OPEN);refresh(true);}});
+    BOX.addEventListener('contextmenu',function(ev){ev.preventDefault();});
+    var touch={},last=null;
+    function at(ev){var r=CV.getBoundingClientRect();return{x:(ev.clientX-r.left)*CV.width/(r.width||1),y:(ev.clientY-r.top)*CV.height/(r.height||1)};}
+    function zoom(p,k){var v=OPEN.view,s=Math.max(1e-6,Math.min(1e7,v.s*k));k=s/v.s;v.x=p.x-(p.x-v.x)*k;v.y=p.y-(p.y-v.y)*k;v.s=s;}
+    CV.addEventListener('wheel',function(ev){
+      if(!OPEN)return;ev.preventDefault();
+      zoom(at(ev),Math.exp(-Math.max(-240,Math.min(240,ev.deltaY*(ev.deltaMode===1?16:1)))*0.0022));refresh();
+    },{passive:false});
+    CV.addEventListener('pointerdown',function(ev){try{CV.setPointerCapture(ev.pointerId);}catch(e){}touch[ev.pointerId]=at(ev);last=null;CV.classList.add('g');});
+    CV.addEventListener('pointermove',function(ev){
+      if(!OPEN||!touch[ev.pointerId])return;
+      var was=touch[ev.pointerId],now=at(ev),ids=Object.keys(touch);touch[ev.pointerId]=now;
+      if(ids.length===1){OPEN.view.x+=now.x-was.x;OPEN.view.y+=now.y-was.y;}
+      else if(ids.length===2){
+        var a=touch[ids[0]],b=touch[ids[1]],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1};
+        if(last){OPEN.view.x+=m.x-last.x;OPEN.view.y+=m.y-last.y;zoom(m,m.d/last.d);}
+        last=m;
+      }
+      refresh();
+    });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){CV.addEventListener(n,function(ev){delete touch[ev.pointerId];last=null;if(!Object.keys(touch).length)CV.classList.remove('g');});});
+    // A double click in a viewport goes to that part of the model.
+    CV.addEventListener('dblclick',function(ev){
+      if(!OPEN)return;
+      var p=at(ev),v=OPEN.view,x=(p.x-v.x)/v.s,y=(v.y-p.y)/v.s;
+      var hit=OPEN.sheet.views.filter(function(q){return q.on&&plan(q)&&Math.abs(x-q.x)<=q.w/2&&Math.abs(y-q.y)<=q.h/2;}).pop();
+      if(!hit)return;
+      var b=seen(hit);close();look(b);
+    });
+    if(window.ResizeObserver)new ResizeObserver(function(){if(OPEN&&size()){fit(OPEN);refresh(true);}}).observe(carea);
+  }
+  function look(b){
+    var w=b.x2-b.x1,h=b.y2-b.y1;if(!(w>0&&h>0))return;
+    vScale=Math.max(0.0001,Math.min(100000,Math.min(cvs.width/w,cvs.height/h)));
+    vOff.x=cvs.width/2-(b.x1+b.x2)/2*vScale;vOff.y=(b.y1+b.y2)/2*vScale;
+    var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);
+    requestCadRenderV1();
+  }
+  function show(n){
+    if(!LIST||!LIST[n])return;
+    if(!BOX)build();
+    // A running command and the selection belong to the model.
+    try{window.cblEditV2&&window.cblEditV2.cancel();}catch(e){}
+    try{window.cblClearSelectionOnEscapeV1();}catch(e){}
+    OPEN=load(n);BOX.style.display='block';document.body.classList.add('cbl-sheet-open');
+    var far=OPEN.sheet.views.some(function(v){return v.on&&!plan(v);});
+    NOTE.innerHTML='<b>'+esc(OPEN.sheet.name)+'</b><span>보기 전용입니다. 고치려면 아래 <b>모형</b>을 누르거나 뷰포트를 두 번 누르세요.'+(far?' 입체 뷰포트는 비어 보입니다.':'')+'</span><button type="button" data-a="fit">전체 보기</button><button type="button" data-a="print" data-c="mono">인쇄(검정)</button><button type="button" data-a="print">인쇄(색)</button>';
+    size();fit(OPEN);mark();refresh(true);
+  }
+  function close(){
+    if(!OPEN)return;
+    OPEN=null;clearTimeout(settle);if(raf){cancelAnimationFrame(raf);raf=0;}
+    BOX.style.display='none';document.body.classList.remove('cbl-sheet-open');mark();
+    try{requestCadRenderV1();}catch(e){}
+  }
+
+  // ---- printing ----
+  // Millimetres: the object's own weight, its layer's, else the usual 0.25.
+  function weight(s){
+    var own=function(v){return v==null||v===''?-1:Number(v);},w=own(s&&s.cblRawLineWeight);
+    if(w===-1){var l=getLayerFastV1(s&&s.layId||1)||{};w=l.cblLineWeightKind==='mm'?Number(l.cblLineWeightMm)*100:own(l.cblRawLineWeight);}
+    return w>=0?Math.max(0.09,Math.min(2.11,w/100)):0.25;
+  }
+  function picture(o,mono){
+    var p=o.page,wmm=(p.x2-p.x1)*o.mm,hmm=(p.y2-p.y1)*o.mm;
+    // A sheet without paper of its own goes on A3.
+    if(!o.sheet.paper||!(wmm>20&&hmm>20&&wmm<5000&&hmm<5000)){var a3=p.x2-p.x1>=p.y2-p.y1?[420,297]:[297,420],k=Math.min(a3[0]/(p.x2-p.x1),a3[1]/(p.y2-p.y1));wmm=(p.x2-p.x1)*k;hmm=(p.y2-p.y1)*k;}
+    var dot=Math.min(200/25.4,Math.sqrt(24e6/(wmm*hmm))),c=document.createElement('canvas');
+    c.width=Math.round(wmm*dot);c.height=Math.round(hmm*dot);
+    var s=c.width/(p.x2-p.x1);
+    paint(c,o,{s:s,x:-p.x1*s,y:p.y2*s},{mono:mono,dpmm:dot,weight:weight});
+    return{canvas:c,w:wmm,h:hmm};
+  }
+  function print(mono){
+    if(!OPEN)return;
+    var win=window.open('','_blank');if(!win){alert('인쇄 창을 열 수 없습니다. 이 사이트의 팝업을 허용해 주세요.');return;}
+    var r=picture(OPEN,mono),w=r.w.toFixed(2)+'mm',h=r.h.toFixed(2)+'mm';
+    win.document.open();
+    win.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(OPEN.sheet.name)+' - ABCHICKEND CAD</title><style>@page{size:'+w+' '+h+';margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+';height:'+h+';-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><img src="'+r.canvas.toDataURL('image/png')+'" onload="setTimeout(function(){window.print();},250)">');
+    win.document.close();
+  }
+
+  // Commands, typing and the other panels work on the model: they bring it back first.
+  document.addEventListener('keydown',function(ev){
+    if(!OPEN)return;
+    if((ev.ctrlKey||ev.metaKey)&&/^[s]$/i.test(ev.key)||/^(Shift|Control|Alt|Meta|Tab|CapsLock|F5|F11|F12)$/.test(ev.key))return;
+    if(/^(Escape|Delete|Backspace)$/.test(ev.key)){ev.preventDefault();ev.stopImmediatePropagation();return;}
+    close();
+  },true);
+  document.addEventListener('mousedown',function(ev){
+    if(!OPEN||!ev.target.closest||ev.target.closest('#cblSheetViewV1,#cblSheetTabsV1,.rp,#cblDocTabsSafeV1'))return;
+    if(ev.target.closest('.rbn,.ribbon,.ltb,.cmd'))close();
+  },true);
+
+  // The sheets with objects on a layer, for deleting the layer.
+  function using(l){
+    var file=(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;
+    return(LIST||[]).map(function(q){
+      var n=q.views.filter(function(v){return v.layer===file;}).length;
+      try{(cblFileBlockShapesV1(q.block,null)||[]).forEach(function(s){if(s.layId===l.id)n++;});}catch(e){}
+      return{name:q.name,n:n};
+    }).filter(function(x){return x.n;});
+  }
+
+  window.cblSheetViewV1={using:using,show:show,close:close,paint:paint,picture:picture,redraw:function(){refresh(true);},current:function(){return OPEN;}};
+})();
+</script>
+<script id="CBL_XREF_V1_SCRIPT">
+// External references: other drawings a DWG shows without holding them.  The browser
+// cannot open them by their path, so the user picks the files; they are read like any
+// drawing and drawn faded under the model.  They are only looked at: nothing of them
+// is selected, edited or saved.
+(function(){
+  'use strict';
+  var KEY='CBL_FREE_DWG_XREFS_V1',FADE=0.5,version=1,pic=null,timer=0,busy='',BAR=null;
+  function state(){return window[KEY]||null;}
+  function refs(){var s=state();return s?s.list:[];}
+  function docs(){var s=state();return s?s.docs||(s.docs={}):{};}
+  function layerName(l){return(typeof window.cblDwgLayerNameV1==='function'?window.cblDwgLayerNameV1(l):null)||l.name;}
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
+  function base(path){return String(path||'').split(/[\\\/]/).pop();}
+  function same(path){return base(path).normalize('NFC').toLowerCase().replace(/\.(dwg|dxf|wcd)$/,'');}
+  function hint(t){try{setHint(t);}catch(e){}}
+  function redraw(){version++;try{requestCadRenderV1();}catch(e){}if(window.cblSheetViewV1&&window.cblSheetViewV1.current())window.cblSheetViewV1.redraw();}
+
+  // The drawing that was opened tells what it refers to.
+  Object.defineProperty(window,KEY,{configurable:true,enumerable:true,get:function(){return store;},set:function(v){if(v===store)return;store=v||null;version++;pic=null;setTimeout(function(){list();bar();},0);}});
+  var store=null;
+
+  // ---- reading a file ----
+  async function read(file){
+    var name=file.name,shapesOf,insBase=[0,0],inner=[],table=[];
+    if(/\.wcd$/i.test(name)){
+      var d=JSON.parse(await file.text());table=d.layers||[];shapesOf=d.shapes||[];
+    }else{
+      var form=new FormData();form.append('file',file,name);
+      var res=await fetch('/api/cblcad/free-dwg-to-dxf/?format=acadsharp-dxf&mode=free-dwg',{method:'POST',body:form,credentials:'same-origin'}),out=null;
+      try{out=await res.json();}catch(e){}
+      if(!res.ok||!out||!out.ok||!out.dxf)throw new Error(out&&out.error||'파일을 읽지 못했습니다');
+      // Reading must not change anything the open drawing uses.
+      var keep=['layers','CBL_CAD_TEXT_STYLES_V1','CBL_CAD_DIM_STYLES_V1','CBL_DWG_COLOR_INTEGRITY_V1','CBL_DWG_ORIGINAL_FIDELITY_AUDIT_V1'].map(function(k){return[k,window[k]];}),parsed;
+      try{
+        parsed=window.cblParseDxfSingleModelV1(String(out.dxf));
+        window.layers=parsed.layers;
+        try{window.cblApplyOriginalSourceStyleAuditV1(parsed.shapes,out.source_layer_manifest);}catch(e){}
+      }finally{keep.forEach(function(k){window[k[0]]=k[1];});}
+      table=parsed.layers;shapesOf=parsed.shapes;insBase=parsed.insBase;inner=parsed.xrefs;
+    }
+    var box=null,ready=[],byId={},own={};
+    table.forEach(function(l){byId[l.id]=l;own[l.name]={on:l.visible!==false,plot:l.plot!==false&&!/^defpoints$/i.test(l.name)};});
+    shapesOf.forEach(function(s){
+      if(!s||s.type==='blockref')return;
+      var l=byId[s.layId||1]||{},w=s.cblRawLineWeight;
+      s=Object.assign({},s,{layId:'xref',cblXrefLayerV1:l.name||'0'});delete s.layer;delete s.layerName;delete s.layName;
+      if(w==null||w===''||Number(w)===-1)s.cblRawLineWeight=l.cblLineWeightKind==='mm'?Number(l.cblLineWeightMm)*100:l.cblRawLineWeight;
+      // As thick as the drawing's own lines.
+      if(s.lineWidth!=null&&!/\.wcd$/i.test(name))s.lineWidth=Number(s.cblRawLineWeight)>0?Math.max(1,Number(s.cblRawLineWeight)/100*6):1.5;
+      ready.push(s);
+      // What is switched off there does not widen the picture.
+      if(own[l.name]&&!own[l.name].on)return;
+      var b=boxOf(s);if(b)box=join(box,b);
+    });
+    return{file:name,shapes:ready,layers:own,base:insBase,refs:inner,box:box};
+  }
+  function boxOf(s){try{var b=cblGetCullBBV1(s);return b&&isFinite(b.x1+b.x2+b.y1+b.y2)?b:null;}catch(e){return null;}}
+  function join(a,b){return!a?b:!b?a:{x1:Math.min(a.x1,b.x1),y1:Math.min(a.y1,b.y1),x2:Math.max(a.x2,b.x2),y2:Math.max(a.y2,b.y2)};}
+
+  // ---- where everything lies ----
+  function mul(m,n){return[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];}
+  function to(m,x,y){return{x:m[0]*x+m[2]*y+m[4],y:m[1]*x+m[3]*y+m[5]};}
+  function around(m,b){var r=null;[[b.x1,b.y1],[b.x2,b.y1],[b.x2,b.y2],[b.x1,b.y2]].forEach(function(q){var p=to(m,q[0],q[1]);r=join(r,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});});return r;}
+  function back(m){var d=m[0]*m[3]-m[1]*m[2];return Math.abs(d)<1e-300?null:[m[3]/d,-m[1]/d,-m[2]/d,m[0]/d,(m[2]*m[5]-m[3]*m[4])/d,(m[1]*m[4]-m[0]*m[5])/d];}
+  function docOf(r){return r.doc||docs()[same(r.path||r.name)]||null;}
+  function table(){var t={};(window.layers||[]).forEach(function(l){t[String(layerName(l)).toLowerCase()]=l;});return t;}
+  // The objects of a file as this drawing shows them: a DWG keeps its own switches and
+  // colours for the layers of a reference ("name|layer"); layer 0 is that of the reference.
+  function dress(r,d,layer,t){
+    var sign='',by={},key=r.name+'|'+layer;
+    Object.keys(d.layers).forEach(function(n){
+      var l=t[(n==='0'?layer||'0':r.name+'|'+n).toLowerCase()],o=d.layers[n];
+      by[n]={on:l?l.visible!==false:o.on,ink:l&&!r.own?l.color:null,plot:o.plot&&!(l&&l.plot===false)};
+      sign+=(by[n].on?1:0)+(by[n].plot?'p':'-')+(by[n].ink||'')+';';
+    });
+    d.dressed=d.dressed||{};
+    var c=d.dressed[key];if(c&&c.sign===sign)return c.list;
+    var list=[];
+    d.shapes.forEach(function(s){
+      var l=by[s.cblXrefLayerV1];if(l&&!l.on)return;
+      if(l&&l.ink&&!cblShapeOwnStyleV1(s).color&&Number(s.cblRawAci)!==0&&s.cblRawAci!==undefined&&(s.cblEffectiveColor||s.stroke)!==l.ink)
+        s=Object.assign({},s,{stroke:l.ink,color:l.ink,cblEffectiveColor:l.ink},s.textCol?{textCol:l.ink}:null);
+      if(l&&!l.plot)s=Object.assign({},s,{cblXrefNoPlotV1:true});
+      list.push(s);
+    });
+    d.dressed[key]={sign:sign,list:list};
+    return list;
+  }
+  // Every place a file is shown at: visit(doc, matrix, reference, layer, clips), the
+  // clips as polygons around it.  An overlay inside a reference is not shown.
+  function walk(uses,visit){
+    var t=table();
+    function go(r,m,depth,path,layer,clip,clips){
+      var d=docOf(r);if(!d||path.indexOf(d)>=0||depth>8)return;
+      m=mul(m,[1,0,0,1,-d.base[0],-d.base[1]]);
+      if(clip)clips=clips.concat([clip.map(function(p){return to(m,p.x,p.y);})]);
+      visit(d,m,r,layer,t,clips);
+      d.refs.forEach(function(q){if(!q.overlay)q.uses.forEach(function(u){
+        var o=d.layers[u.layer],l=t[(r.name+'|'+u.layer).toLowerCase()];
+        if(u.layer==='0'||(l?l.visible!==false:!o||o.on))go(q,mul(m,u.m),depth+1,path.concat([d]),u.layer==='0'?layer:r.name+'|'+u.layer,u.clip,clips);
+      });});
+    }
+    var by={};refs().forEach(function(r){by[r.name]=r;});
+    (uses||placed()).forEach(function(u){
+      var r=by[u.name],l=t[String(u.layer||'').toLowerCase()];
+      if(r&&r.on!==false&&(!l||l.visible!==false))go(r,u.m,0,[],u.layer||'0',u.clip,[]);
+    });
+  }
+  // The places in the model: those of its block references as they are now (moved, copied
+  // or deleted ones, too), of references inside its blocks, and of drawings laid under it.
+  function placed(){
+    var out=[],by={},some=false;
+    refs().forEach(function(r){r.uses.forEach(function(u){if(!u.of)out.push(u);});if(!r.own){by[r.name]=r;some=true;}});
+    if(some)(window.shapes||[]).forEach(function(s){
+      if(s.type!=='blockref'||!by[s.name])return;
+      var one=by[s.name].uses.filter(function(u){return u.of&&u.of.handle===s.sourceHandle;}),l=(window.layers||[]).filter(function(x){return x.id===s.layId;})[0],layer=l?layerName(l):'0';
+      if(one.length&&one[0].of.at===[s.x,s.y,s.rotation,s.scaleX,s.scaleY].join()){one.forEach(function(u){out.push(u.layer===layer?u:{name:u.name,m:u.m,clip:u.clip,layer:layer});});return;}
+      var a=Number(s.rotation)||0,c=Math.cos(a),q=Math.sin(a),w=s.scale!=null?Number(s.scale):1,sx=s.scaleX!=null?Number(s.scaleX):w,sy=s.scaleY!=null?Number(s.scaleY):w;
+      for(var i=0;i<Math.max(1,s.rows||1);i++)for(var j=0;j<Math.max(1,s.cols||1);j++){
+        var dx=j*(Number(s.colSpacing)||0),dy=i*(Number(s.rowSpacing)||0);
+        out.push({name:s.name,layer:layer,clip:one.length?one[0].clip:null,m:[c*sx,q*sx,-q*sy,c*sy,s.x+c*dx-q*dy,s.y+q*dx+c*dy]});
+      }
+    });
+    return out;
+  }
+  function missing(){
+    var out=[],seen={};
+    function go(r,where,path){
+      var k=same(r.path||r.name),d=docOf(r);
+      if(!d){if(!seen[k]){seen[k]=1;out.push({key:k,file:base(r.path)||r.name,where:where});}return;}
+      if(path.indexOf(k)>=0)return;
+      d.refs.forEach(function(q){if(!q.overlay)go(q,d.file,path.concat([k]));});
+    }
+    refs().forEach(function(r){go(r,'',[]);});
+    return out;
+  }
+
+  // ---- drawing ----
+  // Into the canvas that is being drawn on; area: the part of the drawing that shows;
+  // how: {off: layers a viewport freezes, print: true}.
+  function draw(uses,area,scale,how){
+    var g=ctx,s0=vScale,off=how&&how.off,print=how&&how.print;
+    walk(uses,function(d,m,r,layer,t,clips){
+      var k=Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2])),inv=area&&back(m),see=inv&&around(inv,area);
+      if(!(k>0)||off&&off[layer.toLowerCase()]||see&&d.box&&(d.box.x2<see.x1||d.box.x1>see.x2||d.box.y2<see.y1||d.box.y1>see.y2))return;
+      g.save();
+      clips.forEach(function(c){g.beginPath();c.forEach(function(p,i){i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);});g.closePath();g.clip();});
+      g.transform(m[0],m[1],m[2],m[3],m[4],m[5]);vScale=scale*k;
+      var tiny=!print&&d.shapes.length>20000?0.4/vScale:0;
+      dress(r,d,layer,t).forEach(function(s){
+        if(print&&s.cblXrefNoPlotV1||off&&s.cblXrefLayerV1!=='0'&&off[(r.name+'|'+s.cblXrefLayerV1).toLowerCase()])return;
+        var b=see&&boxOf(s);
+        if(b&&(b.x2<see.x1||b.x1>see.x2||b.y2<see.y1||b.y1>see.y2||tiny&&Math.max(b.x2-b.x1,b.y2-b.y1)<tiny))return;
+        try{drawShape(s,false);}catch(e){}
+      });
+      g.restore();vScale=s0;
+    });
+  }
+  function any(){return refs().some(function(r){return r.on!==false&&docOf(r);});}
+  function layerSign(){return(window.layers||[]).map(function(l){return(l.visible===false?'-':'')+l.color;}).join();}
+  // Under the model on the screen: one faded picture, moved while the hand moves.
+  function paint(){
+    if(!any()||!cvs.width||!cvs.height)return;
+    var uses=placed(),seen=version+'/'+layerSign()+'/'+uses.map(function(u){return u.m.join()+u.layer;}).join(';'),key=[vOff.x,vOff.y,vScale,cvs.width,cvs.height,seen].join(' '),g=ctx,k=1,x=0,y=0;
+    if(!pic||pic.key!==key){
+      if(pic&&pic.v===seen&&pic.ms>18&&!pic.now&&pic.w===cvs.width&&pic.h===cvs.height){
+        k=vScale/pic.scale;x=vOff.x-pic.x*k;y=vOff.y+cvs.height/2-(pic.y+cvs.height/2)*k;
+        clearTimeout(timer);timer=setTimeout(function(){if(pic)pic.now=true;try{requestCadRenderV1();}catch(e){}},140);
+      }else{
+        var t=performance.now(),c=pic&&pic.c||document.createElement('canvas'),old=ctx,turn=cblRenderTransformScaleV1;
+        c.width=cvs.width;c.height=cvs.height;
+        var h=c.getContext('2d');h.translate(vOff.x,vOff.y+cvs.height/2);h.scale(vScale,-vScale);
+        try{ctx=h;cblRenderTransformScaleV1=1;draw(uses,{x1:-vOff.x/vScale,x2:(cvs.width-vOff.x)/vScale,y1:(vOff.y-cvs.height/2)/vScale,y2:(vOff.y+cvs.height/2)/vScale},vScale);}finally{ctx=old;cblRenderTransformScaleV1=turn;}
+        pic={c:c,key:key,v:seen,scale:vScale,x:vOff.x,y:vOff.y,w:cvs.width,h:cvs.height,ms:performance.now()-t,now:false};
+      }
+    }
+    g.save();g.setTransform(k,0,0,k,x,y);g.globalAlpha=FADE;g.drawImage(pic.c,0,0);g.restore();
+  }
+  // The boxes of what is shown, for "zoom to everything" and the printed area.
+  function boxes(){var out=[];walk(null,function(d,m,r,layer,t,clips){
+    if(!d.box)return;
+    var b=around(m,d.box);
+    clips.forEach(function(c){var q=null;c.forEach(function(p){q=join(q,{x1:p.x,y1:p.y,x2:p.x,y2:p.y});});b={x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1),x2:Math.min(b.x2,q.x2),y2:Math.min(b.y2,q.y2)};});
+    if(b.x2>=b.x1&&b.y2>=b.y1)out.push({type:'rect',x:b.x1,y:b.y1,w:b.x2-b.x1||1e-6,h:b.y2-b.y1||1e-6,minX:b.x1,minY:b.y1,maxX:b.x2,maxY:b.y2});
+  });return out;}
+
+  // ---- snapping to what is shown ----
+  // The objects around a point; a grid of cells for a big file.
+  function around1(list,x,y,tol){
+    var hit=function(s){var b=boxOf(s);return b&&b.x1<=x+tol&&b.x2>=x-tol&&b.y1<=y+tol&&b.y2>=y-tol;};
+    if(list.length<700)return list.filter(hit);
+    var g=list.cells;
+    if(!g){
+      var all=null;list.forEach(function(s){all=join(all,boxOf(s));});
+      g=list.cells={size:Math.max(all.x2-all.x1,all.y2-all.y1)/Math.sqrt(list.length)*2||1,map:new Map(),wide:[]};
+      list.forEach(function(s){
+        var b=boxOf(s);if(!b)return;
+        var i0=Math.floor(b.x1/g.size),i1=Math.floor(b.x2/g.size),j0=Math.floor(b.y1/g.size),j1=Math.floor(b.y2/g.size);
+        if((i1-i0+1)*(j1-j0+1)>200){g.wide.push(s);return;}
+        for(var i=i0;i<=i1;i++)for(var j=j0;j<=j1;j++){var k=i+','+j,c=g.map.get(k);if(c)c.push(s);else g.map.set(k,[s]);}
+      });
+    }
+    var out=new Set(g.wide.filter(hit)),a0=Math.floor((x-tol)/g.size),a1=Math.floor((x+tol)/g.size),b0=Math.floor((y-tol)/g.size),b1=Math.floor((y+tol)/g.size);
+    if((a1-a0+1)*(b1-b0+1)>400)return[];
+    for(var a=a0;a<=a1;a++)for(var b=b0;b<=b1;b++)(g.map.get(a+','+b)||[]).forEach(function(s){if(hit(s))out.add(s);});
+    return Array.from(out);
+  }
+  function inside(c,p){var o=false;for(var i=0,j=c.length-1;i<c.length;j=i++)if((c[i].y>p.y)!==(c[j].y>p.y)&&p.x<(c[j].x-c[i].x)*(p.y-c[i].y)/(c[j].y-c[i].y)+c[i].x)o=!o;return o;}
+  // find: the object snaps of the editor, among a list of objects.
+  function snap(wp,tol,from,find){
+    var best=null;if(!any())return null;
+    walk(null,function(d,m,r,layer,t,clips){
+      var inv=back(m),k=Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]));
+      if(!inv||clips.some(function(c){return!inside(c,wp);}))return;
+      var p=to(inv,wp.x,wp.y),near=around1(dress(r,d,layer,t),p.x,p.y,tol/k);if(!near.length||near.length>4000)return;
+      var even=Math.abs(Math.hypot(m[0],m[1])-Math.hypot(m[2],m[3]))<1e-9*k,e=find(p,{list:near,tol:tol/k,ref:from&&even?to(inv,from.x,from.y):null});
+      if(!e)return;
+      var q=to(m,e.pt.x,e.pt.y),dd=Math.hypot(q.x-wp.x,q.y-wp.y);
+      if(!best||dd<best.d)best={d:dd,pt:q,type:e.type};
+    });
+    return best;
+  }
+
+  // ---- picking files ----
+  function pick(many){
+    return new Promise(function(done){
+      var i=document.createElement('input');i.type='file';i.accept='.dwg,.dxf,.wcd';i.multiple=!!many;i.style.display='none';document.body.appendChild(i);
+      i.addEventListener('change',function(){var f=Array.prototype.slice.call(i.files||[]);i.remove();done(f);});
+      i.addEventListener('cancel',function(){i.remove();done([]);});
+      i.click();
+    });
+  }
+  function count(d){return d.shapes.length.toLocaleString('ko-KR')+'개 객체';}
+  async function load(files,only){
+    var good=[],wrong=[],unknown=[];
+    for(var i=0;i<files.length;i++){
+      busy=files[i].name;bar();list();
+      try{
+        var d=await read(files[i]),need=missing(),k=same(files[i].name);
+        if(only){only.doc=d;good.push(d);}
+        else if(need.some(function(n){return n.key===k;})||refs().some(function(r){return same(r.path||r.name)===k;})){docs()[k]=d;refs().forEach(function(r){if(same(r.path||r.name)===k)delete r.doc;});good.push(d);}
+        // One file for the one that is missing may have another name.
+        else if(files.length===1&&need.length===1){docs()[need[0].key]=d;good.push(d);}
+        else unknown.push(files[i].name);
+      }catch(e){wrong.push(files[i].name+' ('+(e&&e.message||'읽지 못했습니다')+')');}
+    }
+    busy='';redraw();list();
+    var note=[];
+    if(good.length)note.push(good.map(function(d){return d.file;}).join(', ')+' 표시함');
+    if(unknown.length)note.push('이 도면이 쓰지 않는 파일: '+unknown.join(', '));
+    if(wrong.length)note.push('못 읽은 파일: '+wrong.join(', '));
+    bar(note.join(' · '));if(note.length)hint('외부 참조 '+note.join(' · '));
+    return{good:good.length,unknown:unknown.length,wrong:wrong.length};
+  }
+  async function find(){
+    if(!refs().length){hint('이 도면에는 외부 참조가 없습니다. 다른 도면을 겹쳐 보려면 XA를 쓰세요');return;}
+    if(!missing().length){hint('외부 참조 파일을 모두 찾았습니다');bar();return;}
+    var f=await pick(true);if(f.length)await load(f);
+  }
+  async function attach(files){
+    var f=files||await pick(true);if(!f.length)return;
+    for(var i=0;i<f.length;i++){
+      busy=f[i].name;bar();list();
+      try{
+        var d=await read(f[i]),name=same(f[i].name),n=2,s=state();
+        while(refs().some(function(r){return r.name===name;}))name=same(f[i].name)+' '+n++;
+        var r={name:name,path:f[i].name,overlay:false,uses:[{name:name,m:[1,0,0,1,d.base[0],d.base[1]],layer:''}],doc:d,own:true};
+        if(s)s.list.push(r);else window[KEY]={list:[r]};
+        hint(f[i].name+'을(를) 겹쳐 보여 줍니다. 화면에만 보이고 DWG에는 저장되지 않습니다');
+      }catch(e){hint(f[i].name+'을(를) 읽지 못했습니다: '+(e&&e.message||''));}
+    }
+    busy='';redraw();list();bar();
+  }
+  function drop(i){var r=refs()[i];if(!r||!r.own)return;state().list.splice(i,1);redraw();list();hint(r.path+' 참조를 뗐습니다');}
+  function toggle(i){var r=refs()[i];if(!r)return;r.on=r.on===false;redraw();list();}
+  // Its references in the model, to move, copy or delete them.
+  function choose(i){
+    var r=refs()[i];if(!r)return;
+    sel=shapes.filter(function(s){return s.type==='blockref'&&s.name===r.name&&layerOn(s.layId);});
+    updUI();redraw();
+    hint(sel.length?r.name+' 참조 '+sel.length+'개를 골랐습니다. 옮기기 M, 복사 CO, 지우기 E':r.name+' 참조는 모형에 바로 놓여 있지 않습니다');
+  }
+  function layerOn(id){var l=getLayerFastV1(id||1);return!!l&&l.visible!==false&&!l.locked;}
+  function has(name){return refs().some(function(r){return!r.own&&r.name===name;});}
+  function toggleAll(){var on=refs().some(function(r){return r.on===false;});refs().forEach(function(r){r.on=on;});redraw();list();}
+  async function again(i){var r=refs()[i];if(!r)return;var f=await pick(false);if(f.length)await load(f,r);}
+  // An overlaid drawing becomes part of this one: what shows of it, as plain objects of
+  // the current layer with the colours they have.
+  function bind(i){
+    var r=refs()[i],d=r&&docOf(r);if(!r||!r.own||!d)return;
+    var m=mul(r.uses[0].m,[1,0,0,1,-d.base[0],-d.base[1]]),dx=m[4],dy=m[5],left=0,made=[];
+    dress(r,d,'0',table()).forEach(function(s){
+      var q=s,o=null;
+      if(q.type==='text'||q.type==='mtext')q=window.cblEditV2.loose(q);
+      if(q.type==='line')o={x1:q.x1+dx,y1:q.y1+dy,x2:q.x2+dx,y2:q.y2+dy};
+      else if(q.type==='circle'&&!q.cblFromPoint)o={cx:q.cx+dx,cy:q.cy+dy,r:q.r};
+      else if(q.type==='arc')o={cx:q.cx+dx,cy:q.cy+dy,r:q.r,a1:q.a1,a2:q.a2};
+      else if(q.type==='polyline'&&q.pts)o={pts:q.pts.map(function(p){return Object.assign({},p,{x:p.x+dx,y:p.y+dy});}),closed:!!q.closed};
+      else if(q.type==='text')o={text:q.text,x:q.x+dx,y:q.y+dy,size:q.size,rot:q.rot||0,rotation:q.rot||0,tw:q.tw,rawDxfType:q.rawDxfType};
+      if(!o){left++;return;}
+      o=Object.assign({},styl,{type:q.type,layId:actLay,fill:'none'},o);
+      try{window.cblSetObjectColorV1([o],s.cblEffectiveColor||s.stroke||styl.stroke);}catch(e){}
+      made.push(o);
+    });
+    if(!made.length){hint('합칠 수 있는 객체가 없습니다');return;}
+    made.forEach(function(s){shapes.push(s);});
+    state().list.splice(i,1);sel=[];saveH();updUI();redraw();list();
+    hint(r.path+'의 객체 '+made.length+'개를 이 도면에 합쳤습니다'+(left?' (해치·점 같은 '+left+'개는 빠졌습니다)':'')+(d.refs.length?'. 그 안의 외부 참조는 합치지 않았습니다':''));
+  }
+
+  // ---- what the user sees ----
+  function list(){
+    var el=document.getElementById('xrefRibList');if(!el)return;
+    var all=refs();
+    if(!all.length){el.innerHTML='<span class="m">이 도면에는 외부 참조가 없습니다. 다른 도면을 밑에 겹쳐 보려면 <b>겹쳐 보기</b>를 누르세요.</span>';return;}
+    el.innerHTML=all.map(function(r,i){
+      var d=docOf(r),b=function(a,t,n){return'<button type="button" data-a="'+a+'" data-i="'+i+'" title="'+n+'">'+t+'</button>';};
+      return'<div class="r'+(d?'':' no')+'">'+b('eye',r.on===false?'보이기':'숨기기','이 참조를 화면에서 보이거나 숨깁니다')+'<b title="'+esc(r.path)+'">'+esc(r.own?r.path:r.name)+'</b><span class="m">'
+        +(d?count(d)+(r.own?' · 화면에만':''):'파일 없음: '+esc(base(r.path)))+'</span>'+b('again',d?'다시 읽기':'파일 고르기','파일을 골라 읽습니다')+(r.own?b('bind','합치기','이 도면의 객체로 만듭니다')+b('drop','떼기','이 참조를 뗍니다'):b('choose','고르기','이 참조를 골라 옮기거나 복사하거나 지웁니다'))+'</div>';
+    }).join('');
+  }
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest&&ev.target.closest('#xrefRibList button');if(!b)return;
+    var i=Number(b.dataset.i);({eye:toggle,choose:choose,again:again,bind:bind,drop:drop})[b.dataset.a](i);
+  });
+  // A bar over the drawing while files are missing.
+  function bar(note){
+    var need=missing(),el=BAR;
+    if(!busy&&!need.length&&!note||state()&&state().quiet&&!note&&!busy){if(el)el.style.display='none';return;}
+    if(!el){
+      el=BAR=document.createElement('div');el.id='cblXrefBarV1';document.getElementById('carea').appendChild(el);
+      el.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.dataset.a==='find')find();else{if(state())state().quiet=true;el.style.display='none';}});
+    }
+    clearTimeout(el.off);el.style.display='flex';
+    if(busy){el.innerHTML='<span><b>'+esc(busy)+'</b> 읽는 중…</span>';return;}
+    var names=need.slice(0,4).map(function(n){return'<b>'+esc(n.file)+'</b>'+(n.where?' <i>('+esc(n.where)+' 안)</i>':'');}).join(', ')+(need.length>4?' 외 '+(need.length-4)+'개':'');
+    el.innerHTML='<span>'+(note?esc(note)+(need.length?'<br>':''):'')+(need.length?'이 도면이 참조하는 파일이 화면에 없습니다: '+names:'')+'</span>'
+      +(need.length?'<button type="button" class="go" data-a="find">파일 고르기</button>':'')+'<button type="button" data-a="close">닫기</button>';
+    if(!need.length)el.off=setTimeout(function(){el.style.display='none';},6000);
+  }
+
+  window.cblXrefV1={has:has,choose:choose,find:find,attach:function(){return attach();},add:attach,load:load,toggleAll:toggleAll,toggle:toggle,drop:drop,bind:bind,list:list,paint:paint,draw:draw,boxes:boxes,snap:snap,missing:missing,refs:refs};
 })();
 </script>
 <!-- CBL_EDIT_COMMANDS_V2_END -->

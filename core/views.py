@@ -7582,7 +7582,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>배치(종이) 공간의 도면 보기와 편집, 외부 참조(XREF) 도면 표시</li><li>3D 객체 편집</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>배치(종이)의 내용과 외부 참조(XREF) 도면 고치기(보기와 인쇄는 됩니다)</li><li>3D 객체 편집</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
