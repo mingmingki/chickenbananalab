@@ -209,8 +209,7 @@ ACadSharp는 2007 이전 형식 MLEADER에서 읽기가 기대하는 화살촉 �
 
 ## 이동할 수 있는 객체 (`Program.cs` `MoveEntity`)
 
-편집기는 SPLINE·ELLIPSE·SOLID·3DFACE·POINT·LEADER·HATCH·DIMENSION·MULTILEADER를 그리지만 다시 만들지는 못하므로,
-이동만 `move` op로 보낸다(다른 편집은 편집기가 저장 전에 거절). writer는 점만 옮긴다: ACadSharp의 ApplyTransform은
+자리만 옮긴 객체는 종류와 관계없이 `move` op(`delta`)로 보낸다. writer는 점만 옮긴다: ACadSharp의 ApplyTransform은
 방향 벡터(스플라인 접선, 타원 짧은 축, 해치 무늬 축)까지 평행이동하고 MULTILEADER에서는 아무것도 하지 않기 때문이다.
 해치는 경계 요소·씨앗점·무늬 선 기준점을, 치수는 모든 정의점(XYZ 속성, Normal 제외)과 치수 블록의 객체를,
 MULTILEADER는 문맥 데이터(내용 기준점, 문자 위치, 지시선 꼭짓점·연결점, 블록 위치와 변환 행렬)를 옮긴다.
@@ -245,11 +244,13 @@ writer가 그 자리에 놓는다(없으면 거절). 블록 내용 다중 지시
 거절). TEXT·MTEXT 수정은 편집기가 글자 내용과 높이를 바꿨을 때만 `text`·`height`를 보내므로, 옮기기·회전만 한 여러 줄
 MTEXT는 줄바꿈과 서식을 그대로 지킨다. 대칭한 TEXT·MTEXT는 읽을 수 있는 방향으로 둔다. 편집기는 MTEXT의 줄(`\P`, 그룹 3
 조각)을 붙는 점 기준으로 줄마다 그리고, 내용을 고친 MTEXT는 줄바꿈을 `\P`로 쓴다. 옮기거나 크기만 바꾼 MTEXT 복사본은
-`add_copy`로 보내 줄·붙는 점·서식을 지킨다(내용을 고치거나 돌리거나 대칭한 복사본은 화면 자리에 한 줄 TEXT로 추가).
+`add_copy`로 보내 줄·붙는 점·서식을 지킨다(내용을 고친 복사본은 줄을 지킨 새 MTEXT, `add_mtext`로 추가).
 
 결과가 틀리게 보일 변환은 한국어로 거절한다: 세로좌표 치수의 회전·대칭, 글자 자리 없이 보낸 다중 지시선의 위아래·기울어진
 대칭, 블록 내용 다중 지시선의 대칭. 편집기는 복사(`add_copy`, 복사한 INSERT)를 원본 편집보다 먼저 보내므로 같은 저장에서 원본을 옮기거나 지워도 복사본은
-원본의 저장 전 모습에서 만들어진다. `core/test_cad_dwg_transform_kinds.py`, `core/test_cad_dwg_attrib_transform.py`가
+원본의 저장 전 모습에서 만들어진다. 지시선의 화살촉 크기는 치수 스타일에 있으므로, 지시선의 크기를 바꾸면 같은 스타일을
+배율(DIMSCALE)만 곱해 `이름_S1`, `이름_S2`…로 넣고 그 지시선에만 쓴다(`editReport.scaledDimensionStyles`, 같은 스타일을 쓰는
+치수는 그대로). `core/test_cad_dwg_transform_kinds.py`, `core/test_cad_dwg_attrib_transform.py`가
 종류마다 확인하고 ODA(검토용)로 다시 읽는다.
 
 ## 아래를 향하거나 기울어진 객체 (OCS, `Program.cs` `ToOcs`)
@@ -277,11 +278,10 @@ OCS로 옮긴다. 타원은 중심·장축이 월드 값이라 그대로 두고 
   "0"·Defpoints와 이미 있는 이름은 거절하고, 대소문자만 바꿀 때는 임시 이름을 거친다.
 - `delete_layer {name}`: 모든 블록 레코드(모형·배치 공간과 블록 정의), 속성, 폴리선 꼭짓점, 뷰포트 동결 목록 어디에서도
   쓰지 않을 때만 지운다(`layer in use: 이름 (개수)`). 현재 레이어였으면 CLAYER는 "0"이 된다.
-- `create_block {name, basePoint, entities}`: `entities`는 `add_line`·`add_circle`·`add_arc`·`add_lwpolyline`·`add_text`·`add_mtext`
-  연산이다. 이미 있는 이름이나 `*`로 시작하는 이름은 거절한다. 뒤따르는 `add_insert {blockName}`이 그 블록을 넣는다.
+- `create_block {name, basePoint, entities}`: `entities`는 새 객체를 그리는 연산(`add_line` … `add_dimension`)과 도면의 객체를
+  복제하는 `add_copy`, 다른 블록을 넣는 `add_insert`다. 복제한 치수의 익명 블록 이름은 `sourceBlocks`로 알려 준다(저장 검증용). 이미 있는 이름이나 `*`로 시작하는 이름은 거절한다. 뒤따르는 `add_insert {blockName}`이 그 블록을 넣는다.
 - 편집기는 레이어가 파일에서 가졌던 이름(`_cblDwgName`)과 지운 파일 레이어 목록을 들고 있다가, 저장에서
   이름 바꾸기 → 새 레이어 → 레이어 속성 → 블록 정의 → 복사 → 편집·삭제 → 추가 → 레이어 지우기 순으로 보낸다.
-  B(블록)는 선·원·호·폴리선·문자만으로 만든다.
 - 검증: 레이어 handle은 `delete_layer`로만 빠질 수 있고(이름이 바뀐 레이어는 handle 그대로), 블록 이름은 원래 이름과
   `create_block` 이름을 합친 것과 같아야 한다. 블록 안 객체는 종류 수에 더해지고 모형 공간 수에는 더해지지 않는다.
 
@@ -293,3 +293,38 @@ PHANTOM과 각각의 2·X2)를 도면에 넣는다. 편집기 이름 Dotted는 D
 그 밖의 이름은 지금처럼 `Linetype not found`로 거절한다.
 
 `core/test_cad_writer_layers_blocks.py`(writer와 저장 검증), `core/test_cad_layers_blocks.py`(편집기).
+
+## 편집기가 새로 그리는 객체 (`add_hatch`, `add_ellipse`, `add_spline`, `add_leader`, `add_point`)
+
+- `add_hatch {paths: [{points, bulges}], solid | pattern, angle, scale, lines}`: 닫힌 폴리선 경계(첫째가 바깥, 나머지는 섬, 호는 bulge)와 채우기.
+  무늬 선은 DWG가 보관하는 그대로 이미 돌리고 키운 값으로 받는다(쉬는 길이는 음수). 경계가 열렸거나 점이 모자라면 거절한다.
+- `add_ellipse {center, majorAxis, ratio, startParameter, endParameter}`, `add_spline {degree, controlPoints, knots}`(비유리 B-스플라인),
+  `add_leader {points}`(화살촉은 치수 스타일), `add_point {point}`.
+- 새 폴리선은 꼭짓점마다 시작·끝 폭(`widths`)을 가질 수 있다(화살표, 구름 표시).
+- 예전 POLYLINE(VERTEX 객체)은 종류를 지킨 채 고친다: 남는 꼭짓점의 handle과 선 폭은 그대로, 3D 폴리선은 높이를 지키고
+  꼭짓점 수를 바꾸지 못하며, 곡선 맞춤 폴리선은 이동·회전과 속성만 받는다.
+- `core/test_cad_dwg_new_kinds.py`가 ezdxf와 ODA(검토용)로 다시 읽어 확인한다.
+
+## 치수 (`add_dimension`, 치수의 `update`, `BuildDimensionBlock`)
+
+종류는 `linear`·`aligned`·`angular`(3점)·`radius`·`diameter`다. 치수의 겉모습은 자기 익명 블록이므로 편집기가 화면에 그린 그대로를
+`picture`(선, 호, 화살촉, 글자 자리·방향·높이)로 보내고 writer가 그것으로 블록을 만든다. 정의점은 AutoCAD가 다시 만들 때 쓰는
+값으로 따로 적는다. 스타일은 `CBL_DIMSTYLE`이고, 도면에 이미 있는 스타일의 값은 바꾸지 않는다: 크기·소수 자릿수 등이 다르면
+다음 이름(`CBL_DIMSTYLE_2`…)으로 넣고 `applied[].dimensionStyle`로 알려 준다.
+
+## 속성만 바꾸기 (`set_properties`)
+
+레이어·색·선종류·선가중치만 바꾼 객체는 도형을 다시 쓰지 않고 `set_properties {handle, properties}`로 보낸다(이동·회전과 함께면 그
+op의 `properties`). 치수는 익명 블록의 객체에도 같이 적용한다. 저장 정규화는 handle마다 수정 op를 하나만 남긴다.
+
+## 분해 (`add_copy`의 `inBlock`)
+
+파일의 블록을 분해하면 편집기는 INSERT를 지우고, 블록 정의의 객체를 `inBlock:true` 복사로 보낸다(`copyOf`는 블록 안 객체의 handle).
+writer가 블록에서 복제해 행렬로 놓으므로 해치·타원·스플라인·치수·MTEXT의 종류와 서식이 그대로다. 블록 정의는 도면에 남는다.
+가로·세로 배율이 다른 블록은 닮음 변환이 아니어서 편집기가 화면의 모양(폴리선)으로 보낸다. 배열(MINSERT)을 지우거나 분해하면
+저장 검증은 배열 수에서 그만큼 뺀다. `core/test_cad_dwg_explode_arrays.py`.
+
+## 블록을 주인으로 적은 DXF 속성 (`acadsharp-dxf-attribute-owner.patch`)
+
+ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적는 프로그램이 있다. ACadSharp는 그 속성을 어느 INSERT에도 붙이지
+못해 버렸다. DXF에서 속성은 자기 INSERT 바로 뒤에 오므로, 이 패치는 앞선 INSERT를 주인으로 삼는다.
