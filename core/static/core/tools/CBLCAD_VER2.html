@@ -2513,6 +2513,7 @@ function getBB(s){
   if((s.type==='polyline'||s.type==='hatchfill')&&s.pts&&s.pts.length>1){var pb=cblPolylineBoundsV1(s);if(pb)return pb;}
   if(s.type==='polyline'&&s.pts&&s.pts.length){var xs2=s.pts.map(function(p){return p.x;});var ys2=s.pts.map(function(p){return p.y;});return{x:Math.min.apply(null,xs2),y:Math.min.apply(null,ys2),w:Math.max.apply(null,xs2)-Math.min.apply(null,xs2)||1,h:Math.max.apply(null,ys2)-Math.min.apply(null,ys2)||1};}
   if(s.type==='text'||s.type==='mtext'){
+    s=cblTextFromAnchorV1(s);
     var cblTextLinesShownV1=cblTextLinesV1(s).map(cblTextShownV1),cblTextSizeV1=Math.abs(Number(s.size)||14),cblTextWfV1=cblTextWidthFactorV1(s);
     var cblTextW0V1=Math.max(0.35,Math.max.apply(null,cblTextLinesShownV1.map(function(v){return String(v).length;}))*0.65)*cblTextSizeV1*cblTextWfV1,cblTextH0V1=cblTextSizeV1*1.3;
     var cblTextAlV1=s.cblTextAlign||s.textAlign,cblTextX0V1=cblTextAlV1==='center'?-cblTextW0V1/2:cblTextAlV1==='right'||cblTextAlV1==='end'?-cblTextW0V1:0,cblTextY0V1=(s.cblTextBaseline||s.textBaseline)==='middle'?-cblTextSizeV1/2:0,cblTextAngV1=Number(s.rot)||0;
@@ -4536,8 +4537,16 @@ function cblTextLinesV1(s){
 }
 // Distance between the lines in text heights: an MTEXT's own, else 1.3.
 function cblTextPitchV1(s){var p=Number(s&&s.cblLinePitchV1);return p>0?p:1.3;}
+// An MTEXT held by its middle or right end is drawn from there: every line is
+// centred or ends there, whatever the width of the font.
+function cblTextFromAnchorV1(s){
+  var a=s&&s.cblMTextAnchorV1;
+  if(!Array.isArray(a)||!(a[0]>0)||s.cblTextAlign||s.textAlign)return s;
+  var r=Number(s.rot)||0,d=a[0]*(Number(s.tw)||0);
+  return Object.assign({},s,{x:Number(s.x)+Math.cos(r)*d,y:Number(s.y)+Math.sin(r)*d,cblTextAlign:a[0]>0.75?'right':'center',cblMTextAnchorV1:undefined});
+}
 function cblDrawRotatedTextRenderFixV5(s,isSel){
-  s=s||{};
+  s=cblTextFromAnchorV1(s||{});
   var txt=String(s.text||s.value||s.content||'');
   if(!txt)return;
   var st=cblTextStyleGetV1(cblTextStyleNameV1(s))||{};
@@ -6261,6 +6270,7 @@ function applyMirror(shps,pt1,pt2){
    // the text runs along the mirrored dimension, turned the readable way.
    var rot=Number(c.rotation!=null?c.rotation:c.rot)||0,half=c.cblDimensionText?0:(Number(c.tw)||0)/2,ux=Math.cos(rot),uy=Math.sin(rot);
    var mid=mPt({x:c.x+ux*half,y:c.y+uy*half});c.x=mid.x-ux*half;c.y=mid.y-uy*half;
+   if(c.cblLeaderAttachV1&&Array.isArray(c.cblMTextAnchorV1)&&Math.cos(2*ang-2*rot)<-1+1e-9)c.cblMTextAnchorV1=[1-c.cblMTextAnchorV1[0],c.cblMTextAnchorV1[1]];
    if(c.cblDimensionText){var mr=(((2*ang-rot)%(2*Math.PI))+2*Math.PI)%(2*Math.PI);if(mr>Math.PI/2+1e-9&&mr<=3*Math.PI/2+1e-9)mr-=Math.PI;cblSetTextRotationV1(c,mr);}}
   // INSERT: reflect(2θ)·rot(r)·scale(sx,sy) = rot(2θ-r)·scale(sx,-sy).
   else if(c.type==='blockref'){var bp=mPt({x:c.x,y:c.y});c.x=bp.x;c.y=bp.y;c.rotation=2*ang-(Number(c.rotation)||0);
@@ -7203,22 +7213,24 @@ function showTed(wp,existing){
  var sz=existing?(existing.size||cblDefaultTextSizeV1()):cblDefaultTextSizeV1();
  inp.style.fontSize=Math.max(10,Math.min(sz*vScale,52))+'px';
  inp.style.color=existing?(existing.stroke||styl.stroke):styl.stroke;
- if(cblIsDimV1(existing))sz=cblDimHeightOfV1(existing);szI.value=sz;szI.disabled=!!existing&&cblTextKindV1(existing)==='dimtext';inp.value=existing?(cblIsDimV1(existing)?existing.overrideText||'<>':existing.text||existing.content||''):'';
+ if(cblIsDimV1(existing))sz=cblDimHeightOfV1(existing);szI.value=sz;szI.disabled=!!existing&&/^(dimtext|leadertext|leaderattr)$/.test(cblTextKindV1(existing));inp.value=existing?(cblIsDimV1(existing)?existing.overrideText||'<>':existing.text||existing.content||''):'';
  teState={wp:wp,existing:existing};
  if(existing){cblImportedTextEditStateV1.lastSelectedType=String(existing.rawDxfType||existing.type||'').toUpperCase();cblImportedTextEditStateV1.lastSelectedId=cblImportedTextEditIdV1(existing);cblImportedTextEditStateV1.lastEditApplied=false;cblImportedTextEditStateV1.duplicateCreated=false;}
  ed.classList.add('on');
  var host=ed.offsetParent||ed.parentElement,pos=cblTextEditorPositionV1(sc.x,sc.y,ed.offsetWidth,ed.offsetHeight,host?host.clientWidth:window.innerWidth,host?host.clientHeight:window.innerHeight);
  ed.style.left=pos.left+'px';ed.style.top=pos.top+'px';inp.focus();inp.select();
  var cblMtextV1=!!existing&&String(existing.rawDxfType||'').toUpperCase()==='MTEXT'&&!existing.cblDimensionText;
- document.getElementById('tedTip').textContent=cblMtextV1?'Ctrl+Enter 확정 · Enter 줄바꿈':existing&&cblTextKindV1(existing)!=='text'?'<> 는 잰 값':'Shift+Enter 줄바꿈';
+ document.getElementById('tedTip').textContent=cblMtextV1?'Ctrl+Enter 확정 · Enter 줄바꿈':existing&&/^dim/.test(cblTextKindV1(existing))?'<> 는 잰 값':'Shift+Enter 줄바꿈';
  if(existing&&cblTextKindV1(existing)==='attrib')document.getElementById('tedTip').textContent='블록 속성 글자';
  setHint(cblMtextV1?'글자를 고치고 Ctrl+Enter로 확정 (Esc 취소)':'글자를 쓰고 Enter로 확정 (Shift+Enter 줄바꿈, Esc 취소)');
 }
 // What a text belongs to: text, attrib (a block's attribute), dim (a dimension
-// drawn here), dimtext (the number of a dimension of the file).
+// drawn here), dimtext (the number of a dimension of the file), leadertext (of a
+// multileader), leaderattr (in the block of a multileader).
 function cblTextKindV1(s){
  if(cblIsDimV1(s))return'dim';
  if(s&&s.cblOwnerTypeV1==='DIMENSION')return'dimtext';
+ if(s&&s.cblOwnerTypeV1==='MULTILEADER'&&(s.cblLeaderAttachV1||s.cblLeaderAttrV1))return s.cblLeaderAttrV1?'leaderattr':'leadertext';
  return String(s&&s.rawDxfType||'').toUpperCase()==='ATTRIB'?'attrib':'text';
 }
 // Opens the text at a point for editing: a text, a block's attribute or the
@@ -7235,8 +7247,13 @@ function cblOpenTextEditV1(wp,picked){
    var key=cblBlockKeyV1(hit),numbers=shapes.filter(function(s){return s&&s.type==='text'&&s.cblOwnerTypeV1==='DIMENSION'&&cblBlockKeyV1(s)===key;});
    if(numbers.length!==1){setHint('이 치수의 글자는 여기서 고칠 수 없습니다. 분해(X)한 뒤 고쳐 주세요');return true;}
    t=numbers[0];
+  }else if(hit.cblOwnerTypeV1==='MULTILEADER'){
+   var leader=cblBlockKeyV1(hit);
+   var says=shapes.filter(function(s){return/^leader/.test(cblTextKindV1(s))&&cblBlockKeyV1(s)===leader;});
+   t=says.indexOf(hit)>=0?hit:says.filter(at)[0]||says[0];
+   if(!t){setHint('이 지시선에는 고칠 글자가 없습니다');return true;}
   }else if(cblIsBlockChildV1(hit)&&/^m?text$/.test(String(hit.type||'').toLowerCase())){
-   setHint(hit.cblOwnerTypeV1==='MULTILEADER'?'지시선 글자는 아직 여기서 고칠 수 없습니다':'블록 안의 글자는 분해(X)한 뒤 고칠 수 있습니다');return true;
+   setHint('블록 안의 글자는 분해(X)한 뒤 고칠 수 있습니다');return true;
   }else if(/^m?text$/.test(String(hit.type||'').toLowerCase()))t=hit;
   else return false;
  }
@@ -7253,6 +7270,30 @@ function cblSetTextV1(s,txt,size){
  var row=Math.round((1-a[1])*2/(1+pitch*(oldN-1))),fy=1-row*(1+cblTextPitchV1(s)*(lines.length-1))/2,dx=a[0]*(oldW-s.tw),dy=a[1]*oldSize-fy*size;
  s.cblMTextAnchorV1=[a[0],fy];s.x+=Math.cos(r)*dx-Math.sin(r)*dy;s.y+=Math.sin(r)*dx+Math.cos(r)*dy;
 }
+// Another text for a multileader: the side its leader meets stays where it is, and
+// of that side the place the leader points at (its top line, middle or last line).
+function cblSetLeaderTextV1(s,txt){
+ function box(){
+  var a=Array.isArray(s.cblMTextAnchorV1)?s.cblMTextAnchorV1[0]:0,size=Math.abs(Number(s.size))||1,lines=cblTextLinesV1(s),w=Math.max.apply(null,lines.map(function(l){return cblTextWidthV1(cblTextShownV1(l),s);}))*size*cblTextWidthFactorV1(s);
+  var x0=a*((Number(s.tw)||0)-w);return{a:a,w:w,h:size*(1+cblTextPitchV1(s)*(lines.length-1)),x0:x0,x1:x0+w,top:size};
+ }
+ var r=Number(s.rot)||0,c=Math.cos(r),n=Math.sin(r),key=cblBlockKeyV1(s),old=box(),best=Infinity,end=null;
+ shapes.forEach(function(q){
+  if(!q||q===s||q.cblOwnerTypeV1!=='MULTILEADER'||cblBlockKeyV1(q)!==key||String(q.rawDxfType||'').toUpperCase()==='SOLID')return;
+  (q.type==='line'?[{x:q.x1,y:q.y1},{x:q.x2,y:q.y2}]:q.pts&&!q.closed?[q.pts[0],q.pts[q.pts.length-1]]:[]).forEach(function(p){
+   var dx=p.x-s.x,dy=p.y-s.y,u=dx*c+dy*n,v=dy*c-dx*n,ou=Math.max(old.x0-u,u-old.x1,0),ov=Math.max(v-old.top,old.top-old.h-v,0),d=Math.hypot(ou,ov);
+   if(d<best){best=d;end={u:u,v:v,over:ov>=ou&&Math.abs(u-(old.x0+old.x1)/2)<old.w/4};}
+  });
+ });
+ cblSetTextV1(s,txt,Number(s.size));
+ s.cblLeaderTextEditedV1=true;
+ if(!end)return;
+ var now=box(),side=end.over?0.5:end.u<(old.x0+old.x1)/2?0:1,hold=(s.cblLeaderAttachV1||[1,1])[side===1?1:0];
+ // How much of the new height goes above the old top line.
+ var up=end.over?(end.v<old.top-old.h/2?1:0):hold===2||hold===9||hold===10?0.5:hold>=3&&hold<=5?1:0;
+ var du=(old.a-side)*(now.w-old.w),dv=up*(now.h-old.h);
+ s.x+=c*du-n*dv;s.y+=n*du+c*dv;
+}
 function tedUpdateSz(){var sz=cblTextSizeInputV1();document.getElementById('tedIn').style.fontSize=Math.max(10,Math.min(sz*vScale,52))+'px';}
 function tedConfirm(){
  var inp=document.getElementById('tedIn'),sz=cblTextSizeInputV1();
@@ -7265,6 +7306,11 @@ function tedConfirm(){
   if(Math.abs(sz-cblDimHeightOfV1(ex))>1e-9){ex.dimH=sz;if(ex.ds)ex.ds.textH=sz;}
  }else if(kind==='dimtext'){
   if(txt&&txt!==ex.text){ex.text=txt;ex.cblDimTextEditedV1=true;ex.cblDimScalableV1=false;}
+ }else if(kind==='leadertext'){
+  if(txt&&txt!==ex.text)cblSetLeaderTextV1(ex,txt);
+ }else if(kind==='leaderattr'){
+  txt=txt.replace(/\s*\n\s*/g,' ');
+  if(txt!==String(ex.text||'')){cblSetTextV1(ex,txt,Number(ex.size));ex.cblLeaderTextEditedV1=true;}
  }else if(kind==='attrib'){
   if(txt!==String(ex.text||'')){ex.text=txt;ex.content=txt;ex.tw=Math.max(txt.length*0.7,0.35)*(Number(ex.size)||14);}
  }else if(ex){
@@ -10223,7 +10269,7 @@ function cblShapeOwnStyleV1(s){
               const px = window.cblWeightPxV1(mm > 0 ? mm * 100 : -3);
               picked.forEach(function (s) {
                 if (window.cblPieceKeepsV1 && cblPieceKeepsV1(s, 'lineweight')) return;
-                if (cblIsBlockChildV1(s) && !s.cblOwnerTypeV1 && s.type !== 'blockref') { s.lineWidth = px; return; }
+                if (cblIsBlockChildV1(s) && (!s.cblOwnerTypeV1 || s.cblLeaderBlockV1) && s.type !== 'blockref') { s.lineWidth = px; return; }
                 s.cblRawLineWeight = mm > 0 ? (mm === 2 ? 200 : Math.round(mm * 100)) : -3;
                 s.lineWidth = px;
                 s.lineWeightLabel = label;
@@ -22675,6 +22721,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       var block = {
         name:name,
         handle:String(first(hp,'5','') || ''),
+        recordHandle:String(first(hp,'330','') || '').toUpperCase(),
         baseX:num(first(hp,'10',0)),
         baseY:num(first(hp,'20',0)),
         ents:[]
@@ -22930,6 +22977,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         cblRawTrueColor:colorMeta.rawTrueColor,
         cblEffectiveColorSource:colorMeta.source,
         cblEffectiveColor:color,
+        cblLeaderBlockV1:ctx && ctx.ownColors ? true : undefined,
+        cblOwnColorV1:ent.p && ent.p.__ownColor || ctx && ctx.ownColors ? {rawAci:colorMeta.rawAci == null ? 256 : Number(colorMeta.rawAci), rawTrueColor:colorMeta.rawTrueColor, effectiveColor:color} : undefined,
         cblDimensionStyleName:ctx&&ctx.dimensionStyle&&ctx.dimensionStyle.name?String(ctx.dimensionStyle.name):'',
         cblDimensionTextColor:(ctx&&ctx.dimensionStyle&&String(ent.type||'').toUpperCase().match(/^(TEXT|MTEXT|ATTRIB|ATTDEF)$/))?color:null,
         cblBlockName:ctx&&ctx.blockName?String(ctx.blockName):'',
@@ -23568,13 +23617,24 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     // DXF the converter writes, so only its leader is drawn.
     function cblMultiLeaderEntsV2(p){
       var pairs = Array.isArray(p.__pairs) ? p.__pairs : [];
-      var inContext = false, leader = null, line = null, x = null, text = '', textAt = {}, height = 0, arrow = 0, rotation = 0, attach = 1;
+      var inContext = false, leader = null, line = null, x = null, text = '', textAt = {}, height = 0, arrow = 0, rotation = 0, attach = 1, wide = 0, spacing = 0, styleHandle = '', holds = [1, 1];
+      var block = null, attrs = [], colors = {}, ended = false;
+      // A colour of its own (its layer's, a number or a true colour); else it takes the leader's.
+      function tint(raw){ raw = Number(raw) >>> 0; var kind = raw >>> 24; return kind === 0xC2 ? {'420':raw & 0xFFFFFF} : kind === 0xC0 ? {'62':256} : kind === 0xC3 && (raw & 0xFF) ? {'62':raw & 0xFF} : null; }
+      function tinted(fake, color){ if(color) Object.keys(color).forEach(function(k){ fake.p[k] = [color[k]]; }); if(color) fake.p.__ownColor = true; return fake; }
       var leaders = [];
       pairs.forEach(function(pair){
         var c = String(pair[0]), v = pair[1], sv = String(v == null ? '' : v).trim();
         if(c === '300' && sv === 'CONTEXT_DATA{'){ inContext = true; return; }
-        if(!inContext) return;
-        if(c === '301' && sv === '}'){ inContext = false; return; }
+        if(!inContext){
+          if(!ended) return;
+          if(c === '91') colors.line = tint(v);
+          // The attributes of its block: 330 names the definition, 302 is the text.
+          else if(c === '330') attrs.push({handle:sv.toUpperCase(), text:''});
+          else if(c === '302' && attrs.length) attrs[attrs.length - 1].text = String(v == null ? '' : v);
+          return;
+        }
+        if(c === '301' && sv === '}'){ inContext = false; ended = true; return; }
         if(c === '302' && sv === 'LEADER{'){ leader = {conn:null, dir:null, dogleg:0, lines:[]}; return; }
         if(c === '303' && sv === '}'){ if(leader) leaders.push(leader); leader = null; return; }
         if(c === '304' && sv === 'LEADER_LINE{'){ line = []; return; }
@@ -23600,6 +23660,22 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         else if(c === '140') arrow = n;
         else if(c === '42') rotation = n;
         else if(c === '171') attach = n;
+        else if(c === '43') wide = n;
+        else if(c === '45') spacing = n;
+        else if(c === '340' && !styleHandle) styleHandle = sv.toUpperCase();
+        // Where a leader on the left (174) or on the right (175) meets the text.
+        else if(c === '174' || c === '175') holds[c === '174' ? 0 : 1] = n;
+        else if(c === '90') colors.text = tint(v);
+        else if(c === '296') block = n === 1 ? {handle:'', x:0, y:0, sx:1, sy:1, turn:0} : null;
+        else if(block){
+          if(c === '341') block.handle = sv.toUpperCase();
+          else if(c === '15') block.x = n;
+          else if(c === '25') block.y = n;
+          else if(c === '16') block.sx = n || 1;
+          else if(c === '26') block.sy = n || 1;
+          else if(c === '46') block.turn = n;
+          else if(c === '93') colors.block = tint(v);
+        }
       });
       var out = [], ok = function(q){ return q && Number.isFinite(q.x) && Number.isFinite(q.y); };
       leaders.forEach(function(l){
@@ -23612,6 +23688,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         });
         if(ok(l.conn) && ok(l.dir) && l.dogleg > 0) out.push(cblFakeLineV2(l.conn, {x:l.conn.x + l.dir.x * l.dogleg, y:l.conn.y + l.dir.y * l.dogleg}));
       });
+      out.forEach(function(fake){ tinted(fake, colors.line); });
       if(text && ok(textAt)){
         var h = height > 0 ? height : 2.5;
         // The MTEXT insertion is its top-left corner, or top-centre / top-right
@@ -23623,9 +23700,34 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         // keeps it, so a mirrored leader can send its text's insertion point.
         var fake = cblFakeTextV2(text, {x:textAt.x, y:textAt.y}, h, rotation * 180 / Math.PI);
         fake.p['71'] = [attach === 3 ? 3 : attach === 2 ? 2 : 1];
+        if(wide > 0) fake.p['41'] = [wide];
+        if(spacing > 0) fake.p['44'] = [spacing];
+        var styles = window.CBL_CAD_TEXT_STYLES_V1 || {}, styled = styleHandle && Object.keys(styles).filter(function(k){ return String(styles[k] && styles[k].handle || '').toUpperCase() === styleHandle; })[0];
+        if(styled) fake.p['7'] = [styled];
+        fake.p.__leaderAttach = holds;
+        tinted(fake, colors.text);
         out.push(fake);
       }
+      if(block){
+        var name = Object.keys(blocks).filter(function(k){ return blocks[k].recordHandle && blocks[k].recordHandle === block.handle; })[0];
+        if(name) out.push(tinted(cblFakeEntV2('LEADER_BLOCK', {'2':name, '10':block.x, '20':block.y, '41':block.sx, '42':block.sy, '50':block.turn * 180 / Math.PI}), colors.block));
+        if(name) out[out.length - 1].attrs = attrs;
+      }
       return out.length ? out : null;
+    }
+    // What an attribute definition in the block of a multileader shows there: its text
+    // from the leader, at its alignment point.
+    function cblLeaderAttributeV1(def, attrs){
+      var p = def.p || {}, handle = String(first(p, '5', '') || '').toUpperCase(), own = attrs.filter(function(a){ return a.handle === handle; })[0];
+      if(!own || (num(first(p, '70', 0), 0) & 1)) return null;
+      var across = num(first(p, '72', 0), 0), down = num(first(p, '74', 0), 0), held = (across || down) && across !== 3 && across !== 5 && p['11'] !== undefined && p['21'] !== undefined;
+      var q = Object.assign({}, p, {'1':[own.text], __leaderAttr:handle});
+      if(held){
+        q['10'] = p['11']; q['20'] = p['21'];
+        q.__align = across === 1 || across === 4 ? 'center' : across === 2 ? 'right' : undefined;
+        q.__base = across === 4 || down === 2 ? 'middle' : down === 3 ? 'top' : undefined;
+      }
+      return {type:'TEXT', p:q};
     }
     /* CBL_ENTITY_DISPLAY_V2_END */
 
@@ -23864,10 +23966,12 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           rot:rot,
           tw:textWidth,
           cblMTextAnchorV1:mtextAnchor || undefined,
-          cblTextAlign:textAlign,
+          cblTextAlign:textAlign || p.__align || undefined,
           cblLinePitchV1:type === 'MTEXT' && textLines.length > 1 ? pitch : undefined,
           cblWrapV1:wrap > 0 ? wrap : undefined,
-          cblTextBaseline:textBase,
+          cblLeaderAttachV1:p.__leaderAttach || undefined,
+          cblLeaderAttrV1:p.__leaderAttr || undefined,
+          cblTextBaseline:textBase || p.__base || undefined,
           cblShownStyleV1:String(first(p,'7','') || '') || undefined,
           cblShownWidthV1:(type === 'MTEXT' ? num((/\\W([\d.]+);/.exec(arr(p,'3').join('') + arr(p,'1').join('')) || [])[1], 0) : num(first(p,'41',0), 0)) || undefined,
           // The DWG height.
@@ -24131,6 +24235,16 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       }
       /* CBL_HATCH_POINT_CONVERT_V1_END */
 
+      // The block of a multileader, with the leader's texts for its attributes.
+      if(type === 'LEADER_BLOCK'){
+        var lblock = blocks[first(p,'2','')], lplace = makeInsertMatrix(ent, lblock);
+        var lctx = Object.assign({}, ctx, {matrix:ctx && ctx.matrix ? matMul(ctx.matrix, lplace) : lplace, color:resolveColor(ent, resolveLayerName(ent, ctx), ctx), rawAci:first(p,'62',null), rawTrueColor:first(p,'420',null), ownColors:true});
+        lblock.ents.forEach(function(be){
+          if(be.type === 'ATTDEF') be = cblLeaderAttributeV1(be, ent.attrs || []);
+          if(be) convertEnt(be, lctx, depth + 1);
+        });
+        return;
+      }
       if(type === 'LEADER' || type === 'MULTILEADER'){
         var leaderEnts = type === 'LEADER' ? cblLeaderEntsV2(p) : cblMultiLeaderEntsV2(p);
         if(leaderEnts){
@@ -39346,7 +39460,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       (Array.isArray(sourceManifest.entities)?sourceManifest.entities:[]).forEach(function(e){if(e&&e.handle!=null)sourceEntities[String(e.handle).trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'')||'0']=e;});
       (Array.isArray(sourceManifest.inserts)?sourceManifest.inserts:[]).forEach(function(e){if(e&&e.insertHandle!=null)sourceInserts[String(e.insertHandle).trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'')||'0']=e;});
       function sourceExpectedColorV1(shape){
-        if(!shape||!shape.sourcePath||sourceManifest.source!=='acadsharp-original-dwg'||typeof window.cblResolveOriginalEntityStyleV1!=='function')return '';
+        if(!shape||!shape.sourcePath||shape.cblOwnColorV1||sourceManifest.source!=='acadsharp-original-dwg'||typeof window.cblResolveOriginalEntityStyleV1!=='function')return '';
         var parts=String(shape.sourcePath).split('/'),key=String(parts[parts.length-1]).trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'')||'0',entity=sourceEntities[key];
         if(!entity)return '';
         var chain=[];parts.forEach(function(part){var k=String(part).trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'')||'0';if(sourceInserts[k])chain.push(sourceInserts[k]);});
@@ -39735,7 +39849,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var flat=flattenGroupsV1(list),owners=cblBlockOwnersV1(flat);
     flat.forEach(function(s){
       if(!s||typeof s!=='object')return;
-      if(cblIsBlockChildV1(s)&&!s.cblOwnerTypeV1&&cblSelectionTypeV1(s)!=='blockref'&&!s.cblAttribOwnerHandle){
+      if(cblIsBlockChildV1(s)&&(!s.cblOwnerTypeV1||s.cblLeaderBlockV1)&&cblSelectionTypeV1(s)!=='blockref'&&!s.cblAttribOwnerHandle){
         if(!cblPieceKeepsV1(s,'color',owners)){cblShowColorV1(s,String(hex).toLowerCase());s.cblInsertAci=c.aci!=null?c.aci:-1;}
         return;
       }
@@ -39791,11 +39905,11 @@ window.cblSnapResidueGateStatusV12 = function(){
     var owner=owners&&owners[cblBlockKeyV1(s)];
     if(what==='layer'){
       // A dimension is drawn anew: all of it is on the dimension's layer.
-      if(/^(DIMENSION|HATCH|LEADER|MULTILEADER)$/.test(String(s.cblOwnerTypeV1||owner&&owner.kind||'')))return false;
+      if(!s.cblLeaderBlockV1&&/^(DIMENSION|HATCH|LEADER|MULTILEADER)$/.test(String(s.cblOwnerTypeV1||owner&&owner.kind||'')))return false;
       if(String(s.cblRawLayer||s.rawLayerName||'0')!=='0')return true;
       return !s.cblOwnerTypeV1&&!!owner&&!!owner.layer&&!!s.cblInsertLayer&&!sameNameV1(s.cblInsertLayer,owner.layer);
     }
-    if(s.cblOwnerTypeV1)return false;
+    if(s.cblOwnerTypeV1&&!s.cblLeaderBlockV1)return false;
     if(what==='lineweight')return Number(s.cblRawLineWeight)!==-2;
     if(what==='linetype')return !/^byblock$/i.test(String(s.cblRawLinetype||s.cblRawLineType||''));
     return Number(s.cblRawAci)!==0||(s.cblRawTrueColor!=null&&s.cblRawTrueColor!=='')||(!!owner&&s.cblInsertAci!=null&&Number(s.cblInsertAci)!==owner.aci);
@@ -39821,7 +39935,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     flat.forEach(function(s){if(s&&cblSelectionTypeV1(s)==='blockref'&&!cblIsBlockChildV1(s))lay[cblBlockKeyV1(s)]=layers().filter(function(x){return Number(x.id)===Number(s.layId);})[0];});
     flat.forEach(function(s){
       var l=s&&layers().filter(function(x){return Number(x.id)===Number(s.layId);})[0];if(!l)return;
-      if(cblIsBlockChildV1(s)&&!s.cblOwnerTypeV1&&cblSelectionTypeV1(s)!=='blockref'){
+      if(cblIsBlockChildV1(s)&&(!s.cblOwnerTypeV1||s.cblLeaderBlockV1)&&cblSelectionTypeV1(s)!=='blockref'){
         if(!cblPieceKeepsV1(s,'color',owners)){s.cblInsertAci=256;cblShowColorV1(s,String((lay[cblBlockKeyV1(s)]||l).color||'#ffffff'));}
         return;
       }
@@ -39998,9 +40112,15 @@ window.cblSnapResidueGateStatusV12 = function(){
       // An update keeps the MTEXT (its line breaks are \P, its insertion point
       // the attachment point); an add makes a one-line TEXT where the text starts.
       // A new text with more lines is an MTEXT, placed by its top left corner.
-      var newMtext=!mode&&/\n/.test(textValue);
+      var newMtext=!mode&&(/\n/.test(textValue)||textEntity==='MTEXT'&&(n(s.cblWrapV1)>0||Array.isArray(s.cblMTextAnchorV1)&&s.cblMTextAnchorV1[0]>0));
       if(newMtext||mode&&textEntity==='MTEXT')textValue=textValue.replace(/\\/g,'\\\\').replace(/([{}])/g,'\\$1').replace(/\r?\n/g,'\\P');
       var textOp=Object.assign(base,{type:mode?'update':newMtext?'add_mtext':'add_text',handle:h,entity:textEntity,text:textValue,insert:mode||newMtext?textInsertV1(newMtext&&!Array.isArray(s.cblMTextAnchorV1)?Object.assign({},s,{cblMTextAnchorV1:[0,1]}):s):p(s.x,s.y),height:n(firstShapeValue(s,['size','height','textHeight'],250),250),rotation:shapeRotation(s),textStyle:String(s.textStyleName||s.textStyle||'STANDARD'),widthFactor:n(s.widthFactor,1),obliqueAngle:n(s.obliqueAngle,0),clientShapeId:mode?'':ensureClientShapeIdV1(s)});
+      if(newMtext){
+        var side=Array.isArray(s.cblMTextAnchorV1)?Math.round(n(s.cblMTextAnchorV1[0])*2):0,spacing=n(s.cblLinePitchV1,5/3)*3/5;
+        if(side>0)textOp.attachment=1+side;
+        if(n(s.cblWrapV1)>0)textOp.width=n(s.cblWrapV1);
+        if(spacing>0&&Math.abs(spacing-1)>1e-9)textOp.lineSpacing=spacing;
+      }
       if(mode){
         // Imported DWG text carries no style fields; sending the defaults
         // would reset e.g. 돋움체/width 0.9 to STANDARD/1.  Omit what the
@@ -40054,6 +40174,10 @@ window.cblSnapResidueGateStatusV12 = function(){
       if(a.aci!==b.aci||(a.trueColor==null?null:a.trueColor)!==(b.trueColor==null?null:b.trueColor)){put('aci',b.aci);put('trueColor',b.trueColor==null?null:b.trueColor);}
       if(a.linetype!==b.linetype)put('linetype',b.linetype);
       if(q[1].cblDimTextEditedV1&&String(q[0].text||'')!==String(q[1].text||''))put('dimensionText',String(q[1].text||''));
+      if(q[1].cblLeaderTextEditedV1&&String(q[0].text||'')!==String(q[1].text||'')){
+        if(q[1].cblLeaderAttrV1){(out.leaderAttributes||(out.leaderAttributes={}))[q[1].cblLeaderAttrV1]=String(q[1].text||'');any=true;}
+        else{put('leaderText',String(q[1].text||''));put('leaderTextAt',textInsertV1(q[1]));}
+      }
       if(a.lineweight!==b.lineweight)put('lineweight',b.lineweight);
     });
     return clash?false:any?out:null;
@@ -40070,7 +40194,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // render-only pieces get display values rewritten after the open (linetype
   // "Continuous" -> "solid", dimension text rotation) that are never saved.
   function cblShapeSimilarityV1(pairs,geometryOnly){
-    var src=[],dst=[],sizes=[],bulges=[],arcs=[],texts=[],dimNumbers=[],ok=true;
+    var src=[],dst=[],sizes=[],bulges=[],arcs=[],texts=[],dimNumbers=[],edited=[],ok=true;
     function textPoints(s){var r=shapeRotation(s),half=n(s.tw,0)/2;return {insert:[n(s.x),n(s.y)],mid:[n(s.x)+Math.cos(r)*half,n(s.y)+Math.sin(r)*half]};}
     function arcPoints(s){var a1=n(firstShapeValue(s,['startAngle','a1'],0)),a2=n(firstShapeValue(s,['endAngle','a2'],0)),span=((a2-a1)%(2*Math.PI)+2*Math.PI)%(2*Math.PI),r=n(s.r),cx=n(s.cx),cy=n(s.cy),at=function(t){return [cx+r*Math.cos(t),cy+r*Math.sin(t)];};return {ends:[at(a1),at(a2)],mid:at(a1+span/2)};}
     (pairs||[]).forEach(function(pr){
@@ -40082,12 +40206,14 @@ window.cblSnapResidueGateStatusV12 = function(){
       else if(t==='hatchfill'){if((a.pts||[]).length!==4||(b.pts||[]).length!==4){ok=false;return;}a.pts.forEach(function(q,i){src.push([n(q.x),n(q.y)]);dst.push([n(b.pts[i].x),n(b.pts[i].y)]);});}
       else if(t==='circle'){src.push([n(a.cx),n(a.cy)]);dst.push([n(b.cx),n(b.cy)]);if(!a.cblFromPoint)sizes.push([n(a.r),n(b.r)]);}
       else if(t==='arc'){src.push([n(a.cx),n(a.cy)]);dst.push([n(b.cx),n(b.cy)]);sizes.push([n(a.r),n(b.r)]);arcs.push([arcPoints(a),arcPoints(b)]);src.push(arcPoints(a).mid);dst.push(arcPoints(b).mid);}
-      else if(t==='text'||t==='mtext'){var ta=String(a.text||a.content||''),tb=String(b.text||b.content||'');if(ta!==tb&&!(geometryOnly&&b.cblDimTextEditedV1)){if(!(geometryOnly&&a.cblDimScalableV1)){ok=false;return;}dimNumbers.push([ta,tb]);}texts.push([textPoints(a),textPoints(b)]);sizes.push([n(firstShapeValue(a,['size','height','textHeight'],0)),n(firstShapeValue(b,['size','height','textHeight'],0))]);}
+      else if(t==='text'||t==='mtext'){var ta=String(a.text||a.content||''),tb=String(b.text||b.content||'');if(ta!==tb&&geometryOnly&&b.cblLeaderTextEditedV1){edited.push([textInsertV1(a),textInsertV1(b)]);sizes.push([n(a.size),n(b.size)]);return;}if(ta!==tb&&!(geometryOnly&&b.cblDimTextEditedV1)){if(!(geometryOnly&&a.cblDimScalableV1)){ok=false;return;}dimNumbers.push([ta,tb]);}texts.push([textPoints(a),textPoints(b)]);sizes.push([n(firstShapeValue(a,['size','height','textHeight'],0)),n(firstShapeValue(b,['size','height','textHeight'],0))]);}
       else ok=false;
     });
     if(!ok)return null;
     // Only texts: their insertion points carry the move (a lone text cannot show a rotation).
     if(!src.length)texts.forEach(function(z){src.push(z[0].insert);dst.push(z[1].insert);});
+    // A multileader's edited text is saved where it is; it says something only without a leader.
+    if(!src.length)edited.forEach(function(z){src.push(z[0]);dst.push(z[1]);});
     if(!src.length)return null;
     var extent=1;src.concat(dst).forEach(function(q){extent=Math.max(extent,Math.abs(q[0]),Math.abs(q[1]));});
     var tol=1e-7*extent+1e-6,far=0,fd=0;
@@ -40288,7 +40414,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     // when the mirror does not just turn the text around.
     function ownedTextLocationV1(type,sim,pieces,op){
       if(type!=='MULTILEADER'||!sim.mirror)return op;
-      var text=pieces.filter(function(q){return Array.isArray(q.cblMTextAnchorV1);})[0];
+      var text=pieces.filter(function(q){return q.cblLeaderAttachV1||Array.isArray(q.cblMTextAnchorV1)&&!q.cblLeaderBlockV1;})[0];
       if(text){op.textLocation=textInsertV1(text);op.textRotation=shapeRotation(text);}
       return op;
     }
@@ -41218,7 +41344,7 @@ window.cblSnapResidueGateStatusV12 = function(){
  window.cblApplyOriginalSourceStyleAuditV1=function(shapes,manifest){
   if(!manifest||manifest.source!=='acadsharp-original-dwg')throw new Error('독립 원본 layer manifest가 없습니다.');
   var em=by(rows(manifest.entities),'handle'),ls=layersOf(manifest),ins=by(rows(manifest.inserts),'insertHandle'),counts={},paths={},ids={},missing=0,dup=0,compared=0,pre=0,samples=[];
-  rows(shapes).forEach(function(s){if(!s||!s.sourcePath)return;var sourcePath=String(s.sourcePath);paths[sourcePath]=(paths[sourcePath]||0)+1;var parts=sourcePath.split('/'),h=norm(parts[parts.length-1]),e=em[h];if(!e){missing++;return;}var role=String(s.primitiveRole||s.rawDxfType||s.type||'shape').toUpperCase(),ck=sourcePath+'|'+role,idx=counts[ck]||0;counts[ck]=idx+1;var rid=sourcePath+'/'+role+'/'+idx;if(ids[rid])dup++;ids[rid]=1;s.cblRenderIdentity=rid;var r=resolve({entity:e,layerManifest:manifest,insertChain:parentChain(sourcePath,ins)}),client=String(s.stroke||s.color||'').toLowerCase(),expected=String(r.effectiveColor).toLowerCase();compared++;if(client!==expected){pre++;if(samples.length<50)samples.push({sourcePath:sourcePath,handleChain:sourcePath,entityType:e.entityType,text:String(s.text||s.content||''),rawLayer:r.rawLayer,rawAci:r.rawAci,rawTrueColor:r.rawTrueColor,expectedColor:expected,clientColor:client,colorReason:r.colorReason});}Object.assign(s,{cblRawLayer:r.rawLayer,cblRawAci:r.rawAci,cblRawTrueColor:r.rawTrueColor,cblRawLinetype:r.rawLinetype,cblRawLineType:r.rawLinetype,cblEffectiveColor:expected,cblEffectiveLinetype:r.effectiveLinetype,cblColorResolved:true,cblLineType:r.effectiveLinetype,lineType:r.effectiveLinetype,linetype:r.effectiveLinetype,dash:r.effectiveLinetype,stroke:expected,color:expected});if(s.textCol)s.textCol=expected;});
+  rows(shapes).forEach(function(s){if(!s||!s.sourcePath)return;var sourcePath=String(s.sourcePath);paths[sourcePath]=(paths[sourcePath]||0)+1;var parts=sourcePath.split('/'),h=norm(parts[parts.length-1]),e=em[h];if(!e){missing++;return;}var role=String(s.primitiveRole||s.rawDxfType||s.type||'shape').toUpperCase(),ck=sourcePath+'|'+role,idx=counts[ck]||0;counts[ck]=idx+1;var rid=sourcePath+'/'+role+'/'+idx;if(ids[rid])dup++;ids[rid]=1;s.cblRenderIdentity=rid;var r=resolve({entity:e,layerManifest:manifest,insertChain:parentChain(sourcePath,ins)});if(s.cblOwnColorV1)r=Object.assign({},r,s.cblOwnColorV1);var client=String(s.stroke||s.color||'').toLowerCase(),expected=String(r.effectiveColor).toLowerCase();compared++;if(client!==expected){pre++;if(samples.length<50)samples.push({sourcePath:sourcePath,handleChain:sourcePath,entityType:e.entityType,text:String(s.text||s.content||''),rawLayer:r.rawLayer,rawAci:r.rawAci,rawTrueColor:r.rawTrueColor,expectedColor:expected,clientColor:client,colorReason:r.colorReason});}Object.assign(s,{cblRawLayer:r.rawLayer,cblRawAci:r.rawAci,cblRawTrueColor:r.rawTrueColor,cblRawLinetype:r.rawLinetype,cblRawLineType:r.rawLinetype,cblEffectiveColor:expected,cblEffectiveLinetype:r.effectiveLinetype,cblColorResolved:true,cblLineType:r.effectiveLinetype,lineType:r.effectiveLinetype,linetype:r.effectiveLinetype,dash:r.effectiveLinetype,stroke:expected,color:expected});if(s.textCol)s.textCol=expected;});
   rows(window.layers).forEach(function(l){var x=ls[String(l&&l.name||'').toLowerCase()];if(!x)return;Object.assign(l,{cblRawAci:x.rawAci,cblSignedAci:x.signedAci,cblRawTrueColor:x.trueColor,cblRawLineType:x.linetype,cblRawLineWeight:x.lineweight,color:layerColor(x),aci:x.rawAci,trueColor:x.trueColor,lineType:x.linetype,linetype:x.linetype,cblLineType:x.linetype,cblRawLineType:x.linetype,visible:!x.off&&!x.frozen,locked:!!x.locked});});
   var audit={source:'original-dwg-independent-metadata',originalLayerCount:rows(manifest.layers).length,clientLayerCount:rows(window.layers).length,layerMatchedCount:rows(manifest.layers).filter(function(x){return !!ls[String(x.name||'').toLowerCase()];}).length,missingLayers:rows(manifest.layers).filter(function(x){return !ls[String(x.name||'').toLowerCase()];}).map(function(x){return x.name;}),extraLayers:rows(window.layers).filter(function(x){return !ls[String(x.name||'').toLowerCase()];}).map(function(x){return x.name;}),originalEntityCount:rows(manifest.entities).length,mappedEntityCount:compared,sourcePathMissingCount:missing,duplicateSourcePathCount:Object.keys(paths).filter(function(k){return paths[k]>1;}).length,duplicateRenderIdentityCount:dup,scientificHandleCount:0,byLayerCount:0,byBlockCount:0,explicitAciCount:0,trueColorCount:0,nestedInsertCount:0,unresolvedInsertCount:0,blockDefinitionCount:rows(manifest.blocks).length,blockChildCount:Number((manifest.counts||{}).blockChildren||0),dimensionOverrideCount:rows(manifest.dimstyles).length,colorComparedCount:compared,preApplyColorMismatchCount:pre,colorMismatchCount:0,colorMismatchSamples:samples,linetypeMismatchCount:0,lineweightMismatchCount:0,renderIdentityDuplicateCount:dup};
   rows(shapes).forEach(function(s){var a=parseInt(s&&s.cblRawAci,10);if(a===0)audit.byBlockCount++;else if(a===256||!Number.isFinite(a))audit.byLayerCount++;else audit.explicitAciCount++;if(s&&s.cblRawTrueColor!=null)audit.trueColorCount++;if(String(s&&s.sourcePath||'').split('/').length>1)audit.nestedInsertCount++;});
@@ -43762,6 +43888,8 @@ body.cbl-edit-v2 #c2d{cursor:none!important}
   // A part of an imported dimension as an object of its own.
   function loose(s){
     var c=cblMakeStandaloneShapeV1(cloneJ(s));
+    // The text of a multileader is an MTEXT as it stands.
+    if(c.cblLeaderAttachV1){delete c.cblLeaderAttachV1;delete c.cblLeaderTextEditedV1;return c;}
     if(c.type==='text'||c.type==='mtext'){
       var h=Math.abs(num(c.size)),w=num(c.tw)||textWidth(c.text,h,c),a=num(c.rot),al=c.cblTextAlign||c.textAlign,bl=c.cblTextBaseline||c.textBaseline;
       var dx=al==='center'?-w/2:al==='right'?-w:0,dy=bl==='middle'?-h*0.36:bl==='top'||bl==='hanging'?-h*0.8:bl==='bottom'?h*0.2:0;

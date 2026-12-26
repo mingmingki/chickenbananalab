@@ -1,14 +1,14 @@
 {
-  "release": "acadsharp-runtime-20261226",
-  "built_from": "tools/cbl_acadsharp_poc/Program.cs + the 12 fork patches (apply_acadsharp_region_minsert_patch.sh), 2026-12-26",
+  "release": "acadsharp-runtime-20261226b",
+  "built_from": "tools/cbl_acadsharp_poc/Program.cs + the 14 fork patches (apply_acadsharp_region_minsert_patch.sh), 2026-12-26",
   "platforms": {
     "linux-x64": {
       "asset": "CblAcadSharpPoc-linux-x64.bin",
-      "sha256": "a42b877b7e49e4ff6961e974db1eef71705e4ae21404623e286be429c2f8fe4c"
+      "sha256": "027e6fb3f24eb82e1c30147310411af856682b5344fdb182eefc9d726d71a869"
     },
     "macos-arm64": {
       "asset": "CblAcadSharpPoc-macos-arm64.bin",
-      "sha256": "f80371a10c31c85311debd229574bf9bdbc63b0b4b2c1e381239b46db6d0f013"
+      "sha256": "631232d1035ef59719424d408401dd7d0c2d7bde1a374dea927fc0a9d3d63581"
     }
   }
 }
