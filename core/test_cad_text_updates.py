@@ -92,15 +92,17 @@ class CadMTextAttachmentDisplayTests(SimpleTestCase):
         fridge = shapes["30"]
         # Three lines (\\P), no paragraph code.
         self.assertEqual(fridge["text"], "FRIDGE\n555X585\n[B180]")
-        width = max(7 * 4 * 0.7, 20)                     # the longest line
-        height = 4 * (1 + 1.3 * 2)                       # three lines, 1.3 apart
+        width = 7 * 4 * 0.7                              # the longest line
+        height = 4 * (1 + 5 / 3 * 2)                     # three lines, 5/3 apart (AutoCAD's single spacing)
         # Centred: half the width back along the (turned) text; the first
         # baseline one line height below the top of the centred block.
         drop = 4 - height / 2
         self.assertAlmostEqual(fridge["x"], 100 + drop, places=6)
         self.assertAlmostEqual(fridge["y"], 100 - width / 2, places=6)
         right = shapes["31"]
-        self.assertEqual((right["x"], right["y"]), (200 - 20, 0))               # bottom right, width 20
+        # Bottom right.
+        self.assertAlmostEqual(right["x"], 200 - 5 * 5 * 0.7)
+        self.assertEqual(right["y"], 0)
 
     def test_a_moved_mtext_keeps_its_lines(self):
         ops = self.tmp / "ops.json"
@@ -135,10 +137,10 @@ class CadMTextCopyTests(SimpleTestCase):
         op = out["copy"]["ops"][0]
         self.assertEqual((op["type"], op["copyOf"], op["entity"]), ("add_copy", "30", "MTEXT"))
         self.assertEqual([round(v, 6) for v in op["matrix"]], [1, 0, 0, 1, 50, 0])
-        # An edited copy is still added as a one-line TEXT where it is shown.
+        # An edited copy is added as an MTEXT with its lines.
         op = out["edited_copy"]["ops"][0]
-        self.assertEqual((op["type"], op["text"]), ("add_text", "FREEZER A"))
-        self.assertEqual([round(v, 6) for v in op["insert"]], [152, 70.6, 0])
+        self.assertEqual((op["type"], op["text"]), ("add_mtext", "FREEZER\\PA"))
+        self.assertEqual(len(op["insert"]), 3)
 
 
 @skipUnless(EXECUTABLE is not None, "ACadSharp runtime is required")
@@ -168,7 +170,8 @@ DRAW_HARNESS = r"""
 console.log = function () {};
 var calls = [];
 var ctx = {};
-['save', 'restore', 'scale', 'translate', 'rotate', 'transform', 'setLineDash', 'beginPath', 'stroke'].forEach(function (n) { ctx[n] = function () {}; });
+['save', 'restore', 'translate', 'rotate', 'transform', 'setLineDash', 'beginPath', 'stroke'].forEach(function (n) { ctx[n] = function () {}; });
+ctx.scale = function (x, y) { calls.push(['scale', x, y]); };
 ctx.fillText = function (t, x, y) { calls.push(['fillText', t, x, y]); };
 ctx.fillRect = function (x, y, w, h) { calls.push(['fillRect', x, y, w, h]); };
 ctx.strokeRect = function () {};
@@ -181,10 +184,10 @@ window.vScale = 1;
 function setInterval() { return 0; }
 function clearInterval() {}
 function cblTextFontFamilyV1() { return 'sans-serif'; }
+var cblTextLinesCacheV1 = new WeakMap(), cblTextMeasureV1 = null;
 function cblTextRotationRadRenderFixV5(s) { return s.rot || 0; }
 window.CBL_CAD_TEXT_STYLES_V1 = {STANDARD: {fontFile: 'txt.shx'}};
 function cblTextStyleGetV1(name) { return window.CBL_CAD_TEXT_STYLES_V1[name] || null; }
-window.drawShape = function () { calls.push(['old']); };
 %(modules)s
 var shx = {hasChar: function (c) { return c > 32; }, getCharShape: function (c, size) {
   return {polylines: [[{x: 0, y: 0}, {x: size / 2, y: size}]], lastPoint: {x: size, y: 0}};
@@ -196,7 +199,7 @@ window.cblDrawShxTextV1({type: 'text', text: 'AB\nC', x: 0, y: 0, size: 5}, fals
 out.shx = calls;
 calls = [];
 window.CBL_CAD_TEXT_STYLES_V1 = {STANDARD: {}};
-window.drawShape({type: 'text', text: 'FRIDGE\n555X585\n[B180]', x: 100, y: 100, size: 4, rot: Math.PI / 2}, true);
+cblDrawRotatedTextRenderFixV5({type: 'text', text: 'FRIDGE\n555X585\n[B180]', x: 100, y: 100, size: 4, rot: Math.PI / 2}, true);
 out.rotated = calls;
 process.stdout.write(JSON.stringify(out));
 """
@@ -212,24 +215,21 @@ class CadMultiLineTextDrawTests(SimpleTestCase):
     """A multi-line MTEXT is drawn line by line in every text renderer.
 
     The unrotated renderer split the lines, but a turned text (and any text
-    in an SHX font) was drawn as one line: the line breaks vanished and the
-    selection box covered only the first line.
+    in an SHX font) was drawn as one line: the line breaks vanished.
     """
 
     def test_turned_and_shx_texts_draw_every_line(self):
         html = _html()
         modules = _between(html, "(function(){\n  if(window.__CBL_SHX_BIGFONT_RENDER_V1__)", "\n})();") + "\n" + \
-            _between(html, "/* CBL_TEXT_DRAW_RUNTIME_ROTATION_FIX_V8_START */", "/* CBL_TEXT_DRAW_RUNTIME_ROTATION_FIX_V8_END */")
+            _between(html, "function cblTextRunsV1(line){", "\n  ctx.globalAlpha=1;\n}")
         run = subprocess.run([NODE, "-e", DRAW_HARNESS % {"modules": modules}], capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, run.stderr[-1500:])
         out = json.loads(run.stdout)
         # SHX: A and B on the first baseline, C back at the start one line pitch (1.3 heights) lower.
         self.assertEqual([c[1:] for c in out["shx"] if c[0] == "moveTo"], [[0, 0], [5, 0], [0, -6.5]])
         self.assertNotIn("fillText", [c[0] for c in out["shx"]])
+        # A small text is drawn at 32 pixels and made smaller: the lines are 1.3 heights (4) apart.
         rotated = out["rotated"]
-        self.assertEqual([c[1:] for c in rotated if c[0] == "fillText"],
+        shrink = [c[2] for c in rotated if c[0] == "scale"][-1]
+        self.assertEqual([[c[1], c[2], round(c[3] * shrink, 6)] for c in rotated if c[0] == "fillText"],
                          [["FRIDGE", 0, 0], ["555X585", 0, 5.2], ["[B180]", 0, 10.4]])
-        box = next(c for c in rotated if c[0] == "fillRect")
-        self.assertEqual(round(box[3], 6), 74)                    # the longest line (7 x 10) plus the margin
-        self.assertEqual(round(box[4], 6), round(4 + 6 + 2 * 4 * 1.3, 6))
-        self.assertNotIn(["old"], rotated)

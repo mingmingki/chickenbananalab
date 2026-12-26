@@ -76,9 +76,5 @@ class CadOffsetPolylineTests(SimpleTestCase):
         result = self.offset(_poly([(0, 0), (100, 0)]), 5)
         self.assertNotIn("handle", result)
 
-    def test_offset_dialog_handles_polylines_and_arcs(self):
-        html = _html()
-        dialog = html[html.index("function offsetDialog(){"):]
-        dialog = dialog[:dialog.index("\n}\n")]
-        self.assertIn("cblOffsetPolylineV1(s,dist)", dialog)
-        self.assertIn("s.type==='arc'", dialog)
+    def test_the_button_starts_the_offset_command(self):
+        self.assertIn("function offsetDialog(){cblEditV2.start('O');}", _html())

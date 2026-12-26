@@ -7582,7 +7582,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>블록 속성(ATTRIB) 문자 편집</li><li>객체 하나의 선두께 저장 (레이어 패널에서 레이어 선두께로 바꿔 주세요)</li><li>해치·치수·다른 블록이 들어간 블록 만들기</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>배치(종이) 공간의 도면 보기와 편집, 외부 참조(XREF) 도면 표시</li><li>다중 지시선(MULTILEADER) 글자 고치기, 3D 객체 편집</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
@@ -8508,6 +8508,21 @@ def _cbl_free_dwg_converted_name_v1(name):
     return (stem or "drawing") + ".dwg"
 
 
+class _CBLUnreadableDrawing(RuntimeError):
+    """The file itself cannot be opened; the message is for the user."""
+
+
+def _cbl_free_dwg_check_version_v1(data):
+    """Refuse what is no DWG, or one from before R13, before running the converter."""
+    version = bytes(data[:6])
+    if not version.startswith(b"AC") or not version[2:].isdigit():
+        if version.startswith((b"MC0", b"AC")):
+            raise _CBLUnreadableDrawing("아주 오래된 DWG 형식이라 열 수 없습니다. AutoCAD에서 2000 이후 형식으로 다시 저장한 뒤 열어 주세요.")
+        raise _CBLUnreadableDrawing("DWG 도면 파일이 아니거나 손상된 파일입니다. 파일을 다시 확인해 주세요.")
+    if int(version[2:]) < 1012:
+        raise _CBLUnreadableDrawing("아주 오래된 DWG 형식(AutoCAD R12 이전)이라 열 수 없습니다. AutoCAD에서 2000 이후 형식으로 다시 저장한 뒤 열어 주세요.")
+
+
 @_cbl_csrf_exempt
 @_cbl_gzip_page
 def cblcad_free_dwg_local_api(request):
@@ -8561,6 +8576,7 @@ def cblcad_free_dwg_local_api(request):
                         "dxf_dropped_objects": dxf_report.get("dropped") or {},
                     }
                 else:
+                    _cbl_free_dwg_check_version_v1(upload_data)
                     source.write_bytes(upload_data)
                 # One runtime run writes the DXF and the --metadata JSON from a
                 # single DWG read (a second read took ~2 s on large plans).
@@ -8568,7 +8584,10 @@ def cblcad_free_dwg_local_api(request):
                     [str(executable), "--dxf", str(source), str(output), str(metadata_path)], timeout=600)
                 if run.returncode != 0 or not output.is_file() or not _cbl_free_dwg_local_valid_dxf_v1(output):
                     detail = run.stderr.decode("utf-8", errors="replace")[-1200:]
-                    raise RuntimeError("ACadSharp full DXF 변환 실패: " + detail)
+                    _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_LOCAL endpoint=free-dwg-local event=convert_failed bytes=%s detail=%s",
+                                             len(upload_data), detail[-600:])
+                    raise _CBLUnreadableDrawing("이 도면은 열 수 없습니다. 파일이 손상됐는지 확인해 주세요. "
+                                                "AutoCAD에서 RECOVER로 고치거나 다른 버전으로 다시 저장하면 열릴 수 있습니다.")
                 dxf_bytes = output.read_bytes()
                 source_metadata = _cbl_json.loads(metadata_path.read_text(encoding="utf-8", errors="replace"), strict=False)
                 if source_metadata.get("status") != "read":
@@ -8602,6 +8621,12 @@ def cblcad_free_dwg_local_api(request):
                                   **payload}, json_dumps_params={"ensure_ascii": False})
     except _CBLAcadSharpBusy as exc:
         return _cbl_JsonResponse({"ok": False, "busy": True, "oda_executed": False, "error": str(exc)}, status=503)
+    except _CBLUnreadableDrawing as exc:
+        return _cbl_JsonResponse({"ok": False, "oda_executed": False, "error": str(exc)}, status=422)
+    except _cbl_subprocess.TimeoutExpired:
+        _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_LOCAL endpoint=free-dwg-local event=timeout")
+        return _cbl_JsonResponse({"ok": False, "oda_executed": False,
+                                  "error": "도면이 너무 커서 여는 데 시간이 초과됐습니다. 필요 없는 부분을 정리(PURGE)한 뒤 다시 열어 주세요."}, status=504)
     except Exception as exc:
         _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_LOCAL endpoint=free-dwg-local event=error oda_executed=0 error=%s", str(exc)[:300])
         return _cbl_JsonResponse({"ok": False, "oda_executed": False, "error": str(exc)}, status=500)
@@ -8870,15 +8895,22 @@ def _cbl_free_dwg_save_local_json_v1(path, dwgread):
     return parsed
 
 
+# ACadSharp's names of the dimension kinds and LibreDWG's.
+_CBL_DWG_DIMENSION_TYPES_V1 = {
+    "DIMENSIONALIGNED": "DIMENSION_ALIGNED",
+    "DIMENSIONLINEAR": "DIMENSION_LINEAR",
+    "DIMENSIONANGULAR": "DIMENSION_ANGULAR",
+    "DIMENSIONANGULAR2LINE": "DIMENSION_ANG2LN",
+    "DIMENSIONANGULAR3PT": "DIMENSION_ANG3PT",
+    "DIMENSIONRADIUS": "DIMENSION_RADIUS",
+    "DIMENSIONDIAMETER": "DIMENSION_DIAMETER",
+    "DIMENSIONORDINATE": "DIMENSION_ORDINATE",
+}
+
+
 def _cbl_free_dwg_acadsharp_json_v1(report):
     """An ACadSharp metadata report in the LibreDWG JSON shape the save checks use."""
-    type_map = {
-        "DIMENSIONALIGNED": "DIMENSION_ALIGNED",
-        "DIMENSIONLINEAR": "DIMENSION_LINEAR",
-        "DIMENSIONANGULAR": "DIMENSION_ANGULAR",
-        "DIMENSIONRADIUS": "DIMENSION_RADIUS",
-        "DIMENSIONDIAMETER": "DIMENSION_DIAMETER",
-    }
+    type_map = _CBL_DWG_DIMENSION_TYPES_V1
     objects = []
     for layer in report.get("layers", []):
         objects.append({
@@ -9093,7 +9125,7 @@ def _cbl_normalize_free_dwg_ops_v1(original_json, ops):
             raise _CBLFreeDwgSaveValidationError(
                 f"편집 명령 {op_index}의 형식이 올바르지 않습니다.")
         kind = str(raw.get("type", "")).strip().lower()
-        if kind not in {"delete", "update", "move", "transform"}:
+        if kind not in {"delete", "update", "move", "transform", "set_properties"}:
             normalized.append(raw)
             continue
         handle = _cbl_normalize_dwg_handle_v1(
@@ -9202,11 +9234,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             "LINEENTITY": "LINE",
             "TEXTENTITY": "TEXT",
             "MTEXTENTITY": "MTEXT",
-            "DIMENSIONALIGNED": "DIMENSION_ALIGNED",
-            "DIMENSIONLINEAR": "DIMENSION_LINEAR",
-            "DIMENSIONANGULAR": "DIMENSION_ANGULAR",
-            "DIMENSIONRADIUS": "DIMENSION_RADIUS",
-            "DIMENSIONDIAMETER": "DIMENSION_DIAMETER",
+            **_CBL_DWG_DIMENSION_TYPES_V1,
         }.get(raw, raw)
 
     def entities(document):
@@ -9335,11 +9363,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         result = {}
         aliases = {
             "TEXTENTITY": "TEXT",
-            "DIMENSIONLINEAR": "DIMENSION_LINEAR",
-            "DIMENSIONALIGNED": "DIMENSION_ALIGNED",
-            "DIMENSIONANGULAR": "DIMENSION_ANGULAR",
-            "DIMENSIONRADIUS": "DIMENSION_RADIUS",
-            "DIMENSIONDIAMETER": "DIMENSION_DIAMETER",
+            **_CBL_DWG_DIMENSION_TYPES_V1,
         }
         for key, value in raw.items():
             canonical = aliases.get(str(key).upper(), str(key).upper())
@@ -9406,8 +9430,50 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         "add_text": "TEXT",
         "add_mtext": "MTEXT",
         "add_hatch": "HATCH",
+        "add_ellipse": "ELLIPSE",
+        "add_spline": "SPLINE",
+        "add_leader": "LEADER",
+        "add_point": "POINT",
         "add_insert": "INSERT",
     }
+    def dimension_block_counts(op):
+        """What the writer puts in the block of a dimension: the editor's picture of it."""
+        picture = op.get("picture")
+        if not isinstance(picture, dict):
+            return {"LINE": 3, "MTEXT": 1, "POINT": 4, "SOLID": 2}
+        size = lambda name: len(picture.get(name) or [])
+        return {"LINE": size("lines"), "ARC": size("arcs"), "SOLID": size("heads"), "LWPOLYLINE": size("dots"),
+                "POINT": size("points"), "MTEXT": 1 if picture.get("text") else 0}
+
+    def dimension_entity_type(op):
+        return {
+            "linear": "DIMENSION_LINEAR", "angular": "DIMENSION_ANG3PT",
+            "radius": "DIMENSION_RADIUS", "diameter": "DIMENSION_DIAMETER",
+        }.get(str(op.get("dimensionKind", "aligned")).lower(), "DIMENSION_ALIGNED")
+
+    def add_copied_object(op, source_block, op_index, kind):
+        """Count the clone an add_copy makes, and return the source's type."""
+        target = canonical_ref(op.get("copyOf"))
+        copied_from = restore_json if op.get("fromOpened") is True else original_json
+        if copied_from is None:
+            raise RuntimeError("저장 검증 실패: 되돌린 객체의 처음 연 도면이 없습니다.")
+        source = next((item for item in entities(copied_from) if handle(item) == target), None)
+        if source is None:
+            raise RuntimeError(f"저장 검증 실패: 복사 원본 handle을 찾지 못했습니다: {op.get('copyOf')}")
+        source_type = source.get("entity")
+        raw_type = str(source_type or "").upper()
+        raw_type = unsupported_names.get(raw_type, raw_type)
+        copied_unsupported[raw_type] = copied_unsupported.get(raw_type, 0) + 1
+        add_delta(source_type, 1, op_index, kind)
+        if canonical_entity_type(source_type).startswith("DIMENSION"):
+            structural_ops["add_dimension"] = True
+            # The writer names the source's block; its contents are counted
+            # from the original file, once more for the copy.
+            for item in (copied_from.get("acadsharpEntities") or []):
+                if source_block and str(item.get("space") or "") == "block:" + str(source_block):
+                    add_delta(item.get("type"), 1, op_index, kind)
+        return source_type
+
     for op_index, op in enumerate(ops or []):
         kind = str(op.get("type", "")).lower()
         entity_type = operation_entity_types.get(kind)
@@ -9430,59 +9496,55 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                 }), 0) + 1
         elif kind == "add_dimension":
             structural_ops["add_dimension"] = True
-            # ACadSharp materializes a DIMENSION's anonymous definition block
-            # when Dimension.UpdateBlock() is called.  LibreDWG therefore
-            # reports the new dimension together with its generated BLOCK /
-            # ENDBLK and visible helper geometry.  These are part of the one
-            # requested dimension, not loss or mutation of source entities.
-            dimension_kind = str(op.get("dimensionKind", "aligned")).lower()
-            dimension_entity = "DIMENSION_LINEAR" if dimension_kind == "linear" else "DIMENSION_ALIGNED"
-            generated = {
-                dimension_entity: 1,
-                "LINE": 3,
-                "MTEXT": 1,
-                "POINT": 4,
-                "SOLID": 2,
-            }
-            for generated_type, amount in generated.items():
+            # The writer materializes the DIMENSION's anonymous block, so the
+            # new dimension comes with its BLOCK / ENDBLK and what it shows.
+            # These are part of the one requested dimension, not loss or
+            # mutation of source entities.
+            dimension_entity = dimension_entity_type(op)
+            add_delta(dimension_entity, 1, op_index, kind)
+            for generated_type, amount in dimension_block_counts(op).items():
                 add_delta(generated_type, amount, op_index, kind)
             add_semantic_delta(dimension_entity, 1)
+        elif kind == "update" and isinstance(op.get("picture"), dict):
+            # An edited dimension drawn in the editor gets its block anew.
+            structural_ops["add_dimension"] = True
+            applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
+            entry = applied[op_index] if op_index < len(applied) and isinstance(applied[op_index], dict) else {}
+            for item in (original_json.get("acadsharpEntities") or []):
+                if entry.get("sourceBlock") and str(item.get("space") or "") == "block:" + str(entry["sourceBlock"]):
+                    add_delta(item.get("type"), -1, op_index, kind)
+            for generated_type, amount in dimension_block_counts(op).items():
+                add_delta(generated_type, amount, op_index, kind)
         elif kind == "add_copy":
             # A copy of an existing entity: one more of its kind (a copied
             # DIMENSION also brings its own anonymous block).  An object an
             # earlier save deleted is copied from the drawing as opened.
-            target = canonical_ref(op.get("copyOf"))
-            copied_from = restore_json if op.get("fromOpened") is True else original_json
-            if copied_from is None:
-                raise RuntimeError("저장 검증 실패: 되돌린 객체의 처음 연 도면이 없습니다.")
-            source = next((item for item in entities(copied_from) if handle(item) == target), None)
-            if source is None:
-                raise RuntimeError(f"저장 검증 실패: 복사 원본 handle을 찾지 못했습니다: {op.get('copyOf')}")
-            source_type = source.get("entity")
-            raw_type = str(source_type or "").upper()
-            raw_type = unsupported_names.get(raw_type, raw_type)
-            copied_unsupported[raw_type] = copied_unsupported.get(raw_type, 0) + 1
-            add_delta(source_type, 1, op_index, kind)
-            add_semantic_delta(source_type, 1)
-            if canonical_entity_type(source_type).startswith("DIMENSION"):
-                structural_ops["add_dimension"] = True
-                # The writer names the source's block; its contents are counted
-                # from the original file, once more for the copy.
-                applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
-                source_block = str((applied[op_index] or {}).get("sourceBlock") or "") if op_index < len(applied) and isinstance(applied[op_index], dict) else ""
-                for item in (copied_from.get("acadsharpEntities") or []):
-                    if source_block and str(item.get("space") or "") == "block:" + source_block:
-                        add_delta(item.get("type"), 1, op_index, kind)
+            applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
+            entry = applied[op_index] if op_index < len(applied) and isinstance(applied[op_index], dict) else {}
+            add_semantic_delta(add_copied_object(op, entry.get("sourceBlock"), op_index, kind), 1)
         elif kind == "create_layer":
             name = str(op.get("name", ""))
             if name not in expected_layers:
                 expected_layers = sorted(expected_layers + [name])
         elif kind == "create_block":
             # The block's contents are new entities of the block, not of model space.
-            for part in op.get("entities") or []:
-                part_type = operation_entity_types.get(str((part or {}).get("type", "")).lower())
+            applied = ((acad_report or {}).get("editReport") or {}).get("applied") or []
+            entry = applied[op_index] if op_index < len(applied) and isinstance(applied[op_index], dict) else {}
+            source_blocks = entry.get("sourceBlocks") or []
+            for part_index, part in enumerate(op.get("entities") or []):
+                part = part or {}
+                part_kind = str(part.get("type", "")).lower()
+                part_type = operation_entity_types.get(part_kind)
                 if part_type:
                     add_delta(part_type, 1, op_index, kind)
+                elif part_kind == "add_dimension":
+                    structural_ops["add_dimension"] = True
+                    add_delta(dimension_entity_type(part), 1, op_index, kind)
+                    for generated_type, amount in dimension_block_counts(part).items():
+                        add_delta(generated_type, amount, op_index, kind)
+                elif part_kind == "add_copy":
+                    source_block = source_blocks[part_index] if part_index < len(source_blocks) else None
+                    add_copied_object(part, source_block, op_index, kind)
         elif kind == "delete":
             target = canonical_ref(op.get("handle"))
             source = next((item for item in entities(original_json) if handle(item) == target), None)
@@ -9613,11 +9675,23 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         expected_styles = dict(original_semantic_index["styles"] or {})
         dimension_styles = list(expected_styles.get("dimension") or [])
         known_dimension_styles = {str(name).casefold() for name in dimension_styles}
-        for operation in ops or []:
+        applied_styles = ((acad_report or {}).get("editReport") or {}).get("applied") or []
+        for style_index, operation in enumerate(ops or []):
             style_name = str((operation or {}).get("dimensionStyle") or "").strip() if isinstance(operation, dict) else ""
+            # With other sizes the writer takes the next name (CBL_DIMSTYLE_2).
+            entry = applied_styles[style_index] if style_index < len(applied_styles) and isinstance(applied_styles[style_index], dict) else {}
+            written = str(entry.get("dimensionStyle") or "").strip()
+            if style_name and _cbl_re.fullmatch(_cbl_re.escape(style_name) + r"(_\d+)?", written, _cbl_re.I):
+                style_name = written
             if style_name and style_name.casefold() not in known_dimension_styles:
                 dimension_styles.append(style_name)
                 known_dimension_styles.add(style_name.casefold())
+        # A scaled leader takes its style with other sizes: NAME_S1, NAME_S2 ...
+        for style_name in ((acad_report or {}).get("editReport") or {}).get("scaledDimensionStyles") or []:
+            base_name = _cbl_re.sub(r"_S\d+$", "", str(style_name))
+            if base_name != str(style_name) and any(name.startswith(base_name.casefold()) for name in known_dimension_styles):
+                dimension_styles.append(str(style_name))
+                known_dimension_styles.add(str(style_name).casefold())
         saved_styles = dict(saved_semantic_index["styles"] or {})
         expected_styles["dimension"] = dimension_styles
         loaded_line_types = [
@@ -9647,7 +9721,9 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
             }
         for type_name, count in original_semantic_index["unsupported"].items():
             # A deleted SPLINE/ELLIPSE/LEADER... is gone on purpose.
-            if int(saved_semantic_index["unsupported"].get(type_name, 0)) < int(count) - deleted_unsupported.get(str(type_name).upper(), 0) + copied_unsupported.get(str(type_name).upper(), 0):
+            # (The manifest writes DIMENSIONORDINATE where the reader says DIMENSION_ORDINATE.)
+            type_key = canonical_entity_type(type_name)
+            if int(saved_semantic_index["unsupported"].get(type_name, 0)) < int(count) - deleted_unsupported.get(type_key, 0) + copied_unsupported.get(type_key, 0):
                 mismatches[f"unsupported.{type_name}"] = {"original": count, "output": saved_semantic_index["unsupported"].get(type_name, 0)}
         if int((saved_semantic_index["inserts"] or {}).get("unresolvedCount", 0)):
             mismatches["inserts.unresolvedCount"] = {"output": saved_semantic_index["inserts"].get("unresolvedCount")}
@@ -9676,9 +9752,9 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
     saved_readable = bool((saved_json or {}).get("OBJECTS"))
     if not after and (expected_entity_total or not saved_readable):
         raise RuntimeError("저장 검증 실패: REGION 보존 수가 달라졌습니다.")
-    if after.get("REGION", 0) != before.get("REGION", 0):
+    if after.get("REGION", 0) != before.get("REGION", 0) + operation_deltas.get("REGION", 0):
         raise RuntimeError("저장 검증 실패: REGION 보존 수가 달라졌습니다.")
-    if after.get("MINSERT", 0) != before.get("MINSERT", 0):
+    if after.get("MINSERT", 0) != before.get("MINSERT", 0) + operation_deltas.get("MINSERT", 0):
         raise RuntimeError("저장 검증 실패: MINSERT 보존 수가 달라졌습니다.")
     # ACadSharp 3.6.51's DWG writer does not serialize the legacy SHAPE and
     # 3DSOLID payloads.  Do not silently accept loss of ordinary CAD
@@ -10203,7 +10279,9 @@ def cblcad_free_dwg_save_local_api(request):
             raise ValueError("ops는 배열이어야 합니다.")
     except Exception as exc:
         return _cbl_JsonResponse({"ok": False, "error": f"편집 명령이 올바르지 않습니다: {exc}"}, status=400)
-    restores = any(isinstance(op, dict) and op.get("fromOpened") is True for op in ops)
+    restores = any(isinstance(part, dict) and part.get("fromOpened") is True
+                   for op in ops if isinstance(op, dict)
+                   for part in [op, *(op.get("entities") if isinstance(op.get("entities"), list) else [])])
     if restores and restore_upload is None:
         return _cbl_JsonResponse({"ok": False, "oda_executed": False,
                                   "error": "되돌린 객체를 저장하려면 처음 연 도면이 필요합니다. 도면을 다시 연 뒤 저장해 주세요."},

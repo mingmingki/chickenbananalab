@@ -1,0 +1,75 @@
+--- a/src/ACadSharp/IO/DXF/DxfStreamReader/DxfBlockSectionReader.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamReader/DxfBlockSectionReader.cs
+@@ -132,6 +132,7 @@
+ 			//Add the entity template for owner information
+ 			recordTemplate.BlockEntityTemplate = template;
+ 
++			CadInsertTemplate lastInsert = null;
+ 			while (this._reader.ValueAsString != DxfFileToken.EndBlock)
+ 			{
+ 				CadEntityTemplate entityTemplate = null;
+@@ -156,6 +157,9 @@
+ 
+ 				//Add the object and the template to the builder
+ 				this._builder.AddTemplate(entityTemplate);
++
++				//Attributes follow their insert; some programs write the block as the owner
++				lastInsert = this.assignAttributeOwner(entityTemplate, lastInsert);
+ 
+ 				if (entityTemplate.OwnerHandle == null)
+ 				{
+--- a/src/ACadSharp/IO/DXF/DxfStreamReader/DxfEntitiesSectionReader.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamReader/DxfEntitiesSectionReader.cs
+@@ -16,6 +16,8 @@
+ 			//Advance to the first value in the section
+ 			this._reader.ReadNext();
+ 
++			CadInsertTemplate lastInsert = null;
++
+ 			//Loop until the section ends
+ 			while (this._reader.ValueAsString != DxfFileToken.EndSection)
+ 			{
+@@ -41,6 +43,9 @@
+ 
+ 				//Add the object and the template to the builder
+ 				this._builder.AddTemplate(template);
++
++				//Attributes follow their insert; some programs write the block as the owner
++				lastInsert = this.assignAttributeOwner(template, lastInsert);
+ 
+ 				if (template.OwnerHandle == null)
+ 				{
+--- a/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamReader/DxfSectionReaderBase.cs
+@@ -389,6 +389,31 @@
+ 		}
+ 	}
+ 
++	/// <summary>
++	/// Gives an attribute (or the end of a sequence of them) the insert it follows as owner.
++	/// </summary>
++	/// <returns>The insert whose attributes may follow.</returns>
++	protected CadInsertTemplate assignAttributeOwner(CadEntityTemplate template, CadInsertTemplate insert)
++	{
++		if (template is CadInsertTemplate next)
++		{
++			return next;
++		}
++
++		if (insert == null || template.CadObject is not (AttributeEntity or Seqend))
++		{
++			return null;
++		}
++
++		if (!template.OwnerHandle.HasValue
++			|| !this._builder.TryGetObjectTemplate(template.OwnerHandle, out CadInsertTemplate _))
++		{
++			template.OwnerHandle = insert.CadObject.Handle;
++		}
++
++		return insert;
++	}
++
+ 	private bool readAttributeDefinition(CadEntityTemplate template, DxfMap map, string subclass = null)
+ 	{
+ 		DxfClassMap emap = map.SubClasses[template.CadObject.SubclassMarker];

@@ -170,8 +170,7 @@ class CadPolylineBulgeTests(SimpleTestCase):
         self.assertIn("cblPolylineTraceV1(s)", crosses)
         block_segments = html[html.index("function cblSelectionBlockChildSegmentsV1("):]
         self.assertIn("cblPolylineTraceV1(ch)", block_segments[:block_segments.index("\nfunction ")])
-        mouseup = html[html.index("cvs.addEventListener('mouseup'"):]
-        self.assertIn("cblPolylineTraceV1(s),inside=", mouseup[:mouseup.index("sel=cblWindowSelectBlocksV1")])
+        self.assertIn("cblPolylineTraceV1(s),inside=", _editor_function(html, "function cblWindowPickV1(ax,ay,bx,by){"))
         # Snapping keeps the real vertices, not sampled arc points.
         snap = html[html.index("if(t==='polyline'){ps=cblSelectionPolylinePointsV1(s);for(i=0;i<ps.length;i++)cblBlockSnapAddPointV1"):]
         self.assertTrue(snap)

@@ -205,9 +205,10 @@ class CadLayerUpdateOpsTests(SimpleTestCase):
 
     def test_object_colour_is_saved_on_the_object(self):
         ops = self.ops("cblSetObjectColorV1(window.shapes, '#ff0000');")
-        self.assertEqual([(o["type"], o["handle"], o["aci"], o["trueColor"]) for o in ops], [("update", "A1", 1, None)])
+        self.assertEqual([(o["type"], o["handle"], o["properties"]) for o in ops],
+                         [("set_properties", "A1", {"aci": 1, "trueColor": None})])
         ops = self.ops("cblSetObjectColorV1(window.shapes, '#123456');")
-        self.assertEqual([(o["type"], o["handle"], o["trueColor"]) for o in ops], [("update", "A1", 0x123456)])
+        self.assertEqual([(o["type"], o["handle"], o["properties"]["trueColor"]) for o in ops], [("set_properties", "A1", 0x123456)])
 
 
 class CadPropertyPanelWiringTests(SimpleTestCase):

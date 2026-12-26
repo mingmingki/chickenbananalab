@@ -260,38 +260,57 @@ class CadDwgBlockTests(SimpleTestCase):
         self.assertEqual(result[1], [["blockref", 5000, 7000, None, None, "98"], ["line", None, None, 4900, 6900, None]])
         self.assertEqual(result[2:], ["select", None, "'C1' 블록을 넣었습니다"])
 
-    def test_a_new_block_is_made_of_lines_circles_and_texts(self):
-        result = self.run_blocks("""
-            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 100, y2: 0}, {type: 'circle', layId: 1, cx: 50, cy: 50, r: 10});
-            window.sel = window.shapes.slice(5);
-            window.makeBlock();
-            var ref = window.shapes[window.shapes.length - 1];
-            return [Object.keys(window.blocks), window.blocks.BLK1.shapes, [ref.type, ref.name, ref.x, ref.y, ref.layId, ref.stroke],
-                    window.shapes.length, window.sel.length, hints.pop()];
-        """, answers=["BLK1"])
-        self.assertEqual(result[0], ["BLK1"])
-        # Base point: the middle of the extents (50, 30); the parts are relative to it.
-        self.assertEqual([(s["type"], s.get("x1"), s.get("y1"), s.get("cx"), s.get("cy")) for s in result[1]],
-                         [("line", -50, -30, None, None), ("circle", None, None, 0, 20)])
-        self.assertEqual(result[2], ["blockref", "BLK1", 50, 30, 1, "#ffffff"])
-        self.assertEqual(result[3:5], [6, 0])
-        self.assertIn("저장하면 DWG 블록으로 들어갑니다", result[5])
+    # What making a block asks of the rest of the editor.
+    PAGE = """
+        window.cblIsDimV1 = function(){ return false; };
+        window.cblIsBlockChildV1 = function(s){ return !!s.owner || !!s.rendererOnly; };
+        window.cblMakeStandaloneShapeV1 = function(c){ delete c.handle; delete c.sourceHandle; delete c.owner; return c; };
+        window.cblBlockHasPartsV1 = function(){ return true; };
+        window.cblShowByLayerV1 = function(c, l){ c.stroke = l.color; };
+    """
 
-    def test_a_new_block_refuses_what_a_dwg_block_cannot_keep(self):
-        # The selection holds a block reference and a block's part.
-        result = self.run_blocks("window.sel = window.shapes.slice(0, 2); window.makeBlock(); return [hints, Object.keys(window.blocks)];")
-        self.assertEqual(result[1], [])
-        self.assertIn("블록은 선·원·호·폴리선·문자로 만들 수 있습니다", result[0][0])
-        self.assertIn("블록 1개", result[0][0])
-        result = self.run_blocks("""
-            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 1, y2: 0}); window.sel = [window.shapes[5]];
-            window.makeBlock(); window.makeBlock(); window.makeBlock(); return [hints, Object.keys(window.blocks)];
-        """, answers=["c1", "A/B", "  "])
-        self.assertEqual(result[1], [])
+    def test_a_new_block_is_made_of_any_objects_with_the_base_point_given(self):
+        result = self.run_blocks(self.PAGE + """
+            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 100, y2: 0}, {type: 'circle', layId: 1, cx: 50, cy: 50, r: 10});
+            var made = window.cblMakeDwgBlockV1(window.shapes.slice(5), {x: 100, y: 0}, ' BLK1 '), own = window.cblOwnBlocksV1.BLK1;
+            var ref = made.ref, parts = window.shapes.slice(6);
+            return [made.count, own.source, [ref.type, ref.name, ref.x, ref.y, ref.layId, ref.cblRawAci, ref.cblRawLineType, ref.cblRawLineWeight],
+                    parts.map(function(p){ return [p.type, p.x1, p.cx, p.rendererOnly, p.cblBlockKey === ref.cblBlockKey, p.cblRawLayer]; }), window.shapes.length, window.sel.length];
+        """)
+        self.assertEqual(result[0], 2)
+        # What the save writes: the objects themselves, with the base point at 0,0.
+        self.assertEqual([(s["type"], s.get("x1"), s.get("cx"), s.get("cy"), s.get("rendererOnly")) for s in result[1]],
+                         [("line", -100, None, None, None), ("circle", None, -50, 50, None)])
+        self.assertEqual(result[2], ["blockref", "BLK1", 100, 0, 1, 256, "ByLayer", -1])
+        # What is seen: the parts, in their old place, belonging to the reference.
+        self.assertEqual(result[3], [["line", 0, None, True, True, "0"], ["circle", None, 50, True, True, "0"]])
+        self.assertEqual(result[4:], [8, 0])
+
+    def test_a_block_made_here_is_inserted_again(self):
+        result = self.run_blocks(self.PAGE + """
+            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 100, y2: 0});
+            window.cblMakeDwgBlockV1([window.shapes[5]], {x: 0, y: 0}, 'BLK1');
+            window.execCmd('INSERT'); window.execCmd('5000,7000');
+            var refs = window.shapes.filter(function(s){ return s.name === 'BLK1' && s.type === 'blockref'; }), last = window.shapes[window.shapes.length - 1];
+            return [refs.map(function(r){ return [r.x, r.y]; }), refs[0].cblBlockKey !== refs[1].cblBlockKey, last.x1, last.y1, last.cblBlockKey === refs[1].cblBlockKey, window.cblNextBlockNameV1()];
+        """, answers=["blk1"])
+        self.assertEqual(result, [[[0, 0], [5000, 7000]], True, 5000, 7000, True, "BLK2"])
+
+    def test_a_new_block_needs_a_free_name(self):
+        result = self.run_blocks(self.PAGE + """
+            window.shapes.push({type: 'line', layId: 1, x1: 0, y1: 0, x2: 1, y2: 0});
+            var before = window.shapes.length, line = [window.shapes[5]];
+            var errors = ['c1', 'A/B', '  ', '*X'].map(function(n){ return window.cblMakeDwgBlockV1(line, {x: 0, y: 0}, n).error; });
+            errors.push(window.cblMakeDwgBlockV1([], {x: 0, y: 0}, 'NEW').error, window.cblMakeDwgBlockV1([{type: 'cadgrid'}], {x: 0, y: 0}, 'NEW').error);
+            return [errors, Object.keys(window.cblOwnBlocksV1), window.shapes.length === before];
+        """)
         self.assertEqual(result[0][0], "'c1' 블록이 이미 있습니다. 다른 이름을 써 주세요")
-        self.assertIn("블록 이름에는", result[0][1])
-        self.assertIn("블록 이름에는", result[0][2])
-        self.assertEqual(self.run_blocks("window.makeBlock(); return hints;"), ["B: 블록으로 만들 객체를 먼저 선택하세요"])
+        for message in result[0][1:4]:
+            self.assertIn("블록 이름에는", message)
+        self.assertEqual(result[0][4], "블록으로 만들 객체를 먼저 고르세요")
+        self.assertIn("그리드는 블록에 넣을 수 없습니다", result[0][5])
+        self.assertEqual(result[1:], [[], True])
+        # Outside DWG mode the editor's own block commands stay.
         result = self.run_blocks("window.makeBlock(); window.execCmd('EXPLODE'); return hints;", dwg=False)
         self.assertEqual(result, ["base makeBlock", "base explode"])
 
@@ -398,23 +417,6 @@ class CadNewLayerSaveOpsTests(SimpleTestCase):
         self.assertEqual([o for o in ops if o["type"] == "delete_layer"],
                          [{"type": "delete_layer", "name": "OLD", "label": "옛 레이어"}, {"type": "delete_layer", "name": "WALL"}])
 
-    def test_a_block_made_with_b_is_inserted_bylayer(self):
-        # The reference B leaves on the current layer, as AutoCAD's BLOCK: colour, linetype and lineweight ByLayer.
-        made = subprocess.run([NODE, "-e", RULES_HARNESS % {
-            "layers": json.dumps([LAYER0]), "act": 1, "dwg": "true", "file": json.dumps(["0"]), "answers": json.dumps(["BLK1"]),
-            "shapes": json.dumps([{"type": "line", "layId": 1, "x1": 0, "y1": 0, "x2": 100, "y2": 0,
-                                   "cblRawAci": 256, "cblRawLineType": "ByLayer"}]),
-            "script": _rules_source(_html()),
-            "body": "window.sel = window.shapes.slice(); window.makeBlock(); return [window.blocks, window.shapes];"}],
-            capture_output=True, text=True, timeout=60)
-        self.assertEqual(made.returncode, 0, made.stderr)
-        blocks, shapes = json.loads(made.stdout)
-        # Layer 0's own linetype is Phantom here, so a copied layer linetype would show.
-        phantom0 = dict(LAYER0, cblRawLineType="Phantom", cblLineType="Phantom", lineType="Phantom")
-        ops = self.raw_ops([phantom0], shapes, "window.blocks=%s;" % json.dumps(blocks))
-        insert = next(o for o in ops if o["type"] == "add_insert")
-        self.assertEqual((insert["blockName"], insert["aci"], insert["linetype"], insert["lineweight"]), ("BLK1", 256, "ByLayer", -1))
-
     def test_a_new_block_is_defined_before_its_first_insert(self):
         blocks = ("window.blocks={BLK1:{shapes:[{type:'line',layId:1,x1:-50,y1:0,x2:50,y2:0},{type:'circle',layId:1,cx:0,cy:0,r:10}]},"
                   "C1:{shapes:[{type:'line',layId:1,x1:0,y1:0,x2:1,y2:0}]}};window.CBL_FREE_DWG_BLOCK_NAMES_V1=['*Model_Space','C1'];")
@@ -431,15 +433,24 @@ class CadNewLayerSaveOpsTests(SimpleTestCase):
         self.assertFalse(any("clientShapeId" in e for e in block["entities"]))
         self.assertEqual(self.raw_ops([LAYER0], refs[:1], blocks + "window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=null;") [0]["type"], "create_block")
 
-    def test_a_block_with_a_dimension_is_not_saved_as_a_dwg_block(self):
-        blocks = "window.blocks={B:{shapes:[{type:'dimaligned',layId:1,x1:0,y1:0,x2:10,y2:0}]}};"
-        last = NEW_LAYER_OPS_HARNESS.strip().splitlines()[-1]
-        script = NEW_LAYER_OPS_HARNESS.replace(last, "try{buildOps();process.stdout.write(JSON.stringify('none'));}catch(e){process.stdout.write(JSON.stringify(e.message));}") % {
-            "layers": json.dumps([LAYER0]), "helpers": _build_ops_source(_html()), "setup": blocks,
-            "shapes": json.dumps([{"type": "blockref", "name": "B", "x": 0, "y": 0, "layId": 1}])}
-        run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertIn("DWG 블록으로 저장할 수 없는 객체가 있습니다", json.loads(run.stdout))
+    def test_a_block_made_with_b_is_written_with_everything_in_it(self):
+        # New objects are added and an object of the file is cloned; a block inside comes first.
+        line = {"type": "line", "layId": 1, "x1": -10, "y1": 0, "x2": 10, "y2": 0}
+        ref = {"type": "blockref", "name": "IN", "x": 5, "y": 5, "layId": 1, "cblOwnBlockV1": True}
+        own = {"OUT": {"source": [line, ref], "parts": []}, "IN": {"source": [dict(line, x2=99)], "parts": []}}
+        shapes = [{"type": "blockref", "name": "OUT", "x": 50, "y": 30, "layId": 1, "cblRawAci": 256, "cblRawLineType": "ByLayer", "cblRawLineWeight": -1}]
+        ops = self.raw_ops([LAYER0], shapes, "window.cblOwnBlocksV1=%s;" % json.dumps(own))
+        self.assertEqual([(o["type"], o.get("name") or o.get("blockName")) for o in ops],
+                         [("create_block", "IN"), ("create_block", "OUT"), ("add_insert", "OUT")])
+        self.assertEqual([e["type"] for e in ops[0]["entities"]], ["add_line"])
+        self.assertEqual([(e["type"], e.get("blockName")) for e in ops[1]["entities"]], [("add_line", None), ("add_insert", "IN")])
+        self.assertFalse(any("clientShapeId" in e for o in ops[:2] for e in o["entities"]))
+        # Its reference is ByLayer, as AutoCAD's BLOCK makes it.
+        self.assertEqual((ops[2]["aci"], ops[2]["linetype"], ops[2]["lineweight"]), (256, "ByLayer", -1))
+
+    def test_a_block_made_here_and_not_used_is_not_written(self):
+        own = {"B1": {"source": [{"type": "line", "layId": 1, "x1": 0, "y1": 0, "x2": 1, "y2": 0}], "parts": []}}
+        self.assertEqual(self.raw_ops([LAYER0], [], "window.cblOwnBlocksV1=%s;" % json.dumps(own)), [])
 
     def test_layer_0_of_a_new_drawing(self):
         self.assertEqual(self.ops([LAYER0]), [])
@@ -459,10 +470,13 @@ class CadLayerBlockWiringTests(SimpleTestCase):
     def test_each_drawing_tab_keeps_its_linetypes(self):
         self.assertIn("window.CBL_FREE_DWG_LINETYPES_V1 = typeof window.cblDxfLinetypesV1 === 'function' ? window.cblDxfLinetypesV1(result && result.dxf) : null;", self.html)
         self.assertIn("window.CBL_FREE_DWG_BLOCK_NAMES_V1 = typeof window.cblDxfTableNamesV1 === 'function' ? window.cblDxfTableNamesV1(result && result.dxf, 'BLOCK_RECORD') : null;", self.html)
-        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1'];", self.html)
+        self.assertIn("'CBLCAD_V29_BASE_SHAPE_COUNT','CBL_FREE_DWG_LINETYPES_V1','CBL_FREE_DWG_BLOCK_NAMES_V1','CBL_FREE_DWG_DELETED_LAYERS_V1','CBL_DIM_TEXT_HEIGHT_V1','CBL_FREE_DWG_BLOCK_SHAPES_V1'];", self.html)
+        # So are the blocks made in it.
+        self.assertIn("st.ownBlocks = clone(window.cblOwnBlocksV1 || {});", self.html)
+        self.assertIn("window.cblOwnBlocksV1 = clone(st.ownBlocks || {});", self.html)
         # The blocks made in the previous drawing are not offered in the opened one.
         self.assertIn("// opened DWG's own blocks are listed from its references.\n    try { window.blocks = {}; } catch(e) {}", self.html)
-        resets = "window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;"
+        resets = "window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;"
         self.assertEqual(self.html.count("window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};" + resets), 2)
         self.assertIn("window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];" + resets, self.html)
 

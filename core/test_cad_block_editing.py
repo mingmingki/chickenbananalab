@@ -115,9 +115,9 @@ class CadBlockGroupEditorTests(SimpleTestCase):
         shapes = [_insert("34", x=10.0), {"type": "text", "x": 10.0, "y": 0.0, "text": "A", "rot": 0},
                   {"type": "arc", "cx": 10.0, "cy": 0.0, "r": 1, "a1": 0, "a2": math.pi / 2}]
         result = self.run_editor(shapes, """
-            sel = shapes.slice(); rotateSelected(90);
+            shapes.forEach(function(s){ cblRotateShapeV1(s, Math.PI / 2, {x: 0, y: 0}); });
             return [shapes[0].x, shapes[0].y, shapes[0].rotation, shapes[1].x, shapes[1].y, shapes[1].rot, shapes[1].rotation, shapes[2].a1, shapes[2].a2];
-        """, extra=["function rotateSelected(angle){", "function cblTextRotationRadRenderFixV5(s){"])
+        """, extra=["function cblRotateShapeV1(s,rad,c){", "function cblTextRotationRadRenderFixV5(s){"])
         self.assertEqual([round(v, 6) for v in result],
                          [0, 10, round(math.pi / 2, 6), 0, 10, round(math.pi / 2, 6), round(math.pi / 2, 6),
                           round(math.pi / 2, 6), round(math.pi, 6)])

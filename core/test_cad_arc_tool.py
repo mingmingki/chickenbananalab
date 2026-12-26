@@ -273,9 +273,9 @@ class CadArcClickSelectionTests(SimpleTestCase):
     def test_full_turn_is_hit_all_around(self):
         self.assertEqual(self.hits(0, 360, [[0, -10], [-10, 0]]), [True, True])
 
-    def test_circles_still_hit_inside(self):
-        result = self.run_hit("var c={type:'circle',cx:0,cy:0,r:10}; return [hitTest(c,{x:0,y:-10}), hitTest(c,{x:1,y:1})];")
-        self.assertEqual(result, [True, True])
+    def test_circles_are_hit_on_their_line(self):
+        result = self.run_hit("var c={type:'circle',cx:0,cy:0,r:10}; return [hitTest(c,{x:0,y:-10}), !!hitTest(c,{x:1,y:1})];")
+        self.assertEqual(result, [True, False])
 
     def test_nearest_pick_measures_to_the_drawn_arc(self):
         result = self.run_hit("""

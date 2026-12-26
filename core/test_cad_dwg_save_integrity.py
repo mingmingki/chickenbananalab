@@ -46,10 +46,17 @@ def _html():
     return CAD_HTML.read_text(encoding="utf-8")
 
 
+# What the save asks the editor about a shape.
+SAVE_PAGE_FUNCTIONS = ["function cblSelectionTypeV1(s){", "function cblIsBlockChildV1(s){", "function cblBlockKeyV1(s){",
+                       "function cblIsDimV1(s){", "function cblWeightPxV1(raw,l){"]
+
+
 def _build_ops_source(html):
     script = html.index('<script id="CBL_FREE_DWG_AC1018_SAVE_V1_SCRIPT">')
     start = html.index("  function shapes(){try{if(Array.isArray(window.shapes))", script)
-    return html[start:html.index("  function safeName(value){", start)]
+    page = [_editor_function(html, sig) for sig in SAVE_PAGE_FUNCTIONS]
+    kinds = html[html.index("var CBL_DIM_KINDS_V1="):]
+    return "\n".join([kinds[:kinds.index("\n")]] + page) + "\n" + html[start:html.index("  function safeName(value){", start)]
 
 
 def _output_handles_source(html):
@@ -112,12 +119,12 @@ class CadDwgSaveOpsIntegrityTests(_BuildOpsRunner, SimpleTestCase):
         self.assertEqual(self.kinds(result), [("add_line", None)])
         self.assertEqual(result["ops"][0]["start"][:2], [500.0, 0.0])
 
-    def test_copy_after_moving_the_original_updates_one_and_adds_one(self):
+    def test_copy_after_moving_the_original_moves_one_and_adds_one(self):
         original = _line("111FD")
         result = self.run_cases({"c": {"base": [original],
                                        "shapes": [_line("111FD", x=50.0), _line("111FD", x=500.0)]}})["c"]
-        self.assertEqual(self.kinds(result), [("update", "111FD"), ("add_line", None)])
-        self.assertEqual(result["ops"][0]["start"][:2], [50.0, 0.0])
+        self.assertEqual(self.kinds(result), [("move", "111FD"), ("add_line", None)])
+        self.assertEqual(result["ops"][0]["delta"], [50.0, 0.0, 0])
         self.assertEqual(result["ops"][1]["start"][:2], [500.0, 0.0])
 
     def test_pasted_new_shapes_get_distinct_client_ids(self):
@@ -137,8 +144,12 @@ class CadDwgSaveOpsIntegrityTests(_BuildOpsRunner, SimpleTestCase):
         self.assertAlmostEqual(op["startAngle"], math.pi / 6)
         self.assertAlmostEqual(op["endAngle"], 5 * math.pi / 6)
 
-    def test_moved_imported_arc_is_updated(self):
+    def test_moved_imported_arc_is_moved_and_a_resized_one_updated(self):
         result = self.run_cases({"m": {"base": [_arc("11A68")], "shapes": [_arc("11A68", cx=60.0)]}})["m"]
+        self.assertEqual(self.kinds(result), [("move", "11A68")])
+        self.assertEqual(result["ops"][0]["delta"], [10.0, 0.0, 0])
+        resized = dict(_arc("11A68", cx=60.0), r=35.0)
+        result = self.run_cases({"m": {"base": [_arc("11A68")], "shapes": [dict(resized, a1=0.0)]}})["m"]
         self.assertEqual(self.kinds(result), [("update", "11A68")])
         self.assertEqual(result["ops"][0]["center"][:2], [60.0, 50.0])
         self.assertAlmostEqual(result["ops"][0]["endAngle"], 5 * math.pi / 6)
@@ -146,9 +157,11 @@ class CadDwgSaveOpsIntegrityTests(_BuildOpsRunner, SimpleTestCase):
     def test_polyline_bulges_are_sent_for_updates_and_adds(self):
         result = self.run_cases({
             "moved": {"base": [_poly("15449")], "shapes": [_poly("15449", dy=10.0)]},
+            "edited": {"base": [_poly("15449")], "shapes": [_poly("15449", bulges=(0, 0.25, 0, 0))]},
             "new": {"base": [], "shapes": [_poly(bulges=(0.5, 0, -1, 0))]},
         })
-        self.assertEqual(result["moved"]["ops"][0]["bulges"], [0, 1, 0, 0])
+        self.assertEqual(self.kinds(result["moved"]), [("move", "15449")])
+        self.assertEqual(result["edited"]["ops"][0]["bulges"], [0, 0.25, 0, 0])
         self.assertEqual(result["new"]["ops"][0]["bulges"], [0.5, 0, -1, 0])
 
     def test_bulge_only_edit_is_detected(self):
@@ -174,7 +187,7 @@ class CadDwgSaveOpsIntegrityTests(_BuildOpsRunner, SimpleTestCase):
                 "pts": [{"x": 0.0, "y": 0.0}, {"x": 10.0, "y": 5.0}]}
         result = self.run_cases({"s": {"base": [base, _line("2B")],
                                        "shapes": [dict(base), _line("2B", x=5.0)]}})["s"]
-        self.assertEqual(self.kinds(result), [("update", "2B")])
+        self.assertEqual(self.kinds(result), [("move", "2B")])
 
 
 def _insert(handle="1549F", x=0.0, **extra):

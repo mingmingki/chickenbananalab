@@ -1,9 +1,12 @@
+import json
+import subprocess
 from unittest import skipUnless
 
 from django.test import SimpleTestCase
 
 from .test_cad_block_editing import _attrib, _child, _insert
-from .test_cad_dwg_save_integrity import NODE, _BuildOpsRunner, _arc, _line
+from .test_cad_dim_aligned_tool import dimension_source
+from .test_cad_dwg_save_integrity import BUILD_OPS_HARNESS, NODE, _BuildOpsRunner, _arc, _build_ops_source, _html, _line
 
 
 def _group(*children):
@@ -23,7 +26,7 @@ class CadGroupSaveTests(_BuildOpsRunner, SimpleTestCase):
         base = [_line("A1"), _arc("A2")]
         moved = _group(_line("A1", x=50.0), _arc("A2", cx=100.0))
         result = self.run_cases({"g": {"base": base, "shapes": [moved]}})["g"]
-        self.assertEqual(self.kinds(result), [("update", "A1"), ("update", "A2")])
+        self.assertEqual(self.kinds(result), [("move", "A1"), ("move", "A2")])
 
     def test_new_shape_inside_a_group_is_added(self):
         result = self.run_cases({"g": {"base": [_line("A1")], "shapes": [_group(_line("A1"), _line(x=500.0))]}})["g"]
@@ -109,10 +112,30 @@ def _dim(**extra):
 
 @skipUnless(NODE, "node is required to execute the CAD save helpers")
 class CadDimensionOpSizeTests(_BuildOpsRunner, SimpleTestCase):
-    """The editor draws dimension text at a fixed screen size; the DWG needs drawing units."""
+    """What the DWG writer gets for a dimension drawn here: its points, its size and its picture."""
 
-    def dim_op(self, texts):
-        result = self.run_cases({"d": {"base": texts, "shapes": texts + [_dim()]}})["d"]
+    def run_cases(self, cases):
+        html = _html()
+        # The page's own dimension code; its list of shapes is the one of the case.
+        page = """
+            var dimStyle = {arrowSz: 11, txtOff: 6, extOff: 5, precision: 0, scale: 1, arrowType: 'filled'};
+            var pageDims = (function(){
+              var shapes = new Proxy([], {get: function(t, k){ return window.shapes[k]; }});
+              function cblDefaultTextSizeV1(){ return 14; }
+              function fmtD(v, ds){ return v.toFixed(0); }
+              %s
+              return [cblDimHeightOfV1, cblDimPictureV1, cblDimDefinitionV1];
+            })();
+            var cblDimHeightOfV1 = pageDims[0], cblDimPictureV1 = pageDims[1], cblDimDefinitionV1 = pageDims[2];
+        """ % dimension_source(html)
+        script = BUILD_OPS_HARNESS % {"helpers": page + _build_ops_source(html), "cases": json.dumps(cases)}
+        run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return json.loads(run.stdout)
+
+    def dim_op(self, texts, **extra):
+        result = self.run_cases({"d": {"base": texts, "shapes": texts + [_dim(**extra)]}})["d"]
+        self.assertNotIn("error", result)
         ops = [o for o in result["ops"] if o["type"] == "add_dimension"]
         self.assertEqual(len(ops), 1, result)
         return ops[0]
@@ -126,6 +149,18 @@ class CadDimensionOpSizeTests(_BuildOpsRunner, SimpleTestCase):
     def test_existing_dimension_text_wins(self):
         op = self.dim_op([_text("T1", 600), _text("T2", 250, cblDimensionText=True)])
         self.assertEqual(op["textHeight"], 250)
+
+    def test_a_new_dimension_keeps_the_height_it_was_drawn_with(self):
+        self.assertEqual(self.dim_op([_text("T1", 600)], dimH=120)["textHeight"], 120)
+
+    def test_the_writer_gets_the_dimension_as_it_is_drawn(self):
+        op = self.dim_op([_text("T1", 100)])
+        self.assertEqual([op["dimensionKind"], op["measurement"]], ["linear", 2000])
+        self.assertEqual([op["firstPoint"][:2], op["secondPoint"][:2], op["definitionPoint"][:2]],
+                         [[0, 0], [2000, 0], [2000, -500]])
+        picture = op["picture"]
+        self.assertEqual([len(picture["lines"]), len(picture["heads"]), picture["text"]["value"]], [3, 2, "2000"])
+        self.assertEqual(picture["text"]["height"], 100)
 
 
 try:
@@ -214,7 +249,7 @@ class CadRectTransformTests(SimpleTestCase):
     def run_rect(self, body):
         html = _html()
         helpers = [_editor_function(html, sig) for sig in
-                   ("function cblRectMapV1(s,f,keepRect){", "function rotateSelected(angle){", "function applyMirror(shps,pt1,pt2){")]
+                   ("function cblRectMapV1(s,f,keepRect){", "function cblRotateShapeV1(s,rad,c){", "function applyMirror(shps,pt1,pt2){")]
         script = RECT_HARNESS % {"sel": _json.dumps([dict(self.RECT)]), "helpers": "\n".join(helpers), "body": body}
         run = _subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -227,7 +262,7 @@ class CadRectTransformTests(SimpleTestCase):
             self.assertAlmostEqual(p["y"], y, places=6, msg=pts)
 
     def test_rotating_by_30_degrees_turns_it_into_a_closed_polyline(self):
-        s = self.run_rect("rotateSelected(30); return sel[0];")
+        s = self.run_rect("cblRotateShapeV1(sel[0], Math.PI / 6, {x: 20, y: 10}); return sel[0];")
         self.assertEqual(s["type"], "polyline")
         self.assertTrue(s["closed"])
         self.assertEqual(s["sourceHandle"], "R1")
@@ -238,7 +273,7 @@ class CadRectTransformTests(SimpleTestCase):
         self.assertPoints(s["pts"], expected)
 
     def test_quarter_turn_keeps_a_rectangle_and_swaps_its_sides(self):
-        s = self.run_rect("rotateSelected(90); return sel[0];")
+        s = self.run_rect("cblRotateShapeV1(sel[0], Math.PI / 2, {x: 20, y: 10}); return sel[0];")
         self.assertEqual(s["type"], "rect")
         for key, value in (("x", 10.0), ("y", -10.0), ("w", 20.0), ("h", 40.0)):
             self.assertAlmostEqual(s[key], value, places=6, msg=s)
@@ -320,7 +355,7 @@ class CadGroupSaveCycleTests(SimpleTestCase):
         base = [_line("A1"), _line("A2", y=50.0)]
         live = [_group(_line("A1"), _line("A2", y=50.0))]
         edit = "window.shapes[0].ch.forEach(function(s){ s.x1 += 10; s.x2 += 10; });"
-        self.assertEqual(self.cycle(base, live, edit), {"first": [], "second": ["update:A1", "update:A2"]})
+        self.assertEqual(self.cycle(base, live, edit), {"first": [], "second": ["move:A1", "move:A2"]})
 
     def test_ungrouping_after_a_save_sends_nothing(self):
         base = [_line("A1"), _line("A2", y=50.0)]

@@ -164,7 +164,9 @@ class CadEntityDisplayTests(SimpleTestCase):
         self.assertEqual(text["size"], 20)
         # Text along the dimension line (direction 240, -160).
         self.assertAlmostEqual(text["rot"], -0.5880026035475675, places=6)
-        self.assertEqual(sum(1 for c in children if c["type"] == "line"), 7)
+        # Two extension lines and the dimension line; the arrow heads are filled.
+        self.assertEqual(sum(1 for c in children if c["type"] == "line"), 3)
+        self.assertEqual(sum(1 for c in children if c["type"] != "line" and c["type"] != "text"), 2)
 
 
     def test_rotated_dimension_and_multileader_text_turn_with_the_object(self):
@@ -227,7 +229,7 @@ class CadEntityDisplayTests(SimpleTestCase):
         self.assertEqual(run.returncode, 0, run.stderr[-800:])
         before = next(c for c in self.owned_by(self.parse_dwg(KINDS), "B1") if c["type"] == "text")
         after = next(c for c in self.owned_by(self.parse_dwg(mirrored), "B1") if c["type"] == "text")
-        width = max(len(before["text"]) * max(2, before["size"]) * 0.7, 20)
+        width = len(before["text"]) * before["size"] * 0.7
         # The editor's mirror keeps the direction and mirrors the middle of the baseline.
         self.assertAlmostEqual(after["x"], -(before["x"] + width / 2) - width / 2, places=4)
         self.assertAlmostEqual(after["y"], before["y"], places=4)
