@@ -9,6 +9,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
+from .mobile_apps import page_apps
 from .models import ProgramDownload
 
 
@@ -487,6 +488,7 @@ def program_download_page(request):
 
     return render(request, "core/program_download.html", {
         "programs": programs,
+        "mobile_apps": page_apps(),
         "is_staff": is_staff,
         "public_program_count": sum(
             1 for item in programs if any(p["can_download"] for p in item["platforms"])
