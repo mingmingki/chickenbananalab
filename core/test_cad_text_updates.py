@@ -93,7 +93,7 @@ class CadMTextAttachmentDisplayTests(SimpleTestCase):
         # Three lines (\\P), no paragraph code.
         self.assertEqual(fridge["text"], "FRIDGE\n555X585\n[B180]")
         width = 7 * 4 * 0.7                              # the longest line
-        height = 4 * (1 + 1.3 * 2)                       # three lines, 1.3 apart
+        height = 4 * (1 + 5 / 3 * 2)                     # three lines, 5/3 apart (AutoCAD's single spacing)
         # Centred: half the width back along the (turned) text; the first
         # baseline one line height below the top of the centred block.
         drop = 4 - height / 2
