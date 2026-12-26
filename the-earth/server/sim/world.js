@@ -8,7 +8,7 @@ import { seasonOf } from './thoughts.js';
 import { randomUUID } from 'node:crypto';
 import { clamp, rand, pick, chance, gauss, ageOf, dateOf, fmtDate, localHour, YEAR, DAY, LIFE, LIFE_DAYS, LIFE_K, ga, neun, reul, wa, ida, fixJosa } from './util.js';
 import { ERAS, DISCOVERIES, BUILDINGS, PUBLIC, JOBS, GOALS, HOME_BY_ERA, SETTLEMENT_LEVELS, INDUSTRIES, SCHOOLS, EDU_NAMES, SHIFTS } from './data.js';
-import { makeAnn, makeBaby, remember, think, feel, lifeEvent, ageStage, STAGE_NAMES, TRAIT_NAMES, ABILITY_NAMES, deriveValues, deriveGoals } from './ann.js';
+import { makeAnn, makeBaby, remember, think, feel, lifeEvent, ageStage, STAGE_NAMES, TRAIT_NAMES, ABILITY_NAMES, deriveValues, deriveGoals, styleOf } from './ann.js';
 import { makeSettlement, placeBuilding, removeBuilding, updateSettlementLevel, plazaPoint, CELL, siteFeatures, ensureSite, buildRule, doorPoint } from './settlement.js';
 import { updateAnn, nightlyReview, ACTS, isAvailable, shiftOf } from './mind.js';
 import { rel, decayRelations, breakUp, opinionText, updateKind, confessYes, confessNo, proposeNo } from './social.js';
@@ -791,6 +791,7 @@ export class World {
       const spec = sanitizeSpec(raw);
       const [x, z] = plazaPoint(s, 25);
       const a = makeAnn(this, { ...spec, culture: c.culture, owner: player.id, country: c.code, sid: s.id, x, z, money: wageBase(c.era) * 5 });
+      Object.assign(a.look, spec.sty);
       this.anns.set(a.id, a);
       player.anns.push(a.id);
       player.main = a.id;
@@ -855,6 +856,7 @@ export class World {
     // 플레이어가 정한 성격·능력·야망은 이 아이의 타고난 기질이 된다
     baby.tr = { ...spec.traits }; baby.ab = { ...spec.abilities }; baby.amb = spec.ambition;
     if (spec.orient) baby.orient = spec.orient;
+    Object.assign(baby.look, spec.sty);
     baby.val = deriveValues(baby); baby.goals = deriveGoals(baby);
     baby.health = clamp(70 + baby.ab.hea * 0.3);
     baby.owner = player.id; baby.pdeploy = true;
@@ -1819,6 +1821,7 @@ function sanitizeSpec(raw = {}) {
   const name = String(raw.name || '').trim().slice(0, 20) || '이름없음';
   return {
     name, gender: raw.gender === 'F' ? 'F' : 'M', age: num(raw.age, 22, 16, 45), traits, abilities, ambition: num(raw.ambition, rnd(22)),
+    sty: styleOf(raw.sty),
     start: raw.start === 'baby' ? 'baby' : 'youth',   // 열일곱 살로 시작(기본) · 아기로 태어나기
     orient: ['straight', 'gay', 'bi'].includes(raw.orient) ? raw.orient : undefined,
   };

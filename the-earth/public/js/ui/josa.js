@@ -10,6 +10,7 @@ export function josa(word, pair) {
     case '은/는': return word + (b ? '은' : '는');
     case '와/과': return word + (b ? '과' : '와');
     case '으로/로': return word + (b && !rieul(ch) ? '으로' : '로');
+    case '이에요/예요': return word + (b ? '이에요' : '예요');
     default: return word;
   }
 }

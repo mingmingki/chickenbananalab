@@ -56,6 +56,7 @@ const PG = {
   bollard: new THREE.CylinderGeometry(0.08, 0.09, 0.8, 8).translate(0, 0.4, 0),
   upole: new THREE.CylinderGeometry(0.13, 0.17, 1, 7).translate(0, 0.5, 0),
   uarm: new THREE.BoxGeometry(1.7, 0.1, 0.1),
+  pool: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
 };
 const PM = {
   pole: new THREE.MeshStandardMaterial({ color: 0x5b636b, roughness: 0.6, metalness: 0.4 }),
@@ -75,6 +76,19 @@ const PM = {
   wire: new THREE.LineBasicMaterial({ color: 0x1d1f22, transparent: true, opacity: 0.75 }),
 };
 export const roadLampMats = [PM.head, PM.lantern];
+// 불빛 웅덩이: 가로등·초롱 아래 땅에 번지는 둥근 빛. 밤에만 켠다 (진짜 조명을 수백 개 두면 휴대전화가 못 버틴다)
+const poolTex = (() => {
+  const n = 64, d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = Math.min(1, Math.hypot(x - 31.5, y - 31.5) / 31.5), k = (1 - r * r) ** 2, i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = Math.round(k * 255); d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+})();
+const pool = c => new THREE.MeshBasicMaterial({ color: c, map: poolTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, visible: false });
+PM.pool = pool(0xffd49a); PM.poolWarm = pool(0xffa552);
+/** 밤 정도(0~1)에 맞춰 가로등과 그 아래 불빛을 켠다 */
+export function lightRoads(night) {
+  for (const m of roadLampMats) m.emissiveIntensity = night * 2.2;
+  for (const m of [PM.pool, PM.poolWarm]) { m.opacity = night * 0.38; m.visible = night > 0.02; }
+}
 
 const SG = {
   pole: new THREE.CylinderGeometry(0.11, 0.14, 1, 8).translate(0, 0.5, 0),
@@ -202,6 +216,18 @@ export function buildRoadProps(plan, works, hF, extra = {}) {
   inst(PG.head, PM.head, lights, ([x, z, a], p, s) => { p.set(x + Math.cos(a) * 0.6, hAt(x, z) + 8, z - Math.sin(a) * 0.6); s.set(1, 1, 1); });
   inst(PG.pole, PM.wood, lanterns, ([x, z], p, s) => { p.set(x, hAt(x, z), z); s.set(1, 3.2, 1); });
   inst(PG.lantern, PM.lantern, lanterns, ([x, z], p, s) => { p.set(x, hAt(x, z) + 3.4, z); s.set(1, 1, 1); });
+  // 가로등 아래 불빛: 땅의 기울기를 따라 눕힌다
+  const pools = (list, mat, r, out) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(PG.pool, mat, list.length), n = new THREE.Vector3();
+    list.forEach(([x, z, a], i) => {
+      x += Math.cos(a) * out; z -= Math.sin(a) * out;
+      n.set(hAt(x - 3, z) - hAt(x + 3, z), 6, hAt(x, z - 3) - hAt(x, z + 3)).normalize();
+      m4.compose(v.set(x, hAt(x, z) + 0.12, z), q.setFromUnitVectors(yAx, n), sc.set(r, 1, r)); im.setMatrixAt(i, m4);
+    });
+    im.frustumCulled = false; im.renderOrder = 3; grp.add(im);
+  };
+  pools(lights, PM.pool, 10, 1.6); pools(lanterns, PM.poolWarm, 6.5, 0.4);
   inst(PG.trunk, PM.trunk, trees, ([x, z], p, s) => { p.set(x, hAt(x, z), z); s.set(1, 2.4, 1); });
   const crowns = inst(PG.crown, PM.crown, trees, ([x, z], p, s) => { p.set(x, hAt(x, z) + 3.6, z); s.set(1.9, 2.2, 1.9); });
   inst(PG.grate, PM.grate, trees, ([x, z], p, s) => { p.set(x, hAt(x, z) - 0.01, z); s.set(1, 1, 1); });

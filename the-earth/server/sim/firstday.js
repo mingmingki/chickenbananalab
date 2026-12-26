@@ -75,7 +75,7 @@ const BEAT = {
     remember(world, a, `${ga(b.name)} 찾아와 ${plan.replace(/[?.]$/, '')}자고 했다`, 5, 0.6, [b.id], 'friend');
     think(world, a, pick([`${b.name}… 역시 내 동무다.`, '혼자가 아니라서 다행이다.']));
     feel(a, 8, '반가움', b.name);
-    note(world, p, a, `첫날 — ${line}`, '🤝');
+    note(world, p, a, `첫날, ${line}`, '🤝');
     return line;
   },
   // 어르신이 옛이야기·노래를 들려준다
@@ -96,7 +96,7 @@ const BEAT = {
     remember(world, a, line, 5, 0.6, [e.id], 'art');
     think(world, a, cr.kind === 'song' ? `'${cr.name}'… 자꾸 흥얼거리게 된다.` : `'${cr.name}'. 언젠가 나도 이런 이야기를 지어 보고 싶다.`);
     a.insp = Math.min(4, (a.insp || 0) + 1);
-    note(world, p, a, `첫날 — ${line} (영감 +1)`, K.icon);
+    note(world, p, a, `첫날, ${line} (영감 +1)`, K.icon);
     return line;
   },
   // 족장이 부른다 → 무엇을 맡을까
@@ -140,13 +140,13 @@ const BEAT = {
       remember(world, a, line, 6, 0.7, [b.id], 'love');
       think(world, a, pick([`${b.name}… 왜 자꾸 눈이 가지?`, '가슴이 두근거린다. 이게 뭐지?']));
       feel(a, 10, '설렘', b.name);
-      note(world, p, a, `첫날 — ${line} (속삭임에 '마음을 전해 봐'가 생겼어요)`, '💕');
+      note(world, p, a, `첫날, ${line} (속삭임에 '마음을 전해 봐'가 생겼어요)`, '💕');
       return line;
     }
     const line = `${fire ? '모닥불 가에' : '밤하늘 아래'} 온 마을이 모였다. 사람들이 ${a.name}의 이름을 불러 주었다`;
     a.rep = clamp(a.rep + 3, -100, 100);
     remember(world, a, line, 5, 0.6, [], 'event');
-    note(world, p, a, `첫날 — ${line}`, '🔥');
+    note(world, p, a, `첫날, ${line}`, '🔥');
     return line;
   },
   // 첫날 정리

@@ -65,6 +65,15 @@ export function deriveGoals(a) {
   return goals;
 }
 
+/** 그 나라 사람들의 흔한 피부·머리 색 (앤 만들기 화면의 미리보기) */
+export function usualLook(culture) {
+  const s = SKIN[culture] || SKIN.en, h = LIGHT_HAIR.has(culture) ? HAIR.light : HAIR.default;
+  return { skin: s[Math.floor(s.length / 2)], hair: h[0] };
+}
+// 플레이어가 고르는 꾸밈: 머리 모양(hs)과 좋아하는 색(c). 피부·머리 색은 집안을 닮는다
+export const HAIRS = ['short', 'side', 'crop', 'curly', 'long', 'bangs', 'bob', 'bun', 'pony', 'braid', 'wild', 'sangtu'];
+export const styleOf = raw => { const o = {}; if (HAIRS.includes(raw?.hs)) o.hs = raw.hs; if (Number.isInteger(raw?.c) && raw.c >= 0 && raw.c < 8) o.c = raw.c; return o; };
+
 export function makeAnn(world, spec) {
   const id = world.newId();
   const culture = spec.culture || 'en';

@@ -2,7 +2,7 @@
 //  · '내 앤' 탭에 속삭임 카드(남은 횟수, 마음에 둔 말, 지난 결과)와 도전 카드(진행 막대, 별)를 그린다.
 //  · 속삭이기를 누르면 지금 건넬 수 있는 말 목록 — 앤이 얼마나 내켜 하는지(내켜 함 · 그럭저럭 · 내키지 않음)가 함께 보인다.
 //  · 명예의 전당: 플레이어끼리의 순위와 세계에서 가장 널리 퍼진 노래·이야기, 이름난 사람.
-import { avatarURL } from './avatar.js';
+import { faceImg } from './avatar.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const FEEL = { yes: ['내켜 함', 'yes'], meh: ['그럭저럭', 'meh'], no: ['내키지 않음', 'no'] };
@@ -125,7 +125,7 @@ export function treeSheet(sheet, t, { myId, onAnn } = {}) {
     const mine = myId && x.o === myId;
     const col = x.o ? (mine ? '#ffd23f' : '#b892ff') : (x.g === 'F' ? '#ffc9de' : '#bfe3ff');   // 캔버스라 CSS 변수는 못 쓴다
     return `<button class="tp ${big ? 'big' : ''} ${x.al ? '' : 'gone'} ${mine ? 'mine' : ''}" data-m="ann:${x.id}">
-      <img src="${avatarURL({ id: x.id, g: x.g, lk: x.lk, age: x.age }, col, 64)}" alt="">
+      ${faceImg({ id: x.id, g: x.g, lk: x.lk, age: x.age }, col)}
       <span class="tn"><b>${esc(x.n)}</b><small>${x.al ? `${x.age}세` : `🕯️ ${x.age}세`}${x.on ? ` · ${esc(x.on)}` : ''}</small>${x.sp ? `<small class="sp">💍 ${esc(x.sp.n)}${x.sp.al ? '' : ' 🕯️'}</small>` : ''}</span></button>`;
   };
   const row = (label, list, more = 0) => (list?.length ? `<div class="tg"><div class="tl">${label}${more > list.length ? ` <small class="sub">${list.length}/${more}</small>` : ''}</div><div class="tr">${list.map(x => person(x)).join('')}</div></div>` : '');

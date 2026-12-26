@@ -76,19 +76,39 @@ function shadeCrown(g) {
 }
 const NEAR = PHONE ? 380 : 620;       // 이 안쪽의 나무만 자세한 모양으로 (m)
 
+/** 앤을 따라볼 때 카메라(uE)와 앤(uF) 사이에 선 나무는 밑동으로 움츠러들어 길을 터 준다 (마을 좌표, m) */
+function giveWay(mat, sight) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, sight);
+    sh.vertexShader = 'uniform vec3 uE; uniform vec3 uF; uniform float uSee;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      if (uSee > 0.0) {
+        vec3 tb = instanceMatrix[3].xyz, sd = uF - uE; float ts = length(instanceMatrix[1].xyz);
+        float sk = clamp(dot(tb.xz - uE.xz, sd.xz) / max(dot(sd.xz, sd.xz), 0.01), 0.0, 1.0);
+        vec3 on = uE + sd * sk; float rr = 3.6 * ts, low = 1.0 - smoothstep(10.5 * ts, 10.5 * ts + 3.0, on.y - tb.y);
+        transformed *= 1.0 - uSee * low * (1.0 - smoothstep(rr + 0.3, rr + 2.2, distance(tb.xz, on.xz)));
+      }
+      #endif`);
+  };
+  mat.customProgramCacheKey = () => 'giveway';
+  return mat;
+}
+
 export class TreeSet {
   constructor(g, n) {
     this.g = g; this.cap = n;
     this.geo = speciesGeo(); this.lite = liteGeo();
+    this.sight = { uE: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3() }, uSee: { value: 0 } };
     this.crowns = {}; this.trunks = {}; this.far = {};
     const cm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true, vertexColors: true });
+    giveWay(cm, this.sight);
     const fm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true, vertexColors: true, side: THREE.DoubleSide });
     const add = (geo, mat, cap, k) => { const m = new THREE.InstancedMesh(geo, mat, cap); if (k) m.userData.tree = k; m.frustumCulled = false; m.count = 0; g.add(m); return m; };
     const nc = Math.min(n, PHONE ? 1100 : 3000);
     for (const [k, [c, tr]] of Object.entries(this.geo)) {
       this.crowns[k] = add(shadeCrown(c), cm, nc, k);   // 누르기용 (나무 종류)
       this.far[k] = add(shadeCrown(this.lite[k]), fm, n, k);
-      if (tr) this.trunks[k] = add(tr, new THREE.MeshStandardMaterial({ color: TRUNK_COL[k], roughness: 1 }), nc);
+      if (tr) this.trunks[k] = add(tr, giveWay(new THREE.MeshStandardMaterial({ color: TRUNK_COL[k], roughness: 1 }), this.sight), nc);
     }
     this.nc = nc; this.fx = this.fz = 0; this.items = [];
   }

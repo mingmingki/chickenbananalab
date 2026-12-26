@@ -3,6 +3,7 @@
 // 시간 안에 답이 없으면 선택지 중 아무거나 고른다.
 import { MIN_LIFE } from '../state.js';
 import { icon } from './icons.js';
+import { faceImg } from './avatar.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const CAT = { love: '사랑', family: '가족', work: '일', money: '돈', school: '학교', life: '인생', friend: '친구', health: '건강', home: '집', power: '정치·전쟁', tribe: '부족', art: '창작' };
@@ -42,7 +43,7 @@ export class AskPanel {
     const r = await this.api.list().catch(() => null);
     if (!r) return;
     this.apply(r);
-    if (first && this.asks.length) this.show(true); // 들어오자마자, 또는 알림을 눌러 들어왔을 때
+    if (first && this.asks.length && !document.body.classList.contains('meeting')) this.show(true); // 들어오자마자, 또는 알림을 눌러 들어왔을 때
     this.render();
   }
   apply(r) {
@@ -71,7 +72,7 @@ export class AskPanel {
       }
     }
     this.asks.sort((a, b) => a.until - b.until);
-    if (added) { this.sound?.sfx('ask'); if (!this.open && !this.closedAt) this.show(true); }
+    if (added) { this.sound?.sfx('ask'); if (!this.open && !this.closedAt && !document.body.classList.contains('meeting')) this.show(true); }
     this.updateBadge();
     this.render();
   }
@@ -85,6 +86,8 @@ export class AskPanel {
     if (on && !this.asks.length && this.view === 'ask' && !this.result) this.view = 'log';
     this.updateBadge();
     this.render();
+    this.onLayout?.();
+    if (!on) this.onHide?.();
   }
 
   remain(q) {
@@ -110,7 +113,10 @@ export class AskPanel {
     // 위쪽 막대 바로 아래, 오른쪽 패널이 열려 있으면 그 옆에
     const tb = document.querySelector('#hud .topbar');
     const top = tb ? tb.getBoundingClientRect().bottom + 6 : 64;
-    this.card.style.top = top + 'px';
+    // 세로로 든 휴대폰에선 아래에 붙인다 — 위쪽 절반에 그 앤과 마을이 보이게
+    const dock = innerWidth <= 860 && innerHeight > innerWidth;
+    this.card.classList.toggle('dock', dock);
+    this.card.style.top = dock ? '' : top + 'px';
     const right = document.getElementById('right');
     const wide = innerWidth > 860;
     this.card.style.right = wide && right && !right.classList.contains('hidden') ? (right.getBoundingClientRect().width + 24) + 'px' : '';
@@ -141,9 +147,14 @@ export class AskPanel {
     const age = a ? Math.floor((this.state.now() - a.b) / MIN_LIFE) : null;
     return `<span class="linklike" data-ann="${q.ann}">${esc(q.name)}</span>${age != null ? ` <span class="sub small" style="margin:0">${a.g === 'M' ? '♂' : '♀'} ${age}세</span>` : '<i data-noage></i>'}`;
   }
+  /** 묻는 앤의 얼굴 (귀퉁이에 무슨 일인지 작은 그림) */
+  face(q) {
+    const a = this.state.anns.get(q.ann);
+    return a ? `<span class="ic face">${faceImg({ ...a, age: this.state.ageOf(a) }, '#b99cff')}<i>${q.icon || '❓'}</i></span>` : `<span class="ic">${q.icon || '❓'}</span>`;
+  }
   askHTML(q, i, n) {
     return `<div class="ask-q ${q.big ? 'big' : ''}">
-      <div class="ask-head"><span class="ic">${q.icon || '❓'}</span><div>${this.annLine(q)}<div class="sub small" style="margin:0">${CAT[q.cat] || '고민'}${q.big ? ' · 인생의 갈림길' : ''}</div></div><span class="remain" data-remain>${this.remain(q)}</span></div>
+      <div class="ask-head">${this.face(q)}<div>${this.annLine(q)}<div class="sub small" style="margin:0">${CAT[q.cat] || '고민'}${q.big ? ' · 인생의 갈림길' : ''}</div></div><span class="remain" data-remain>${this.remain(q)}</span></div>
       <div class="ask-text">“${esc(q.q)}”</div>
       <div class="ask-opts">${q.opts.map(o => `<button class="btn" data-opt="${esc(o.k)}" ${this.busy ? 'disabled' : ''}>${esc(o.t)}</button>`).join('')}</div>
       <div class="ask-foot"><span class="sub small" style="margin:0">마음속 목소리로 조언합니다 — 앤은 성격대로 할 수도 있어요</span>${n > 1 ? `<span class="nav"><button data-nav="-1" aria-label="이전">${icon('back')}</button>${i + 1}/${n}<button data-nav="1" aria-label="다음">${icon('next')}</button></span>` : ''}</div>
@@ -183,6 +194,7 @@ export class AskPanel {
       const r = await this.api.answer(q.id, k);
       this.apply(r);
       this.result = r.result;
+      this.onAnswer?.(r.result);
       this.sound?.sfx(r.result?.heed ? 'note' : 'open');
     } catch (e) {
       this.result = { ...q, ans: k, did: null, text: e.message };

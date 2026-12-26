@@ -4,7 +4,7 @@ import { R, frameAt, llToVec, localToLL } from './geo.js';
 import { glowTexture } from './space.js';
 import { Terrain, TERRAIN_R } from '../shared/terrain.js';
 import { makeBuilding, BGEO, bRot, shapeOf } from './buildings.js';
-import { snowCover, buildRoadProps, roadLampMats, signalPhase, workState } from './roads.js';
+import { snowCover, buildRoadProps, lightRoads, signalPhase, workState } from './roads.js';
 import { TownVehicles } from './vehicles.js';
 import { buildRoadMeshes } from './roadmesh.js';
 import { buildGround } from './groundmesh.js';
@@ -21,6 +21,9 @@ import { PHONE } from '../device.js';
 
 const CELL = 20, BLOCK = 5;
 const GRID = 6;   // 마을 바닥의 높이를 재 두는 눈 (m)
+const turn = a => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;   // -π ~ π
+/** (x, z)에서 두 점 a—b 를 잇는 선분까지의 거리 */
+const nearLine = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, k = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a.x + dx * k - x, a.z + dz * k - z); };
 const hash = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; return (h % 1000) / 1000; };
 
 function prismGeometry() {
@@ -106,7 +109,8 @@ export class Cities {
       roofMat: () => (self._roofMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, flatShading: true })),
       lite: PHONE,
     };
-    this.selected = null;
+    this.selected = null; this.greet = null; this.star = null;   // star: 첫 만남의 주인공 (제자리에 서서 이쪽을 본다)
+    this._eye = new THREE.Vector3(); this._inv = new THREE.Matrix4();
     this.night = 0;
     this.selMarker = this.makeSelMarker();
   }
@@ -160,7 +164,9 @@ export class Cities {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x58b4ff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     ring.position.y = 0.05;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.25, 60, 8, 1, true).translate(0, 30, 0), new THREE.MeshBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
-    g.add(ring, beam);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2).translate(0, 0.02, 0), new THREE.MeshBasicMaterial({ map: this.markerTex, color: 0xffc27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    for (const m of [ring, pool]) m.renderOrder = 9;   // 길(투명한 결)보다 나중에 그려야 길 위에서도 보인다
+    g.add(ring, beam, pool);
     g.visible = false;
     return g;
   }
@@ -301,6 +307,30 @@ export class Cities {
     for (const [, t] of near) if (t.job) { while (performance.now() - t0 < budget) if (t.job.next().done) { t.job = null; break; } if (performance.now() - t0 >= budget) break; }
   }
   /** 발밑의 풀·들꽃·돌 */
+  /** 앤을 따라볼 때: 사이의 나무는 비켜서고, 사이에 집이 있으면 카메라가 지붕 위로 올라간다 */
+  tendSight(state, rig, dt) {
+    const id = this.star?.id ?? this.selected, ps = rig.follow && id != null ? state.pos.get(id) : null, T = ps && this.towns.get(ps.sid), on = T?.g.visible && T.plan && rig.alt < 0.14;
+    for (const t of this.towns.values()) if (t.trees?.sight && (t !== T || !on)) t.trees.sight.uSee.value = 0;
+    if (!on) { rig.rise = 0; return; }
+    const ip = state.interp(ps), [x, z] = this.star?.id === id ? [this.star.x, this.star.z] : T.plan.P(ip.x, ip.z), y = T.hF(x, z) + 1.3, S = T.trees?.sight;
+    const e = this._eye2 ||= new THREE.Vector3(); e.copy(rig.cam.position).applyMatrix4(this._inv.copy(T.g.matrixWorld).invert());
+    if (S) { S.uE.value.copy(e); S.uF.value.set(x, y, z); S.uSee.value = Math.min(1, S.uSee.value + dt * 2); }
+    // 집: 기본 기울기에서 가리면 더 높은 데서 본다 (앤이 집 안에 있으면 그대로)
+    if (this.star || (this.riseAt || 0) > performance.now()) return;
+    this.riseAt = performance.now() + 250;
+    const dx = e.x - x, dz = e.z - z, l = Math.hypot(dx, dz) || 1, far = rig.tgt.alt * 1000, open = deg => {
+      const run = Math.cos(deg * Math.PI / 180) * far, up = Math.sin(deg * Math.PI / 180) * far;
+      for (const b of T.vis || []) {
+        if (!b.done || b.type === 'farm' || b.type === 'campfire') continue;
+        const r = Math.min(b.w, b.d) / 2 + 0.6, bx = b.x - x, bz = b.z - z, s = (bx * dx + bz * dz) / l;
+        if (Math.hypot(bx, bz) < r || s < 0 || s > run + r || Math.abs(bx * dz - bz * dx) / l > r) continue;
+        const top = T.hF(b.x, b.z) + b.h + Math.min(b.w, b.d) * 0.3;
+        if (y + up * Math.min(1, Math.max(0, s - r * 0.6) / run) < top) return false;
+      }
+      return true;
+    };
+    rig.rise = [38, 50, 62, 74].find(open) ?? 74;
+  }
   tendCover(t, rig, dist, time) {
     if (!t.nature || dist > 6) { if (t.cover) t.cover.update(0, 0, 1e9, time, { look: { density: 0 } }); return; }
     const p = this._cv ||= new THREE.Vector3(), inv = this._ci ||= new THREE.Matrix4();
@@ -337,6 +367,7 @@ export class Cities {
     }
     for (const [x, z, k, r] of pl.trees) keep.push([x, t.hF(x, z), z, k, 0, pickSpecies(B, 0, r, t.s.lat)]);
     if (pl.plaza?.tree && B !== 'desert') { const [x, z] = pl.plaza.tree; keep.push([x, t.hF(x, z) + 0.2, z, 1.75, 0, B === 'tropical' ? pickSpecies(B, 0, 0.5, t.s.lat) : 'broad']); }   // 정자나무
+    t.treeKeep = keep;
     t.treeShade = t.trees.fill(keep, sea, B);
   }
 
@@ -634,10 +665,11 @@ export class Cities {
     }
     for (const j of this.cranes) j.rotation.y = j.userData.r0 + Math.sin(time * 0.12 + j.userData.ph) * 1.1;
     for (const m of this.winMats) m.emissiveIntensity = this.night * 1.4;
-    for (const m of roadLampMats) m.emissiveIntensity = this.night * 2.2;
+    lightRoads(this.night);
     this.nearest = null;
     const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     this.selMarker.visible = false;
+    if (!this.selected) this.greet = null;
     this.shadowedThisFrame = false;
     // 최근 대화 (말풍선)
     const nowMin = state.now();
@@ -696,9 +728,10 @@ export class Cities {
       for (const [id, ps] of state.pos) if (ps.sid === t.s.id && !ps.travel && ps.act !== 'dead') list.push([id, ps]);
       this.ensureAnnMeshes(t, list.length);
       const showFig = dist < 5;
-      const showDots = dist < 200 && dist > 0.6;
+      const showDots = dist < 200 && dist > 0.6 && alt > 0.12;   // 곁에서 볼 땐 머리 위 점이 거슬린다
       let n = 0;
       t.anns.begin();
+      const eye = showFig ? this._eye.copy(camPos).applyMatrix4(this._inv.copy(t.g.matrixWorld).invert()) : null;   // 카메라 자리 (마을 좌표, m)
       const townEra = state.countries.get(t.s.country)?.era ?? 0, townSea = this.seasonOf(t).season, townRain = (WX[t.s.weather?.k]?.rain || 0) > 0;
       const driving = [], parked = [], parkSlot = new Map();
       const dpos = t.dots.geometry.attributes.position.array, dcol = t.dots.geometry.attributes.color.array;
@@ -707,10 +740,11 @@ export class Cities {
       for (const [id, ps] of list) {
         const a = state.anns.get(id);
         if (!a) continue;
-        const ip = state.interp(ps);
-        const [wx, wz] = t.plan.P(ip.x, ip.z), wy = t.hF(wx, wz);
+        const ip = state.interp(ps), star = this.star?.id === id ? this.star : null;
+        const [wx, wz] = star ? [star.x, star.z] : t.plan.P(ip.x, ip.z), wy = t.hF(wx, wz);
         // 차를 모는 앤은 차로, 버스 안의 앤(승객·기사)은 버스로 보인다
-        if (ps.mode === 1) driving.push({ id, x: ip.x, z: ip.z, h: ip.h ?? ps.heading ?? 0 });
+        if (star) { /* 첫 만남 동안엔 차를 타지 않는다 */ }
+        else if (ps.mode === 1) driving.push({ id, x: ip.x, z: ip.z, h: ip.h ?? ps.heading ?? 0 });
         else if (a.cr && a.h && dist < 6) {
           const hb = state.buildings.get(a.h);
           if (hb) {
@@ -719,7 +753,7 @@ export class Cities {
             if (k < Math.max(1, Math.floor(hb.d / 5))) parked.push({ id, x: hb.x + hb.w / 2 + 2.4, z: hb.z - hb.d / 2 + 2.6 + k * 5, h: 0 });
           }
         }
-        const hidden = ps.act === 'sleep' || ps.mode >= 1;
+        const hidden = !star && (ps.act === 'sleep' || ps.mode >= 1);
         const selected = this.selected === id;
         if (showDots && (!hidden || ps.mode === 1)) {
           col.set(state.playerColor(a.o));
@@ -732,35 +766,56 @@ export class Cities {
           this.selMarker.visible = true;
           if (this.selMarker.parent !== t.g) t.g.add(this.selMarker);
           this.selMarker.position.set(wx, wy + 0.7, wz);
-          const s = Math.max(1, Math.min(40, dist * 30));
-          this.selMarker.children[0].scale.setScalar(Math.max(1, s * 0.15));
+          const [rg, bm, pl] = this.selMarker.children, near = eye ? Math.hypot(eye.x - wx, eye.y - wy, eye.z - wz) : dist * 1000;
+          rg.scale.setScalar(Math.max(0.75, Math.min(6, near * 0.02)));
+          // 밤에는 등불 하나를 들려 준다 (발밑이 환하다)
+          pl.material.opacity = (this.night || 0) * 0.42; pl.visible = near < 400 && pl.material.opacity > 0.02;
+          // 가까이서는 빛기둥을 걷는다 (앤을 가리지 않게)
+          bm.material.opacity = 0.22 * Math.min(1, Math.max(0, (near - 45) / 60)); bm.visible = bm.material.opacity > 0.01;
         }
         if (!showFig || hidden) continue;
+        if (this.star && !star && this.star.sid === t.s.id && nearLine(wx, wz, this.star, eye) < 1.5) continue;   // 주인공 앞을 가리는 사람은 잠깐 뺀다
+        if (!star && !selected && Math.hypot(eye.x - wx, eye.y - wy - 1.4, eye.z - wz) < 3.2) continue;   // 카메라 코앞을 지나가는 사람도
         const age = state.ageOf(a);
         const ageS = age < 3 ? 0.42 : age < 13 ? 0.55 + age * 0.03 : age < 18 ? 0.92 : 1;
         const hs = (a.lk?.height || 168) / 170 * ageS;
-        const walking = ps.moving;
+        const walking = !star && ps.moving;
         const duty = ps.act === 'work' || ps.act === 'build', school = !!a.sc && age >= 7 && age < 19 && (ps.act === 'study' || walking);
         const spec = t.anns.spec(id, `${townEra}|${townSea}|${duty ? 1 : 0}${school ? 1 : 0}${townRain ? 1 : 0}|${age < 17 ? Math.floor(age) : 'a' + Math.floor(age / 4)}|${a.jk || ''}`, () => dress(id, a, age, townEra, townSea, duty, school, townRain));
         const play = ps.act === 'play' && !walking && age < 13;
-        const lift = walking ? Math.abs(Math.sin(time * 8.5 + id * 1.7)) * 0.025 : play ? Math.abs(Math.sin(time * 6 + id)) * 0.22 : 0;
-        q.setFromAxisAngle(up, t.plan.dir(ip.x, ip.z, ps.heading || 0));
+        const lift = play ? Math.abs(Math.sin(time * 6 + id)) * 0.22 : 0;
+        let face = t.plan.dir(ip.x, ip.z, ps.heading || 0), look = null, wave = 0;
+        const far = Math.hypot(eye.x - wx, eye.y - wy, eye.z - wz);
+        // 고른 앤은 잠깐 이쪽을 돌아보며 손을 흔든다 (서 있으면 몸도 돌리고, 걷는 중이면 고개만)
+        if (selected && (far < 60 || this.greet?.id === id)) {
+          if (this.greet?.id !== id) this.greet = { id, t: time, hold: 2.6 };
+          const k = time - this.greet.t, on = Math.min(1, Math.max(0, k / 0.35)) * Math.min(1, Math.max(0, (this.greet.hold - k) / 0.5));
+          if (on > 0 && age >= 1.3) {
+            const to = turn(Math.atan2(eye.x - wx, eye.z - wz) - face);
+            wave = on;
+            if (walking) look = Math.abs(to) < 1.9 ? to * on : null; else { face += to * on; look = 0; }
+          }
+        }
+        if (star) { face = Math.atan2(eye.x - wx, eye.z - wz); look = 0; wave = star.mood === 'wave' ? 1 : 0; }
+        q.setFromAxisAngle(up, face);
         sc.set(hs, hs, hs);
         p.set(wx, wy + 0.55 + lift, wz);
         tmpM.compose(p, q, sc);
-        t.anns.add(tmpM, spec, { walk: walking, run: walking && ps.act === 'exercise', t: time, id, age, talk: !walking && (ps.act === 'talk' || ps.act === 'date' || ps.act === 'family'), work: !walking && ps.act === 'build', play });
+        t.anns.glow = selected && this.night ? 1 + this.night * 0.9 : 0;
+        t.anns.add(tmpM, star ? { ...spec, hat: null } : spec,   // 처음 만날 땐 모자를 벗고 인사한다
+          { walk: walking, run: walking && ps.act === 'exercise', t: time, id, age, joy: star?.mood === 'joy', talk: star ? star.mood === 'talk' : !walking && (ps.act === 'talk' || ps.act === 'date' || ps.act === 'family'), work: !star && !walking && ps.act === 'build', play: play && !star, wave, look, det: far < 70 ? 2 : far < 170 ? 1 : 0 });
         t.ids[n] = id;
         n++;
         // 이름표
         if (dist < 1.6) {
-          const wp = p.clone().setY(3.3).applyMatrix4(t.g.matrix);
+          const top = wy + 0.95 + 1.85 * hs, wp = p.clone().setY(top).applyMatrix4(t.g.matrix);   // 땅 높이에서부터 잰 머리 위
           const emoji = this.meta.acts[ps.act]?.emoji || '';
           const named = selected || dist < 0.45;
           labels.push({ key: 'ann' + id, pos: wp, cls: 'ann' + (selected ? ' sel' : '') + (named ? '' : ' mini'), html: named ? `<span class="e">${emoji}</span>${a.n}` : `<span class="e">${emoji}</span>`, pri: selected ? 3 : 2, annId: id, d: camPos.distanceTo(wp) });
           const line = (ps.act === 'talk' || ps.act === 'date' || ps.act === 'family' || ps.act === 'play') && talkLine.get(Math.min(id, ps.target || id));
           if (line && dist < 0.9 && bubbles < (PHONE ? 4 : 6) && id < (ps.target || Infinity)) {
             bubbles++;
-            const bp = p.clone().setY(4.6).applyMatrix4(t.g.matrix);
+            const bp = p.clone().setY(top + 1.2).applyMatrix4(t.g.matrix);
             const short = line.length > 70 ? line.slice(0, 68) + '…' : line;
             labels.push({ key: 'bub' + id, pos: bp, cls: 'bubble', html: short.replace(/[<>&]/g, ''), pri: 4, d: camPos.distanceTo(bp) });
           }
@@ -794,6 +849,7 @@ export class Cities {
       t.dots.visible = showDots;
     }
     this.tendNature(around);
+    this.tendSight(state, rig, Math.min(0.1, Math.max(0, time - (this._lt || time)))); this._lt = time;
     if (this.nearest) this.tendCover(this.nearest.t, rig, this.nearest.dist, time);
     this.viewSids = near.sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);
     return labels;
@@ -809,6 +865,36 @@ export class Cities {
     return { lat: ll.lat, lon: ll.lon, h: (t ? t.base - R + t.hF(wp[0], wp[1]) / 1000 : 0) + 0.0015 };
   }
 
+  /**
+   * 첫 만남: 앤을 가까운 빈자리에 세우고, 볕 드는 쪽에서 마을을 배경으로 바라볼 방위를 고른다.
+   * 집·나무에 가리지 않는 자리와 방위 가운데 가장 나은 것. 마을이 아직 그려지지 않았으면 null
+   */
+  setStar(state, id, dist = 6.5) {
+    const ps = state.pos.get(id), t = ps && this.towns.get(ps.sid);
+    if (!t?.plan || !t.vis) return null;
+    const ip = state.interp(ps), [ox, oz] = t.plan.P(ip.x, ip.z), sun = this.sunDir ? [this.sunDir.dot(t.east), this.sunDir.dot(t.south)] : [0, 1], sl = Math.hypot(...sun) || 1;
+    const homes = t.vis.map(b => [b.x, b.z, Math.hypot(b.w, b.d) / 2]), trees = (t.treeKeep || []).filter(q => Math.hypot(q[0] - ox, q[2] - oz) < 90).map(q => [q[0], q[2], 1.3 * q[3] + 0.6]);
+    const near = homes.filter(h => Math.hypot(h[0] - ox, h[1] - oz) < 160), clear = (x, z, pad) => !near.some(h => Math.hypot(h[0] - x, h[1] - z) < h[2] + pad) && !trees.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + pad * 0.5);
+    let best = null;
+    for (let r = 0; r <= 48; r += 4) for (let k = 0; k < (r ? 10 : 1); k++) {
+      const an = k / 10 * Math.PI * 2 + r, x = ox + Math.cos(an) * r, z = oz + Math.sin(an) * r;
+      if (!clear(x, z, 1.2) || t.wet?.(x, z)) continue;
+      const y = t.hF(x, z);
+      for (let j = 0; j < 14; j++) {
+        const a = j / 14 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);   // 앤에서 카메라 쪽
+        let ok = true; for (let s = 2; s <= dist + 5 && ok; s += 1.5) ok = clear(x + dx * s, z + dz * s, 0.8);
+        if (!ok || t.hF(x + dx * dist, z + dz * dist) - y > 1.2) continue;
+        // 배경에 마을이 보이고, 얼굴에 볕이 들고, 원래 자리에서 가까울수록 좋다
+        const back = near.reduce((n, h) => { const hx = h[0] - x, hz = h[1] - z, l = Math.hypot(hx, hz); return n + (l > h[2] + 6 && l < 110 && -(hx * dx + hz * dz) / l > 0.86 ? 1 : 0); }, 0);
+        const score = Math.min(3, back) * 0.7 + (dx * sun[0] + dz * sun[1]) / sl * 1.6 - r * 0.035;
+        if (!best || score > best.score) best = { score, x, z, dx, dz };
+      }
+    }
+    if (!best) best = { x: ox, z: oz, dx: 0, dz: 1 };
+    this.star = { id, sid: t.s.id, x: best.x, z: best.z, mood: '' };
+    return { heading: Math.atan2(-best.dx, best.dz) };
+  }
+
   annLL(state, id) {
     const ps = state.pos.get(id);
     if (!ps) return null;
@@ -816,7 +902,7 @@ export class Cities {
     if (!s) return null;
     const ip = state.interp(ps);
     const t = this.towns.get(ps.sid);
-    const wp = t ? t.plan.P(ip.x, ip.z) : [ip.x, ip.z];
+    const wp = this.star?.id === id ? [this.star.x, this.star.z] : t ? t.plan.P(ip.x, ip.z) : [ip.x, ip.z];
     const ll = localToLL(s, wp[0], wp[1]);
     return { lat: ll.lat, lon: ll.lon, h: (t ? t.base - R + t.hF(wp[0], wp[1]) / 1000 : 0) + 0.0012 };
   }

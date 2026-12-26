@@ -33,8 +33,8 @@ import { ERA_MONEY, perUnit, INS_RATE, WON, eraF } from './sim/budget.js';
 import { listedSalary } from './sim/economy.js';
 import { ACTS } from './sim/mind.js';
 import { ERAS, BUILDINGS, INDUSTRIES, PUBLIC, JOBS, SETTLEMENT_LEVELS, EDU_NAMES, DEPTS, ROAD_GRADES } from './sim/data.js';
-import { TRAIT_NAMES, ABILITY_NAMES } from './sim/ann.js';
-import { randomName } from './sim/names.js';
+import { TRAIT_NAMES, ABILITY_NAMES, usualLook, styleOf } from './sim/ann.js';
+import { randomName, givenOf } from './sim/names.js';
 import { fixJosa } from './sim/util.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -341,7 +341,8 @@ app.get('/api/meta', packedText(() => JSON.stringify({
 
 app.get('/api/random-name', (req, res) => {
   const culture = String(req.query.culture || 'en').slice(0, 4);
-  res.json({ name: randomName(culture, req.query.gender === 'F' ? 'F' : 'M') });
+  const name = randomName(culture, req.query.gender === 'F' ? 'F' : 'M');
+  res.json({ name, given: givenOf(name, culture) });
 });
 
 app.get('/api/servers', (req, res) => {
@@ -572,7 +573,7 @@ app.get('/api/servers/:id/country/:code', (req, res) => {
   const c = w.countries[code];
   const settled = [...w.settlements.values()].filter(s => s.country === code).length;
   // 아직 아무도 살지 않는 나라: 첫 투입 때 관리자 앤들의 원시 마을이 생기고, 앤은 그 마을 가정의 아기로 태어난다
-  res.json({ families, mine, village: !settled, mode: families || !settled ? 'baby' : 'pioneer', pop: c?.pop || 0, era: c?.era ?? 0, eraName: ERAS[c?.era ?? 0].name, settlements: settled });
+  res.json({ families, mine, village: !settled, mode: families || !settled ? 'baby' : 'pioneer', pop: c?.pop || 0, era: c?.era ?? 0, eraName: ERAS[c?.era ?? 0].name, settlements: settled, look: usualLook(getCountry(code)?.culture || 'en') });
 });
 
 const deployLimit = limiter(60, 600_000);
@@ -590,10 +591,19 @@ app.post('/api/servers/:id/deploy', deployLimit, (req, res) => {
   try {
     const out = w.deployAnns(p, specs);
     saveSoon(w);
-    res.json({ anns: out.map(a => w.annMeta(a)) });
+    res.json({ anns: out.map(a => w.annMeta(a)), home: (out[0]?.parents || []).map(id => w.anns.get(id)?.name).filter(Boolean).join('·') || null });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// 꾸미기: 내 앤의 머리 모양과 좋아하는 색을 바꾼다 (언제든, 공짜)
+app.post('/api/servers/:id/style', deployLimit, (req, res) => {
+  const w = getWorld(req, res); if (!w) return;
+  const p = playerOf(w, req), a = p && w.mainAnn(p);
+  if (!a) return res.status(404).json({ error: '내 앤을 찾을 수 없습니다' });
+  Object.assign(a.look, styleOf(req.body)); w.dirtyAnnMeta.add(a.id); saveSoon(w);
+  res.json({ ann: w.annMeta(a) });
 });
 
 // 대를 잇기: 내 앤이 세상을 떠났을 때 그 아이·손주 한 명을 이어받는다

@@ -17,6 +17,11 @@ import { makeGroundTextures } from './groundtex.js';
 import { makeSurfaceTextures } from './surface.js';
 import { PHONE, TOUCH } from '../device.js';
 
+// 마을의 빛: 해(sun)와 하늘에서 오는 채움빛(day·night). 그늘진 쪽도 색이 보이고, 밤에도 달빛에 마을이 보이게
+export const LIT = { sun: 3.5, day: 1.25, night: 2.9 };
+const NOON = new THREE.Color(0xffffff), DUSK = new THREE.Color(0xffa765);
+const ROSY = new THREE.Color(0xffb9a6), SKY_DAY = new THREE.Color(0xd6e6ff), SKY_NIGHT = new THREE.Color(0x6f8fe0), GND_DAY = new THREE.Color(0x8a7a62), GND_NIGHT = new THREE.Color(0x2a3350);
+
 export class World3D {
   constructor(container, meta, countries, borders = null) {
     this.meta = meta;
@@ -345,7 +350,8 @@ export class World3D {
     const alt = this.rig.alt;
     this.keepAboveLand(dt);
     // 보물찾기 중엔 보고 있는 쪽을 늘 낮으로 (밤에는 땅이 안 보여 찾기 어렵다)
-    if (this.onHuntPick) this.earth.uniforms.sunDir.value.copy(this.camera.position).normalize();
+    // 보물찾기와 땅 고르기에선 보고 있는 쪽이 늘 낮이다
+    if (this.onHuntPick || this.mode === 'pick-country') this.earth.uniforms.sunDir.value.copy(this.camera.position).normalize();
     else this.earth.uniforms.sunDir.value.copy(this.space.sunDir);
     // 솟은 땅 그물 (해 방향이 정해진 뒤에 — 산 그림자를 그린다)
     this.camera.updateMatrixWorld();
@@ -390,8 +396,9 @@ export class World3D {
       this.space.ambient.position.copy(fp).normalize(); // 채움빛의 '하늘' = 보고 있는 곳의 위쪽
       this.cities.night = THREE.MathUtils.clamp((0.05 - nd) / 0.25, 0, 1);
       // 밤에는 달빛 정도의 푸른 빛
-      this.space.ambient.intensity = THREE.MathUtils.lerp(0.58, 0.35, this.cities.night);
-      this.space.ambient.color.setHex(this.cities.night > 0.5 ? 0x7f98d8 : 0xcfe0ff);
+      this.space.ambient.intensity = THREE.MathUtils.lerp(LIT.day, LIT.night, this.cities.night);
+      this.space.ambient.color.copy(SKY_DAY).lerp(SKY_NIGHT, this.cities.night);
+      this.space.ambient.groundColor.copy(GND_DAY).lerp(GND_NIGHT, this.cities.night);
       labels = this.cities.update(st, this.camera, this.rig, this.time);
       // 마을 가까이에서는 카메라 초점을 실제 땅 높이에 맞춘다 (지구 구면은 마을 땅보다 높을 수 있다)
       const nt = this.cities.nearest?.t;
@@ -412,16 +419,22 @@ export class World3D {
       // 날씨: 가장 가까운 마을의 하늘
       const wx = this.weather.update(dt, this.camera, this.cities.nearest?.t || null, alt, this.cities.night);
       // 해가 지평선 아래로 지면 햇빛도 꺼진다 (안 그러면 아래를 향한 면 — 나무 아랫면·벽 — 이 밤에도 밝다)
-      this.space.light.intensity = 4.1 * (1 - wx.dim) * (1 - this.cities.night) + wx.flash * 6;
+      this.space.light.intensity = LIT.sun * (1 - wx.dim) * (1 - this.cities.night) + wx.flash * 6;
+      // 해가 낮게 걸리면 햇빛이 노을빛으로 물든다 (멀리서 지구를 볼 땐 흰빛 그대로)
+      const low = 1 - THREE.MathUtils.smoothstep(nd, 0.02, 0.42);
+      this.space.light.color.copy(NOON).lerp(DUSK, alt < 60 ? low * (1 - wx.dim) : 0);
       // 흐린 날엔 채움빛이 대신 밝아진다 (그림자도 옅어진다)
       this.space.ambient.intensity *= 1 + wx.dim * 0.45;
+      // 해 질 녘엔 그늘에도 하늘의 분홍빛이 스민다
+      const rosy = alt < 60 ? Math.exp(-(((nd - 0.02) / 0.15) ** 2)) * (1 - wx.dim) : 0;
+      this.space.ambient.color.lerp(ROSY, rosy * 0.5); this.space.ambient.intensity *= 1 + rosy * 0.12;
       this.cities.sunDir = this.space.sunDir; this.cities.sunK = 1 - wx.dim * 0.85;
       this.space.ambient.intensity *= 1 - wx.dim * 0.5;
       this.space.ambient.intensity += wx.flash * 1.5;
       this.sense = { alt, night: this.cities.night, s: this.cities.nearest?.t?.s || null, flash: wx.flash, mode: this.mode };
     } else {
       this.weather.update(dt, this.camera, null, alt, 0);
-      this.space.light.intensity = 3.2;
+      this.space.light.intensity = 3.2; this.space.light.color.copy(NOON);
       this.sense = { alt, night: 0, s: null, flash: 0, mode: this.mode };
     }
     this.updateRockets();

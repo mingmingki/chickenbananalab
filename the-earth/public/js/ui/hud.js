@@ -1,7 +1,7 @@
 // 관찰 화면: 앤은 조종할 수 없다. 대신 그들의 속마음과 인생을 들여다보고, 갈림길에서 물어 오면 조언할 수 있다.
 import { fmtDate, fmtTime, fmtDateTime, localHour, MIN_LIFE } from '../state.js';
 import { josa } from './josa.js';
-import { avatarHTML } from './avatar.js';
+import { avatarHTML, setAvatarEra } from './avatar.js';
 import { icon } from './icons.js';
 import { homeDesign } from '../scene/homes.js';
 import { shareCard, annLink } from './share.js';
@@ -80,15 +80,18 @@ export class Hud {
     this.setUnread(0);
     this.bind();
     // 휴대폰: 목록은 아래쪽 시트로, 처음엔 접어 두고 세상을 먼저 보여 준다
-    document.getElementById('left').classList.toggle('closed', isMobile());
+    const left = document.getElementById('left'); left.classList.toggle('closed', isMobile());
     this.layout();
+    // 시트가 열리고 닫힐 때마다 보고 있는 곳을 가려지지 않는 자리로
+    this.sheetEye = new MutationObserver(() => this.layout()); this.sheetEye.observe(left, { attributes: true, attributeFilter: ['class'] });
+    setAvatarEra(a => this.state.countries.get(a.c || a.country)?.era);
     this.renderTop();
     this.renderLeft(true);
     this.timer = setInterval(() => this.renderTop(), 250);
   }
 
   destroy() {
-    clearInterval(this.timer);
+    clearInterval(this.timer); this.sheetEye?.disconnect();
     this.asks?.destroy(); this.asks = null;
     this.realm?.destroy(); this.realm = null;
     this.joy?.destroy(); this.joy = null;
@@ -127,6 +130,7 @@ export class Hud {
     };
     addEventListener('click', this.onGhost, true);
     tapSafe(this.left, t => {
+      if (t.closest('[data-act=restyle]')) return () => this.onRestyle?.();
       const ann = t.closest('[data-ann]');
       return ann ? () => this.select(+ann.dataset.ann, true) : null;
     });
@@ -143,6 +147,7 @@ export class Hud {
       if (act === 'follow') return () => this.toggleFollow();
       if (act === 'report') return () => this.detail && this.onReport?.(this.detail);
       if (act === 'share') return () => this.shareAnn();
+      if (act === 'restyle') return () => this.onRestyle?.();
       if (act === 'tree') return () => this.detail && this.onTree?.(this.detail.id);
       const sl = t.closest('[data-share-life]');
       if (sl) return () => this.shareAnn(+sl.dataset.shareLife);
@@ -199,7 +204,7 @@ export class Hud {
     if (this.asks?.open) this.asks.place();
     if (!isMobile()) return this.w3d.setLift(0);
     const right = !this.right.classList.contains('hidden'), left = !document.getElementById('left').classList.contains('closed');
-    this.w3d.setLift(right ? 0.27 : left ? 0.22 : 0);
+    this.w3d.setLift(right ? 0.27 : this.asks?.open ? 0.23 : left ? 0.22 : 0);
   }
 
   goHome() {
@@ -475,7 +480,7 @@ export class Hud {
     const role = d?.school ? `🎒 ${esc(d.school.name)}` : d?.job ? `💼 ${esc(d.job.title)}` : age < 4 ? '🍼 아기' : age < 19 ? '🏠 집에서 지냄' : d?.retired ? '🌿 은퇴' : '일자리를 찾는 중';
     const g = (k, v, col, e) => `<div class="mg"><span><i class="ge">${e}</i>${k}</span>${bar(v ?? 0, col)}<b>${Math.round(v ?? 0)}</b></div>`;
     let h = `<div class="my-ann">
-      <div class="ma-head" data-ann="${a.id}">${avatarHTML({ ...a, age }, color)}
+      <div class="ma-head" data-ann="${a.id}"><span class="ma-face">${avatarHTML({ ...a, age }, color)}<button data-act="restyle" title="꾸미기" aria-label="머리와 색 바꾸기">🎨</button></span>
         <div><div class="nm">${esc(a.n)} <small>${a.g === 'M' ? '♂' : '♀'} ${age}세${d?.stage ? ' · ' + esc(d.stage) : ''}</small></div>
         <div class="sub small" style="margin:0">${role}${s ? ` · ${esc(c?.name || '')} ${esc(s.name)}` : ''}${d?.rel?.k ? ` · ${d.rel.icon} ${esc(d.rel.name)}` : ''}</div></div>
         <span class="go">자세히 ›</span></div>
@@ -568,7 +573,8 @@ export class Hud {
       const listHtml = list.map(a => this.annRow(a)).join('') || '<p class="empty">아무도 없습니다.</p>';
       const box = L.querySelector('#ann-list');
       if (box && (keepFocus || document.activeElement?.id === 'ann-search')) { box.innerHTML = listHtml; return; }
-      const players = [...st.players.values()].map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${esc(st.countries.get(p.country)?.nation?.name || st.countries.get(p.country)?.land || st.countries.get(p.country)?.name || '')} · ${p.alive ?? p.anns}명</span>`).join(' ');
+      const ps = [...st.players.values()].filter(p => (p.alive ?? p.anns) > 0).sort((a, b) => (b.id === this.me?.id) - (a.id === this.me?.id)), more = ps.length - 6;   // 많아지면 목록이 밀리니 몇 사람만
+      const players = ps.slice(0, 6).map(p => `<span class="chip"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} · ${esc(st.countries.get(p.country)?.nation?.name || st.countries.get(p.country)?.land || st.countries.get(p.country)?.name || '')} · ${p.alive ?? p.anns}명</span>`).join(' ') + (more > 0 ? ` <span class="chip">플레이어 ${more}명 더</span>` : '');
       html = `<input id="ann-search" class="search" placeholder="이름 · 직업 · 플레이어로 찾기" value="${esc(this.filter)}">
         <div class="tags" style="margin:0 0 10px">${players}</div><div id="ann-list">${listHtml}</div>`;
     } else if (this.tab === 'nations') {
@@ -944,7 +950,7 @@ export class Hud {
         <div><h2>${esc(d.n)} <small style="font-size:13px;font-weight:600;opacity:.75">${d.g === 'M' ? '♂' : '♀'} ${d.age}세 · ${esc(d.stage)}</small>${d.ld ? `<span class="badge">${esc(d.ld)}</span>` : ''}</h2>
           <div class="meta">${d.school ? '🎒 ' + esc(d.school.name) : d.job ? esc(d.job.title) : d.retired ? '은퇴' : d.age < 4 ? '아기' : d.age < 19 ? '' : '무직'}${d.settlement ? ` · ${esc(d.country?.name)} <span class="linklike" data-town="${d.settlement.id}">${esc(d.settlement.name)}</span>` : ''}<br>
           ${d.owner ? `<span class="dot" style="background:${d.owner.color}"></span> ${esc(d.owner.name)}의 앤` : '🏡 마을 사람 (관리자의 앤)'}${d.gen > 1 ? ` · ${d.gen}세대` : ''}</div></div>
-        <div class="acts">${d.al ? `<button class="btn small ${follow ? 'primary' : ''}" data-act="follow">${icon('follow')}${follow ? '따라가는 중' : '따라가기'}</button>` : ''}<button class="btn small ghost icon-only" data-act="share" title="공유하기" aria-label="공유하기">📤</button><button class="btn small ghost icon-only" data-act="tree" title="가계도" aria-label="가계도">🌳</button>${this.me && d.owner?.id !== this.me.id ? `<button class="btn small ghost icon-only" data-act="report" title="신고" aria-label="신고">${icon('report')}</button>` : ''}<button class="btn small ghost" data-act="close-ann">${icon('close')}닫기</button></div>
+        <div class="acts">${d.al ? `<button class="btn small ${follow ? 'primary' : ''}" data-act="follow">${icon('follow')}${follow ? '따라가는 중' : '따라가기'}</button>` : ''}${d.al && d.id === this.mainId ? '<button class="btn small" data-act="restyle">🎨 꾸미기</button>' : ''}<button class="btn small ghost icon-only" data-act="share" title="공유하기" aria-label="공유하기">📤</button><button class="btn small ghost icon-only" data-act="tree" title="가계도" aria-label="가계도">🌳</button>${this.me && d.owner?.id !== this.me.id ? `<button class="btn small ghost icon-only" data-act="report" title="신고" aria-label="신고">${icon('report')}</button>` : ''}<button class="btn small ghost" data-act="close-ann">${icon('close')}닫기</button></div>
       </div>
       <div class="ap-body">${nowBox}
         <div class="inner-tabs">${[['chron', '연대기'], ['money', '돈'], ['mind', '생각'], ['self', '성격·능력'], ['rels', '관계'], ['mem', '기억'], ['dream', '꿈·작품']].map(([k, n]) => `<button data-itab="${k}" class="${tab === k ? 'on' : ''}">${icon(k)}${n}</button>`).join('')}</div>

@@ -3,6 +3,7 @@ import { state, fmtDate } from './state.js';
 import { api, auth, Live, loadSessions, saveSession, forgetSession, moveLink, takeMoved, SERVER, NATIVE } from './net.js';
 import { World3D } from './scene/scene.js';
 import { hydrateIcons } from './ui/icons.js';
+import { restyle } from './ui/restyle.js';
 import { autoDecorate } from './ui/decorate.js';
 import { Creator } from './ui/creator.js';
 import { Hud } from './ui/hud.js';
@@ -13,6 +14,8 @@ import { whisperSheet, whisperReply, fameSheet, treeSheet } from './ui/play.js';
 import { Joy } from './ui/joy.js';
 import { Realm } from './ui/realm.js';
 import { shareCard, annLink } from './ui/share.js';
+import { meeting } from './ui/meeting.js';
+import { josa } from './ui/josa.js';
 // 휴대폰 세로 화면: 아래쪽 시트에 가리지 않게 지구를 위로 올린다
 const phoneLift = v => (innerWidth <= 860 && innerHeight > innerWidth ? v : 0);
 
@@ -119,6 +122,7 @@ async function refreshAccount() {
   } else ctx.games = [];
   const acc = account();
   $('#intro-account').textContent = acc ? `👤 ${acc.username}` : '로그인';
+  paintIntro();
 }
 const onAccount = () => { refreshAccount(); };
 /** 보여 줄 로그인 버튼: 웹은 구글(서버 설정 시), 앱은 휴대폰 자체 구글·애플 로그인 */
@@ -131,21 +135,31 @@ function allSessions() {
   return list;
 }
 // '그동안 있었던 일'을 위해 마지막으로 본 게임 시각을 기억한다
+const annKey = s => `theEarth.ann.${s.serverId}.${s.token}`;   // 첫 화면에서 부를 내 앤의 이름
 const seenKey = s => `theEarth.seen.${s.serverId}.${s.token}`;
 const getSeen = s => { let v = 0; try { v = +localStorage.getItem(seenKey(s)) || 0; } catch { /* */ } return Math.max(v, s.seenAcc || 0, (ctx.games || []).find(g => g.token === s.token)?.seen || 0); };
 function markSeen() {
   const s = ctx.session;
   if (!s || !state.world) return;
   const clock = Math.floor(state.now());
-  try { localStorage.setItem(seenKey(s), String(clock)); } catch { /* */ }
+  const nm = state.anns.get(hud?.mainId)?.n;
+  try { localStorage.setItem(seenKey(s), String(clock)); if (nm) localStorage.setItem(annKey(s), nm); } catch { /* */ }
   if (account()) api(`/api/servers/${s.serverId}/seen`, { token: s.token, clock }).catch(() => null);
 }
 setInterval(() => { if (ctx.mode === 'observe') markSeen(); }, 60_000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && ctx.mode === 'observe') markSeen(); });
 
 // ── 인트로 ──
+/** 하던 게임이 있으면 '이어하기'를 앞에, 누가 기다리는지도 함께 */
+function paintIntro() {
+  const s = allSessions()[0], go = $('#intro [data-act=continue]'), st = $('#intro [data-act=start]');
+  let nm = null; try { nm = s && localStorage.getItem(annKey(s)); } catch { /* */ }
+  go.classList.toggle('primary', !!s); st.classList.toggle('primary', !s); (s ? go : st).parentNode.prepend(s ? go : st);
+  st.textContent = s ? '새로 시작' : '시작하기';
+  $('#intro .tagline').innerHTML = nm ? `<b>${esc(nm)}</b>${josa(nm, '이/가').slice(nm.length)} 기다리고 있어요` : '스스로 생각하고, 사랑하고, 나라를 세우는 사람들 — <b>앤</b>';
+}
 function intro() {
-  show('intro');
+  show('intro'); paintIntro();
   const title = $('.intro-title');
   title.classList.remove('show');
   $('.skip-hint').style.opacity = '1';
@@ -166,9 +180,18 @@ function intro() {
     if (act === 'settings') { openSettings(); return; }
     if (e.target.closest('.intro-foot')) return;
     if (!done) { w3d.introSkip?.(); return; }
-    if (act === 'start') showServers();
+    if (act === 'start') startGame();
     if (act === 'continue') continueGame();
   };
+}
+
+/** 시작하기: 고를 서버가 하나뿐이고 하던 게임도 없으면 곧바로 땅 고르기로 */
+async function startGame() {
+  const servers = await api('/api/servers').catch(() => []);
+  const only = servers.length === 1 && !meta.openServers && !account()?.admin && !allSessions().some(x => x.serverId === servers[0].id);
+  ctx.direct = only;
+  if (!only) return showServers();
+  ctx.server = servers[0]; pickCountry();
 }
 
 async function continueGame() {
@@ -306,22 +329,28 @@ function pickCountry() {
   w3d.setSelectedCountry(-1);
   $('#country-card').classList.add('hidden');
   $('#country-confirm').disabled = true;
-  const search = $('#country-search');
-  search.value = '';
+  const search = $('#country-search'), side = $('#country .country-side');
+  search.value = ''; side.classList.remove('searching');
+  $('#country .back').lastChild.textContent = ctx.direct ? '처음으로' : '서버 목록';
   const renderList = () => {
-    const q = search.value.trim();
+    const q = search.value.trim(), pop = c => state.countries.get(c.code)?.pop || 0;
     const items = geo.countries.map((c, i) => ({ c, i })).filter(({ c }) => !q || c.name.includes(q) || c.nameEn.toLowerCase().includes(q.toLowerCase()));
-    const active = new Set([...state.countries.keys()]);
-    items.sort((a, b) => (active.has(b.c.code) - active.has(a.c.code)) || a.c.name.localeCompare(b.c.name, 'ko'));
+    items.sort((a, b) => pop(b.c) - pop(a.c) || a.c.name.localeCompare(b.c.name, 'ko'));   // 사람이 많이 사는 땅부터
     $('#country-results').innerHTML = items.slice(0, 120).map(({ c, i }) => {
       const st = state.countries.get(c.code);
-      return `<button data-ci="${i}" class="${i === selectedIdx ? 'on' : ''}"><span>${flag(c.code)} ${esc(c.name)}</span><small>${st ? `${st.nation ? `🏯 ${esc(st.nation.name)}` : `부족 ${(st.tribes || []).filter(t => !t.gone).length}개`} · ${esc(st.eraName)} · ${st.pop}명` : ''}</small></button>`;
-    }).join('');
+      return `<button data-ci="${i}" class="${i === selectedIdx ? 'on' : ''}"><span>${flag(c.code)} ${esc(c.name)}</span><small>${st ? `${st.nation ? `🏯 ${esc(st.nation.name)}` : `부족 ${(st.tribes || []).filter(t => !t.gone).length}개`} · ${st.pop}명` : '빈 땅'}</small></button>`;
+    }).join('') || '<p class="empty">그런 이름의 땅을 찾지 못했어요.</p>';
   };
+  // 어디가 좋을지 모르는 사람을 위한 추천 셋: 가까운 땅 · 가장 북적이는 땅 · 아무도 없는 새 땅
+  const picks = landPicks();
+  $('#country-picks').innerHTML = picks.map(p => `<button data-ci="${p.i}"><i>${p.icon}</i><b>${esc(geo.countries[p.i].name)}</b><small>${p.why}</small></button>`).join('');
+  $('#country-picks').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) { side.classList.remove('searching'); selectCountry(+b.dataset.ci, true); } };
   renderList();
   search.oninput = renderList;
-  state.on('init', () => { if (ctx.mode === 'country') renderList(); });
-  $('#country-results').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) selectCountry(+b.dataset.ci, true); };
+  search.onfocus = () => side.classList.add('searching');
+  if (!state.world) state.on('init', function once() { if (ctx.mode === 'country' && selectedIdx < 0) pickCountry(); });
+  else if (picks.length) selectCountry(picks[0].i, true);
+  $('#country-results').onclick = e => { const b = e.target.closest('[data-ci]'); if (b) { side.classList.remove('searching'); search.blur(); selectCountry(+b.dataset.ci, true); } };
   w3d.onCountryPick = idx => selectCountry(idx, false);
   w3d.onCountryHover = (idx, x, y) => {
     const tip = $('#country-hover');
@@ -333,9 +362,20 @@ function pickCountry() {
     tip.classList.remove('hidden');
   };
   $('#country').onclick = async e => {
-    if (e.target.closest('[data-act=back]')) { ctx.mode = null; w3d.mode = 'menu'; w3d.menuSpin(true); $('#country-hover').classList.add('hidden'); showServers(); }
+    if (e.target.closest('[data-act=back]')) { ctx.mode = null; w3d.mode = 'menu'; w3d.menuSpin(true); $('#country-hover').classList.add('hidden'); ctx.direct ? (show('intro'), w3d.rig.flyTo({ alt: 21000, tilt: 90 })) : showServers(); }
     if (e.target.closest('#country-confirm')) joinCountry();
   };
+}
+
+/** 처음 온 사람에게 권하는 땅 */
+function landPicks() {
+  const at = code => geo.countries.findIndex(c => c.code === code), out = [], add = (code, why, icon) => { const i = at(code); if (i >= 0 && !out.some(o => o.i === i)) out.push({ i, why, icon }); };
+  const near = (navigator.languages || [navigator.language || '']).map(l => l.split('-')[1]?.toUpperCase() || { ko: 'KR', ja: 'JP' }[l]).find(c => c && at(c) >= 0);
+  if (near) add(near, '가까운 땅', '🏠');
+  for (const c of [...state.countries.values()].filter(c => c.pop > 0).sort((a, b) => b.pop - a.pop).slice(0, 3)) if (out.length < 2) add(c.code, '가장 북적이는 땅', '🔥');
+  const empty = geo.countries.filter(c => !state.countries.has(c.code) && c.rings.reduce((s, r) => s + r.length, 0) > 120);
+  if (empty.length) add(empty[Math.floor(Date.now() / 864e5) % empty.length].code, '아무도 없는 새 땅', '🌱');
+  return out;
 }
 
 function selectCountry(idx, fly) {
@@ -345,7 +385,7 @@ function selectCountry(idx, fly) {
   if (fly || true) w3d.flyToCountry(c, Math.max(2500, Math.min(9000, Math.sqrt(c.rings.reduce((s, r) => s + r.length, 0)) * 120)));
   $('#country-confirm').disabled = false;
   refreshCountryInfo();
-  document.querySelectorAll('#country-results button').forEach(b => b.classList.toggle('on', +b.dataset.ci === idx));
+  document.querySelectorAll('#country-results button, #country-picks button').forEach(b => b.classList.toggle('on', +b.dataset.ci === idx));
 }
 
 function refreshCountryInfo() {
@@ -356,14 +396,13 @@ function refreshCountryInfo() {
   const card = $('#country-card');
   card.classList.remove('hidden');
   const tribes = (st?.tribes || []).filter(t => !t.gone);
-  card.innerHTML = `<h3>${flag(c.code)} ${esc(st?.nation ? st.nation.name : st?.land || c.name)}</h3>
-    <p class="sub" style="margin:0 0 4px">지금의 ${esc(c.name)} 자리${st?.nation ? ` · ${esc(st.land || '')}` : ''}</p>
+  card.innerHTML = `<h3>${flag(c.code)} ${esc(st?.nation ? st.nation.name : st?.land || c.name)}${(st?.nation?.name || st?.land || c.name) !== c.name ? ` <small>지금의 ${esc(c.name)}</small>` : ''}</h3>
     <p class="sub" style="margin:0">${st
       ? st.nation
-        ? `🏯 ${esc(st.nation.founderName || '')}이(가) 세운 나라 · ${esc(st.eraName)} · 인구 ${st.pop}명 · 플레이어 ${players.length}명${st.leader ? `<br>${esc(st.leader.title)}: ${esc(st.leader.name)}` : ''}`
-        : `아직 나라가 없는 부족 시대 · ${esc(st.eraName)} · 인구 ${st.pop}명 · 플레이어 ${players.length}명`
-      : '아직 사람이 없는 땅. 부족 서너 개가 움집을 짓고 흩어져 살게 되고, 당신의 앤은 그중 한 부족 가정의 아기로 태어납니다. 족장이 똑똑할수록 불·돌도끼·농사를 빨리 알아내요. 부족들이 하나로 뭉치면 나라가 생기고, 나라 이름은 그때 족장이 짓습니다.'}</p>
-    ${!st?.nation && tribes.length ? `<div class="tribe-mini">${tribes.map(t => `<span><i class="tdot" style="background:${t.color}"></i>${esc(t.name)} 부족 · ${t.pop}명${t.chief ? ` · 족장 ${esc(t.chief.name)}` : ''}</span>`).join('')}</div>` : ''}`;
+        ? `🏯 ${esc(josa(st.nation.founderName || '누군가', '이/가'))} 세운 나라 · ${esc(st.eraName)} · ${st.pop}명이 살아요${st.leader ? `<br>${esc(st.leader.title)} ${esc(st.leader.name)}` : ''}`
+        : `아직 나라가 없는 부족 시대 · ${esc(st.eraName)} · ${st.pop}명이 살아요`
+      : '아직 아무도 살지 않아요. 부족 서너 개가 움집을 짓기 시작하고, 내 앤은 그중 한 집의 아이가 돼요.'}${players.length ? ` · 다른 플레이어 ${players.length}명` : ''}</p>
+    ${!st?.nation && tribes.length ? `<div class="tribe-mini">${tribes.slice(0, 4).map(t => `<span><i class="tdot" style="background:${t.color}"></i>${esc(t.name)} ${t.pop}</span>`).join('')}</div>` : ''}`;
 }
 
 async function joinCountry() {
@@ -394,9 +433,8 @@ async function openCreator() {
     if (!act) return;
     await ready;
     if (!creator) return;
-    if (act === 'back') { creator = null; hud ? null : pickCountry(); }
-    if (act === 'add-ann' && creator.anns.length < creator.opts.room) { creator.anns.push(await creator.randomAnn()); creator.cur = creator.anns.length - 1; creator.render(); }
-    if (act === 'random-all') { for (let i = 0; i < creator.anns.length; i++) creator.anns[i] = await creator.randomAnn(creator.anns[i].gender); creator.render(); }
+    if (act === 'back') { creator.close(); creator = null; hud ? null : pickCountry(); }
+    if (act === 'random-all') creator.shuffle();
     if (act === 'deploy') deploy();
   };
   const country = geo.countries.find(c => c.code === ctx.session.country);
@@ -404,27 +442,28 @@ async function openCreator() {
   w3d.setSelectedCountry(geo.countries.indexOf(country));
   w3d.flyToCountry(country, 4500);
   const info = await api(`/api/servers/${ctx.session.serverId}/country/${country.code}?token=${encodeURIComponent(ctx.session.token || "")}`).catch(() => ({ mode: 'pioneer', families: 0 }));
-  creator = new Creator($('#creator'), { culture: country.culture, countryName: country.name, room: ctx.session.room ?? meta.maxAnns, max: meta.maxAnns, mode: info.mode, families: info.families, village: info.village, mine: info.mine });
+  creator?.close();
+  creator = new Creator($('#creator'), { culture: country.culture, countryName: country.name, room: ctx.session.room ?? meta.maxAnns, max: meta.maxAnns, mode: info.mode, families: info.families, village: info.village, mine: info.mine, look: info.look, era: info.era });
   try { await creator.open(); } finally { markReady(); }
 }
 
 async function deploy() {
-  if (!creator.anns.length) return toast('앤을 만들어 주세요');
-  const ok = await modal(`<h3>🌱 ${esc(creator.anns[0].name)}을(를) 투입할까요?</h3>
-    <p class="sub">한 계정에 앤은 한 명이에요. 투입한 순간부터 앤은 스스로 생각하고 선택합니다.<br>대신 인생의 갈림길마다 앤이 <b>💭 마음속 목소리</b>인 당신에게 물어 와요 — 어떤 일을 할지, 누구에게 마음을 전할지, 부족 싸움에 나설지, 족장이 되면 습격할지 화친할지, 나라를 세우면 그 이름까지. 앤은 대개 당신의 말을 듣지만, 마음과 너무 다르면 자기 뜻대로 하기도 해요.</p>
-    <div class="acts"><button class="btn ghost" data-m="cancel">조금 더 고민할래요</button><button class="btn primary" data-m="ok">투입하기</button></div>`);
-  if (ok !== 'ok') return;
+  if (!creator?.a || deploy.busy) return;
+  deploy.busy = true;
+  const a = creator.a, btn = $('#creator [data-act=deploy]'); btn.disabled = true;
   try {
-    const specs = creator.anns.slice(0, 1).map(a => ({ name: a.name, gender: a.gender, age: a.age, traits: a.traits, abilities: a.abilities, ambition: a.ambition, start: a.start === 'baby' ? 'baby' : 'youth' }));
-    const r = await api(`/api/servers/${ctx.session.serverId}/deploy`, { token: ctx.session.token, anns: specs });
+    const spec = { name: a.name, gender: a.gender, age: a.age, traits: a.traits, abilities: a.abilities, ambition: a.ambition, sty: a.sty, start: a.start === 'baby' ? 'baby' : 'youth' };
+    const r = await api(`/api/servers/${ctx.session.serverId}/deploy`, { token: ctx.session.token, anns: [spec] });
     sound.sfx('deploy');
-    creator = null;
-    observe(true, r.anns?.[0]?.id);
-  } catch (e) { toast(e.message); }
+    creator.close(); creator = null;
+    observe(true, r.anns?.[0]?.id, null, { kind: a.kind, home: r.home, baby: a.start === 'baby' });
+  } catch (e) { toast(e.message); } finally { deploy.busy = false; btn.disabled = false; }
 }
 
 // ── 관찰 ──
-function observe(justDeployed = false, firstAnn = null, since = null) {
+let meet = null;
+function observe(justDeployed = false, firstAnn = null, since = null, hello = null) {
+  meet?.end(); meet = null;
   ctx.mode = 'observe';
   show(null);
   connect(ctx.server.id);
@@ -462,7 +501,7 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
     onExit: async () => {
       const r = await modal(`<h3>처음 화면으로</h3><p class="sub">앤들은 당신이 없어도 계속 살아갑니다. 이어하기로 언제든 돌아올 수 있어요.</p><div class="acts"><button class="btn ghost" data-m="cancel">계속 보기</button><button class="btn primary" data-m="ok">처음으로</button></div>`);
       if (r !== 'ok') return;
-      markSeen();
+      markSeen(); meet?.end(); meet = null;
       hud.destroy(); hud = null; live?.close(); live = null; state.reset(); w3d.labels.clear(); ctx.session = null;
       w3d.mode = 'menu'; w3d.rig.flyTo({ alt: 16000, tilt: 90 }); w3d.menuSpin(true);
       show('intro'); $('.intro-title').classList.add('show');
@@ -488,6 +527,7 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
       },
     });
   }
+  if (hud.asks) hud.asks.onLayout = () => { if (!document.body.classList.contains('meeting')) hud?.layout(); };
   // 속삭임·도전 (내 앤이 있을 때), 명예의 전당 (구경꾼도)
   if (ctx.session) {
     const base = `/api/servers/${ctx.session.serverId}`, tk = ctx.session.token;
@@ -495,6 +535,10 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
       get: () => api(`${base}/play?token=${encodeURIComponent(tk)}`),
       whisper: (k, b) => api(`${base}/whisper`, { token: tk, k, b }),
       reroll: i => api(`${base}/challenge/reroll`, { token: tk, i }),
+    };
+    hud.onRestyle = () => {
+      const a = state.anns.get(hud.mainId); if (!a) return;
+      restyle({ a, age: state.ageOf(a), era: state.countries.get(a.c)?.era ?? 0, serverId: ctx.server.id, token: ctx.session.token, sound, toast: m => hud?.toast(m), onDone: x => { if (x) { state.anns.set(x.id, x); hud?.renderLeft(true); hud?.renderAnn(); } } });
     };
     hud.onWhisper = async () => {
       const play = await hud.playApi.get().catch(e => { hud.toast(e.message); return null; });
@@ -568,12 +612,11 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
     if (me) {
       const c = state.countries.get(me.country);
       const s = c && (state.settlements.get(c.capital) || [...state.settlements.values()].find(x => x.country === me.country));
-      if (s) w3d.rig.flyTo({ lat: s.lat, lon: s.lon, alt: justDeployed ? 0.9 : 2.2 });
+      if (s) w3d.rig.flyTo({ lat: s.lat, lon: s.lon, alt: justDeployed ? 1.1 : 2.2 });
       if (justDeployed) {
-        const a = firstAnn && state.anns.get(firstAnn);
-        hud.toast(a && a.gen > 1 ? '앤이 한 가정에서 태어났습니다. 연대기에서 그 삶을 지켜보세요.' : '앤들이 자연 속에 내려섰습니다. 이제 지켜보세요.');
-        if (firstAnn) setTimeout(() => hud.select(firstAnn, true), 1200);
-        if (!tutorialDone()) setTimeout(() => { if (ctx.mode === 'observe') tutorial({ hasMine: true }); }, 2600);
+        // 첫 만남 → 첫 질문 → 짧은 안내
+        const guide = () => { if (ctx.mode === 'observe' && hud) { w3d.cities.selected = firstAnn; if (!tutorialDone()) setTimeout(() => { if (ctx.mode === 'observe') tutorial({ hasMine: true, short: true, baby: hello?.baby }); }, 900); } };
+        if (firstAnn) meet = meeting({ hud, w3d, state, id: firstAnn, ...hello, sound, onDone: guide }); else guide();
       } else if (since != null) {
         // 다시 들어왔을 때: 그동안 있었던 일 (게임 속 하루 이상 지났을 때)
         api(`/api/servers/${ctx.session.serverId}/recap?token=${encodeURIComponent(ctx.session.token)}&since=${since}`).then(r => {
@@ -581,7 +624,7 @@ function observe(justDeployed = false, firstAnn = null, since = null) {
           // 그동안 있었던 일을 닫으면 오늘의 선물 (아직 안 받았으면)
           const gift = () => { if (ctx.mode === 'observe' && hud?.play?.joy?.visit.can && $('#modal').classList.contains('hidden') && !document.getElementById('coach')) hud.joy?.open('gift'); };
           if (r.days >= 1 && since > 0) recapModal(r, { scale: state.scale, onAnn: id => hud.select(id, true), onClose: () => setTimeout(gift, 350) });
-          else if (!tutorialDone()) setTimeout(() => tutorial({ hasMine: true }), 1500);
+          else if (!tutorialDone()) setTimeout(() => tutorial({ hasMine: true, short: true }), 1500);
           else setTimeout(gift, 2200);
         }).catch(() => null);
       }

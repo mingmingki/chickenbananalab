@@ -24,6 +24,9 @@ export class CameraRig {
     this._bind();
   }
 
+  /** 앤을 따라갈 땐 얼굴이 보일 만큼 더 가까이 갈 수 있다 */
+  get minAlt() { return this.follow ? 0.0052 : MIN_ALT; }
+
   minTilt(alt) {
     // 높이 올라갈수록 수직(90°)으로만 볼 수 있다 (산이 솟아 있으므로 수백 km 위에서도 꽤 눕혀 볼 수 있다)
     const l = Math.log10(alt), t = clamp((l + 0.4) / 2.1, 0, 1), u = clamp((l - 1.7) / 1.75, 0, 1);
@@ -37,7 +40,7 @@ export class CameraRig {
       let d = wrapLon(o.lon - this.cur.lon);
       this.tgt.lon = this.cur.lon + d;
     }
-    if (o.alt != null) this.tgt.alt = clamp(o.alt, MIN_ALT, MAX_ALT);
+    if (o.alt != null) this.tgt.alt = clamp(o.alt, this.minAlt, MAX_ALT);
     if (o.heading != null) this.tgt.heading = o.heading;
     if (o.tilt != null) { this.tgt.tilt = o.tilt; this.userTilt = true; }
     else this.userTilt = false;
@@ -165,7 +168,7 @@ export class CameraRig {
   /** 확대·축소. at(커서가 가리키는 땅)이 있으면 그 점이 화면에서 제자리에 있도록 중심을 옮긴다 (구글 어스처럼) */
   zoomBy(f, at = null) {
     const before = this.tgt.alt;
-    this.tgt.alt = clamp(this.tgt.alt * f, MIN_ALT, MAX_ALT);
+    this.tgt.alt = clamp(this.tgt.alt * f, this.minAlt, MAX_ALT);
     const ff = this.tgt.alt / before;
     if (at && !this.follow && Math.abs(ff - 1) > 1e-4 && this.tgt.alt < 30000) {
       // 중심' = 커서 + (중심 − 커서) × 배율 (한 번에 너무 멀리 튀지 않게 제한)
@@ -223,7 +226,8 @@ export class CameraRig {
   }
 
   update(dt) {
-    const k = 1 - Math.exp(-dt * 6);
+    const k = 1 - Math.exp(-dt * (this.ease || 6));   // ease: 첫 만남처럼 천천히 다가갈 때
+    if (this.tgt.alt < this.minAlt) this.tgt.alt = this.minAlt;
     if (this.follow) {
       const f = this.follow();
       if (f) { this.tgt.lat = f.lat; let d = wrapLon(f.lon - this.cur.lon); this.tgt.lon = this.cur.lon + d; this.tgt.h = f.h || 0; }
@@ -239,7 +243,7 @@ export class CameraRig {
       // 가까이 갈수록 자연스럽게 비스듬히
       // (마을 38° → 산이 잘 보이는 수십 km 50° → 나라가 보이는 높이에선 바로 위에서)
       const l = Math.log10(this.tgt.alt), t = clamp((l + 0.82) / 2.6, 0, 1), u = clamp((l - 1.78) / 1.6, 0, 1);
-      this.tgt.tilt = 38 + t * 12 + u * u * (3 - 2 * u) * 40;
+      this.tgt.tilt = Math.max(38 + t * 12 + u * u * (3 - 2 * u) * 40, this.follow && this.rise || 0);   // rise: 따라보는 앤을 집이 가리면 더 위에서
     }
     this.tgt.tilt = clamp(this.tgt.tilt, this.minTilt(this.tgt.alt), 90);
     const c = this.cur, g = this.tgt;

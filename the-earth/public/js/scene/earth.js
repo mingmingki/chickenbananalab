@@ -568,10 +568,13 @@ export function makeEarth(textures) {
           float hz = pow(clamp(1.0 - max(el, 0.0), 0.0, 1.0), 5.0);
           vec3 sky = mix(vec3(0.17, 0.38, 0.75), vec3(0.6, 0.72, 0.85), hz);
           float toward = max(dot(dir, sunDir), 0.0);
-          float dusk = smoothstep(0.32, 0.0, abs(sunUp));
-          sky = mix(sky, vec3(0.95, 0.52, 0.28), dusk * hz * (0.35 + 0.65 * pow(toward, 3.0)) * 0.8);
+          // 노을: 지평선은 주황, 그 위는 분홍, 머리 위로 갈수록 보랏빛 도는 하늘
+          float dusk = smoothstep(0.34, 0.03, abs(sunUp - 0.01)), hz2 = pow(clamp(1.0 - max(el, 0.0), 0.0, 1.0), 2.4), side = 0.32 + 0.68 * toward * toward;
+          sky = mix(sky, vec3(0.42, 0.36, 0.62), dusk * 0.45 * (1.0 - hz2));
+          sky = mix(sky, mix(vec3(0.88, 0.45, 0.50), vec3(1.12, 0.50, 0.17), smoothstep(0.35, 0.95, hz2)), dusk * hz2 * side);
           sky += vec3(1.0, 0.92, 0.75) * (pow(toward, 900.0) * 3.0 + pow(toward, 10.0) * 0.18) * smoothstep(-0.05, 0.05, sunUp);
           vec3 night = vec3(0.008, 0.012, 0.028) + vec3(0.02, 0.03, 0.05) * hz;
+          night += vec3(0.42, 0.15, 0.07) * hz2 * hz2 * side * smoothstep(-0.30, -0.04, sunUp);   // 해가 진 뒤 남은 붉은 기운
           c = mix(c, mix(night, sky, dayK), inside);
         }
         gl_FragColor = vec4(c, 1.0);

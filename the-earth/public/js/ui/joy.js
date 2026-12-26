@@ -3,7 +3,7 @@
 //  · 규칙과 상은 모두 서버(server/sim/joy.js, lifecard.js)가 정한다 — 보물이 어디 있는지는 찾기 전까지 화면이 모른다.
 import { DEX, DEX_CAT, DEX_STEPS, dexItem } from '../shared/dex.js';
 import { llToVec, R } from '../scene/geo.js';
-import { avatarURL } from './avatar.js';
+import { faceImg } from './avatar.js';
 import { dexArt, fishArt, shoot } from './dexart.js';
 import { josa } from './josa.js';
 
@@ -348,7 +348,7 @@ export class Joy {
     let i = which ?? (d.now ? -1 : 0);   // -1 = 지금의 앤
     const card = x => {
       const col = '#ffd23f';
-      return `<div class="life-card"><div class="lc-top"><img src="${avatarURL({ id: x.id, g: x.g, lk: x.lk, age: x.age }, col, 128)}" alt=""><div><small>${esc(x.name)} · ${x.age}세${x.cause ? ` · ${esc(x.cause)}` : ''}</small><h2>${esc(x.title.n)}</h2><p>${esc(x.title.d)}</p></div></div>
+      return `<div class="life-card"><div class="lc-top">${faceImg({ id: x.id, g: x.g, lk: x.lk, age: x.age }, col)}<div><small>${esc(x.name)} · ${x.age}세${x.cause ? ` · ${esc(x.cause)}` : ''}</small><h2>${esc(x.title.n)}</h2><p>${esc(x.title.d)}</p></div></div>
         <div class="lc-score"><b>${x.score}</b><span>점 · ${esc(x.rank)}</span></div>
         <div class="lc-parts">${x.parts.map(([n, v]) => `<div><span>${n}</span><div class="bar"><i style="width:${v / 2}%"></i></div><b>${v}</b></div>`).join('')}</div>
         ${x.also.length ? `<div class="tags">${x.also.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}

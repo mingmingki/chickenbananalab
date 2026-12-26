@@ -432,8 +432,14 @@ export function reportModal({ server, ann, toast }) {
 // ── 처음 안내 ──
 const TUT_KEY = 'theEarth.tutorial.v1';
 export const tutorialDone = () => { try { return !!localStorage.getItem(TUT_KEY); } catch { return true; } };
-export function tutorial({ hasMine = true } = {}) {
-  const steps = [
+/** short: 처음 온 사람에게는 꼭 필요한 셋만. 나머지는 설정의 '처음 안내 다시 보기'에 있다 */
+export function tutorial({ hasMine = true, short = false, baby = false } = {}) {
+  const steps = short && hasMine ? [
+    baby ? { sel: '#left-body .ma-head', text: '<b>아기는 아직 말을 못 알아들어요.</b> 자라면서 먼저 물어 오기 시작하고, <b>💬 속삭임</b>으로 말도 걸 수 있어요. 앤의 하루와 마음은 이 창에 있어요.' }
+      : { sel: '#left-body .wh-card', text: '<b>💬 속삭임</b> — 질문을 기다리지 않고 <b>내가 먼저</b> 한마디 건넬 수 있어요. 앤의 하루와 마음, 관계도 이 창에 있어요.' },
+    { sel: '#joy-fab', text: '<b>🎁 오늘의 놀이</b> — 날마다 선물과 보물찾기, 낚시, 도감. 그 위의 <b>🚩 나랏일</b>에서는 우리 나라의 길을 정해요.' },
+    { sel: '#hud-date', text: '<b>현실 1시간이 여기선 하루예요.</b> 화면을 닫아도 앤은 계속 살아가고, 다시 오면 그동안 있었던 일을 알려 드려요. 더 긴 안내는 <b>⚙️ 설정</b>에 있어요.' },
+  ] : [
     { text: '<b>환영합니다!</b><br>당신의 앤은 이제 <b>스스로 생각하고 살아갑니다.</b> 대신 인생의 갈림길마다 <b>당신에게 물어 와요</b> — 어떤 일을 할지, 부족 싸움에 나설지, 족장이 되면 습격할지 화친할지, 나라를 세우면 그 이름까지.' },
     { sel: '#left-tabs', text: '여기서 <b>내 앤</b>, 모든 앤, 나라, 회사, 직업, 소식을 볼 수 있어요.' },
     { sel: '#left-body', text: hasMine ? '앤을 누르면 그 앤의 <b>연대기, 속마음, 관계, 돈</b>을 들여다볼 수 있어요.' : '앤을 누르면 그 앤의 삶을 들여다볼 수 있어요.' },
@@ -490,7 +496,7 @@ export function tutorial({ hasMine = true } = {}) {
     y = Math.max(M, Math.min(innerHeight - bh - M, y));
     bub.style.cssText = `left:${x}px;top:${y}px;width:${bw}px`;
   };
-  const end = () => { removeEventListener('resize', show); ov.remove(); document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
+  const end = () => { removeEventListener('resize', show); ov.remove(); document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); document.getElementById('left-body')?.scrollTo({ top: 0, behavior: 'smooth' }); try { localStorage.setItem(TUT_KEY, '1'); } catch { /* */ } };
   ov.onclick = e => {
     const c = e.target.closest('[data-c]')?.dataset.c;
     if (c === 'skip') return end();
