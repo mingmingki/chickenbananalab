@@ -142,7 +142,7 @@ class CompressorAppTests(TestCase):
         self.assertNotIn("compressor", post_tools.keys_for(fake("콘크리트 압축강도 시험 결과 읽는 법", tags="압축강도, 레미콘")))
 
     def test_every_app_has_a_box(self):
-        for key in ("app", "compressor", "cleaner", "camera", "chess"):
+        for key in ("app", "compressor", "cleaner", "camera", "chess", "hangul"):
             item = post_tools.item_for(key)
             self.assertTrue(item["title"].startswith("ABCHICKEND "), key)
             self.assertRegex(item["url"], r"^https://apps\.apple\.com/kr/app/id\d{10}$")

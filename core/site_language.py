@@ -846,7 +846,7 @@ EN_PATTERNS.append((r"^(.+) 양식$", "%1 form"))
 EN_PATTERNS.append((r"^A4 (가로|세로) · 1쪽$", "A4 %1 · 1 page"))
 EN_TEXT.update({"가로": "landscape", "세로": "portrait"})
 
-# 모바일 앱 5개 (core/mobile_apps.py, 2026-12-26)
+# 모바일 앱 6개 (core/mobile_apps.py, 2026-12-27)
 EN_TEXT.update({
     "공학용 · 건설 계산까지 되는 계산기": "Everyday, scientific and construction calculator",
     "단위 변환 15종, 건설·금융·도형 등 전문 계산 도구 44개": "15 unit categories and 44 tools for construction, finance, geometry and more",
@@ -877,7 +877,13 @@ EN_TEXT.update({
     "PDF 보기, 화면 캡처·녹화, 압축부터 계산기, 사진 정리, 카메라 앱까지.": "From PDF viewing, screen capture and file compression to calculator, photo cleanup and camera apps.",
     "Mac·Windows 프로그램과 iPhone·iPad 앱을 무료로 내려받으세요. 앱의 PRO 기능은 선택 구매할 수 있어요.": "Download our Mac and Windows programs and iPhone and iPad apps for free. PRO features in the apps are an optional purchase.",
     "모바일 앱": "Mobile apps",
-    "PC 프로그램과 iPhone·iPad 앱 5개를 직접 만들어 무료로 제공합니다.": "PC programs and five iPhone and iPad apps, made by us and free to download.",
+    "PC 프로그램과 iPhone·iPad 앱 6개를 직접 만들어 무료로 제공합니다.": "PC programs and six iPhone and iPad apps, made by us and free to download.",
+    "3~7세 한글 놀이 · 쓰기와 첫 낱말": "Korean alphabet play for ages 3 to 7 · writing and first words",
+    "획 순서대로 따라 쓰기, 소리 찾기, 글자 만들기": "Trace letters in stroke order, find sounds and build syllables",
+    "그림 낱말 카드, 이야기책, 게임, 색칠, 가나다 악기 (로그인 없이 바로)": "Picture word cards, stories, games, coloring and instruments (no sign-in)",
+    "전체 이용권: 낱말 473개, 이야기책 60권, 게임 10가지, 광고 없음": "Full Access: 473 words, 60 stories, 10 games, no ads",
+    "무료 다운로드 · 전체 이용권은 선택 구매(앱 내 구입, 한 번 결제)": "Free download · Full Access is an optional one-time in-app purchase",
+    "iPhone·iPad 유아 한글 · 따라 쓰기, 소리 찾기, 낱말 카드, 이야기책 · 무료(전체 이용권 한 번 구매)": "Korean letters for young children on iPhone & iPad · tracing, sounds, word cards, stories · free (one-time Full Access)",
     "앱 바로가기": "App shortcuts",
 })
 EN_PATTERNS.append((r"^iOS (\d+) 이상$", "iOS $1 or later"))
