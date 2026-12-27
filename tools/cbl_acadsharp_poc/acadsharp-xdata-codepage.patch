@@ -1,0 +1,61 @@
+--- a/src/ACadSharp/IO/CadWriterBase.cs
++++ b/src/ACadSharp/IO/CadWriterBase.cs
+@@ -126,6 +126,29 @@
+ 			return encoding.EncoderFallback is UnicodeEscapeEncoderFallback ? Encoding.GetEncoding(encoding.CodePage) : encoding;
+ 		}
+ 
++		/// <summary>
++		/// The code page for one XRECORD or extended-data string: these name
++		/// their own.  That of the drawing when it holds every character, else
++		/// one that does (a Korean font name in a drawing made under ANSI_1252).
++		/// </summary>
++		public static Encoding ForString(Encoding encoding, string text)
++		{
++			Encoding plain = WithoutEscapes(encoding);
++			if (string.IsNullOrEmpty(text) || holds(plain, text)) return plain;
++			foreach (int page in new[] { 949, 932, 936, 950, 1252, 1251, 1250, 1253, 1254, 1258, 1255, 1256, 1257, 874 })
++			{
++				if (page == plain.CodePage) continue;
++				Encoding other = Encoding.GetEncoding(page);
++				if (holds(other, text)) return other;
++			}
++			return plain;
++		}
++
++		private static bool holds(Encoding encoding, string text)
++		{
++			return encoding.GetString(encoding.GetBytes(text)) == text;
++		}
++
+ 		public override int MaxCharCount => 7;
+ 
+ 		public override EncoderFallbackBuffer CreateFallbackBuffer() => new Buffer();
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Common.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Common.cs
+@@ -431,8 +431,9 @@
+ 							}
+ 							else
+ 							{
+-								var encodingIndex = CadUtils.GetCodeIndex((CSUtilities.Text.CodePage)this._writer.Encoding.CodePage);
+-								byte[] bytes = UnicodeEscapeEncoderFallback.WithoutEscapes(this._writer.Encoding).GetBytes(string.IsNullOrEmpty(str.Value) ? string.Empty : str.Value);
++								Encoding encoding = UnicodeEscapeEncoderFallback.ForString(this._writer.Encoding, str.Value);
++								var encodingIndex = CadUtils.GetCodeIndex((CSUtilities.Text.CodePage)encoding.CodePage);
++								byte[] bytes = encoding.GetBytes(string.IsNullOrEmpty(str.Value) ? string.Empty : str.Value);
+ 
+ 								// The length counts bytes: Korean takes two per character.
+ 								mstream.Write(LittleEndianConverter.Instance.GetBytes((ushort)bytes.Length), 0, 2);
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
+@@ -1557,9 +1557,10 @@
+ 		else
+ 		{
+ 			// The length counts bytes: Korean takes two per character.
+-			byte[] bytes = UnicodeEscapeEncoderFallback.WithoutEscapes(this._writer.Encoding).GetBytes(text);
++			System.Text.Encoding encoding = UnicodeEscapeEncoderFallback.ForString(this._writer.Encoding, text);
++			byte[] bytes = encoding.GetBytes(text);
+ 			ms.Write<short>((short)bytes.Length);
+-			ms.Write((byte)CadUtils.GetCodeIndex((CodePage)this._writer.Encoding.CodePage));
++			ms.Write((byte)CadUtils.GetCodeIndex((CodePage)encoding.CodePage));
+ 			ms.WriteBytes(bytes);
+ 		}
+ 	}

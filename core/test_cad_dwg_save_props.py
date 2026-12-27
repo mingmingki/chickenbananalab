@@ -1,4 +1,5 @@
 import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -176,7 +177,7 @@ class CadDwgTextStyleSaveTests(_SaveHelpersRunner, SimpleTestCase):
         update = result["styled"]["update"]
         self.assertEqual(update["textStyle"], "HAUD01")
         self.assertEqual(update["widthFactor"], 0.8)
-        self.assertEqual(update["obliqueAngle"], 15)
+        self.assertAlmostEqual(update["obliqueAngle"], math.radians(15))  # the writer takes radians
 
     def test_new_editor_text_keeps_standard_defaults(self):
         drawn = {"type": "text", "layId": 1, "text": "NEW", "x": 0, "y": 0, "size": 14}

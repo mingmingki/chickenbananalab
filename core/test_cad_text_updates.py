@@ -188,6 +188,9 @@ var cblTextLinesCacheV1 = new WeakMap(), cblTextMeasureV1 = null;
 function cblTextRotationRadRenderFixV5(s) { return s.rot || 0; }
 window.CBL_CAD_TEXT_STYLES_V1 = {STANDARD: {fontFile: 'txt.shx'}};
 function cblTextStyleGetV1(name) { return window.CBL_CAD_TEXT_STYLES_V1[name] || null; }
+function cblStyleShxV1(st) { return !!st && /shx$/.test(st.fontFile || ''); }
+function cblTextSlantV1(s) { return Number(s.obliqueAngle) || 0; }
+function cblTextFontV1(px, s) { return px + 'px ' + cblTextFontFamilyV1(s); }
 %(modules)s
 var shx = {hasChar: function (c) { return c > 32; }, getCharShape: function (c, size) {
   return {polylines: [[{x: 0, y: 0}, {x: size / 2, y: size}]], lastPoint: {x: size, y: 0}};

@@ -26,4 +26,4 @@ class CadModifierShortcutTests(SimpleTestCase):
         self.assertNotIn("e.key==='G'", self.block)
 
     def test_ctrl_y_still_redoes(self):
-        self.assertIn("e.key==='y'){e.preventDefault();doRedo();}", self.block)
+        self.assertIn("kLower==='y'){e.preventDefault();doRedo();}", self.block)

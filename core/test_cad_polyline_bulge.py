@@ -163,9 +163,9 @@ class CadPolylineBulgeTests(SimpleTestCase):
 
     def test_editor_wires_the_curve_everywhere(self):
         html = _html()
-        # Screen, block library, print preview, print and fit-to-page renderers.
+        # Screen, block library, print preview and print renderers.
         self.assertIsNone(re.search(r"lineTo\(s\.pts\[i\]\.x,s\.pts\[i\]\.y\)", html))
-        self.assertGreaterEqual(len(re.findall(r"cblPolylinePathV1\((ctx|ctx3|px|ox),s\)", html)), 5)
+        self.assertGreaterEqual(len(re.findall(r"cblPolylinePathV1\((ctx|ctx3|px|ox),s\)", html)), 4)
         crosses = _editor_function(html, "function cblShapeCrossesSelectionRectV1(")
         self.assertIn("cblPolylineTraceV1(s)", crosses)
         block_segments = html[html.index("function cblSelectionBlockChildSegmentsV1("):]

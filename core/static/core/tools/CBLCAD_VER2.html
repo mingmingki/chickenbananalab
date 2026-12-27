@@ -547,10 +547,10 @@ body{background:var(--bg);color:var(--tx);font-family:"Segoe UI",system-ui,sans-
 #rt-font #cblTextStyleManagerV1 button{height:24px;border:1px solid #334155;border-radius:3px;background:#0b0d12;color:#cbd5e1;cursor:pointer;font-size:10px;padding:2px 7px;white-space:nowrap}
 #rt-font #cblTextStyleManagerV1 button:hover{border-color:var(--ac);color:#fff}
 #rt-font #cblTextStyleManagerV1 input[type=file]{width:118px;max-width:118px;color:#94a3b8;font-size:9px}
-#rt-font #cblTextStyleManagerV1 .cbl-font-status{color:#94a3b8;font-size:9px;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+#rt-font #cblTextStyleManagerV1 .cbl-font-status{color:#94a3b8;font-size:10px;max-width:230px;white-space:normal;line-height:1.35}
+#rt-font #cblTextStyleManagerV1 button:disabled,#rt-font #cblTextStyleManagerV1 select:disabled{opacity:.45;cursor:default}
 #rt-font #cblTextStyleManagerV1 .cbl-font-alias-group{min-width:0;flex:1;overflow:hidden}
 #rt-font #cblTextStyleManagerV1 .cbl-font-alias-group select{min-width:90px;max-width:145px}
-#rt-font #cblTextStyleManagerV1 .cbl-font-alias-group .cbl-font-status{max-width:180px}
 .rg{display:flex;flex-direction:column;padding:6px 8px 0;
  border-right:1px solid rgba(35,43,62,.9);flex-shrink:0;position:relative}
 .rg:last-child{border-right:none}
@@ -1107,14 +1107,14 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <!-- CBL_DWG_LAYER_ORIGINAL_STYLE_V2_CSS_START -->
 <style id="CBL_DWG_LAYER_ORIGINAL_STYLE_V2_CSS">
 #pp-layer .cbl-layer-original-note-v2{padding:5px 7px;color:#93c5fd;font-size:10px;border-bottom:1px solid rgba(35,43,62,.75);background:rgba(59,130,246,.08);}
-#pp-layer .cbl-layer-original-head-v2,#pp-layer .cbl-layer-original-row-v2{display:grid!important;grid-template-columns:22px minmax(82px,1fr) 118px 76px 28px 28px;align-items:center;gap:5px;}
+#pp-layer .cbl-layer-original-head-v2,#pp-layer .cbl-layer-original-row-v2{display:grid!important;grid-template-columns:18px minmax(56px,1fr) 78px 58px 26px 26px;align-items:center;gap:3px;}
 #pp-layer .cbl-layer-original-head-v2{padding:5px 7px;color:#94a3b8;font-size:10px;font-weight:800;border-bottom:1px solid rgba(35,43,62,.75);}
 #pp-layer .cbl-layer-original-row-v2{padding:5px 7px;border-bottom:1px solid rgba(35,43,62,.58);min-width:0;cursor:pointer;}
 #pp-layer .cbl-layer-original-row-v2.cur{background:rgba(59,130,246,.20);box-shadow:inset 2px 0 0 #3b82f6;}
 #pp-layer .cbl-layer-original-row-v2 .lay-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#e2e8f0;font-size:11px;font-weight:800;}
 #pp-layer .cbl-layer-original-row-v2.cur .lay-name{color:#bfdbfe;}
 #pp-layer .cbl-layer-original-row-v2 input[type=color]{width:18px;height:18px;padding:0;border:1px solid rgba(255,255,255,.22);border-radius:4px;background:#0b0d12;}
-#pp-layer .cbl-layer-original-row-v2 select{min-width:0;width:100%;height:24px;border:1px solid #232b3e;border-radius:5px;background:#0b0d12;color:#e2e8f0;font-size:10px;padding:2px 5px;}
+#pp-layer .cbl-layer-original-row-v2 select{min-width:0;width:100%;height:24px;border:1px solid #232b3e;border-radius:5px;background:#0b0d12;color:#e2e8f0;font-size:10px;letter-spacing:-.2px;padding:2px 0 2px 2px;}
 #pp-layer .cbl-layer-original-row-v2 button{width:26px;height:22px;border:1px solid #232b3e;border-radius:5px;background:#0b0d12;color:#cbd5e1;font-size:10px;cursor:pointer;}
 #pp-layer .cbl-layer-original-row-v2.off{opacity:.55;}
 </style>
@@ -1208,7 +1208,7 @@ canvas,
 .rl.on .cbl-ribbon-icon,.rl.on .ic{color:#5B91F5}
 .rl:disabled,.rl[aria-disabled="true"]{opacity:.35}
 .tbn .cbl-ribbon-icon,.rtog .cbl-ribbon-icon{width:17px;height:17px;flex-basis:17px}
-.cbl-icon-only{display:inline-flex;align-items:center;justify-content:center;color:#9AA8BC}
+.cbl-icon-only{vertical-align:middle;display:inline-flex;align-items:center;justify-content:center;color:#9AA8BC}
 .cbl-icon-only:hover{color:#D7E5FA}
 .cbl-icon-only .cbl-ribbon-icon{width:18px;height:18px;flex-basis:18px}
 </style>
@@ -1442,7 +1442,7 @@ canvas,
    <button class="rl" onclick="showSaveAsModal()"><span class="ic">&#128444;</span>다른이름<span class="kk">Ctrl+Shift+S</span></button>
    </div><div class="rgl">저장</div></div>
    <div class="rg" style="border-right:none"><div class="rgb">
-    <button class="rl" onclick="showPrintModal()"><span class="ic">&#128438;</span>인쇄<span class="kk">Ctrl+P</span></button>
+    <button class="rl" onclick="showPrintModal()"><span class="ic cbl-icon-only" data-cbl-command-key="file-print"></span>인쇄<span class="kk">Ctrl+P</span></button>
    </div><div class="rgl">출력</div></div>
   </div>
   <!-- HOME -->
@@ -1528,7 +1528,10 @@ canvas,
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;padding:4px 2px;align-items:center">
      <div style="display:flex;flex-direction:column;gap:2px">
       <span style="font-size:9px;color:#64748b;letter-spacing:.3px">선 색</span>
-      <input type="color" id="rS" value="#3b82f6" onchange="syncSt('stroke',this.value)" style="width:100%;height:24px;border-radius:4px;border:1px solid var(--br);cursor:pointer;background:none">
+      <div style="display:flex;gap:3px">
+       <input type="color" id="rS" value="#3b82f6" onchange="syncSt('stroke',this.value)" style="flex:1;height:24px;border-radius:4px;border:1px solid var(--br);cursor:pointer;background:none">
+       <button onclick="cblByLayerButtonV1()" title="색·선종류·두께를 레이어대로" style="padding:0 5px;height:24px;font-size:9px;border:1px solid var(--br);border-radius:4px;background:var(--bg);color:var(--mu);cursor:pointer;white-space:nowrap">레이어대로</button>
+      </div>
      </div>
      <div style="display:flex;flex-direction:column;gap:2px">
       <span style="font-size:9px;color:#64748b;letter-spacing:.3px">채우기</span>
@@ -1568,7 +1571,7 @@ canvas,
     <button class="rl" onclick="resetView()"><span class="ic">&#8962;</span>초기화면</button>
    </div><div class="rgl">보기</div></div>
    <div class="rg" style="border-right:none"><div class="rgb">
-    <button class="rl" id="bG" onclick="toggleGrid()"><span class="ic">&#10799;</span>격자<span class="kk">G</span></button>
+    <button class="rl" id="bG" onclick="toggleGrid()"><span class="ic">&#10799;</span>격자<span class="kk">F7</span></button>
    </div><div class="rgl">격자</div></div>
   </div>
   <!-- LAYER TAB -->
@@ -1738,7 +1741,7 @@ canvas,
    <div class="rg"><div class="rgb"><div class="rc">
     <button class="rs" onclick="zoomFit()">&#8853; 전체보기 ZA</button>
     <button class="rs" onclick="resetView()">&#8962; 초기화면 HOME</button>
-    <button class="rl" id="bG2" onclick="toggleGrid()"><span class="ic">&#10799;</span>격자<span class="kk">G</span></button>
+    <button class="rl" id="bG2" onclick="toggleGrid()"><span class="ic">&#10799;</span>격자<span class="kk">F7</span></button>
     <button class="rs on" id="bS2" onclick="toggleSnap()">&#9901; 스냅 F3</button>
     <button class="rs" id="bO2" onclick="toggleOrtho()">&#9135; 직교 F8</button>
    </div></div><div class="rgl">보기</div></div>
@@ -1915,7 +1918,7 @@ canvas,
  <div class="si">스냅: <span id="stSnap">ON</span></div>
  <div class="si">직교: <span id="stOrtho">OFF</span></div>
  <div class="si">레이어: <span id="stLayer">기본</span></div>
- <div class="si" style="margin-left:auto">스냅: <span id="stSnapT">GRID</span></div>
+ <div class="si" style="margin-left:auto">잡힌 점: <span id="stSnapT">-</span></div>
 </div>
 
 <!-- ============ OPEN MODAL ============ -->
@@ -1996,7 +1999,7 @@ canvas,
 <div class="fmodal" id="printModal">
  <div class="fmbox" style="max-width:720px;min-width:580px">
   <div class="fmh">
-   <span style="font-size:20px">&#128438;</span>
+   <span class="cbl-icon-only" data-cbl-command-key="file-print"></span>
    <h3>인쇄 설정</h3>
    <button class="fmc" onclick="hideModal('printModal')">&#10005;</button>
   </div>
@@ -2024,7 +2027,7 @@ canvas,
      </div>
     </div>
     <div class="fmsec">
-     <h4>&#128438; 프린터</h4>
+     <h4>프린터</h4>
      <div class="fmr">
       <span class="fml">프린터</span>
       <select class="fmsel" id="prPrinterSel">
@@ -2175,7 +2178,7 @@ var arcMidPt=null; // ARC: 호 위의 두 번째 점
 // CBL_ORANGE_POINTER_STATE_V1: the snap/cursor marker must use the most
 // recent canvas event, never the initial {0,0} mouse state or a stale render.
 var cblOrangePointerStateV1={valid:false,rawCanvas:null,rawWorld:null,activeWorld:null,snap:null,updatedAt:0,raf:0};
-var showGrid=true,snapOn=true,orthoOn=false;
+var showGrid=false,snapOn=true,orthoOn=false;
 var vOff={x:0,y:0},vScale=1;
 var polyPts=[],isPan=false,panSt=null,panOff=null;
 var isDragSel=false,dsStart=null;
@@ -2189,6 +2192,7 @@ window.cblGetCanonicalShapesV1=function(){return shapes;};
 window.cblGetCanonicalBlocksV1=function(){return blocks;};
 var layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];
 var actLay=1,layCtr=2,layISObak=null;
+function cblSnapNameV1(type){var m=SNAP_META[type];return m?m.lbl.replace(/ .*/,''):'-';}
 var csn=null,SNAP_R=15,GRID_SZ=10,curFile='untitled.wcd';
 var copyState=null,mirrorState=null,blkIns=null,moveState=null;
 var UNITS='mm',SCALE_F=1;
@@ -2317,6 +2321,53 @@ function cblAimV1(sn,ref){
  var dx=Math.abs(p.x-ref.x)*vScale,dy=Math.abs(p.y-ref.y)*vScale;
  return dy<5&&dx>20?{x:p.x,y:ref.y}:dx<5&&dy>20?{x:ref.x,y:p.y}:p;
 }
+function cblCopyShapeV1(s){
+  var depth=0;
+  function copy(v){
+    if(v===null||typeof v!=='object')return v;
+    if(++depth>12||!Array.isArray(v)&&Object.getPrototypeOf(v)!==Object.prototype)throw new Error('cloneJ');
+    var out,k;
+    if(Array.isArray(v))out=v.map(copy);else{out={};for(k in v)out[k]=copy(v[k]);}
+    depth--;return out;
+  }
+  try{return cblTidyV1(s,copy);}catch(e){return cloneJ(s);}
+}
+function cblSameV1(a,b){
+  if(a===b)return true;
+  if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return a!==a&&b!==b;
+  var i,k,n=0;
+  if(Array.isArray(a)){
+    if(!Array.isArray(b)||a.length!==b.length)return false;
+    for(i=0;i<a.length;i++)if(!cblSameV1(a[i],b[i]))return false;
+    return true;
+  }
+  if(Array.isArray(b))return false;
+  for(k in a){if(!cblSameV1(a[k],b[k])||a[k]===undefined&&!(k in b))return false;n++;}
+  for(k in b)n--;
+  return n===0;
+}
+function cblHistoryBackV1(step){
+  var byId=null;
+  return step.map(function(q,i){
+    var now=shapes[i];
+    if(q&&!(now&&now.id===q.id)){
+      if(!byId){byId=new Map();shapes.forEach(function(s){if(s)byId.set(s.id,s);});}
+      now=byId.get(q.id);
+    }
+    return now&&cblSameV1(q,now)?now:cblCopyShapeV1(q);
+  });
+}
+function cblHistoryStepV1(before){
+  var byId=null;
+  return shapes.map(function(s,i){
+    var was=before&&before[i];
+    if(before&&s&&!(was&&was.id===s.id)){
+      if(!byId){byId=new Map();before.forEach(function(q){if(q)byId.set(q.id,q);});}
+      was=byId.get(s.id);
+    }
+    return was&&cblSameV1(was,s)?was:cblCopyShapeV1(s);
+  });
+}
 function cloneJ(x){
   // CBL_PERF_CLONEJ_STRUCTUREDCLONE_V1
   // 기존 JSON.stringify/parse 딥카피는 도형 수천 개짜리 shapes에서 편집마다 메인 스레드를 막는다.
@@ -2351,20 +2402,37 @@ function cblSaveHFlushV1(force){
   if (!_cblSaveHDebounceTimerV1) return;
   clearTimeout(_cblSaveHDebounceTimerV1);
   _cblSaveHDebounceTimerV1 = null;
-  var s=cloneJ(shapes);hist=hist.slice(0,hIdx+1);hist.push(s);if(hist.length>20)hist.shift();else hIdx++;
+  var s=cblHistoryStepV1(hist[hIdx]);hist=hist.slice(0,hIdx+1);hist.push(s);while(hist.length>cblHistoryLimitV1())hist.shift();hIdx=hist.length-1;
   try{if(typeof cblSnapGridInvalidateV5==='function')cblSnapGridInvalidateV5();}catch(_eh5){}
 }
+// Every step is a copy of the drawing: 200 steps, fewer in a large drawing.
+function cblHistoryLimitV1(){return Math.max(20,Math.min(200,Math.floor(100000/(shapes.length||1))));}
 // The drawing as it is now is where undo ends.
 function cblStartHistoryV1(){
+  if(window.cblEditV2)cblEditV2.forgetViews();
+  if(styl.cblNewV1){shapes.forEach(function(s){if(s)delete s.cblNewV1;});delete styl.cblNewV1;}
   if(_cblSaveHDebounceTimerV1){clearTimeout(_cblSaveHDebounceTimerV1);_cblSaveHDebounceTimerV1=null;}
-  hist=[cloneJ(shapes)];hIdx=0;
+  hist=[cblHistoryStepV1()];hIdx=0;
 }
 function saveH(){ // CBL_SAVEH_DEBOUNCE_V1
   if (_cblSaveHDebounceTimerV1) clearTimeout(_cblSaveHDebounceTimerV1);
   _cblSaveHDebounceTimerV1 = setTimeout(cblSaveHFlushV1, _cblSaveHDebounceMsV1);
+  if(styl.cblNewV1&&window.cblNewStyleV1)cblNewStyleV1.take();
 }
-function doUndo(){cblSaveHFlushV1(true);if(hIdx<=0)return;hIdx--;shapes=cloneJ(hist[hIdx]);sel=[];updUI();render();}
-function doRedo(){cblSaveHFlushV1(true);if(hIdx>=hist.length-1)return;hIdx++;shapes=cloneJ(hist[hIdx]);sel=[];updUI();render();}
+(function(){
+  function keepLast(e){
+    if(!_cblSaveHDebounceTimerV1)return;
+    if(e.type==='keydown'){
+      if(e.repeat||e.ctrlKey&&e.key==='Control'||e.key==='Shift'||e.key==='Alt'||e.key==='Meta')return;
+      var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||'')&&e.key!=='Enter')return;
+    }
+    cblSaveHFlushV1(true);
+  }
+  window.addEventListener('pointerdown',keepLast,true);
+  window.addEventListener('keydown',keepLast,true);
+})();
+function doUndo(){cblSaveHFlushV1(true);if(hIdx<=0)return;hIdx--;shapes=cblHistoryBackV1(hist[hIdx]);sel=[];updUI();render();}
+function doRedo(){cblSaveHFlushV1(true);if(hIdx>=hist.length-1)return;hIdx++;shapes=cblHistoryBackV1(hist[hIdx]);sel=[];updUI();render();}
 
 // ===== BOUNDING BOX =====
 function cblIsDisplayableShapeV1(s){
@@ -3133,7 +3201,6 @@ function cblRenderStaticCachedV11(){
     }
 
     if ((typeof isMoving !== 'undefined' && isMoving) ||
-        (typeof isDragSel !== 'undefined' && isDragSel) ||
         (typeof isPan !== 'undefined' && isPan) ||
         (typeof moveState !== 'undefined' && moveState) ||
         (typeof copyState !== 'undefined' && copyState) ||
@@ -3162,8 +3229,9 @@ function cblRenderStaticCachedV11(){
 
     var selKey = '';
     try {
+      var places = (sel || []).length > 20 ? new Map(shapes.map(function(s, i){ return [s, i]; })) : null;
       selKey = (sel || []).map(function(s){
-        return shapes.indexOf(s);
+        return places ? places.get(s) : shapes.indexOf(s);
       }).join(',');
     } catch(e) {
       selKey = String((sel || []).length);
@@ -3388,13 +3456,6 @@ function cblViewportCullingInvalidateV1(reason){
 function cblViewportCullingEditingActiveV1(){
   try {
     if (!cblViewportCullingConfigV1.disableDuringEdit) return false;
-    if (typeof drawing !== 'undefined' && drawing) return true;
-    if (typeof isMoving !== 'undefined' && isMoving) return true;
-    if (typeof isDragSel !== 'undefined' && isDragSel) return true;
-    if (typeof moveState !== 'undefined' && moveState) return true;
-    if (typeof copyState !== 'undefined' && copyState) return true;
-    if (typeof mirrorState !== 'undefined' && mirrorState) return true;
-    if (typeof blkIns !== 'undefined' && blkIns) return true;
     if (typeof _prWinMode !== 'undefined' && _prWinMode) return true;
   } catch(e) {}
   return false;
@@ -3550,9 +3611,6 @@ function cblCullLodSkipV1(s, bb, b){
 
     var type = String((s && s.type) || '').toLowerCase();
 
-    // 선택된 객체는 절대 생략하지 않는다.
-    if (Array.isArray(sel) && sel.indexOf(s) >= 0) return false;
-
     var sw = Math.abs(bb.x2 - bb.x1) * b.scale;
     var sh = Math.abs(bb.y2 - bb.y1) * b.scale;
     var maxPx = Math.max(sw, sh);
@@ -3615,7 +3673,7 @@ function cblRenderVisibleShapesV1(){
   st.lastBounds = b;
   st.lastAt = new Date().toISOString();
 
-  var selArr = Array.isArray(sel) ? sel : [];
+  var selSet = new Set(Array.isArray(sel) ? sel : []);
 
   // CBL_LINE_BATCH_RENDER_V1
   // 배열 순서를 그대로 순회하면서, 연속된(인접한) 미선택 실선 'line' 도형 중
@@ -3655,7 +3713,9 @@ function cblRenderVisibleShapesV1(){
       continue;
     }
 
-    var bb = cblGetCullBBV1(s);
+    // What is selected may be on the move: its kept box is where it was.
+    var isSel = selSet.has(s);
+    var bb = isSel ? null : cblGetCullBBV1(s);
 
     // getBB 실패 객체는 안전하게 렌더한다.
     if (bb && !cblBBIntersectsViewportV1(bb, b)) {
@@ -3667,8 +3727,6 @@ function cblRenderVisibleShapesV1(){
       st.skippedByLod++;
       continue;
     }
-
-    var isSel = selArr.indexOf(s) >= 0;
 
     if (canBatch && !isSel) {
       var key = cblLineBatchStyleKeyV1(s);
@@ -3801,7 +3859,7 @@ function render(){
  // Drawing previews
  if(drawing&&startPt){
   var raw=toW(mp.x,mp.y),sn=cblFastMouseSnapV11(raw),cur=tool==='rect'?sn.pt:cblAimV1(sn,startPt);
-  ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle=styl.stroke;
+  ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle=window.cblNewStyleV1?cblNewStyleV1.color():styl.stroke;
   ctx.lineWidth=styl.lineWidth/vScale;ctx.setLineDash([]);
   var fillC=styl.fill==='none'?'rgba(0,0,0,0)':styl.fill;
   ctx.fillStyle=fillC;
@@ -3830,7 +3888,7 @@ function render(){
  // Polyline preview
  if(tool==='polyline'&&polyPts.length){
   var _pr=polyPts[polyPts.length-1];var cur2=cblAimV1(cblFastMouseSnapV11(toW(mp.x,mp.y)),_pr);
-  ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle=styl.stroke;ctx.lineWidth=styl.lineWidth/vScale;ctx.setLineDash([]);
+  ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle=window.cblNewStyleV1?cblNewStyleV1.color():styl.stroke;ctx.lineWidth=styl.lineWidth/vScale;ctx.setLineDash([]);
   ctx.beginPath();ctx.moveTo(polyPts[0].x,polyPts[0].y);
   for(var pi=1;pi<polyPts.length;pi++)ctx.lineTo(polyPts[pi].x,polyPts[pi].y);
   ctx.lineTo(cur2.x,cur2.y);ctx.stroke();
@@ -3978,7 +4036,7 @@ function render(){
 ); // CBL_SNAP_RESIDUE_GATE_V1_2_APPLIED
  if(!cblSnapPreviewAllowed || !cblPointerV1){
   var si0=document.getElementById('snind');if(si0)si0.style.display='none';
-  var stST0=document.getElementById('stSnapT');if(stST0)cblSetLiveTextQuietV1(stST0,snapOn?'READY':'OFF');
+  var stST0=document.getElementById('stSnapT');if(stST0)cblSetLiveTextQuietV1(stST0,'-');
  } else {
  
 // CBL_RENDER_SNAP_PREVIEW_FIX_GPT_V1_1_START
@@ -3996,15 +4054,23 @@ csn=cblPointerV1&&cblPointerV1.snap?cblPointerV1.snap:cblFastMouseSnapV11(raw2);
    else{ctx.beginPath();ctx.moveTo(sc2.x-6,sc2.y-6);ctx.lineTo(sc2.x+6,sc2.y+6);ctx.moveTo(sc2.x+6,sc2.y-6);ctx.lineTo(sc2.x-6,sc2.y+6);ctx.stroke();}
    ctx.restore();
   } else {si.style.display='none';ctx.save();ctx.strokeStyle='#f59e0b';ctx.lineWidth=1;ctx.beginPath();ctx.arc(sc2.x,sc2.y,4,0,Math.PI*2);ctx.stroke();ctx.restore();}
-  var stST=document.getElementById('stSnapT');if(stST)cblSetLiveTextQuietV1(stST,csn.type.toUpperCase());
+  var stST=document.getElementById('stSnapT');if(stST)cblSetLiveTextQuietV1(stST,cblSnapNameV1(csn.type));
  }
 }
 }
 function drawGrid(){
- var step=GRID_SZ*vScale,ox=((vOff.x%step)+step)%step,oy=(((vOff.y+cvs.height/2)%step)+step)%step;
- ctx.save();ctx.strokeStyle='rgba(59,130,246,0.055)';ctx.lineWidth=1;
- for(var x=ox;x<cvs.width;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cvs.height);ctx.stroke();}
- for(var y=oy;y<cvs.height;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cvs.width,y);ctx.stroke();}
+ // Lines closer than 10 pixels are left out: every tenth stays.
+ var step=GRID_SZ*vScale;if(!(step>0)||!isFinite(step))return;
+ while(step<10*(window.devicePixelRatio||1))step*=10;
+ ctx.save();ctx.lineWidth=1;
+ function lines(size,alpha){
+  var ox=((vOff.x%size)+size)%size,oy=(((vOff.y+cvs.height/2)%size)+size)%size;
+  ctx.strokeStyle='rgba(96,150,246,'+alpha+')';ctx.beginPath();
+  for(var x=ox;x<cvs.width;x+=size){ctx.moveTo(Math.round(x)+0.5,0);ctx.lineTo(Math.round(x)+0.5,cvs.height);}
+  for(var y=oy;y<cvs.height;y+=size){ctx.moveTo(0,Math.round(y)+0.5);ctx.lineTo(cvs.width,Math.round(y)+0.5);}
+  ctx.stroke();
+ }
+ lines(step,0.13);lines(step*10,0.16);
  ctx.strokeStyle='rgba(59,130,246,0.22)';
  ctx.beginPath();ctx.moveTo(vOff.x,0);ctx.lineTo(vOff.x,cvs.height);ctx.stroke();
  ctx.beginPath();ctx.moveTo(0,vOff.y+cvs.height/2);ctx.lineTo(cvs.width,vOff.y+cvs.height/2);ctx.stroke();
@@ -4224,22 +4290,46 @@ function cblTextRotationRadRenderFixV5(s){
   return 0;
 }
 
-function cblTextFontFamilyV1(s){
-  s=s||{};
-  var fam=String(s.resolvedFontFamily||'').trim();
-  if(!fam){
-    var styles=window.CBL_CAD_TEXT_STYLES_V1||{}, st=cblTextStyleGetV1(cblTextStyleNameV1(s));
-    fam=st&&st.resolvedFontFamily||'Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif';
-  }
-  return fam||'sans-serif';
+// CBL_TEXT_STYLES_V2: the font of a style.  A DWG names a TrueType font by its family (in
+// the extended data) and by its file; an SHX font (also a name without an ending) is shown
+// with the fonts below unless its file was added in the 폰트 tab.
+var CBL_FONT_FALLBACK_V1='Segoe UI, Apple SD Gothic Neo, Malgun Gothic, sans-serif';
+var CBL_FONT_FILES_V1={malgun:'Malgun Gothic',malgunbd:'Malgun Gothic',gulim:'Gulim',dotum:'Dotum',batang:'Batang',gungsuh:'Gungsuh',ngulim:'New Gulim',arial:'Arial',arialbd:'Arial',ariali:'Arial',arialuni:'Arial Unicode MS',arialn:'Arial Narrow',calibri:'Calibri',tahoma:'Tahoma',verdana:'Verdana',times:'Times New Roman',cour:'Courier New',h2gtrm:'HYGothic-Medium',h2gtre:'HYGothic-Extra',nanumgothic:'NanumGothic'};
+var CBL_FONT_KOREAN_V1={'malgun gothic':'맑은 고딕',gulim:'굴림',gulimche:'굴림체',dotum:'돋움',dotumche:'돋움체',batang:'바탕',batangche:'바탕체',gungsuh:'궁서',gungsuhche:'궁서체','new gulim':'새굴림',nanumgothic:'나눔고딕','hygothic-medium':'HY중고딕','hygothic-extra':'HY견고딕'};
+function cblFontBaseV1(file){return String(file||'').replace(/\\/g,'/').split('/').pop().trim().toLowerCase();}
+function cblStyleShxV1(st){return !!st&&!st.family&&!!st.fontFile&&!/\.(ttf|ttc|otf|woff2?)$/i.test(st.fontFile);}
+function cblFontFamilyNameV1(st){
+  if(!st||cblStyleShxV1(st))return '';
+  var file=cblFontBaseV1(st.fontFile),base=file.replace(/\.[a-z0-9]+$/,'');
+  return String(st.family||CBL_FONT_FILES_V1[base]||String(st.fontFile||'').replace(/\\/g,'/').split('/').pop().replace(/\.[A-Za-z0-9]+$/,'')).replace(/^@/,'').replace(/["\;{}]/g,'').trim();
 }
-
+function cblStyleFamilyListV1(st){
+  if(!st)return CBL_FONT_FALLBACK_V1;
+  var own=window.CBL_USER_FONTS_V1[cblFontBaseV1(st.fontFile)],name=cblFontFamilyNameV1(st),korean=CBL_FONT_KOREAN_V1[name.toLowerCase()];
+  return [own,name&&'"'+name+'"',korean&&'"'+korean+'"',CBL_FONT_FALLBACK_V1].filter(Boolean).join(', ');
+}
+function cblTextFontFamilyV1(s){
+  var own=String(s&&s.resolvedFontFamily||'').trim();if(own)return own;
+  return cblStyleFamilyListV1(cblTextStyleGetV1(cblTextStyleNameV1(s)));
+}
+// The font of the canvas for a text of px pixels.
+function cblTextFontV1(px,s){
+  var st=cblTextStyleGetV1(cblTextStyleNameV1(s));
+  return (st&&st.italic?'italic ':'')+(st&&st.bold?'bold ':'')+px+'px '+cblTextFontFamilyV1(s);
+}
+var cblTextStyleIndexV1={of:null,by:null};
 function cblTextStyleGetV1(name){
-  var styles=window.CBL_CAD_TEXT_STYLES_V1||{}, key=String(name==null?'STANDARD':name);
-  if(styles[key])return styles[key];
-  var lower=key.toLowerCase(), found=null;
-  Object.keys(styles).some(function(k){if(String(k).toLowerCase()===lower){found=styles[k];return true;}return false;});
-  return found||styles.STANDARD||styles.standard||null;
+  var styles=window.CBL_CAD_TEXT_STYLES_V1||{},key=String(name==null?'STANDARD':name),ix=cblTextStyleIndexV1;
+  if(Object.prototype.hasOwnProperty.call(styles,key))return styles[key];
+  if(ix.of!==styles){ix.of=styles;ix.by={};Object.keys(styles).forEach(function(k){ix.by[k.toLowerCase()]=styles[k];});}
+  return ix.by[key.toLowerCase()]||ix.by.standard||null;
+}
+// The slant of a text in degrees: its own, or that of the style of an MTEXT.
+function cblTextSlantV1(s){
+  var v=s&&s.obliqueAngle!=null&&s.obliqueAngle!==''?s.obliqueAngle:s&&s.cblShownSlantV1;
+  if(v==null&&s&&s.cblShownStyleV1){var st=cblTextStyleGetV1(s.cblShownStyleV1);v=st&&st.obliqueAngle;}
+  v=Number(v)||0;if(v>180)v-=360;
+  return Math.abs(v)<85?v:0;
 }
 
 /* CBL_SHX_BIGFONT_RENDER_V1
@@ -4250,7 +4340,7 @@ function cblTextStyleGetV1(name){
 (function(){
   if(window.__CBL_SHX_BIGFONT_RENDER_V1__)return;
   window.__CBL_SHX_BIGFONT_RENDER_V1__=true;
-  window.CBL_CAD_SHX_FONT_FILES_V1=window.CBL_CAD_SHX_FONT_FILES_V1||{};
+  window.CBL_CAD_SHX_FONT_FILES_V1=window.CBL_CAD_SHX_FONT_FILES_V1||{};window.CBL_USER_FONTS_V1=window.CBL_USER_FONTS_V1||{};
   window.CBL_CAD_SHX_BIGFONT_RENDER_STATS_V1=window.CBL_CAD_SHX_BIGFONT_RENDER_STATS_V1||{primaryGlyphHits:0,bigFontGlyphHits:0,glyphMisses:0,fallbackGlyphs:0,lastText:null};
   function base(v){
     return String(v||'').replace(/\\/g,'/').split('/').pop().trim().toLowerCase();
@@ -4259,7 +4349,7 @@ function cblTextStyleGetV1(name){
     return window['shx-parser']||window.ShxParser||window.shxParser||null;
   }
   function fontFor(file){
-    var f=window.CBL_CAD_SHX_FONT_FILES_V1[base(file)];
+    var files=window.CBL_CAD_SHX_FONT_FILES_V1,f=files[base(file)]||files[base(file)+'.shx'];
     return f&&f.font||null;
   }
   function styleFor(s){
@@ -4300,7 +4390,7 @@ function cblTextStyleGetV1(name){
     var fs=Math.max(0.01,Number(s&& (s.size||s.textHeight))||14),stats=window.CBL_CAD_SHX_BIGFONT_RENDER_STATS_V1;
     stats.lastText=text;
     var st=pair.style||{},wf=Number(s&&s.widthFactor!=null?s.widthFactor:s&&s.cblShownWidthV1||st.widthFactor)||1;
-    var ob=Number(s&&s.obliqueAngle!=null?s.obliqueAngle:st.obliqueAngle)||0;
+    var ob=cblTextSlantV1(s);
     var flags=Number(s&&s.textFlags!=null?s.textFlags:st.flags)||0;
     var rot=cblTextRotationRadRenderFixV5(s)||0,x=Number(s&&s.x)||0,y=Number(s&&s.y)||0;
     ctx.save();
@@ -4339,7 +4429,7 @@ function cblTextStyleGetV1(name){
            * with the resolved browser fallback font. */
           ctx.save();
           ctx.translate(penX,penY);ctx.scale(1,-1);
-          ctx.font=fs+'px '+cblTextFontFamilyV1(s);
+          ctx.font=cblTextFontV1(fs,s);
           ctx.fillStyle=isSel?'#ffffff':(s.cblDimensionText===true
             ? (s.textCol||((typeof dimStyle!=='undefined'&&dimStyle.textCol)?dimStyle.textCol:'#ffffff'))
             : (s.stroke||s.color||'#ffffff'));
@@ -4400,6 +4490,8 @@ function cblTextStyleGetV1(name){
   };
 })();
 
+window.cblFontSetV1=0;
+function cblFontsRedrawV1(){window.cblFontSetV1++;try{__cblStaticKeyV11='';}catch(e){}if(typeof render==='function')render();}
 window.cblRegisterCadFontV1=async function(file,options){
   if(!file)return false;
   options=options||{};
@@ -4415,16 +4507,16 @@ window.cblRegisterCadFontV1=async function(file,options){
       Object.keys(styles).forEach(function(k){var st=styles[k],pk=String(st.fontFile||'').replace(/\\/g,'/').split('/').pop().toLowerCase(),bk=String(st.bigFontFile||'').replace(/\\/g,'/').split('/').pop().toLowerCase();if(pk===key){st.shxRegistered=true;st.fontMissing=false;st.fallbackUsed=false;st.shxStatus='연결';matched++;}if(bk===key){st.bigFontRegistered=true;st.bigFontMissing=false;st.bigFontStatus='연결';matched++;}});
       var fs=window.CBL_CAD_FONT_STATUS_V1||{};fs.registeredFontCount=Number(fs.registeredFontCount||0)+1;fs.lastAppliedFont=file.name;fs.lastError=null;fs.shxSupported=true;fs.bigFontSupported=!!fs.bigFontSupported;window.CBL_CAD_FONT_STATUS_V1=fs;
       if(!options.skipPersist&&window.cblFontPersistenceV1)window.cblFontPersistenceV1.saveFont(file,ab,fs.kind||String(font.fontData&&font.fontData.header&&font.fontData.header.fontType||'shx')).catch(function(e){fs.lastError=String(e&&e.message||e);});
-      if(typeof render==='function')render();if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();
+      cblFontsRedrawV1();if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();
       return true;
     }
     var face=new FontFace('CBLUser_'+base.replace(/[^A-Za-z0-9_-]/g,'_'),await file.arrayBuffer());
     await face.load();document.fonts.add(face);
-    var styles=window.CBL_CAD_TEXT_STYLES_V1||{};Object.keys(styles).forEach(function(k){var st=styles[k];if(String(st.fontFile||'').split(/[\\/]/).pop().toLowerCase()===String(file.name||'').toLowerCase()){st.resolvedFontFamily='"'+face.family+'"';st.fontMissing=false;st.fallbackUsed=false;}});
+    window.CBL_USER_FONTS_V1[cblFontBaseV1(file.name)]='"'+face.family+'"';
     var fs=window.CBL_CAD_FONT_STATUS_V1||{};fs.registeredFontCount=Number(fs.registeredFontCount||0)+1;fs.lastAppliedFont=base;fs.lastError=null;window.CBL_CAD_FONT_STATUS_V1=fs;
     if(!options.skipPersist&&window.cblFontPersistenceV1)window.cblFontPersistenceV1.saveFont(file,await file.arrayBuffer(),'ttf').catch(function(e){fs.lastError=String(e&&e.message||e);});
-    (Array.isArray(window.shapes)?window.shapes:[]).forEach(function(s){if(s&&s.textStyleName&&styles[s.textStyleName]){s.resolvedFontFamily=styles[s.textStyleName].resolvedFontFamily;s.fontMissing=false;s.fallbackUsed=false;}});
-    if(typeof render==='function')render();return true;
+    if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();
+    cblFontsRedrawV1();return true;
   }catch(e){if(window.CBL_CAD_FONT_STATUS_V1)window.CBL_CAD_FONT_STATUS_V1.lastError=String(e&&e.message||e);return false;}
 };
 
@@ -4438,7 +4530,7 @@ window.cblAliasCadFontV1=function(aliasName,targetName,options){
   Object.keys(styles).forEach(function(k){var st=styles[k];if(String(st.bigFontFile||'').replace(/\\/g,'/').split('/').pop().toLowerCase()===alias){st.bigFontAlias=targetName;st.bigFontRegistered=true;st.bigFontMissing=false;st.bigFontStatus='연결(alias→'+targetName+')';}});
   window.CBL_CAD_SHX_FONT_FILES_V1=files;
   if(!(options&&options.skipPersist)&&window.cblFontPersistenceV1)window.cblFontPersistenceV1.saveAlias(alias,target).catch(function(e){});
-  if(typeof render==='function')render();
+  cblFontsRedrawV1();
   if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();
   return true;
 };
@@ -4449,17 +4541,22 @@ window.cblRemoveCadFontAliasV1=function(aliasName){
   if(window.cblFontPersistenceV1)window.cblFontPersistenceV1.removeAlias(alias).catch(function(e){});
   var styles=window.CBL_CAD_TEXT_STYLES_V1||{};
   Object.keys(styles).forEach(function(k){var st=styles[k];if(String(st.bigFontFile||'').replace(/\\/g,'/').split('/').pop().toLowerCase()===alias){st.bigFontAlias=null;st.bigFontRegistered=false;st.bigFontMissing=true;st.bigFontStatus='누락';}});
-  if(typeof render==='function')render();
+  cblFontsRedrawV1();
   if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();
   return true;
 };
 window.cblDeleteRegisteredCadFontV1=function(name){
   var key=String(name||'').replace(/\\/g,'/').split('/').pop().toLowerCase(),files=window.CBL_CAD_SHX_FONT_FILES_V1||{};
+  if(window.CBL_USER_FONTS_V1[key]){
+    delete window.CBL_USER_FONTS_V1[key];
+    if(window.cblFontPersistenceV1)window.cblFontPersistenceV1.removeFont(key).catch(function(e){});
+    cblFontsRedrawV1();if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();return true;
+  }
   if(!files[key])return false;
   var aliases=Object.keys(files).filter(function(k){return files[k]&&files[k].aliasOf&&String(files[k].aliasOf).toLowerCase()===key;});
   aliases.forEach(function(k){window.cblRemoveCadFontAliasV1(k);});delete files[key];
   if(window.cblFontPersistenceV1)window.cblFontPersistenceV1.removeFont(key).catch(function(e){});
-  window.CBL_CAD_SHX_FONT_FILES_V1=files;if(typeof render==='function')render();if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();return true;
+  window.CBL_CAD_SHX_FONT_FILES_V1=files;cblFontsRedrawV1();if(typeof window.cblRenderTextStyleManagerV1==='function')window.cblRenderTextStyleManagerV1();return true;
 };
 setTimeout(function(){if(window.cblFontPersistenceV1)window.cblFontPersistenceV1.restore().catch(function(e){if(window.CBL_CAD_FONT_STATUS_V1)window.CBL_CAD_FONT_STATUS_V1.lastError=String(e&&e.message||e);});},0);
 
@@ -4499,7 +4596,7 @@ var cblTextLinesCacheV1=new WeakMap(),cblTextMeasureV1=null;
 function cblTextWidthV1(text,s){
   try{
     if(!cblTextMeasureV1)cblTextMeasureV1=document.createElement('canvas').getContext('2d');
-    cblTextMeasureV1.font='100px '+cblTextFontFamilyV1(s);
+    cblTextMeasureV1.font=cblTextFontV1(100,s);
     var w=cblTextMeasureV1.measureText(text).width;if(w>=0)return w/100;
   }catch(e){}
   return String(text).length*0.6;
@@ -4539,7 +4636,7 @@ function cblDrawRotatedTextRenderFixV5(s,isSel){
   var txt=String(s.text||s.value||s.content||'');
   if(!txt)return;
   var st=cblTextStyleGetV1(cblTextStyleNameV1(s))||{};
-  if((/\.shx$/i.test(String(st.fontFile||''))||/\.shx$/i.test(String(st.bigFontFile||'')))&&typeof window.cblDrawShxTextV1==='function'&&window.cblDrawShxTextV1(s,isSel))return;
+  if((cblStyleShxV1(st)||/\.shx$/i.test(String(st.bigFontFile||'')))&&typeof window.cblDrawShxTextV1==='function'&&window.cblDrawShxTextV1(s,isSel))return;
   var x=Number(s.x),y=Number(s.y),fs=Math.abs(Number(s.size)),rot=cblTextRotationRadRenderFixV5(s);
   if(!Number.isFinite(x))x=0;if(!Number.isFinite(y))y=0;if(!(fs>0&&fs<Infinity))fs=14;if(!Number.isFinite(rot))rot=0;
   // A dimension's number never stands on its head.
@@ -4554,12 +4651,13 @@ function cblDrawRotatedTextRenderFixV5(s,isSel){
   // The canvas is upside down for the drawing's y axis; letters are turned back.
   ctx.scale(1,-1);ctx.translate(x,-y);if(Math.abs(rot)>1e-9)ctx.rotate(-rot);
   ctx.scale(k*cblTextWidthFactorV1(s),k);
+  var slant=cblTextSlantV1(s);if(slant)ctx.transform(1,0,-Math.tan(slant*Math.PI/180),1,0,0);
   ctx.fillStyle=ctx.strokeStyle=isSel?'#ffffff':special
     ?(s.textCol||s.cblDimensionTextColor||(s.cblDimensionText===true&&typeof dimStyle!=='undefined'?dimStyle.textCol:null)||s.cblEffectiveColor||s.stroke||s.color||'#ffffff')
     :(s.stroke||s.color||(typeof styl!=='undefined'?styl.stroke:'')||'#ffffff');
   ctx.globalAlpha=s.opacity!==undefined?s.opacity:1;
   ctx.setLineDash([]);
-  ctx.font=px+'px '+cblTextFontFamilyV1(s);
+  ctx.font=cblTextFontV1(px,s);
   ctx.textAlign=align;ctx.textBaseline=s.cblTextBaseline||s.textBaseline||'alphabetic';
   var pitch=cblTextPitchV1(s)*px;
   cblTextLinesV1(s).forEach(function(line,idx){
@@ -5131,6 +5229,7 @@ function cblWindowSelectBlocksV1(list,crossing){
 var cblBlockCopySeqV1=0;
 function cblRekeyCopiedBlocksV1(copies){
  var map={};
+ cblEachShapeV1(copies,function(c){delete c.cblOrderV1;delete c.cblSortKeyV1;});
  (copies||[]).forEach(function(c){var k=cblBlockKeyV1(c);if(!k)return;if(!map[k])map[k]='copy-'+Date.now().toString(36)+'-'+(++cblBlockCopySeqV1);c.cblBlockKey=map[k];});
  return copies;
 }
@@ -5606,7 +5705,7 @@ function cblF5CursorOverlayV1(){
       ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sc2.x, sc2.y, 4, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     var stST = document.getElementById('stSnapT');
-    if (stST) cblSetLiveTextQuietV1(stST, csn2.type.toUpperCase());
+    if (stST) cblSetLiveTextQuietV1(stST, cblSnapNameV1(csn2.type));
   } catch(e) {}
 }
 function cblF5NavPreviewV1(reason){
@@ -6221,34 +6320,72 @@ function closePolyline(){
  requestAnimationFrame(function(){try{render();}catch(e){try{console.error('[CBL_DRAW_COMMIT_RENDER]',e);}catch(_e){}}});
  setHint('폴리라인 닫기 완료');
 }
+// What moves together: a block, a dimension or a hatch with all its pieces.
+function cblSelUnitsV1(){
+ var units=[],by={};
+ sel.forEach(function(s){
+  var k=cblBlockKeyV1(s),u=k?by[k]:null;
+  if(!u){u={list:[],x1:Infinity,y1:Infinity,x2:-Infinity,y2:-Infinity};units.push(u);if(k)by[k]=u;}
+  u.list.push(s);
+ });
+ units.forEach(function(u){
+  var parts=u.list.length>1?u.list.filter(function(s){return s.type!=='blockref';}):u.list;
+  (parts.length?parts:u.list).forEach(function(s){
+   var b=getBB(s);if(!b)return;
+   var w=b.w,h=b.h;
+   if(s.type==='line'){w=Math.abs(s.x2-s.x1);h=Math.abs(s.y2-s.y1);}
+   else if(s.pts&&s.pts.length&&(w===1||h===1)){var xs=s.pts.map(function(p){return p.x;}),ys=s.pts.map(function(p){return p.y;});if(w===1)w=Math.max.apply(null,xs)-Math.min.apply(null,xs);if(h===1)h=Math.max.apply(null,ys)-Math.min.apply(null,ys);}
+   u.x1=Math.min(u.x1,b.x);u.y1=Math.min(u.y1,b.y);u.x2=Math.max(u.x2,b.x+w);u.y2=Math.max(u.y2,b.y+h);
+  });
+ });
+ return units.filter(function(u){return isFinite(u.x1)&&isFinite(u.x2);});
+}
+function cblMoveUnitV1(u,dx,dy){if(dx||dy)u.list.forEach(function(s){mvS(s,dx,dy);});}
+function cblUnitsMovedV1(text){try{cblSnapGridInvalidateV5('align');}catch(e){}saveH();updUI();requestCadRenderV1();setHint(text);}
 function alignSel(dir){
- if(dir==='canvas'){if(!sel.length)return;sel.forEach(function(s){var bb=getBB(s);mvS(s,-bb.x-bb.w/2,-bb.y-bb.h/2);});saveH();requestCadRenderV1();return;}
- if(sel.length<2){setHint('정렬: 2개 이상 선택');return;}
- var bbs=sel.map(getBB),ref;
- if(dir==='left')ref=Math.min.apply(null,bbs.map(function(b){return b.x;}));
- else if(dir==='right')ref=Math.max.apply(null,bbs.map(function(b){return b.x+b.w;}));
- else if(dir==='centerH')ref=(Math.min.apply(null,bbs.map(function(b){return b.x;}))+Math.max.apply(null,bbs.map(function(b){return b.x+b.w;})))/2;
- else if(dir==='top')ref=Math.max.apply(null,bbs.map(function(b){return b.y+b.h;}));
- else if(dir==='bottom')ref=Math.min.apply(null,bbs.map(function(b){return b.y;}));
- else if(dir==='centerV')ref=(Math.min.apply(null,bbs.map(function(b){return b.y;}))+Math.max.apply(null,bbs.map(function(b){return b.y+b.h;})))/2;
- sel.forEach(function(s,i){var bb=bbs[i];
-  if(dir==='left')mvS(s,ref-bb.x,0);else if(dir==='right')mvS(s,ref-(bb.x+bb.w),0);else if(dir==='centerH')mvS(s,ref-(bb.x+bb.w/2),0);
-  else if(dir==='top')mvS(s,0,ref-(bb.y+bb.h));else if(dir==='bottom')mvS(s,0,ref-bb.y);else if(dir==='centerV')mvS(s,0,ref-(bb.y+bb.h/2));
- });saveH();requestCadRenderV1();
+ var units=cblSelUnitsV1();
+ if(dir==='canvas'){
+  // The middle of the screen, the objects staying as they are to each other.
+  if(!units.length){setHint('중앙: 먼저 객체를 선택하세요');return;}
+  var c=toW(cvs.width/2,cvs.height/2);
+  var dx=c.x-(Math.min.apply(null,units.map(function(u){return u.x1;}))+Math.max.apply(null,units.map(function(u){return u.x2;})))/2,dy=c.y-(Math.min.apply(null,units.map(function(u){return u.y1;}))+Math.max.apply(null,units.map(function(u){return u.y2;})))/2;
+  units.forEach(function(u){cblMoveUnitV1(u,dx,dy);});cblUnitsMovedV1('고른 객체를 화면 가운데로 옮겼습니다');return;
+ }
+ if(units.length<2){setHint('정렬: 2개 이상 선택');return;}
+ var x1=Math.min.apply(null,units.map(function(u){return u.x1;})),x2=Math.max.apply(null,units.map(function(u){return u.x2;})),y1=Math.min.apply(null,units.map(function(u){return u.y1;})),y2=Math.max.apply(null,units.map(function(u){return u.y2;}));
+ units.forEach(function(u){
+  cblMoveUnitV1(u,dir==='left'?x1-u.x1:dir==='right'?x2-u.x2:dir==='centerH'?(x1+x2-u.x1-u.x2)/2:0,dir==='top'?y2-u.y2:dir==='bottom'?y1-u.y1:dir==='centerV'?(y1+y2-u.y1-u.y2)/2:0);
+ });
+ cblUnitsMovedV1(units.length+'개를 정렬했습니다');
 }
 function distribute(axis){
- if(sel.length<3){setHint('배분: 3개 이상 선택');return;}
- var objs=sel.map(function(s){return{s:s,bb:getBB(s)};});
- if(axis==='h'){objs.sort(function(a,b){return a.bb.x-b.bb.x;});var tot=objs.reduce(function(t,o){return t+o.bb.w;},0);var span=objs[objs.length-1].bb.x+objs[objs.length-1].bb.w-objs[0].bb.x;var gap=(span-tot)/(objs.length-1);var cur=objs[0].bb.x+objs[0].bb.w+gap;for(var i=1;i<objs.length-1;i++){mvS(objs[i].s,cur-objs[i].bb.x,0);cur+=objs[i].bb.w+gap;}}
- else{objs.sort(function(a,b){return a.bb.y-b.bb.y;});var tot2=objs.reduce(function(t,o){return t+o.bb.h;},0);var span2=objs[objs.length-1].bb.y+objs[objs.length-1].bb.h-objs[0].bb.y;var gap2=(span2-tot2)/(objs.length-1);var cur2=objs[0].bb.y+objs[0].bb.h+gap2;for(var i2=1;i2<objs.length-1;i2++){mvS(objs[i2].s,0,cur2-objs[i2].bb.y);cur2+=objs[i2].bb.h+gap2;}}
- saveH();requestCadRenderV1();
+ var units=cblSelUnitsV1(),a=axis==='h'?'x1':'y1',b=axis==='h'?'x2':'y2';
+ if(units.length<3){setHint('배분: 3개 이상 선택');return;}
+ units.sort(function(p,q){return p[a]-q[a];});
+ var last=units[units.length-1],gap=(last[b]-units[0][a]-units.reduce(function(t,u){return t+u[b]-u[a];},0))/(units.length-1),at=units[0][b]+gap;
+ units.slice(1,-1).forEach(function(u){var d=at-u[a],w=u[b]-u[a];cblMoveUnitV1(u,axis==='h'?d:0,axis==='h'?0:d);at+=w+gap;});
+ cblUnitsMovedV1(units.length+'개를 같은 간격으로 놓았습니다');
 }
-function orderSel(dir){if(!sel.length)return;var s=sel[0],idx=shapes.indexOf(s);if(idx<0)return;shapes.splice(idx,1);if(dir==='front')shapes.push(s);else if(dir==='back')shapes.unshift(s);else if(dir==='forward')shapes.splice(Math.min(idx+1,shapes.length),0,s);else shapes.splice(Math.max(idx-1,0),0,s);saveH();updUI();requestCadRenderV1();}
+// CBL_DRAW_ORDER_V1: everything of the selection to the front or to the back, as it lies to each other.
+// The mark tells the save what was done: f or b, and which step it was.
+var cblOrderSeqV1=0;
+function cblEachShapeV1(list,f){(list||[]).forEach(function(s){if(!s)return;f(s);if(s.type==='group')cblEachShapeV1(s.ch,f);});}
+function orderSel(dir){
+ var list=cblExpandBlockSelectionV1(sel).filter(function(s){return shapes.indexOf(s)>=0;}),picked=new Set(list),back=dir==='back';
+ if(!list.length){setHint((back?'맨뒤로':'맨앞으로')+': 먼저 객체를 선택하세요');return;}
+ cblEachShapeV1(shapes,function(s){var m=/:(\d+)$/.exec(s.cblOrderV1||'');if(m)cblOrderSeqV1=Math.max(cblOrderSeqV1,Number(m[1]));});
+ cblOrderSeqV1++;
+ cblEachShapeV1(list,function(s){s.cblOrderV1=(back?'b:':'f:')+cblOrderSeqV1;});
+ var moved=shapes.filter(function(s){return picked.has(s);}),rest=shapes.filter(function(s){return!picked.has(s);});
+ shapes=back?moved.concat(rest):rest.concat(moved);
+ try{cblSnapGridInvalidateV5('order');}catch(e){}
+ saveH();updUI();requestCadRenderV1();setHint(back?'고른 객체를 맨 뒤로 보냈습니다':'고른 객체를 맨 앞으로 가져왔습니다');
+}
 function groupSel(){if(sel.length<2){setHint('그룹화: 2개 이상 선택');return;}var grp={type:'group',ch:sel.slice(),layId:actLay,stroke:sel[0].stroke,fill:'none',opacity:1,lineWidth:1,dash:'solid'};var idxs=sel.map(function(s){return shapes.indexOf(s);}).filter(function(i){return i>=0;}).sort(function(a,b){return a-b;});shapes=shapes.filter(function(s){return sel.indexOf(s)<0;});shapes.splice(idxs[0],0,grp);sel=[grp];saveH();updUI();requestCadRenderV1();}
 function ungroupSel(){var gs=sel.filter(function(s){return s.type==='group';});if(!gs.length)return;gs.forEach(function(g){var i=shapes.indexOf(g);if(i>=0)shapes.splice.apply(shapes,[i,1].concat(g.ch));});sel=[];saveH();updUI();requestCadRenderV1();}
 function dupSel(){if(!sel.length)return;var d=cblRekeyCopiedBlocksV1(sel.map(function(s){var c=cloneJ(s);mvS(c,20,-20);return c;}));d.forEach(function(c){shapes.push(c);});sel=d;saveH();updUI();requestCadRenderV1();}
 function doArrayDup(){if(!sel.length){setHint('배열복제: 객체 선택');return;}var cols=parseInt(document.getElementById('arrC').value)||3,rows=parseInt(document.getElementById('arrR').value)||3,gx=parseFloat(document.getElementById('arrGX').value)||20,gy=parseFloat(document.getElementById('arrGY').value)||20,orig=sel.slice(),bb=getBB(orig[0]),news=[];for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){if(r===0&&c===0)continue;news=news.concat(cblRekeyCopiedBlocksV1(orig.map(function(s){var d=cloneJ(s);mvS(d,c*(bb.w+gx),-r*(bb.h+gy));return d;})));}news.forEach(function(d){shapes.push(d);});saveH();updUI();requestCadRenderV1();}
-function delSel(){if(!sel.length)return;shapes=shapes.filter(function(s){return sel.indexOf(s)<0;});sel=[];saveH();updUI();requestCadRenderV1();}
+function delSel(){if(!sel.length)return;var gone=new Set(sel);shapes=shapes.filter(function(s){return !gone.has(s);});sel=[];saveH();updUI();requestCadRenderV1();}
 function cblClipSpaceV1(){var c=window.cblSheetViewV1&&window.cblSheetViewV1.current();return c?c.sheet.block:'';}
 function copySel(){clip=cloneJ(sel);cblClipFromV1=cblClipSpaceV1();setHint(clip.length+'개 복사됨');}
 var cblClipFromV1='';
@@ -6821,29 +6958,10 @@ function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라
 function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(window.cblSheetViewV1)window.cblSheetViewV1.close();shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
 function fileSave(){var d=JSON.stringify({shapes:(window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
-function filePrint(){var u=cvs.toDataURL('image/png');var w=window.open('','_blank');if(!w){alert('팝업을 허용하세요');return;}w.document.write('<html><head><title>ABCHICKEND CAD</title><style>body{margin:0}img{max-width:100%;max-height:100%}</s'+'tyle></head><body><img src="'+u+'" onload="window.print()"/></bo'+'dy></html>');w.document.close();}
-function filePrintFit(){
- var vis=shapes.filter(function(s){var l=getLayerFastV1(s.layId||1);return l&&l.visible;});
- if(!vis.length){filePrint();return;}
- var bbs=vis.map(getBB);
- var mnX=Math.min.apply(null,bbs.map(function(b){return b.x;}));
- var mnY=Math.min.apply(null,bbs.map(function(b){return b.y;}));
- var mxX=Math.max.apply(null,bbs.map(function(b){return b.x+b.w;}));
- var mxY=Math.max.apply(null,bbs.map(function(b){return b.y+b.h;}));
- var cw=mxX-mnX||100,ch=mxY-mnY||100,pw=794,ph=1123,mg=50;
- var sc=Math.min((pw-mg*2)/cw,(ph-mg*2)/ch);
- var oc=document.createElement('canvas');oc.width=pw;oc.height=ph;var ox=oc.getContext('2d');
- ox.fillStyle='#fff';ox.fillRect(0,0,pw,ph);ox.save();
- ox.translate(mg+(pw-mg*2-cw*sc)/2-mnX*sc,mg+(ph-mg*2-ch*sc)/2+mxY*sc);ox.scale(sc,-sc);
- vis.forEach(function(s){ox.save();ox.strokeStyle=s.stroke||'#000';ox.fillStyle=s.fill==='none'?'rgba(0,0,0,0)':(s.fill||'rgba(0,0,0,0)');ox.lineWidth=(s.lineWidth||1.5)/sc;ox.globalAlpha=s.opacity||1;ox.setLineDash([]);
-  if(s.type==='line'){ox.beginPath();ox.moveTo(s.x1,s.y1);ox.lineTo(s.x2,s.y2);ox.stroke();}
-  else if(s.type==='rect'){ox.beginPath();ox.rect(s.x,s.y,s.w,s.h);ox.fill();ox.stroke();}
-  else if(s.type==='circle'){ox.beginPath();ox.arc(s.cx,s.cy,s.r,0,Math.PI*2);ox.fill();ox.stroke();}
-  else if(s.type==='polyline'&&s.pts&&s.pts.length>1){ox.beginPath();cblPolylinePathV1(ox,s);ox.stroke();}
-  ox.restore();});
- ox.restore();ox.fillStyle='#999';ox.font='10px Arial';ox.fillText('ABCHICKEND CAD 1:'+(1/sc).toFixed(2),mg,ph-mg/3);
- var pu=oc.toDataURL('image/png');var pw2=window.open('','_blank');if(!pw2){alert('팝업을 허용하세요');return;}
- pw2.document.write('<html><head><title>맞춤출력</title><style>@page{margin:0;size:A4}body{margin:0}img{width:100%;height:auto;display:block}</s'+'tyle></head><body><img src="'+pu+'" onload="setTimeout(function(){window.print();},300)"/></bo'+'dy></html>');pw2.document.close();
+// new, open, save, saveAs: the DWG file commands of the page; without them the old .wcd ones.
+function cblFileCommandV1(kind){
+ if(typeof window.cblFreeFileCommandV1==='function')return window.cblFreeFileCommandV1(kind);
+ return kind==='new'?fileNew():kind==='open'?fileOpen():kind==='saveAs'?fileSaveAs():fileSave();
 }
 
 // ===== DXF =====
@@ -7104,44 +7222,84 @@ try{window.cblParseAcadSharpFullDxfV1=parseDXF;}catch(e){}
 // CBL_TEXT_STYLE_MANAGER_V1
 (function(){
  if(window.__CBL_TEXT_STYLE_MANAGER_V1__)return;window.__CBL_TEXT_STYLE_MANAGER_V1__=true;
+ var host=null,chosen='',here={},plain={Standard:{name:'Standard',fontFile:'',bigFontFile:'',widthFactor:1,obliqueAngle:0}};
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(x){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x];});}
- function styles(){return window.CBL_CAD_TEXT_STYLES_V1||{};}
- function selectedText(){var a=Array.isArray(window.sel)?window.sel:[];return a.filter(function(s){return s&&/^(TEXT|MTEXT)$/i.test(String(s.rawDxfType||s.type||''));});}
- function apply(name,all){var st=styles()[name];if(!st)return false;var arr=all?(Array.isArray(window.shapes)?window.shapes:[]):selectedText();arr.forEach(function(s){if(!s||!/^(TEXT|MTEXT)$/i.test(String(s.rawDxfType||s.type||'')))return;s.textStyleName=name;s.textStyle=name;s.originalFontFile=st.fontFile;s.originalBigFontFile=st.bigFontFile;s.resolvedFontFamily=st.resolvedFontFamily;s.fontMissing=!!st.fontMissing;s.fallbackUsed=!!st.fallbackUsed;s.widthFactor=st.widthFactor;s.obliqueAngle=st.obliqueAngle;});var fs=window.CBL_CAD_FONT_STATUS_V1||{};fs.lastSelectedStyle=name;fs.lastAppliedFont=st.resolvedFontFamily;window.CBL_CAD_FONT_STATUS_V1=fs;try{if(typeof render==='function')render();if(typeof updUI==='function')updUI();}catch(e){};renderPanel();return true;}
- function renderPanel(){var host=document.getElementById('cblTextStyleManagerV1');if(!host)return;var q=String(host.querySelector('[data-cbl-font-search]')&&host.querySelector('[data-cbl-font-search]').value||'').toLowerCase(),missing=!!(host.querySelector('[data-cbl-font-missing]')&&host.querySelector('[data-cbl-font-missing]').checked);var list=Object.keys(styles()).filter(function(k){var s=styles()[k];return(!q||k.toLowerCase().indexOf(q)>=0||String(s.fontFile||'').toLowerCase().indexOf(q)>=0||String(s.bigFontFile||'').toLowerCase().indexOf(q)>=0)&&(!missing||s.fontMissing||s.bigFontMissing);});host.querySelector('[data-cbl-font-list]').innerHTML=list.map(function(k){var s=styles()[k],parts=[];if(s.fontFile)parts.push((/\.shx$/i.test(s.fontFile)?'SHX ':'TTF/OTF ')+String(s.fontFile).split(/[\\\\/]/).pop()+' '+(s.shxStatus|| (s.fontMissing?'누락':'연결')));if(s.bigFontFile)parts.push('BigFont '+String(s.bigFontFile).split(/[\\\\/]/).pop()+' '+(s.bigFontStatus|| (s.bigFontMissing?'누락':'연결')));return '<option value=\"'+esc(k)+'\">'+esc(k)+' · '+esc(parts.join(' / ')||'(기본)')+'</option>';}).join('');host.querySelector('[data-cbl-font-count]').textContent=Object.keys(styles()).length+'개';var fs=window.CBL_CAD_FONT_STATUS_V1||{};var cur=host.querySelector('[data-cbl-font-current]'),stat=host.querySelector('[data-cbl-font-status]');if(cur)cur.textContent='현재: '+String(fs.lastSelectedStyle||'-');if(stat)stat.textContent='등록: '+String(fs.registeredFontCount||0)+'개';}
- function renderAliasPanel(){var host=document.getElementById('cblTextStyleManagerV1');if(!host)return;var files=window.CBL_CAD_SHX_FONT_FILES_V1||{},keys=Object.keys(files),real=keys.filter(function(k){return !files[k].aliasOf;}),aliasKeys=keys.filter(function(k){return files[k].aliasOf;}),missing={},st=styles();Object.keys(st).forEach(function(k){['fontFile','bigFontFile'].forEach(function(p){var n=String(st[k][p]||'').replace(/\\/g,'/').split('/').pop().toLowerCase();if(n&&(!files[n]||files[n].aliasOf))missing[n]=true;});});
-  var original=host.querySelector('[data-cbl-font-alias-original]'),target=host.querySelector('[data-cbl-font-alias-target]'),current=host.querySelector('[data-cbl-font-alias-current]'),warning=host.querySelector('[data-cbl-font-alias-warning]'),registered=host.querySelector('[data-cbl-font-registered]');
-  if(registered)registered.innerHTML=real.map(function(k){return '<option value="'+esc(k)+'">'+esc(files[k].name||k)+'</option>';}).join('');
-  if(original)original.innerHTML=Object.keys(missing).map(function(k){var a=files[k]&&files[k].aliasOf;return '<option value="'+esc(k)+'">'+esc(k)+(a?' → '+esc(a):' — 누락')+'</option>';}).join('');
-  if(target)target.innerHTML=real.filter(function(k){return /\.shx$/i.test(k);}).map(function(k){return '<option value="'+esc(k)+'">'+esc(files[k].name||k)+'</option>';}).join('');
-  if(current)current.textContent=aliasKeys.length?aliasKeys.map(function(k){return k+' → '+files[k].aliasOf+' (화면 대체, 원본 미변경)';}).join(' | '):'현재 alias 없음';
-  if(warning)warning.textContent=aliasKeys.length?'호환성: 사용자 확인 필요 · 원본 STYLE 파일명은 보존됩니다.':'호환성: 대체 연결은 사용자가 직접 확인해야 합니다.';
+ function styles(){var s=window.CBL_CAD_TEXT_STYLES_V1;return s&&Object.keys(s).length?s:plain;}
+ function files(){return window.CBL_CAD_SHX_FONT_FILES_V1||{};}
+ function shx(file){var f=files(),k=cblFontBaseV1(file);return f[k]||f[k+'.shx']||null;}
+ function part(k){return host.querySelector('[data-cbl-font-'+k+']');}
+ // Whether this computer has a font: its widths differ from those of both stand-ins.
+ function installed(family){
+  if(here[family]!==undefined)return here[family];
+  var c=document.createElement('canvas').getContext('2d'),t='가나다 Wmil10';
+  return here[family]=['monospace','serif'].some(function(other){c.font='60px '+other;var w=c.measureText(t).width;c.font='60px "'+family+'",'+other;return Math.abs(c.measureText(t).width-w)>0.01;});
  }
- var cblFontRenderPanelBaseV1=renderPanel;renderPanel=function(){cblFontRenderPanelBaseV1();renderAliasPanel();};
+ // What a style is shown with: {name, ok}.
+ function fontOf(st){
+  if(cblStyleShxV1(st)||st.bigFontFile){
+   var list=[st.fontFile,st.bigFontFile].filter(Boolean).map(function(f){return f.replace(/\\/g,'/').split('/').pop();});
+   return{name:list.join(' + '),ok:list.every(shx),missing:list.filter(function(f){return !shx(f);})};
+  }
+  var name=cblFontFamilyNameV1(st);if(!name)return{name:'기본 글꼴',ok:true};
+  var korean=CBL_FONT_KOREAN_V1[name.toLowerCase()],own=!!window.CBL_USER_FONTS_V1[cblFontBaseV1(st.fontFile)];
+  return{name:korean||name,ok:own||installed(name)||!!korean&&installed(korean)};
+ }
+ function options(el,list,none){el.innerHTML=list.length?list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[2]?' selected':'')+'>'+esc(o[1])+'</option>';}).join(''):'<option value="">'+none+'</option>';el.disabled=!list.length;}
+ function renderPanel(){
+  if(!host||!host.offsetParent)return;  // made when its tab is opened (swRT)
+  var st=styles(),names=Object.keys(st).sort(function(a,b){return a.localeCompare(b,'ko');});
+  if(!st[chosen]){chosen='';var one=texts(sel)[0];if(one){var n=cblTextStyleNameV1(one).toLowerCase();chosen=names.filter(function(k){return k.toLowerCase()===n;})[0]||'';}chosen=chosen||names[0]||'';}
+  var missing={};
+  options(part('list'),names.map(function(k){var f=fontOf(st[k]);(f.missing||[]).forEach(function(x){missing[cblFontBaseV1(x)]=x;});return[k,k+' — '+f.name+(f.ok?'':' (없음)'),k===chosen];}),'없음');
+  var now=st[chosen],font=now&&fontOf(now);
+  part('current').textContent=!now?'':(font.ok?font.name+' 글꼴로 보입니다':'이 컴퓨터에 '+(font.missing||[font.name]).join(', ')+' 글꼴이 없어 비슷한 글꼴로 보입니다')+(Number(now.widthFactor)&&now.widthFactor!==1?' · 폭 '+now.widthFactor:'')+(now.obliqueAngle?' · 기울기 '+now.obliqueAngle+'°':'');
+  var f=files(),real=Object.keys(f).filter(function(k){return !f[k].aliasOf;}),linked=Object.keys(f).filter(function(k){return f[k].aliasOf;}),own=Object.keys(window.CBL_USER_FONTS_V1);
+  options(part('registered'),real.map(function(k){return[k,f[k].name||k];}).concat(own.map(function(k){return[k,k];})),'추가한 글꼴 없음');
+  options(part('alias-original'),Object.keys(missing).filter(function(k){return !linked.includes(k);}).map(function(k){return[k,missing[k]+' (없음)'];}).concat(linked.map(function(k){return[k,k+' → '+f[k].aliasOf];})),'없는 SHX 글꼴 없음');
+  options(part('alias-target'),real.map(function(k){return[k,f[k].name||k];}),'추가한 SHX 없음');
+  ['selected','all'].forEach(function(k){part(k).disabled=!now;});
+  part('delete').disabled=!real.length&&!own.length;part('alias-connect').disabled=!Object.keys(missing).length||!real.length;part('alias-disconnect').disabled=!linked.length;
+ }
+ // Texts of the drawing itself: not in blocks, dimensions and leaders, nor on locked layers.
+ function texts(list){
+  return (Array.isArray(list)?list:[]).filter(function(s){
+   if(!s||!/^m?text$/i.test(String(s.type||''))||s.cblOwnerTypeV1||s.cblAttribOwnerHandle||s.cblAttribCopy||cblIsBlockChildV1(s))return false;
+   var l=cblSelectionLayerV1(s);return !l||(l.visible!==false&&!l.locked);
+  });
+ }
+ function apply(name,all){
+  var st=styles()[name];if(!st)return false;
+  var list=texts(all?shapes:sel);
+  if(!list.length){setHint(all?'바꿀 글자가 없습니다':'먼저 글자를 선택하세요 (블록·치수 안의 글자는 바꿀 수 없습니다)');return false;}
+  list.forEach(function(s){
+   s.textStyleName=name;s.textStyle=name;s.widthFactor=Number(st.widthFactor)||1;s.obliqueAngle=Number(st.obliqueAngle)||0;
+   ['resolvedFontFamily','originalFontFile','originalBigFontFile','fontMissing','fallbackUsed'].forEach(function(k){delete s[k];});
+  });
+  saveH();updUI();requestCadRenderV1();renderPanel();setHint('글자 '+list.length+"개에 문자 스타일 '"+name+"'을(를) 적용했습니다");return true;
+ }
  function install(){
-  var target=document.getElementById('cblFontRibbonHost'),props=document.getElementById('pp-props');
-  if(!target&&!props)return;
-  var host=document.getElementById('cblTextStyleManagerV1');
-  if(!host){
-   host=document.createElement('div');host.id='cblTextStyleManagerV1';
-   host.innerHTML='<div class="cbl-font-group"><span class="cbl-font-label">문자 스타일</span><input type="text" data-cbl-font-search placeholder="검색"><select size="1" data-cbl-font-list aria-label="스타일 선택"></select><label><input type="checkbox" data-cbl-font-missing> 누락만</label><button type="button" data-cbl-font-refresh>새로고침</button><span data-cbl-font-count>0개</span></div><div class="cbl-font-group"><span class="cbl-font-label">스타일 적용</span><button type="button" data-cbl-font-selected>선택 적용</button><button type="button" data-cbl-font-all>전체 적용</button><span class="cbl-font-status" data-cbl-font-current>현재: -</span></div><div class="cbl-font-group"><span class="cbl-font-label">폰트 등록</span><input type="file" data-cbl-font-file accept=".ttf,.otf,.woff,.woff2,.shx" multiple><span class="cbl-font-status" data-cbl-font-file-name>파일 없음</span><span class="cbl-font-status" data-cbl-font-status>등록: 0개</span></div><div class="cbl-font-group cbl-font-alias-group"><span class="cbl-font-label">SHX alias</span><select data-cbl-font-alias-original aria-label="누락 원본 폰트"></select><select data-cbl-font-alias-target aria-label="대체 폰트"></select><button type="button" data-cbl-font-alias-connect>대체 연결</button><button type="button" data-cbl-font-alias-disconnect>연결 해제</button><select data-cbl-font-registered aria-label="등록 폰트"></select><button type="button" data-cbl-font-delete>등록 삭제</button><span class="cbl-font-status" data-cbl-font-alias-current>현재 alias 없음</span><span class="cbl-font-status" data-cbl-font-alias-warning>호환성: 사용자 확인 필요</span></div>';
-  }
-  if(target)target.appendChild(host);else props.appendChild(host);
-  if(!host.dataset.cblFontEvents){
-   host.dataset.cblFontEvents='1';
-   host.querySelector('[data-cbl-font-search]').addEventListener('input',renderPanel);
-   host.querySelector('[data-cbl-font-missing]').addEventListener('change',renderPanel);
-   host.querySelector('[data-cbl-font-refresh]').addEventListener('click',renderPanel);
-   host.querySelector('[data-cbl-font-selected]').addEventListener('click',function(){var o=host.querySelector('[data-cbl-font-list]');if(o&&o.value)apply(o.value,false);});
-   host.querySelector('[data-cbl-font-all]').addEventListener('click',function(){var o=host.querySelector('[data-cbl-font-list]');if(o&&o.value)apply(o.value,true);});
-   host.querySelector('[data-cbl-font-file]').addEventListener('change',function(e){var fs=Array.prototype.slice.call(e.target.files||[]),n=host.querySelector('[data-cbl-font-file-name]');if(n)n.textContent=fs.length?fs.map(function(f){return f.name;}).join(', '):'파일 없음';fs.reduce(function(p,f){return p.then(function(){return window.cblRegisterCadFontV1(f);});},Promise.resolve()).then(function(){renderPanel();});});
-   host.querySelector('[data-cbl-font-alias-connect]').addEventListener('click',function(){var a=host.querySelector('[data-cbl-font-alias-original]'),t=host.querySelector('[data-cbl-font-alias-target]');if(a&&t&&a.value&&t.value)window.cblAliasCadFontV1(a.value,t.value);});
-   host.querySelector('[data-cbl-font-alias-disconnect]').addEventListener('click',function(){var a=host.querySelector('[data-cbl-font-alias-original]');if(a&&a.value)window.cblRemoveCadFontAliasV1(a.value);});
-   host.querySelector('[data-cbl-font-delete]').addEventListener('click',function(){var s=host.querySelector('[data-cbl-font-registered]');if(s&&s.value)window.cblDeleteRegisteredCadFontV1(s.value);});
-  }
- }
+  var target=document.getElementById('cblFontRibbonHost');if(!target||host)return;
+  host=document.createElement('div');host.id='cblTextStyleManagerV1';
+  host.innerHTML='<div class="cbl-font-group"><span class="cbl-font-label">문자 스타일</span><select data-cbl-font-list aria-label="문자 스타일"></select><button type="button" data-cbl-font-selected>고른 글자에</button><button type="button" data-cbl-font-all>모든 글자에</button><span class="cbl-font-status" data-cbl-font-current></span></div>'
+   +'<div class="cbl-font-group"><span class="cbl-font-label">글꼴 추가</span><button type="button" data-cbl-font-pick>파일 고르기</button><input type="file" data-cbl-font-file accept=".ttf,.otf,.woff,.woff2,.shx" multiple hidden><select data-cbl-font-registered aria-label="추가한 글꼴"></select><button type="button" data-cbl-font-delete>지우기</button></div>'
+   +'<div class="cbl-font-group cbl-font-alias-group"><span class="cbl-font-label">없는 SHX 대신</span><select data-cbl-font-alias-original aria-label="없는 SHX 글꼴"></select><select data-cbl-font-alias-target aria-label="대신 쓸 글꼴"></select><button type="button" data-cbl-font-alias-connect>연결</button><button type="button" data-cbl-font-alias-disconnect>해제</button></div>';
+  target.appendChild(host);
+  part('list').addEventListener('change',function(){chosen=this.value;renderPanel();});
+  part('selected').addEventListener('click',function(){apply(chosen,false);});
+  part('all').addEventListener('click',function(){apply(chosen,true);});
+  part('pick').addEventListener('click',function(){part('file').click();});
+  part('file').addEventListener('change',async function(e){
+   var list=[].slice.call(e.target.files||[]),bad=[];e.target.value='';
+   for(var i=0;i<list.length;i++)if(!await window.cblRegisterCadFontV1(list[i]))bad.push(list[i].name);
+   here={};renderPanel();
+   if(list.length)setHint(bad.length?'읽지 못한 글꼴: '+bad.join(', '):'글꼴 '+list.length+'개를 추가했습니다 (이 브라우저에만 저장됩니다)');
+  });
+  part('alias-connect').addEventListener('click',function(){var a=part('alias-original').value,t=part('alias-target').value;if(a&&t&&window.cblAliasCadFontV1(a,t))setHint(a+' 대신 '+t+'로 보여 줍니다 (도면의 글꼴 이름은 그대로)');});
+  part('alias-disconnect').addEventListener('click',function(){var a=part('alias-original').value;if(a&&window.cblRemoveCadFontAliasV1(a))setHint(a+' 연결을 풀었습니다');else setHint('연결된 글꼴을 고르세요');});
+  part('delete').addEventListener('click',function(){var a=part('registered').value;if(a&&window.cblDeleteRegisteredCadFontV1(a))setHint(a+' 글꼴을 지웠습니다');});
   renderPanel();
-  window.cblRenderTextStyleManagerV1=renderPanel;window.cblRenderTextStyleManagerInstallV1=install;window.cblApplyTextStyleV1=apply;setTimeout(install,0);
+ }
+ window.cblRenderTextStyleManagerV1=renderPanel;window.cblRenderTextStyleManagerInstallV1=install;window.cblApplyTextStyleV1=apply;setTimeout(install,0);
 })();
 
 // ===== IMPORTED TEXT EDITOR =====
@@ -7437,30 +7595,59 @@ function execCmd(val){
  if((v==='C'||v==='CLOSE')&&tool==='polyline'&&polyPts.length>=3){closePolyline();return;}
  // 점 입력 (AutoCAD): 첫 점부터 좌표로 받고, 선은 이어서 그린다.
  if((tool==='line'||tool==='polyline'||tool==='rect'||tool==='circle')&&cblCommandPointInputV1(val))return;
+ if(tool==='arc'||tool==='text'){
+  var at=null;try{at=toW(mp.x,mp.y);}catch(e){}
+  at=cblParsePointInputV1(val,tool==='arc'?arcMidPt||startPt:null,at,orthoOn);
+  if(at){if(tool==='arc'){cblArcClickV1(at);render();}else showTed(at,null);return;}
+ }
  // 도구 명령어
- var tmap={GR:'cadgrid',GRID:'cadgrid',DAN:'dimangle2',L:'line',LINE:'line',PL:'polyline',POLYLINE:'polyline',C:'circle',CIRCLE:'circle',A:'arc',ARC:'arc',D:'dimlinear',DLI:'dimlinear',DAL:'dimaligned',T:'text',TEXT:'text',V:'select',SELECT:'select',REC:'rect',RECTANGLE:'rect'};
+ var tmap={GR:'cadgrid',GRID:'cadgrid',DAN:'dimangle2',L:'line',LINE:'line',PL:'polyline',POLYLINE:'polyline',C:'circle',CIRCLE:'circle',A:'arc',ARC:'arc',D:'dimlinear',DLI:'dimlinear',DAL:'dimaligned',T:'text',TEXT:'text',DT:'text',DTEXT:'text',MT:'text',MTEXT:'text',V:'select',SELECT:'select',REC:'rect',RECTANGLE:'rect'};
  if(tmap[v]){setTool(tmap[v]);return;}
- var fmap={XOPEN:function(){window.cblXrefV1.openChosen();},XA:xAttach,XATTACH:xAttach,XO:xOverlay,XD:xDetach,XDETACH:xDetach,XR:xReload,XBIND:xBind,HOME:resetView,U:doUndo,UNDO:doUndo,REDO:doRedo,ZA:zoomFit,ZE:zoomFit,G:groupSel,B:makeBlock,I:startInsert,LAYUNISO:layuniso,LAYON:layon,LAYMCH:laymch,SAVE:fileSave,OPEN:fileOpen,NEW:fileNew,PRINT:filePrint,CALC:runCalc};
+ var fmap={XOPEN:function(){window.cblXrefV1.openChosen();},XA:xAttach,XATTACH:xAttach,XO:xOverlay,XD:xDetach,XDETACH:xDetach,XR:xReload,XBIND:xBind,HOME:resetView,U:doUndo,UNDO:doUndo,REDO:doRedo,ZA:zoomFit,ZE:zoomFit,G:groupSel,B:makeBlock,I:startInsert,LAYUNISO:layuniso,LAYON:layon,LAYMCH:laymch,SAVE:function(){cblFileCommandV1('save');},QSAVE:function(){cblFileCommandV1('save');},SAVEAS:function(){cblFileCommandV1('saveAs');},OPEN:function(){cblFileCommandV1('open');},NEW:function(){cblFileCommandV1('new');},QNEW:function(){cblFileCommandV1('new');},
+  PRINT:showPrintModal,PLOT:showPrintModal,ZOOMALL:zoomFit,PR:cblShowPropsV1,CH:cblShowPropsV1,MO:cblShowPropsV1,LI:cblShowPropsV1,LIST:cblShowPropsV1,PROPERTIES:cblShowPropsV1,PROPS:cblShowPropsV1,
+  RE:cblRegenV1,REA:cblRegenV1,REGEN:cblRegenV1,REGENALL:cblRegenV1,OS:cblShowSnapV1,OSNAP:cblShowSnapV1,DS:cblShowSnapV1,SE:cblShowSnapV1,DSETTINGS:cblShowSnapV1,GROUP:groupSel,UNGROUP:ungroupSel,
+  UN:function(){cblRibbonV1('scale','단위와 스케일을 열었습니다');},UNITS:function(){cblRibbonV1('scale','단위와 스케일을 열었습니다');},ST:function(){cblRibbonV1('font','문자 스타일을 열었습니다');},STYLE:function(){cblRibbonV1('font','문자 스타일을 열었습니다');},
+  DST:function(){cblRibbonV1('dimst','치수 스타일을 열었습니다');},DIMSTYLE:function(){cblRibbonV1('dimst','치수 스타일을 열었습니다');},DDIM:function(){cblRibbonV1('dimst','치수 스타일을 열었습니다');},CALC:runCalc};
  if(fmap[v]){fmap[v]();return;}
  setHint('알 수 없는 명령: '+v);
+}
+// Commands that open a panel.
+function cblRibbonV1(name,note){
+ var b=[].filter.call(document.querySelectorAll('.rt'),function(x){return(x.getAttribute('onclick')||'').indexOf("'"+name+"'")>=0;})[0];if(!b)return;
+ var r=document.querySelector('.rbn');if(r&&r.classList.contains('collapsed'))toggleRibbon();
+ swRT(b,name);setHint(note);
+}
+function cblSidePanelV1(name,note){
+ var b=[].filter.call(document.querySelectorAll('.pt'),function(x){return(x.getAttribute('onclick')||'').indexOf("'"+name+"'")>=0;})[0];
+ swPT(b||null,name);setHint(note);
+}
+function cblShowPropsV1(){cblSidePanelV1('props',sel.length?'고른 객체의 특성입니다':'객체를 고르면 특성이 나옵니다');}
+function cblShowSnapV1(){cblSidePanelV1('snap','객체 스냅을 고르세요');}
+function cblRegenV1(){try{cblSnapGridInvalidateV5('regen');}catch(e){}requestCadRenderV1();setHint('도면을 다시 그렸습니다');}
+// The letter of a Ctrl shortcut: the same with Caps Lock on, and with the Korean
+// keyboard on by its place (ㅊ is C).
+function cblShortcutKeyV1(e){
+ var k=String(e.key||'').toLowerCase();
+ return/^[a-z]$/.test(k)||!/^Key[A-Z]$/.test(e.code||'')?k:e.code.slice(3).toLowerCase();
 }
 // 글로벌 키 → 커맨드라인으로 버퍼링
 document.addEventListener('keydown',function(e){
  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA'||e.target.isContentEditable)return;
  if(e.ctrlKey||e.metaKey){
   // macOS의 Cmd+Shift+문자는 e.key가 소문자로 오므로 Shift는 e.shiftKey로 판단한다.
-  var kLower=String(e.key||'').toLowerCase();
-  if(kLower==='z'){e.preventDefault();if(e.shiftKey)doRedo();else doUndo();}else if(e.key==='y'){e.preventDefault();doRedo();}
-  else if(e.key==='d'){e.preventDefault();dupSel();}else if(kLower==='g'){e.preventDefault();if(e.shiftKey)ungroupSel();else groupSel();}
-  else if(e.key==='a'){e.preventDefault();sel=typeof cblSelectableShapesV1==='function'?cblSelectableShapesV1():shapes.slice();updUI();render();}
-  else if(e.key==='c')copySel();else if(e.key==='v')pasteSel();
-  else if(e.key==='s'){e.preventDefault();fileSave();}else if(e.key==='S'){e.preventDefault();fileSaveAs();}
-  else if(e.key==='o'){e.preventDefault();fileOpen();}else if(e.key==='n'){e.preventDefault();fileNew();}
-  else if(e.key==='p'){e.preventDefault();filePrint();}
+  var kLower=cblShortcutKeyV1(e);
+  if(kLower==='z'){e.preventDefault();if(e.shiftKey)doRedo();else doUndo();}else if(kLower==='y'){e.preventDefault();doRedo();}
+  else if(kLower==='d'){e.preventDefault();dupSel();}else if(kLower==='g'){e.preventDefault();if(e.shiftKey)ungroupSel();else groupSel();}
+  else if(kLower==='a'){e.preventDefault();sel=typeof cblSelectableShapesV1==='function'?cblSelectableShapesV1():shapes.slice();updUI();render();}
+  else if(kLower==='c')copySel();else if(kLower==='v')pasteSel();
+  else if(kLower==='s'){e.preventDefault();cblFileCommandV1(e.shiftKey?'saveAs':'save');}
+  else if(kLower==='o'){e.preventDefault();cblFileCommandV1('open');}else if(kLower==='n'){e.preventDefault();cblFileCommandV1('new');}
+  else if(kLower==='p'){e.preventDefault();showPrintModal();}
   return;
  }
  if(e.key==='F1'){e.preventDefault();toggleRibbon();return;}
  if(e.key==='F3'){e.preventDefault();toggleSnap();return;}
+ if(e.key==='F7'){e.preventDefault();toggleGrid();return;}
  if(e.key==='F8'){e.preventDefault();toggleOrtho();return;}
  if(e.key==='Escape'){
   // 인쇄 창선택 취소
@@ -7505,15 +7692,17 @@ document.addEventListener('keydown',function(e){
 
 // ===== UI =====
 var TNAMES={select:'선택',dimangle2:'각도치수',cadgrid:'그리드라인',dimlinear:'선형치수',move:'이동',line:'선',rect:'사각형',circle:'원',polyline:'폴리선',arc:'호',dimlinear:'선형치수',dimaligned:'사선치수',dimangle2:'각도치수',dimradius:'반지름·지름치수',text:'텍스트',copy:'복사이동',mirror:'미러',blockinsert:'블록삽입'};
+var TOOL_HINTS={select:'객체를 누르거나 끌어서 선택하세요',line:'선: 시작점을 누르거나 좌표를 입력하세요 (예: 100,200)',rect:'사각형: 첫 구석을 누르세요',circle:'원: 중심을 누르세요',arc:'호: 시작점 클릭 (시작점 → 호 위의 점 → 끝점)',text:'텍스트: 글자를 넣을 곳을 누르세요'};
 function setTool(t){
  tool=t;drawing=false;startPt=null;arcMidPt=null;polyPts=[];
- if(t==='arc')setHint('호: 시작점 클릭 (시작점 → 호 위의 점 → 끝점)');
+ if(TOOL_HINTS[t])setHint(TOOL_HINTS[t]);
  if(t!=='blockinsert')blkIns=null;
  document.querySelectorAll('[data-tool]').forEach(function(b){b.classList.toggle('on',b.dataset.tool===t);});
  var st=document.getElementById('stTool');if(st)st.textContent=TNAMES[t]||t;
  render();
 }
 function syncSt(key,val){
+ if(key==='fill'){cblEditV2.fill(val);return;}
  styl[key]=val;
  var pm={stroke:['pS','rS'],fill:['pF','rF'],lineWidth:['pW','rW'],opacity:['pOp'],dash:['pD','rD']};
  if(pm[key])pm[key].forEach(function(id){var el=document.getElementById(id);if(el)el.value=val;});
@@ -7524,10 +7713,11 @@ function applyPos(){if(sel.length!==1)return;var s=sel[0],x=parseFloat(document.
 function applySz(){if(sel.length!==1)return;var s=sel[0],nw=parseFloat(document.getElementById('pWs').value),nh=parseFloat(document.getElementById('pH').value);if(s.cblViewV1&&(s.type!=='rect'||!(nw>0&&nh>0))){updUI();return;}var was=s.cblViewV1&&cblViewFrameV1(s);if(s.type==='rect'){s.w=nw;s.h=nh;}else if(s.type==='circle')s.r=nw/2;if(was)cblViewStayV1(s,was);saveH();render();}
 function cblByLayerButtonV1(){
  var n=Array.isArray(sel)&&sel.length?window.cblSetObjectByLayerV1(sel):0;
+ if(!n&&window.cblNewStyleV1){cblNewStyleV1.clear();setHint('이제부터 그리는 객체: 색·선종류·두께를 레이어대로');return;}
  if(!n){setHint('먼저 객체를 선택하세요');return;}
  saveH();updUI();render();setHint('고른 객체를 레이어 색·선종류·두께로 되돌렸습니다');
 }
-function updUI(){updDim();updAcProps();updObjList();var c=shapes.length;var sc=document.getElementById('stCnt');if(sc)sc.textContent=c;var sp=document.getElementById('shapeCnt');if(sp)sp.textContent=c;var ss=document.getElementById('stSel');if(ss)ss.textContent=sel.length;updStLayer();}
+function updUI(){if(window.cblNewStyleV1)cblNewStyleV1.show();updDim();updAcProps();updObjList();var c=shapes.length;var sc=document.getElementById('stCnt');if(sc)sc.textContent=c;var sp=document.getElementById('shapeCnt');if(sp)sp.textContent=c;var ss=document.getElementById('stSel');if(ss)ss.textContent=sel.length;updStLayer();}
 function updDim(){
  var el=document.getElementById('dimInfo');if(!el)return;
  // 레이어 드롭다운 업데이트
@@ -7604,7 +7794,7 @@ function updObjList(){
  if(shapes.length>max){var more=document.createElement('li');more.className='oi';more.textContent='… 외 '+(shapes.length-max).toLocaleString()+'개';rows.appendChild(more);}
  list.appendChild(rows);
 }
-function swRT(btn,name){document.querySelectorAll('.rt').forEach(function(b){b.classList.remove('on');});btn.classList.add('on');document.querySelectorAll('.rtc').forEach(function(b){b.classList.remove('on');});var rb=document.getElementById('rt-'+name);if(rb)rb.classList.add('on');if(name==='dimst')cblSyncDimStyleUiV1();}
+function swRT(btn,name){document.querySelectorAll('.rt').forEach(function(b){b.classList.remove('on');});btn.classList.add('on');document.querySelectorAll('.rtc').forEach(function(b){b.classList.remove('on');});var rb=document.getElementById('rt-'+name);if(rb)rb.classList.add('on');if(name==='dimst')cblSyncDimStyleUiV1();if(name==='font')window.cblRenderTextStyleManagerV1();}
 function swPT(btn,name){
  name=name||'props';
  if(name==='layout')name='props';
@@ -7626,15 +7816,17 @@ function toggleRibbon(){
  setTimeout(function(){resize();
 rebuildLayerMap();render();},160);
 }
-function toggleGrid(){showGrid=!showGrid;['bG','bG2'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.toggle('on',showGrid);});renderTb();render();}
+function toggleGrid(){showGrid=!showGrid;setHint('격자: '+(showGrid?'켬':'끔')+' (F7)');['bG','bG2'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.toggle('on',showGrid);});renderTb();render();}
 function toggleSnap(){snapOn=!snapOn;['bS','bS2'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.toggle('on',snapOn);});var ss=document.getElementById('stSnap');if(ss)ss.textContent=snapOn?'ON':'OFF';var sp=document.getElementById('snapSt');if(sp)sp.textContent=snapOn?'ON':'OFF';renderTb();render();}
 function toggleOrtho(){orthoOn=!orthoOn;['bO','bO2'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.toggle('on',orthoOn);});var so=document.getElementById('stOrtho');if(so)so.textContent=orthoOn?'ON':'OFF';renderTb();}
 function resetView(){
+ if(window.cblEditV2)cblEditV2.keepView();
  vScale=1;vOff={x:0,y:0};
  var sz=document.getElementById('stZoom');if(sz)sz.textContent='100%';
  render();setHint('초기화면으로 이동');
 }
 function zoomFit(){
+ if(window.cblEditV2)cblEditV2.keepView();
  // 가시 레이어의 모든 객체 수집
  var vis=shapes.filter(function(s){
   var l=getLayerFastV1(s.layId||1);
@@ -7728,7 +7920,7 @@ function setZoom(f){var mx=cvs.width/2,my=cvs.height/2;vOff.x=mx-(mx-vOff.x)*f;v
 function setMode(m){mode='2d';render();}
 
 // CTX MENU
-function showCtx(x,y){var m=document.getElementById('ctx');m.style.display='block';m.style.left=Math.min(x,innerWidth-170)+'px';m.style.top=Math.min(y,innerHeight-380)+'px';}
+function showCtx(x,y){var m=document.getElementById('ctx');m.style.display='block';m.style.maxHeight=(innerHeight-8)+'px';m.style.overflowY='auto';m.style.left=Math.max(4,Math.min(x,innerWidth-m.offsetWidth-4))+'px';m.style.top=Math.max(4,Math.min(y,innerHeight-m.offsetHeight-4))+'px';}
 function hideCtx(){var m=document.getElementById('ctx');if(m)m.style.display='none';}
 document.addEventListener('click',hideCtx);
 function ca(a){hideCtx();var fn={copy:startCopy,dup:dupSel,paste:pasteSel,mirror:startMirror,group:groupSel,ungroup:ungroupSel,front:function(){orderSel('front');},back:function(){orderSel('back');},block:makeBlock,del:delSel};if(fn[a])fn[a]();}
@@ -7999,7 +8191,7 @@ var ALL_TB=[
  {id:'layoff',ico:'&#128683;',lbl:'레이어끄기',fn:'layoff'},{id:'layiso',ico:'&#128081;',lbl:'레이어고립',fn:'layiso'},
  {id:'layon',ico:'&#128065;',lbl:'레이어ON',fn:'layon'},
  {id:'zoomfit',ico:'&#8853;',lbl:'전체보기',key:'ZA',fn:'zoomFit'},
- {id:'grid',ico:'&#10799;',lbl:'격자',key:'G',fn:'toggleGrid',tog:'showGrid'},
+ {id:'grid',ico:'&#10799;',lbl:'격자',key:'F7',fn:'toggleGrid',tog:'showGrid'},
  {id:'snap',ico:'&#9901;',lbl:'스냅',key:'F3',fn:'toggleSnap',tog:'snapOn'},
  {id:'ortho',ico:'&#9135;',lbl:'직교',key:'F8',fn:'toggleOrtho',tog:'orthoOn'},
  {id:'sep',ico:'&#9135;',lbl:'구분선',fn:null}
@@ -9986,10 +10178,9 @@ function cblShapeOwnStyleV1(s){
   function cblSyncAllShapesByLayer() {
     cblNormalizeAllLayers();
     if (!Array.isArray(shapes)) return;
-    layers.forEach(function (l) {
-      shapes.forEach(function (s) {
-        cblApplyLayerToShape(s, l);
-      });
+    const byId = new Map(layers.map(function (l) { return [Number(l.id), l]; }));
+    shapes.forEach(function (s) {
+      if (s) cblApplyLayerToShape(s, s.layId ? byId.get(Number(s.layId)) || s.type === "group" && layers[0] : layers[0]);
     });
   }
 
@@ -10226,58 +10417,95 @@ function cblShapeOwnStyleV1(s){
         // pixel width, so it is left to the layer panel.
         const picked = Array.isArray(sel) ? sel.filter(Boolean) : [];
         if (picked.length && (key === "stroke" || key === "lineWidth" || key === "dash")) {
-          if (window.CBL_ACADSHARP_FULL_DXF_ACTIVE === true) {
-            if (key === "stroke" && typeof window.cblSetObjectColorV1 === "function") {
-              window.cblSetObjectColorV1(picked, value);
-            } else if (key === "dash") {
-              cblSetObjectLinetypeV1(picked, value);
-            } else {
-              const label = cblWeightLabel(value), mm = parseFloat(label);
-              const px = window.cblWeightPxV1(mm > 0 ? mm * 100 : -3);
-              picked.forEach(function (s) {
-                if (window.cblPieceKeepsV1 && cblPieceKeepsV1(s, 'lineweight')) return;
-                if (cblIsBlockChildV1(s) && (!s.cblOwnerTypeV1 || s.cblLeaderBlockV1) && s.type !== 'blockref') { s.lineWidth = px; return; }
-                s.cblRawLineWeight = mm > 0 ? (mm === 2 ? 200 : Math.round(mm * 100)) : -3;
-                s.lineWidth = px;
-                s.lineWeightLabel = label;
-              });
-              if (typeof saveH === "function") saveH();
-              if (typeof render === "function") render();
-              if (typeof setHint === "function") setHint("선택한 객체의 선두께: " + (mm > 0 ? label : "기본"));
-              return;
-            }
+          if (key === "stroke") {
+            window.cblSetObjectColorV1(picked, value);
+          } else if (key === "dash") {
+            cblSetObjectLinetypeV1(picked, value);
+          } else {
+            const label = cblWeightLabel(value), mm = parseFloat(label);
+            const px = window.cblWeightPxV1(mm > 0 ? mm * 100 : -3);
+            picked.forEach(function (s) {
+              if (window.cblPieceKeepsV1 && cblPieceKeepsV1(s, 'lineweight')) return;
+              if (cblIsBlockChildV1(s) && (!s.cblOwnerTypeV1 || s.cblLeaderBlockV1) && s.type !== 'blockref') { s.lineWidth = px; return; }
+              s.cblRawLineWeight = mm > 0 ? (mm === 2 ? 200 : Math.round(mm * 100)) : -3;
+              s.lineWidth = px;
+              s.lineWeightLabel = label;
+            });
             if (typeof saveH === "function") saveH();
             if (typeof render === "function") render();
-            if (typeof setHint === "function") setHint("선택한 객체 " + picked.length + "개에 적용했습니다.");
+            if (typeof setHint === "function") setHint("선택한 객체의 선두께: " + (mm > 0 ? label : "기본"));
             return;
           }
-          return originalSyncSt.apply(this, arguments);
+          if (typeof saveH === "function") saveH();
+          if (typeof render === "function") render();
+          if (typeof setHint === "function") setHint("선택한 객체 " + picked.length + "개에 적용했습니다.");
+          return;
         }
-
-        const result = originalSyncSt.apply(this, arguments);
 
         if (key === "stroke" || key === "lineWidth" || key === "dash") {
-          const l = cblCurrentLayer();
-
-          if (key === "stroke") {
-            l.color = styl.stroke || value || l.color;
-          } else if (key === "lineWidth") {
-            l.lineWidth = Number(styl.lineWidth || value || l.lineWidth || 1.5);
-            l.lineWeightLabel = cblWeightLabel(l.lineWidth);
-          } else if (key === "dash") {
-            l.linetype = cblNormLineType(styl.dash || value || l.linetype);
-            l.lineType = l.linetype;
-          }
-
-          cblNormalizeLayer(l);
-          cblSyncShapesByLayer(l.id);
-          cblRenderLayerRows();
-          if (typeof updLayerDrop === "function") updLayerDrop();
+          window.cblNewStyleV1.set(key, value);
+          return;
         }
-
-        return result;
+        return originalSyncSt.apply(this, arguments);
       };
 
+      // What a new object gets of its own. It is kept in `styl`, which every
+      // new object starts from; saveH takes the mark off and gives the look.
+      window.cblNewStyleV1 = {
+        set: function (key, value) {
+          const own = Object.assign({}, styl.cblNewV1);
+          let says = "";
+          if (key === "stroke") { own.stroke = String(value); says = "선 색 " + own.stroke; }
+          else if (key === "dash") {
+            if (/^bylayer$/i.test(String(value))) delete own.dash; else own.dash = String(value);
+            says = "선 종류 " + (own.dash || "레이어대로");
+          } else {
+            const label = cblWeightLabel(value), mm = parseFloat(label);
+            own.weight = mm > 0 ? (mm === 2 ? 200 : Math.round(mm * 100)) : -3;
+            says = "선 두께 " + (mm > 0 ? label : "기본");
+          }
+          if (Object.keys(own).length) styl.cblNewV1 = own; else delete styl.cblNewV1;
+          this.show();
+          if (typeof setHint === "function") setHint("이제부터 그리는 객체: " + says);
+        },
+        clear: function () { delete styl.cblNewV1; this.show(); },
+        // One mark for all: the objects just made, or null.
+        take: function () {
+          shapes.forEach(function (s) {
+            const own = s && s.cblNewV1;
+            if (!own) return;
+            delete s.cblNewV1;
+            if (s.cblViewV1 || cblIsDimV1(s)) return;
+            const has = cblShapeOwnStyleV1(s);
+            if (own.stroke && !has.color) window.cblSetObjectColorV1([s], own.stroke);
+            if (own.dash && !has.linetype) cblSetObjectLinetypeV1([s], own.dash);
+            if (own.weight != null && !has.lineweight) {
+              s.cblRawLineWeight = own.weight;
+              s.lineWidth = window.cblWeightPxV1(own.weight);
+              s.lineWeightLabel = own.weight > 0 ? (own.weight / 100).toFixed(2) + "mm" : "Default";
+            }
+          });
+        },
+        color: function () { return styl.cblNewV1 && styl.cblNewV1.stroke || styl.stroke; },
+        // The three boxes show the selected object, or what is drawn next.
+        show: function () {
+          const s = Array.isArray(sel) && sel.length ? sel[0] : null, own = styl.cblNewV1 || {};
+          const l = layers.find(function (x) { return Number(x.id) === Number(s ? s.layId : actLay); }) || layers[0] || {};
+          const put = function (id, v) { const e = document.getElementById(id); if (e && document.activeElement !== e && v != null && e.value !== String(v)) e.value = String(v); };
+          const color = String(s ? s.cblEffectiveColor || s.stroke || l.color : own.stroke || l.color || "");
+          if (/^#[0-9a-f]{6}$/i.test(color)) put("rS", color.toLowerCase());
+          const list = document.getElementById("rD");
+          if (list && document.activeElement !== list) {
+            const has = s && cblShapeOwnStyleV1(s), name = String(s ? has.linetype ? s.cblRawLinetype : "ByLayer" : own.dash || "ByLayer").toLowerCase();
+            const hit = Array.from(list.options).filter(function (o) { return o.value.toLowerCase() === name; })[0];
+            list.value = hit ? hit.value : "ByLayer";
+          }
+          const raw = s ? s.cblRawLineWeight : own.weight, mm = (raw != null && raw !== "" && Number(raw) >= 0 ? Number(raw) : Number(l.cblLineWeightRaw) || -3) / 100;
+          let best = CBL_WEIGHT_OPTIONS[0];
+          if (mm > 0) CBL_WEIGHT_OPTIONS.slice(1).forEach(function (o) { if (best === CBL_WEIGHT_OPTIONS[0] || Math.abs(parseFloat(o.label) - mm) < Math.abs(parseFloat(best.label) - mm)) best = o; });
+          put("rW", best.value);
+        }
+      };
       wrappedSyncSt.__cblLayerWideWrapped = true;
       syncSt = wrappedSyncSt;
     }
@@ -22313,7 +22541,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function readEntity(lines, start){
     var type = valAt(lines, start);
     var p = {};
-    p.__pairs = [];
+    p.__pairs = /^(LINE|CIRCLE|ARC|POINT|TEXT|INSERT)$/i.test(type || '') ? null : [];
     var i = start + 2;
 
     while(i < lines.length - 1){
@@ -22538,13 +22766,54 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     ];
   }
 
+  window.cblDxfLinesV1 = (function(){
+    var lastText = null, lastLines = null;
+    return function(text, keep){
+      var lines = lastLines && lastText === text ? lastLines : null;
+      if(!lines){
+        lines = text.replace(/\r/g, '').split('\n');
+        var pool = new Map();
+        for(var i = 0; i < lines.length; i++){
+          var s = lines[i].trim(), same = pool.get(s);
+          if(same === undefined){ same = s.length > 12 ? (' ' + s).slice(1) : s; pool.set(same, same); }
+          lines[i] = same;
+        }
+      }
+      lastText = keep ? text : null; lastLines = keep ? lines : null;
+      return lines;
+    };
+  })();
+  // An object made again from a pattern with the same keys: built up key by key or with
+  // Object.assign it is a table of its own in the browser, three times the memory and slower to draw.
+  window.cblTidyV1=(function(){
+    var patterns=new Map();
+    return function(s,copy){
+      if(!s||typeof s!=='object'||Array.isArray(s))return s;
+      var keys=Object.keys(s),name=keys.join(),pattern=patterns.get(name),i;
+      if(!pattern){
+        pattern={};for(i=0;i<keys.length;i++)pattern[keys[i]]=null;
+        pattern=JSON.parse(JSON.stringify(pattern));
+        if(patterns.size>500)patterns.clear();
+        patterns.set(name,pattern);
+      }
+      var out={...pattern};
+      for(i=0;i<keys.length;i++)out[keys[i]]=copy?copy(s[keys[i]]):s[keys[i]];
+      return out;
+    };
+  })();
+  // A browser tab has 4 GB for a page at most, 2 GB on a computer with little memory.
+  function cblMostObjectsV1(){
+    var room = window.performance && performance.memory && performance.memory.jsHeapSizeLimit;
+    return Math.round(Math.min(1, (room || 4.2e9) / 3.7e9) * 95) * 10000;
+  }
   function cblParseDxfSingleModelV1(text){
     var t0 = performance && performance.now ? performance.now() : Date.now();
 
-    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var lines = window.cblDxfLinesV1(String(text || ''));
 
     var layerDefs = {};
     var dimensionStyleDefs = {};
+    var textStyles = {}, slantedStyles = {};
     var layerOrder = [];
     var blocks = {};
     var mainEntities = [];
@@ -22553,6 +22822,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var xrefUses = [];
     var blockPlain = false;
     var filterDicts = {};
+    var orderDicts = {}, orderTables = {}, orderKeys = {}, ordered = false;
     var clips = {};
     var sheets = [];
     var layerByHandle = {};
@@ -22672,6 +22942,11 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
               i = ent.end;
               continue;
             }
+            if(c2 === '0' && tableName === 'STYLE' && v2 === 'STYLE'){
+              var styleEnt = readEntityAnyFixed(lines, i);
+              readTextStyle(styleEnt.p || {});
+              i = styleEnt.end; continue;
+            }
             if(c2 === '0' && tableName === 'DIMSTYLE' && v2 === 'DIMSTYLE'){
               var dimEnt=readEntityAnyFixed(lines,i),dp=dimEnt.p||{},dimName=String(first(dp,'2','STANDARD')).toUpperCase();
               dimensionStyleDefs[dimName]={name:String(first(dp,'2','STANDARD')),line:first(dp,'176',256),extension:first(dp,'177',256),text:first(dp,'178',256),textStyle:String(first(dp,'3','STANDARD')),textHeight:num(first(dp,'140',0)),arrowSize:num(first(dp,'41',0)),scale:num(first(dp,'40',1),1)};
@@ -22690,6 +22965,22 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       return i;
     }
 
+    // A text style; the table has the names of shape files too (70, bit 1).
+    function readTextStyle(p){
+      var name = plainDxfName(first(p,'2','')), look = num(first(p,'1071',0), 0), kind = num(first(p,'71',0), 0);
+      if(!name || num(first(p,'70',0), 0) & 1) return;
+      var family = arr(p,'1000').map(plainFontName).filter(function(v){ return v && !/^Annotative(Data)?$/.test(v); })[0] || '';
+      textStyles[name] = {name:name, handle:String(first(p,'5','') || ''), fontFile:plainFontName(first(p,'3','')), bigFontFile:plainFontName(first(p,'4','')), family:family,
+        bold:!!(look & 0x2000000), italic:!!(look & 0x1000000), fixedHeight:num(first(p,'40',0), 0), widthFactor:num(first(p,'41',1), 1) || 1, obliqueAngle:num(first(p,'50',0), 0),
+        flags:kind, backward:!!(kind & 2), upsideDown:!!(kind & 4), fromDwg:true};
+      if(textStyles[name].obliqueAngle) slantedStyles[name.toLowerCase()] = true;
+    }
+    // \M+3BFEF is a letter in the old Korean code page.
+    function plainFontName(v){
+      return plainDxfName(v).replace(/(?:\\M\+[1-5][0-9A-Fa-f]{4})+/g, function(all){
+        try{ return new TextDecoder('euc-kr').decode(new Uint8Array(all.match(/[0-9A-Fa-f]{4}(?=\\|$)/g).reduce(function(o, x){ return o.concat(parseInt(x.slice(0, 2), 16), parseInt(x.slice(2), 16)); }, []))); }catch(e){ return all; }
+      }).trim();
+    }
     // A name as it is written, without the text codes of the DXF.
     function plainDxfName(v){
       return String(v == null ? '' : v).replace(/\\U\+([0-9A-Fa-f]{4})/g, function(_, x){ return String.fromCharCode(parseInt(x, 16)); });
@@ -22833,6 +23124,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       i += 2;
     }
 
+    window.CBL_CAD_TEXT_STYLES_V1 = textStyles;
+
     // The sheets (LAYOUT objects): their paper and their block.
     function parseSheets(start){
       var i = start;
@@ -22849,6 +23142,17 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           i = ent.end;
           continue;
         }
+        if(c === '0' && v === 'SORTENTSTABLE'){
+          var table = readEntity(lines, i), of = '', keys = [], inside = false;
+          table.p.__pairs.forEach(function(q){
+            if(q[0] === '100') inside = q[1] === 'AcDbSortentsTable';
+            else if(inside && q[0] === '331') of = String(q[1]).toUpperCase();
+            else if(inside && q[0] === '5' && of){ keys.push([of, q[1]]); of = ''; }
+          });
+          orderTables[String(first(table.p,'5','')).toUpperCase()] = keys;
+          i = table.end;
+          continue;
+        }
         if(c === '0' && (v === 'DICTIONARY' || v === 'SPATIAL_FILTER')){
           var obj = readEntity(lines, i), h = String(first(obj.p,'5','')).toUpperCase();
           if(v === 'SPATIAL_FILTER') clips[h] = readClip(obj.p.__pairs);
@@ -22856,6 +23160,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
             var key = '';
             obj.p.__pairs.forEach(function(q){
               if(q[0] === '3') key = q[1];
+              else if((q[0] === '350' || q[0] === '360') && key === 'ACAD_SORTENTS'){ orderDicts[String(q[1]).toUpperCase()] = true; key = ''; }
               else if((q[0] === '350' || q[0] === '360') && (key === 'ACAD_FILTER' || key === 'SPATIAL')){ filterDicts[h] = filterDicts[h] || {}; filterDicts[h][key] = String(q[1]).toUpperCase(); key = ''; }
             });
           }
@@ -22928,6 +23233,38 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       var paperName = Object.keys(blocks).filter(function(k){ return k.toUpperCase() === '*PAPER_SPACE'; })[0] || '*Paper_Space';
       if(!blocks[paperName]) blocks[paperName] = {name:paperName, handle:'', recordHandle:'', baseX:0, baseY:0, ents:[]};
       blocks[paperName].ents = blocks[paperName].ents.concat(paperEntities);
+    }
+    // CBL_DRAW_ORDER_V1: the later one lies over the earlier one.  An object is sorted by the
+    // handle the table of its block gives it, or by its own.
+    Object.keys(orderTables).forEach(function(h){
+      if(orderDicts[h]) orderTables[h].forEach(function(q){ var at = parseInt(q[1], 16); if(at >= 0){ orderKeys[q[0]] = at; ordered = true; } });
+    });
+    orderDicts = null; orderTables = null;
+    function handleOf(ent){ return String(first(ent.p,'5','') || '').toUpperCase(); }
+    function inDrawOrder(ents){
+      if(!ordered || !ents.some(function(e){ return orderKeys[handleOf(e)] !== undefined; })) return ents;
+      var units = [];
+      ents.forEach(function(e){
+        if((e.type === 'ATTRIB' || e.type === 'VERTEX' || e.type === 'SEQEND') && units.length){ units[units.length - 1].list.push(e); return; }
+        var h = handleOf(e), at = orderKeys[h];
+        units.push({list:[e], at:at !== undefined ? at : parseInt(h, 16) || 0, i:units.length});
+      });
+      units.sort(function(a, b){ return a.at - b.at || a.i - b.i; });
+      return units.reduce(function(out, u){ u.list.forEach(function(e){ out.push(e); }); return out; }, []);
+    }
+    if(ordered){
+      mainEntities = inDrawOrder(mainEntities);
+      Object.keys(blocks).forEach(function(k){ blocks[k].ents = inDrawOrder(blocks[k].ents); });
+    }
+    // What is made of an object the table names keeps its place there.
+    function keepOrder(ent, from){
+      var at = ordered ? orderKeys[handleOf(ent)] : undefined;
+      if(at !== undefined) for(var k = from; k < shapes.length; k++) shapes[k].cblSortKeyV1 = at.toString(16).toUpperCase();
+    }
+    // Other fills lie under all lines and texts.
+    function fillsUnder(list){
+      function loose(q){ return q.type === 'hatchfill' && q.cblSortKeyV1 === undefined; }
+      return list.some(loose) ? list.filter(loose).concat(list.filter(function(q){ return !loose(q); })) : list;
     }
     sheets = sheets.map(function(sheet){
       var key = Object.keys(blocks).filter(function(k){ return sheet.record && blocks[k].recordHandle === sheet.record; })[0];
@@ -23923,7 +24260,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
     // Where the block being taken apart stands (cblBlockShapesV1 below).
     var blockMatrix = null;
-    var hiddenInserts = {};
+    var hiddenInserts = {}, CBL_MOST_OBJECTS_V1 = cblMostObjectsV1();
     stats.wired = {};
     // {kind, handle} of the object that a line of the converter is an edge of.
     function wireOf(p){
@@ -24112,7 +24449,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
           cblLeaderAttrV1:p.__leaderAttr || undefined,
           cblTextBaseline:textBase || p.__base || undefined,
           cblShownStyleV1:String(first(p,'7','') || '') || undefined,
-          cblShownWidthV1:(type === 'MTEXT' ? num((/\\W([\d.]+);/.exec(arr(p,'3').join('') + arr(p,'1').join('')) || [])[1], 0) : num(first(p,'41',0), 0)) || undefined,
+          cblShownWidthV1:(type === 'MTEXT' ? num((/\\W([\d.]+);/.exec(arr(p,'3').join('') + arr(p,'1').join('')) || [])[1], 0) : num(first(p,'41',1), 1) || 1) || undefined,
+          cblShownSlantV1:type === 'MTEXT' ? ((/\\Q(-?[\d.]+);/.exec(arr(p,'3').join('') + arr(p,'1').join('')) || [])[1]) : num(first(p,'51',0), 0) || (slantedStyles[plainDxfName(first(p,'7','')).toLowerCase()] ? 0 : undefined),
           // The DWG height.
           cblRawTextHeightV1:num(first(p,'40',14),14) * sc3,
           cblDimensionText:dimRot !== null,
@@ -24405,14 +24743,39 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       addSkipped(type);
     }
 
+    var drawnCount = cblDrawnCountV1(mainEntities);
+    if(drawnCount > CBL_MOST_OBJECTS_V1){
+      var tooLarge = new Error('이 도면은 블록 안의 객체까지 모두 약 ' + Math.round(drawnCount / 10000) + '만 개라서 브라우저에서 열 수 없습니다. 약 ' + CBL_MOST_OBJECTS_V1 / 10000 + '만 개까지 열 수 있습니다. 필요한 부분만 따로 저장한 DWG를 열어 주세요.');
+      tooLarge.cblTooLargeV1 = drawnCount;
+      throw tooLarge;
+    }
     mainEntities.forEach(function(ent){
+      var from = shapes.length;
       convertEnt(ent, null, 0);
+      keepOrder(ent, from);
     });
+    // How many objects the drawing has with those of its blocks, each as often as it is shown.
+    function cblDrawnCountV1(list){
+      var known = {};
+      function inBlock(name, depth){
+        if(known[name] !== undefined) return known[name];
+        known[name] = 0;  // a block inside itself
+        return known[name] = blocks[name] && !blocks[name].xref && depth < 9 ? count(blocks[name].ents, depth) : 0;
+      }
+      function count(ents, depth){
+        return (ents || []).reduce(function(sum, e){
+          if(!e || !e.p || e.type !== 'INSERT' && e.type !== 'DIMENSION') return sum + 1;
+          var times = e.type === 'INSERT' ? Math.max(1, num(first(e.p,'70',1),1)) * Math.max(1, num(first(e.p,'71',1),1)) : 1;
+          return sum + 1 + times * inBlock(normName(first(e.p,'2','')), depth + 1);
+        }, 0);
+      }
+      return count(list, 0);
+    }
     // The objects of a block, each an object of the drawing again.  at: where a
     // reference puts it ({x, y, rotation, scaleX, scaleY, dx, dy}), or null for the
     // block's own coordinates.  The attribute definitions are left out.
     function blockShapes(name, at){
-      var block = blocks[normName(name)], all = shapes, c, s, fills;
+      var block = blocks[normName(name)], all = shapes, c, s;
       if(!block || !Array.isArray(block.ents)) return null;
       if(at){
         c = Math.cos(at.rotation); s = Math.sin(at.rotation);
@@ -24427,13 +24790,12 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
         var holder = '';
         block.ents.forEach(function(be){
           if(!be || be.type === 'ATTDEF') return;
-          var from = shapes.length; convertEnt(be, null, 0);
+          var from = shapes.length; convertEnt(be, null, 0); keepOrder(be, from);
           if(be.type === 'INSERT') holder = shapes[from] && shapes[from].sourceHandle || '';
           // The attributes of a block inside come after it (their owner code names this block).
           if(be.type === 'ATTRIB' && holder) shapes.slice(from).forEach(function(q){ q.cblAttribOwnerHandle = holder; });
         });
-        fills = function(want){ return shapes.filter(function(q){ return (q.type === 'hatchfill') === want; }); };
-        var made = fills(true).concat(fills(false));
+        var made = fillsUnder(shapes);
         made.cblXrefUsesV1 = xrefUses;
         return made;
       }finally{ shapes = all; blockMatrix = null; blockPlain = false; xrefUses = usesBefore; }
@@ -24488,8 +24850,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       if(s&&s.cblDimensionText===true)dimensionOverrides++;
       var ec=String(s&&s.cblEffectiveColor||'');if(!ec)unresolved++;else perColor[ec]=(perColor[ec]||0)+1;
     });
-    // Fills lie under all lines and texts.
-    if(shapes.some(function(s){ return s.type === 'hatchfill'; })) shapes = shapes.filter(function(s){ return s.type === 'hatchfill'; }).concat(shapes.filter(function(s){ return s.type !== 'hatchfill'; }));
+    shapes = fillsUnder(shapes);
     window.CBL_DWG_COLOR_INTEGRITY_V1={layerTableCount:Object.keys(layerDefs).length,entityMetadataCount:mainEntities.length+Object.keys(blocks).reduce(function(total,k){return total+((blocks[k]&&blocks[k].ents)||[]).length;},0),sourcePathMappedCount:sourcePathMapped,sourcePathMissingCount:sourcePathMissing,byLayerCount:byLayer,byBlockCount:byBlock,trueColorCount:trueColors,explicitAciCount:explicitAcis,dimensionOverrideCount:dimensionOverrides,unresolvedColorCount:unresolved,perEffectiveColorCounts:perColor,missingSamples:missingSamples};
     stats.colorIntegrity=window.CBL_DWG_COLOR_INTEGRITY_V1;
 
@@ -24508,7 +24869,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       return {name:k, path:blocks[k].xref.path || k, overlay:blocks[k].xref.overlay, uses:xrefUses.filter(function(u){ return u.name === k; })};
     }).filter(function(r){ return r.uses.length || onSheets[r.name]; });
 
-    var drawn = shapes;
+    var drawn = shapes.map(function(s){ return cblTidyV1(s); });
     shapes = []; mainEntities = null; lines = null; text = null;  // blockShapes keeps the rest
     return {
       shapes:drawn,
@@ -24600,6 +24961,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
       if(oldParseDXF) return oldParseDXF.apply(this, arguments);
       return [];
     } catch(e) {
+      if(e && e.cblTooLargeV1 || window.CBL_ACADSHARP_FULL_DXF_ACTIVE === true) throw e;
       console.error('❌ CBL_DXF_SINGLE_MODEL_IMPORT_V1 실패. 기존 parseDXF로 fallback', e);
       if(oldParseDXF) return oldParseDXF.apply(this, arguments);
       return [];
@@ -25630,7 +25992,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function effectiveLayerLW(l){normalizeLayer(l);if(l.cblLineWeightKind==='mm')return {kind:'mm',mm:Number(l.cblLineWeightMm||0),raw:Math.round(Number(l.cblLineWeightMm||0)*100)};return {kind:'default',mm:null,raw:-3};}
   function effectiveShapeLW(s,l){if(s){if(s.cblLineWeightKind==='mm')return {kind:'mm',mm:Number(s.cblLineWeightMm||0),raw:Math.round(Number(s.cblLineWeightMm||0)*100)};if(s.cblLineWeightKind==='default')return {kind:'default',mm:null,raw:-3};}return effectiveLayerLW(l);}
 
-  function parsePairs(txt){var raw=String(txt||'').replace(/\r/g,'').split('\n'),pairs=[];for(var i=0;i<raw.length-1;i+=2){var code=String(raw[i]||'').trim(),value=String(raw[i+1]==null?'':raw[i+1]).trim();if(code===''&&value==='')continue;pairs.push({code:code,value:value});}return pairs;}
+  // Of the sections with layers and with the objects of the model.
+  function parsePairs(txt){var raw=window.cblDxfLinesV1(String(txt||''),true),pairs=[],on=true;for(var i=0;i<raw.length-1;i+=2){var code=raw[i],value=raw[i+1];if(code==='0'&&value==='SECTION')on=raw[i+2]!=='2'||/^(TABLES|ENTITIES)$/i.test(raw[i+3]);if(!on||code===''&&value==='')continue;pairs.push({code:code,value:value});}return pairs;}
   function first(fields,code,fallback){code=String(code);for(var i=0;i<fields.length;i++)if(fields[i].code===code)return fields[i].value;return fallback;}
   function readDxfMeta(txt){var pairs=parsePairs(txt),layersMeta={},entityMeta=[],inTables=false,inTable='',inEnt=false;for(var i=0;i<pairs.length;i++){var a=pairs[i];if(a.code==='0'&&a.value==='SECTION'){var sec=pairs[i+1]&&pairs[i+1].code==='2'?String(pairs[i+1].value||'').toUpperCase():'';if(sec==='TABLES'){inTables=true;inEnt=false;inTable='';i++;continue;}if(sec==='ENTITIES'){inEnt=true;inTables=false;inTable='';i++;continue;}}if(a.code==='0'&&a.value==='ENDSEC'){inTables=false;inEnt=false;inTable='';continue;}if(inTables){if(a.code==='0'&&a.value==='TABLE'){inTable=pairs[i+1]&&pairs[i+1].code==='2'?String(pairs[i+1].value||'').toUpperCase():'';i++;continue;}if(a.code==='0'&&a.value==='ENDTAB'){inTable='';continue;}if(a.code==='0'&&a.value==='LAYER'&&inTable==='LAYER'){var f=[];i++;while(i<pairs.length&&pairs[i].code!=='0'){f.push(pairs[i]);i++;}i--;var name=cleanLayerName(first(f,2,'0'));var aciRaw=parseInt(first(f,62,'7'),10);if(!Number.isFinite(aciRaw))aciRaw=7;var flags=parseInt(first(f,70,'0'),10)||0;var trueColor=first(f,420,null);var rawLT=first(f,6,'Continuous');var lw=parseLW(first(f,370,null),'default',null);layersMeta[name.toLowerCase()]={name:name,aci:aciRaw,trueColor:trueColor,transparency:first(f,440,null),plot:parseInt(first(f,290,'1'),10)!==0,color:intToHex(trueColor)||aciToHex(aciRaw),visible:aciRaw>=0,locked:!!(flags&4),rawLineType:rawLT,lineType:canonicalLT(rawLT),lineWeightKind:lw.kind==='mm'?'mm':'default',lineWeightMm:lw.mm,rawLineWeight:lw.raw};continue;}}if(inEnt&&a.code==='0'){var type=String(a.value||'').toUpperCase();if(!type||type==='ENDSEC'||type==='SEQEND'||type==='VERTEX')continue;var ef=[];i++;while(i<pairs.length&&pairs[i].code!=='0'){ef.push(pairs[i]);i++;}i--;var lname=cleanLayerName(first(ef,8,'0'));var entLT=first(ef,6,null);var entLW=first(ef,370,null);var trueC=first(ef,420,null);var aci=first(ef,62,null);entityMeta.push({handle:String(first(ef,5,'')||''),owner:String(first(ef,330,'')||''),type:type,layer:lname,rawAci:aci,rawTrueColor:trueC,transparency:first(ef,440,null),rawLineType:entLT,lineType:entLT&&String(entLT).toUpperCase()!=='BYLAYER'?canonicalLT(entLT):null,lineWeight:parseLW(entLW,'bylayer',null),color:intToHex(trueC)||(aci!==null&&parseInt(aci,10)!==256&&parseInt(aci,10)!==0?aciToHex(aci):null)});}}return {layers:layersMeta,entities:entityMeta};}
   function layerByName(name){name=cleanLayerName(name).toLowerCase();return getLayers().find(function(l){return cleanLayerName(l&&l.name).toLowerCase()===name;})||null;}
@@ -25640,14 +26003,16 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function normalizeLayer(l){if(!l)return null;if(!l.name)l.name='0';if(!l.color)l.color='#ffffff';var rawLT=l.cblRawLineType||l.rawFromOriginalDxf||l.cblLineType||l.lineType||l.linetype||l.dash||'Continuous';l.cblRawLineType=String(rawLT||'Continuous');l.cblLineType=canonicalLT(rawLT);l.lineType=l.cblLineType;l.linetype=l.cblLineType;l.dash=l.cblLineType;if(l.cblLineWeightKind==='mm'){var mm=Number(l.cblLineWeightMm);if(!Number.isFinite(mm))mm=Number(l.lineWidth||0);l.cblLineWeightMm=Math.round(mm*100)/100;l.cblLineWeightRaw=Math.round(l.cblLineWeightMm*100);l.lineWidth=l.cblLineWeightMm;l.lineweight=l.cblLineWeightMm;}else{l.cblLineWeightKind='default';l.cblLineWeightMm=null;l.cblLineWeightRaw=-3;l.lineWidth=0;l.lineweight=-3;}if(typeof l.visible==='undefined')l.visible=true;if(typeof l.locked==='undefined')l.locked=false;return l;}
   function normalizeLayers(){var ls=getLayers();if(!ls.length)ls.push({id:1,name:'0',color:'#ffffff',visible:true,locked:false,cblRawLineType:'Continuous',cblLineType:'Continuous',cblLineWeightKind:'default',cblLineWeightRaw:-3,lineType:'Continuous',lineWidth:0,lineweight:-3});ls.forEach(normalizeLayer);var maxId=ls.reduce(function(m,l){return Math.max(m,Number(l&&l.id)||0);},0);try{var lc=g('layCtr',1);if(Number(lc)<=maxId)sg('layCtr',maxId+1);}catch(e){}var act=g('actLay',ls[0].id);if(!layerById(act))sg('actLay',ls[0].id);}
 
-  function applyMetaToLayers(meta,result){meta=meta||{layers:{},entities:[]};var lm=meta.layers||{};Object.keys(lm).forEach(function(k){var m=lm[k];var l=getOrCreateLayer(m.name);l.color=m.color||l.color||'#ffffff';l.visible=m.visible!==false;l.locked=!!m.locked;l.cblRawLineType=m.rawLineType||m.lineType||'Continuous';l.cblLineType=canonicalLT(l.cblRawLineType);l.rawFromOriginalDxf=l.cblRawLineType;l.cblLineWeightKind=m.lineWeightKind==='mm'?'mm':'default';l.cblLineWeightMm=m.lineWeightKind==='mm'?Number(m.lineWeightMm||0):null;l.cblLineWeightRaw=m.rawLineWeight;normalizeLayer(l);});var arr=Array.isArray(result)?result:getShapes();var entityByHandle={};(meta.entities||[]).forEach(function(item){var h=String(item&&item.handle||'').trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'');if(h)entityByHandle[h]=item;});for(var i=0;i<arr.length;i++){var s=arr[i];if(!s||typeof s!=='object')continue;var l=layerById(s.layId);if(l)normalizeLayer(l);var shapeHandle=String(s.sourceHandle||s.originalHandle||'').trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'');var em=shapeHandle?entityByHandle[shapeHandle]||null:null;if(em&&em.layer){var el=layerByName(em.layer);if(el){l=el;s.layId=el.id;}}if(!l)continue;var resolved=s.cblEffectiveColor||s.stroke||s.color||l.color||'#ffffff';s.stroke=resolved;s.color=resolved;s.cblLineType=em&&em.lineType?em.lineType:l.cblLineType;s.cblRawLineType=em&&em.rawLineType?em.rawLineType:l.cblRawLineType;s.lineType=s.cblLineType;s.dash=s.cblLineType;if(em&&em.lineWeight&&em.lineWeight.kind==='mm'){s.cblLineWeightKind='mm';s.cblLineWeightMm=em.lineWeight.mm;s.cblLineWeightRaw=em.lineWeight.raw;s.lineweight=em.lineWeight.mm;s.lineWidth=mmToPx(em.lineWeight.mm);}else{var lw=effectiveLayerLW(l);s.cblLineWeightKind=lw.kind;s.cblLineWeightMm=lw.mm;s.cblLineWeightRaw=lw.raw;s.lineweight=lw.kind==='mm'?lw.mm:-3;}s.lineWidth=cblWeightPxV1(s.cblRawLineWeight,l);}refreshAllSoon(true);try{console.log('✅ CBL DWG layer original style applied',getLayers().map(function(l){normalizeLayer(l);return {name:l.name,lt:l.cblRawLineType,lw:l.cblLineWeightKind==='mm'?l.cblLineWeightMm:'Default'};}));}catch(e){}}
+  function applyMetaToLayers(meta,result){meta=meta||{layers:{},entities:[]};var lm=meta.layers||{};Object.keys(lm).forEach(function(k){var m=lm[k];var l=getOrCreateLayer(m.name);l.color=m.color||l.color||'#ffffff';l.visible=m.visible!==false;l.locked=!!m.locked;l.cblRawLineType=m.rawLineType||m.lineType||'Continuous';l.cblLineType=canonicalLT(l.cblRawLineType);l.rawFromOriginalDxf=l.cblRawLineType;l.cblLineWeightKind=m.lineWeightKind==='mm'?'mm':'default';l.cblLineWeightMm=m.lineWeightKind==='mm'?Number(m.lineWeightMm||0):null;l.cblLineWeightRaw=m.rawLineWeight;normalizeLayer(l);});var arr=Array.isArray(result)?result:getShapes();var entityByHandle={},ls=getLayers(),byId=new Map(),byName=new Map();ls.forEach(function(l){normalizeLayer(l);var k=cleanLayerName(l.name).toLowerCase();if(!byId.has(Number(l.id)))byId.set(Number(l.id),l);if(!byName.has(k))byName.set(k,l);byName.set(l.name,byName.get(k));});(meta.entities||[]).forEach(function(item){var h=String(item&&item.handle||'').trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'');if(h)entityByHandle[h]=item;});for(var i=0;i<arr.length;i++){var s=arr[i];if(!s||typeof s!=='object')continue;var l=byId.get(Number(s.layId||1))||ls[0]||null;var shapeHandle=String(s.sourceHandle||s.originalHandle||'').trim().replace(/^0x/i,'').toUpperCase().replace(/^0+/,'');var em=shapeHandle?entityByHandle[shapeHandle]||null:null;if(em&&em.layer){var el=byName.get(em.layer)||byName.get(cleanLayerName(em.layer).toLowerCase());if(el){l=el;s.layId=el.id;}}if(!l)continue;var resolved=s.cblEffectiveColor||s.stroke||s.color||l.color||'#ffffff';s.stroke=resolved;s.color=resolved;s.cblLineType=em&&em.lineType?em.lineType:l.cblLineType;s.cblRawLineType=em&&em.rawLineType?em.rawLineType:l.cblRawLineType;s.lineType=s.cblLineType;s.dash=s.cblLineType;if(em&&em.lineWeight&&em.lineWeight.kind==='mm'){s.cblLineWeightKind='mm';s.cblLineWeightMm=em.lineWeight.mm;s.cblLineWeightRaw=em.lineWeight.raw;s.lineweight=em.lineWeight.mm;s.lineWidth=mmToPx(em.lineWeight.mm);}else{var lw=effectiveLayerLW(l);s.cblLineWeightKind=lw.kind;s.cblLineWeightMm=lw.mm;s.cblLineWeightRaw=lw.raw;s.lineweight=lw.kind==='mm'?lw.mm:-3;}s.lineWidth=cblWeightPxV1(s.cblRawLineWeight,l);}refreshAllSoon(true);try{console.log('✅ CBL DWG layer original style applied',getLayers().map(function(l){normalizeLayer(l);return {name:l.name,lt:l.cblRawLineType,lw:l.cblLineWeightKind==='mm'?l.cblLineWeightMm:'Default'};}));}catch(e){}}
   function ltOptions(cur){cur=canonicalLT(cur);var list=BASE_LT.slice();if(list.map(function(x){return x.toUpperCase();}).indexOf(String(cur).toUpperCase())<0)list.unshift(cur);return list.map(function(x){return '<option value="'+esc(x)+'" '+(String(x).toUpperCase()===String(cur).toUpperCase()?'selected':'')+'>'+esc(x)+'</option>';}).join('');}
   function lwOptions(l){normalizeLayer(l);var html='<option value="__DEFAULT__" '+(l.cblLineWeightKind!=='mm'?'selected':'')+'>Default</option>';var cur=Number(l.cblLineWeightMm);var list=BASE_LW.slice();if(l.cblLineWeightKind==='mm'&&Number.isFinite(cur)&&!list.some(function(w){return Math.abs(w-cur)<0.001;}))list.unshift(cur);html+=list.map(function(w){return '<option value="'+w+'" '+(l.cblLineWeightKind==='mm'&&Math.abs(w-cur)<0.001?'selected':'')+'>'+Number(w).toFixed(2)+'</option>';}).join('');return html;}
   function setLayerProp(id,key,value){normalizeLayers();var l=layerById(id);if(!l)return;if(key==='color')l.color=value||'#ffffff';if(key==='lineType'){l.cblRawLineType=value||'Continuous';l.cblLineType=canonicalLT(value);}if(key==='lineWidth'){if(value==='__DEFAULT__'||value==='Default'||value===''||value==null){l.cblLineWeightKind='default';l.cblLineWeightMm=null;l.cblLineWeightRaw=-3;}else{var mm=Number(value);if(!Number.isFinite(mm))mm=0;l.cblLineWeightKind='mm';l.cblLineWeightMm=Math.round(mm*100)/100;l.cblLineWeightRaw=Math.round(l.cblLineWeightMm*100);}}if(key==='visible')l.visible=!!value;if(key==='locked')l.locked=!!value;normalizeLayer(l);applyLayerToShapes(l);syncStyleFromActive();refreshAllSoon(true);try{if(typeof saveH==='function')saveH();}catch(e){}}
-  function applyLayerToShapes(l){if(!l)return;normalizeLayer(l);getShapes().forEach(function(s){if(!s)return;function one(o){if(!o)return;var own=cblShapeOwnStyleV1(o),byBlock=!own.color&&o.cblRawAci!=null&&Number(o.cblRawAci)===0&&cblIsBlockChildV1(o);if(byBlock&&(o.cblInsertAci==null||Number(o.cblInsertAci)===256)&&String(o.cblInsertLayer||'')===String(l.name)){o.stroke=l.color;o.color=l.color;if(o.textCol)o.textCol=l.color;}if(Number(o.layId||1)!==Number(l.id))return;if(!own.color&&!byBlock){o.stroke=l.color;o.color=l.color;if(o.textCol)o.textCol=l.color;}if(!own.linetype){o.cblLineType=l.cblLineType;o.cblRawLineType=l.cblRawLineType;o.lineType=l.cblLineType;o.dash=l.cblLineType;}if(!own.lineweight){var lw=effectiveLayerLW(l);o.cblLineWeightKind=lw.kind;o.cblLineWeightMm=lw.mm;o.cblLineWeightRaw=lw.raw;o.lineweight=lw.kind==='mm'?lw.mm:-3;o.lineWidth=lw.kind==='mm'?mmToPx(lw.mm):1.5;}else o.lineWidth=cblWeightPxV1(o.cblRawLineWeight,l);}if(s.type==='group'&&Array.isArray(s.ch))s.ch.forEach(one);one(s);});}
-  function applyAllLayerStyles(){normalizeLayers();getLayers().forEach(applyLayerToShapes);}
+  function applyLayerToShapes(l,only){if(!l)return;if(!only)normalizeLayer(l);(only||getShapes()).forEach(function(s){if(!s)return;function one(o){if(!o)return;var own=cblShapeOwnStyleV1(o),byBlock=!own.color&&o.cblRawAci!=null&&Number(o.cblRawAci)===0&&cblIsBlockChildV1(o);if(byBlock&&(o.cblInsertAci==null||Number(o.cblInsertAci)===256)&&String(o.cblInsertLayer||'')===String(l.name)){o.stroke=l.color;o.color=l.color;if(o.textCol)o.textCol=l.color;}if(Number(o.layId||1)!==Number(l.id))return;if(!own.color&&!byBlock){o.stroke=l.color;o.color=l.color;if(o.textCol)o.textCol=l.color;}if(!own.linetype){o.cblLineType=l.cblLineType;o.cblRawLineType=l.cblRawLineType;o.lineType=l.cblLineType;o.dash=l.cblLineType;}if(!own.lineweight){var lw=effectiveLayerLW(l);o.cblLineWeightKind=lw.kind;o.cblLineWeightMm=lw.mm;o.cblLineWeightRaw=lw.raw;o.lineweight=lw.kind==='mm'?lw.mm:-3;o.lineWidth=lw.kind==='mm'?mmToPx(lw.mm):1.5;}else o.lineWidth=cblWeightPxV1(o.cblRawLineWeight,l);}if(s.type==='group'&&Array.isArray(s.ch))s.ch.forEach(one);one(s);});}
+  function applyAllLayerStyles(){normalizeLayers();var ls=getLayers(),lists=ls.map(function(){return [];}),byId=new Map(),byName=new Map();ls.forEach(function(l,i){[[byId,Number(l.id)],[byName,String(l.name)]].forEach(function(q){if(!q[0].has(q[1]))q[0].set(q[1],[]);q[0].get(q[1]).push(i);});});
+   getShapes().forEach(function(s){if(!s)return;var to={};(s.type==='group'&&Array.isArray(s.ch)?s.ch.concat(s):[s]).forEach(function(o){if(!o)return;(byId.get(Number(o.layId||1))||[]).concat(o.cblInsertLayer?byName.get(String(o.cblInsertLayer))||[]:[]).forEach(function(i){to[i]=1;});});Object.keys(to).forEach(function(i){lists[i].push(s);});});
+   ls.forEach(function(l,i){applyLayerToShapes(l,lists[i]);});}
   function syncStyleFromActive(){normalizeLayers();var l=layerById(g('actLay',1));if(!l)return;normalizeLayer(l);try{var styl=g('styl',null);if(styl&&typeof styl==='object'){styl.stroke=l.color;styl.dash=l.cblLineType;styl.lineWidth=effectiveLayerLW(l).kind==='mm'?mmToPx(l.cblLineWeightMm):1;}}catch(e){}[['rS',l.color],['pS',l.color]].forEach(function(p){var el=E(p[0]);if(el)el.value=p[1];});var px=effectiveLayerLW(l).kind==='mm'?mmToPx(l.cblLineWeightMm):1;[['rW',px],['pW',px],['pW2',px]].forEach(function(p){var el=E(p[0]);if(el)el.value=p[1];});['rD','pD','layLTDrop','cblTopLayerLtV3','cblTopLayDash'].forEach(function(id){var el=E(id);if(el){el.innerHTML=ltOptions(l.cblLineType);try{el.value=l.cblLineType;}catch(e){}}});['layLWDrop','cblTopLayerLwV3','cblTopLayWeight'].forEach(function(id){var el=E(id);if(el){el.innerHTML=lwOptions(l);try{el.value=l.cblLineWeightKind==='mm'?String(l.cblLineWeightMm):'__DEFAULT__';}catch(e){}}});['layColorPick','cblTopLayerColorV3','cblTopLayColor'].forEach(function(id){var el=E(id);if(el)el.value=l.color;});}
-  function renderLayerRows(){normalizeLayers();var list=E('layList');if(!list)return;var parent=list.parentNode;if(parent){var oldNotes=parent.querySelectorAll('.cbl-lay-style-note-v1,.cbl-lay-style-head-v1,.cbl-layer-original-note-v2,.cbl-layer-original-head-v2');Array.prototype.forEach.call(oldNotes,function(n){try{n.remove();}catch(e){}});var note=document.createElement('div');note.className='cbl-layer-original-note-v2';note.textContent='DWG/DXF LAYER 원본값 적용: 선종류는 원본명 유지, 선두께 -3/없음은 Default로 표시';parent.insertBefore(note,list);var head=document.createElement('div');head.className='cbl-layer-original-head-v2';head.innerHTML='<span>색</span><span>레이어</span><span>선종류</span><span>선두께</span><span>ON</span><span>잠금</span>';parent.insertBefore(head,list);}list.innerHTML='';var act=Number(g('actLay',1));Array.from(getLayers()).reverse().forEach(function(l){normalizeLayer(l);var li=document.createElement('li');li.className='cbl-layer-original-row-v2'+(Number(l.id)===act?' cur':'')+(l.visible===false?' off':'');li.title='레이어 선택: '+l.name;li.innerHTML='<input type="color" value="'+esc(l.color)+'" title="선색"><span class="lay-name" title="'+esc(l.name)+'">'+esc(l.name)+'</span><select class="lt" title="선종류">'+ltOptions(l.cblLineType)+'</select><select class="lw" title="선두께">'+lwOptions(l)+'</select><button type="button" class="vis" title="표시">'+(l.visible===false?'OFF':'ON')+'</button><button type="button" class="lock" title="잠금">'+(l.locked?'🔒':'')+'</button>';li.onclick=function(){sg('actLay',Number(l.id));syncStyleFromActive();renderLayerRows();refreshDropdowns();try{if(typeof render==='function')render();}catch(e){}};var color=li.querySelector('input[type=color]');color.onclick=function(ev){ev.stopPropagation();};color.oninput=function(ev){ev.stopPropagation();setLayerProp(l.id,'color',this.value);};var lt=li.querySelector('select.lt');lt.onclick=function(ev){ev.stopPropagation();};lt.onchange=function(ev){ev.stopPropagation();setLayerProp(l.id,'lineType',this.value);};var lw=li.querySelector('select.lw');lw.onclick=function(ev){ev.stopPropagation();};lw.onchange=function(ev){ev.stopPropagation();setLayerProp(l.id,'lineWidth',this.value);};var vb=li.querySelector('button.vis');vb.onclick=function(ev){ev.stopPropagation();setLayerProp(l.id,'visible',!(l.visible!==false));};var lb=li.querySelector('button.lock');lb.onclick=function(ev){ev.stopPropagation();setLayerProp(l.id,'locked',!l.locked);};list.appendChild(li);});}
+  function renderLayerRows(){normalizeLayers();var list=E('layList');if(!list)return;var parent=list.parentNode;if(parent){var oldNotes=parent.querySelectorAll('.cbl-lay-style-note-v1,.cbl-lay-style-head-v1,.cbl-layer-original-note-v2,.cbl-layer-original-head-v2');Array.prototype.forEach.call(oldNotes,function(n){try{n.remove();}catch(e){}});var note=document.createElement('div');note.className='cbl-layer-original-note-v2';note.textContent='DWG/DXF LAYER 원본값 적용: 선종류는 원본명 유지, 선두께 -3/없음은 Default로 표시';parent.insertBefore(note,list);var head=document.createElement('div');head.className='cbl-layer-original-head-v2';head.innerHTML='<span>색</span><span>레이어</span><span>선종류</span><span>선두께</span><span>ON</span><span>잠금</span>';parent.insertBefore(head,list);}list.innerHTML='';var act=Number(g('actLay',1));function shown(html){return (/<option [^>]*selected>[^<]*<\/option>/.exec(html)||[html])[0];}function fills(sel,html){sel.onpointerdown=sel.onfocus=sel.onkeydown=function(){if(sel.cblFull)return;sel.cblFull=true;var v=sel.value;sel.innerHTML=html();sel.value=v;};}Array.from(getLayers()).reverse().forEach(function(l){normalizeLayer(l);var li=document.createElement('li');li.className='cbl-layer-original-row-v2'+(Number(l.id)===act?' cur':'')+(l.visible===false?' off':'');li.title='레이어 선택: '+l.name;li.innerHTML='<input type="color" value="'+esc(l.color)+'" title="선색"><span class="lay-name" title="'+esc(l.name)+'">'+esc(l.name)+'</span><select class="lt" title="선종류">'+shown(ltOptions(l.cblLineType))+'</select><select class="lw" title="선두께">'+shown(lwOptions(l))+'</select><button type="button" class="vis" title="표시">'+(l.visible===false?'OFF':'ON')+'</button><button type="button" class="lock" title="잠금">'+(l.locked?'🔒':'')+'</button>';li.onclick=function(){sg('actLay',Number(l.id));syncStyleFromActive();renderLayerRows();refreshDropdowns();try{if(typeof render==='function')render();}catch(e){}};var color=li.querySelector('input[type=color]');color.onclick=function(ev){ev.stopPropagation();};color.oninput=function(ev){ev.stopPropagation();setLayerProp(l.id,'color',this.value);};var lt=li.querySelector('select.lt');fills(lt,function(){return ltOptions(l.cblLineType);});lt.onclick=function(ev){ev.stopPropagation();};lt.onchange=function(ev){ev.stopPropagation();setLayerProp(l.id,'lineType',this.value);};var lw=li.querySelector('select.lw');fills(lw,function(){return lwOptions(l);});lw.onclick=function(ev){ev.stopPropagation();};lw.onchange=function(ev){ev.stopPropagation();setLayerProp(l.id,'lineWidth',this.value);};var vb=li.querySelector('button.vis');vb.onclick=function(ev){ev.stopPropagation();setLayerProp(l.id,'visible',!(l.visible!==false));};var lb=li.querySelector('button.lock');lb.onclick=function(ev){ev.stopPropagation();setLayerProp(l.id,'locked',!l.locked);};list.appendChild(li);});}
   function refreshDropdowns(){normalizeLayers();var act=Number(g('actLay',1));var html=getLayers().map(function(l){normalizeLayer(l);return '<option value="'+l.id+'" '+(Number(l.id)===act?'selected':'')+'>'+(l.visible===false?'[OFF] ':'')+(l.locked?'[LOCK] ':'')+esc(l.name)+'</option>';}).join('');['layDrop','layerDrop','pLay'].forEach(function(id){var el=E(id);if(el){el.innerHTML=html;try{el.value=String(act);}catch(e){}}});syncStyleFromActive();}
   function refreshAllSoon(renderToo){setTimeout(function(){try{renderLayerRows();}catch(e){}try{refreshDropdowns();}catch(e){}try{if(renderToo&&typeof render==='function')render();}catch(e){}},0);setTimeout(function(){try{renderLayerRows();}catch(e){}try{refreshDropdowns();}catch(e){}},120);setTimeout(function(){try{normalizeLayers();renderLayerRows();refreshDropdowns();}catch(e){}},350);}
 
@@ -25664,7 +26029,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
   function layerNameOf(s){var l=layerById(s&&s.layId);return cleanLayerName(l&&l.name?l.name:'0');}function shapeColor(s){var l=layerById(s&&s.layId);return (s&&(s.color||s.stroke))||(l&&l.color)||'#ffffff';}function shapeLT(s){var l=layerById(s&&s.layId);return (s&&(s.cblRawLineType||s.cblLineType))||(l&&(l.cblRawLineType||l.cblLineType))||'Continuous';}function shapeLWRaw(s){var l=layerById(s&&s.layId);var lw=effectiveShapeLW(s,l);return lw.kind==='mm'?Math.round(Number(lw.mm||0)*100):-1;}function entCommon(out,s){var c=shapeColor(s);p(out,8,layerNameOf(s));p(out,62,colorToAci(c));p(out,420,trueColorInt(c));var lt=shapeLT(s);if(canonicalLT(lt)!=='ByLayer')p(out,6,dxfLTName(lt));p(out,370,shapeLWRaw(s));}
   function exportShape(out,s){if(!s||!s.type)return;if(s.type==='group'&&Array.isArray(s.ch)){s.ch.forEach(function(c){if(c.layId==null)c.layId=s.layId;exportShape(out,c);});return;}if(typeof cblIsDimV1==='function'&&cblIsDimV1(s)){cblDimAsShapesV1(s).forEach(function(q){exportShape(out,q);});return;}if(s.type==='line'||s.type==='cadgrid'){p(out,0,'LINE');entCommon(out,s);p(out,10,n(s.x1));p(out,20,n(s.y1));p(out,30,0);p(out,11,n(s.x2));p(out,21,n(s.y2));p(out,31,0);return;}if(s.type==='rect'){var x=Number(s.x)||0,y=Number(s.y)||0,w=Number(s.w)||0,h=Number(s.h)||0;[[x,y,x+w,y],[x+w,y,x+w,y+h],[x+w,y+h,x,y+h],[x,y+h,x,y]].forEach(function(a){p(out,0,'LINE');entCommon(out,s);p(out,10,n(a[0]));p(out,20,n(a[1]));p(out,30,0);p(out,11,n(a[2]));p(out,21,n(a[3]));p(out,31,0);});return;}if(s.type==='circle'){p(out,0,'CIRCLE');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));return;}if(s.type==='arc'){p(out,0,'ARC');entCommon(out,s);p(out,10,n(s.cx));p(out,20,n(s.cy));p(out,30,0);p(out,40,n(Math.abs(Number(s.r)||1)));p(out,50,n((Number(s.a1)||0)*180/Math.PI));p(out,51,n((Number(s.a2)||0)*180/Math.PI));return;}if(s.type==='polyline'&&Array.isArray(s.pts)&&s.pts.length>1){p(out,0,'LWPOLYLINE');entCommon(out,s);p(out,90,s.pts.length);p(out,70,0);s.pts.forEach(function(pt){p(out,10,n(pt.x));p(out,20,n(pt.y));});return;}if(s.type==='text'||s.type==='mtext'){var txt=String(s.text||s.content||'').trim();if(!txt)return;var ent=String(s.rawDxfType||s.type).toUpperCase()==='MTEXT'?'MTEXT':'TEXT';p(out,0,ent);entCommon(out,s);p(out,10,n(s.x));p(out,20,n(s.y));p(out,30,0);p(out,40,n(s.size||14));p(out,1,ent==='MTEXT'?txt.replace(/\r?\n/g,'\\P'):txt.replace(/\r?\n/g,' '));p(out,50,n((Number(s.rot)||0)*180/Math.PI));p(out,7,s.textStyle||'STANDARD');return;}}
   function buildDXF(){applyAllLayerStyles();var used=collectUsedLayers();var layerList=Object.keys(used).map(function(k){return used[k];});var out=[];p(out,0,'SECTION');p(out,2,'HEADER');p(out,9,'$ACADVER');p(out,1,'AC1015');p(out,9,'$DWGCODEPAGE');p(out,3,'ANSI_949');p(out,9,'$INSUNITS');p(out,70,4);p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'TABLES');addLtypes(out,used);p(out,0,'TABLE');p(out,2,'LAYER');p(out,70,layerList.length);layerList.forEach(function(l){var aci=colorToAci(l.color);if(l.visible===false)aci=-Math.abs(aci);p(out,0,'LAYER');p(out,2,cleanLayerName(l.name));p(out,70,l.locked?4:0);p(out,62,aci);p(out,420,trueColorInt(l.color));p(out,6,dxfLTName(l.rawLineType||l.lineType));p(out,370,l.lw&&l.lw.kind==='mm'?Math.round(Number(l.lw.mm||0)*100):-3);});p(out,0,'ENDTAB');p(out,0,'TABLE');p(out,2,'STYLE');p(out,70,1);p(out,0,'STYLE');p(out,2,'STANDARD');p(out,70,0);p(out,40,0);p(out,41,1);p(out,50,0);p(out,71,0);p(out,42,2.5);p(out,3,'');p(out,4,'');p(out,0,'ENDTAB');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'BLOCKS');p(out,0,'ENDSEC');p(out,0,'SECTION');p(out,2,'ENTITIES');getShapes().forEach(function(s){exportShape(out,s);});p(out,0,'ENDSEC');p(out,0,'EOF');return asciiDxf(out.join('\r\n')+'\r\n');}
-  function wrapParse(){var fn=g('parseDXF',null);if(typeof fn!=='function')return false;if(fn.__cblLayerOriginalStyleV2)return true;var old=fn;var wrapped=function(txt){var meta=readDxfMeta(txt);var res=old.apply(this,arguments);try{applyMetaToLayers(meta,Array.isArray(res)?res:null);}catch(e){console.warn('CBL layer original style V2 apply failed',e);}try{window.cblLastLayerOriginalStyleV2=meta;}catch(e){}return res;};wrapped.__cblLayerOriginalStyleV2=true;wrapped.__originalParseDXF=old;sg('parseDXF',wrapped);return true;}
+  function wrapParse(){var fn=g('parseDXF',null);if(typeof fn!=='function')return false;if(fn.__cblLayerOriginalStyleV2)return true;var old=fn;var wrapped=function(txt){if(wrapParse.busy)return old.apply(this,arguments);wrapParse.busy=true;try{var meta=readDxfMeta(txt);var res=old.apply(this,arguments);try{applyMetaToLayers(meta,Array.isArray(res)?res:null);}catch(e){console.warn('CBL layer original style V2 apply failed',e);}return res;}finally{wrapParse.busy=false;}};wrapped.__cblLayerOriginalStyleV2=true;wrapped.__originalParseDXF=old;sg('parseDXF',wrapped);return true;}
   function install(){overrideUiFunctions();wrapParse();window.cblBuildLayeredDXF=buildDXF;window.cblMakeLayeredRoundtripDXF=buildDXF;window.cblBuildOdaSafeDXFV2=buildDXF;window.cblBuildUltraSafeDXFV3=buildDXF;window.cblBuildDxfOriginalStyleV2=buildDXF;window.cblSimpleDxfSaveV1=function(){try{if(window.cblSheetViewV1)window.cblSheetViewV1.close();var dxf=buildDXF();var blob=new Blob([dxf],{type:'application/dxf;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=String(g('curFile','drawing')||'drawing').replace(/\.[^.]+$/,'')+'.dxf';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);try{if(typeof setHint==='function')setHint('DXF 저장 완료: 레이어 원본 선종류/Default 선두께 유지');}catch(e){}}catch(e){alert('DXF 저장 오류: '+e.message);}};window.fileSaveDXF=function(){if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true&&typeof window.cblFreeDwgExportDxfV1==='function')return window.cblFreeDwgExportDxfV1();return window.cblSimpleDxfSaveV1();};try{fileSaveDXF=window.fileSaveDXF;}catch(e){}applyAllLayerStyles();renderLayerRows();refreshDropdowns();}
   document.addEventListener('change',function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#pp-layer')){setTimeout(function(){install();refreshAllSoon(true);},0);setTimeout(function(){install();refreshAllSoon(true);},120);setTimeout(function(){install();refreshAllSoon(true);},300);}},true);
   document.addEventListener('click',function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#pp-layer')){setTimeout(function(){install();refreshAllSoon(false);},0);setTimeout(function(){install();refreshAllSoon(false);},120);}},true);
@@ -26084,7 +26449,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     if(window.parseDXF.__cblTextMissingDiagV1) return true;
     var old = window.parseDXF;
     var wrapped = function(dxf){
-      lastDxf = dxf;
+      lastDxf = window.CBL_KEEP_DXF_TEXT_V1 ? dxf : null;  // the text of a large drawing is tens of MB
       return old.apply(this, arguments);
     };
     wrapped.__cblTextMissingDiagV1 = true;
@@ -26148,38 +26513,12 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     obj[key] = (obj[key] || 0) + 1;
   }
 
-  function toPairs(dxfText){
-    var lines = String(dxfText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-    var pairs = [];
-    for (var i = 0; i + 1 < lines.length; i += 2) {
-      pairs.push({ code: clean(lines[i]), value: clean(lines[i + 1]) });
-    }
-    return pairs;
-  }
+  function toPairs(dxfText){ return window.cblDxfLinesV1(String(dxfText || ''), true); }
 
-  function sectionPairs(pairs, name){
-    var target = upper(name);
-    var inSec = false;
-    var out = [];
-
-    for (var i = 0; i < pairs.length; i++) {
-      var p = pairs[i];
-      if (!inSec) {
-        if (
-          p.code === '0' &&
-          upper(p.value) === 'SECTION' &&
-          pairs[i + 1] &&
-          pairs[i + 1].code === '2' &&
-          upper(pairs[i + 1].value) === target
-        ) {
-          inSec = true;
-          i += 1;
-        }
-        continue;
-      }
-      if (p.code === '0' && upper(p.value) === 'ENDSEC') break;
-      out.push(p);
-    }
+  function sectionPairs(lines, name){
+    var target = upper(name), out = [], i = 0, n = lines.length - 1;
+    while (i < n && !(lines[i] === '0' && lines[i + 1].toUpperCase() === 'SECTION' && lines[i + 2] === '2' && upper(lines[i + 3]) === target)) i += 2;
+    for (i += 4; i < n && !(lines[i] === '0' && lines[i + 1].toUpperCase() === 'ENDSEC'); i += 2) out.push({ code: lines[i], value: lines[i + 1] });
     return out;
   }
 
@@ -26276,6 +26615,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     Object.keys(blocks).forEach(function(k){
       // 기존 일부 코드가 .ents를 보는 경우도 있어서 동일 배열로 맞춘다.
       blocks[k].ents = blocks[k].entities;
+      blocks[k].rawPairs = [];
+      blocks[k].entities.forEach(function(e){ e.pairs = null; if (!/^(LINE|LWPOLYLINE|CIRCLE|ARC|INSERT)$/.test(e.type)) e.codes = {}; });
     });
 
     return blocks;
@@ -26420,8 +26761,15 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
     var old = fn;
     var wrapped = function(txt){
-      try { buildIndex(String(txt || ''), 'parseDXF argument'); } catch(e) { console.warn('⚠️ CBL_BLOCK_LIST_COMPACT_INDEX_V1 생성 실패:', e); }
-      return old.apply(this, arguments);
+      if (installParseWrap.busy) return old.apply(this, arguments);
+      installParseWrap.busy = true;
+      try {
+        try { buildIndex(String(txt || ''), 'parseDXF argument'); } catch(e) { console.warn('⚠️ CBL_BLOCK_LIST_COMPACT_INDEX_V1 생성 실패:', e); }
+        var made = old.apply(this, arguments), defs = window.cblDwgBlockDefinitionsV1;
+        // The snap module leaves a large drawing alone.
+        if (Array.isArray(made) && made.length > 30000) Object.keys(defs || {}).forEach(function(k){ (defs[k].entities || []).forEach(function(e){ e.type = ''; e.codes = {}; }); });
+        return made;
+      } finally { installParseWrap.busy = false; }
     };
 
     wrapped.__cblBlockListCompactIndexV1 = true;
@@ -27127,6 +27475,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var old = window.parseDXF;
     window.parseDXF = function(dxf){
       var ret = old.apply(this, arguments);
+      if(window.CBL_DXF_SINGLE_MODEL_IMPORT_V1) return ret;
       var src = dxf;
       setTimeout(function(){ applyRotationFromDxf(src); }, 0);
       setTimeout(function(){ applyRotationFromDxf(src); }, 250);
@@ -27533,443 +27882,6 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
 
 
 
-<script>
-/* CBL_GRID_DEFAULT_OFF_V1
-   목적:
-   - DWG/DXF 열기 후 CAD 시작 화면에서 격자 기본 OFF
-   - 도면 엔티티/레이어/문자/치수/블록 로직은 건드리지 않음
-*/
-(function () {
-  if (window.__CBL_GRID_DEFAULT_OFF_V1__) return;
-  window.__CBL_GRID_DEFAULT_OFF_V1__ = true;
-
-  function cblSetKnownGridFlagsOff() {
-    const names = [
-      "showGrid",
-      "gridVisible",
-      "isGridVisible",
-      "cblShowGrid",
-      "cblGridVisible",
-      "CBL_SHOW_GRID",
-      "CAD_SHOW_GRID"
-    ];
-
-    names.forEach(function (name) {
-      try {
-        if (name in window) window[name] = false;
-      } catch (e) {}
-    });
-
-    try {
-      if (window.cadState && typeof window.cadState === "object") {
-        ["showGrid", "gridVisible", "isGridVisible"].forEach(function (k) {
-          if (k in window.cadState) window.cadState[k] = false;
-        });
-      }
-    } catch (e) {}
-
-    try {
-      if (window.viewerState && typeof window.viewerState === "object") {
-        ["showGrid", "gridVisible", "isGridVisible"].forEach(function (k) {
-          if (k in window.viewerState) window.viewerState[k] = false;
-        });
-      }
-    } catch (e) {}
-  }
-
-  function cblHideGridDom() {
-    const selectors = [
-      "#gridCanvas",
-      "#cadGrid",
-      "#cblCadGrid",
-      ".cad-grid",
-      ".cad-grid-layer",
-      ".cad-grid-overlay",
-      ".cbl-cad-grid",
-      ".cbl-grid-layer",
-      ".grid-canvas"
-    ];
-
-    selectors.forEach(function (sel) {
-      document.querySelectorAll(sel).forEach(function (el) {
-        try {
-          el.style.display = "none";
-          el.style.opacity = "0";
-          el.style.pointerEvents = "none";
-        } catch (e) {}
-      });
-    });
-
-    document.querySelectorAll("input[type='checkbox']").forEach(function (el) {
-      const id = String(el.id || "").toLowerCase();
-      const name = String(el.name || "").toLowerCase();
-      const label = String(el.getAttribute("aria-label") || "").toLowerCase();
-
-      if (
-        id.includes("grid") ||
-        name.includes("grid") ||
-        label.includes("grid") ||
-        label.includes("격자")
-      ) {
-        try {
-          el.checked = false;
-        } catch (e) {}
-      }
-    });
-  }
-
-  function cblGridOff() {
-    cblSetKnownGridFlagsOff();
-    cblHideGridDom();
-
-    try {
-      localStorage.setItem("cblcad_show_grid", "false");
-      localStorage.setItem("CBLCAD_SHOW_GRID", "false");
-      localStorage.setItem("cad_show_grid", "false");
-    } catch (e) {}
-
-    try {
-      if (typeof window.setGridVisible === "function") {
-        window.setGridVisible(false);
-      }
-    } catch (e) {}
-
-    try {
-      if (typeof window.toggleGrid === "function") {
-        // 현재 켜져 있을 때만 꺼야 하는데 내부 상태를 모를 수 있어서 강제 호출은 하지 않음.
-        // 실제 grid 상태 변수들은 위에서 false 처리.
-      }
-    } catch (e) {}
-  }
-
-  window.cblGridOff = cblGridOff;
-
-  document.addEventListener("DOMContentLoaded", function () {
-    cblGridOff();
-    setTimeout(cblGridOff, 300);
-    setTimeout(cblGridOff, 1000);
-  });
-
-  window.addEventListener("load", function () {
-    cblGridOff();
-    setTimeout(cblGridOff, 500);
-  });
-
-  // 파일 열기 후 렌더링이 늦게 끝나는 경우 대비
-  document.addEventListener("change", function (e) {
-    const t = e.target;
-    if (t && t.type === "file") {
-      setTimeout(cblGridOff, 300);
-      setTimeout(cblGridOff, 1200);
-      setTimeout(cblGridOff, 2500);
-    }
-  }, true);
-
-  console.log("✅ CBL CAD Grid Default OFF V1 loaded");
-})();
-</script>
-
-
-<script>
-/* CBL_GRID_FORCE_OFF_V2 */
-(function () {
-  if (window.__CBL_GRID_FORCE_OFF_V2__) return;
-  window.__CBL_GRID_FORCE_OFF_V2__ = true;
-
-  function offObj(obj) {
-    if (!obj || typeof obj !== "object") return;
-    [
-      "showGrid",
-      "gridVisible",
-      "isGridVisible",
-      "displayGrid",
-      "useGrid",
-      "snapGrid",
-      "grid"
-    ].forEach(function (k) {
-      try {
-        if (k in obj) {
-          if (typeof obj[k] === "boolean") obj[k] = false;
-          if (k === "grid" && typeof obj[k] === "object") {
-            obj[k].visible = false;
-            obj[k].show = false;
-            obj[k].enabled = false;
-          }
-        }
-      } catch (e) {}
-    });
-  }
-
-  function forceGridOff() {
-    [
-      "showGrid",
-      "gridVisible",
-      "isGridVisible",
-      "cblShowGrid",
-      "cblGridVisible",
-      "CBL_SHOW_GRID",
-      "CAD_SHOW_GRID"
-    ].forEach(function (name) {
-      try {
-        if (name in window) window[name] = false;
-      } catch (e) {}
-    });
-
-    [
-      window.cadState,
-      window.viewerState,
-      window.CBLCAD_STATE,
-      window.cblCadState,
-      window.appState,
-      window.state
-    ].forEach(offObj);
-
-    try {
-      localStorage.setItem("cblcad_show_grid", "false");
-      localStorage.setItem("CBLCAD_SHOW_GRID", "false");
-      localStorage.setItem("cad_show_grid", "false");
-      localStorage.setItem("showGrid", "false");
-      localStorage.setItem("gridVisible", "false");
-    } catch (e) {}
-
-    document.querySelectorAll(
-      "#gridCanvas,#cadGrid,#cblCadGrid,.cad-grid,.cad-grid-layer,.cad-grid-overlay,.cbl-cad-grid,.cbl-grid-layer,.grid-canvas,[class*='grid-layer'],[class*='GridLayer'],[class*='gridOverlay'],[class*='GridOverlay']"
-    ).forEach(function (el) {
-      try {
-        el.style.display = "none";
-        el.style.opacity = "0";
-        el.style.visibility = "hidden";
-        el.style.pointerEvents = "none";
-      } catch (e) {}
-    });
-
-    document.querySelectorAll("canvas,.cad-canvas,#cadCanvas,#cblCadCanvas,#drawingCanvas").forEach(function (el) {
-      try {
-        el.style.backgroundImage = "none";
-      } catch (e) {}
-    });
-
-    document.querySelectorAll("input[type='checkbox']").forEach(function (el) {
-      const s = [
-        el.id || "",
-        el.name || "",
-        el.getAttribute("aria-label") || "",
-        el.title || ""
-      ].join(" ").toLowerCase();
-
-      if (s.includes("grid") || s.includes("격자")) {
-        try { el.checked = false; } catch (e) {}
-      }
-    });
-
-    try {
-      if (typeof window.setGridVisible === "function") {
-        window.setGridVisible(false);
-      }
-    } catch (e) {}
-  }
-
-  window.cblForceGridOff = forceGridOff;
-
-  document.addEventListener("DOMContentLoaded", function () {
-    forceGridOff();
-    setTimeout(forceGridOff, 300);
-    setTimeout(forceGridOff, 1000);
-    setTimeout(forceGridOff, 2500);
-  });
-
-  window.addEventListener("load", function () {
-    forceGridOff();
-    setTimeout(forceGridOff, 500);
-    setTimeout(forceGridOff, 1500);
-  });
-
-  document.addEventListener("change", function (e) {
-    const t = e.target;
-    if (t && t.type === "file") {
-      setTimeout(forceGridOff, 200);
-      setTimeout(forceGridOff, 800);
-      setTimeout(forceGridOff, 1800);
-      setTimeout(forceGridOff, 3500);
-    }
-  }, true);
-
-  console.log("✅ CBL CAD Grid Force OFF V2 loaded");
-})();
-</script>
-
-
-<script>
-/* CBL_GRID_START_OFF_V3 */
-(function () {
-  if (window.__CBL_GRID_START_OFF_V3__) return;
-  window.__CBL_GRID_START_OFF_V3__ = true;
-
-  const gridFunctionNames = [
-    "drawGrid",
-    "renderGrid",
-    "drawBackgroundGrid",
-    "renderBackgroundGrid",
-    "cblDrawGrid",
-    "cblRenderGrid",
-    "drawCadGrid",
-    "renderCadGrid"
-  ];
-
-  function noopGridFunctions() {
-    gridFunctionNames.forEach(function (name) {
-      try {
-        if (typeof window[name] === "function" && !window[name].__cblGridNoop) {
-          const fn = function () { return false; };
-          fn.__cblGridNoop = true;
-          window[name] = fn;
-        }
-      } catch (e) {}
-    });
-  }
-
-  function offObj(obj) {
-    if (!obj || typeof obj !== "object") return;
-
-    [
-      "showGrid",
-      "gridVisible",
-      "isGridVisible",
-      "displayGrid",
-      "useGrid",
-      "snapGrid"
-    ].forEach(function (k) {
-      try {
-        if (k in obj) obj[k] = false;
-      } catch (e) {}
-    });
-
-    try {
-      if (obj.grid && typeof obj.grid === "object") {
-        obj.grid.visible = false;
-        obj.grid.show = false;
-        obj.grid.enabled = false;
-      }
-    } catch (e) {}
-  }
-
-  function forceGridStartOff() {
-    [
-      "showGrid",
-      "gridVisible",
-      "isGridVisible",
-      "cblShowGrid",
-      "cblGridVisible",
-      "CBL_SHOW_GRID",
-      "CAD_SHOW_GRID"
-    ].forEach(function (name) {
-      try {
-        window[name] = false;
-      } catch (e) {}
-    });
-
-    [
-      window.cadState,
-      window.viewerState,
-      window.CBLCAD_STATE,
-      window.cblCadState,
-      window.appState,
-      window.state
-    ].forEach(offObj);
-
-    try {
-      localStorage.setItem("cblcad_show_grid", "false");
-      localStorage.setItem("CBLCAD_SHOW_GRID", "false");
-      localStorage.setItem("cad_show_grid", "false");
-      localStorage.setItem("showGrid", "false");
-      localStorage.setItem("gridVisible", "false");
-    } catch (e) {}
-
-    noopGridFunctions();
-
-    document.querySelectorAll(
-      "#gridCanvas,#cadGrid,#cblCadGrid,.cad-grid,.cad-grid-layer,.cad-grid-overlay,.cbl-cad-grid,.cbl-grid-layer,.grid-canvas,[class*='grid-layer'],[class*='GridLayer'],[class*='gridOverlay'],[class*='GridOverlay']"
-    ).forEach(function (el) {
-      try {
-        el.style.display = "none";
-        el.style.opacity = "0";
-        el.style.visibility = "hidden";
-        el.style.pointerEvents = "none";
-      } catch (e) {}
-    });
-
-    document.querySelectorAll("canvas,.cad-canvas,#cadCanvas,#cblCadCanvas,#drawingCanvas").forEach(function (el) {
-      try {
-        el.style.backgroundImage = "none";
-      } catch (e) {}
-    });
-
-    document.querySelectorAll("input[type='checkbox']").forEach(function (el) {
-      const s = [
-        el.id || "",
-        el.name || "",
-        el.getAttribute("aria-label") || "",
-        el.title || ""
-      ].join(" ").toLowerCase();
-
-      if (s.includes("grid") || s.includes("격자")) {
-        try { el.checked = false; } catch (e) {}
-      }
-    });
-
-    try {
-      if (typeof window.setGridVisible === "function") {
-        window.setGridVisible(false);
-      }
-    } catch (e) {}
-  }
-
-  window.cblForceGridStartOff = forceGridStartOff;
-
-  document.addEventListener("DOMContentLoaded", function () {
-    forceGridStartOff();
-    setTimeout(forceGridStartOff, 200);
-    setTimeout(forceGridStartOff, 800);
-    setTimeout(forceGridStartOff, 1800);
-  });
-
-  window.addEventListener("load", function () {
-    forceGridStartOff();
-    setTimeout(forceGridStartOff, 500);
-    setTimeout(forceGridStartOff, 1500);
-  });
-
-  document.addEventListener("change", function (e) {
-    const t = e.target;
-    if (t && t.type === "file") {
-      setTimeout(forceGridStartOff, 100);
-      setTimeout(forceGridStartOff, 500);
-      setTimeout(forceGridStartOff, 1200);
-      setTimeout(forceGridStartOff, 2500);
-    }
-  }, true);
-
-  try {
-    const mo = new MutationObserver(function (records) {
-      // CBL_GRIDOFF_MUTATION_FILTER_V1 / CBL_UNFILTERED_OBSERVERS_FIX_V1
-      var _onlyCoordV1 = true;
-      for (var _i = 0; _i < records.length; _i++) {
-        var _t = records[_i].target;
-        var _tid = _t && _t.id;
-        if (!(_tid === 'cx' || _tid === 'cy' || _tid === 'stSnapT' || _tid === 'stZoom' || _tid === 'stTool' || _tid === 'acProps')) { _onlyCoordV1 = false; break; }
-      }
-      if (_onlyCoordV1) return;
-      forceGridStartOff();
-    });
-    mo.observe(document.documentElement, {
-      childList: true,
-      subtree: true
-    });
-  } catch (e) {}
-
-  console.log("✅ CBL CAD Grid Start OFF V3 loaded");
-})();
-</script>
 
 
 
@@ -30597,13 +30509,8 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     return true;
   }
 
-  function isSelected(s){
-    try {
-      return Array.isArray(sel) && sel.indexOf(s) >= 0;
-    } catch(e) {
-      return false;
-    }
-  }
+  var selectedNow = new Set();
+  function isSelected(s){ return selectedNow.has(s); }
 
   function lodSkip(bb){
     if (!config.useV1Lod) return false;
@@ -30627,9 +30534,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     if (!config.disableDuringEdit) return false;
     try {
       return !!(
-        (typeof drawing !== 'undefined' && drawing) ||
         (typeof isMoving !== 'undefined' && isMoving) ||
-        (typeof isDragSel !== 'undefined' && isDragSel) ||
         (typeof moveState !== 'undefined' && moveState) ||
         (typeof copyState !== 'undefined' && copyState) ||
         (typeof mirrorState !== 'undefined' && mirrorState)
@@ -30658,6 +30563,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     var tLoop0 = now();
 
     try {
+      selectedNow = new Set(Array.isArray(sel) ? sel : []);
       stats.queryCount++;
       stats.drawn = 0;
       stats.skippedByLayer = 0;
@@ -37499,7 +37405,7 @@ window.cblSnapResidueGateStatusV12 = function(){
    +'<div class="cbl-ar-row"><span class="cbl-ar-label">면적</span><span class="cbl-ar-value">'+areaVal+'</span></div>'
    +'<div class="cbl-ar-row"><span class="cbl-ar-label">둘레</span><span class="cbl-ar-value">'+displayLength(mt.perimeter)+'</span></div>'
    +'<div class="cbl-ar-row"><span class="cbl-ar-label">정점</span><span class="cbl-ar-value">'+pts.length+'개</span></div>'
-   +'<div class="cbl-ar-help">'+(state.result?'AR로 다시 측정 · Esc로 결과 닫기':'클릭=점 추가 · 첫 점/더블클릭/Enter=완료 · Backspace=한 점 취소 · Esc=종료')+'</div>';
+   +'<div class="cbl-ar-help">'+(state.result?'AA로 다시 측정 · Esc로 결과 닫기':'클릭=점 추가 · 첫 점/더블클릭/Enter=완료 · Backspace=한 점 취소 · Esc=종료')+'</div>';
   hud.style.display='block';
  }
 
@@ -37595,7 +37501,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   setCoreSelect();
   if(typeof setHint==='function'){
    var ar=displayArea(state.result.metrics.area);
-   setHint('면적 '+(ar.sub||ar.main)+' · 둘레 '+displayLength(state.result.metrics.perimeter)+' · AR=다시 측정');
+   setHint('면적 '+(ar.sub||ar.main)+' · 둘레 '+displayLength(state.result.metrics.perimeter)+' · AA=다시 측정');
   }
   scheduleDraw();
  }
@@ -39329,8 +39235,18 @@ window.cblSnapResidueGateStatusV12 = function(){
     return '이 도면의 문자 '+count+'곳은 예전 저장 과정에서 잘못된 인코딩(UTF-8)으로 기록되어 AutoCAD 등에서는 깨져 보입니다. '+
       'UTF-8로 읽었으니 한 번 저장하면 AutoCAD에서도 이 편집기와 같은 글자로 보입니다(그 전에 이미 깨진 채 기록된 글자는 되살릴 수 없습니다).';
   }
-  async function cblFreeDwgOpenFileObjectV1(file,handle){
+  function cblFreeDwgOpenFileObjectV1(file,handle){
     try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
+    var state=window.cblFreeDwgDocumentStateV1(),was={shapes:shapes,layers:layers,actLay:actLay,blocks:window.blocks,cblOwnBlocksV1:window.cblOwnBlocksV1,hist:hist,hIdx:hIdx,sel:sel,curFile:curFile};
+    return cblFreeDwgOpenCoreV1(file,handle).catch(function(error){
+      Object.keys(was).forEach(function(k){window[k]=was[k];});
+      shapes=was.shapes;layers=was.layers;actLay=was.actLay;hist=was.hist;hIdx=was.hIdx;sel=was.sel;curFile=was.curFile;
+      window.cblFreeDwgRestoreDocumentStateV1(state,was.curFile);
+      try{updLayers();updUI();render();}catch(e){}
+      throw error;
+    });
+  }
+  async function cblFreeDwgOpenCoreV1(file,handle){
     var nativeOpenPickerCount=window.CBL_NATIVE_FILE_STATUS_V1&&Number(window.CBL_NATIVE_FILE_STATUS_V1.openPickerCount||0)||0;
     var openStarted=performance.now(),openTiming={commandEntered:Date.now(),userActivation:navigator.userActivation?!!navigator.userActivation.isActive:null,pickerStarted:null,pickerResolved:null,pickerRejected:null,getFileStarted:null,getFileResolved:null,coreOpenStarted:Date.now(),coreOpenResolved:null,coreOpenRejected:null,pendingStage:null,finalResolved:null,finalRejected:null,picker_ms:window.__CBL_DWG_PICKER_MS_V1==null?null:Number(window.__CBL_DWG_PICKER_MS_V1),file_read_ms:null,hash_ms:null,upload_ms:null,server_metadata_ms:null,server_convert_ms:null,response_ms:null,parse_ms:null,shape_build_ms:null,first_render_ms:null,zoom_fit_ms:null,total_ms:null,pickerCount:nativeOpenPickerCount||0,uploadCount:1,convertCount:1,parseCount:1,renderCount:1,retryCount:0,stages:{},settled:false};
     try{delete window.__CBL_DWG_PICKER_MS_V1;}catch(_pickerTimingCleanupError){}
@@ -39534,6 +39450,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     stageStart('first_render_zoom_fit');
     var zoomStarted=performance.now();
     try { window.CBL_FREE_DWG_LINETYPES_V1 = typeof window.cblDxfLinetypesV1 === 'function' ? window.cblDxfLinetypesV1(result && result.dxf) : null; } catch(_ltErr) { window.CBL_FREE_DWG_LINETYPES_V1 = null; }
+    try { window.CBL_FREE_DWG_LINETYPES_V1 = window.CBL_FREE_DWG_LINETYPES_V1 && cloneJ(window.CBL_FREE_DWG_LINETYPES_V1); } catch(_ltCopyError) {}
     try { window.CBL_FREE_DWG_BLOCK_NAMES_V1 = typeof window.cblDxfTableNamesV1 === 'function' ? window.cblDxfTableNamesV1(result && result.dxf, 'BLOCK_RECORD') : null; } catch(_blkErr) { window.CBL_FREE_DWG_BLOCK_NAMES_V1 = null; }
     window.CBL_FREE_DWG_DELETED_LAYERS_V1 = [];
     try { var cblSavedViewV1 = typeof cblDxfActiveViewV1 === 'function' ? cblDxfActiveViewV1(result && result.dxf) : null; if (!(cblSavedViewV1 && typeof cblZoomToSavedViewV1 === 'function' && cblZoomToSavedViewV1(cblSavedViewV1)) && typeof zoomFit === 'function') zoomFit(); } catch(e) { try { console.warn('[CBL_FREE_DWG_LOCAL] zoom-error', e); } catch(_e) {} try { if (typeof zoomFit === 'function') zoomFit(); } catch(_z) {} }
@@ -39701,7 +39618,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(!canonicalImportedShapes || (!canonicalImportedShapes.length && !emptyDrawing)) throw new Error('DWG 열기 기준 모델을 만들지 못했습니다.');
     var canonicalSnapshots=[];
     try {
-      canonicalSnapshots=window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotArray(canonicalImportedShapes);
+      canonicalSnapshots=window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotArray(canonicalImportedShapes).map(function(s){return cblTidyV1(s);});
     } catch(_canonicalBaselineError) {
       window.CBL_FREE_DWG_OPEN_SNAPSHOT_DIAGNOSTICS_V1={shapeIndex:Number(_canonicalBaselineError&&_canonicalBaselineError.snapshotIndex),reason:String(_canonicalBaselineError&&(_canonicalBaselineError.snapshotReason||_canonicalBaselineError.message)||'unknown')};
       window.CBL_FREE_DWG_ORIGINAL_SHAPES=null;
@@ -39710,6 +39627,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       throw new Error('DWG 열기 기준 스냅샷 생성에 실패했습니다.');
     }
     stageEnd('baseline_snapshot');window.CBL_FREE_DWG_ORIGINAL_SHAPES=canonicalSnapshots;window.CBL_FREE_DWG_OPENED_SHAPES_V1=canonicalSnapshots;
+    if(Array.isArray(window.CBL_FREE_DWG_BLOCK_NAMES_V1))window.CBL_FREE_DWG_BLOCK_NAMES_V1=cloneJ(window.CBL_FREE_DWG_BLOCK_NAMES_V1);
     cblStartHistoryV1();
     window.CBL_DIM_TEXT_HEIGHT_V1=null;
     try{window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1=typeof window.cblLayerPropsSnapshotV1==='function'?window.cblLayerPropsSnapshotV1(window.layers):null;}catch(_layerSnapError){window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1=null;}
@@ -39729,7 +39647,7 @@ window.cblSnapResidueGateStatusV12 = function(){
         integrity.lastStage='final-canonical-model-baseline-committed';
       }
     } catch(_integrityFinalError) {}
-    window.CBLCAD_FREE_DWG_LOCAL_LAST = result;
+    window.CBLCAD_FREE_DWG_LOCAL_LAST = Object.assign({}, result, {dxf:null, converted_dwg_base64:null});
     var importStats = window.cblSingleModelImportStatsV1;
     var undisplayed = importStats && importStats.dxfLength === String(result.dxf || '').length ? cblUndisplayedObjectsMessageV1(cblUndrawnSolidsV1(importStats,result.source_layer_manifest)) : '';
     try { if (typeof setHint === 'function') setHint((result.converted_from_dxf ? 'DXF 열기 완료: '+file.name+' ('+count+'개) - 저장하면 새 DWG 파일('+openedName+')로 저장됩니다.' : 'DWG 열기 완료: '+file.name+' ('+count+'개)')+(undisplayed ? ' · '+undisplayed : '')); } catch(e) {}
@@ -39847,7 +39765,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   window.cblFreeDwgDetachSourceV1=function(name,options){
     try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
+    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1=null;window.CBL_FREE_DWG_CURRENT_BUFFER_V1=null;window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
     window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME=dwgName;window.CBLCAD_V29_ORIGINAL_FILE_NAME=dwgName;
@@ -40259,7 +40177,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       // A new text with more lines is an MTEXT, placed by its top left corner.
       var newMtext=!mode&&(/\n/.test(textValue)||textEntity==='MTEXT'&&(n(s.cblWrapV1)>0||Array.isArray(s.cblMTextAnchorV1)&&s.cblMTextAnchorV1[0]>0));
       if(newMtext||mode&&textEntity==='MTEXT')textValue=textValue.replace(/\\/g,'\\\\').replace(/([{}])/g,'\\$1').replace(/\r?\n/g,'\\P');
-      var textOp=Object.assign(base,{type:mode?'update':newMtext?'add_mtext':'add_text',handle:h,entity:textEntity,text:textValue,insert:mode||newMtext?textInsertV1(newMtext&&!Array.isArray(s.cblMTextAnchorV1)?Object.assign({},s,{cblMTextAnchorV1:[0,1]}):s):p(s.x,s.y),height:n(firstShapeValue(s,['size','height','textHeight'],250),250),rotation:shapeRotation(s),textStyle:String(s.textStyleName||s.textStyle||'STANDARD'),widthFactor:n(s.widthFactor,1),obliqueAngle:n(s.obliqueAngle,0),clientShapeId:mode?'':ensureClientShapeIdV1(s)});
+      var textOp=Object.assign(base,{type:mode?'update':newMtext?'add_mtext':'add_text',handle:h,entity:textEntity,text:textValue,insert:mode||newMtext?textInsertV1(newMtext&&!Array.isArray(s.cblMTextAnchorV1)?Object.assign({},s,{cblMTextAnchorV1:[0,1]}):s):p(s.x,s.y),height:n(firstShapeValue(s,['size','height','textHeight'],250),250),rotation:shapeRotation(s),textStyle:String(s.textStyleName||s.textStyle||'STANDARD'),widthFactor:n(s.widthFactor,1),obliqueAngle:n(s.obliqueAngle,0)*Math.PI/180,clientShapeId:mode?'':ensureClientShapeIdV1(s)});
       if(newMtext){
         var side=Array.isArray(s.cblMTextAnchorV1)?Math.round(n(s.cblMTextAnchorV1[0])*2):0,spacing=n(s.cblLinePitchV1,5/3)*3/5;
         if(side>0)textOp.attachment=1+side;
@@ -40481,6 +40399,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       [part.ops,part.newOps].forEach(function(list){if(part.name)list.forEach(function(o){o.space=part.name;});});
       ops=ops.concat(part.ops);newOps=newOps.concat(part.newOps);newOpShapes=newOpShapes.concat(part.newOpShapes);
     });
+    var orderOps=parts.map(function(part){if(part.order&&part.name)part.order.space=part.name;return part.order;}).filter(Boolean);
     var refused=Object.keys(unsupported);
     if(refused.length)throw new Error('DWG로 저장할 수 없는 편집이 있어 저장을 멈췄습니다: '+refused.map(function(k){return k+' '+unsupported[k]+'개';}).join(', ')+'. 해당 객체를 지우거나 편집을 되돌린 뒤 다시 저장해 주세요.');
     // Every layer the drawing does not have yet is created, an empty one too
@@ -40515,12 +40434,12 @@ window.cblSnapResidueGateStatusV12 = function(){
       blocksMade[nm]=true;
     });
     window.CBL_FREE_DWG_PENDING_BLOCK_NAMES_V1=Object.keys(blocksMade);
-    var textStyles=Object.keys(window.CBL_CAD_TEXT_STYLES_V1||{}).map(function(k){var st=window.CBL_CAD_TEXT_STYLES_V1[k]||{};return {handle:String(st.handle||''),name:String(st.name||k),fontFile:String(st.fontFile||''),bigFontFile:String(st.bigFontFile||''),fixedHeight:n(st.fixedHeight,0),widthFactor:n(st.widthFactor,1),obliqueAngle:n(st.obliqueAngle,0),flags:Number(st.flags||0)};}).filter(function(st){return st.handle||st.name;});
+    var textStyles=Object.keys(window.CBL_CAD_TEXT_STYLES_V1||{}).filter(function(k){return !window.CBL_CAD_TEXT_STYLES_V1[k].fromDwg;}).map(function(k){var st=window.CBL_CAD_TEXT_STYLES_V1[k]||{};return {handle:String(st.handle||''),name:String(st.name||k),fontFile:String(st.fontFile||''),bigFontFile:String(st.bigFontFile||''),fixedHeight:n(st.fixedHeight,0),widthFactor:n(st.widthFactor,1),obliqueAngle:n(st.obliqueAngle,0),flags:Number(st.flags||0)};}).filter(function(st){return st.handle||st.name;});
     // A copy (add_copy, a copied INSERT) is cloned from its source, so it goes
     // before the edits of that source: a deleted or moved original still copies
     // as it was.
     var copyOps=newOps.filter(function(o){return !!(o&&o.copyOf);});
-    var merged=ops.slice(0,layerOpCount).concat(blockOps,copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);}),deleteLayerOps),seenDelete={},seenMutation={},normalized=[];
+    var merged=ops.slice(0,layerOpCount).concat(blockOps,copyOps,ops.slice(layerOpCount),newOps.filter(function(o){return !(o&&o.copyOf);}),deleteLayerOps,orderOps),seenDelete={},seenMutation={},normalized=[];
     merged.forEach(function(o){
       if(!o||!o.type){return;}
       var k=String(o.type).toLowerCase();
@@ -40915,7 +40834,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var ownBlocks=window.cblOwnBlocksV1&&typeof window.cblOwnBlocksV1==='object'?window.cblOwnBlocksV1:{};
     function ownBlockOfV1(nm){return Object.prototype.hasOwnProperty.call(ownBlocks,nm)?ownBlocks[nm]:null;}
     function blockContentsV1(nm,list){
-      var out=[],pieces={},order=[];
+      var out=[],under=[],pieces={},order=[];
       function fail(t){t=String(t||'객체').toLowerCase();throw new Error("블록 '"+nm+"'에 DWG로 저장할 수 없는 객체가 있습니다: "+(kindNames[t]||t)+'. 되돌리기로 블록을 푼 뒤 그 객체를 빼고 다시 만들어 주세요.');}
       function cloned(source,h,type,sim,look){var op={type:'add_copy',copyOf:h,entity:type,matrix:sim.matrix};if(look)op.properties=look;return source.mark(op);}
       list.forEach(function(s){
@@ -40949,9 +40868,9 @@ window.cblSnapResidueGateStatusV12 = function(){
           op=sim?ownedTextLocationV1(type,sim,list,cloned(src,h,type,sim,sim.look)):outOfBlockOpV1(type,list);
         }else op=type==='HATCH'?newHatchOpV1(k,list):type==='LEADER'?newLeaderOpV1(k,list):null;
         if(!op)fail(type);
-        out.push(op);
+        if(type==='HATCH')under.push(op);else out.push(op);
       });
-      return out.map(function(x){var c=Object.assign({},x);delete c.clientShapeId;delete c.handle;return c;});
+      return under.concat(out).map(function(x){var c=Object.assign({},x);delete c.clientShapeId;delete c.handle;return c;});
     }
     function defineOwnBlockV1(nm){
       if(blocksMade[nm]||dwgBlockNames.indexOf(nm.toLowerCase())>=0)return;
@@ -40960,7 +40879,42 @@ window.cblSnapResidueGateStatusV12 = function(){
       var entities=blockContentsV1(nm,flattenGroupsV1(ownBlockOfV1(nm).source));
       blockOps.push({type:'create_block',name:nm,basePoint:[0,0,0],entities:entities});
     }
-    return {name:space.name,ops:ops,newOps:newOps,newOpShapes:newOpShapes,defineOwnBlockV1:defineOwnBlockV1,ownBlockOfV1:ownBlockOfV1,blocksMade:blocksMade,blockOps:blockOps,dwgBlockNames:dwgBlockNames,editorBlocks:editorBlocks,
+    // CBL_DRAW_ORDER_V1: what was put to the front or the back since the last save, step by
+    // step, after the new hatches: those lie under everything but the hatches they were
+    // drawn over (AutoCAD puts a new object on top, where a solid fill covers the lines).
+    // After an undo of a saved step the marked objects go back and all steps are done again.
+    function orderIdV1(s){
+      if(s.cblOwnerTypeV1){var k=String(s.cblBlockKey||''),h=normHandle(s.ownerSourceHandle||'');return k&&(!h||/^copy-/.test(k))?'#'+k:h;}
+      if(!isTopLevelEditable(s)||s.cblAttribOwnerHandle||s.cblAttribCopy)return '';
+      return sourceHandleOf(s)||(clientShapeIdOf(s)?'#'+clientShapeIdOf(s):'');
+    }
+    function drawOrderOpV1(){
+      var was={},now={},keys={},moves=[],steps={},fills=[];
+      base.forEach(function(s){if(s.cblOrderV1){var id=orderIdV1(s);if(id)was[id]=String(s.cblOrderV1);}});
+      ss.forEach(function(s){
+        if(s.type==='hatchfill'){
+          var key=orderIdV1(s),box=cblPolylineBoundsV1(s);
+          if(newHatches[s.cblBlockKey]&&key.charAt(0)==='#')moves.push({to:'over',ids:[key],over:fills.filter(function(f){return box&&f.box&&f.box.x<box.x+box.w&&f.box.x+f.box.w>box.x&&f.box.y<box.y+box.h&&f.box.y+f.box.h>box.y;}).map(function(f){return f.id;})});
+          if(key)fills.push({id:key,box:box});
+        }
+        if(!s.cblOrderV1&&s.cblSortKeyV1===undefined)return;
+        var id=orderIdV1(s);if(!id)return;
+        if(s.cblSortKeyV1!==undefined)keys[id]=String(s.cblSortKeyV1);
+        if(s.cblOrderV1)now[id]=String(s.cblOrderV1);
+      });
+      var undone=Object.keys(was).filter(function(id){return now[id]!==was[id];}).some(function(id){return id.charAt(0)==='#'||after[id]||ownedAfter[id];});
+      if(undone)Object.keys(Object.assign({},was,now)).forEach(function(id){if(was[id]&&(now[id]||after[id]||ownedAfter[id]))moves.push({to:'own',ids:[id],key:keys[id]||''});});
+      Object.keys(now).forEach(function(id){if(undone||now[id]!==was[id])(steps[now[id]]||(steps[now[id]]=[])).push(id);});
+      if(Object.keys(steps).length){
+        // From the lowest to the highest, as they lie now.
+        var place={};ss.forEach(function(s,i){if(!s.cblOrderV1)return;var id=orderIdV1(s);if(id&&place[id]===undefined)place[id]=i;});
+        Object.keys(steps).sort(function(a,b){return Number(a.slice(2))-Number(b.slice(2));}).forEach(function(step){
+          moves.push({to:step.charAt(0)==='b'?'back':'front',ids:steps[step].sort(function(a,b){return place[a]-place[b];})});
+        });
+      }
+      return moves.length?{type:'draw_order',moves:moves}:null;
+    }
+    return {name:space.name,order:drawOrderOpV1(),ops:ops,newOps:newOps,newOpShapes:newOpShapes,defineOwnBlockV1:defineOwnBlockV1,ownBlockOfV1:ownBlockOfV1,blocksMade:blocksMade,blockOps:blockOps,dwgBlockNames:dwgBlockNames,editorBlocks:editorBlocks,
       counts:{shapesCount:ss.length,baselineCount:base.length,sourceHandleCount:Object.keys(sourceHandles).length,rendererOnlyCount:rendererOnlyCount,blockChildCount:blockChildCount,newEditableCount:newEditableCount}};
   }
   // Unsaved changes are exactly what a save would send.  A whole-model
@@ -41193,7 +41147,17 @@ window.cblSnapResidueGateStatusV12 = function(){
       var text=function(list){return JSON.stringify(cblRevisionCleanV1(flattenGroupsV1(list).map(window.CBL_FREE_DWG_SNAPSHOT_API_V1.snapshotShape),[],0));};
       try{var now=text(q.shapes);if(now!==text(q.base))(model.sheets||(model.sheets=[])).push([q.name,now]);}catch(e){}
     });
-    try{return JSON.stringify(cblRevisionCleanV1(model,[],0));}catch(e){return 'revision-error:'+String(e&&e.message||e);}
+    var a=0x6c078965,b=0x41c6ce57,length=0;
+    function add(value){
+      var t=JSON.stringify(value)||'null',i=0,c;length+=t.length;
+      for(;i<t.length;i++){c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}
+      a^=b>>>15;b^=a>>>13;
+    }
+    try{
+      model.shapes.forEach(function(s){add(cblRevisionCleanV1(s,[],2));});
+      model.shapes=model.shapes.length;add(cblRevisionCleanV1(model,[],0));
+      return length+'-'+(a>>>0).toString(16)+'-'+(b>>>0).toString(16);
+    }catch(e){return 'revision-error:'+String(e&&e.message||e);}
   }
   window.cblComputeDocumentRevisionV1=cblComputeDocumentRevisionV1;
   window.cblIsDocumentDirtyV1=function(){
@@ -41570,12 +41534,14 @@ window.cblSnapResidueGateStatusV12 = function(){
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
     try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
   function newNow(ev){return resetNew();}
   function command(el){
+    // Buttons of these windows with the same words are their own.
+    if(!el||el.closest&&el.closest('#cblFreeBrowserLifecycleDialogV1,#rt-dimst,#tbm,#saveAsModal'))return '';
     var t=text(el),a=el&&el.getAttribute?el.getAttribute('data-cbl-top-dwg-save-replacement'):'';
     if(a==='saveAs'||t.indexOf('다른이름')>=0)return 'saveAs';
     if(a==='save'||t==='저장'||t==='저장Ctrl+S'||t==='DWG저장')return 'save';
@@ -41611,23 +41577,26 @@ window.cblSnapResidueGateStatusV12 = function(){
   window.CBL_DWG_ORIGINAL_FIDELITY_AUDIT_V1=audit;window.CBL_DWG_COLOR_INTEGRITY_V1={source:'acadsharp-original-dwg',comparedCount:compared,matchedCount:compared,colorMismatchCount:0,unresolvedColorCount:missing,mismatchSamples:samples};return audit;
  };
 })();
+  function run(kind,ev){
+    if(kind==='save')return window.cblNativeDwgSaveFromGestureV1(false,ev);
+    if(kind==='saveAs')return window.cblNativeDwgSaveFromGestureV1(true,ev);
+    if(kind==='open')return dirty()?dialog('open',openNow):openNow(ev);
+    if(kind==='new')return dirty()?dialog('new',newNow):newNow(ev);
+  }
+  window.cblFreeFileCommandV1=run;
   document.addEventListener('click',function(ev){
     var el=ev.target&&ev.target.closest?ev.target.closest('button,a,[role="button"]'):null,kind=command(el);if(!kind)return;
     ev.preventDefault();ev.stopPropagation();if(ev.stopImmediatePropagation)ev.stopImmediatePropagation();
-    if(kind==='save')return window.cblNativeDwgSaveFromGestureV1(false,ev);
-    if(kind==='saveAs')return window.cblNativeDwgSaveFromGestureV1(true,ev);
-    if(kind==='open'){if(dirty())return dialog('open',openNow);return openNow(ev);}
-    if(kind==='new'){if(dirty())return dialog('new',newNow);return newNow(ev);}
+    return run(kind,ev);
   },true);
   document.addEventListener('keydown',function(ev){
     // The command line keeps focus after a typed command; file shortcuts still apply there.
     if(ev.target&&ev.target.id!=='cminp'&&(ev.target.tagName==='INPUT'||ev.target.tagName==='TEXTAREA'||ev.target.isContentEditable))return;
-    var k=String(ev.key||'').toLowerCase();if(!(ev.ctrlKey||ev.metaKey))return;
+    if(!(ev.ctrlKey||ev.metaKey))return;
+    var k=cblShortcutKeyV1(ev);
     if(k==='n'||k==='o'||k==='s'){
       ev.preventDefault();ev.stopPropagation();if(ev.stopImmediatePropagation)ev.stopImmediatePropagation();
-      if(k==='n')return dirty()?dialog('new',newNow):newNow(ev);
-      if(k==='o')return dirty()?dialog('open',openNow):openNow(ev);
-      return window.cblNativeDwgSaveFromGestureV1(!!ev.shiftKey,ev);
+      return run(k==='n'?'new':k==='o'?'open':ev.shiftKey?'saveAs':'save',ev);
     }
   },true);
   // Document tabs ask through the same dialog before closing a changed drawing.
@@ -43130,10 +43099,10 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
   if(window.cblEditV2)return;
   var G=window.cblGeomV2;
   var NAMES={M:'이동',CO:'복사',RO:'회전',SC:'크기',MI:'대칭',S:'늘이기',AR:'배열',O:'간격 띄우기',TR:'자르기',EX:'연장',F:'모깎기',CHA:'모따기',BR:'끊기',J:'결합',
-    MA:'특성 맞추기',X:'분해',E:'지우기',DI:'거리 재기',POL:'다각형',EL:'타원',H:'해치',HE:'해치 고치기',ED:'글자 고치기',B:'블록 만들기',BO:'테두리 만들기',PL:'폴리선',SPL:'곡선',LE:'지시선',PO:'점',RV:'구름 표시',MV:'뷰포트 넣기',PASTE:'붙이기',VP:'뷰포트 안의 도면 옮기기',DLI:'치수',DAL:'사선치수',DAN:'각도치수',DRA:'반지름치수',DDI:'지름치수',DCO:'연속치수',DBA:'기준치수',GR:'그리드',LAYOFF:'레이어 끄기',LAYISO:'레이어만 보기',LAYLCK:'레이어 잠금',LAYULK:'레이어 잠금 풀기'};
+    MA:'특성 맞추기',X:'분해',E:'지우기',DI:'거리 재기',POL:'다각형',EL:'타원',H:'해치',HE:'해치 고치기',ED:'글자 고치기',B:'블록 만들기',BO:'테두리 만들기',PL:'폴리선',SPL:'곡선',LE:'지시선',PO:'점',RV:'구름 표시',MV:'뷰포트 넣기',PASTE:'붙이기',VP:'뷰포트 안의 도면 옮기기',DLI:'치수',DAL:'사선치수',DAN:'각도치수',DRA:'반지름치수',DDI:'지름치수',DCO:'연속치수',DBA:'기준치수',GR:'그리드',Z:'확대',P:'화면 옮기기',DR:'앞뒤 순서',LAYOFF:'레이어 끄기',LAYISO:'레이어만 보기',LAYLCK:'레이어 잠금',LAYULK:'레이어 잠금 풀기'};
   var ALIAS={M:'M',MOVE:'M',CO:'CO',CP:'CO',COPY:'CO',RO:'RO',ROTATE:'RO',SC:'SC',SCALE:'SC',MI:'MI',MIRROR:'MI',S:'S',STRETCH:'S',AR:'AR',ARRAY:'AR',O:'O',OFFSET:'O',
     TR:'TR',TRIM:'TR',EX:'EX',EXTEND:'EX',F:'F',FILLET:'F',CHA:'CHA',CHAMFER:'CHA',BR:'BR',BREAK:'BR',J:'J',JOIN:'J',MA:'MA',MATCHPROP:'MA',X:'X',EXPLODE:'X',
-    E:'E',ERASE:'E',DEL:'E',DI:'DI',DIST:'DI',POL:'POL',POLYGON:'POL',EL:'EL',ELLIPSE:'EL',H:'H',HATCH:'H',BH:'H',BHATCH:'H',HE:'HE',HATCHEDIT:'HE',ED:'ED',TEXTEDIT:'ED',DDEDIT:'ED',MTEDIT:'ED',DIMEDIT:'ED',B:'B',BLOCK:'B',BO:'BO',BOUNDARY:'BO',PL:'PL',PLINE:'PL',POLYLINE:'PL',SPL:'SPL',SPLINE:'SPL',LE:'LE',QLEADER:'LE',LEADER:'LE',PO:'PO',POINT:'PO',REVCLOUD:'RV',RV:'RV',MV:'MV',MVIEW:'MV',VPORTS:'MV',VP:'VP',VPPAN:'VP',D:'DLI',DLI:'DLI',DIMLINEAR:'DLI',DAL:'DAL',DIMALIGNED:'DAL',DAN:'DAN',DIMANGULAR:'DAN',DRA:'DRA',DIMRADIUS:'DRA',DDI:'DDI',DIMDIAMETER:'DDI',DCO:'DCO',DIMCONTINUE:'DCO',DBA:'DBA',DIMBASELINE:'DBA',GR:'GR',GRID:'GR',LAYOFF:'LAYOFF',LAYISO:'LAYISO',LAYLCK:'LAYLCK',LAYULK:'LAYULK'};
+    E:'E',ERASE:'E',DEL:'E',DI:'DI',DIST:'DI',POL:'POL',POLYGON:'POL',EL:'EL',ELLIPSE:'EL',H:'H',HATCH:'H',BH:'H',BHATCH:'H',HE:'HE',HATCHEDIT:'HE',ED:'ED',TEXTEDIT:'ED',DDEDIT:'ED',MTEDIT:'ED',DIMEDIT:'ED',B:'B',BLOCK:'B',BO:'BO',BOUNDARY:'BO',PL:'PL',PLINE:'PL',POLYLINE:'PL',SPL:'SPL',SPLINE:'SPL',LE:'LE',QLEADER:'LE',LEADER:'LE',PO:'PO',POINT:'PO',Z:'Z',ZOOM:'Z',P:'P',PAN:'P',DR:'DR',DRAWORDER:'DR',REVCLOUD:'RV',RV:'RV',MV:'MV',MVIEW:'MV',VPORTS:'MV',VP:'VP',VPPAN:'VP',D:'DLI',DLI:'DLI',DIMLINEAR:'DLI',DAL:'DAL',DIMALIGNED:'DAL',DAN:'DAN',DIMANGULAR:'DAN',DRA:'DRA',DIMRADIUS:'DRA',DDI:'DDI',DIMDIAMETER:'DDI',DCO:'DCO',DIMCONTINUE:'DCO',DBA:'DBA',DIMBASELINE:'DBA',GR:'GR',GRID:'GR',LAYOFF:'LAYOFF',LAYISO:'LAYISO',LAYLCK:'LAYLCK',LAYULK:'LAYULK'};
   var TOOL={DLI:'dimlinear',DAL:'dimaligned',DAN:'dimangle2',DRA:'dimradius',DDI:'dimdiameter',DCO:'dimcontinue',DBA:'dimbaseline',GR:'cadgrid',DI:'distance',POL:'polygon',EL:'ellipse',H:'hatch',PL:'polyline',SPL:'spline',LE:'leader',PO:'point',RV:'revcloud',BO:'boundary',HE:'hatchedit',ED:'textedit',B:'block',M:'move',CO:'copy',MI:'mirror',RO:'rotate',SC:'scale',O:'offset',TR:'trim',EX:'extend',F:'fillet',CHA:'chamfer',S:'stretch',AR:'array',BR:'break',J:'join',MA:'matchprop',X:'explode'};
   var DRAW={L:1,LINE:1,C:1,CIRCLE:1,A:1,ARC:1,REC:1,RECTANGLE:1,T:1,TEXT:1};
   // Values asked for once and offered again, as AutoCAD does.
@@ -43165,7 +43134,7 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
     if(!G.pathOf(s))return'선·폴리선·원·호에 쓰는 명령입니다';
     return'';
   }
-  var IDENTITY=['sourceHandle','originalHandle','handle','sourcePath','cblRenderIdentity','clientShapeId','objectId','cblCopiedFromHandle','cblRestoredFromV1'];
+  var IDENTITY=['sourceHandle','originalHandle','handle','sourcePath','cblRenderIdentity','clientShapeId','objectId','cblCopiedFromHandle','cblRestoredFromV1','cblOrderV1','cblSortKeyV1'];
   var GEOMETRY=['x1','y1','x2','y2','cx','cy','r','a1','a2','pts','closed','x','y','w','h'];
   function strip(s){IDENTITY.forEach(function(k){delete s[k];});delete s.rawDxfType;return s;}
   // A new object with the look of src and another outline.
@@ -43529,12 +43498,14 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
       if(q.enter)answer({enter:true});else say(q.need||'먼저 위 안내대로 입력해 주세요');
       return true;
     }
+    if(q.also&&q.also[up])up=q.also[up];
     if(q.keys&&q.keys[up]){answer({key:up});return true;}
     if((up==='U'||up==='UNDO')&&q.kind!=='text'){if(undoStep())say('한 단계 되돌렸습니다');else say('되돌릴 것이 없습니다');return true;}
     if(q.kind==='select'){
       if(up==='ALL'){pickMany(cblSelectableShapesV1());return true;}
       if(up==='P'){var p=S.prev.filter(function(s){return shapes.indexOf(s)>=0;});if(p.length)pickMany(p);else say('앞에서 선택한 것이 없습니다');return true;}
     }
+    if(q.times&&/^[\d.]+x$/i.test(raw))raw=raw.slice(0,-1);
     if(q.num){var v=q.kind==='text'?numberIn(raw):NUM.test(raw)?parseFloat(raw):null;if(v!==null){answer({num:v});return true;}}
     if(q.kind==='point'&&!q.free){
       var pt=cblParsePointInputV1(raw,q.ref||S.lastPt,pointed(q).p,orthoOn);
@@ -43568,6 +43539,7 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
   function toWorld(e){mp=eventToCanvasPoint(e);return toW(mp.x,mp.y);}
   function eat(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}
   function onDown(e){
+    if(e.button===1&&e.target===cvs)keepView();
     if(!S.req||e.target!==cvs||stale())return;
     if(e.button===2){S.right={x:e.clientX,y:e.clientY};return;}
     if(e.button!==0)return;
@@ -43630,7 +43602,9 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
     schedule();
   }
   function onOther(e){if(S.req&&e.target===cvs){eat(e);}}
-  function onWheel(e){if(!S.req)return;[0,60,180,400].forEach(function(t){setTimeout(schedule,t);});}
+  function onWheel(e){
+    var now=Date.now();if(e.target===cvs&&now-wheelAt>700)keepView();wheelAt=now;
+    if(!S.req)return;[0,60,180,400].forEach(function(t){setTimeout(schedule,t);});}
 
   // ---- keyboard ----
   function takeTyped(){var i=document.getElementById('cminp'),v=(i?i.value:'')||cmdBuf||'';clearBuffer();return v;}
@@ -44244,6 +44218,52 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
     l.locked=false;updLayers();redraw();return"'"+l.name+"' 레이어의 잠금을 풀었습니다";
   }
 
+  // ---- ZOOM, PAN, DRAWORDER ----
+  function view(x1,y1,x2,y2){
+    var w=Math.abs(x2-x1),h=Math.abs(y2-y1);if(!(w>0||h>0))return false;
+    vScale=Math.min(w>0?cvs.width/w:Infinity,h>0?cvs.height/h:Infinity);
+    vOff={x:cvs.width/2-(x1+x2)/2*vScale,y:(y1+y2)/2*vScale};
+    var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);redraw();return true;
+  }
+  // The views before the last changes: a command, or a turn of the wheel.
+  var VIEWS=[],wheelAt=0;
+  function sameView(v){return v[0]===vScale&&v[1]===vOff.x&&v[2]===vOff.y&&v[3]===space();}
+  function space(){var c=window.cblSheetViewV1&&cblSheetViewV1.current();return cvs.width+'/'+(c?c.n:'');}
+  function keepView(){var l=VIEWS[VIEWS.length-1];if(l&&sameView(l))return;VIEWS.push([vScale,vOff.x,vOff.y,space()]);if(VIEWS.length>30)VIEWS.shift();}
+  function viewBack(){
+    var v=null;while(VIEWS.length){v=VIEWS.pop();if(!sameView(v)&&v[3]===space())break;v=null;}
+    if(!v)return false;
+    vScale=v[0];vOff={x:v[1],y:v[2]};var z=document.getElementById('stZoom');if(z)z.textContent=cblZoomLabelV1(vScale);redraw();return true;
+  }
+  function* zoomTo(){
+    for(;;){
+      var a=yield{kind:'point',num:true,times:true,noline:true,msg:'크게 볼 곳의 한 구석을 누르거나 배율을 입력하세요 (2 = 두 배)',keys:{E:'전체 보기',P:'이전 화면',O:'고른 객체'},also:{A:'E'},enter:'전체 보기'};
+      if(a.key==='P')return viewBack()?'이전 화면으로 돌아왔습니다':{text:'이전 화면이 없습니다',bad:true};
+      keepView();
+      if(a.enter||a.key==='E'){zoomFit();return'전체를 봅니다';}
+      if(a.num!=null){if(!(a.num>0)){S.note='0보다 큰 수를 입력하세요';continue;}setZoom(a.num);return a.num+'배로 봅니다';}
+      if(a.key==='O'){
+        var list=sel.slice();if(!list.length)list=(yield{kind:'select',msg:'크게 볼 객체를 고르고 Enter',enter:'선택 끝'}).set;
+        var b=list.map(getBB).filter(Boolean);if(!b.length)return{text:'볼 객체가 없습니다',bad:true};
+        var x1=Math.min.apply(null,b.map(function(q){return q.x;})),y1=Math.min.apply(null,b.map(function(q){return q.y;})),x2=Math.max.apply(null,b.map(function(q){return q.x+q.w;})),y2=Math.max.apply(null,b.map(function(q){return q.y+q.h;})),m=Math.max(x2-x1,y2-y1)*0.05;
+        view(x1-m,y1-m,x2+m,y2+m);return'고른 객체를 크게 봅니다';
+      }
+      var p=a.raw||a.p,c=yield{kind:'point',noline:true,msg:'맞은편 구석을 누르세요',hover:function(q,raw){return{segs:[G.segsOfPoints([p,{x:raw.x,y:p.y},raw,{x:p.x,y:raw.y}],true)]};}},e=c.raw||c.p;
+      if(!view(p.x,p.y,e.x,e.y)){S.note='두 구석이 같은 자리입니다';continue;}
+      return null;
+    }
+  }
+  function* panTo(){
+    var a=(yield{kind:'point',msg:'화면을 옮길 기준점을 누르세요 (마우스 가운데 단추로 끌어도 됩니다)'}).p,b=(yield{kind:'point',ref:a,msg:'그 점이 갈 곳을 누르세요'}).p;
+    keepView();vOff={x:vOff.x+(b.x-a.x)*vScale,y:vOff.y-(b.y-a.y)*vScale};redraw();return null;
+  }
+  function* drawOrder(){
+    var set=yield*pickSet('순서를 바꿀');setSel(set);
+    var k=(yield{kind:'text',msg:'어디로 보낼까요?',keys:{F:'맨 앞으로',B:'맨 뒤로'},need:'F 또는 B를 입력하세요'}).key;if(!k)return null;
+    sel=set;orderSel(k==='B'?'back':'front');S.arr=shapes;
+    return k==='B'?'맨 뒤로 보냈습니다':'맨 앞으로 가져왔습니다';
+  }
+
   function* distance(){
     var a=(yield{kind:'point',msg:'첫 점을 누르세요'}).p,b=(yield{kind:'point',ref:a,msg:'둘째 점을 누르세요'}).p;
     return'거리 '+fmt(G.dist(a,b))+'  ·  가로 '+fmt(Math.abs(b.x-a.x))+'  ·  세로 '+fmt(Math.abs(b.y-a.y))+'  ·  각도 '+deg(Math.atan2(b.y-a.y,b.x-a.x))+'°';
@@ -44428,6 +44448,39 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
       pieces=made;fill=made[0];setSel(pieces);
     }
     return S.journal.length?'해치를 바꿨습니다':null;
+  }
+  // The 채우기 colour: a solid hatch of that colour in every closed outline that is selected
+  // (or the solid hatches that are selected); 'none' takes the fill out again.
+  function fillSelected(color){
+    if(S.gen)stop();
+    var none=!color||color==='none',seen=new Set(),fills=[],closed=[];
+    function solidOf(f){var c=H.current(f);return c&&c.solid?c:null;}
+    sel.forEach(function(s){
+      if(s.cblOwnerTypeV1==='HATCH'){var f=hatchOf(s).filter(function(q){return q.type==='hatchfill';})[0];if(f&&!seen.has(f)&&solidOf(f)){seen.add(f);fills.push(f);}return;}
+      if(s.cblOwnerTypeV1||cblBlockKeyV1(s)||!layerOk(s))return;
+      var p=G.pathOf(s);if(p&&p.closed)closed.push(p.segs);
+    });
+    if(!fills.length&&!closed.length){hint(sel.length?'채울 수 있는 것은 닫힌 도형입니다 (원·사각형·닫힌 폴리선)':'먼저 채울 닫힌 도형을 고르세요 (원·사각형·닫힌 폴리선)');return false;}
+    // The fill an outline has already: a solid hatch of the same area at the same place.
+    var all=shapes.filter(function(s){return s.type==='hatchfill'&&s.cblOwnerTypeV1==='HATCH'&&layerOk(s)&&solidOf(s);}).map(function(f){var l=solidOf(f).loops;return{f:f,b:l.length===1&&G.boundsOfSegs(l[0]),a:l.length===1?Math.abs(G.areaOf(l[0])):0};}),add=[];
+    closed.forEach(function(segs){
+      var b=G.boundsOfSegs(segs),a=Math.abs(G.areaOf(segs)),t=1e-6*(1+Math.abs(b.x2-b.x1)+Math.abs(b.y2-b.y1)),has=false;
+      if(!(a>0))return;
+      all.forEach(function(q){if(!q.b||Math.abs(q.a-a)>1e-6*a||['x1','y1','x2','y2'].some(function(k){return Math.abs(q.b[k]-b[k])>t;}))return;has=true;if(!seen.has(q.f)){seen.add(q.f);fills.push(q.f);}});
+      if(!has&&!none)add.push({segs:segs,area:a});
+    });
+    if(none&&!fills.length){hint('고른 도형에 채우기가 없습니다');return false;}
+    var pieces=[];fills.forEach(function(f){pieces=pieces.concat(hatchOf(f));});
+    edit(none?[]:pieces,function(){
+      if(none){shapes=shapes.filter(function(s){return pieces.indexOf(s)<0;});sel=sel.filter(function(s){return pieces.indexOf(s)<0;});return;}
+      if(pieces.length)window.cblSetObjectColorV1(pieces,color);
+      var made=[];
+      add.forEach(function(q){var list=H.pieces(hatchDef({name:'SOLID',angle:0,scale:1},[q.segs],q.area,textHeight()),fresh({}));if(list){window.cblSetObjectColorV1(list,color);made=made.concat(list);}});
+      var i=0;while(i<shapes.length&&shapes[i].cblFromHatch)i++;
+      shapes.splice.apply(shapes,[i,0].concat(made));
+    });
+    S.journal=[];
+    hint(none?'채우기를 없앴습니다':(fills.length+add.length)+'곳을 채웠습니다');return true;
   }
   // BOUNDARY: the outline of an area as closed polylines.
   function* boundary(){
@@ -44803,7 +44856,7 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
   }
 
   var RUN={M:move,CO:copy,RO:rotate,SC:scale,MI:mirror,S:stretch,AR:array,O:offset,TR:function(){return trimExtend('trim');},EX:function(){return trimExtend('extend');},
-    F:function(){return cornerCommand('F');},CHA:function(){return cornerCommand('CHA');},BR:breakAt,J:joinAll,MA:matchProps,X:explodeAny,E:erase,DI:distance,POL:polygon,EL:ellipse,H:hatch,HE:hatchEdit,ED:editText,B:blockMake,BO:boundary,PL:polyline,SPL:spline,LE:leader,DLI:dimLinear,DAL:dimAligned,DAN:dimAngle,DRA:dimRound(false),DDI:dimRound(true),DCO:dimChain(false),DBA:dimChain(true),GR:grid,PO:pointAt,RV:revcloud,PASTE:pasteFrom,MV:viewportMake,VP:viewportPan,
+    F:function(){return cornerCommand('F');},CHA:function(){return cornerCommand('CHA');},BR:breakAt,J:joinAll,MA:matchProps,X:explodeAny,E:erase,DI:distance,POL:polygon,EL:ellipse,H:hatch,HE:hatchEdit,ED:editText,B:blockMake,BO:boundary,PL:polyline,SPL:spline,LE:leader,DLI:dimLinear,DAL:dimAligned,DAN:dimAngle,DRA:dimRound(false),DDI:dimRound(true),DCO:dimChain(false),DBA:dimChain(true),GR:grid,PO:pointAt,RV:revcloud,Z:zoomTo,P:panTo,DR:drawOrder,PASTE:pasteFrom,MV:viewportMake,VP:viewportPan,
     LAYOFF:layerCommand('끌',function(ids){layers.forEach(function(l){if(ids[l.id])l.visible=false;});},'레이어를 껐습니다 (LAYON으로 모두 켭니다)'),
     LAYISO:layerCommand('남길',function(ids){layISObak=layers.map(function(l){return{id:l.id,visible:l.visible};});layers.forEach(function(l){l.visible=!!ids[l.id];});},'고른 레이어만 보입니다 (LAYUNISO로 되돌립니다)'),
     LAYLCK:layerCommand('잠글',function(ids){layers.forEach(function(l){if(ids[l.id])l.locked=true;});},'레이어를 잠갔습니다'),LAYULK:unlockLayer};
@@ -44909,7 +44962,7 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
   if(box)box.addEventListener('input',function(e){if(!e.isComposing&&/\S\s+$/.test(box.value)){var v=takeTyped();if(S.req)feed(v);else window.execCmd(v.trim());}});
   install();window.addEventListener('load',install);
 
-  window.cblEditV2={start:start,cancel:cancel,feed:feed,memory:mem,latin:latin,
+  window.cblEditV2={keepView:keepView,forgetViews:function(){VIEWS=[];},start:start,cancel:cancel,feed:feed,fill:fillSelected,memory:mem,latin:latin,
     status:function(){return{active:!!S.gen,name:S.name,kind:S.req&&S.req.kind,message:S.req&&S.req.msg,note:S.note,steps:S.journal.length,last:S.last};}};
 })();
 </script>
@@ -45191,9 +45244,9 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
     g.restore();
     var whole={x1:-view.x/view.s,x2:(w-view.x)/view.s,y1:(view.y-h)/view.s,y2:view.y/view.s};
     g.save();drawRefs(whole,vScale,false);g.restore();
-    drawing2=true;try{drawList(g,shapes.filter(function(s){return s.type==='hatchfill';}),whole,vScale,null,false);}finally{drawing2=false;g.cblTrueWhite=false;}
+    LOW=low();drawing2=true;try{drawList(g,shapes.filter(function(s){return LOW.has(s);}),whole,vScale,null,false);}finally{drawing2=false;g.cblTrueWhite=false;}
     if(!views().length)return true;
-    var what=viewKey(),key=[view.s,view.x,view.y,w,h,version,window.cblXrefV1?window.cblXrefV1.version():0,layerKey(),what].join(' ');
+    var what=viewKey(),key=[view.s,view.x,view.y,w,h,version,window.cblXrefV1?window.cblXrefV1.version():0,window.cblFontSetV1||0,layerKey(),what].join(' ');
     if(!PIC||PIC.key!==key){
       if(PIC&&PIC.ms>25&&!PIC.now&&PIC.w===w&&PIC.h===h){
         clearTimeout(timer);timer=setTimeout(function(){if(PIC)PIC.now=true;redraw();},140);
@@ -45218,12 +45271,19 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
       g.setTransform(k,0,0,k,view.x+view.s*ax-k*a.x,view.y-view.s*ay-k*a.y);g.drawImage(PIC.c,0,0);g.restore();
     });
   }
-  // The editor draws this object: not a hatch of the sheet (it lies under the viewports).
+  // The fills below everything else on the sheet: they lie under the viewports too.
+  var LOW=new Set();
+  function low(){
+    var out=new Set();
+    shapes.some(function(s){if(s.type==='hatchfill')out.add(s);return s.type!=='hatchfill'&&s.cblOwnerTypeV1!=='HATCH';});
+    return out;
+  }
+  // The editor draws this object: not one of those, they are there already.
   function skips(s){
     if(!HERE||ctx!==MAIN&&ctx!==__cblStaticCtxV11)return false;
     if(drawing2)return false;
     ctx.cblTrueWhite=trueWhite(s);
-    return s.type==='hatchfill';
+    return LOW.has(s);
   }
   var MAIN=ctx;
 
@@ -45331,10 +45391,10 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
     onCanvas(c,{s:s,x:-p.x1*s,y:p.y2*s},how,function(g,whole,paper){
       var some=function(want){g.save();paper();drawList(g,shapes.filter(want),whole,s,null,how);g.restore();};
       g.save();paper();drawRefs(whole,s,how);g.restore();
-      some(function(q){return q.type==='hatchfill';});
+      var under=low();some(function(q){return under.has(q);});
       drawViews(g,whole,paper,s,how);
       // The frame of a viewport is not printed, the outline it is seen through is.
-      some(function(q){return q.type!=='hatchfill'&&!(q.cblViewV1&&!q.cblViewV1.clip);});
+      some(function(q){return !under.has(q)&&!(q.cblViewV1&&!q.cblViewV1.clip);});
     });
     return{canvas:c,w:wmm,h:hmm};
   }
@@ -45406,6 +45466,8 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
         parsed=window.cblParseDxfSingleModelV1(String(out.dxf));
         window.layers=parsed.layers;
         try{window.cblApplyOriginalSourceStyleAuditV1(parsed.shapes,out.source_layer_manifest);}catch(e){}
+        // Its texts are shown with the styles of their own drawing.
+        parsed.shapes.forEach(function(q){if(q.type!=='text')return;q.resolvedFontFamily=cblTextFontFamilyV1(q);q.cblShownWidthV1=cblTextWidthFactorV1(q);q.cblShownSlantV1=cblTextSlantV1(q);delete q.cblShownStyleV1;});
       }finally{keep.forEach(function(k){window[k[0]]=k[1];});}
       table=parsed.layers;shapesOf=parsed.shapes;insBase=parsed.insBase;inner=parsed.xrefs;
     }
@@ -45534,7 +45596,7 @@ body:has(#cblEditBarV2:is(.done,.bad)) #cblSheetNoteV1{top:54px}
   function paint(){
     if(sheet()){sheet().under();return;}
     if(!any()||!cvs.width||!cvs.height)return;
-    var uses=placed(),seen=version+'/'+layerSign()+'/'+uses.map(function(u){return u.m.join()+u.layer;}).join(';'),key=[vOff.x,vOff.y,vScale,cvs.width,cvs.height,seen].join(' '),g=ctx,k=1,x=0,y=0;
+    var uses=placed(),seen=version+'/'+(window.cblFontSetV1||0)+'/'+layerSign()+'/'+uses.map(function(u){return u.m.join()+u.layer;}).join(';'),key=[vOff.x,vOff.y,vScale,cvs.width,cvs.height,seen].join(' '),g=ctx,k=1,x=0,y=0;
     if(!pic||pic.key!==key){
       if(pic&&pic.v===seen&&pic.ms>18&&!pic.now&&pic.w===cvs.width&&pic.h===cvs.height){
         k=vScale/pic.scale;x=vOff.x-pic.x*k;y=vOff.y+cvs.height/2-(pic.y+cvs.height/2)*k;

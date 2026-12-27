@@ -66,7 +66,7 @@ process.stdout.write(JSON.stringify(out));
 PREDICATE = "function cblShapeOwnStyleV1(s){"
 MODULES = {
     # layer panel rows + their install() on every layer-panel click/change
-    "panel": (["function cblWeightPxV1(raw,l){", "function cblIsBlockChildV1(s){", "function applyLayerToShapes(l){if(!l)return;normalizeLayer(l);"], "applyLayerToShapes(layers[1]);"),
+    "panel": (["function cblWeightPxV1(raw,l){", "function cblIsBlockChildV1(s){", "function applyLayerToShapes(l,only){if(!l)return;"], "applyLayerToShapes(layers[1]);"),
     # top toolbar "current layer colour"
     "toolbar": (["function shapeEachInLayer(layerId, fn){", "function applyLayerStyleToShapes(layer){"],
                 "applyLayerStyleToShapes(layers[1]);"),

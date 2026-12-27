@@ -465,7 +465,7 @@ class CadLayerBlockWiringTests(SimpleTestCase):
         cls.html = _html()
 
     def test_ctrl_a_and_block_insert_use_the_rules(self):
-        self.assertIn("else if(e.key==='a'){e.preventDefault();sel=typeof cblSelectableShapesV1==='function'?cblSelectableShapesV1():shapes.slice();", self.html)
+        self.assertIn("else if(kLower==='a'){e.preventDefault();sel=typeof cblSelectableShapesV1==='function'?cblSelectableShapesV1():shapes.slice();", self.html)
         self.assertIn("if(blkIns.dwg&&typeof cblInsertDwgBlockAtV1==='function'){cblInsertDwgBlockAtV1(blkIns.name,wp);return;}", self.html)
 
     def test_each_drawing_tab_keeps_its_linetypes(self):
