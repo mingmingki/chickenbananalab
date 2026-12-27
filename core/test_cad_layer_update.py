@@ -217,7 +217,9 @@ class CadPropertyPanelWiringTests(SimpleTestCase):
         start = html.index("const wrappedSyncSt = function (key, value) {")
         body = html[start:html.index("wrappedSyncSt.__cblLayerWideWrapped = true;", start)]
         guard = body.index("if (picked.length && (key === \"stroke\" || key === \"lineWidth\" || key === \"dash\"))")
-        self.assertLess(guard, body.index("const l = cblCurrentLayer();"))
+        # With nothing selected it is the look of new objects, never the layer's.
+        self.assertLess(guard, body.index("window.cblNewStyleV1.set(key, value);"))
+        self.assertNotIn("cblCurrentLayer()", body)
         self.assertIn("window.cblSetObjectColorV1(picked, value)", body)
         self.assertIn("cblSetObjectLinetypeV1(picked, value)", body)
 

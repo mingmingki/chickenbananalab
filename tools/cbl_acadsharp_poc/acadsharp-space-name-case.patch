@@ -1,0 +1,13 @@
+--- a/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfBlocksSectionWriter.cs
++++ b/src/ACadSharp/IO/DXF/DxfStreamWriter/DxfBlocksSectionWriter.cs
+@@ -53,7 +53,9 @@
+ 
+ 		private void processEntities(BlockRecord b)
+ 		{
+-			if (b.Name == BlockRecord.ModelSpaceName || b.Name == BlockRecord.PaperSpaceName)
++			// "*MODEL_SPACE" in drawings of some programs
++			if (b.Name.Equals(BlockRecord.ModelSpaceName, System.StringComparison.OrdinalIgnoreCase)
++				|| b.Name.Equals(BlockRecord.PaperSpaceName, System.StringComparison.OrdinalIgnoreCase))
+ 			{
+ 				foreach (Entity e in b.Entities)
+ 				{

@@ -14,7 +14,7 @@ NODE = shutil.which("node")
 def _helper_source():
     html = CAD_HTML.read_text(encoding="utf-8")
     start = html.index("  function cblDxfHasNoModelSpaceEntitiesV1(dxf){")
-    end = html.index("\n  async function cblFreeDwgOpenFileObjectV1(", start)
+    end = html.index("\n  function cblFreeDwgOpenFileObjectV1(", start)
     return html[start:end]
 
 

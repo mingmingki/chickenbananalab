@@ -100,7 +100,7 @@ process.stdout.write(JSON.stringify([cblMisdeclaredUtf8MessageV1(103), cblMisdec
 
     def test_open_shows_it_after_the_other_notices(self):
         html = _html()
-        body = html[html.index("async function cblFreeDwgOpenFileObjectV1(file,handle){"):]
+        body = html[html.index("async function cblFreeDwgOpenCoreV1(file,handle){"):]
         body = body[:body.index("function cblNativeFilePickerSupportedV1(){")]
         notice = body[body.index("var openNotice="):]
         notice = notice[:notice.index(";")]

@@ -212,7 +212,7 @@ class CadDxfOpenEditorTests(SimpleTestCase):
     """
 
     def open_body(self):
-        return _body(_html(), "async function cblFreeDwgOpenFileObjectV1(file,handle){",
+        return _body(_html(), "async function cblFreeDwgOpenCoreV1(file,handle){",
                      "function cblNativeFilePickerSupportedV1(){")
 
     def test_save_target_changes_only_after_the_server_read_the_file(self):

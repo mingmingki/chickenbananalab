@@ -69,7 +69,7 @@ class CadBlockGroupEditorTests(SimpleTestCase):
 
     def run_editor(self, shapes, body, extra=()):
         html = _html()
-        helpers = [_function(html, "function cblSelectionTypeV1(s){"), _between(html, *BLOCK_SECTION)]
+        helpers = [_function(html, "function cblSelectionTypeV1(s){"), _function(html, "function cblEachShapeV1(list,f){"), _between(html, *BLOCK_SECTION)]
         helpers += [_function(html, sig) for sig in extra]
         script = EDITOR_HARNESS % {"shapes": json.dumps(shapes), "helpers": "\n".join(helpers), "body": body}
         run = subprocess.run([NODE, "-e", script], capture_output=True, text=True, timeout=60)

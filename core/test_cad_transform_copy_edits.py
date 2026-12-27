@@ -47,7 +47,7 @@ EDITOR_COMMANDS = ("function mvS(s,dx,dy){", "function cloneJ(x){", "function cb
                    "function cblSetTextRotationV1(s,rad){", "function applyMirror(shps,pt1,pt2){",
                    "function cblRectMapV1(s,f,keepRect){", "function cblRotateShapeV1(s,rad,c){", "function cblScaleShapeV1(s,f,c){",
                    "function cblSelectionTypeV1(s){", "function cblIsBlockChildV1(s){", "function cblBlockKeyV1(s){",
-                   "function cblRekeyCopiedBlocksV1(copies){", "function cblExpandBlockSelectionV1(list,groups){",
+                   "function cblRekeyCopiedBlocksV1(copies){", "function cblEachShapeV1(list,f){", "function cblExpandBlockSelectionV1(list,groups){",
                    "function cblScaleDimTextV1(text,f){")
 
 

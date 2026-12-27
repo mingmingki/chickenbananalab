@@ -688,6 +688,12 @@ internal static partial class Program
             ? root
             : root.TryGetProperty("ops", out var ops) ? ops : throw new InvalidDataException("ops array is required");
         var applied = new List<object>();
+        // The objects made here, by the editor's own id, for the draw order.
+        var made = new Dictionary<string, Entity>(StringComparer.Ordinal);
+        void Made(JsonElement op, Entity entity)
+        {
+            if (op.TryGetProperty("clientShapeId", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } key) made[key] = entity;
+        }
 
         // The ACadSharp reader can decode legacy Korean STYLE names using a
         // different code page than the browser's source DXF.  Restore the
@@ -819,6 +825,7 @@ internal static partial class Program
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
                     SpaceOf(document, op).Entities.Add(entity);
+                    Made(op, entity);
                     applied.Add(new { type, handle = entity.Handle.ToString("X"), dimensionStyle = (entity as Leader)?.Style?.Name });
                     break;
                 }
@@ -828,6 +835,7 @@ internal static partial class Program
                     insert.Layer = ResolveLayer(document, op);
                     ApplyEntityDisplayProperties(document, insert, op);
                     SpaceOf(document, op).Entities.Add(insert);
+                    Made(op, insert);
                     applied.Add(new { type, handle = insert.Handle.ToString("X") });
                     break;
                 }
@@ -835,6 +843,7 @@ internal static partial class Program
                 {
                     var poly = (LwPolyline)NewSimpleEntity(document, op, type)!;
                     SpaceOf(document, op).Entities.Add(poly);
+                    Made(op, poly);
                     applied.Add(new { type, handle = poly.Handle.ToString("X"), points = poly.Vertices.Count });
                     break;
                 }
@@ -843,6 +852,7 @@ internal static partial class Program
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
                     SpaceOf(document, op).Entities.Add(entity);
+                    Made(op, entity);
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
                 }
@@ -853,6 +863,7 @@ internal static partial class Program
                     var sheet = SpaceOf(document, op);
                     bool framed = EnsureSheetFrame(sheet);
                     sheet.Entities.Add(viewport);
+                    Made(op, viewport);
                     applied.Add(new { type, handle = viewport.Handle.ToString("X"), sheetFrame = framed });
                     break;
                 }
@@ -860,6 +871,7 @@ internal static partial class Program
                 {
                     var dimension = CreateDimension(document, op);
                     SpaceOf(document, op).Entities.Add(dimension);
+                    Made(op, dimension);
                     // The visible dimension is its anonymous block.  Build it after
                     // the entity is attached to the document so the written DIMENSION
                     // has its block reference and can be rendered on reload.
@@ -892,6 +904,7 @@ internal static partial class Program
                     var source = FindCopySource(document, op);
                     bool framed = source is Viewport && EnsureSheetFrame(SpaceOf(document, op));
                     var copy = CopyEntity(document, source, SpaceOf(document, op));
+                    Made(op, copy);
                     TransformEntity(copy, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
                     SetView(document, copy, op);
                     ApplyProperties(document, copy, op);
@@ -933,11 +946,15 @@ internal static partial class Program
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
                     break;
                 }
+                case "draw_order":
+                    applied.Add(SetDrawOrder(document, op, made));
+                    break;
                 default:
                     throw new NotSupportedException($"Unsupported edit operation: {type}");
             }
         }
 
+        ForgetRemovedInDrawOrder(document);
         return new { operationCount = applied.Count, applied, loadedLineTypes = LoadedLineTypes.ToArray(), scaledDimensionStyles = ScaledStyles.ToArray() };
     }
 

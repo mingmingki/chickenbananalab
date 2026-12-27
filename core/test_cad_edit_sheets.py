@@ -219,7 +219,7 @@ class CadEditPageTests(SimpleTestCase):
     def test_opening_and_leaving_a_drawing_starts_at_the_model(self):
         """A new or another drawing took the place of the objects of the open sheet."""
         html = _html()
-        for start in ("  function resetNew(){\n", "  async function cblFreeDwgOpenFileObjectV1(file,handle){\n", "  window.cblFreeDwgDetachSourceV1=function(name,options){\n"):
+        for start in ("  function resetNew(){\n", "  function cblFreeDwgOpenFileObjectV1(file,handle){\n", "  window.cblFreeDwgDetachSourceV1=function(name,options){\n"):
             with self.subTest(start=start.strip()):
                 self.assertEqual(html.count(start), 1)
                 body = html[html.index(start) + len(start):]

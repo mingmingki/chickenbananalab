@@ -112,7 +112,7 @@ MINSERT는 실제 DWG object type이 MINSERT일 때만 `WasReadAsMInsert`를 설
 AC1018 문자열은 도면 코드페이지로 저장된다. ANSI_1252 도면의 한글처럼 코드페이지에
 없는 문자는 원래 `?`로 바뀌었다. 이 패치는 AutoCAD와 같이 `\U+XXXX`로 쓰고, DWG를
 읽을 때 다시 문자로 푼다(DXF는 서버 열기 API가 푼다). XRECORD·확장데이터 문자열은
-길이를 글자 수로 적으므로 예전 인코딩(`?`)을 그대로 쓴다. U+FFFD(읽기 실패 표시)와
+문자열마다 코드페이지를 적으므로 따로 다룬다(`acadsharp-xdata-codepage.patch`). U+FFFD(읽기 실패 표시)와
 BMP 밖 문자도 `?`로 남는다. 같은 적용 스크립트가 패치들을 차례로 적용한다.
 
 ## XRECORD·확장데이터 문자열 (`acadsharp-xrecord-text.patch`)
@@ -366,3 +366,24 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 - 패치: ACadSharp의 DWG writer는 3DSOLID와 BODY를 쓰지 않았고(저장이 막혔다), 복제한 객체가 원본의 데이터 목록을 함께 썼다. 와이어
   표시 비트가 빠져 뒤의 값이 한 비트씩 밀렸다. 배치에서 지운 뷰포트를 LAYOUT이 계속 가리켰다.
 - 모양 데이터가 없는 객체와 만든 과정(history)이 든 솔리드는 고치지 않고 거절한다. 솔리드를 새로 만들거나 합치고 깎는 기능은 없다.
+
+## 도면 코드페이지에 없는 확장데이터 글자 (`acadsharp-xdata-codepage.patch`)
+
+문자 스타일은 글꼴 이름("굴림")을 확장데이터에 적는다. ANSI_1252 도면에서는 그 글자가 도면의 코드페이지에 없어 저장할 때 `??`가
+되었고, AutoCAD가 다른 글꼴로 바꿔 보일 수 있었다. 확장데이터와 XRECORD 문자열은 저마다 코드페이지 순번을 가지므로, 이 패치는
+도면의 코드페이지로 쓸 수 없는 문자열만 쓸 수 있는 코드페이지(한글이면 949)로 적는다. `core/test_cad_final_check.py`.
+
+## 그리기 순서 (`Program.DrawOrder.cs`, `draw_order`)
+
+- AutoCAD는 블록의 객체를 handle 순서로 그리고, 블록의 SORTENTSTABLE이 어떤 객체에 다른 순서값을 준다. 편집기는 맨앞으로·맨뒤로를
+  `draw_order {space, moves:[…]}` 하나로 맨 끝에 보낸다. `moves`는 차례대로 한다: `front`, `back`, `over`(`over`에 적은 객체 가운데
+  가장 위의 바로 위, 없으면 맨 아래), `own`(연 도면에서의 자리 `key`, 비면 자기 handle).
+- `ids`는 handle이거나 `#clientShapeId`(이번 저장에서 만든 객체)다. 새 해치는 `over`로 보내 선 아래에 둔다.
+- 움직이지 않은 객체의 순서값은 그대로 두고, 움직인 객체에 이웃 사이의 값을 준다. 자리가 없을 때만 handle들을 새로 나눠 준다.
+- 지운 객체는 순서표에서도 지운다(`ForgetRemovedInDrawOrder`).
+
+## 대문자로 적힌 모형 공간 이름 (`acadsharp-space-name-case.patch`)
+
+어떤 프로그램이 저장한 DWG는 모형 공간 이름이 `*MODEL_SPACE`, 배치 공간 이름이 `*PAPER_SPACE`다. DXF를 쓸 때 대소문자를
+구분해서 비교했기 때문에 이런 도면은 객체가 모두 ENTITIES 대신 블록 안에 적혔고, 화면에는 빈 도면으로 열렸다. 다른 곳처럼
+대소문자를 구분하지 않고 비교한다.
