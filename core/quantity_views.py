@@ -976,6 +976,21 @@ REQUIRED_ARCHITECTURAL = {
 # parking deck alike, so it stands for both unless its name says which part it is
 FOUNDATION_PLAN_NAMES = {"any": ["기초평면도", "기초구조평면도", "기초골조평면도", "기초평면", "FOUNDATIONPLAN"],
                          "unless": ["주차장", "주동", "아파트", "단위세대", "동기초", "상세", "일람표"]}
+# the same for a basement outer wall schedule and a slab schedule named only by their kind
+# ("지하외벽 일람표", "데크상세도 및 슬래브 배근도"): they serve the towers and the parking deck alike
+PART_WORDS = ["주차장", "주동", "아파트", "단위세대", "동"]
+BASEMENT_WALL_SCHEDULE_NAMES = {"any": ["지하외벽일람표", "지하외벽배근도"], "unless": PART_WORDS}
+SLAB_SCHEDULE_NAMES = {"any": ["슬래브배근도", "슬라브배근도", "슬래브일람표", "슬라브일람표"], "unless": PART_WORDS}
+# one parking schedule sheet for every member ("주차장 일람표,배근도")
+PARKING_SCHEDULE_NAMES = {"any": ["주차장일람표", "주차장배근도", "주차장구조일람표"], "unless": []}
+# a sheet named only by its kind ("A-301~316 입면도r") is the buildings' own one
+SHEET_CODE_RE = re.compile(r"^(?:(?:XREF|XR)[-_ ]*|[A-Za-z]{0,4}[-_ ]?\d[\dA-Za-z~,.\-_ ]*[\s_]+)", re.I)
+SHEET_REVISION_RE = re.compile(r"(\s*\([^)]*\)|[-_ ]?(?:rev\d*|r|o|수정|최종|보완)|[-_ ]\d+)+$", re.I)
+
+
+def _bare_sheet_name(filename):
+    stem = os.path.splitext(os.path.basename(unicodedata.normalize("NFC", filename or "")))[0].strip()
+    return SHEET_REVISION_RE.sub("", SHEET_CODE_RE.sub("", stem)).replace(" ", "")
 
 CAD_PRECHECK_STRUCTURAL_ITEMS = [
     {"key": "general_spec", "name": "구조일반사항 / 구조설계개요",
@@ -1004,13 +1019,16 @@ CAD_PRECHECK_STRUCTURAL_ITEMS = [
      "content_any": ["기둥", "COLUMN", "일람표"]},
     {"key": "parking_column_schedule", "name": "지하주차장 기둥일람표",
      "filename_all_groups": [["주차장"], ["기둥"], ["일람표", "배근도"]],
+     "filename_shared": PARKING_SCHEDULE_NAMES,
      "content_any": ["주차장", "기둥", "COLUMN", "일람표"]},
     {"key": "building_wall_schedule", "name": "주동 벽체·전단벽·지하외벽 일람표/배근도",
-     "filename_all_groups": [["벽체", "전단벽", "지하외벽"], ["일람표", "배근도"]],
+     "filename_all_groups": [["벽체", "전단벽", "지하외벽", "벽일람표", "벽배근도"], ["일람표", "배근도"]],
      "filename_exclude": ["주차장"],
+     "filename_shared": BASEMENT_WALL_SCHEDULE_NAMES,
      "content_any": ["벽체", "전단벽", "지하외벽", "WALL"]},
     {"key": "parking_wall_schedule", "name": "지하주차장 벽체·지하외벽 일람표/배근도",
-     "filename_all_groups": [["주차장"], ["벽체", "전단벽", "지하외벽"], ["일람표", "배근도"]],
+     "filename_all_groups": [["주차장"], ["벽체", "전단벽", "지하외벽", "벽일람표", "벽배근도"], ["일람표", "배근도"]],
+     "filename_shared": [BASEMENT_WALL_SCHEDULE_NAMES, PARKING_SCHEDULE_NAMES],
      "content_any": ["주차장", "벽체", "지하외벽", "WALL"]},
     {"key": "building_beam_schedule", "name": "주동 보 일람표",
      "filename_all_groups": [["보일람표", "보 일람표", "보배근도", "보 배근도"],
@@ -1019,20 +1037,24 @@ CAD_PRECHECK_STRUCTURAL_ITEMS = [
      "content_any": ["보일람표", "보 일람표", "BEAM", "배근"]},
     {"key": "parking_beam_schedule", "name": "지하주차장 보 일람표",
      "filename_all_groups": [["주차장"], ["보일람표", "보 일람표", "보배근도", "보 배근도"]],
+     "filename_shared": PARKING_SCHEDULE_NAMES,
      "content_any": ["주차장", "보일람표", "BEAM", "배근"]},
     {"key": "building_slab_rebar", "name": "주동 슬래브 배근도",
      "filename_all_groups": [["슬래브", "슬라브"], ["배근도", "일람표"], ["아파트", "주동", "단위세대", "동"]],
      "filename_exclude": ["주차장"],
+     "filename_shared": SLAB_SCHEDULE_NAMES,
      "content_any": ["슬래브", "슬라브", "SLAB", "배근"]},
     {"key": "parking_slab_rebar", "name": "지하주차장 슬래브 배근도",
      "filename_all_groups": [["주차장"], ["슬래브", "슬라브"], ["배근도", "일람표"]],
+     "filename_shared": [SLAB_SCHEDULE_NAMES, PARKING_SCHEDULE_NAMES],
      "content_any": ["주차장", "슬래브", "슬라브", "SLAB", "배근"]},
 ]
 
 CAD_PRECHECK_ARCHITECTURAL_ITEMS = [
     {"key": "building_plans", "name": "주동 평면도",
-     "filename_all_groups": [["평면도"], ["주동", "동평면"]],
+     "filename_all_groups": [["평면도"], ["주동", "동평면", "연결평면"]],
      "filename_exclude": ["구조", "주차장", "코아", "코어", "부대시설"],
+     "filename_bare": ["평면도", "층평면도", "전층평면도"],
      "content_any": ["주동", "동평면", "FLOOR PLAN"]},
     {"key": "unit_plans", "name": "단위세대 평면도",
      "filename_all_groups": [["평면도"], ["단위세대"]],
@@ -1040,16 +1062,20 @@ CAD_PRECHECK_ARCHITECTURAL_ITEMS = [
      "content_any": ["단위세대", "평면도", "FLOOR PLAN"]},
     {"key": "building_elevations", "name": "주동 입면도",
      "filename_any": ["동입면도", "주동입면도", "주동 입면도"],
+     "filename_bare": ["입면도", "전체입면도"],
      "content_any": ["입면도", "ELEVATION"]},
     {"key": "building_sections", "name": "주동 단면도",
      "filename_all_groups": [["단면도"], ["주동", "동단면", "주단면"]],
      "filename_exclude": ["코아", "코어", "주차장", "부대시설"],
+     "filename_bare": ["단면도", "전체단면도"],
      "content_any": ["단면도", "SECTION"]},
     {"key": "core_plans", "name": "코어 확대평면도",
-     "filename_all_groups": [["코아", "코어"], ["평면도"]],
+     "filename_all_groups": [["코아", "코어", "계단실"], ["평면도", "평면상세", "확대평면", "코아상세", "코어상세"]],
+     "filename_exclude": ["주차장", "부대시설", "근린"],
      "content_any": ["코아", "코어", "CORE", "평면도", "PLAN"]},
     {"key": "core_sections", "name": "코어 단면도",
-     "filename_all_groups": [["코아", "코어"], ["단면도"]],
+     "filename_all_groups": [["코아", "코어", "계단실"], ["단면도", "단면상세", "코아상세", "코어상세"]],
+     "filename_exclude": ["주차장", "부대시설", "근린"],
      "content_any": ["코아", "코어", "CORE", "단면도", "SECTION"]},
     {"key": "parking_plans", "name": "지하주차장 평면도",
      "filename_all_groups": [["주차장"], ["평면도"]],
@@ -1062,7 +1088,9 @@ CAD_PRECHECK_ARCHITECTURAL_ITEMS = [
      "filename_all_groups": [["램프", "경사로"], ["평면", "단면", "상세"]],
      "content_any": ["램프", "경사로", "RAMP"]},
     {"key": "amenity_drawings", "name": "부대시설 평면·입면·단면도",
-     "filename_all_groups": [["부대시설", "경비실"], ["평", "입", "단면"]],
+     "filename_all_groups": [["부대시설", "부대복리", "경비실", "관리사무소", "주민공동", "경로당", "보육시설",
+                              "어린이집", "작은도서관"]],
+     "filename_exclude": ["면적", "일람표", "마감표", "성능", "배치", "구조"],
      "content_any": ["부대시설", "경비실", "평면도", "입면도", "단면도"],
      "content_components": [["평면도", "PLAN"], ["입면도", "ELEVATION"], ["단면도", "SECTION"]]},
     {"key": "finish_schedule", "name": "실내재료마감표",
@@ -1200,9 +1228,12 @@ def _cad_source_folder(upload_name, member_path):
 
 def _cad_item_matches(record, item):
     filename_norm = _normalize_for_match(record["filename"])
-    shared = item.get("filename_shared")
-    if shared and any(_normalize_for_match(word) in filename_norm for word in shared["any"]) and not any(
-            _normalize_for_match(word) in filename_norm for word in shared["unless"]):
+    shared = item.get("filename_shared") or []
+    for names in shared if isinstance(shared, list) else [shared]:
+        if any(_normalize_for_match(word) in filename_norm for word in names["any"]) and not any(
+                _normalize_for_match(word) in filename_norm for word in names["unless"]):
+            return True
+    if item.get("filename_bare") and _bare_sheet_name(record["filename"]) in item["filename_bare"]:
         return True
     if any(_normalize_for_match(word) in filename_norm for word in item.get("filename_exclude", [])):
         return False

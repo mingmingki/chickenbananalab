@@ -299,6 +299,62 @@ class CadPrecheckRegressionTests(SimpleTestCase):
         self.assertNotIn("S03-002 기초평면도.dwg", found["parking_structure_plan"])
         self.assertNotIn("S03-002 기초평면도.dwg", found["building_structure_plan"])
 
+    def test_generic_wall_slab_and_core_names_of_a_real_set_are_found(self):
+        # the same set: "동 벽 일람표", one "지하외벽 일람표" and one deck slab sheet for both parts,
+        # "코어 평면상세도" and "계단실 단면상세도" for the cores
+        names = [
+            "S02-401~403 동 벽 일람표.dwg",
+            "S03-401~403 지하외벽 일람표.dwg",
+            "S03-701~703 데크상세도 및 슬래브 배근도.dwg",
+            "S03-601 벽체 상세도.dwg",
+            "A01-106~008 코어 면적산출표.dwg",
+            "A02-601~620 코어 평면상세도.dwg",
+            "A02-604~621 계단실 단면상세도(전체동별).dwg",
+            "A03-114 주차장 계단실 확대 평,단면상세도.dwg",
+        ]
+        uploaded = self._zip("오정.zip", [(f"01. 도면/{name}", name.encode()) for name in names])
+        with patch("core.quantity_views._parse_precheck_candidates", return_value=({}, set(), False)):
+            result = _build_cad_precheck([uploaded])
+        found = {item["key"]: [f["filename"] for f in item["files"]]
+                 for item in result["structural_checklist"] + result["architectural_checklist"]}
+        self.assertEqual(found["building_wall_schedule"], ["S02-401~403 동 벽 일람표.dwg", "S03-401~403 지하외벽 일람표.dwg"])
+        self.assertEqual(found["parking_wall_schedule"], ["S03-401~403 지하외벽 일람표.dwg"])
+        self.assertEqual(found["building_slab_rebar"], ["S03-701~703 데크상세도 및 슬래브 배근도.dwg"])
+        self.assertEqual(found["parking_slab_rebar"], ["S03-701~703 데크상세도 및 슬래브 배근도.dwg"])
+        self.assertEqual(found["core_plans"], ["A02-601~620 코어 평면상세도.dwg"])
+        self.assertEqual(found["core_sections"], ["A02-604~621 계단실 단면상세도(전체동별).dwg"])
+
+    def test_a_set_named_by_kind_only_is_found(self):
+        # another real set: one parking schedule sheet for every member, "연결평면도", "입면도r",
+        # "코아상세도r", amenity sheets named by the facility
+        names = [
+            "S-651~659 주차장 일람표,배근도(수정).dwg",
+            "A-201~274 연결평면도r.dwg",
+            "A-301~316 입면도r.dwg",
+            "A-321 단지북측면입면도r.dwg",
+            "A-351~358 동단면도r.dwg",
+            "A-501~516 101 102동 코아상세도r.dwg",
+            "A-061~063 코어면적산출표.dwg",
+            "A-1600 207동 경비실.dwg",
+            "A-071~074A 부대시설면적산정표.dwg",
+            "A-1001 실내재료마감표(부대시설)o.dwg",
+            "S-201~233 101동 연결구조평면도o.dwg",
+        ]
+        uploaded = self._zip("구미.zip", [(f"도면/{name}", name.encode()) for name in names])
+        with patch("core.quantity_views._parse_precheck_candidates", return_value=({}, set(), False)):
+            result = _build_cad_precheck([uploaded])
+        found = {item["key"]: [f["filename"] for f in item["files"]]
+                 for item in result["structural_checklist"] + result["architectural_checklist"]}
+        for key in ("parking_column_schedule", "parking_wall_schedule", "parking_beam_schedule", "parking_slab_rebar"):
+            self.assertEqual(found[key], ["S-651~659 주차장 일람표,배근도(수정).dwg"], key)
+        self.assertEqual(found["building_column_schedule"], [])
+        self.assertEqual(found["building_plans"], ["A-201~274 연결평면도r.dwg"])
+        self.assertEqual(found["building_elevations"], ["A-301~316 입면도r.dwg"])
+        self.assertEqual(found["building_sections"], ["A-351~358 동단면도r.dwg"])
+        self.assertEqual(found["core_plans"], ["A-501~516 101 102동 코아상세도r.dwg"])
+        self.assertEqual(found["core_sections"], ["A-501~516 101 102동 코아상세도r.dwg"])
+        self.assertEqual(found["amenity_drawings"], ["A-1600 207동 경비실.dwg"])
+
     def test_a_foundation_plan_naming_its_part_stays_with_that_part(self):
         for filename, found_key, missing_key in (("S-201 동기초 구조평면도.dwg", "building_foundation_plan", "parking_foundation_plan"),
                                                  ("S-501 지하주차장 기초평면도.dwg", "parking_foundation_plan", "building_foundation_plan")):
