@@ -44,6 +44,7 @@ LAYER = {"id": 2, "name": "TC", "color": "#00aa55", "lineType": "DASHED", "linet
          "cblLineType": "DASHED", "cblRawLineType": "DASHED", "lineWidth": 3}
 
 HARNESS = """
+var window = globalThis;
 var shapes = %(shapes)s, layers = [{id:1,name:'0',color:'#ffffff'}, %(layer)s];
 function getShapes(){ return shapes; }
 function getLayers(){ return layers; }
@@ -75,8 +76,9 @@ MODULES = {
                      "shapes.forEach(function(s){ cblApplyLayerToShape(s, layers[1]); });"),
 }
 
-OWN = {"tc", "aci", "child_own"}
-FOLLOW = {"bylayer", "byblock", "drawn", "own_lt_lw", "child_bylayer"}
+# A ByBlock object that is not in a block has no colour of the layer either (white in AutoCAD).
+OWN = {"tc", "aci", "child_own", "byblock"}
+FOLLOW = {"bylayer", "drawn", "own_lt_lw", "child_bylayer"}
 
 
 @skipUnless(NODE, "node is required to execute the CAD layer helpers")
@@ -100,6 +102,7 @@ class CadLayerKeepsOwnStyleTests(SimpleTestCase):
                 self.assertEqual(out["tc"]["stroke"], "#3b82f6")
                 self.assertEqual(out["aci"]["stroke"], "#ff0000")
                 self.assertEqual(out["child_own"]["stroke"], "#00ff00")
+                self.assertEqual(out["byblock"]["stroke"], "#8844cc")
                 self.assertEqual(out["other_layer"]["stroke"], "#ffffff")
 
     def test_every_layer_module_keeps_own_linetype_and_lineweight(self):

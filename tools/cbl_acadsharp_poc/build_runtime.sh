@@ -30,6 +30,7 @@ for rid in osx-arm64 linux-x64; do
     -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false \
     -p:LangVersion=preview -p:TargetFramework=net9.0 \
     -p:ACadSharpSourceRoot="$acadsharp_root" --nologo --no-restore \
+    -p:PathMap="$project_root=/_/site%2C$acadsharp_root=/_/acadsharp" \
     -p:PublishDir="$publish_dir/"
   cp "$publish_dir/CblAcadSharpPoc" "$target_dir/CblAcadSharpPoc.bin"
   chmod +x "$target_dir/CblAcadSharpPoc.bin"

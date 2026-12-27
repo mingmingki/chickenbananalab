@@ -8465,13 +8465,13 @@ def _cbl_build_original_source_layer_manifest_v1(report, dxf_text=""):
             "blockHandle": str(block.get("handle") or ""), "blockName": str(block.get("name") or ""),
         }
         entity_rows.append(row)
-        if row["entityType"].upper() == "INSERT":
+        if row["entityType"].upper() in ("INSERT", "MINSERT"):
             ins = item.get("insert") if isinstance(item.get("insert"), dict) else {}
             inserts.append({
                 "insertHandle": row["handle"], "referencedBlockHandle": row["blockHandle"],
                 "referencedBlockName": row["blockName"], "parentInsertHandle": None,
                 "layer": row["layerName"], "rawAci": row["rawAci"], "trueColor": row["trueColor"],
-                "rotation": ins.get("rotation"), "scale": ins.get("scale"),
+                "linetype": row["linetype"], "rotation": ins.get("rotation"), "scale": ins.get("scale"),
             })
     return {
         "schema": "cbl-original-source-layer-manifest-v1", "source": "acadsharp-original-dwg",
@@ -8598,6 +8598,8 @@ def cblcad_free_dwg_local_api(request):
                     detail = run.stderr.decode("utf-8", errors="replace")[-1200:]
                     _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_LOCAL endpoint=free-dwg-local event=convert_failed bytes=%s detail=%s",
                                              len(upload_data), detail[-600:])
+                    if b"No space left" in run.stderr or b"not enough space" in run.stderr:
+                        raise RuntimeError("서버 저장 공간이 잠깐 부족합니다. 잠시 뒤 다시 열어 주세요.")
                     raise _CBLUnreadableDrawing("이 도면은 열 수 없습니다. 파일이 손상됐는지 확인해 주세요. "
                                                 "AutoCAD에서 RECOVER로 고치거나 다른 버전으로 다시 저장하면 열릴 수 있습니다.")
                 dxf_bytes = output.read_bytes()
@@ -9488,6 +9490,7 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
         "add_point": "POINT",
         "add_insert": "INSERT",
         "add_viewport": "VIEWPORT",
+        "add_solid": "SOLID3D",
     }
     def dimension_block_counts(op):
         """What the writer puts in the block of a dimension: the editor's picture of it."""

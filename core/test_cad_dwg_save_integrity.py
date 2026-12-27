@@ -307,7 +307,7 @@ class CadEditorCommandTests(SimpleTestCase):
         return json.loads(run.stdout)
 
     def test_mirror_reverses_arcs_and_polyline_bulges_and_moves_text(self):
-        result = self.run_editor(["function applyMirror(shps,pt1,pt2){"], """
+        result = self.run_editor(["function applyMirror(shps,pt1,pt2){", "function cblIsBlockChildV1(s){"], """
             var out = applyMirror([
               {type:'arc', cx:100, cy:0, r:10, a1:0, a2:Math.PI/2},
               {type:'polyline', pts:[{x:0,y:0,bulge:1},{x:10,y:0}]},

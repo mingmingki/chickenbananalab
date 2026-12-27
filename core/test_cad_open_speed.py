@@ -19,8 +19,9 @@ class CadOpenSpeedTests(SimpleTestCase):
 
     def test_style_resolution_builds_its_maps_once_per_manifest(self):
         html = _html()
-        resolve = html[html.index(" function resolve(a){a=a||{};"):]
-        resolve = resolve[:resolve.index("\n")]
-        self.assertIn("maps=mapsOf(m)", resolve)
-        self.assertNotIn("layersOf(m)", resolve)
+        module = html[html.index(" function mapsOf(m){"):]
+        module = module[module.index(" // The references, dimensions and leaders an object is drawn by"):]
+        module = module[:module.index("</script>")]
+        self.assertIn("mapsOf(", module)
+        self.assertNotIn("layersOf(", module)
         self.assertIn("var manifestMaps=typeof WeakMap==='function'?new WeakMap():null;", html)

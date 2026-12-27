@@ -7,7 +7,7 @@ namespace CblAcadSharpPoc;
 
 // The ACIS data of a 3DSOLID, BODY or REGION, as SAT text or as SAB binary: enough of it
 // to place the body somewhere else (its transform record) and to draw its edges.
-internal sealed class AcisBody
+internal sealed partial class AcisBody
 {
     // 'n' number, 'p' reference to a record, 'b' logical, 'w' word or string, '{' and '}'.
     private readonly record struct Token(char Kind, double Number, string Text, int At, int End);
@@ -329,10 +329,15 @@ internal sealed class AcisBody
     // ---- drawing ----
 
     // The edges of the body as lines through points, with the outlines of its round faces.
-    public List<List<XYZ>> Lines()
+    public List<List<XYZ>> Lines() => Lines(null).Select(line => line.Points).ToList();
+
+    // For pictures from the side: the edges (View -1) and, for each direction the body is
+    // looked at from, the outlines its round faces have there; with no direction the lines
+    // that run along those faces.
+    public List<(int View, List<XYZ> Points)> Lines(IReadOnlyList<XYZ>? views)
     {
         var place = Placed();
-        var lines = new List<List<XYZ>>();
+        var lines = new List<(int View, List<XYZ> Points)>();
         var seen = new HashSet<Entry>();
         var queue = new Queue<Entry>();
         void Reach(Entry? e) { if (e != null && seen.Add(e)) queue.Enqueue(e); }
@@ -350,9 +355,44 @@ internal sealed class AcisBody
             foreach (var next in entry.Pointers.Select(At))
                 if (next?.Name is "lump" or "shell" or "subshell" or "wire" or "face" or "loop" or "coedge" or "edge") Reach(next);
         }
-        foreach (var line in edges.Values) if (line is { Count: > 1 }) lines.Add(line);
-        foreach (var face in seen.Where(e => e.Name == "face")) lines.AddRange(FaceLines(face, edges, place));
-        return lines.Select(line => line.Select(place.Point).ToList()).ToList();
+        // A direction, seen from the body.
+        XYZ Own(XYZ d) => new XYZ(place.R[0] * d.X + place.R[1] * d.Y + place.R[2] * d.Z, place.R[3] * d.X + place.R[4] * d.Y + place.R[5] * d.Z, place.R[6] * d.X + place.R[7] * d.Y + place.R[8] * d.Z).Normalize();
+        var soft = SoftEdges(seen);
+        foreach (var (edge, line) in edges)
+        {
+            if (line is not { Count: > 1 }) continue;
+            if (!soft.TryGetValue(edge, out var sides)) { lines.Add((-1, line)); continue; }
+            bool Turns(XYZ from) => sides.A.Dot(from) > 0 != sides.B.Dot(from) > 0;
+            if (views is { Count: > 0 }) { for (int i = 0; i < views.Count; i++) if (Turns(Own(views[i]))) lines.Add((i, line)); }
+            else if (Turns(Own(XYZ.AxisZ))) lines.Add((-1, line));
+        }
+        foreach (var face in seen.Where(e => e.Name == "face"))
+        {
+            if (views == null || views.Count == 0) lines.AddRange(FaceLines(face, edges, Own(XYZ.AxisZ), views != null).Select(line => (-1, line)));
+            else for (int i = 0; i < views.Count; i++) lines.AddRange(FaceLines(face, edges, Own(views[i]), false).Select(line => (i, line)));
+        }
+        return lines.Select(line => (line.View, line.Points.Select(place.Point).ToList())).ToList();
+    }
+
+    // Edges where two flat faces meet almost straight, in a body with many of them: a round
+    // face in facets.  Only its outline is drawn.
+    private Dictionary<Entry, (XYZ A, XYZ B)> SoftEdges(HashSet<Entry> seen)
+    {
+        var result = new Dictionary<Entry, (XYZ A, XYZ B)>();
+        var faces = seen.Where(e => e.Name == "face").ToList();
+        if (faces.Count <= 40) return result;
+        var sides = new Dictionary<Entry, List<XYZ>>();
+        foreach (var face in faces)
+        {
+            var surface = Next(face, n => n.EndsWith("surface", StringComparison.Ordinal));
+            if (surface?.Name != "plane-surface" || surface.Values is not { Length: >= 6 } v) continue;
+            int at = face.Tokens.FindIndex(t => t.Kind == 'p' && ReferenceEquals(At((int)t.Number), surface));
+            var normal = Vector(v, 3).Normalize() * (face.Tokens.Skip(at + 1).FirstOrDefault(t => t.Kind == 'b').Number == 1 ? -1 : 1);
+            foreach (var edge in FaceEdges(face)) { if (!sides.TryGetValue(edge, out var list)) sides[edge] = list = new(); list.Add(normal); }
+        }
+        foreach (var (edge, list) in sides)
+            if (list.Count == 2 && list[0].Dot(list[1]) > 0.975) result[edge] = (list[0], list[1]);
+        return result;
     }
 
     private static XYZ Vector(double[] v, int at) => new(v[at], v[at + 1], v[at + 2]);
@@ -489,14 +529,13 @@ internal sealed class AcisBody
     }
 
     // A round face shows more than its edges: the outline of a ball, a ring, a pipe or a cone.
-    private IEnumerable<List<XYZ>> FaceLines(Entry face, Dictionary<Entry, List<XYZ>?> edges, Place place)
+    private IEnumerable<List<XYZ>> FaceLines(Entry face, Dictionary<Entry, List<XYZ>?> edges, XYZ up, bool along)
     {
         var surface = Next(face, n => n.EndsWith("surface", StringComparison.Ordinal));
         if (surface == null || surface.Name is not ("sphere-surface" or "torus-surface" or "cone-surface")) yield break;
         var v = surface.Values;
         var bounds = FaceEdges(face).Select(e => edges.GetValueOrDefault(e)).Where(p => p is { Count: > 1 }).Select(p => p!).ToList();
-        // Up, seen from the body.
-        var up = new XYZ(place.R[2], place.R[5], place.R[8]).Normalize();
+        // up: where it is seen from; along: from anywhere, with lines along the face.
         if (surface.Name == "sphere-surface")
         {
             if (v.Length < 4 || bounds.Count > 0) yield break;
@@ -527,7 +566,7 @@ internal sealed class AcisBody
             double grow = sine / cosine / length;
             XYZ On(double u, double h) => c + n * h + (major * Math.Cos(u) + minor * Math.Sin(u)) * (1 + h * grow);
             var angles = new List<double>();
-            if (Math.Abs(sine) > 1e-9) angles.AddRange(new[] { 0, Math.PI / 2, Math.PI, 3 * Math.PI / 2 });
+            if (along || Math.Abs(sine) > 1e-9) angles.AddRange(new[] { 0, Math.PI / 2, Math.PI, 3 * Math.PI / 2 });
             else if (Math.Abs(n.Dot(up)) < 1 - 1e-9)
             {
                 // Where a pipe turns away from the view from above.

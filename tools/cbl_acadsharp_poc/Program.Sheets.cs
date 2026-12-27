@@ -94,6 +94,15 @@ internal static partial class Program
         viewport.ViewHeight = view;
         if (op.TryGetProperty("viewCenter", out _)) { var c = ReadPoint(op, "viewCenter"); viewport.ViewCenter = new XY(c.X, c.Y); }
         if (op.TryGetProperty("twist", out _)) viewport.TwistAngle = NormalizeAngle(ReadDouble(op, "twist", viewport.TwistAngle));
+        // Where the model is looked at from; a camera stays as it is otherwise.
+        if (op.TryGetProperty("viewDirection", out _))
+        {
+            var direction = ReadPoint(op, "viewDirection");
+            if (!double.IsFinite(direction.X + direction.Y + direction.Z) || direction.GetLength() < 1e-12) throw new InvalidDataException("viewport without a direction");
+            viewport.ViewDirection = direction;
+            viewport.ViewTarget = op.TryGetProperty("viewTarget", out _) ? ReadPoint(op, "viewTarget") : viewport.ViewTarget;
+            viewport.Status &= ~ViewportStatusFlags.PerspectiveMode;
+        }
         void Flag(string name, ViewportStatusFlags flag, bool whenTrue)
         {
             if (!op.TryGetProperty(name, out var value) || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
@@ -139,6 +148,15 @@ internal static partial class Program
         solid.Point = m.Point(solid.Point) + new XYZ(0, 0, dz);
     }
 
+    // "lift": how much higher a solid lies now than its transform puts it.
+    private static void Lift(Entity entity, JsonElement op)
+    {
+        double lift = ReadDouble(op, "lift", 0);
+        if (lift == 0) return;
+        if (entity is not ModelerGeometry solid) throw new NotSupportedException($"Lift is not supported for {entity.GetType().Name}");
+        PlaceSolid(solid, new Similarity(1, 0, 0, 1, 0, 0), lift);
+    }
+
     private const string WiresAppId = "CBL_WIRES";
 
     // For the editor's picture (--wires): objects the DXF writer leaves out or writes as
@@ -148,28 +166,46 @@ internal static partial class Program
     {
         AttachStoredAcis(document);
         int drawn = 0;
+        var sides = SideViews(document);
         long left = 2_000_000; // points the picture may hold: a damaged file does not fill the memory
+        long exact = 12_000_000; // letters the exact shapes of solids may take
         foreach (var space in document.BlockRecords.ToList())
             foreach (var entity in space.Entities.Where(x => x is ModelerGeometry or Mesh or PolyfaceMesh or PolygonMesh).ToList())
             {
                 var kind = entity switch { Solid3D => "3DSOLID", Region => "REGION", CadBody => "BODY", Mesh => "MESH", PolyfaceMesh => "POLYFACE", _ => "POLYGONMESH" };
                 var handle = entity.Handle;
                 List<List<XYZ>> lines;
+                List<(int View, List<XYZ> Points)> deep = new();
+                string? shape = null, why = null;
                 try
                 {
                     lines = PlanLines(WiresOf(entity));
-                    long size = lines.Sum(line => line.Count + 6L);
+                    // The faces of a solid, for joining and cutting it in the editor.
+                    if (entity is Solid3D { AcisData.Length: > 0 } body)
+                    {
+                        try { shape = new AcisBody(body.AcisData).Brep(out why); }
+                        catch (Exception ex) when (ex is not OutOfMemoryException) { why = "unreadable"; }
+                        if (shape != null && (shape.Length > 1_500_000 || shape.Length > exact)) { shape = null; why = "too large"; }
+                        exact -= shape?.Length ?? 0;
+                    }
+                    deep = SideLines(entity, ReferenceEquals(space, document.ModelSpace) ? sides : Array.Empty<XYZ>());
+                    long size = lines.Sum(line => line.Count + 6L), more = deep.Sum(line => line.Points.Count * 2 + 9L);
                     if (size > left) throw new InvalidDataException("too many lines");
                     left -= size;
+                    // Lines for views from the side only when sheets look from there, or while there is room.
+                    if (more <= (sides.Count > 0 ? left : left / 4)) left -= more; else deep = new();
                 }
                 // The drawing opens without the picture of this one object.
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
                     notifications.Add(new { phase = "wires", type = "Warning", Message = $"No picture of {kind} {Hex(handle)}: {ex.Message}", exception = (string?)null });
                     lines = new();
+                    deep = new();
+                    shape = null;
                 }
+                bool first = true;
                 if (lines.Count == 0 && entity is not ModelerGeometry) continue;
-                foreach (var line in lines)
+                foreach (var (view, line) in lines.Select(line => (View: -2, Points: line)).Concat(deep))
                 {
                     var wire = new LwPolyline(line.Select(p => new LwPolyline.Vertex(p.X, p.Y)))
                     {
@@ -178,12 +214,51 @@ internal static partial class Program
                     };
                     if (!document.AppIds.Contains(WiresAppId)) document.AppIds.Add(new AppId(WiresAppId));
                     space.Entities.Add(wire);
-                    wire.ExtendedData.Add(document.AppIds[WiresAppId], new ExtendedDataRecord[] { new ExtendedDataString(kind), new ExtendedDataString(Hex(handle)) });
+                    var marks = new List<ExtendedDataRecord> { new ExtendedDataString(kind), new ExtendedDataString(Hex(handle)) };
+                    if (first && entity is Solid3D)
+                    {
+                        // Its exact shape on the first line, in pieces; or why there is none.
+                        first = false;
+                        marks.Add(new ExtendedDataString("BREP"));
+                        if (shape == null) marks.Add(new ExtendedDataString("!" + (why ?? "no data")));
+                        else for (int i = 0; i < shape.Length; i += 240) marks.Add(new ExtendedDataString(shape.Substring(i, Math.Min(240, shape.Length - i))));
+                    }
+                    if (view > -2)
+                    {
+                        // For viewports from the side only: the direction (0 0 0: any), then the height of each point.
+                        var from = view < 0 ? XYZ.Zero : sides[view];
+                        marks.Add(new ExtendedDataString("3D"));
+                        foreach (double z in new[] { from.X, from.Y, from.Z }.Concat(line.Select(p => p.Z))) marks.Add(new ExtendedDataReal(z));
+                    }
+                    wire.ExtendedData.Add(document.AppIds[WiresAppId], marks);
                 }
                 if (entity is not ModelerGeometry) space.Entities.Remove(entity);
                 if (lines.Count > 0) drawn++;
             }
         return drawn;
+    }
+
+    // The directions the sheets look at the model from other than from above.
+    private static List<XYZ> SideViews(CadDocument document)
+    {
+        var views = new List<XYZ>();
+        foreach (var viewport in document.BlockRecords.SelectMany(x => x.Entities).OfType<Viewport>())
+        {
+            var d = viewport.ViewDirection;
+            if (!double.IsFinite(d.X + d.Y + d.Z) || d.GetLength() < 1e-12) continue;
+            d = d.Normalize();
+            if (d.Z > 1 - 1e-12 && (viewport.Status & ViewportStatusFlags.PerspectiveMode) == 0) continue;
+            if (views.Count < 24 && !views.Any(x => x.DistanceFrom(d) < 1e-9)) views.Add(d);
+        }
+        return views;
+    }
+
+    private static List<(int View, List<XYZ> Points)> SideLines(Entity entity, IReadOnlyList<XYZ> sides)
+    {
+        var lines = entity is ModelerGeometry solid
+            ? solid.AcisData is { Length: > 0 } ? new AcisBody(solid.AcisData).Lines(sides) : new()
+            : WiresOf(entity).Select(line => (View: -1, Points: line)).ToList();
+        return lines.Where(line => line.Points.Count > 1 && line.Points.All(p => double.IsFinite(p.X + p.Y + p.Z))).ToList();
     }
 
     private static List<List<XYZ>> WiresOf(Entity entity)
