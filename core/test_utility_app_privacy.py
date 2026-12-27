@@ -11,7 +11,7 @@ class UtilityAppPrivacyTests(SimpleTestCase):
         return self.client.get(f"/privacy/{slug}/", HTTP_HOST="www.abchickend.com")
 
     def test_every_app_has_a_complete_page(self):
-        self.assertEqual(set(APP_PRIVACY_POLICIES), {"converter", "teleprompter", "invoice"})
+        self.assertEqual(set(APP_PRIVACY_POLICIES), {"converter", "teleprompter", "invoice", "voice", "drawing", "planner"})
         for slug, policy in APP_PRIVACY_POLICIES.items():
             with self.subTest(slug):
                 self.assertEqual(reverse("utility_app_privacy", args=[slug]), f"/privacy/{slug}/")

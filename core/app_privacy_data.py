@@ -79,4 +79,85 @@ APP_PRIVACY_POLICIES = {
             ),
         ],
     },
+    "voice": {
+        "brand": "ABCHICKEND VOICE PRO",
+        "effective_en": "December 27, 2026",
+        "effective_ko": "2026년 12월 27일",
+        "facts": [
+            (
+                "Recordings and sound files you open",
+                "Stored on your device. They leave it only when you share, export or back them up yourself.",
+                "녹음과 이용자가 연 소리 파일",
+                "기기 안에 저장합니다. 이용자가 직접 공유하거나 내보내거나 백업할 때만 밖으로 나갑니다.",
+            ),
+            (
+                "Microphone",
+                "Used only while you record. Recording goes on while the screen is locked until you stop it.",
+                "마이크",
+                "녹음하는 동안에만 씁니다. 화면을 잠가도 이용자가 멈출 때까지 녹음을 이어 갑니다.",
+            ),
+            (
+                "Speech, text and summaries",
+                "Speech is turned into text, and texts are summarised, on your device. Speech is never sent to a speech server. Language files are downloaded from Apple when needed.",
+                "말소리, 받아쓴 글, 요약",
+                "말소리를 글로 바꾸고 요약하는 일은 기기 안에서 합니다. 말소리를 음성 인식 서버로 보내지 않습니다. 필요한 언어 파일은 Apple에서 내려받습니다.",
+            ),
+        ],
+    },
+    "drawing": {
+        "brand": "ABCHICKEND DRAWING PRO",
+        "effective_en": "December 27, 2026",
+        "effective_ko": "2026년 12월 27일",
+        "facts": [
+            (
+                "Drawings, layers and texts",
+                "Stored on your device. They leave it only when you share, export or back them up yourself.",
+                "그림, 레이어, 글자",
+                "기기 안에 저장합니다. 이용자가 직접 공유하거나 내보내거나 백업할 때만 밖으로 나갑니다.",
+            ),
+            (
+                "Photos you place in a drawing",
+                "The app only receives the photos you pick, and keeps them inside the drawing.",
+                "그림에 넣은 사진",
+                "이용자가 고른 사진만 받아 그 그림 안에 저장합니다.",
+            ),
+            (
+                "Photos library",
+                "Only used to add a drawing or film when you save it to Photos.",
+                "사진 보관함",
+                "그림이나 영상을 사진에 저장할 때 결과를 넣는 데만 씁니다.",
+            ),
+        ],
+    },
+    "planner": {
+        "brand": "ABCHICKEND PLANNER PRO",
+        "effective_en": "December 27, 2026",
+        "effective_ko": "2026년 12월 27일",
+        "facts": [
+            (
+                "Events, tasks, goals, habits, routines and focus times",
+                "Stored on your device. They leave it only when you share, export or back them up yourself.",
+                "일정, 할 일, 목표, 습관, 루틴, 집중 기록",
+                "기기 안에 저장합니다. 이용자가 직접 공유하거나 내보내거나 백업할 때만 밖으로 나갑니다.",
+            ),
+            (
+                "Events of Apple Calendar",
+                "Read only after you connect the calendar, and only shown on your device. They are not changed or sent anywhere.",
+                "Apple 캘린더 일정",
+                "이용자가 캘린더를 연결한 뒤에만 읽어 기기 화면에 보여 줍니다. 일정을 바꾸거나 밖으로 보내지 않습니다.",
+            ),
+            (
+                "Reminders",
+                "Created on your device by iOS notifications, without a server.",
+                "알림",
+                "서버 없이 기기 안에서 iOS 알림으로 만듭니다.",
+            ),
+            (
+                "Face ID or passcode lock",
+                "Checked by iOS. The app never receives your face data or passcode.",
+                "Face ID·암호 잠금",
+                "iOS가 확인합니다. 앱은 얼굴 정보나 암호를 받지 않습니다.",
+            ),
+        ],
+    },
 }
