@@ -1,0 +1,61 @@
+--- a/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
++++ b/src/ACadSharp/IO/DWG/DwgStreamWriters/DwgObjectWriter.Objects.cs
+@@ -757,7 +757,7 @@
+ 		//Limmin 2RD 10 layout minimum limits
+ 		this._writer.Write2RawDouble(layout.MinLimits);
+ 		//Limmax 2RD 11 layout maximum limits
+-		this._writer.Write2RawDouble(layout.MinLimits);
++		this._writer.Write2RawDouble(layout.MaxLimits);
+ 		//Inspoint 3BD 12 layout insertion base point
+ 		this._writer.Write3BitDouble(layout.InsertionBasePoint);
+ 		this._writer.Write3BitDouble(layout.XAxis);
+--- a/src/ACadSharp/Tables/Collections/BlockRecordsTable.cs
++++ b/src/ACadSharp/Tables/Collections/BlockRecordsTable.cs
+@@ -29,5 +29,18 @@
+ 
+ 			base.Add(item);
+ 		}
++
++		/// <summary>
++		/// Makes the block of another layout the paper space of the drawing (*Paper_Space),
++		/// the block that was it gets the other's name.
++		/// </summary>
++		public void SwapPaperSpace(BlockRecord record)
++		{
++			BlockRecord current = this[BlockRecord.PaperSpaceName];
++			if (!ReferenceEquals(current, record))
++			{
++				this.swapNames(current, record);
++			}
++		}
+ 	}
+ }
+\ No newline at end of file
+--- a/src/ACadSharp/Tables/Collections/Table.cs
++++ b/src/ACadSharp/Tables/Collections/Table.cs
+@@ -186,6 +186,25 @@
+ 			return $"{prefix}{i}";
+ 		}
+ 
++		/// <summary>
++		/// Gives two entries each other's name, the names of default entries too.
++		/// </summary>
++		protected void swapNames(T a, T b)
++		{
++			string first = a.Name;
++			string second = b.Name;
++			this.entries.Remove(first);
++			this.entries.Remove(second);
++			a.OnNameChanged -= this.onEntryNameChanged;
++			b.OnNameChanged -= this.onEntryNameChanged;
++			a.Name = second;
++			b.Name = first;
++			a.OnNameChanged += this.onEntryNameChanged;
++			b.OnNameChanged += this.onEntryNameChanged;
++			this.entries.Add(a.Name, a);
++			this.entries.Add(b.Name, b);
++		}
++
+ 		private void onEntryNameChanged(object sender, OnNameChangedArgs e)
+ 		{
+ 			if (this.defaultEntries.Contains(e.OldName, StringComparer.InvariantCultureIgnoreCase))

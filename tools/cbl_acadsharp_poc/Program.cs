@@ -949,6 +949,15 @@ internal static partial class Program
                 case "draw_order":
                     applied.Add(SetDrawOrder(document, op, made));
                     break;
+                case "add_layout":
+                    applied.Add(AddLayout(document, op));
+                    break;
+                case "update_layout":
+                    applied.Add(UpdateLayout(document, op));
+                    break;
+                case "delete_layout":
+                    applied.Add(DeleteLayout(document, op));
+                    break;
                 default:
                     throw new NotSupportedException($"Unsupported edit operation: {type}");
             }

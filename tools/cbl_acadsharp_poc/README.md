@@ -387,3 +387,13 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 어떤 프로그램이 저장한 DWG는 모형 공간 이름이 `*MODEL_SPACE`, 배치 공간 이름이 `*PAPER_SPACE`다. DXF를 쓸 때 대소문자를
 구분해서 비교했기 때문에 이런 도면은 객체가 모두 ENTITIES 대신 블록 안에 적혔고, 화면에는 빈 도면으로 열렸다. 다른 곳처럼
 대소문자를 구분하지 않고 비교한다.
+
+## 배치 탭 (`Program.Tabs.cs`, `add_layout`, `update_layout`, `delete_layout`, `acadsharp-layout-tabs.patch`)
+
+- `add_layout {name, paper:[가로mm, 세로mm], like}`: 새 배치. `like`는 용지 설정을 본뜰 배치의 블록 이름이다. `update_layout {space, name, paper}`,
+  `delete_layout {space}`. 답에는 실제 블록 이름(`block`)이 들어 있다.
+- 도면의 첫 종이 공간(`*Paper_Space`)을 지우면 다음 배치가 그 자리로 온다(`moved` = 그 배치의 옛 블록 이름). 마지막 배치는 지울 수 없다.
+- 용지는 모든 AutoCAD에 있는 `DWG To PDF.pc3`의 ISO 용지 이름으로 적는다.
+- 서버는 이 명령들을 다른 편집과 따로 실행한다(`CBL_FREE_DWG_LAYOUT_TABS_V1`): 새 배치·이름·용지가 먼저다. 삭제도 함께 하지만,
+  지우는 배치의 객체를 복사했을 수 있으면(`copyOf`) 맨 나중에 한다. 두 배치가 이름을 맞바꾸면 임시 이름을 거친다.
+- 패치: LAYOUT의 도면 한계 최댓값 자리에 최솟값이 적혔고, 블록 기록 표에서 두 이름을 맞바꿀 방법이 없었다. `core/test_cad_upgrade.py`.
