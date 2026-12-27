@@ -44,7 +44,7 @@ MOBILE_APPS = [
         "key": "cleaner",
         "icon": "cleaner",
         "store_id": "6847222019",
-        "name": "ABCHICKEND CLEANER PRO",
+        "name": "ABCHICKEND PHOTO CLEANER PRO",
         "tagline": "사진 정리 · 저장공간 확보",
         "features": [
             "똑같은 사진, 흐린 사진, 스크린샷, 큰 동영상 찾기",
@@ -87,6 +87,22 @@ MOBILE_APPS = [
         "note": "완전 무료 · 광고 없음 · 앱 내 구입 없음",
         "box_text": "iPhone·iPad 체스 · 컴퓨터 대국, 온라인 대국, 강의와 퍼즐 · 완전 무료, 광고 없음",
         "box_icon": "♞",
+    },
+    {
+        "key": "hangul",
+        "icon": "hangul",
+        "store_id": "6851550390",
+        "name": "ABCHICKEND 한글",
+        "tagline": "3~7세 한글 놀이 · 쓰기와 첫 낱말",
+        "features": [
+            "획 순서대로 따라 쓰기, 소리 찾기, 글자 만들기",
+            "그림 낱말 카드, 이야기책, 게임, 색칠, 가나다 악기 (로그인 없이 바로)",
+            "전체 이용권: 낱말 473개, 이야기책 60권, 게임 10가지, 광고 없음",
+        ],
+        "requires": "iOS 17 이상",
+        "note": "무료 다운로드 · 전체 이용권은 선택 구매(앱 내 구입, 한 번 결제)",
+        "box_text": "iPhone·iPad 유아 한글 · 따라 쓰기, 소리 찾기, 낱말 카드, 이야기책 · 무료(전체 이용권 한 번 구매)",
+        "box_icon": "가",
     },
 ]
 
