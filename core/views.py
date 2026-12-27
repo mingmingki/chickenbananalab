@@ -8720,12 +8720,15 @@ def _cbl_free_dwg_handle_map_cleanup_v1():
             continue
 
 
-def _cbl_free_dwg_handle_map_delivery_v1(output_handles):
+def _cbl_free_dwg_handle_map_delivery_v1(output_handles, layouts=None):
     normalized = {
         str(key): _cbl_normalize_dwg_handle_v1(value)
         for key, value in (output_handles or {}).items()
     }
     normalized = {key: value for key, value in normalized.items() if value}
+    if layouts:
+        # The blocks of new sheets, and of a sheet that took another's place.
+        normalized["layouts"] = {str(key): str(value) for key, value in layouts.items()}
     encoded = _cbl_json.dumps(normalized, ensure_ascii=True, separators=(",", ":"))
     encoded_bytes = len(encoded.encode("ascii"))
     if encoded_bytes <= _CBL_FREE_DWG_HANDLE_MAP_INLINE_LIMIT_V1:
@@ -10219,6 +10222,13 @@ def _cbl_free_dwg_writer_error_message_v1(detail, ops=None):
     if "a solid with history" in (detail or ""):
         return ("만든 과정이 함께 저장된 3D 솔리드는 옮기거나 돌릴 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. "
                 "그 편집을 되돌린 뒤 다시 저장해 주세요.")
+    layout_name = _cbl_re.search(r"layout name (taken|not allowed): ([^\\\\\"\r\n]*)", detail or "")
+    if layout_name:
+        # The writer's report spells the name in \\uXXXX.
+        reason = "이미 있는 이름입니다" if layout_name.group(1) == "taken" else "쓸 수 없는 이름입니다"
+        return f"배치 이름을 바꿀 수 없어 저장을 멈췄습니다({reason}). 원본 파일은 바뀌지 않았습니다. 배치 이름을 고친 뒤 다시 저장해 주세요."
+    if "last layout" in (detail or ""):
+        return "마지막 배치는 지울 수 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 도면을 다시 연 뒤 저장해 주세요."
     if "sheet not found" in (detail or ""):
         return "고친 배치가 도면 파일에 없어 저장을 멈췄습니다. 원본 파일은 바뀌지 않았습니다. 도면을 다시 연 뒤 고쳐 주세요."
     refused = _cbl_re.search(r"NotSupportedException: (Move|Update|Transform) is not supported for ([A-Za-z0-9]+)(?=[\\\" (\r\n]|$)(?: \(([^)]*)\))?", detail or "")
@@ -10305,6 +10315,162 @@ _CBL_FREE_DWG_KIND_NAMES_V1 = {
 }
 
 
+# CBL_FREE_DWG_LAYOUT_TABS_V1_START
+_CBL_LAYOUT_PLACEHOLDER_RE_V1 = _cbl_re.compile(r"^\$NEW\d{1,4}$")
+_CBL_LAYOUT_BLOCK_RE_V1 = _cbl_re.compile(r"^\*paper_space\d*$", _cbl_re.IGNORECASE)
+
+
+def _cbl_free_dwg_layout_changes_v1(value):
+    """The editor's changes to the sheet tabs as writer operations.
+
+    ``value`` holds ``add`` (block "$NEW1", name, like, paper), ``update`` (block,
+    name, paper) and ``delete`` (blocks).  Returns None without changes.
+    """
+    if value in (None, {}, []):
+        return None
+    refuse = lambda text: _CBLFreeDwgSaveValidationError("저장 검증 실패: " + text)
+    if not isinstance(value, dict):
+        raise refuse("배치 변경 내용이 올바르지 않습니다.")
+
+    def listed(key):
+        items = value.get(key) or []
+        if not isinstance(items, list) or len(items) > 200:
+            raise refuse("배치 변경 내용이 올바르지 않습니다.")
+        return items
+
+    def name_of(item):
+        name = str(item.get("name") or "").strip()
+        if not name or len(name) > 255:
+            raise refuse("배치 이름이 비어 있거나 너무 깁니다.")
+        return name
+
+    def paper_of(item):
+        paper = item.get("paper")
+        try:
+            size = [float(paper[0]), float(paper[1])] if isinstance(paper, list) and len(paper) == 2 else None
+        except (TypeError, ValueError):
+            size = None
+        if size is None or not all(50 <= side <= 5000 for side in size):
+            raise refuse("배치 용지 크기가 올바르지 않습니다.")
+        return size
+
+    def block_of(item):
+        block = str(item or "").strip()
+        if not _CBL_LAYOUT_BLOCK_RE_V1.match(block):
+            raise refuse("도면에 없는 배치를 고치는 명령입니다.")
+        return block
+
+    placeholders, first, last = [], [], []
+    for item in listed("update"):
+        if not isinstance(item, dict):
+            raise refuse("배치 변경 내용이 올바르지 않습니다.")
+        op = {"type": "update_layout", "space": block_of(item.get("block"))}
+        if item.get("name") is not None:
+            op["name"] = name_of(item)
+        if item.get("paper") is not None:
+            op["paper"] = paper_of(item)
+        first.append(op)
+    for item in listed("add"):
+        if not isinstance(item, dict) or not _CBL_LAYOUT_PLACEHOLDER_RE_V1.match(str(item.get("block") or "")):
+            raise refuse("배치 변경 내용이 올바르지 않습니다.")
+        if item["block"] in placeholders:
+            raise refuse("새 배치가 두 번 들어 있습니다.")
+        op = {"type": "add_layout", "name": name_of(item)}
+        if item.get("like"):
+            op["like"] = block_of(item.get("like"))
+        if item.get("paper") is not None:
+            op["paper"] = paper_of(item)
+        placeholders.append(item["block"])
+        first.append(op)
+    # The drawing's own paper space goes last: another sheet takes its place then.
+    for block in sorted({block_of(item).casefold() for item in listed("delete")}, key=lambda name: name == "*paper_space"):
+        last.append({"type": "delete_layout", "space": block})
+    if not first and not last:
+        return None
+    return {"placeholders": placeholders, "first": first, "last": last}
+
+
+def _cbl_free_dwg_layout_names_v1(document):
+    """{block in lower case: the sheet's name}"""
+    layouts = ((document or {}).get("semanticManifest") or {}).get("layouts") or []
+    return {str(item.get("associatedBlock") or f"?{number}").casefold(): str(item.get("name")) for number, item in enumerate(layouts)}
+
+
+def _cbl_free_dwg_layout_plan_v1(changes, source_json, ops):
+    """(tab changes before the other edits, those after them).
+
+    Sheets go right away - a layer used only there can be deleted then - unless an edit
+    may copy from them.  A name some other sheet still has is freed first (A and B swap
+    names, or a new sheet takes the name of a deleted one).
+    """
+    first, last = list(changes["first"]), list(changes["last"])
+    names, wanted = _cbl_free_dwg_layout_names_v1(source_json), {}
+    for op in first:
+        if op.get("name"):
+            wanted.setdefault(op["name"].casefold(), []).append(str(op.get("space") or "").casefold())
+    leaving = {op["space"].casefold() for op in [*first, *last] if op.get("space") and (op.get("name") or op["type"] == "delete_layout")}
+    taken, aside = {name.casefold() for name in names.values()} | set(wanted), []
+    for block, name in names.items():
+        if block in leaving and any(other != block for other in wanted.get(name.casefold(), [])):
+            free = next(f"CBL {number}" for number in range(1, 9999) if f"cbl {number}" not in taken)
+            taken.add(free.casefold())
+            aside.append({"type": "update_layout", "space": block, "name": free})
+    first = aside + first
+    if last and '"copyOf"' not in _cbl_json.dumps(ops):
+        first, last = first + last, []
+    return first, last
+
+
+def _cbl_free_dwg_layout_pass_v1(executable, source, target, ops, source_json, dwgread):
+    """Change the sheet tabs of a drawing and nothing else.  Returns the applied list and
+    the new file's validation JSON."""
+    target = _cbl_Path(target)
+    ops_path, reread = target.with_suffix(".ops.json"), target.with_suffix(".reread.json")
+    ops_path.write_text(_cbl_json.dumps(ops, ensure_ascii=False), encoding="utf-8")
+    run = _cbl_acadsharp_run_v1([str(executable), str(source), str(target), "AC1018", str(ops_path),
+                                 "--reread-metadata", str(reread)], timeout=900)
+    if run.returncode != 0 or not target.is_file() or target.stat().st_size < 1024:
+        detail = (run.stderr or run.stdout).decode("utf-8", errors="replace")[-1800:]
+        _cbl_dwg_dxf_emit_log_v1("CBLCAD_FREE_DWG_SAVE_LOCAL endpoint=free-dwg-save event=layouts_failed detail=%s",
+                                 detail.replace("\n", " ")[-1200:])
+        message = _cbl_free_dwg_writer_error_message_v1(detail, ops)
+        raise (RuntimeError if message.startswith(_CBL_FREE_DWG_WRITER_FAILURE_PREFIX_V1) else _CBLFreeDwgWriterRefusal)(message)
+    report = _cbl_json.loads(run.stdout.decode("utf-8", errors="replace"), strict=False)
+    applied = (report.get("editReport") or {}).get("applied") or []
+    if len(applied) != len(ops):
+        raise RuntimeError("저장 검증 실패: 배치 변경 결과를 확인하지 못했습니다.")
+    saved_json = _cbl_free_dwg_save_local_json_v1(target, dwgread) if dwgread else _cbl_free_dwg_reread_metadata_json_v1(reread)
+
+    def state(document):
+        manifest = (document or {}).get("semanticManifest") or {}
+        # The writer lists what a block holds by kinds; an empty one has none.
+        blocks = {str(item.get("name")).casefold(): {k: v for k, v in (item.get("childTypeCounts") or {}).items() if v}
+                  for item in manifest.get("blocks") or []}
+        return blocks, _cbl_free_dwg_layout_names_v1(document)
+
+    blocks, names = state(source_json)
+    for op, entry in zip(ops, applied):
+        block = str(entry.get("block") or "").casefold()
+        if op["type"] == "add_layout":
+            blocks[block], names[block] = {"VIEWPORT": 1}, op["name"]
+        elif op["type"] == "update_layout" and op.get("name"):
+            names[block] = op["name"]
+        elif op["type"] == "delete_layout":
+            moved = str(entry.get("moved") or "").casefold()
+            if moved:
+                blocks[block], names[block] = blocks.pop(moved), names.pop(moved)
+            else:
+                blocks.pop(block)
+                names.pop(block)
+    after_blocks, after_names = state(saved_json)
+    if (blocks, names) != (after_blocks, after_names):
+        different = sorted(name for name in set(blocks) | set(after_blocks) if blocks.get(name) != after_blocks.get(name))
+        raise _CBLFreeDwgSaveValidationError("저장 검증 실패: 배치를 바꾸면서 도면의 다른 내용이 달라졌습니다. 원본 파일은 바뀌지 않았습니다.",
+                                             {"blocks": different[:20], "layouts": {"expected": sorted(names.values()), "output": sorted(after_names.values())}})
+    return applied, saved_json
+# CBL_FREE_DWG_LAYOUT_TABS_V1_END
+
+
 @_cbl_csrf_exempt
 def cblcad_free_dwg_save_local_api(request):
     if request.method == "GET":
@@ -10387,6 +10553,13 @@ def cblcad_free_dwg_save_local_api(request):
             raise ValueError("ops는 배열이어야 합니다.")
     except Exception as exc:
         return _cbl_JsonResponse({"ok": False, "error": f"편집 명령이 올바르지 않습니다: {exc}"}, status=400)
+    try:
+        layout_changes = _cbl_free_dwg_layout_changes_v1(operations_payload.get("layouts") if isinstance(operations_payload, dict) else None)
+        if layout_changes and upload is None and local_source_path is None:
+            raise _CBLFreeDwgSaveValidationError("저장 검증 실패: 배치를 바꿀 원본 도면이 없습니다.")
+    except _CBLFreeDwgSaveValidationError as exc:
+        return _cbl_JsonResponse({"ok": False, "oda_executed": False, "error": str(exc)}, status=400,
+                                 json_dumps_params={"ensure_ascii": False})
     restores = any(isinstance(part, dict) and part.get("fromOpened") is True
                    for op in ops if isinstance(op, dict)
                    for part in [op, *(op.get("entities") if isinstance(op.get("entities"), list) else [])])
@@ -10402,6 +10575,33 @@ def cblcad_free_dwg_save_local_api(request):
             original = temp_root / "original.dwg"
             output = temp_root / "saved_AC1018.dwg"
             ops_path = temp_root / "ops.json"
+            layout_names = {}  # what the editor calls a sheet -> its block in the saved file
+
+            sheets_last = []
+
+            def sheet_moved(applied):
+                """A deleted first sheet: another one is the drawing's own paper space now."""
+                for moved in (str(entry["moved"]) for entry in applied if entry.get("moved")):
+                    called = next((key for key, value in layout_names.items() if value.casefold() == moved.casefold()), moved)
+                    layout_names[called] = "*Paper_Space"
+
+            def with_new_sheets(source_json):
+                """New sheets, names and paper come first: the other edits work in them."""
+                nonlocal original, ops, sheets_last
+                if not layout_changes:
+                    return source_json
+                sheets_first, sheets_last = _cbl_free_dwg_layout_plan_v1(layout_changes, source_json, ops)
+                if not sheets_first:
+                    return source_json
+                prepared = temp_root / "layouts.dwg"
+                applied, prepared_json = _cbl_free_dwg_layout_pass_v1(
+                    executable, original, prepared, sheets_first, source_json, dwgread)
+                added = [entry["block"] for op, entry in zip(sheets_first, applied) if op["type"] == "add_layout"]
+                layout_names.update(zip(layout_changes["placeholders"], added))
+                sheet_moved(applied)
+                original = prepared
+                ops = [dict(op, space=layout_names[op["space"]]) if isinstance(op, dict) and op.get("space") in layout_names else op for op in ops]
+                return prepared_json
             if upload is not None:
                 original.write_bytes(b"".join(upload.chunks()))
                 if original.stat().st_size < 1024:
@@ -10409,7 +10609,7 @@ def cblcad_free_dwg_save_local_api(request):
                 # Resolve every existing-entity target against the exact
                 # uploaded source before starting the writer.  This prevents
                 # a renderer/display id from becoming a DWG delete target.
-                original_for_ops = _cbl_free_dwg_save_local_json_v1(original, dwgread)
+                original_for_ops = with_new_sheets(_cbl_free_dwg_save_local_json_v1(original, dwgread))
                 ops = _cbl_normalize_free_dwg_ops_v1(original_for_ops, ops)
                 if isinstance(operations_payload, dict):
                     operations_payload = dict(operations_payload)
@@ -10420,7 +10620,7 @@ def cblcad_free_dwg_save_local_api(request):
                 _cbl_shutil.copyfile(local_source_path, original)
                 if original.stat().st_size < 1024:
                     raise ValueError("원본 DWG가 비어 있거나 비정상적으로 작습니다.")
-                original_for_ops = _cbl_free_dwg_save_local_json_v1(original, dwgread)
+                original_for_ops = with_new_sheets(_cbl_free_dwg_save_local_json_v1(original, dwgread))
                 ops = _cbl_normalize_free_dwg_ops_v1(original_for_ops, ops)
                 if isinstance(operations_payload, dict):
                     operations_payload = dict(operations_payload)
@@ -10482,9 +10682,17 @@ def cblcad_free_dwg_save_local_api(request):
                               "libredwg_layer_name_differences": [],
                               "libredwg_text_differences": {"missing": [], "added": []},
                           })
+            if sheets_last:
+                # Sheets go last: a copy may have been made from an object on one of them.
+                shortened = temp_root / "saved_without_sheets.dwg"
+                applied, _shortened_json = _cbl_free_dwg_layout_pass_v1(
+                    executable, output, shortened, sheets_last,
+                    _cbl_free_dwg_save_local_json_v1(output, dwgread) if dwgread else _cbl_free_dwg_reread_metadata_json_v1(reread_metadata), dwgread)
+                output = shortened
+                sheet_moved(applied)
             payload = output.read_bytes()
             output_handles = _cbl_free_dwg_output_handles_v1(acad_report, ops)
-            output_handles_value, output_handles_size, output_handles_is_token = _cbl_free_dwg_handle_map_delivery_v1(output_handles)
+            output_handles_value, output_handles_size, output_handles_is_token = _cbl_free_dwg_handle_map_delivery_v1(output_handles, layout_names)
             is_explicit_download_name = bool(request.POST.get("download_name"))
 
             def log_success(delivery):

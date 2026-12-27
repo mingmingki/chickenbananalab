@@ -184,6 +184,7 @@ window.vScale = 1;
 function setInterval() { return 0; }
 function clearInterval() {}
 function cblTextFontFamilyV1() { return 'sans-serif'; }
+function cblTextInkV1(color) { return color; }
 var cblTextLinesCacheV1 = new WeakMap(), cblTextMeasureV1 = null;
 function cblTextRotationRadRenderFixV5(s) { return s.rot || 0; }
 window.CBL_CAD_TEXT_STYLES_V1 = {STANDARD: {fontFile: 'txt.shx'}};
