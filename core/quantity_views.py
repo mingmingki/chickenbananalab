@@ -854,7 +854,7 @@ def _normalize_for_match(s):
     """한글 NFC/NFD·전각 기호·공백 차이를 없앤 파일명/텍스트 매칭 전처리."""
     value = unicodedata.normalize("NFKC", str(s or ""))
     value = value.replace("～", "~").replace("∼", "~")
-    return re.sub(r"[\s,_()（）\\[\\]{}]+", "", value).upper()
+    return re.sub(r"[\s,_()（）\[\]{}]+", "", value).upper()
 
 
 def _filename_matches_keywords(filename_norm, keywords, exclude_keywords=None):
@@ -972,6 +972,11 @@ REQUIRED_ARCHITECTURAL = {
     "A-601": "계단 상세도",
 }
 
+# a foundation plan named only by its kind ("S03-002 기초평면도"): one sheet for the towers and the
+# parking deck alike, so it stands for both unless its name says which part it is
+FOUNDATION_PLAN_NAMES = {"any": ["기초평면도", "기초구조평면도", "기초골조평면도", "기초평면", "FOUNDATIONPLAN"],
+                         "unless": ["주차장", "주동", "아파트", "단위세대", "동기초", "상세", "일람표"]}
+
 CAD_PRECHECK_STRUCTURAL_ITEMS = [
     {"key": "general_spec", "name": "구조일반사항 / 구조설계개요",
      "filename_any": ["구조일반사항", "구조설계개요", "설계개요"],
@@ -983,9 +988,11 @@ CAD_PRECHECK_STRUCTURAL_ITEMS = [
     {"key": "building_foundation_plan", "name": "동기초 구조평면도",
      "filename_all_groups": [["기초"], ["동", "주동", "아파트"]],
      "filename_exclude": ["주차장"],
+     "filename_shared": FOUNDATION_PLAN_NAMES,
      "content_any": ["기초", "FOUNDATION", "FOOTING"]},
     {"key": "parking_foundation_plan", "name": "지하주차장 기초 구조평면도",
      "filename_all_groups": [["주차장"], ["기초"]],
+     "filename_shared": FOUNDATION_PLAN_NAMES,
      "content_any": ["주차장", "기초", "FOUNDATION", "FOOTING"]},
     {"key": "parking_structure_plan", "name": "지하주차장 구조평면도",
      "filename_all_groups": [["주차장"], ["구조평면도", "골조평면도"]],
@@ -1014,12 +1021,12 @@ CAD_PRECHECK_STRUCTURAL_ITEMS = [
      "filename_all_groups": [["주차장"], ["보일람표", "보 일람표", "보배근도", "보 배근도"]],
      "content_any": ["주차장", "보일람표", "BEAM", "배근"]},
     {"key": "building_slab_rebar", "name": "주동 슬래브 배근도",
-     "filename_all_groups": [["슬래브"], ["배근도", "일람표"], ["아파트", "주동", "단위세대", "동"]],
+     "filename_all_groups": [["슬래브", "슬라브"], ["배근도", "일람표"], ["아파트", "주동", "단위세대", "동"]],
      "filename_exclude": ["주차장"],
-     "content_any": ["슬래브", "SLAB", "배근"]},
+     "content_any": ["슬래브", "슬라브", "SLAB", "배근"]},
     {"key": "parking_slab_rebar", "name": "지하주차장 슬래브 배근도",
-     "filename_all_groups": [["주차장"], ["슬래브"], ["배근도", "일람표"]],
-     "content_any": ["주차장", "슬래브", "SLAB", "배근"]},
+     "filename_all_groups": [["주차장"], ["슬래브", "슬라브"], ["배근도", "일람표"]],
+     "content_any": ["주차장", "슬래브", "슬라브", "SLAB", "배근"]},
 ]
 
 CAD_PRECHECK_ARCHITECTURAL_ITEMS = [
@@ -1035,7 +1042,7 @@ CAD_PRECHECK_ARCHITECTURAL_ITEMS = [
      "filename_any": ["동입면도", "주동입면도", "주동 입면도"],
      "content_any": ["입면도", "ELEVATION"]},
     {"key": "building_sections", "name": "주동 단면도",
-     "filename_all_groups": [["단면도"], ["주동", "동단면"]],
+     "filename_all_groups": [["단면도"], ["주동", "동단면", "주단면"]],
      "filename_exclude": ["코아", "코어", "주차장", "부대시설"],
      "content_any": ["단면도", "SECTION"]},
     {"key": "core_plans", "name": "코어 확대평면도",
@@ -1193,6 +1200,10 @@ def _cad_source_folder(upload_name, member_path):
 
 def _cad_item_matches(record, item):
     filename_norm = _normalize_for_match(record["filename"])
+    shared = item.get("filename_shared")
+    if shared and any(_normalize_for_match(word) in filename_norm for word in shared["any"]) and not any(
+            _normalize_for_match(word) in filename_norm for word in shared["unless"]):
+        return True
     if any(_normalize_for_match(word) in filename_norm for word in item.get("filename_exclude", [])):
         return False
     if item.get("filename_any") and not any(
@@ -1681,7 +1692,8 @@ def api_check_zip(request):
 #  낮은 우선순위 프로세스(core.quantity_floor_views)에서 재료별로 칠한다. AI는 쓰지 않는다.
 # ─────────────────────────────────────────────
 FLOOR_VIEWS_CONVERT_SECONDS = 300
-FLOOR_VIEWS_RENDER_SECONDS = 900
+# a 3-tower set with its parking deck took 894 s on the 2-CPU server (live check 2026-12-28)
+FLOOR_VIEWS_RENDER_SECONDS = int(os.getenv("QUANTITY_FLOOR_RENDER_SECONDS", "1800"))
 FLOOR_VIEWS_MIN_FREE_MB = 750
 
 
@@ -1813,7 +1825,29 @@ def _keep_floor_inputs(job_id, manifest, plans, level_names):
         json.dump({"files": stored, "plans": plans, "levels": level_names}, handle, ensure_ascii=False)
 
 
-CAD_LINKS_TIME_BUDGET_SECONDS = 300
+# a small server reads a 20-sheet schedule DWG in minutes: the whole reading is bounded, and so is
+# one drawing, so a huge report cannot take the time of the schedules
+CAD_LINKS_TIME_BUDGET_SECONDS = int(os.getenv("QUANTITY_CAD_LINKS_SECONDS", "900"))
+CAD_LINKS_FILE_SECONDS = int(os.getenv("QUANTITY_CAD_LINKS_FILE_SECONDS", "300"))
+# what a structural sheet gives the schedule reading, best first: member schedules, then bar
+# drawings and details, then plans; drawing lists and design reports hold no member sizes
+LINKS_ORDER = (re.compile(r"일람표|SCHEDULE", re.I), re.compile(r"배근도|상세도|DETAIL", re.I),
+               re.compile(r"평면도|PLAN", re.I))
+LINKS_LAST = re.compile(r"도면\s*목록|목록표|계획서|계산서|DRAWING\s*LIST|INDEX", re.I)
+
+
+def _links_order(files, opened):
+    """The structural files in the order the schedule reading takes them: those already converted
+    for the floor pictures (no cost), the member schedules, bar drawings and details, plans, the
+    rest, and last the drawing lists and design reports (any office's names, by their words)."""
+    def rank(item):
+        name = unicodedata.normalize("NFC", os.path.basename(item["name"]))
+        if item["name"] in opened:
+            return 0
+        if LINKS_LAST.search(name):
+            return 9
+        return next((1 + i for i, pattern in enumerate(LINKS_ORDER) if pattern.search(name)), 5)
+    return sorted(files, key=rank)
 
 
 def _cad_member_links(job_id, files, manifest):
@@ -1822,7 +1856,7 @@ def _cad_member_links(job_id, files, manifest):
     pictures are not converted again; the time is bounded and a file that fails is left out."""
     from . import quantity_floor_views as fv
     opened = {entry["name"]: entry for entry in manifest}
-    structural = [f for f in files if fv._is_structural_file(f["name"])]
+    structural = _links_order([f for f in files if fv._is_structural_file(f["name"])], opened)
     if not structural:
         return None
     _wait_for_free_memory()  # read in this process, one drawing at a time
@@ -1831,7 +1865,8 @@ def _cad_member_links(job_id, files, manifest):
     for index, item in enumerate(structural):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            logger.warning("quantity_cad_links_time_budget job=%s read=%s of=%s", job_id[:16], len(dwg_data), len(structural))
+            logger.warning("quantity_cad_links_time_budget job=%s read=%s of=%s left=%s", job_id[:16], len(dwg_data),
+                           len(structural), [f["name"][:40] for f in structural[index:index + 8]])
             break
         _progress_set(job_id, "schedules", index, len(structural) + 1, f"일람표 읽는 중 ({index + 1}/{len(structural)})")
         try:
@@ -1845,7 +1880,8 @@ def _cad_member_links(job_id, files, manifest):
             elif item["path"].lower().endswith(".dxf"):
                 doc = ezdxf.readfile(item["path"])
             else:
-                text, _metadata = _cbl_free_dwg_to_dxf_text_v1(item["path"], timeout=remaining, wait=remaining, background=True)
+                text, _metadata = _cbl_free_dwg_to_dxf_text_v1(item["path"], timeout=min(remaining, CAD_LINKS_FILE_SECONDS),
+                                                                wait=remaining, background=True)
                 doc = ezdxf.read(io.StringIO(text))
             dwg_data[item["name"]] = dict(_extract_dxf_quantities(doc), **identity)
             evidence[item["name"]] = quantity_sheet_identity.extract_sheet_evidence(doc, decode=_cad_text, source_member_sha=identity["source_member_sha"])
@@ -1905,7 +1941,8 @@ def _read_arch_sheets(job_id, sheets, manifest, label, reader):
             elif item["path"].lower().endswith(".dxf"):
                 doc = ezdxf.readfile(item["path"])
             else:
-                text, _metadata = _cbl_free_dwg_to_dxf_text_v1(item["path"], timeout=remaining, wait=remaining, background=True)
+                text, _metadata = _cbl_free_dwg_to_dxf_text_v1(item["path"], timeout=min(remaining, CAD_LINKS_FILE_SECONDS),
+                                                                wait=remaining, background=True)
                 doc = ezdxf.read(io.StringIO(text))
             sheet = os.path.splitext(item["name"])[0]
             read.append(reader(quantity_arch_schedule.drawing_texts(doc, decode=_cad_text), sheet))

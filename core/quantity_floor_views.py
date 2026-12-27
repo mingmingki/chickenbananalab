@@ -10,6 +10,7 @@ low-priority process so the drawing walk never holds the web worker's memory.
 """
 from __future__ import annotations
 
+import functools
 import html
 import json
 import math
@@ -63,6 +64,7 @@ def layer_category(layer):
 _LETTER_LAYERS = {"C": "frame", "B": "masonry"}
 
 
+@functools.lru_cache(maxsize=16384)  # asked once per drawn object: a drawing has a few hundred layer names
 def _layer_rule(layer):
     base = _nfc(layer).split("|")[-1]
     letter = _LETTER_LAYERS.get(re.split(r"\$\d+\$", base)[-1].strip())
@@ -760,7 +762,14 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None):
     from . import quantity_layer_roles as layer_roles
     with_other = any(floor_of(row.get("drawing_title"))["discipline"] == "struct" for row in plans)
 
-    def classify(layer):
+    known = {}
+
+    def classify(layer):  # asked once per drawn object; the answer depends on the layer name alone
+        if layer not in known:
+            known[layer] = _classify(layer)
+        return known[layer]
+
+    def _classify(layer):
         base = _nfc(layer).split("|")[-1]
         role = (roles or {}).get(base)
         category = VIEW_OF_ROLE.get(role) if role else layer_category(layer)

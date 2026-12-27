@@ -269,6 +269,47 @@ class CadPrecheckRegressionTests(SimpleTestCase):
             result = _build_cad_precheck([uploaded])
         self.assertNotIn("missing", [item["status"] for item in result["architectural_checklist"]])
 
+    def test_names_with_spaces_and_spelling_variants_of_a_real_set_are_found(self):
+        # a real apartment set (2026-12-28 live check): "철근콘크리트구조 일반사항", "슬라브", one 기초평면도
+        # for towers and parking deck, "동 평면도 / 동 입면도 / 동 주 단면도"
+        structural = [
+            "S01-001~016 철근콘크리트구조 일반사항.dwg",
+            "S02-001~007 101동 구조평면도.dwg",
+            "S02-101~104 101동 슬라브 배근도.dwg",
+            "S03-002 기초평면도.dwg",
+            "S03-003~005 지하주차장 구조평면도.dwg",
+        ]
+        architectural = [
+            "A02-201~218 동 평면도.dwg",
+            "A02-301~306 동 입면도.dwg",
+            "A02-421~423 동 주 단면도.dwg",
+        ]
+        uploaded = self._zip("오정.zip", [(f"01. 도면/{name}", name.encode()) for name in structural + architectural])
+        with patch("core.quantity_views._parse_precheck_candidates", return_value=({}, set(), False)):
+            result = _build_cad_precheck([uploaded])
+        found = {item["key"]: [f["filename"] for f in item["files"]]
+                 for item in result["structural_checklist"] + result["architectural_checklist"]}
+        self.assertEqual(found["general_spec"], ["S01-001~016 철근콘크리트구조 일반사항.dwg"])
+        self.assertEqual(found["building_slab_rebar"], ["S02-101~104 101동 슬라브 배근도.dwg"])
+        self.assertEqual(found["building_foundation_plan"], ["S03-002 기초평면도.dwg"])
+        self.assertEqual(found["parking_foundation_plan"], ["S03-002 기초평면도.dwg"])
+        self.assertEqual(found["building_plans"], ["A02-201~218 동 평면도.dwg"])
+        self.assertEqual(found["building_elevations"], ["A02-301~306 동 입면도.dwg"])
+        self.assertEqual(found["building_sections"], ["A02-421~423 동 주 단면도.dwg"])
+        self.assertNotIn("S03-002 기초평면도.dwg", found["parking_structure_plan"])
+        self.assertNotIn("S03-002 기초평면도.dwg", found["building_structure_plan"])
+
+    def test_a_foundation_plan_naming_its_part_stays_with_that_part(self):
+        for filename, found_key, missing_key in (("S-201 동기초 구조평면도.dwg", "building_foundation_plan", "parking_foundation_plan"),
+                                                 ("S-501 지하주차장 기초평면도.dwg", "parking_foundation_plan", "building_foundation_plan")):
+            with self.subTest(filename=filename):
+                uploaded = self._zip("구조.zip", [(f"구조/{filename}", filename.encode())])
+                with patch("core.quantity_views._parse_precheck_candidates", return_value=({}, set(), False)):
+                    result = _build_cad_precheck([uploaded])
+                by_key = {item["key"]: item for item in result["structural_checklist"]}
+                self.assertEqual(by_key[found_key]["status"], "candidate_unverified")
+                self.assertEqual(by_key[missing_key]["status"], "missing")
+
     def test_building_and_parking_schedules_are_independent(self):
         cases = [
             ("S-301 아파트 기둥 일람표.dwg", "building_column_schedule", "parking_column_schedule"),

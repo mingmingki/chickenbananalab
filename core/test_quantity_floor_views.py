@@ -325,3 +325,27 @@ class LayoutRegionTests(SimpleTestCase):
         tower["site"]["levels"] = ["B1"]
         raw = {7: {"wall": [[[0, 0], [30, 0]]], "col": [], "slab": [[0, 0, 30, 10]]}}
         self.assertEqual(fv.site_regions([deck, tower], {"host": "주차장"}, raw), [])
+
+
+class ScheduleReadingOrderTests(SimpleTestCase):
+    """A small server reads only so many structural DWGs in the schedule step's time: the files that
+    hold member sizes go first, whatever the office calls them (live check 2026-12-28: 2 of 24 were
+    read, a drawing list and a design report, before the time ran out)."""
+
+    def test_open_plans_then_schedules_then_details_and_reports_last(self):
+        from core import quantity_views as views
+        names = ["S00-001 도면목록표.dwg", "S01-001~016 철근콘크리트구조 일반사항.dwg", "S01-021~025 구조계획서.dwg",
+                 "S02-001~007 101동 구조평면도.dwg", "S02-101~104 101동 슬라브 배근도.dwg", "S02-201~203 동 기둥 일람표.dwg",
+                 "S02-301~323 동 보 일람표.dwg", "S03-001 PHC파일 배치도.dwg", "S03-601 벽체 상세도.dwg",
+                 "S03-002 기초평면도.dwg", "S-900 STRUCTURAL CALCULATION 구조계산서.dwg"]
+        ordered = [f["name"] for f in views._links_order([{"name": n} for n in names], {"S02-001~007 101동 구조평면도.dwg": {}})]
+        self.assertEqual(ordered[0], "S02-001~007 101동 구조평면도.dwg")  # converted for the pictures: no cost
+        self.assertEqual(ordered[1:3], ["S02-201~203 동 기둥 일람표.dwg", "S02-301~323 동 보 일람표.dwg"])
+        self.assertEqual(ordered[3:5], ["S02-101~104 101동 슬라브 배근도.dwg", "S03-601 벽체 상세도.dwg"])
+        self.assertEqual(ordered[5], "S03-002 기초평면도.dwg")
+        self.assertEqual(set(ordered[-3:]), {"S00-001 도면목록표.dwg", "S01-021~025 구조계획서.dwg",
+                                             "S-900 STRUCTURAL CALCULATION 구조계산서.dwg"})
+
+    def test_one_drawing_cannot_take_the_whole_time(self):
+        from core import quantity_views as views
+        self.assertLess(views.CAD_LINKS_FILE_SECONDS, views.CAD_LINKS_TIME_BUDGET_SECONDS)
