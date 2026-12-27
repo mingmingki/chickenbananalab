@@ -352,6 +352,8 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 - 모든 명령은 `space`(배치의 블록 이름, 예: `*Paper_Space`)를 받으면 그 배치에서 일한다. 없으면 모형 공간이다.
 - `add_viewport {center, width, height, viewCenter, viewHeight, twist, on, viewLocked, frozenLayers}`: 새 뷰포트. 한 번도 열지 않은
   배치에는 종이 자체의 틀(첫 VIEWPORT)이 없어서 먼저 만든다. `update`로 같은 값을 고친다.
+- `viewDirection [x, y, z]`(모형에서 보는 사람 쪽)과 `viewTarget`: 모형을 옆이나 비스듬히 보는 뷰포트. 없으면 방향을 그대로 둔다.
+  방향을 보내면 원근 보기는 꺼진다.
 - 뷰포트의 틀은 늘 똑바른 네모다. 비스듬히 돌리면 틀은 가까운 직각으로 두고 안의 그림만 그 각도로 돈다. 정확한 틀은 편집기가
   `viewport`로 함께 보낸다. 대칭이면 자리만 옮기고 그림은 뒤집지 않는다. 잘린 모양(원·다각형)은 뷰포트와 함께 복사되고 지워진다.
 - `add_copy`는 다른 공간의 객체도 복제한다(모형 → 배치, 배치 → 모형). `fromOpened`는 이미 지웠거나 고친 객체를 연 파일에서 가져온다.
@@ -365,7 +367,15 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
   있어서 편집기는 선들을 한 객체로 다룬다. 화면용이며, 사용자가 받는 DXF에는 쓰지 않는다.
 - 패치: ACadSharp의 DWG writer는 3DSOLID와 BODY를 쓰지 않았고(저장이 막혔다), 복제한 객체가 원본의 데이터 목록을 함께 썼다. 와이어
   표시 비트가 빠져 뒤의 값이 한 비트씩 밀렸다. 배치에서 지운 뷰포트를 LAYOUT이 계속 가리켰다.
-- 모양 데이터가 없는 객체와 만든 과정(history)이 든 솔리드는 고치지 않고 거절한다. 솔리드를 새로 만들거나 합치고 깎는 기능은 없다.
+- 모양 데이터가 없는 객체와 만든 과정(history)이 든 솔리드는 고치지 않고 거절한다.
+- `--wires`는 옆에서 보는 그림도 쓴다: 확장데이터의 `3D` 뒤에 각 점의 높이(와 그 윤곽이 보이는 방향)가 있다. 둥근 면의 윤곽은
+  도면에 있는 뷰포트의 방향마다 따로 구한다.
+- 솔리드의 첫 선에는 `BREP`와 함께 모양 전체(꼭짓점·모서리·면, JSON, 240자씩)가 있다. 평면·원통·원뿔·구·도넛 면만 읽는다.
+  읽지 못하면 `!까닭`을 쓴다(`AcisBody.Brep.cs`). 만들기·합치기·빼기·자르기 계산은 편집기(`cblSolidV1`)가 한다.
+- `add_solid {sat}`: 편집기가 만든 ACIS 글자(SAT 208)를 새 3DSOLID로 넣는다. 넣기 전에 `AcisBody`로 다시 읽어 본다.
+- `lift`(transform, add_copy): 솔리드를 행렬이 정한 자리보다 그만큼 더 높이 둔다. `heightScale`(update): 편집기에서 크기를 바꾼
+  평면 객체의 높이를 같은 비율로 바꾼다.
+- `core/test_cad_dwg_sheets_solids.py`, `core/test_cad_limits.py`.
 
 ## 도면 코드페이지에 없는 확장데이터 글자 (`acadsharp-xdata-codepage.patch`)
 

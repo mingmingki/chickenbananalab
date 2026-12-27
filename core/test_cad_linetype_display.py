@@ -45,6 +45,7 @@ var shapes = [{type: 'line', layId: 2, x1: 0, y1: 0, x2: 10, y2: 0}];
 function getLayerFastV1(id){ return layers.find(function(l){ return l.id === id; }); }
 function drawShape(){ drawn++; }
 function cblSharpV1(canvas){ return canvas; }
+function cblShownLayerV1(s){ return getLayerFastV1(s.layId); }
 %(module)s
 var out = [];
 function frame(){ cblRenderStaticCachedV11(); out.push(__cblStaticStatsV11.builds); }

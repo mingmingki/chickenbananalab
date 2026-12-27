@@ -106,7 +106,7 @@ class CadDimensionShapeTests(SimpleTestCase):
         self.assertIn("dimaligned:'사선치수'", html)
         for old in ("cblDimAlignedClickV1", "startDimWorkflow", "drawDimPreview"):
             self.assertNotIn(old, html)
-        tools = html[html.index("BY_TOOL={"):]
+        tools = html[html.index("Object.assign(BY_TOOL,{"):]
         tools = tools[:tools.index("}")]
         for tool, command in (("dimlinear", "DLI"), ("dimaligned", "DAL"), ("dimangle2", "DAN"), ("dimradius", "DRA"),
                               ("dimdiameter", "DDI"), ("dimcontinue", "DCO"), ("dimbaseline", "DBA")):

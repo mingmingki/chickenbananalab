@@ -52,7 +52,9 @@ globalThis.fetch = async (url, o) => { const dxf = fs.readFileSync(path.join(dir
   }
   const one = list.find(s => s.type === 'blockref');
   if (out.steps.length && one) { one.x += 1000; out.moved = boxes(); one.x -= 1000; window.shapes = list.filter(s => s !== one); out.erased = boxes(); window.shapes = list; }
-  for (const l of window.layers || []) { l.visible = false; (out.off = out.off || {})[l.name] = boxes().length; l.visible = true; }
+  for (const [key, frozen] of [['off', false], ['frozen', true]]) for (const l of window.layers || []) {
+    const was = l.cblFrozenV1; l.visible = false; l.cblFrozenV1 = frozen; (out[key] = out[key] || {})[l.name] = boxes().length; l.visible = true; l.cblFrozenV1 = was;
+  }
   out.same = JSON.stringify(window.layers) === layers;
   process.stdout.write(JSON.stringify(out));
 })();
@@ -150,8 +152,10 @@ class CadExternalReferenceTests(SimpleTestCase):
         self.assertEqual(second["boxes"], [square, [4900, 0, 5300, 300], clipped])
         # They go where the reference goes, and with it.
         self.assertEqual((read["moved"], read["erased"]), ([[1000, 0, 3000, 2000], [5900, 0, 6300, 300], clipped], [clipped]))
-        # The layer of the reference switches it, and reading it left the layers alone.
-        self.assertEqual((read["off"]["참조"], read["off"]["0"], read["same"]), (1, 2, True))
+        # The frozen layer of the reference hides all of it, one that is only switched off just
+        # its own objects (as in AutoCAD); reading it left the layers alone.
+        self.assertEqual((read["frozen"]["참조"], read["frozen"]["0"], read["same"]), (1, 2, True))
+        self.assertEqual((read["off"]["참조"], read["off"]["0"]), (3, 3))
 
     def test_files_are_matched_by_their_names(self):
         self.host()

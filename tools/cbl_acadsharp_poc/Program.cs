@@ -753,7 +753,11 @@ internal static partial class Program
                         layer.LineWeight = lineWeight;
                     }
                     if (op.TryGetProperty("on", out var onValue) && (onValue.ValueKind == JsonValueKind.True || onValue.ValueKind == JsonValueKind.False))
-                        layer.IsOn = onValue.GetBoolean();
+                    {
+                        // Shown again: neither off nor frozen. One that is frozen is hidden already.
+                        if (onValue.GetBoolean()) { layer.IsOn = true; layer.Flags &= ~LayerFlags.Frozen; }
+                        else if ((layer.Flags & LayerFlags.Frozen) == 0) layer.IsOn = false;
+                    }
                     if (op.TryGetProperty("locked", out var lockedValue) && (lockedValue.ValueKind == JsonValueKind.True || lockedValue.ValueKind == JsonValueKind.False))
                         layer.Flags = lockedValue.GetBoolean() ? layer.Flags | LayerFlags.Locked : layer.Flags & ~LayerFlags.Locked;
                     applied.Add(new { type, name });
@@ -822,6 +826,7 @@ internal static partial class Program
                 case "add_hatch":
                 case "add_leader":
                 case "add_point":
+                case "add_solid":
                 {
                     var entity = NewSimpleEntity(document, op, type)!;
                     SpaceOf(document, op).Entities.Add(entity);
@@ -884,6 +889,7 @@ internal static partial class Program
                     // Rotate / scale / mirror from the editor, as one plan similarity.
                     var entity = FindModelEntity(document, RequiredString(op, "handle"), op);
                     TransformEntity(entity, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    Lift(entity, op);
                     SetView(document, entity, op);
                     ApplyProperties(document, entity, op);
                     applied.Add(new { type, handle = entity.Handle.ToString("X") });
@@ -906,6 +912,7 @@ internal static partial class Program
                     var copy = CopyEntity(document, source, SpaceOf(document, op));
                     Made(op, copy);
                     TransformEntity(copy, ReadSimilarity(op), TextLocationOf(op), TextRotationOf(op));
+                    Lift(copy, op);
                     SetView(document, copy, op);
                     ApplyProperties(document, copy, op);
                     applied.Add(new { type, handle = copy.Handle.ToString("X"), copyOf = source.Handle.ToString("X"), sourceBlock = (source as Dimension)?.Block?.Name, outline = (copy as Viewport)?.Boundary?.GetType().Name.ToUpperInvariant(), sheetFrame = framed });
@@ -936,6 +943,8 @@ internal static partial class Program
                     {
                         var block = (entity as Dimension)?.Block?.Name;
                         UpdateEntity(document, entity, op);
+                        // Scaled in the editor, it lies as much higher as it is larger.
+                        if (op.TryGetProperty("heightScale", out var higher) && higher.ValueKind == JsonValueKind.Number && higher.GetDouble() is > 0 and < 1e9) ScaleHeight(entity, higher.GetDouble());
                         if (entity is Dimension dimension)
                         {
                             BuildDimensionBlock(document, dimension, op);
@@ -979,6 +988,7 @@ internal static partial class Program
                 var source = FindCopySource(document, part);
                 var copy = CopyEntity(document, source, record);
                 TransformEntity(copy, ReadSimilarity(part), TextLocationOf(part), TextRotationOf(part));
+                Lift(copy, part);
                 ApplyProperties(document, copy, part);
                 return (source as Dimension)?.Block?.Name;
             }
@@ -1004,7 +1014,7 @@ internal static partial class Program
     }
 
     // The entity of an add_line/add_circle/add_arc/add_lwpolyline/add_text/add_mtext/
-    // add_ellipse/add_spline/add_hatch/add_leader/add_point op, not yet in any block;
+    // add_ellipse/add_spline/add_hatch/add_leader/add_point/add_solid op, not yet in any block;
     // null for other ops.
     private static Entity? NewSimpleEntity(CadDocument document, JsonElement op, string type)
     {
@@ -1095,6 +1105,16 @@ internal static partial class Program
                 var point = new Point(ReadPoint(op, "point")) { Layer = ResolveLayer(document, op) };
                 ApplyEntityDisplayProperties(document, point, op);
                 return point;
+            }
+            case "add_solid":
+            {
+                // A solid made in the editor: ACIS text, read here before it goes into the drawing.
+                var data = System.Text.Encoding.ASCII.GetBytes(RequiredString(op, "sat"));
+                if (data.Length > 8_000_000) throw new InvalidDataException("solid too large");
+                if (new AcisBody(data).Brep(out var why) == null) throw new InvalidDataException($"invalid solid: {why}");
+                var solid = new Solid3D { Layer = ResolveLayer(document, op), ModelerFormatVersion = 1, AcisData = data };
+                ApplyEntityDisplayProperties(document, solid, op);
+                return solid;
             }
             case "add_text":
             case "add_mtext":
@@ -2142,6 +2162,21 @@ internal static partial class Program
             pairs[i] = new ACadSharp.Objects.MultiLeaderObjectContextData.StartEndPointPair(pairs[i].StartPoint + delta, pairs[i].EndPoint + delta);
     }
 
+    private static void ScaleHeight(Entity entity, double k)
+    {
+        XYZ Up(XYZ p) => new(p.X, p.Y, p.Z * k);
+        switch (entity)
+        {
+            case Line line: line.StartPoint = Up(line.StartPoint); line.EndPoint = Up(line.EndPoint); break;
+            case Circle circle: circle.Center = Up(circle.Center); break;
+            case LwPolyline polyline: polyline.Elevation *= k; break;
+            case Polyline2D polyline: polyline.Elevation *= k; break;
+            case MText text: text.InsertPoint = Up(text.InsertPoint); break;
+            case TextEntity text: text.InsertPoint = Up(text.InsertPoint); text.AlignmentPoint = Up(text.AlignmentPoint); break;
+            case Insert insert: insert.InsertPoint = Up(insert.InsertPoint); break;
+        }
+    }
+
     private static void UpdateEntity(CadDocument document, Entity entity, JsonElement op)
     {
         entity.Layer = ResolveLayer(document, op);
@@ -2157,7 +2192,7 @@ internal static partial class Program
                     if (!op.TryGetProperty(name, out _)) return old;
                     var p = ReadPoint(op, name);
                     double dx = b.X - a.X, dy = b.Y - a.Y, long2 = dx * dx + dy * dy;
-                    if (a.Z == b.Z || long2 < 1e-18) return new XYZ(p.X, p.Y, old.Z);
+                    if (a.Z == b.Z || long2 < 1e-18 || op.TryGetProperty("heightScale", out _)) return new XYZ(p.X, p.Y, old.Z);
                     double off = Math.Abs((p.X - a.X) * dy - (p.Y - a.Y) * dx) / Math.Sqrt(long2);
                     return new XYZ(p.X, p.Y, off > 1e-6 * Math.Sqrt(long2) ? old.Z : a.Z + (b.Z - a.Z) * ((p.X - a.X) * dx + (p.Y - a.Y) * dy) / long2);
                 }

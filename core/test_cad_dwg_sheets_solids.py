@@ -182,7 +182,9 @@ class CadDwgSolidTests(_WriterCase):
         for line in self.dxf(dwg, "--wires").modelspace().query("LWPOLYLINE"):
             if not line.has_xdata("CBL_WIRES"):
                 continue
-            kind, handle = [value for code, value in line.get_xdata("CBL_WIRES") if code == 1000]
+            kind, handle, *more = [value for code, value in line.get_xdata("CBL_WIRES") if code == 1000]
+            if "3D" in more:  # for pictures from the side
+                continue
             xs, ys = zip(*[(p[0], p[1]) for p in line.get_points()])
             box, count, _ = result.get((kind, handle), ((math.inf, math.inf, -math.inf, -math.inf), 0, ""))
             result[(kind, handle)] = ((min(box[0], *xs), min(box[1], *ys), max(box[2], *xs), max(box[3], *ys)), count + 1, line.dxf.layer)
