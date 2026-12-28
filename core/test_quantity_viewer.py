@@ -46,7 +46,7 @@ class ViewerToolTests(SimpleTestCase):
         self.assertIn("(\\d+)~(\\d+)층", body)            # else a typical-floor plan covering it
 
     def test_members_measuring_and_snapshot(self):
-        self.assertIn('[["wall", "벽"], ["col", "기둥"], ["beam", "보"], ["slab", "슬래브"]]', self.js)
+        self.assertIn('[["wall", "벽"], ["col", "기둥"], ["beam", "보"], ["slab", "슬래브"], ["glass", "창 유리"]]', self.js)
         self.assertIn('data-kind="\' + k[0] + \'"', self.js)
         self.assertIn("m.visible = state.kinds[m.userData.kind] !== false;", self.js)
         self.assertIn("raycaster.setFromCamera(ndc, camera);", self.js)
@@ -58,14 +58,14 @@ class ViewerToolTests(SimpleTestCase):
         for selector in (".q3d-ui", ".q3d-bar", ".q3d-panel", ".q3d-sheet", ".q3d-status"):
             self.assertIn(selector, css)
         html = HOME.read_text()
-        self.assertIn("quantity_mass3d.js' %}?v=20261120-review", html)
-        self.assertIn("quantity_deck.css' %}?v=20261228-checklist", html)
+        self.assertIn("quantity_mass3d.js' %}?v=20261228-sangsin", html)
+        self.assertIn("quantity_deck.css' %}?v=20261228-sangsin", html)
 
 
 class SiteLayoutTests(SimpleTestCase):
     def test_placed_buildings_share_the_parkings_coordinates_and_heights(self):
         js = JS.read_text()
-        self.assertIn("group.position.set(-siteBounds[0], lift, siteBounds[3]);", js)
+        self.assertIn("outer.position.set(-siteBounds[0], lift, siteBounds[3]);", js)
         self.assertIn("var offset = siteBounds ? siteBounds[2] - siteBounds[0] + 24 : 0;", js)  # the rest beside it
         self.assertIn("y0: y0 + lift, y1: y1 + lift", js)  # section drawings in site heights
         self.assertIn('b.kind === "parking" ? COLOR.parkingWall', js)

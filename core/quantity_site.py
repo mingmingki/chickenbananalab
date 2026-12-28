@@ -10,7 +10,10 @@ measures):
 2. lines up the floors of one building when a sheet was drawn somewhere else in its frame;
 3. puts the towers and facilities on the parking deck: the walls of a tower's basement or ground
    floor are usually drawn again (as an xref) on the parking plan of that level, so the tower is
-   slid and turned (quarter turns) to where its walls coincide with the parking's. Only a clear
+   slid and turned (quarter turns) to where its walls coincide with the parking's. A tower drawn
+   square on its own sheet may stand turned a few degrees on the site: that small turn ("spin")
+   comes from the main wall directions of the two drawings and is kept apart (site["spin"],
+   applied by the 3D viewer), since the plans' slab rectangles must stay square. Only a clear
    fit is used; a building without one stays beside the site;
 4. draws a wall once where a tower and the parking both draw it.
 
@@ -34,6 +37,8 @@ PLACE_MIN_M = 60.0        # m of wall lines at least in a drawing used to place 
 PLACE_AGREE = 0.6         # or two levels agreeing on the place, each at least this well
 PLACE_CONSENSUS = 0.2     # or three levels agreeing, each at least this well
 AGREE_M = 1.5             # m: two levels agree when their places are this close (same turn)
+SPIN_MIN_DEG = 0.5        # a smaller turn between a tower's sheet and the parking plan is no turn
+SPIN_AGREE_DEG = 1.0      # two levels agree on the spin within this
 ALIGN_MIN = 0.5           # floors of one building: a better fit than this moves a sheet
 ALIGN_GAIN = 0.15         # ... and only when it beats leaving it where it is by this much
 FACILITY_WORDS = re.compile(r"관리사무소|관리동|경로당|커뮤니티|주민공동|주민운동|근린생활|근생|어린이집|보육|도서관|"
@@ -163,6 +168,8 @@ def clean_plan(plan):
     plan["cols"] = [p for i, p in enumerate(cols) if i in keep_cols]
     plan["beams"] = [b for b in plan.get("beams") or [] if inside((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)]
     plan["opens"] = [o for o in plan.get("opens") or [] if inside((o[0] + o[2]) / 2, (o[1] + o[3]) / 2)]
+    if plan.get("gaps"):
+        plan["gaps"] = [g for g in plan["gaps"] if inside((g[0] + g[2]) / 2, (g[1] + g[3]) / 2)]
     plan["slab"] = [r for r in plan.get("slab") or [] if inside((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)]
     if plan.get("slab_polygon") and not kept:
         plan["slab_polygon"] = []
@@ -172,6 +179,60 @@ def clean_plan(plan):
 
 
 # ── grids and fitting ──
+
+def _directions(lines, bins=360):
+    """Main wall directions of a drawing in degrees [0, 90), strongest first (by wall length)."""
+    angles = []
+    for x0, y0, x1, y1 in lines:
+        length = math.hypot(x1 - x0, y1 - y0)
+        if length >= 1.0:
+            angles.append((math.degrees(math.atan2(y1 - y0, x1 - x0)) % 90.0, length))
+    if not angles:
+        return []
+    hist = np.zeros(bins)
+    for angle, length in angles:
+        hist[int(angle / 90.0 * bins) % bins] += length
+    smooth = hist + np.roll(hist, 1) + np.roll(hist, -1)
+    out = []
+    for _ in range(3):
+        i = int(np.argmax(smooth))
+        if smooth[i] <= 0 or (out and smooth[i] < 0.12 * out[0][1]):
+            break
+        centre = (i + 0.5) * 90.0 / bins
+        # the length-weighted mean of the directions within a degree of the peak (across 0/90)
+        near = [((a - centre + 45.0) % 90.0 - 45.0, w) for a, w in angles if abs((a - centre + 45.0) % 90.0 - 45.0) <= 1.0]
+        weight = sum(w for _d, w in near)
+        out.append((((centre + sum(d * w for d, w in near) / weight) % 90.0) if weight else centre, float(smooth[i])))
+        for k in range(-4, 5):
+            smooth[(i + k) % bins] = 0
+    return [a for a, _w in out]
+
+
+def _spins(moving, fixed):
+    """Small turns (degrees in (-45, 45]) bringing the moving drawing's main direction onto one of
+    the fixed drawing's: a tower drawn square on its sheet that stands turned on the parking."""
+    mine = _directions(moving)[:1]
+    out = []
+    for theirs in _directions(fixed):
+        for m in mine:
+            spin = (theirs - m + 45.0) % 90.0 - 45.0
+            if abs(spin) >= SPIN_MIN_DEG and all(abs(spin - o) > SPIN_AGREE_DEG for o in out):
+                out.append(round(spin, 2))
+    return out
+
+
+def _spin(lines, degrees):
+    """Lines turned by a small angle about the origin (counter-clockwise, plan coordinates)."""
+    if not degrees:
+        return [list(l[:4]) for l in lines]
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return [[x0 * c - y0 * s, x0 * s + y0 * c, x1 * c - y1 * s, x1 * s + y1 * c] for x0, y0, x1, y1 in (l[:4] for l in lines)]
+
+
+def spun_lines(building, lines):
+    """A placed building's plan lines where they stand on the site (its spin applied)."""
+    return _spin(lines, float(((building.get("site") or {}).get("spin")) or 0.0))
+
 
 def _turn(lines, k):
     out = []
@@ -304,6 +365,14 @@ def move_plan(plan, turn, dx, dy):
     plan["walls"] = [segment(w) for w in plan.get("walls") or []]
     plan["beams"] = [segment(b) for b in plan.get("beams") or []]
     plan["opens"] = [segment(o) for o in plan.get("opens") or []]
+    if plan.get("gaps"):  # [x0, y0, x1, y1, thickness, nx, ny]: the way into the wall turns with the plan
+        gaps = []
+        for g in plan["gaps"]:
+            nx, ny = g[5], g[6]
+            for _ in range(turn % 4):
+                nx, ny = -ny, nx
+            gaps.append(segment(g)[:5] + [round(nx, 3), round(ny, 3)])
+        plan["gaps"] = gaps
     plan["cols"] = [[list(point(p[0], p[1])) for p in poly] for poly in plan.get("cols") or []]
     rects = []
     for r in plan.get("slab") or []:
@@ -408,11 +477,12 @@ def place_buildings(buildings):
             moving, fixed = _wall_lines(plan), _wall_lines(deck)
             if sum(_length(l) for l in moving) < PLACE_MIN_M or len(fixed) < 12:
                 continue
-            for score, turn, dx, dy in fits(moving, fixed):
-                hypotheses.append({"score": score, "turn": turn, "dx": dx, "dy": dy, "via": key})
+            for spin in [0.0] + _spins(moving, fixed):
+                for score, turn, dx, dy in fits(_spin(moving, spin), fixed):
+                    hypotheses.append({"score": score, "turn": turn, "dx": dx, "dy": dy, "via": key, "spin": spin})
         places = []
         for h in sorted(hypotheses, key=lambda h: -h["score"]):
-            home = next((p for p in places if p["turn"] == h["turn"] and
+            home = next((p for p in places if p["turn"] == h["turn"] and abs(p["spin"] - h["spin"]) <= SPIN_AGREE_DEG and
                          math.hypot(p["dx"] - h["dx"], p["dy"] - h["dy"]) <= AGREE_M), None)
             if home is None:
                 places.append(dict(h, levels=[h["via"]], scores=[h["score"]]))
@@ -433,16 +503,21 @@ def place_buildings(buildings):
     for building, good in sorted(chosen, key=lambda item: -item[1][0]["scores"][0]):
         footprint = _wall_lines(_plan_of(building, "1") or next((p for p in building.get("plans") or [] if p.get("walls")), {}))
         for place in good:
-            box = _box(_turn(footprint, place["turn"])) if footprint else None
+            box = _box(_turn(_spin(footprint, place["spin"]), place["turn"])) if footprint else None
             if box:
                 box = (box[0] + place["dx"], box[1] + place["dy"], box[2] + place["dx"], box[3] + place["dy"])
                 if any(_overlap(box, other) > 0.4 for other in taken):
                     continue
                 taken.append(box)
+            # site point = spin(turn(p)) + d = spin(turn(p) + spin⁻¹(d)): the plans take the quarter
+            # turn and spin⁻¹(d); the viewer turns the whole building by the spin about the origin
+            dx, dy = _spin([[place["dx"], place["dy"], 0.0, 0.0]], -place["spin"])[0][:2]
             for plan in building.get("plans") or []:
-                move_plan(plan, place["turn"], place["dx"], place["dy"])
+                move_plan(plan, place["turn"], round(dx, 3), round(dy, 3))
             building["site"] = {"placed": True, "on": host.get("name"), "score": place["scores"][0],
                                 "turn": place["turn"] * 90, "levels": place["levels"], "lift": _lift(building, host, place)}
+            if place["spin"]:
+                building["site"]["spin"] = place["spin"]
             placed.append(building)
             break
     reference = _site_ground(host, placed)
@@ -473,7 +548,11 @@ def _lift(building, host, place, reference=0.0):
     floor is at one height (beside the site). Heights read from one office's sections may count
     from sea level and another building's from its own lowest floor."""
     if place:
-        for key in place["levels"]:
+        # a basement storey both draw is one floor: its two heights tie the buildings together. The
+        # ground floor on the deck roof only when no basement pair has heights (a tower's ground
+        # floor often stands above the deck roof, on the soil laid over it)
+        keys = sorted(place["levels"], key=lambda k: not k.startswith("B"))
+        for key in keys:
             pair = next((h for k, h in _pairs(building, host) if k == key), None)
             mine, theirs = _elev(building, key), _elev(host, pair) if pair else None
             if mine is not None and theirs is not None:
@@ -537,20 +616,20 @@ def _once(host, placed):
                 continue
             if key.startswith("B"):
                 walls = plan.get("walls") or []
-                hit = _on_grid([w[:4] for w in walls], _wall_lines(deck))
+                hit = _on_grid(spun_lines(building, walls), _wall_lines(deck))
                 plan["walls"] = [w for w, h in zip(walls, hit) if not h]
                 cols = plan.get("cols") or []
                 if cols:
                     centres = [[sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)] * 2 for c in cols]
-                    hit_cols = _on_grid(centres, _wall_lines(deck))
+                    hit_cols = _on_grid(spun_lines(building, centres), _wall_lines(deck))
                     plan["cols"] = [c for c, h in zip(cols, hit_cols) if not h]
                 if walls and sum(hit) >= 0.7 * len(walls):
                     # the parking draws this basement: its slab and beams are the parking's too
-                    plan.update(slab=[], slab_polygon=[], beams=[], opens=[], shared_with=host.get("name"))
+                    plan.update(slab=[], slab_polygon=[], beams=[], opens=[], gaps=[], shared_with=host.get("name"))
                 clean_plan(plan)  # what is left may now be loose pieces
             else:
                 walls = deck.get("walls") or []
-                hit = _on_grid([w[:4] for w in walls], _wall_lines(plan))
+                hit = _on_grid([w[:4] for w in walls], spun_lines(building, _wall_lines(plan)))
                 deck["walls"] = [w for w, h in zip(walls, hit) if not h]
 
 

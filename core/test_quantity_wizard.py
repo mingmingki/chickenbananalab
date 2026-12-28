@@ -28,7 +28,7 @@ class WizardTemplateTests(SimpleTestCase):
             "도면을 올려주세요.",
             '"구조 기본도면 " + structural.length + "개 중 " + foundStruct + "개를 찾았어요."',
             "어느 파일에 있나요? (예: S-311 파일 안에 있음)",
-            "층별로 칠해 봤어요. 맞는지 확인해 주세요.",
+            "층별 레이아웃이에요. 도면 위에 겹쳐 보여드려요. 맞는지 확인해 주세요.",
             "어떻게 읽어 갈까요?",  # free CAD-only or paid AI reading
         ]
         position = self.html.index("async function startUploadStep()")

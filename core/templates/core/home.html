@@ -400,6 +400,30 @@ body.cbl-webcad-lock{
 {% include "core/partials/home_hero_mobile_css.html" %}
 {% include "core/partials/home_category_cards_css.html" %}
 <!-- CBL_HOME_FIRST_PAINT_END -->
+<!-- CBL_QTY_BOOT_START: 수량산출 시작하기(?quantity=1)로 왔을 때 홈 화면이 먼저 보였다가 진행 화면이 뜨지 않게,
+     첫 그림부터 진행 화면 배경만 보여 준다. 진행 화면이 열리면(quantity_stage.js) 풀린다. -->
+<style>
+html.cbl-qty-boot, html.cbl-qty-boot body { background: #123a4a linear-gradient(125deg, #0f766e 0%, #1d5f8f 46%, #4b3fc4 100%) fixed !important; }
+html.cbl-qty-boot body { visibility: hidden; overflow: hidden; }
+html.cbl-qty-boot #cblQuantityMessengerModal { visibility: visible; }
+html.cbl-qty-boot::after {
+  content: "AI 수량산출을 여는 중이에요";
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255, 255, 255, .82); font: 600 15px/1.4 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  pointer-events: none;
+}
+</style>
+<script>
+(function () {
+  if (!/[?&]quantity=1(&|$)/.test(window.location.search)) return;
+  var root = document.documentElement;
+  root.classList.add("cbl-qty-boot");
+  // never leave the page blank: if the takeoff screen does not open, show the home page
+  window.setTimeout(function () { root.classList.remove("cbl-qty-boot"); }, 15000);
+})();
+</script>
+<!-- CBL_QTY_BOOT_END -->
 {% endblock %}
 {% block title %}ABCHICKEND | 건설·BIM·IT 자동화{% endblock %}
 {% comment %}
@@ -5038,12 +5062,12 @@ body.cbl-modal-open {
 </div>
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage_cards.css' %}?v=20261015-cards">
-<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261228-checklist">
-<script src="{% static 'core/js/quantity_stage.js' %}?v=20261120-back"></script>
+<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261228-sangsin">
+<script src="{% static 'core/js/quantity_stage.js' %}?v=20261228-sangsin"></script>
 <script src="{% static 'core/js/quantity_deck.js' %}?v=20261120-back"></script>
-<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261120-review"></script>
+<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261228-sangsin"></script>
 <script src="{% static 'core/js/quantity_checklist.js' %}?v=20261228-checklist"></script>
-<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261119-polish"></script>
+<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261228-sangsin"></script>
 
 <script>
 (function () {
@@ -6126,6 +6150,52 @@ body.cbl-modal-open {
     }).sort().join("|");
   }
 
+  // ── waiting: what is happening, about how long, and a few plain words on the steps (no counters) ──
+  // Times measured on the live server: 188 MB of CAD took about 3 minutes to check against the
+  // basic drawing list and about 30 minutes to read in full (schedules, plans, layout).
+  var WAIT_TIPS = {
+    check: ["도면 파일 이름과 표제란을 읽어 구조·건축 도면을 나누고 있어요.",
+            "일람표·평면도·배근도 같은 기본도면이 빠짐없이 있는지 맞춰 보고 있어요.",
+            "외부참조(XREF)로 붙은 도면도 함께 찾아 열어 봐요.",
+            "다 되면 찾은 도면과 못 찾은 도면을 나눠 보여드릴게요."],
+    layout: ["층마다 쓸 평면도를 고르고 있어요.",
+             "벽·기둥·보 선을 골라 층별 레이아웃을 맞추고 있어요.",
+             "일람표의 부재 크기와 배근을 평면의 부호와 이어 붙이고 있어요.",
+             "동과 지하주차장이 겹치는 자리를 찾아 제자리에 놓고 있어요.",
+             "다 되면 도면 위에 층별 레이아웃을 겹쳐 보여드려요. 맞는지 확인해 주세요."]
+  };
+  function uploadMegabytes(files) {
+    return (files || []).reduce(function (sum, f) { return sum + ((f && f.size) || 0); }, 0) / 1048576;
+  }
+  function waitMinutes(kind, mb) {
+    var m = kind === "check" ? 0.6 + mb * 0.016 : 3 + mb * 0.12;
+    return [m * 0.7, m * 1.4];
+  }
+  function waitHtml(kind, started, mb) {
+    var range = waitMinutes(kind, mb || 0), spent = (Date.now() - (started || Date.now())) / 60000;
+    var lo = Math.max(1, Math.round(range[0] - spent)), hi = Math.max(lo + 1, Math.round(range[1] - spent));
+    var time = spent > range[1] ? "예상보다 조금 더 걸리고 있어요. 도면이 많으면 더 걸려요."
+      : (spent >= 1 ? "남은 시간 대략 " : "대략 ") + lo + "~" + hi + "분 걸려요";
+    var tips = WAIT_TIPS[kind] || [];
+    var tip = tips.length ? tips[Math.floor(spent * 60 / 8) % tips.length] : "";
+    var done = Math.min(95, Math.round(spent / range[1] * 100));
+    return { time: time, tip: tip, done: done };
+  }
+  // drawn once, then only its words and bar change (the spinner keeps turning)
+  function showWait(host, kind, started, mb) {
+    var w = waitHtml(kind, started, mb), box = host.querySelector(".qd-wait");
+    if (!box) {
+      host.innerHTML = '<div class="qty-thinking qd-wait"><div class="qty-spin"></div>' +
+        '<span class="qd-wait-time"></span><span class="qd-wait-bar" aria-hidden="true"><i></i></span>' +
+        '<span class="qd-wait-tip" aria-live="polite"></span></div>';
+      box = host.querySelector(".qd-wait");
+    }
+    box.querySelector(".qd-wait-time").textContent = w.time;
+    box.querySelector(".qd-wait-bar i").style.width = w.done + "%";
+    var tip = box.querySelector(".qd-wait-tip");
+    if (tip.textContent !== w.tip) tip.textContent = w.tip;
+  }
+
   function kickCheck() {
     var cadUploads = state.cadFiles.concat(state.elevCadFiles || []);
     var key = cadSelectionKey();
@@ -6137,7 +6207,7 @@ body.cbl-modal-open {
     fd.append("floor_views_job_id", floorJobId);
     state.floorJob = null;
     state.floorReview = {};
-    var run = { key: key, started: Date.now(), count: cadUploads.length };
+    var run = { key: key, started: Date.now(), count: cadUploads.length, mb: uploadMegabytes(cadUploads) };
     run.promise = fetch("/api/quantity/check-zip/", {
       method: "POST",
       headers: { "X-CSRFToken": csrfToken() },
@@ -6148,7 +6218,7 @@ body.cbl-modal-open {
       if (state.checkRun !== run) return data;
       var fv = data && data.floor_views;
       if (fv && fv.started) {
-        state.floorJob = { id: fv.job_id, status: "running", label: "평면도를 준비하고 있어요", started: Date.now() };
+        state.floorJob = { id: fv.job_id, status: "running", label: "평면도를 준비하고 있어요", started: Date.now(), mb: run.mb };
         state.feedbackChecked = null;  // a new job: its own 확인했어요 marks
         pollFloorJob(state.floorJob);
       } else {
@@ -6250,13 +6320,10 @@ body.cbl-modal-open {
       showDrawingNotes(null);
       return;
     }
-    if (deck) deck.next(CHECK_META);
-    var think = appendLeft('<div class="qty-thinking"><div class="qty-spin"></div><span>캐드 도면 ' + run.count +
-      '개를 열어 기본도면이 다 있는지 대조하고 있어요<br><small class="qd-elapsed"></small></span></div>');
-    var ticker = setInterval(function () {
-      var el = think.querySelector(".qd-elapsed");
-      if (el) el.textContent = Math.round((Date.now() - run.started) / 1000) + "초";
-    }, 1000);
+    await qCard(CHECK_META, "기본도면이 다 있는지 확인하고 있어요.");
+    var think = appendLeft('<div class="qd-wait-host"></div>');
+    showWait(think, "check", run.started, run.mb);
+    var ticker = setInterval(function () { showWait(think, "check", run.started, run.mb); }, 1000);
     var data = await run.promise;
     clearInterval(ticker);
     think.remove();
@@ -6322,6 +6389,33 @@ body.cbl-modal-open {
       confirmed: ["ok", "확인됨"], candidate_unverified: ["maybe", "후보만 찾음"],
       missing: ["miss", "못 찾음"], scan_incomplete: ["maybe", "다 못 열어봄"]
     };
+    // every uploaded drawing's file name, for "다른 파일 선택"
+    var fileNames = [];
+    (function () {
+      var seen = {};
+      function add(name) {
+        name = String(name || "").split("/").pop();
+        if (name && !seen[name]) { seen[name] = 1; fileNames.push(name); }
+      }
+      (((data || {}).scan || {}).cad_files || []).forEach(function (f) { add(f.filename); });
+      [state.cadFiles, state.elevCadFiles, state.pdfFiles, state.elevPdfFiles].forEach(function (list) {
+        (list || []).forEach(function (f) { if (f && !/\.zip$/i.test(f.name || "")) add(f.name); });
+      });
+      fileNames.sort(function (a, b) { return a.localeCompare(b, "ko", { numeric: true }); });
+    })();
+    var IN_FILE = " 파일 안에 있음", OWN_TEXT = "__own__";
+    function filePicker(key, noted) {
+      var picked = noted && noted.slice(-IN_FILE.length) === IN_FILE ? noted.slice(0, -IN_FILE.length) : "";
+      if (picked && fileNames.indexOf(picked) < 0) picked = "";
+      var own = !!noted && !picked;
+      return '<select class="qd-select qd-item-pick" data-pick="' + esc(key) + '"' + (noted ? '' : ' hidden') + ' aria-label="이 도면이 들어 있는 파일">' +
+        '<option value="">어느 파일에 있나요?</option>' +
+        fileNames.map(function (name) {
+          return '<option value="' + esc(name) + '"' + (name === picked ? ' selected' : '') + '>' + esc(name) + '</option>';
+        }).join("") +
+        '<option value="' + OWN_TEXT + '"' + (own ? ' selected' : '') + '>목록에 없어요 · 직접 적기</option>' +
+      '</select>';
+    }
     function column(title, items) {
       if (!items || !items.length) return "";
       var attention = items.filter(function (item) { return item.status !== "confirmed"; });
@@ -6332,11 +6426,13 @@ body.cbl-modal-open {
         var files = (item.files || []).slice(0, 2).map(function (f) { return esc(f.filename); }).join(", ");
         var noted = state.drawingCheckNotes[key] || "";
         // the note box opens on demand: most missing drawings are simply not needed
+        var typed = !!noted && noted.slice(-IN_FILE.length) !== IN_FILE;
         return '<div class="qd-item">' +
           '<div class="qd-item-head"><b>' + esc(item.name) + '</b><span class="qd-status ' + st[0] + '">' + st[1] + '</span>' +
-            '<button type="button" class="qd-btn link qd-item-note"' + (noted ? ' hidden' : '') + '>다른 파일에 있어요</button></div>' +
+            '<button type="button" class="qd-btn qd-item-note"' + (noted ? ' hidden' : '') + '>다른 파일 선택</button></div>' +
           (files ? '<div class="qd-item-files">' + files + '</div>' : '') +
-          '<input class="qd-input" data-note="' + esc(key) + '" value="' + esc(noted) + '"' + (noted ? '' : ' hidden') +
+          (fileNames.length ? filePicker(key, noted) : '') +
+          '<input class="qd-input" data-note="' + esc(key) + '" value="' + esc(noted) + '"' + (typed || (noted && !fileNames.length) ? '' : ' hidden') +
             ' placeholder="어느 파일에 있나요? (예: S-311 파일 안에 있음)">' +
         '</div>';
       }).join("");
@@ -6360,10 +6456,25 @@ body.cbl-modal-open {
         grid.addEventListener("click", function (e) {
           var open = e.target.closest(".qd-item-note");
           if (!open) return;
-          var input = open.closest(".qd-item").querySelector("input[data-note]");
+          var item = open.closest(".qd-item");
+          var pick = item.querySelector("select[data-pick]");
+          var input = item.querySelector("input[data-note]");
           open.hidden = true;
-          input.hidden = false;
-          input.focus();
+          if (pick) { pick.hidden = false; pick.focus(); }
+          else { input.hidden = false; input.focus(); }
+        });
+        grid.addEventListener("change", function (e) {
+          var pick = e.target.closest("select[data-pick]");
+          if (!pick) return;
+          var input = pick.closest(".qd-item").querySelector("input[data-note]");
+          if (pick.value === OWN_TEXT) {
+            if (input.value.slice(-IN_FILE.length) === IN_FILE) input.value = "";
+            input.hidden = false;
+            input.focus();
+          } else {
+            input.value = pick.value ? pick.value + IN_FILE : "";
+            input.hidden = true;
+          }
         });
       }
     }
@@ -6402,7 +6513,8 @@ body.cbl-modal-open {
   // ── floor-by-floor colored plans ──────────────
   var FLOOR_LEGEND = [
     ["frame", "골조(콘크리트)"], ["masonry", "조적"], ["alc", "ALC"], ["dry", "건식벽"],
-    ["opening", "창호"], ["beam", "보"], ["suspect", "쓸데없는 선 후보"], ["removed", "지운 선"], ["other", "분류 안 된 선"]
+    ["opening", "창호"], ["beam", "보"], ["suspect", "쓸데없는 선 후보"], ["removed", "지운 선"],
+    ["other", "도면 바탕선"], ["text", "도면 글자"]
   ];
 
   function floorGroups(views) {
@@ -6477,7 +6589,7 @@ body.cbl-modal-open {
 
   async function showFloorCheckCard() {
     await qCard({ eyebrow: "03", label: "Floor check", art: false, wide: true, total: 4, index: 3 },
-      "층별로 칠해 봤어요. 맞는지 확인해 주세요.");
+      "더욱 정확한 산출을 위해 레이아웃을 확인하고 있어요.");
     var root = document.createElement("div");
     root.className = "qd-floor-host";
     root.setAttribute("data-qd-keep", "");
@@ -6493,7 +6605,7 @@ body.cbl-modal-open {
     var progressEl = row.querySelector(".qd-floor-progress");
     var titleEl = root.closest(".qd-card") ? root.closest(".qd-card").querySelector(".qd-title") : null;
     var job = state.floorJob;
-    var current = null, variantIndex = 0, view = { s: 1, x: 0, y: 0 }, hidden = { other: true };
+    var current = null, variantIndex = 0, view = { s: 1, x: 0, y: 0 }, hidden = {};  // the drawing lies under the layout
     var fixing = false, editor = null;
     var floors = [], views = [];
 
@@ -6505,10 +6617,8 @@ body.cbl-modal-open {
     }
 
     function renderWaiting() {
-      var seconds = Math.round((Date.now() - (job.started || Date.now())) / 1000);
-      root.innerHTML = '<div class="qty-thinking"><div class="qty-spin"></div><span>평면도를 층별로 칠하고 있어요<br><small>' +
-        esc(job.label || "") + (seconds ? " · " + seconds + "초" : "") + '</small></span></div>';
-      if (titleEl) titleEl.textContent = "평면도를 층별로 칠하고 있어요.";
+      showWait(root, "layout", job.started, job.mb);
+      if (titleEl) titleEl.textContent = "더욱 정확한 산출을 위해 레이아웃을 확인하고 있어요.";
     }
 
     function renderFailed(message) {
@@ -6602,7 +6712,7 @@ body.cbl-modal-open {
         renderFailed("평면도로 볼 수 있는 도면 틀을 찾지 못했어요.");
         return;
       }
-      if (titleEl) titleEl.textContent = "층별로 칠해 봤어요. 맞는지 확인해 주세요.";
+      if (titleEl) titleEl.textContent = "층별 레이아웃이에요. 도면 위에 겹쳐 보여드려요. 맞는지 확인해 주세요.";
       narrate("노란색이 골조, 초록색이 조적이에요. 층마다 맞는지 봐주세요.");
       var buildings = [];
       floors.forEach(function (f) { if (buildings.indexOf(f.building) < 0) buildings.push(f.building); });
@@ -6640,6 +6750,8 @@ body.cbl-modal-open {
           '</div>' +
         '</div>' + layerRolesHtml(result);
       Object.keys(hidden).forEach(function (k) { root.querySelector(".qd-floor-stage").classList.toggle("hide-" + k, hidden[k]); });
+      var floorCard = root.closest(".qd-card");
+      if (floorCard) floorCard.classList.add("is-full");  // the layout over the drawing takes the whole stage
       paintRail();
       var first = floors.filter(function (f) { return !state.floorReview[f.key]; })[0] || floors[0];
       showFloor(first);
@@ -8928,7 +9040,8 @@ body.cbl-modal-open {
   }
 
   function massCard(meta, title, sub) {
-    return qCard(meta, title, sub);
+    // the 3D viewer takes the whole stage under the header
+    return qCard(Object.assign({ kind: "full" }, meta), title, sub);
   }
 
   // The 3D review: three cards (mass, rebar, formwork) over one viewer, kept for the floor job
@@ -9015,7 +9128,8 @@ body.cbl-modal-open {
       viewer.setLevel(pick.level);
       await massCard({ eyebrow: "02", label: "Rebar", art: false, wide: true, total: flowSteps(), index: 2 },
         "철근을 입혔어요.",
-        "벽은 수직·수평근, 슬래브는 상·하부근, 보는 주근을 300mm 간격으로 그렸어요. 실제 지름·간격·개수는 일람표 기준으로 2D 산출에서 계산해요.");
+        "벽은 수직·수평근, 기둥은 주근과 띠철근(위·아래 끝은 더 촘촘히), 보는 상·하부 주근과 늑근, 슬래브는 상·하부근을 일람표 간격으로 그렸어요. " +
+        "색은 강종이에요 (초록 SD400 · 주황 SD500 · 빨강 SD600). 실제 무게는 2D 산출에서 계산해요.");
       if (deck) deck.append(host); else flowEl.appendChild(host);
       var info = document.createElement("p");
       info.className = "qd-sub";
@@ -9043,26 +9157,26 @@ body.cbl-modal-open {
       pick.level = null;
       await massCard({ eyebrow: "03", label: "Formwork", art: false, wide: true, total: flowSteps(), index: 3 },
         "거푸집을 입혔어요.",
-        "벽 면과 슬래브 밑면, 보 옆·밑면에 거푸집을 붙였어요. 아래 표는 CAD 선 길이와 층고로 낸 추정 면적이에요 (개구부·접합부 공제 전).");
+        "벽·기둥 면과 슬래브 밑면, 보 옆면·밑면에 거푸집을 붙였어요. 아래 표는 CAD 선 길이와 층고로 낸 추정 면적이에요 (개구부·접합부 공제 전).");
       if (deck) deck.append(host); else flowEl.appendChild(host);
       var table = document.createElement("div");
       table.className = "qd-mass-table";
       function drawTable() {
         var rows = viewer.formwork(pick.building);
-        var sum = { wall: 0, gang: 0, slab: 0, beam: 0 };
+        var sum = { wall: 0, gang: 0, slab: 0, beam: 0, bottom: 0 };
         var skipped = 0;
-        table.innerHTML = '<table><thead><tr><th>' + esc(pick.building) + '</th><th>벽 AL폼·유로폼</th><th>갱폼</th><th>슬래브</th><th>보</th></tr></thead><tbody>' +
+        function n(v) { return Math.round(v || 0).toLocaleString("ko-KR"); }
+        table.innerHTML = '<table><thead><tr><th>' + esc(pick.building) + '</th><th>벽·기둥 AL폼·유로폼</th><th>갱폼</th><th>슬래브 밑면</th><th>보 옆면</th><th>보 밑면</th></tr></thead><tbody>' +
           rows.map(function (r, i) {
             if (r.approximate) skipped += 1;
-            else { sum.wall += r.wall; sum.gang += r.gang; sum.slab += r.slab; sum.beam += r.beam; }
+            else { sum.wall += r.wall; sum.gang += r.gang; sum.slab += r.slab; sum.beam += r.beam; sum.bottom += r.beam_bottom || 0; }
             return '<tr data-level="' + i + '"' + (pick.level === i ? ' class="is-on"' : '') + '><td>' + esc(r.label) +
               (r.approximate ? ' <em class="qd-approx" title="외곽이 열린 층이라 바깥 윤곽으로 근사했어요">근사</em>' : '') +
-              '</td><td>' + Math.round(r.wall).toLocaleString("ko-KR") +
-              '</td><td>' + Math.round(r.gang).toLocaleString("ko-KR") + '</td><td>' + Math.round(r.slab).toLocaleString("ko-KR") +
-              '</td><td>' + Math.round(r.beam).toLocaleString("ko-KR") + '</td></tr>';
+              '</td><td>' + n(r.wall) + '</td><td>' + n(r.gang) + '</td><td>' + n(r.slab) + '</td><td>' + n(r.beam) + '</td><td>' + n(r.beam_bottom) + '</td></tr>';
           }).join("") +
-          '<tr class="is-sum"><td>합계 (㎡, 추정' + (skipped ? ', 근사 ' + skipped + '개 층 제외' : '') + ')</td><td>' + Math.round(sum.wall).toLocaleString("ko-KR") + '</td><td>' + Math.round(sum.gang).toLocaleString("ko-KR") +
-          '</td><td>' + Math.round(sum.slab).toLocaleString("ko-KR") + '</td><td>' + Math.round(sum.beam).toLocaleString("ko-KR") + '</td></tr></tbody></table>';
+          '<tr class="is-sum"><td>합계 (㎡, 추정' + (skipped ? ', 근사 ' + skipped + '개 층 제외' : '') + ')</td><td>' + n(sum.wall) + '</td><td>' + n(sum.gang) +
+          '</td><td>' + n(sum.slab) + '</td><td>' + n(sum.beam) + '</td><td>' + n(sum.bottom) + '</td></tr></tbody></table>' +
+          '<p class="qd-note">보 밑면(주황)은 슬래브 밑면과 같은 수평 거푸집이라 산출표에서는 수평 거푸집에 들어 있고, 층별 집계에 따로 적어 드려요.</p>';
       }
       table.setAttribute("data-qd-keep", "");
       table.addEventListener("click", function (e) {
@@ -10758,6 +10872,7 @@ body.cbl-modal-open {
     modal.hidden = false;
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("cbl-modal-open");
+    document.documentElement.classList.remove("cbl-qty-boot");  // the cover shown since the first paint (CBL_QTY_BOOT)
     setTimeout(scrollBottom, 50);
 
     if (!state.started) {

@@ -70,6 +70,9 @@ def _default_keys():
 DEFAULT_KEYS = _default_keys()
 
 
+TRANSFER_MARK = re.compile(r"^\d*T(?:W?G|C|B)\d", re.I)  # transfer girders and columns: TG1, 1TG2, TWG1, TC1, TB1
+
+
 def grade_of(text, diameter, general_spec):
     """(grade, from the drawing?) of one bar text such as 'HD13@200' or '4-SHD19'."""
     key = _key(text)
@@ -80,11 +83,13 @@ def grade_of(text, diameter, general_spec):
     match = re.search(r"SD\s*(\d{3})", key)
     if match:
         return "SD" + match.group(1), True
-    if re.search(r"(^|[^A-Z])HD\d", key):
-        return "SD400", True
     spec = general_spec or {}
+    # the drawing's own rule by bar size ("fy = 500 MPa(HD16이상)") comes before the habit of
+    # reading HD as SD400: offices write HD for every deformed bar whatever its grade
     if spec.get("rebar_grade_table") or spec.get("rebar_grade"):
         return "SD%d" % int(qc._rebar_fy_mpa(spec, f"D{diameter}")), True
+    if re.search(r"(^|[^A-Z])HD\d", key):
+        return "SD400", True
     return spec.get("_default_grade") or "SD400", False  # a person may set the grade of unmarked bars
 
 
@@ -99,6 +104,7 @@ class _Tally:
         self.guessed_grade = False
         self.guessed_kg = 0.0
         self.estimated_laps = False
+        self.transfer = False  # tallying a transfer storey member (TG, TC …): its own grade rule
 
     def add(self, kind, text, diameter, length_m):
         if not diameter or length_m <= 0:
@@ -108,7 +114,10 @@ class _Tally:
         if error:
             self.note(f"{size}는 단위중량을 몰라 뺐어요")
             return
-        grade, known = grade_of(text, diameter, self.spec)
+        spec = self.spec
+        if self.transfer and (spec or {}).get("_transfer_grade_table"):
+            spec = dict(spec, rebar_grade_table=spec["_transfer_grade_table"])
+        grade, known = grade_of(text, diameter, spec)
         if not known and _key(text) not in DEFAULT_KEYS:  # a drawn bar written without its grade
             self.guessed_grade = True
             self.guessed_kg += weight
@@ -336,14 +345,32 @@ def _wall(tally, values, length, thickness, height, top_storey):
     return layers
 
 
+def hoop_end_zone(b, h, height):
+    """The length at each end of a column where the end hoop spacing holds: the larger of a sixth of
+    the height, the column's larger side and 450mm (KDS 14 20 80), never more than half the height."""
+    return min(max(height / 6, max(b, h), 0.45), height / 2)
+
+
 def _column(tally, values, b, h, count, height):
     for bars_count, dia in _bars(values.get("main_bar")):
         tally.add("column", values.get("main_bar"), dia, count * bars_count * (height + tally.lap(dia, "기둥")))
-    hoop_text = values.get("hoop_mid") or values.get("hoop_end") or values.get("hoop")
+    perimeter = max(2 * (b + h) - 8 * COVER_M, 0.4) + HOOK_M
+    end_text, mid_text = values.get("hoop_end"), values.get("hoop_mid")
+    end, mid = _spaced(end_text), _spaced(mid_text)
+    if end and mid and end != mid:
+        # the end zones top and bottom at the end spacing, the middle at the middle spacing
+        zone = hoop_end_zone(b, h, height)
+        middle = max(height - 2 * zone, 0.0)
+        tally.add("column", end_text, end[0], count * 2 * qc._spacing_bar_count(zone, end[1]) * perimeter)
+        if middle > 0:
+            inner = max(math.ceil(middle / mid[1] - 1e-9) - 1, 0)  # the zone ends hold the end zones' last hoops
+            tally.add("column", mid_text, mid[0], count * inner * perimeter)
+        tally.note("기둥 띠철근은 위·아래 끝(높이의 1/6·기둥 큰 변·450mm 중 큰 값)은 단부 간격, 가운데는 중앙 간격으로 셌어요")
+        return
+    hoop_text = mid_text or end_text or values.get("hoop")
     hoop = _spaced(hoop_text)
     if hoop:
         dia, spacing = hoop
-        perimeter = max(2 * (b + h) - 8 * COVER_M, 0.4) + HOOK_M
         tally.add("column", hoop_text, dia, count * qc._spacing_bar_count(height, spacing) * perimeter)
 
 
@@ -494,6 +521,13 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
     wall_bar, wall_from = pick("plain_wall_bars", overrides, learned, DEFAULTS["wall"]["vertical_bar"])
     slab_bar, slab_from = pick("slab_bars", overrides, learned, DEFAULTS["slab"][0])
     stair_kg, stair_from = pick("stair_bars", overrides, learned, STAIR_KG_PER_M2)
+    if links and not (general_spec or {}).get("rebar_grade_table"):
+        # the grade by bar size the structural drawings write (read with the schedules); the transfer
+        # storey's beams and columns may have their own ("전이층 보, 기둥 주근의 D16이상")
+        if links.get("rebar_grade_table"):
+            general_spec = dict(general_spec or {}, rebar_grade_table=links["rebar_grade_table"])
+        if links.get("rebar_grade_transfer"):
+            general_spec = dict(general_spec or {}, _transfer_grade_table=links["rebar_grade_transfer"])
     grade, grade_from = pick("grade", overrides, learned, None)
     if grade:  # the grade of every bar written without one
         general_spec = dict(general_spec or {}, _default_grade=grade, _default_grade_from=grade_from)
@@ -566,6 +600,10 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                     marked_area += length * scale * thickness
                 tally.note(f"지하외벽({', '.join(sorted(outer))}) 부호가 벽선에서 떨어져 있어 바깥 벽 {outer_length * scale:.0f}m를 "
                            "표기 수만큼 나눠 그 배근으로 봤어요")
+            parapet = (row.get("measures") or {}).get("roof_parapet") or {}
+            if parapet.get("m") and height:
+                # the roof parapet the takeoff added: its own run and height, not the storey's
+                wall_area = max(wall_area - float(parapet["m"]) * float(parapet["h"]) * float(parapet["t"]) / height, 0.0)
             rest_area = max(wall_area - marked_area, 0.0)
             noted = (_row_for_level(noted_rows, key) or {}).get("values") or {}
             noted_spec = ((noted.get("vertical_bar"), noted.get("horizontal_bar"), (sch.parse_mm(noted.get("thickness")) or 200) / 1000.0)
@@ -575,6 +613,10 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             project = noted_spec
             fallback = project or (wall_bar, wall_bar, 0.2)
             vertical, horizontal, thickness = fallback
+            if parapet.get("m"):
+                _wall(tally, {"vertical_bar": vertical, "horizontal_bar": horizontal}, float(parapet["m"]), float(parapet["t"]),
+                      float(parapet["h"]), True)
+                tally.note(f"옥상 난간벽 {float(parapet['m']):.0f}m(높이 {float(parapet['h']):.1f}m)는 미표기 벽 배근({vertical}·{horizontal})으로 봤어요")
             # marks labelled on the storey's plans whose lines were not measured (labels on a unit
             # plan, beside the wall): each label stands for about one wall piece, with its schedule
             # row's bars; the rest stays the plain wall type
@@ -630,12 +672,17 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             for column in (members or {}).get("columns") or []:
                 values = (_row_for_level(_rows_of(links, "columns", column["mark"]), key) or {}).get("values") or {}
                 if values.get("main_bar"):
+                    tally.transfer = bool(TRANSFER_MARK.match(column["mark"] or ""))
                     _column(tally, values, column["b"], column["h"], column["count"], height)
-                    column_used[values.get("main_bar")] += column["count"]
+                    tally.transfer = False
+                    picked = (values.get("main_bar"), values.get("hoop_end"), values.get("hoop_mid") or values.get("hoop"),
+                              bool(TRANSFER_MARK.match(column["mark"] or "")))
+                    column_used[picked] += column["count"]
                 else:
                     unbarred["columns"][column["mark"]] += column["count"]
             if column_used:
-                draw["column"] = {"main": _most_used(column_used, None)}
+                main, end, mid, transfer = _most_used(column_used, None)
+                draw["column"] = {"main": main, "hoop_end": end, "hoop_mid": mid, "transfer": transfer}
 
             # beams and the slab on top of the storey (plan above): the beams the takeoff row read,
             # with its podium share or owner (a tower's basement reads the podium plan's beams)
@@ -652,8 +699,12 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                     rows_ = _rows_of(links, "beams", beam["mark"], beam.get("rows")) if beam.get("mark") else []
                     depth = beam["h"] or beam_depth
                     if rows_:
+                        tally.transfer = bool(TRANSFER_MARK.match(beam.get("mark") or ""))
                         _beam(tally, rows_, beam["length"], beam["b"], depth)
-                        beam_used[(rows_[0].get("values") or {}).get("stirrup")] += beam["length"]
+                        tally.transfer = False
+                        first = rows_[0].get("values") or rows_[0]
+                        beam_used[(first.get("stirrup"), first.get("top_bar"), first.get("bottom_bar"),
+                                   bool(TRANSFER_MARK.match(beam.get("mark") or "")))] += beam["length"]
                     else:
                         if beam.get("mark"):
                             unbarred["beams"][beam["mark"]] += beam["length"]
@@ -663,7 +714,9 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                                      "보 부호와 일람표가 연결되면 그 배근을 써요", None, False))
                         tally.note("부호 없는 보는 기본 배근(3-D19 상·하부, D10@200 늑근)으로 봤어요")
                 if beam_used:
-                    draw["beam"] = {"stirrup": _most_used(beam_used, DEFAULTS["beam"]["stirrup"])}
+                    stirrup, top_bar, bottom_bar, transfer = _most_used(beam_used, None)
+                    draw["beam"] = {"stirrup": stirrup or DEFAULTS["beam"]["stirrup"], "top": top_bar, "bottom": bottom_bar,
+                                    "transfer": transfer}
                 if slab_area > 0:
                     mix = _slab_mix(links, name, above)
                     layers = list(mix[0][1]) if mix else []
@@ -1010,9 +1063,35 @@ def _draw_spec(draw, general_spec):
     if bar:
         grade, _known = grade_of(slab[0], bar[0], general_spec)
         out["slab"] = {"d": bar[0], "s": bar[1], "grade": grade}
-    stirrup = (draw.get("beam") or {}).get("stirrup")
+    def spec_for(part):
+        if part.get("transfer") and (general_spec or {}).get("_transfer_grade_table"):
+            return dict(general_spec, rebar_grade_table=general_spec["_transfer_grade_table"])
+        return general_spec
+
+    def counted(text, spec):
+        bars = _bars(text)
+        if not bars:
+            return None
+        count, dia = bars[0]
+        return {"n": count, "d": dia, "grade": grade_of(text, dia, spec)[0]}
+
+    beam = draw.get("beam") or {}
+    stirrup = beam.get("stirrup")
     bar = _spaced(stirrup)
     if bar:
-        grade, _known = grade_of(stirrup, bar[0], general_spec)
+        grade, _known = grade_of(stirrup, bar[0], spec_for(beam))
         out["beam"] = {"d": bar[0], "s": bar[1], "grade": grade}
+        for part in ("top", "bottom"):
+            main = counted(beam.get(part), spec_for(beam))
+            if main:
+                out["beam"][part] = main
+    column = draw.get("column") or {}
+    main = counted(column.get("main"), spec_for(column))
+    if main:
+        out["column"] = dict(main)
+        end, mid = _spaced(column.get("hoop_end")), _spaced(column.get("hoop_mid"))
+        hoop = mid or end
+        if hoop:
+            out["column"]["hoop"] = {"d": hoop[0], "s_mid": hoop[1], "s_end": (end or hoop)[1],
+                                     "grade": grade_of(column.get("hoop_mid") or column.get("hoop_end"), hoop[0], spec_for(column))[0]}
     return out
