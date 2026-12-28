@@ -137,7 +137,23 @@ class PlaceTests(SimpleTestCase):
         self.assertEqual(basement["walls"], [])           # the parking draws this basement
         self.assertEqual(basement["slab"], [])
         self.assertEqual(basement["shared_with"], "지하주차장")
+        self.assertNotIn("rise", basement)                 # as tall as the parking's storey: nothing above it
         self.assertGreater(len(a["plans"][1]["walls"]), 20)  # its ground floor is its own
+
+    def test_a_tower_storey_taller_than_the_parkings_keeps_its_walls_above_the_deck_roof(self):
+        host, a, b = self.buildings()
+        a["levels"] = levels(["B1", "1", "2"], [0.0, 6.0, 9.25])
+        a["levels"][0]["height"] = 6.0   # the tower's B1 runs up to its ground floor, 3 m past the parking's B1
+        site.assemble([host, a, b])
+        basement = a["plans"][0]
+        self.assertEqual(basement["shared_with"], "지하주차장")
+        self.assertEqual(basement["walls"], [])       # the parking draws them up to its roof
+        rise = basement["rise"]
+        self.assertAlmostEqual(rise["from"], 3.0)     # the 3D draws them on from there (7.6 + 3.0 = 10.6)
+        self.assertGreater(len(rise["walls"]), 20)
+        xs = [c for w in rise["walls"] for c in (w[0], w[2])]
+        self.assertGreaterEqual(min(xs), 20 - 0.31)   # only under the tower's ground floor, not the parking's walls
+        self.assertLessEqual(max(xs), 50 + 0.31)
 
     def test_two_buildings_never_take_one_place(self):
         host, a, b = self.buildings()

@@ -619,10 +619,24 @@ def _once(host, placed):
                 hit = _on_grid(spun_lines(building, walls), _wall_lines(deck))
                 plan["walls"] = [w for w, h in zip(walls, hit) if not h]
                 cols = plan.get("cols") or []
+                hit_cols = []
                 if cols:
                     centres = [[sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c)] * 2 for c in cols]
                     hit_cols = _on_grid(spun_lines(building, centres), _wall_lines(deck))
                     plan["cols"] = [c for c, h in zip(cols, hit_cols) if not h]
+                rise = _rise(building, key, host, host_key)
+                under = _under_ground_floor(building) if rise else None
+                if under:
+                    # the tower's storey is taller than the parking's (its ground floor stands above the
+                    # deck roof): the walls it leaves to the parking under its ground floor go on up to
+                    # it. The takeoff counts them in the tower's row at the tower's height (its outline
+                    # cut from the parking plan); the 3D draws that part
+                    up = [w for w, h in zip(walls, hit)
+                          if h and under(w[0], w[1]) and under(w[2], w[3]) and under((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)]
+                    up_cols = [c for c, h in zip(cols, hit_cols)
+                               if h and under(sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c))]
+                    if up or up_cols:
+                        plan["rise"] = {"from": rise, "walls": up, "cols": up_cols}
                 if walls and sum(hit) >= 0.7 * len(walls):
                     # the parking draws this basement: its slab and beams are the parking's too
                     plan.update(slab=[], slab_polygon=[], beams=[], opens=[], gaps=[], shared_with=host.get("name"))
@@ -631,6 +645,32 @@ def _once(host, placed):
                 walls = deck.get("walls") or []
                 hit = _on_grid([w[:4] for w in walls], spun_lines(building, _wall_lines(plan)))
                 deck["walls"] = [w for w, h in zip(walls, hit) if not h]
+
+
+def _under_ground_floor(building, pad=0.3):
+    """Is a plan point (the building's own frame) under its ground floor's slab? None when the
+    ground floor draws no slab."""
+    ground = _plan_of(building, "1") or next((_plan_of(building, l.get("key")) for l in building.get("levels") or []
+                                              if (l.get("key") or "").isdigit()), None)
+    rects = [r for r in (ground or {}).get("slab") or [] if len(r) >= 4]
+    if not rects:
+        return None
+    return lambda x, y: any(r[0] - pad <= x <= r[2] + pad and r[1] - pad <= y <= r[3] + pad for r in rects)  # [x0, y0, x1, y1]
+
+
+def _rise(building, key, host, host_key):
+    """Height above the building's storey floor where the host's storey of the pair ends, when the
+    building's storey goes on at least 0.3 m higher (else None)."""
+    mine = next((l for l in building.get("levels") or [] if l.get("key") == key), None)
+    theirs = next((l for l in host.get("levels") or [] if l.get("key") == host_key), None)
+    if not mine or not theirs or None in (mine.get("elev"), mine.get("height"), theirs.get("elev"), theirs.get("height")):
+        return None
+    lift = float((building.get("site") or {}).get("lift") or 0)
+    floor = float(mine["elev"]) + lift
+    top, host_top = floor + float(mine["height"]), float(theirs["elev"]) + float(theirs["height"])
+    if top - host_top < 0.3 or host_top <= floor:
+        return None
+    return round(host_top - floor, 3)
 
 
 def assemble(buildings):

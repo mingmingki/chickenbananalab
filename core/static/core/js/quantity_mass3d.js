@@ -329,6 +329,250 @@
     var t = len2 ? Math.max(0, Math.min(1, ((px - l[0]) * dx + (py - l[1]) * dy) / len2)) : 0;
     return Math.hypot(px - (l[0] + dx * t), py - (l[1] + dy * t));
   }
+  // ── the slab as outline loops ──
+  // The slab is read as raster strips 0.15 m tall, so a slanted edge comes as a staircase of tiny
+  // steps (jagged slab sides, a comb of parapet pieces). The strips' outline is chained into loops
+  // (solid on the left: outer loops counter-clockwise, holes clockwise) and simplified back to
+  // straight lines; the loops give the slab's top and bottom, its sides and the roof edge.
+  var SLAB_EPS = 0.2;  // a step smaller than this (about one strip) is the raster, not the drawing
+  function chainLoops(edges) {
+    function key(x, y) { return Math.round(x * 200) + "," + Math.round(y * 200); }
+    var starts = {}, list = [];
+    edges.forEach(function (e) {
+      var ax = e[0], ay = e[1], bx = e[2], by = e[3];
+      if ((by - ay) * e[4] - (bx - ax) * e[5] < 0) { var tx = ax, ty = ay; ax = bx; ay = by; bx = tx; by = ty; }
+      var d = { a: [ax, ay], b: [bx, by], used: false };
+      list.push(d);
+      (starts[key(ax, ay)] = starts[key(ax, ay)] || []).push(d);
+    });
+    var loops = [];
+    list.forEach(function (first) {
+      if (first.used) return;
+      var pts = [], cur = first, guard = 0;
+      while (cur && !cur.used && guard++ < 200000) {
+        cur.used = true;
+        pts.push(cur.a);
+        var next = (starts[key(cur.b[0], cur.b[1])] || []).filter(function (d) { return !d.used; });
+        if (next.length > 1) {  // two pieces of slab touching at a corner: the sharpest right turn keeps each loop simple
+          var dx = cur.b[0] - cur.a[0], dy = cur.b[1] - cur.a[1];
+          next.sort(function (p, q) {
+            function turn(d) { var ex = d.b[0] - d.a[0], ey = d.b[1] - d.a[1]; return Math.atan2(dx * ey - dy * ex, dx * ex + dy * ey); }
+            return turn(p) - turn(q);
+          });
+        }
+        cur = next[0];
+      }
+      if (pts.length >= 3) loops.push(pts);
+    });
+    return loops;
+  }
+  function loopArea(pts) {
+    var a = 0;
+    for (var i = 0; i < pts.length; i++) { var p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return a / 2;
+  }
+  // Douglas–Peucker on an open run (iterative: a parking outline has thousands of points)
+  function simplifyRun(pts, eps) {
+    if (pts.length < 3) return pts.slice();
+    var keep = new Array(pts.length), stack = [[0, pts.length - 1]];
+    keep[0] = keep[pts.length - 1] = true;
+    while (stack.length) {
+      var r = stack.pop(), a = pts[r[0]], b = pts[r[1]], best = -1, at = -1;
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      for (var i = r[0] + 1; i < r[1]; i++) {
+        var p = pts[i];
+        var d = len > 1e-9 ? Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / len : Math.hypot(p[0] - a[0], p[1] - a[1]);
+        if (d > best) { best = d; at = i; }
+      }
+      if (best > eps) { keep[at] = true; stack.push([r[0], at], [at, r[1]]); }
+    }
+    return pts.filter(function (p, i) { return keep[i]; });
+  }
+  function simplifyLoop(pts, eps) {
+    if (pts.length < 4) return pts;
+    var far = 0, best = -1;
+    pts.forEach(function (p, i) { var d = Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]); if (d > best) { best = d; far = i; } });
+    var a = simplifyRun(pts.slice(0, far + 1), eps), b = simplifyRun(pts.slice(far).concat([pts[0]]), eps);
+    var out = a.slice(0, -1).concat(b.slice(0, -1));
+    return out.length >= 3 ? out : pts;
+  }
+  function inLoop(pts, x, y) {
+    var inside = false;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var a = pts[i], b = pts[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+  // the slab's shapes: outer loops with their holes, simplified
+  function slabShapes(plan) {
+    if (plan._shapes) return plan._shapes;
+    var loops = chainLoops(rectOutline(plan.slab || [])).map(function (l) { return simplifyLoop(l, SLAB_EPS); })
+      .filter(function (l) { return l.length >= 3 && Math.abs(loopArea(l)) > 0.05; });
+    var shapes = [];
+    loops.filter(function (l) { return loopArea(l) > 0; }).forEach(function (l) { shapes.push({ outer: l, holes: [], area: loopArea(l) }); });
+    shapes.sort(function (a, b) { return a.area - b.area; });  // a hole goes to the smallest outer round it
+    loops.filter(function (l) { return loopArea(l) < 0; }).forEach(function (h) {
+      var host = shapes.filter(function (s) { return inLoop(s.outer, h[0][0], h[0][1]); })[0];
+      if (host) host.holes.push(h);
+    });
+    plan._shapes = shapes;
+    return shapes;
+  }
+  function insideRects(rects, x, y, pad) {
+    pad = pad || 1e-6;
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (r[0] - pad <= x && x <= r[2] + pad && r[1] - pad <= y && y <= r[3] + pad) return true;
+    }
+    return false;
+  }
+  // the slab top and bottom (triangulated with holes), its sides and its edge lines
+  function addSlab(out, edges, plan, y0, y1) {
+    var THREE = window.THREE, shapes = slabShapes(plan), done = false;
+    try {
+      shapes.forEach(function (s) {
+        var contour = s.outer.map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+        var holes = s.holes.map(function (h) { return h.map(function (p) { return new THREE.Vector2(p[0], p[1]); }); });
+        var all = s.outer.concat.apply(s.outer, s.holes);
+        var tris = THREE.ShapeUtils.triangulateShape(contour, holes);
+        if (!tris.length) throw new Error("no triangles");
+        [y0, y1].forEach(function (y) {
+          tris.forEach(function (t) {
+            out.push(all[t[0]][0], y, -all[t[0]][1], all[t[1]][0], y, -all[t[1]][1], all[t[2]][0], y, -all[t[2]][1]);
+          });
+        });
+        [s.outer].concat(s.holes).forEach(function (l) {
+          for (var i = 0; i < l.length; i++) {
+            var a = l[i], b = l[(i + 1) % l.length];
+            addQuad(out, a[0], -a[1], b[0], -b[1], y0, y1);
+            edges.push(a[0], y1, -a[1], b[0], y1, -b[1], a[0], y0, -a[1], b[0], y0, -b[1]);
+          }
+        });
+      });
+      done = shapes.length > 0;
+    } catch (err) { done = false; }
+    if (done) return;
+    // a loop the triangulation cannot take: the strips themselves
+    (plan.slab || []).forEach(function (r) { addPrism(out, [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], y0, y1, { sides: false }); });
+    rectOutline(plan.slab || []).forEach(function (e) {
+      addQuad(out, e[0], -e[1], e[2], -e[3], y0, y1);
+      edges.push(e[0], y1, -e[1], e[2], y1, -e[3], e[0], y0, -e[1], e[2], y0, -e[3]);
+    });
+  }
+  // a parking deck's roof slab stops at the towers standing in it (their basement storey goes on up
+  // to their ground floor): what the towers' ground-floor slabs cover is cut out, as the takeoff
+  // leaves the towers' parts out of the parking's roof slab. towers: [{rects, c, s}], each tower's
+  // ground-floor slab in its own frame and its spin (a deck point p is at spin⁻¹(p) in the tower)
+  function deckSlab(plan, towers) {
+    if (!towers.length || !(plan.slab || []).length) return plan;
+    if (plan._deck) return plan._deck;
+    // the x span of the line y = yc inside a tower rect (in the tower's frame px = x·c + y·s,
+    // py = -x·s + y·c), or null
+    function span(t, r, yc) {
+      var lo = -Infinity, hi = Infinity;
+      [[t.c, yc * t.s, r[0], r[2]], [-t.s, yc * t.c, r[1], r[3]]].forEach(function (k) {
+        var a = k[0], b = k[1], min = k[2] - 0.05, max = k[3] + 0.05;  // a·x + b within [min, max]
+        if (Math.abs(a) < 1e-9) { if (b < min || b > max) { lo = 1; hi = 0; } return; }
+        var u = (min - b) / a, v = (max - b) / a;
+        lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v));
+      });
+      return hi > lo ? [lo, hi] : null;
+    }
+    var rects = [], cut = false;
+    plan.slab.forEach(function (r) {  // [x0, y0, x1, y1]: rows of the slab
+      var yc = (r[1] + r[3]) / 2, holes = [];
+      towers.forEach(function (t) {
+        t.rects.forEach(function (tr) { var sp = span(t, tr, yc); if (sp && sp[1] > r[0] && sp[0] < r[2]) holes.push(sp); });
+      });
+      if (!holes.length) { rects.push(r); return; }
+      cut = true;
+      holes.sort(function (a, b) { return a[0] - b[0]; });
+      var x = r[0];
+      holes.forEach(function (h) {
+        if (h[0] - x > 0.05) rects.push([x, r[1], Math.min(h[0], r[2]), r[3]]);
+        x = Math.max(x, h[1]);
+      });
+      if (r[2] - x > 0.05) rects.push([x, r[1], r[2], r[3]]);
+    });
+    plan._deck = !cut ? plan : { slab: rects, measure: plan.measure, id: plan.id, slab_area: plan.slab_area };
+    return plan._deck;
+  }
+  // is a plan point under the slab drawn from this plan (its strips, else its approximate outline)?
+  // null when the plan has neither
+  function underSlab(slabPlan) {
+    var rects = (slabPlan && slabPlan.slab) || [];
+    if (rects.length) return function (x, y) { return insideRects(rects, x, y, 0.08); };
+    var poly = slabPlan && slabPlan.slab_polygon && slabPlan.slab_polygon.length >= 3 ? simplePolygon(slabPlan.slab_polygon) : null;
+    if (poly) return function (x, y) { return inLoop(poly, x, y); };
+    return null;
+  }
+  // a beam is drawn where a slab is drawn over it: a tower's ground-floor sheet also draws the
+  // parking deck's beams round the tower, and those belong to the deck (drawn with the parking)
+  function beamsUnder(beams, slabPlan) {
+    var under = underSlab(slabPlan);
+    if (!under) return beams;  // nothing to tell by: every beam, as before
+    return beams.filter(function (b) {
+      var hits = 0, n = 5, off = b.t / 2 + 0.3;
+      for (var k = 0; k < n; k++) {
+        var s = b.len * (k + 0.5) / n, cx = b.a[0] + b.u[0] * s + b.n[0] * b.t / 2, cy = b.a[1] + b.u[1] * s + b.n[1] * b.t / 2;
+        if (under(cx, cy) || under(cx + b.n[0] * off, cy + b.n[1] * off) || under(cx - b.n[0] * off, cy - b.n[1] * off)) hits += 1;
+      }
+      return hits >= 3;
+    });
+  }
+  function inQuad(q, x, y) {
+    var sign = 0;
+    for (var i = 0; i < q.length; i++) {
+      var a = q[i], b = q[(i + 1) % q.length], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+      if (Math.abs(c) < 1e-9) continue;
+      if (!sign) sign = c > 0 ? 1 : -1;
+      else if ((c > 0 ? 1 : -1) !== sign) return false;
+    }
+    return true;
+  }
+  // The outer openings for the lintel, sill and glass: the server's (plan.gaps), else — a model saved
+  // before it sent them — the breaks between outer face lines on one line that a wall does not cross.
+  var GAP = [0.5, 4.0];
+  function gapsOf(plan) {
+    if (plan.gaps) return plan.gaps;
+    if (plan._gaps) return plan._gaps;
+    var out = [], rects = plan.slab || [];
+    plan._gaps = out;
+    if (!rects.length) return out;
+    var boxes = solidsOf(plan).walls, groups = {};
+    (plan.walls || []).forEach(function (w, i) {
+      if (!w[4]) return;
+      var f = faceInfo(w, i);
+      if (!f) return;
+      var k = (Math.round(f.deg) % 180) + "|" + Math.round(f.c / 0.05);
+      (groups[k] = groups[k] || []).push(f);
+    });
+    function wallAt(x, y) { for (var i = 0; i < boxes.length; i++) if (inQuad(boxes[i].quad, x, y)) return boxes[i]; return null; }
+    Object.keys(groups).forEach(function (k) {
+      var list = groups[k].sort(function (a, b) { return a.s0 - b.s0; }), end = list[0].s1, f = list[0];
+      for (var i = 1; i < list.length; i++) {
+        var g = list[i], gap = g.s0 - end;
+        if (gap >= GAP[0] && gap <= GAP[1]) {
+          var c = (f.c + g.c) / 2, sm = (end + g.s0) / 2;
+          var mx = sm * f.ux + c * f.nx, my = sm * f.uy + c * f.ny;
+          var plus = insideRects(rects, mx + f.nx * 0.4, my + f.ny * 0.4), minus = insideRects(rects, mx - f.nx * 0.4, my - f.ny * 0.4);
+          if (plus !== minus) {
+            var nx = plus ? f.nx : -f.nx, ny = plus ? f.ny : -f.ny;
+            if (!wallAt(mx + nx * 0.1, my + ny * 0.1)) {  // a wall across the break: not an opening
+              var side = wallAt((end - 0.1) * f.ux + c * f.nx + nx * 0.05, (end - 0.1) * f.uy + c * f.ny + ny * 0.05) ||
+                         wallAt((g.s0 + 0.1) * f.ux + c * f.nx + nx * 0.05, (g.s0 + 0.1) * f.uy + c * f.ny + ny * 0.05);
+              out.push([end * f.ux + c * f.nx, end * f.uy + c * f.ny, g.s0 * f.ux + c * f.nx, g.s0 * f.uy + c * f.ny,
+                        side && !side.loose ? side.t : 0.2, nx, ny]);
+            }
+          }
+        }
+        if (g.s1 > end) { end = g.s1; f = g; }
+      }
+    });
+    return out;
+  }
+
   // what one plan gives every storey drawn from it, worked out once
   function solidsOf(plan) {
     if (plan._solids) return plan._solids;
@@ -341,9 +585,20 @@
   // the roof edge where nothing stands on it: the parapet runs there
   function parapetEdges(slabPlan, abovePlan) {
     var rects = slabPlan.slab || [], walls = (abovePlan && abovePlan.walls) || [], out = [];
-    function inside(x, y) { return rects.some(function (r) { return r[0] - 1e-6 <= x && x <= r[2] + 1e-6 && r[1] - 1e-6 <= y && y <= r[3] + 1e-6; }); }
+    function inside(x, y) { return insideRects(rects, x, y); }
+    // the simplified loops' edges (straight along a slanted wing), each with its outward normal
+    var loopEdges = [];
+    slabShapes(slabPlan).forEach(function (s) {
+      [s.outer].concat(s.holes).forEach(function (l) {
+        for (var i = 0; i < l.length; i++) {
+          var a = l[i], b = l[(i + 1) % l.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < 0.05) continue;
+          loopEdges.push([a[0], a[1], b[0], b[1], (b[1] - a[1]) / len, -(b[0] - a[0]) / len]);
+        }
+      });
+    });
     // only the edges facing the open air (a light well or a recess faces the slab again within 25 m)
-    var edges = solidsOf(slabPlan).outline.filter(function (e) {
+    var edges = loopEdges.filter(function (e) {
       var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2;
       for (var d = 0.3; d < 25; d += 0.5) if (inside(mx + e[4] * d, my + e[5] * d)) return false;
       return true;
@@ -396,7 +651,13 @@
     model = applyEdits(model, options.edits);
     var width = container.clientWidth || 800, height = container.clientHeight || 480;
     var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // sharp on a phone's 3x screen, within a pixel budget a phone's GPU keeps up with
+    function pixelRatio(w, h) {
+      var pr = Math.min(window.devicePixelRatio || 1, 3);
+      while (pr > 1 && w * h * pr * pr > 6.5e6) pr -= 0.25;
+      return pr;
+    }
+    renderer.setPixelRatio(pixelRatio(width, height));
     renderer.setSize(width, height);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.shadowMap.enabled = true;
@@ -413,9 +674,10 @@
     var sun = new THREE.DirectionalLight(0xfff1da, 0.9);
     sun.position.set(60, 120, 40);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.05;
+    var bigShadow = (renderer.capabilities.maxTextureSize || 0) >= 4096 && (window.devicePixelRatio || 1) <= 2 && width >= 900;
+    sun.shadow.mapSize.set(bigShadow ? 4096 : 2048, bigShadow ? 4096 : 2048);
+    sun.shadow.bias = -0.0002;
+    sun.shadow.normalBias = 0.05;  // set to the shadow map's cell by aimSun: no speckled shadow acne on the slabs
     scene.add(sun);
     scene.add(sun.target);
     var fill = new THREE.DirectionalLight(0xc7d7f0, 0.28);
@@ -433,6 +695,17 @@
       return bounds;
     }
     function placed(b) { return !!(b.site && b.site.placed); }
+    // the towers standing on each parking deck: their ground-floor slab and spin, to cut out of the deck
+    function towersOn(host) {
+      return (model.buildings || []).filter(function (t) {
+        return t !== host && placed(t) && t.site.on === host.name && t.kind !== "parking";
+      }).map(function (t) {
+        var ground = t.levels.filter(function (l) { return l.key === "1"; })[0] ||
+                     t.levels.filter(function (l) { return /^\d+$/.test(l.key || ""); })[0];
+        var gp = ground ? t.plans[ground.plan] : null, deg = spinOf(t) * Math.PI / 180;
+        return { rects: (gp && gp.slab) || [], c: Math.cos(deg), s: Math.sin(deg) };
+      }).filter(function (t) { return t.rects.length; });
+    }
     // a placed tower may stand turned a few degrees on the parking (site.spin, about the plan origin)
     function spinOf(b) { return placed(b) ? Number((b.site && b.site.spin) || 0) : 0; }
     function spunBox(bb, deg) {
@@ -486,7 +759,7 @@
         if (!basement) {
           var openingH = Number(level.opening_height || options.openingHeight) || 1.8;
           var head = Math.min(under - level.elev, Math.max(openingH, HEAD_MIN)), sill = Math.max(0, head - openingH);
-          (plan.gaps || []).forEach(function (g) {
+          gapsOf(plan).forEach(function (g) {
             var nx = g[5] || 0, ny = g[6] || 0, d = g[4] || 0.2;
             var quad = [[g[0], g[1]], [g[2], g[3]], [g[2] + nx * d, g[3] + ny * d], [g[0] + nx * d, g[1] + ny * d]];
             if (under - (level.elev + head) > 0.02) addPrism(walls, quad, level.elev + head, under, { edges: edges, edgeTop: false, edgeBottom: true });
@@ -495,24 +768,29 @@
           });
         }
         (plan.cols || []).forEach(function (c) { if (c.length >= 3) addPrism(cols, c, level.elev, under, { edges: edges, edgeTop: false }); });
-        // the slab on top: its rectangles with sides along the outline only
-        function slabOf(source, y0, y1) {
-          (source.slab || []).forEach(function (r) { addPrism(slab, rectCorners(r), y0, y1, { sides: false }); });
-          solidsOf(source).outline.forEach(function (e) {
-            addQuad(slab, e[0], -e[1], e[2], -e[3], y0, y1);
-            edges.push(e[0], y1, -e[1], e[2], y1, -e[3], e[0], y0, -e[1], e[2], y0, -e[3]);
-          });
+        // a tower storey taller than the parking's (its ground floor above the deck roof): the walls it
+        // left to the parking go on from the parking's roof up to its ground floor (quantity_site._once)
+        if (plan.rise && level.elev + (plan.rise.from || 0) < under - 0.05) {
+          var riseFrom = level.elev + (plan.rise.from || 0);
+          solidsOf(plan.rise).walls.forEach(function (w) { addPrism(walls, w.quad, riseFrom, under, { edges: edges, edgeTop: false }); });
+          (plan.rise.cols || []).forEach(function (c) { if (c.length >= 3) addPrism(cols, c, riseFrom, under, { edges: edges, edgeTop: false }); });
         }
+        if (slabPlan && b.kind === "parking" && nextPlan && slabPlan === plan && !/^B/.test(b.levels[index + 1].key || "")) {
+          slabPlan = deckSlab(plan, towersOn(b));
+        }
+        // the slab on top: its outline loops (straight along slanted wings), top, bottom and sides
+        function slabOf(source, y0, y1) { if ((source.slab || []).length) addSlab(slab, edges, source, y0, y1); }
         if (slabPlan) slabOf(slabPlan, under, top);
         if (index === 0 && (plan.slab || []).length) slabOf(plan, level.elev - t, level.elev);
-        // the top storey (a penthouse) under its own roof when the plan is a small part of the storey below
+        // the top storey (a penthouse) under its own roof when the plan is a small part of the storey
+        // below; not a parking's roof sheet: that is the deck itself, drawn on the storey below
         var ownRoof = false;
-        if (!nextPlan && index > 0 && (plan.slab || []).length) {
+        if (!nextPlan && index > 0 && (plan.slab || []).length && b.kind !== "parking") {
           var below = b.plans[b.levels[index - 1].plan];
           if ((plan.slab_area || 0) < 0.6 * ((below && below.slab_area) || 0)) { slabOf(plan, under, top); ownRoof = true; }
         }
         if (above) {
-          solidsOf(above.beams).beams.forEach(function (bm) {
+          beamsUnder(solidsOf(above.beams).beams, slabPlan).forEach(function (bm) {
             addPrism(beams, bm.quad, under - BEAM_DEPTH, under, { edges: beamEdges, edgeVertical: false, edgeTop: false, edgeBottom: true });
           });
         }
@@ -585,7 +863,7 @@
         if (beams.length) massMeshes.push(kind(mesh(THREE, beams, COLOR.beam, 1), "beam"));
         massMeshes.forEach(function (m) { levelGroup.add(m); });
         group.add(levelGroup);
-        var lvEntry = { index: index, data: level, plan: plan, top: above, group: levelGroup, mass: massMeshes, rebar: null, form: null };
+        var lvEntry = { index: index, data: level, plan: plan, top: above && slabPlan !== above.slab ? { slab: slabPlan, beams: above.beams } : above, group: levelGroup, mass: massMeshes, rebar: null, form: null };
         levelGroup.userData.fixRef = { entry: entry, lv: lvEntry };
         entry.levels.push(lvEntry);
       });
@@ -617,7 +895,7 @@
       });
       if (slabPlan && !(slabPlan.slab || []).length && slabPlan.slab_area) area.slab = slabPlan.slab_area;
       if (beamPlan) {
-        solidsOf(beamPlan).beams.forEach(function (bm) {
+        beamsUnder(solidsOf(beamPlan).beams, slabPlan).forEach(function (bm) {
           var q = bm.quad, y0 = under - BEAM_DEPTH;
           // the two long sides and the bottom (보 옆면·밑면)
           addQuad(beamSide, q[0][0], -q[0][1], q[1][0], -q[1][1], y0, under);
@@ -644,11 +922,25 @@
     // (state.rebar: the server's floor rebar, its "draw" per storey) or a 300 mm sketch
     var GRADE = { SD400: 0x4ade80, SD500: 0xf59e0b, SD600: 0xf43f5e };
     function gradeColor(grade) { return GRADE[grade] || GRADE.SD400; }
+    // main bars in their grade's colour; hoops, ties and stirrups sky blue; the laps (two bars side
+    // by side, as long as the takeoff counts them) violet, apart from every grade's colour
+    var HOOP_COLOR = 0x7dd3fc, LAP_COLOR = 0xc084fc;
+    // a beam longer than a stock bar is lapped (ceil(length / stock) - 1 laps, like the takeoff):
+    // top bars at mid-span, bottom bars nearer the supports. [[from, to] along the beam]
+    function beamLaps(len, lap, top, stock) {
+      var n = lap ? Math.max(0, Math.ceil(len / (stock || 10)) - 1) : 0, out = [];
+      for (var k = 1; k <= n; k++) {
+        var c = len * k / (n + 1) - (top ? 0 : len / (2 * n + 2));
+        c = Math.min(Math.max(c, lap / 2 + 0.05), len - lap / 2 - 0.05);
+        out.push([c - lap / 2, c + lap / 2]);
+      }
+      return out;
+    }
     function rebarFor(entry, lv) {
       if (lv.rebar) return lv.rebar;
       var level = lv.data, plan = lv.plan, t = slabThickness(level), top = level.elev + level.height, under = top - t;
       var spec = (state.rebarSpec && state.rebarSpec[entry.name + "|" + level.key]) || {};
-      var byColor = {}, bars = 0, mats = {};
+      var byColor = {}, bars = 0, mats = {}, soft = {};
       function push(color, a, b, into) {
         var bucket = into || byColor;
         var list = bucket[color] = bucket[color] || [];
@@ -668,20 +960,27 @@
       var wv = spec.wall_vertical || { s: SPACING, grade: "SD400" }, wh = spec.wall_horizontal || { s: SPACING, grade: "SD400" };
       var cv = gradeColor(wv.grade), ch = gradeColor(wh.grade), layers = spec.wall_layers || 2;
       var userPairs = pairFaces((plan.user || {}).walls, WALL_T[0], WALL_T[1], LOOSE_T);
-      solidsOf(plan).walls.concat(userPairs.boxes, userPairs.loose).forEach(function (w) {
+      var wallLap = Math.min(wv.lap || 0, ceiling - bottom);
+      var riseFrom = plan.rise ? level.elev + (plan.rise.from || 0) : null;
+      function wallBars(w, from) {
         if (w.len < 0.15) return;
         var offs = w.t >= 0.15 && layers >= 2 && !w.loose ? [0.05, w.t - 0.05] : [w.t / 2];
+        var low = Math.max(bottom, from || bottom);
         offs.forEach(function (o) {
           var x0 = w.a[0] + w.n[0] * o, y0 = w.a[1] + w.n[1] * o;
           for (var s = Math.min(0.06, w.len / 2); s < w.len; s += Math.max(wv.s, 0.08)) {
             var x = x0 + w.u[0] * s, y = y0 + w.u[1] * s;
-            push(cv, [x, bottom, -y], [x, ceiling, -y]);
+            push(cv, [x, low, -y], [x, ceiling, -y]);
+            // the bar from the storey below beside it, over the lap
+            if (wallLap > 0.05 && !from) push(LAP_COLOR, [x + w.u[0] * 0.025, bottom, -(y + w.u[1] * 0.025)], [x + w.u[0] * 0.025, bottom + wallLap, -(y + w.u[1] * 0.025)]);
           }
-          for (var h = bottom + 0.05; h < ceiling; h += Math.max(wh.s, 0.08)) {
-            push(ch, [x0, h, -y0], [x0 + w.u[0] * w.len, h, -(y0 + w.u[1] * w.len)]);
+          for (var h = low + 0.05; h < ceiling; h += Math.max(wh.s, 0.08)) {
+            push(ch, [x0, h, -y0], [x0 + w.u[0] * w.len, h, -(y0 + w.u[1] * w.len)], soft);
           }
         });
-      });
+      }
+      solidsOf(plan).walls.concat(userPairs.boxes, userPairs.loose).forEach(function (w) { wallBars(w); });
+      if (plan.rise) solidsOf(plan.rise).walls.forEach(function (w) { wallBars(w, riseFrom); });
       // columns: main bars round the section, hoops closer at both ends than in the middle
       var cs = spec.column || { n: 8, grade: "SD400" };
       var hoop = cs.hoop || { s_mid: 0.2, s_end: 0.2, grade: cs.grade };
@@ -699,7 +998,7 @@
           var a = inset[i], z = inset[(i + 1) % inset.length], l = Math.hypot(z[0] - a[0], z[1] - a[1]);
           sides.push([a, z, l]); per += l;
         }
-        var n = Math.max(4, cs.n || 8), color = gradeColor(cs.grade);
+        var n = Math.max(4, cs.n || 8), color = gradeColor(cs.grade), colLap = Math.min(cs.lap || 0, under - level.elev);
         for (var k = 0; k < n; k++) {
           var at = per * k / n;
           for (var j = 0; j < sides.length; j++) {
@@ -707,6 +1006,10 @@
               var f = sides[j][2] ? Math.min(1, at / sides[j][2]) : 0;
               var x = sides[j][0][0] + (sides[j][1][0] - sides[j][0][0]) * f, y = sides[j][0][1] + (sides[j][1][1] - sides[j][0][1]) * f;
               push(color, [x, level.elev + 0.02, -y], [x, under + t - 0.05, -y]);
+              if (colLap > 0.05) {  // the bar from below, just inside it, over the lap
+                var ix = x + (cx - x) * 0.12, iy = y + (cy - y) * 0.12;
+                push(LAP_COLOR, [ix, level.elev + 0.02, -iy], [ix, level.elev + colLap, -iy]);
+              }
               break;
             }
             at -= sides[j][2];
@@ -714,7 +1017,7 @@
         }
         var span = ceiling - bottom, xs = c.map(function (p) { return p[0]; }), ys = c.map(function (p) { return p[1]; });
         var side = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys));
-        var zone = Math.min(Math.max(span / 6, side, 0.45), span / 2), hc = gradeColor(hoop.grade);
+        var zone = Math.min(Math.max(span / 6, side, 0.45), span / 2), hc = HOOP_COLOR;
         var sEnd = Math.max(hoop.s_end || hoop.s_mid || 0.2, 0.05), sMid = Math.max(hoop.s_mid || sEnd, 0.05);
         for (var y = bottom; y <= bottom + zone + 1e-6; y += sEnd) ring(hc, inset, y);
         for (y = bottom + zone + sMid; y < ceiling - zone - 1e-6; y += sMid) ring(hc, inset, y);
@@ -738,20 +1041,25 @@
       // beams: top and bottom bars, stirrups round the section
       var bm = spec.beam || { s: 0.2, grade: "SD400" };
       var topBars = bm.top || { n: 3, grade: bm.grade }, bottomBars = bm.bottom || { n: 3, grade: bm.grade };
-      var beamBoxes = lv.top ? solidsOf(lv.top.beams).beams : [];
+      var beamBoxes = lv.top ? beamsUnder(solidsOf(lv.top.beams).beams, lv.top.slab) : [];
       beamBoxes.forEach(function (b) {
         if (b.len < 0.2) return;
         var yTop = top - 0.05, yBottom = under - BEAM_DEPTH + 0.05, cover = Math.min(0.04, b.t / 4);
         function at(s, o) { return [b.a[0] + b.u[0] * s + b.n[0] * o, b.a[1] + b.u[1] * s + b.n[1] * o]; }
-        [[topBars, yTop], [bottomBars, yBottom]].forEach(function (pair) {
+        [[topBars, yTop, -0.025, true], [bottomBars, yBottom, 0.025, false]].forEach(function (pair) {
           var count = Math.max(2, Math.min(pair[0].n || 3, 12)), color = gradeColor(pair[0].grade || bm.grade);
+          var laps = beamLaps(b.len, pair[0].lap, pair[3], spec.stock);
           for (var k = 0; k < count; k++) {
             var o = cover + (b.t - 2 * cover) * (count === 1 ? 0.5 : k / (count - 1));
             var p0 = at(0.03, o), p1 = at(b.len - 0.03, o);
             push(color, [p0[0], pair[1], -p0[1]], [p1[0], pair[1], -p1[1]]);
+            laps.forEach(function (lp) {
+              var q0 = at(lp[0], o), q1 = at(lp[1], o), y = pair[1] + pair[2];
+              push(LAP_COLOR, [q0[0], y, -q0[1]], [q1[0], y, -q1[1]]);
+            });
           }
         });
-        var sc = gradeColor(bm.grade), sStep = Math.max(bm.s || 0.2, 0.05);
+        var sc = HOOP_COLOR, sStep = Math.max(bm.s || 0.2, 0.05);
         for (var s = 0.05; s < b.len - 0.02; s += sStep) {
           var p = at(s, cover), q = at(s, b.t - cover);
           var list = byColor[sc] = byColor[sc] || [];
@@ -764,6 +1072,9 @@
       Object.keys(byColor).forEach(function (color) {
         segment.add(lines(THREE, byColor[color], Number(color), 0.95));
       });
+      Object.keys(soft).forEach(function (color) {
+        segment.add(lines(THREE, soft[color], Number(color), 0.5));
+      });
       Object.keys(mats).forEach(function (color) {
         segment.add(lines(THREE, mats[color], Number(color), 0.32));
       });
@@ -773,6 +1084,7 @@
       return lv.rebar;
     }
     function clearRebar() {
+      if (typeof clearDetail === "function") clearDetail(true);
       buildings.forEach(function (b) {
         b.levels.forEach(function (lv) {
           if (!lv.rebar) return;
@@ -854,6 +1166,7 @@
         });
       });
       if (box.isEmpty()) return;
+      if (typeof aimSun === "function") aimSun(box);
       var size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
       orbit.target.copy(center);
       var vfov = perspective.fov * Math.PI / 180;
@@ -914,6 +1227,7 @@
     function resize() {
       var w = container.clientWidth, h = container.clientHeight;
       if (!w || !h) return;
+      renderer.setPixelRatio(pixelRatio(w, h));
       renderer.setSize(w, h);
       perspective.aspect = w / h;
       perspective.updateProjectionMatrix();
@@ -931,6 +1245,21 @@
     }
     useClip(scene);
 
+    // the sun's shadow box round what is shown: the smaller the box, the finer the shadow; the
+    // offset along the normal is about one shadow-map cell, so a lit face never shades itself
+    function aimSun(box) {
+      var size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+      var reach = Math.max(size.x, size.z, size.y) * 0.62 + 4;
+      sun.position.set(center.x + reach * 0.55, center.y + reach * 1.1, center.z + reach * 0.4);
+      sun.target.position.copy(center);
+      sun.target.updateMatrixWorld();
+      var cam = sun.shadow.camera;
+      cam.left = -reach; cam.right = reach; cam.top = reach; cam.bottom = -reach;
+      cam.near = 0.5; cam.far = reach * 4;
+      cam.updateProjectionMatrix();
+      sun.shadow.normalBias = Math.max(0.02, 1.6 * (2 * reach) / sun.shadow.mapSize.x);
+      sun.shadow.needsUpdate = true;
+    }
     var worldBox = new THREE.Box3();
     scene.updateMatrixWorld(true);
     buildings.forEach(function (b) { worldBox.expandByObject(b.group); });
@@ -938,12 +1267,7 @@
     (function () {  // the sun's shadow covers the whole site; a ground that only takes the shadows
       var size = worldBox.getSize(new THREE.Vector3()), center = worldBox.getCenter(new THREE.Vector3());
       var reach = Math.max(size.x, size.z, size.y) * 0.75 + 10;
-      sun.position.set(center.x + reach * 0.55, center.y + reach * 1.1, center.z + reach * 0.4);
-      sun.target.position.copy(center);
-      var cam = sun.shadow.camera;
-      cam.left = -reach; cam.right = reach; cam.top = reach; cam.bottom = -reach;
-      cam.near = 1; cam.far = reach * 4;
-      cam.updateProjectionMatrix();
+      aimSun(worldBox);
       var ground = new THREE.Mesh(new THREE.PlaneGeometry(reach * 4, reach * 4), new THREE.ShadowMaterial({ opacity: 0.28 }));
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(center.x, worldBox.min.y - 0.03, center.z);
@@ -1331,6 +1655,7 @@
           '<label>개구부 높이<input type="number" data-fix-size="openH" value="2100" step="50">mm</label></div>' +
           '<div class="q3d-picked" data-fix-picked hidden></div>' +
           '<p class="q3d-note">고친 것은 2D에서 고친 것과 같이 그 층 수량·철근에 들어가요. 그리기는 위에서 동·층을 고른 뒤에 해요.</p></div>' : '') +
+        '<div class="q3d-rebar-info" data-rebar-info hidden></div>' +
         '<div class="q3d-status"></div>' +
         '<div class="q3d-sheet" hidden><header><b></b><button type="button" data-close>닫기</button></header><div class="q3d-sheet-body"></div></div>';
       container.appendChild(ui);
@@ -1348,6 +1673,7 @@
         if (t.hasAttribute("data-explode")) { setExplode(state.explode ? 0 : 1.6); return; }
         if (t.hasAttribute("data-only")) { setOnly(!state.only); return; }
         if (t.hasAttribute("data-close")) { sheetEl.hidden = true; return; }
+        if (t.hasAttribute("data-rebar-close")) { clearDetail(); render(); return; }
         if (t.hasAttribute("data-flip")) {
           var a = t.getAttribute("data-flip");
           section[a].flip = !section[a].flip;
@@ -1743,11 +2069,271 @@
                mark: "표시·AI: 이상한 곳을 누르면 그 자리 평면이 열려요. 동그라미로 감싸고 적으면 AI가 고칠 안을 내요." }[mode]);
     }
 
+
+    // ── one member's bars up close (rebar mode with a storey chosen): tap a column, beam or wall and
+    // its bars are drawn at their size (main bars, hoops and stirrups, the laps beside them), the
+    // camera comes close and a card reads them out ──
+    var detail = { group: null, lv: null, prev: null, faded: [] };
+    var unitCyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1);
+    function hex(color) { return "#" + ("000000" + Number(color).toString(16)).slice(-6); }
+    function clearDetail(keepCamera) {
+      if (detail.group && detail.group.parent) detail.group.parent.remove(detail.group);
+      if (detail.group) detail.group.children.forEach(function (c) { c.material.dispose(); if (c.dispose) c.dispose(); });
+      if (detail.lv && detail.lv.rebar) detail.lv.rebar.object.children.forEach(function (c) {
+        if (c.userData.op != null) { c.material.opacity = c.userData.op; c.userData.op = null; }
+      });
+      detail.faded.forEach(function (f) { f[0].opacity = f[1]; });
+      detail.faded = [];
+      if (!keepCamera && detail.prev) {
+        orbit.target.copy(detail.prev.target); orbit.radius = detail.prev.radius; orbit.theta = detail.prev.theta; orbit.phi = detail.prev.phi;
+        place();
+      }
+      detail.group = null; detail.lv = null; detail.prev = null;
+      var box = ui && ui.querySelector("[data-rebar-info]");
+      if (box) box.hidden = true;
+    }
+    function barSet() {
+      var byColor = {};
+      function bar(color, a, b, r) { (byColor[color] = byColor[color] || []).push([a, b, r]); }
+      function ring(color, pts, y, r) {
+        for (var i = 0; i < pts.length; i++) { var a = pts[i], z = pts[(i + 1) % pts.length]; bar(color, [a[0], y, -a[1]], [z[0], y, -z[1]], r); }
+      }
+      function build() {
+        var g = new THREE.Group(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+        var sc = new THREE.Vector3(), pos = new THREE.Vector3(), dir = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+        Object.keys(byColor).forEach(function (color) {
+          var list = byColor[color], c = Number(color);
+          var mesh = new THREE.InstancedMesh(unitCyl, new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3, emissive: c, emissiveIntensity: 0.3 }), list.length);
+          list.forEach(function (it, i) {
+            a.fromArray(it[0]); b.fromArray(it[1]);
+            dir.subVectors(b, a);
+            var len = dir.length() || 1e-3;
+            q.setFromUnitVectors(up, dir.multiplyScalar(1 / len));
+            pos.addVectors(a, b).multiplyScalar(0.5);
+            sc.set(it[2], len, it[2]);
+            m.compose(pos, q, sc);
+            mesh.setMatrixAt(i, m);
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+          g.add(mesh);
+        });
+        return g;
+      }
+      return { bar: bar, ring: ring, build: build };
+    }
+    function radius(d) { return Math.max((Number(d) || 10) / 2000, 0.005); }
+    function sp(s) { return "@" + Math.round((s || 0) * 1000); }
+    function swatch(color) { return '<i style="background:' + hex(color) + '"></i>'; }
+    function inset(poly, by) {
+      var cx = 0, cy = 0;
+      poly.forEach(function (p) { cx += p[0]; cy += p[1]; });
+      cx /= poly.length; cy /= poly.length;
+      return { c: [cx, cy], pts: poly.map(function (p) {
+        var dx = p[0] - cx, dy = p[1] - cy, r = Math.hypot(dx, dy) || 1, k = Math.max(0.2, 1 - by * Math.SQRT2 / r);
+        return [cx + dx * k, cy + dy * k];
+      }) };
+    }
+    function perimeterPoints(pts, n) {
+      var sides = [], per = 0, out = [];
+      for (var i = 0; i < pts.length; i++) { var a = pts[i], z = pts[(i + 1) % pts.length], l = Math.hypot(z[0] - a[0], z[1] - a[1]); sides.push([a, z, l]); per += l; }
+      for (var k = 0; k < n; k++) {
+        var at = per * k / n;
+        for (var j = 0; j < sides.length; j++) {
+          if (at <= sides[j][2] || j === sides.length - 1) {
+            var f = sides[j][2] ? Math.min(1, at / sides[j][2]) : 0;
+            out.push([sides[j][0][0] + (sides[j][1][0] - sides[j][0][0]) * f, sides[j][0][1] + (sides[j][1][1] - sides[j][0][1]) * f]);
+            break;
+          }
+          at -= sides[j][2];
+        }
+      }
+      return out;
+    }
+    function rebarHint() {
+      if (state.mode === "rebar" && state.level != null) status("벽·기둥·보를 누르면 그 부재 철근을 크게 보여 드려요");
+      else if (statusEl && /크게 보여 드려요/.test(statusEl.textContent)) status("");
+    }
+    function rebarTap(e) {
+      var ref = chosenLevel();
+      if (!ref) return;
+      camera.updateMatrixWorld();  // the camera as last placed, even before the next frame is drawn
+      var lv = ref.lv, data = lv.data, plan = lv.plan, t = slabThickness(data), top = data.elev + data.height, under = top - t;
+      var spec = (state.rebarSpec && state.rebarSpec[ref.entry.name + "|" + data.key]) || {}, known = !!state.rebarSpec;
+      var pw = storeyFloor(ref, e.clientX, e.clientY, data.elev + (under - data.elev) / 2);
+      var pb = storeyFloor(ref, e.clientX, e.clientY, under - BEAM_DEPTH / 2);
+      var qw = pw && toPlaced(ref.entry, pw), qb = pb && toPlaced(ref.entry, pb), best = null;
+      function consider(d, item) { if (!best || d < best.d) best = Object.assign({ d: d }, item); }
+      function centreDist(w, q) {
+        var h = w.t / 2, a = [w.a[0] + w.n[0] * h, w.a[1] + w.n[1] * h];
+        return segDist([a[0], a[1], a[0] + w.u[0] * w.len, a[1] + w.u[1] * w.len], q) - h;
+      }
+      if (qw) {
+        (plan.cols || []).concat((plan.user || {}).cols || []).forEach(function (c) {
+          if (c.length < 3) return;
+          var xs = c.map(function (p) { return p[0]; }), ys = c.map(function (p) { return p[1]; });
+          if (qw[0] >= Math.min.apply(null, xs) - 0.1 && qw[0] <= Math.max.apply(null, xs) + 0.1 &&
+              qw[1] >= Math.min.apply(null, ys) - 0.1 && qw[1] <= Math.max.apply(null, ys) + 0.1) consider(0, { kind: "column", poly: c });
+        });
+        var walls = solidsOf(plan).walls.map(function (w) { return { w: w, from: data.elev }; });
+        if (plan.rise) walls = walls.concat(solidsOf(plan.rise).walls.map(function (w) { return { w: w, from: data.elev + (plan.rise.from || 0) }; }));
+        walls.forEach(function (it) { var d = centreDist(it.w, qw); if (d < 0.25 && it.w.len >= 0.15) consider(d + 0.01, { kind: "wall", w: it.w, from: it.from, q: qw }); });
+      }
+      if (qb && lv.top) {
+        beamsUnder(solidsOf(lv.top.beams).beams, lv.top.slab).forEach(function (bm) {
+          var d = centreDist(bm, qb);
+          if (d < 0.3 && bm.len >= 0.2) consider(d + 0.02, { kind: "beam", b: bm });
+        });
+      }
+      if (!best) { status("벽·기둥·보 위를 눌러 주세요. 그 부재의 철근을 크게 보여 드려요."); return; }
+      var prev = detail.prev;
+      clearDetail(true);
+      detail.prev = prev || { target: orbit.target.clone(), radius: orbit.radius, theta: orbit.theta, phi: orbit.phi };
+      var set = barSet(), rows = [], title = "", centre, size, face = null;
+      var lapNote = "이음 길이를 일반사항 표에서 못 읽어 이음은 그리지 않았어요";
+      if (best.kind === "column") {
+        var cs = spec.column || { n: 8, d: 22, grade: "SD400" }, hoop = cs.hoop || { d: 10, s_mid: 0.2, s_end: 0.2, grade: "SD400" };
+        var xs = best.poly.map(function (p) { return p[0]; }), ys = best.poly.map(function (p) { return p[1]; });
+        var cw = Math.max.apply(null, xs) - Math.min.apply(null, xs), chh = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+        var hoopIn = inset(best.poly, 0.04 + radius(hoop.d)), mainIn = inset(best.poly, 0.04 + 2 * radius(hoop.d) + radius(cs.d));
+        var bottom = data.elev + 0.02, colTop = top - 0.05, lap = Math.min(cs.lap || 0, under - data.elev), mc = gradeColor(cs.grade);
+        perimeterPoints(mainIn.pts, Math.max(4, cs.n || 8)).forEach(function (pt) {
+          set.bar(mc, [pt[0], bottom, -pt[1]], [pt[0], colTop, -pt[1]], radius(cs.d) * 1.1);
+          if (lap > 0.05) {
+            var k = 2.2 * radius(cs.d) / (Math.hypot(pt[0] - mainIn.c[0], pt[1] - mainIn.c[1]) || 1);
+            var lx = pt[0] + (mainIn.c[0] - pt[0]) * k, ly = pt[1] + (mainIn.c[1] - pt[1]) * k;
+            set.bar(LAP_COLOR, [lx, bottom, -ly], [lx, data.elev + lap, -ly], radius(cs.d));
+          }
+        });
+        var span = under - 0.05 - (data.elev + 0.05), zone = Math.min(Math.max(span / 6, Math.max(cw, chh), 0.45), span / 2);
+        var sEnd = Math.max(hoop.s_end || hoop.s_mid || 0.2, 0.05), sMid = Math.max(hoop.s_mid || sEnd, 0.05), hr = radius(hoop.d), y0 = data.elev + 0.05, y1 = under - 0.05, y;
+        for (y = y0; y <= y0 + zone + 1e-6; y += sEnd) set.ring(HOOP_COLOR, hoopIn.pts, y, hr);
+        for (y = y0 + zone + sMid; y < y1 - zone - 1e-6; y += sMid) set.ring(HOOP_COLOR, hoopIn.pts, y, hr);
+        for (y = y1 - zone; y <= y1 + 1e-6; y += sEnd) set.ring(HOOP_COLOR, hoopIn.pts, y, hr);
+        title = "기둥 " + Math.round(cw * 1000) + "×" + Math.round(chh * 1000);
+        rows.push(swatch(mc) + "주근 " + (cs.n || 8) + "-D" + (cs.d || 22) + " " + (cs.grade || "SD400") + (spec.column ? "" : " (일람표 없음 · 가정)"));
+        rows.push(swatch(HOOP_COLOR) + "띠철근 D" + (hoop.d || 10) + " " + (hoop.grade || "SD400") + " · 위·아래 끝 " + zone.toFixed(2) + "m " + sp(sEnd) + " · 가운데 " + sp(sMid));
+        rows.push(swatch(LAP_COLOR) + (lap > 0.05 ? "이음 " + lap.toFixed(2) + "m · 층 바닥 위에서 아래층 주근과 겹쳐요" : lapNote));
+        centre = [mainIn.c[0], (data.elev + top) / 2, -mainIn.c[1]];
+        size = [Math.max(cw, chh) * 1.6, data.height];
+      } else if (best.kind === "beam") {
+        var bm = best.b, bs = spec.beam || { d: 10, s: 0.2, grade: "SD400" }, cover = Math.min(0.04, bm.t / 4);
+        var tb = bs.top || { n: 3, d: 22, grade: bs.grade }, bb = bs.bottom || { n: 3, d: 22, grade: bs.grade };
+        var yTop = top - 0.05, yBottom = under - BEAM_DEPTH + 0.05;
+        var at = function (s2, o) { return [bm.a[0] + bm.u[0] * s2 + bm.n[0] * o, bm.a[1] + bm.u[1] * s2 + bm.n[1] * o]; };
+        var lapsSaid = [];
+        [[tb, yTop - radius(bs.d) * 2 - radius(tb.d), -1, true, "상부근"], [bb, yBottom + radius(bs.d) * 2 + radius(bb.d), 1, false, "하부근"]].forEach(function (row) {
+          var bars = row[0], count = Math.max(2, Math.min(bars.n || 3, 12)), color = gradeColor(bars.grade || bs.grade);
+          var laps = beamLaps(bm.len, bars.lap, row[3], spec.stock);
+          for (var k = 0; k < count; k++) {
+            var o = cover + 0.012 + (bm.t - 2 * cover - 0.024) * (count === 1 ? 0.5 : k / (count - 1));
+            var p0 = at(0.03, o), p1 = at(bm.len - 0.03, o);
+            set.bar(color, [p0[0], row[1], -p0[1]], [p1[0], row[1], -p1[1]], radius(bars.d) * 1.1);
+            laps.forEach(function (lp) {
+              var q0 = at(lp[0], o), q1 = at(lp[1], o), yy = row[1] + row[2] * 2.2 * radius(bars.d);
+              set.bar(LAP_COLOR, [q0[0], yy, -q0[1]], [q1[0], yy, -q1[1]], radius(bars.d));
+            });
+          }
+          rows.push(swatch(color) + row[4] + " " + (bars.n || 3) + "-D" + (bars.d || 22) + " " + (bars.grade || bs.grade || "SD400"));
+          if (laps.length) lapsSaid.push(row[4] + " " + laps.length + "곳 " + (bars.lap || 0).toFixed(2) + "m");
+        });
+        var sStep = Math.max(bs.s || 0.2, 0.05), sr = radius(bs.d);
+        for (var s2 = 0.05; s2 < bm.len - 0.02; s2 += sStep) {
+          var p = at(s2, cover), q = at(s2, bm.t - cover);
+          set.bar(HOOP_COLOR, [p[0], yBottom, -p[1]], [q[0], yBottom, -q[1]], sr);
+          set.bar(HOOP_COLOR, [p[0], yTop, -p[1]], [q[0], yTop, -q[1]], sr);
+          set.bar(HOOP_COLOR, [p[0], yBottom, -p[1]], [p[0], yTop, -p[1]], sr);
+          set.bar(HOOP_COLOR, [q[0], yBottom, -q[1]], [q[0], yTop, -q[1]], sr);
+        }
+        title = "보 폭 " + Math.round(bm.t * 1000) + " · 길이 " + bm.len.toFixed(2) + "m";
+        rows.push(swatch(HOOP_COLOR) + "늑근 D" + (bs.d || 10) + " " + (bs.grade || "SD400") + " " + sp(sStep) + (spec.beam ? "" : " (일람표 없음 · 가정)"));
+        rows.push(swatch(LAP_COLOR) + (lapsSaid.length ? "이음 " + lapsSaid.join(" · ") + " (정척 " + (spec.stock || 10) + "m보다 길어요)" :
+          ((tb.lap || bb.lap) ? "정척 " + (spec.stock || 10) + "m 안이라 이음 없이 한 가닥이에요" : lapNote)));
+        var mid = at(bm.len / 2, bm.t / 2);
+        centre = [mid[0], (yTop + yBottom) / 2, -mid[1]];
+        size = [Math.min(bm.len, 3 + bm.len * 0.4), BEAM_DEPTH + 0.6];  // a long beam: its middle, the ends run on
+        face = { n: bm.n, phi: 1.3 };
+      } else {
+        var w = best.w, wv = spec.wall_vertical || { d: 13, s: 0.2, grade: "SD400" }, wh = spec.wall_horizontal || { d: 10, s: 0.2, grade: "SD400" };
+        var along = (best.q[0] - w.a[0]) * w.u[0] + (best.q[1] - w.a[1]) * w.u[1];
+        var from = w.len > 6 ? Math.min(Math.max(along - 3, 0), w.len - 6) : 0, to = Math.min(w.len, from + 6);
+        var layers = w.t >= 0.15 && (spec.wall_layers || 2) >= 2 ? [0.05, w.t - 0.05] : [w.t / 2];
+        var low = Math.max(data.elev + 0.02, best.from + 0.02), high = under - 0.05, wl = Math.min(wv.lap || 0, high - low), vc = gradeColor(wv.grade), hc = gradeColor(wh.grade);
+        layers.forEach(function (o) {
+          var x0 = w.a[0] + w.n[0] * o, y0 = w.a[1] + w.n[1] * o, oh = (o < w.t / 2 ? 1 : -1) * (radius(wv.d) + radius(wh.d));
+          for (var s3 = from + 0.06; s3 < to; s3 += Math.max(wv.s, 0.08)) {
+            var x = x0 + w.u[0] * s3, yv = y0 + w.u[1] * s3;
+            set.bar(vc, [x, low, -yv], [x, high, -yv], radius(wv.d) * 1.1);
+            if (wl > 0.05 && best.from <= data.elev + 0.01) {
+              var lx = x + w.u[0] * 2.2 * radius(wv.d), ly = yv + w.u[1] * 2.2 * radius(wv.d);
+              set.bar(LAP_COLOR, [lx, low, -ly], [lx, low + wl, -ly], radius(wv.d));
+            }
+          }
+          var hx0 = x0 + w.n[0] * oh, hy0 = y0 + w.n[1] * oh;
+          for (var h = low + 0.05; h < high; h += Math.max(wh.s, 0.08)) {
+            set.bar(hc, [hx0 + w.u[0] * from, h, -(hy0 + w.u[1] * from)], [hx0 + w.u[0] * to, h, -(hy0 + w.u[1] * to)], radius(wh.d));
+          }
+        });
+        title = "벽 두께 " + Math.round(w.t * 1000) + " · 길이 " + w.len.toFixed(2) + "m" + (w.len > 6 ? " (6m만 크게)" : "");
+        rows.push(swatch(vc) + "수직근 D" + (wv.d || 13) + " " + sp(wv.s) + " " + (wv.grade || "SD400") + " · " + layers.length + "겹" + (spec.wall_vertical ? "" : " (일람표 없음 · 가정)"));
+        rows.push(swatch(hc) + "수평근 D" + (wh.d || 10) + " " + sp(wh.s) + " " + (wh.grade || "SD400"));
+        rows.push(swatch(LAP_COLOR) + (wl > 0.05 && best.from <= data.elev + 0.01 ? "이음 " + wl.toFixed(2) + "m · 층 바닥 위에서 아래층 수직근과 겹쳐요" :
+          (best.from > data.elev + 0.01 ? "주차장 지붕 위로 이어지는 벽이에요" : lapNote)));
+        var mw = [w.a[0] + w.u[0] * (from + to) / 2 + w.n[0] * w.t / 2, w.a[1] + w.u[1] * (from + to) / 2 + w.n[1] * w.t / 2];
+        centre = [mw[0], (low + high) / 2, -mw[1]];
+        size = [to - from, high - low];
+        face = { n: w.n, phi: 1.22 };
+      }
+      detail.group = set.build();
+      useClip(detail.group);
+      lv.group.add(detail.group);
+      detail.lv = lv;
+      if (lv.rebar) lv.rebar.object.children.forEach(function (c) { c.userData.op = c.material.opacity; c.material.opacity = c.userData.op * 0.12; });
+      // the concrete round it all but gone, so the bars read
+      buildings.forEach(function (b) {
+        b.levels.forEach(function (l) {
+          (l.mass || []).forEach(function (m) {
+            if (!m.material || m.material.opacity == null) return;
+            detail.faded.push([m.material, m.material.opacity]);
+            m.material.opacity = Math.min(m.material.opacity, 0.05);
+          });
+        });
+      });
+      orbit.target.copy(lv.group.localToWorld(new THREE.Vector3(centre[0], centre[1], centre[2])));
+      // near enough that the member fills the screen across and up (a phone held upright is narrow),
+      // the card at the bottom left out
+      var vfov = perspective.fov * Math.PI / 180, hfov = 2 * Math.atan(Math.tan(vfov / 2) * perspective.aspect);
+      orbit.radius = Math.min(Math.max(1.15 * Math.max(size[0] / 2 / Math.tan(hfov / 2), size[1] / 2 / Math.tan(vfov / 2) / 0.6), 2.6), 24);
+      orbit.target.y -= orbit.radius * Math.tan(vfov / 2) * 0.08;  // between the toolbar at the top and the card at the bottom
+      lv.group.updateMatrixWorld(true);
+      if (face) {
+        // looking at the wall's or beam's face, a little from the side, from the side the camera was on
+        var nw = new THREE.Vector3(face.n[0], 0, -face.n[1]).transformDirection(lv.group.matrixWorld);
+        var was = new THREE.Vector3(Math.cos(orbit.theta), 0, Math.sin(orbit.theta));
+        if (nw.dot(was) < 0) nw.negate();
+        orbit.theta = Math.atan2(nw.z, nw.x) + 0.4;
+        orbit.phi = face.phi;
+      } else {
+        orbit.phi = 1.15;
+      }
+      place();
+      var box = ui && ui.querySelector("[data-rebar-info]");
+      if (box) {
+        box.hidden = false;
+        box.innerHTML = '<header><b>' + escapeXml(ref.entry.name + " " + (data.label || data.key)) + ' · ' + escapeXml(title) + '</b>' +
+          '<button type="button" data-rebar-close>닫기</button></header>' +
+          rows.map(function (r) { return '<p>' + r + '</p>'; }).join("") +
+          (known ? "" : '<p class="q3d-note">철근 산출 전이라 기본 배근으로 그렸어요.</p>');
+      }
+      status("");
+      render();
+    }
+
     var down = null;
     el.addEventListener("pointerdown", function (e) { down = { x: e.clientX, y: e.clientY }; });
     el.addEventListener("pointerup", function (e) {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
       if (fix.on) { onFixClick(e); return; }
+      if (!measure.on && state.mode === "rebar" && state.level != null) { rebarTap(e); return; }
       if (!measure.on) return;
       var p = pick(e.clientX, e.clientY);
       if (p) addMeasurePoint(p); else status("모델 위를 눌러 주세요");
@@ -1787,14 +2373,19 @@
         var b = buildings.filter(function (x) { return x.name === name; })[0];
         return b ? b.levels.map(function (lv) { return lv.data; }) : [];
       },
-      setMode: function (mode) { state.mode = mode; apply(); },
-      setBuilding: function (name) { state.building = name || null; state.level = null; apply(); fit(); resetRanges(); },
+      setMode: function (mode) { clearDetail(true); state.mode = mode; apply(); rebarHint(); },
+      setBuilding: function (name) { clearDetail(true); state.building = name || null; state.level = null; apply(); fit(); resetRanges(); },
       setLevel: function (index) {
+        clearDetail(true);
         state.level = index == null ? null : index;
         apply(); fit();
         // one storey's bars: closer, so each bar, hoop and stirrup can be told apart
         if (state.mode === "rebar" && state.level != null) { orbit.radius *= 0.55; place(); render(); }
+        rebarHint();
       },
+      // tap a member in rebar mode: its bars up close (also for tests: {building, level, kind, x, y})
+      rebarDetail: function (clientX, clientY) { rebarTap({ clientX: clientX, clientY: clientY }); return !!detail.group; },
+      closeRebarDetail: function () { clearDetail(); render(); },
       fit: fit,
       resize: resize,
       // formwork area (m²) by level for one building, built on demand

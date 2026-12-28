@@ -68,6 +68,21 @@ class ReviewPageTests(SimpleTestCase):
         self.assertGreater(storeys["1"]["concrete"]["total"], 0)
         self.assertEqual(storeys["B1"]["kind"], "basement")
 
+    def test_each_storey_carries_the_bars_the_3d_draws(self):
+        from core import quantity_floor_rebar as fr
+        from core.test_quantity_floor_rebar import links
+        m = model()
+        takeoff = ft.build_takeoff(m, links())
+        data = review.review_data(m, takeoff, fr.build_rebar(m, links(), takeoff), title="현장")
+        storeys = {s["key"]: s for s in data["buildings"][0]["storeys"]}
+        draw = storeys["1"]["draw"]
+        self.assertGreater(draw["wall_vertical"]["lap"], 0)   # the laps the takeoff counts, marked in 3D
+        self.assertGreater(draw["column"]["lap"], 0)
+        self.assertIn("hoop", draw["column"])
+        html = review.render_html(data)
+        self.assertIn("data-rebar", html)                     # the 철근 button on the 3D
+        self.assertIn("rebarDetail", html)                    # tap a member: its bars up close
+
     def test_the_page_works_offline_and_cannot_be_closed_by_the_data(self):
         m = stacked()
         m["buildings"][0]["name"] = "</script><b>"

@@ -73,6 +73,7 @@
             '<button type="button" data-v="iso">3D</button><button type="button" data-v="top">평면</button>' +
             '<button type="button" data-v="front">입면(정면)</button><button type="button" data-v="right">입면(측면)</button>' +
             '<button type="button" data-section>단면</button>' +
+            '<button type="button" data-rebar title="고른 층의 철근 (부재를 누르면 크게)">철근</button>' +
           '</div></div></section>' +
         '<section class="rv-2d">' +
           '<div class="rv-tabs" data-tabs>' +
@@ -190,7 +191,28 @@
         onEdit: function (edits) { feedback.edits = (edits || []).slice(); renderFeedback(); }
       });
       if (viewer.setColorBy) viewer.setColorBy("storey");
+      // each storey's bars as the rebar takeoff counted them (spacing, grade, laps), for the 철근 button
+      var rebar = { buildings: buildings.map(function (b) {
+        return { name: b.name, rows: b.storeys.filter(function (s) { return s.draw; }).map(function (s) { return { key: s.key, draw: s.draw }; }) };
+      }) };
+      if (viewer.setRebar && rebar.buildings.some(function (b) { return b.rows.length; })) viewer.setRebar(rebar);
       window.addEventListener("resize", function () { if (viewer && viewer.resize) viewer.resize(); });
+    }
+    function rebarMode(on) {
+      if (!viewer || !viewer.setMode) return;
+      var button = $("[data-rebar]");
+      if (button) button.classList.toggle("is-on", on);
+      if (on && pick.storey == null) {
+        // a storey to show: the chosen building's (else the first tower's) ground floor
+        var b = building() || buildings.filter(function (x) { return x.kind !== "parking"; })[0] || buildings[0];
+        if (b) {
+          var i = b.storeys.map(function (s) { return s.key; }).indexOf("1");
+          choose(b.name, i >= 0 ? i : 0);
+        }
+      }
+      viewer.setMode(on ? "rebar" : "mass");
+      syncViewer();
+      render3dLegend();
     }
     function syncViewer() {
       if (!viewer) return;
@@ -200,6 +222,12 @@
     }
     function render3dLegend() {
       var state = viewer && viewer.getState ? viewer.getState() : { colorBy: "storey" };
+      if (state.mode === "rebar") {
+        $("[data-legend3d]").innerHTML = [["#4ade80", "주근 SD400"], ["#f59e0b", "주근 SD500"], ["#f43f5e", "주근 SD600"],
+          ["#7dd3fc", "띠철근·늑근"], ["#c084fc", "이음"]].map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + l[1] + '</span>'; }).join("") +
+          '<span class="rv-help">' + (pick.storey == null ? "왼쪽에서 층을 고르면 그 층 철근을 그려요" : "벽·기둥·보를 누르면 그 철근을 크게 봐요") + '</span>';
+        return;
+      }
       var items = state.colorBy === "member" ? MEMBER :
         [[KIND.basement.color, "지하"], [KIND.ground.color, "1층"], [KIND.typical.color, "기준층"], [KIND.typicalB.color, "기준층(번갈아)"],
          [KIND.roof.color, "지붕·옥탑"], ["#e2e8f0", "슬래브"]];
@@ -595,6 +623,7 @@
         return;
       }
       if (t.hasAttribute("data-section")) { var s = $('[data-tool="section"]'); if (s) s.click(); t.classList.toggle("is-on"); return; }
+      if (t.hasAttribute("data-rebar")) { rebarMode(!t.classList.contains("is-on")); return; }
       if (t.hasAttribute("data-download")) { download(); return; }
       if (t.hasAttribute("data-save")) { save(t); return; }
       if (t.hasAttribute("data-reset")) {

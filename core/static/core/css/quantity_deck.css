@@ -813,6 +813,17 @@
 .q3d-picked[hidden] { display: none; }
 .q3d-picked [data-fix-act="remove"] { background: rgba(248, 113, 113, .25); color: #fecaca; }
 .q3d-note { margin: 0; color: #94a3b8; font-size: 11px; }
+
+/* one member's bars up close (rebar mode: tap a wall, column or beam) */
+.q3d-rebar-info { position: absolute; left: 8px; bottom: 34px; z-index: 3; width: min(360px, calc(100% - 16px)); display: grid; gap: 5px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(6, 10, 32, .9); color: #e2e8f0; font-size: 12px; line-height: 1.4; backdrop-filter: blur(6px); }
+.q3d-rebar-info[hidden] { display: none; }
+.q3d-rebar-info header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff; font-size: 13px; }
+.q3d-rebar-info header button { flex: 0 0 auto; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.q3d-rebar-info p { display: flex; align-items: baseline; gap: 7px; margin: 0; }
+.q3d-rebar-info p i { flex: 0 0 auto; width: 16px; height: 5px; border-radius: 3px; transform: translateY(-2px); }
+@media (max-width: 760px) {
+  .q3d-rebar-info { left: 6px; right: 6px; bottom: 30px; width: auto; font-size: 12.5px; }
+}
 .qd-floor-canvas .qpe-focus { fill: none; stroke: #f472b6; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 
 /* marking a spot and asking the AI */
