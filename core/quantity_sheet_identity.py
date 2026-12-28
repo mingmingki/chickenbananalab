@@ -34,6 +34,7 @@ OTHER_LABEL = re.compile(
 MAX_TEXTS = 20000
 MAX_INSERTS = 5000
 MAX_BLOCK_TEXTS = 20000
+MAX_OLE_TABLES = 60  # Excel objects read per drawing
 MAX_DIMENSIONS = 5000
 MAX_BLOCK_DEPTH = 8
 INDEX_TITLE = re.compile(r"도면목록|DRAWINGINDEX|DRAWINGLIST|SHEETINDEX|SHEETLIST", re.I)
@@ -315,7 +316,10 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
         if template:
             templates.append(dict(template, name=block_key(block.name)))
             form_blocks.add(block.name)
+    from . import quantity_ole_tables
+
     inserts, texts, block_texts, cache, dimensions = [], [], [], {}, []
+    ole = {"read": 0, "unread": 0}
     for entity in msp:
         kind = entity.dxftype()
         if kind == "INSERT" and len(inserts) < MAX_INSERTS:
@@ -351,6 +355,22 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
             found = _dimension(entity)
             if found:
                 dimensions.append(found)
+        elif kind == "OLE2FRAME" and len(block_texts) < MAX_BLOCK_TEXTS and ole["read"] + ole["unread"] < MAX_OLE_TABLES:
+            # a schedule pasted as an Excel object: its cells, laid out where the drawing shows
+            # them, are member evidence like texts inside blocks (never title-block identity)
+            try:
+                cells = quantity_ole_tables.entity_texts(entity)
+            except quantity_ole_tables.Unreadable as exc:
+                ole["unread"] += 1
+                logger.info("quantity_ole_table_unread handle=%s reason=%s", entity.dxf.get("handle"), str(exc)[:120])
+                cells = []
+            except Exception as exc:  # tables are extra evidence; identity must not depend on them
+                ole["unread"] += 1
+                logger.warning("quantity_ole_table_failed handle=%s error=%s", entity.dxf.get("handle"), str(exc)[:200])
+                cells = []
+            if cells:
+                ole["read"] += 1
+                block_texts.extend(cells[:MAX_BLOCK_TEXTS - len(block_texts)])
     from . import quantity_geometry
     try:
         geometry = quantity_geometry.collect_segments(doc, skip_blocks=form_blocks)
@@ -360,7 +380,7 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
     return {"version": 2, "source_member_sha": source_member_sha, "base": [float(base[0]), float(base[1])],
             "self_template": _template(msp, decode, base), "templates": templates,
             "inserts": inserts, "texts": texts, "block_texts": block_texts, "geometry": geometry,
-            "dimensions": dimensions,
+            "dimensions": dimensions, "ole_tables": ole,
             "truncated": len(inserts) >= MAX_INSERTS or len(texts) >= MAX_TEXTS,
             "block_texts_truncated": len(block_texts) >= MAX_BLOCK_TEXTS}
 

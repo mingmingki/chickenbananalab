@@ -142,6 +142,14 @@ def reading_items(reading, floor_views):
         out.append(item("read:schedules_failed", "default", READING, f"구조 도면 {_count(broken)}에서 일람표를 읽지 못했어요",
                         impact="이 도면의 일람표 값 대신 기본값으로 셌을 수 있어요",
                         action="DWG 2018 형식으로 다시 저장해 올려 주세요", examples=broken))
+    ole = [f for f in reading.get("ole_unread") or [] if isinstance(f, dict)]
+    if ole:
+        count = sum(int(f.get("count") or 0) for f in ole)
+        out.append(item("read:ole_tables", "default", READING, f"엑셀로 붙여 넣은 표 {count}개를 읽지 못했어요",
+                        impact="그 표가 일람표라면 그 부재는 기본값으로 셌어요",
+                        why="엑셀 97-2003 형식으로 붙였거나, 돌려 놓았거나, 파일이 손상된 표예요",
+                        action="엑셀 2007 이상(.xlsx)으로 다시 붙이거나, 표를 캐드 글자로 풀어(EXPLODE) 다시 올려 주세요",
+                        examples=[_name(f.get("name")) for f in ole]))
     arch = [f for f in (reading.get("arch_failed") or []) + (reading.get("arch_skipped") or []) if isinstance(f, dict)]
     if arch:
         labels = sorted({str(f.get("label") or "건축 일람표") for f in arch})

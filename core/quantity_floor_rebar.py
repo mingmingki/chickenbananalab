@@ -216,6 +216,37 @@ def _wall_runs(links, building, sheet, level=None):
     return runs
 
 
+WALL_PIECE_PER_LABEL_M = 4.0  # wall length one mark label stands for when its lines are not measured (an assumption)
+
+
+def _wall_mix(links, building, sheet, level=None):
+    """[(label count, row values, thickness m)] of the marked walls labelled on one storey's plans
+    whose lines were not measured (a label placed on a unit plan or away from its wall line), with
+    the storey's schedule row; most labelled first."""
+    wanted = _plans_of(links, building, sheet, level)
+    if not wanted:
+        return []
+    found, kept = Counter(), {}
+    for item in (links or {}).get("marks") or []:
+        if item.get("category") != "walls":
+            continue
+        typical = item.get("typical_plans") or []
+        seen = {place.get("plan") for place in typical}
+        places = typical + [p for p in item.get("occurrences") or [] if p.get("plan") not in seen]
+        count = sum(p.get("count") or 1 for p in places
+                    if p.get("plan") in wanted and not (p.get("measured") or {}).get("widths"))
+        if not count:
+            continue
+        values = (_row_for_level(_rows_of(links, "walls", item.get("mark")), level or "") or {}).get("values") or {}
+        if not (_spaced(values.get("vertical_bar")) or _bars(values.get("vertical_bar"))) or not _spaced(values.get("horizontal_bar")):
+            continue
+        thickness = (sch.parse_mm(values.get("thickness")) or 200) / 1000.0
+        key = (values.get("vertical_bar"), values.get("horizontal_bar"), round(thickness, 3))
+        found[key] += count
+        kept.setdefault(key, (values, thickness))
+    return [(count, kept[key][0], kept[key][1]) for key, count in found.most_common()]
+
+
 def _outer_wall_marks(links, building, sheet, level=None):
     """{mark: labels} of basement outer walls (rows with outer-face bars, from a 지하외벽 section
     schedule) labelled on one plan away from any wall line: their length is the plan's outer walls.
@@ -544,6 +575,24 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             project = noted_spec
             fallback = project or (wall_bar, wall_bar, 0.2)
             vertical, horizontal, thickness = fallback
+            # marks labelled on the storey's plans whose lines were not measured (labels on a unit
+            # plan, beside the wall): each label stands for about one wall piece, with its schedule
+            # row's bars; the rest stays the plain wall type
+            mix = _wall_mix(links, name, level.get("sheet"), key) if links and rest_area > 0.05 else []
+            if mix:
+                labels = sum(count for count, _values, _t in mix)
+                share_area = rest_area
+                covered = 0.0
+                for count, values, mix_thickness in mix:
+                    length = min(count * WALL_PIECE_PER_LABEL_M, max(share_area - covered, 0.0) / mix_thickness)
+                    if length <= 0:
+                        break
+                    _wall(tally, values, length, mix_thickness, height, top_storey)
+                    used[(values.get("vertical_bar"), values.get("horizontal_bar"), mix_thickness)] += length
+                    covered += length * mix_thickness
+                rest_area = max(rest_area - covered, 0.0)
+                tally.note(f"벽 부호 {labels}곳(일람표 {len(mix)}종)은 벽선 길이를 따로 못 재서 한 곳을 약 "
+                           f"{WALL_PIECE_PER_LABEL_M:.0f}m로 보고 그 층 일람표 배근으로 셌어요 ({covered:.1f}㎡)")
             if rest_area > 0.05:
                 rest_length = rest_area / max(thickness, 0.1)
                 before = tally.total()

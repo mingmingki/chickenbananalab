@@ -1918,6 +1918,9 @@ def _cad_member_links(job_id, files, manifest, reading=None):
                 doc = ezdxf.read(io.StringIO(text))
             dwg_data[item["name"]] = dict(_extract_dxf_quantities(doc), **identity)
             evidence[item["name"]] = quantity_sheet_identity.extract_sheet_evidence(doc, decode=_cad_text, source_member_sha=identity["source_member_sha"])
+            if reading is not None and (evidence[item["name"]].get("ole_tables") or {}).get("unread"):
+                reading.setdefault("ole_unread", []).append({"name": item["name"],
+                                                             "count": evidence[item["name"]]["ole_tables"]["unread"]})
         except Exception as exc:
             logger.warning("quantity_cad_links_file_failed job=%s file=%s error=%s", job_id[:16], item["name"][:60], str(exc)[:160])
             if reading is not None:
