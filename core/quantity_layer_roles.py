@@ -32,7 +32,7 @@ _EXCLUDE = re.compile(
     r"DEF|DIM|치수|TEXT|TXT|문자|TIT|SYM|기호|BUBBLE|CEN|GRID|중심|HAT|해치|FORM|도곽|TITLE|CLOUD|REV|NOTE|주기|"
     r"LEAD|ELEV|(^|[^A-Z])EV([^A-Z]|$)|승강|FUR|가구|SANI|위생|WIN|DOOR|창호|PAPER|(^|[^A-Z])XC([^A-Z]|$)|AREA|면적|"
     r"CHK|체크|보조선|RAIL|난간|조경|배치|주차구획|SHEET|딱지|NAME|MARK|TAG|부호|명칭|SECTION|STIRRUP|배근|철근|"
-    r"상부근|하부근|보강근|REBAR|BAR|LIST|표|CLOUD|사업경계|대지|경계선|신청|NO.?PRINT|VIEWPORT|VPORT",
+    r"상부근|하부근|보강근|REBAR|BAR|LIST|표|CLOUD|사업경계|대지|경계선|신청|NO.?PRINT|VIEWPORT|VPORT|피난|ESCAPE",
     re.I)
 _MASONRY = re.compile(r"BRICK|벽돌|조적|BLOCK|블록|블럭|DRY|건식|경량|ALC|석고|GYPS|PARTITION|칸막이|MASONRY", re.I)
 # never members even when the name also says wall or column (a wall hatch, a punching-shear outline)

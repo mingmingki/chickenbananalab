@@ -280,6 +280,33 @@ class FloorViewJobTests(TestCase):
         self.assertIn("평면도", result["error"])
 
 
+class DrawnColumnTests(SimpleTestCase):
+    @staticmethod
+    def rect(x, y, w, h):
+        return [[(x, y), (x + w, y)], [(x + w, y), (x + w, y + h)], [(x + w, y + h), (x, y + h)], [(x, y + h), (x, y)]]
+
+    def test_four_wall_lines_closing_a_column_shape_are_a_column(self):
+        walls = [[(0, 2), (20, 2)], [(0, 2.2), (20, 2.2)]]  # a 200 wall away from it
+        found = fv._line_columns(self.rect(5, 5, 0.5, 0.8) + walls)
+        self.assertIsNotNone(found)
+        left, polys = found
+        self.assertEqual(len(polys), 1)
+        self.assertEqual(sorted(left), sorted(walls))
+
+    def test_a_duct_between_walls_and_a_long_wall_piece_stay_walls(self):
+        duct = self.rect(5, 5, 0.6, 0.6)
+        around = [[(4.8, 4.8), (4.8, 5.8)], [(5.8, 4.8), (5.8, 5.8)]]  # wall faces 0.2 outside two sides
+        self.assertIsNone(fv._line_columns(duct + around))
+        self.assertIsNone(fv._line_columns(self.rect(0, 0, 4.0, 0.2)))  # a wall piece, not a column
+
+    def test_member_marks_are_read_at_the_middle_of_the_word(self):
+        texts = [("1TG3", 10000, 5000, 300, 0, "start", 0), ("3,600", 12000, 5000, 300, 0, "start", 0),
+                 ("(B1TC2)", 2000, 2000, 300, 90, "start", 0)]
+        marks = fv._member_marks(texts, (0, 0, 84100, 59400))
+        self.assertEqual([m[2] for m in marks], ["1TG3", "B1TC2"])
+        self.assertAlmostEqual(marks[0][0], (10000 + 0.5 * 4 * 300 * 0.8) / 1000, places=2)
+
+
 class LayoutRegionTests(SimpleTestCase):
     """Tower outlines placed on the deck by the 3D layout stand in for the outlines the deck plans
     do not draw, but only for towers the deck slab actually runs under."""

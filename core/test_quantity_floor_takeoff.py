@@ -187,6 +187,11 @@ class FloorRuleTests(SimpleTestCase):
         expected_beams = 0.5 * (1.3 - 0.21) * 10 + 0.4 * (0.6 - 0.21) * 2
         self.assertAlmostEqual(one["concrete"]["beam"], expected_beams, places=2)
         self.assertTrue(any("춤이 도면에 없어" in n for n in one["notes"]))
+        # what the 3D draws each beam with: the depth of its mark, else of its width
+        draw = one["beam_draw"]
+        self.assertEqual(draw["marks"], {"TG1": [0.5, 1.3]})
+        self.assertIn([0.5, 1.3, 10.0, 1], draw["sizes"])
+        self.assertEqual(draw["default"], 0.6)
 
     def test_beam_bottoms_lie_in_the_slab_soffit(self):
         links = {
@@ -347,6 +352,20 @@ class PodiumSplitTests(SimpleTestCase):
         self.assertAlmostEqual(foundation["101동"]["foundation"]["area"], 640.0, places=1)
         self.assertAlmostEqual(foundation["주차장"]["foundation"]["area"], 3000 - 40, places=1)
 
+    def test_deck_walls_the_towers_own_plan_does_not_raise_stop_at_the_deck_roof(self):
+        model = self.model()
+        rise = [[a, b, c, d, 1] for a, b, c, d in box(0, 0, 20, 0.3)]  # its own plan: these go on up
+        model["buildings"][0]["plans"][0]["rise"] = {"from": 3.5, "walls": rise, "cols": []}
+        up = ft.measure_walls(ft._segments_of([[[a, b], [c, d]] for a, b, c, d, _f in rise]))["area"]
+        take = {b["name"]: {r["key"]: r for r in b["rows"]} for b in ft.build_takeoff(model)["buildings"]}
+        tower = take["101동"]["B1"]
+        self.assertAlmostEqual(tower["concrete"]["wall"], up * (5.0 - 0.21) + (20 - up) * (3.5 - 0.21), places=1)
+        self.assertTrue(any("1층 바닥까지 올라가는 벽" in n for n in tower["notes"]))
+        # its own plan raising a few walls only (under a quarter): which go up is not drawn, all go up
+        model["buildings"][0]["plans"][0]["rise"]["walls"] = [[a, b, c, d, 1] for a, b, c, d in box(0, 0, 3, 0.3)]
+        tower = {r["key"]: r for r in ft.build_takeoff(model)["buildings"][0]["rows"]}["B1"]
+        self.assertAlmostEqual(tower["concrete"]["wall"], 20 * (5.0 - 0.21), places=1)
+
     def test_without_a_matching_outline_basements_stay_approximate(self):
         model = self.model()
         model["buildings"][0]["plans"][1]["hull_area"] = 5000.0
@@ -473,6 +492,17 @@ class SlabThicknessTests(SimpleTestCase):
         self.assertIn("-1S2", note)
         self.assertIsNone(ft.slab_thickness_for(self.links(), "101동", "S-9", "B1"))
 
+    def test_unlabelled_panels_take_the_plans_unlabelled_default_slab(self):
+        links = self.links()
+        links["slab_thickness"]["marks"]["-1S1"] = 150
+        links["marks"] = [{"category": "slabs", "mark": "RAS1", "occurrences": [{"plan": 0, "count": 1}]},
+                          {"category": "slabs", "mark": "S1", "occurrences": [],
+                           "unlabelled_default_plans": [{"plan": 0, "note": "2. 미표기 슬래브 : S1"}]}]
+        t, note = ft.slab_thickness_for(links, "101동", "S-2", "B1", 210, 400)
+        self.assertAlmostEqual(t, (250 + 19 * 150) / 20 / 1000, places=3)  # "S1" on B1 is "-1S1", not the 210 default
+        self.assertIn("-1S1", note)
+        self.assertNotIn("일람표에 없는", note)
+
     def test_rows_use_the_drawn_thickness_and_the_notes_default_above_ground(self):
         model = FloorRuleTests().model()
         model["buildings"][0]["levels"][1]["sheet"] = "S-2"
@@ -560,13 +590,22 @@ class TakeoffPageTests(SimpleTestCase):
         self.assertLess(body.index("takeoffStep(aiFlow)"), body.index("lastAnalysisResults = data.results || {};"))
         self.assertIn("if (takeoff) results.floor_takeoff = takeoff; else delete results.floor_takeoff;", html)
         self.assertIn('fetch("/api/quantity/floor-takeoff/"', html)
-        self.assertIn("quantity_mass3d.js' %}?v=20261229-rebar3d", html)
-        self.assertIn("quantity_deck.css' %}?v=20261229-rebar3d", html)
+        self.assertIn("quantity_mass3d.js' %}?v=20261229-b1pit", html)
+        self.assertIn("quantity_deck.css' %}?v=20261229-b1pit", html)
 
     def test_the_3d_view_puts_the_slab_of_plan_n_plus_1_on_top_of_storey_n(self):
         js = Path(__file__).with_name("static").joinpath("core", "js", "quantity_mass3d.js").read_text()
         self.assertIn("function topPlans(b, index)", js)
         self.assertIn("var next = index + 1 < b.levels.length ? b.plans[b.levels[index + 1].plan] : null;", js)
+
+    def test_the_3d_beams_take_their_depth_from_the_takeoff(self):
+        js = Path(__file__).with_name("static").joinpath("core", "js", "quantity_mass3d.js").read_text()
+        for needle in ("function beamDrop(sizes, name, key, plan, bm, t)", "function markDepth(info, plan, bm)",
+                       "function planDepths(info, plan)", "outer.setBeamSizes = function (takeoff)"):
+            self.assertIn(needle, js)
+        self.assertIn("viewer.setBeamSizes(takeoff)", HOME.read_text())
+        review = Path(__file__).with_name("static").joinpath("core", "js", "quantity_review.js").read_text()
+        self.assertIn("beamSizes: beamSizes", review)
 
 
 class FoundationTests(SimpleTestCase):

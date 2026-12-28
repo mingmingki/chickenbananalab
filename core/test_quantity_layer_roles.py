@@ -159,6 +159,9 @@ class SheetAndFoundationTests(SimpleTestCase):
         self.assertTrue(lr.surely_not_member("S-COL-MARK"))
         self.assertFalse(lr.surely_not_member("0_벽체"))
         self.assertFalse(lr.from_sheet("XR-구조101동$0$A-CONC"))
+        # an escape hatch in every typical slab (its frame looked like a 640-wide beam), not the stair
+        self.assertTrue(lr.surely_not_member("A-하향식피난구"))
+        self.assertTrue(lr.surely_not_member("A-ESCAPE-HATCH"))
 
 
 class WallShapeTests(SimpleTestCase):

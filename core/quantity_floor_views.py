@@ -857,7 +857,7 @@ def _is_opening_insert(layer, name):
     return layer_category(layer) == "opening" or bool(OPENING_BLOCK_NAME.search(_nfc(name)))
 
 
-def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None):
+def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out=None):
     """Views of one drawing's plan frames; `xrefs` maps reference keys to loaded documents.
     ``roles`` (layer → member role, read from the drawing) colours the structural members of an
     office whose layer names the name rules do not know. ``left_out_for(row)``: the LeftOut of a
@@ -896,6 +896,8 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None):
     except Exception:  # the words are only a backdrop: the picture never depends on them
         logger.warning("floor_view_texts_failed file=%s", name, exc_info=True)
         texts = []
+    if texts_out is not None:
+        texts_out.extend(texts)  # the member marks the 3D reads beam depths by
     whole = [row for row in plans if row["frame_bbox"][2] - row["frame_bbox"][0] > 1e11]
     if whole and paths:
         # a one-sheet drawing read without a frame: the drawn extent, ignoring a few stray objects
@@ -1139,6 +1141,33 @@ def _footprint(segments, cell=0.15, close_cells=2):
              for a, y0, b, y1 in rects if (b - a) * (y1 - y0) * cell * cell >= 0.1], is_outside)
 
 
+MEMBER_MARK = re.compile(r"^\(?((?:[0-9]{1,2}|B[0-9])?[A-Z]{1,5}[0-9]{1,3}[A-Z]?)(?:[)(\s].*)?$")
+MAX_MARKS_PER_PLAN = 4000
+
+
+def _member_marks(texts, box):
+    """Member marks written on one frame (TG1, B1TC2, 2G3 …) as [x, y, mark] in the frame's metres,
+    at the middle of the word: the 3D reads a beam's depth by the mark beside it."""
+    x0, y0, x1, y1 = box
+    out = []
+    for text, x, y, size, angle, anchor, shift in texts or ():
+        if not (x0 <= x <= x1 and y0 <= y <= y1) or len(text) > 24:
+            continue
+        found = MEMBER_MARK.match(text.strip().upper())
+        if not found:
+            continue
+        mark = found.group(1)
+        # the word's middle: half its width along the text from where it is anchored
+        run = {"start": 0.5, "middle": 0.0, "end": -0.5}.get(anchor, 0.5) * len(text) * size * 0.8
+        turn = math.radians(angle)
+        cx = x + math.cos(turn) * run - math.sin(turn) * size * (0.5 - (shift or 0))
+        cy = y + math.sin(turn) * run + math.cos(turn) * size * (0.5 - (shift or 0))
+        out.append([round((cx - x0) / 1000.0, 2), round((cy - y0) / 1000.0, 2), mark])
+        if len(out) >= MAX_MARKS_PER_PLAN:
+            break
+    return out
+
+
 def _plan_model(paths, box, left_out=None, raw_out=None):
     """Members of one structural frame in metres, frame-local (x right, y up), plus the takeoff
     measures (wall section area, faces, openings) taken on the unrounded lines. ``left_out``
@@ -1190,6 +1219,16 @@ def _plan_model_path(category, local, closed, walls, beams, edges, cols, opens, 
 
 
 def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, raw_out=None):
+    found = _line_columns(raw["wall"])
+    raw["holes"] = []
+    if found:  # columns drawn on the wall layer: drawn and counted as columns, not as walls
+        left_lines, polys = found
+        for poly in polys:
+            cols.append([[r(x), r(y)] for x, y in poly])
+            raw["col"].append(poly)
+        raw["holes"] = polys  # their sides still close the walls framing into them (measure)
+        walls[:] = [[r(ax), r(ay), r(bx), r(by)] for line in left_lines for (ax, ay), (bx, by) in zip(line, line[1:])
+                    if abs(ax - bx) + abs(ay - by) >= 0.05]
     outline = [[a[0], a[1], b[0], b[1]] for a, b in edges]
     edge_lines = walls + outline + [[c[i][0], c[i][1], c[(i + 1) % len(c)][0], c[(i + 1) % len(c)][1]]
                                     for c in cols for i in range(len(c))]
@@ -1227,12 +1266,12 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
     try:
         model["measure"] = takeoff.measure_plan(raw["wall"], raw["col"], raw["open"], raw["stair"],
                                                 None if model["slab_approximate"] else is_outside,
-                                                above=raw["above"], slab_rects=slab)
+                                                above=raw["above"], slab_rects=slab, holes=raw.get("holes") or ())
         model["gaps"] = model["measure"].pop("window_gap_lines", None) or []
         model["hull_area"] = round(hull_area, 1)
         model["measure"]["outline"] = round(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges), 1)
         if raw_out is not None:
-            raw_out.update(wall=raw["wall"], col=raw["col"], slab=[list(rect) for rect in slab])
+            raw_out.update(wall=raw["wall"], col=raw["col"], slab=[list(rect) for rect in slab], holes=raw.get("holes") or [])
     except Exception as exc:  # the colored plans and the 3D model must not depend on the takeoff
         model["measure"] = {"error": str(exc)[:200]}
     return model
@@ -1240,6 +1279,170 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
 
 WALL_OUTLINE_MAX_T = 0.35  # m: a closed outline this thin ...
 WALL_OUTLINE_MIN_RATIO = 4.0  # ... and this many times longer than thick is a wall piece, not a column
+
+
+COLUMN_OUTLINE_MIN_SIDE = 0.3  # m: a closed rectangle on a wall layer with both sides at least this ...
+COLUMN_OUTLINE_MAX_SIDE = 2.0  # ... and none longer than this (a pit or a shaft is bigger) is a column
+
+
+def _column_outline(points):
+    """A closed rectangle on a wall layer shaped like a column: four square corners, both sides
+    between COLUMN_OUTLINE_MIN_SIDE and COLUMN_OUTLINE_MAX_SIDE, not a thin wall piece."""
+    pts = points[:-1] if len(points) > 1 and points[0] == points[-1] else list(points)
+    if len(pts) == 5 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 0.005:
+        pts = pts[:-1]
+    if len(pts) != 4:
+        return False
+    sides = []
+    for i in range(4):
+        ax, ay = pts[i]
+        bx, by = pts[(i + 1) % 4]
+        cx, cy = pts[(i + 2) % 4]
+        ux, uy, vx, vy = bx - ax, by - ay, cx - bx, cy - by
+        lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+        if lu < 1e-6 or lv < 1e-6 or abs(ux * vx + uy * vy) > 0.05 * lu * lv:
+            return False  # not a square corner
+        sides.append(lu)
+    if abs(sides[0] - sides[2]) > 0.02 or abs(sides[1] - sides[3]) > 0.02:
+        return False
+    short, long_ = min(sides), max(sides)
+    return short >= COLUMN_OUTLINE_MIN_SIDE and long_ <= COLUMN_OUTLINE_MAX_SIDE and not _wall_outline(pts + [pts[0]])
+
+
+def _line_columns(lines, tol=0.01):
+    """Columns some offices draw on the wall layer: four wall lines (separate lines, or one closed
+    outline) that close a small rectangle by themselves, shaped like a column (_column_outline).
+    A rectangle with other wall faces running along it just outside (the inside of a duct or a
+    shaft, a hole between walls) and rectangles inside one another are left as walls.
+    Returns (the wall lines left, the column rectangles) or None."""
+    segs = []  # (a, b, line index, segment index)
+    for li, line in enumerate(lines):
+        for si, (a, b) in enumerate(zip(line, line[1:])):
+            if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 0.005:
+                segs.append((a, b, li, si))
+    lo, hi = COLUMN_OUTLINE_MIN_SIDE - 0.005, COLUMN_OUTLINE_MAX_SIDE + 0.005
+    grid = defaultdict(list)
+
+    def cell(p):
+        return int(math.floor(p[0] / tol)), int(math.floor(p[1] / tol))
+
+    for i, (a, b, _li, _si) in enumerate(segs):
+        if lo <= math.hypot(b[0] - a[0], b[1] - a[1]) <= hi:
+            grid[cell(a)].append(i)
+            grid[cell(b)].append(i)
+
+    def near(p):
+        cx, cy = cell(p)
+        return [i for dx in (-1, 0, 1) for dy in (-1, 0, 1) for i in grid.get((cx + dx, cy + dy), ())]
+
+    def other(i, p):
+        a, b = segs[i][0], segs[i][1]
+        if math.hypot(a[0] - p[0], a[1] - p[1]) <= tol:
+            return b
+        if math.hypot(b[0] - p[0], b[1] - p[1]) <= tol:
+            return a
+        return None
+
+    used, found = set(), []
+    for i, (a, b, _li, _si) in enumerate(segs):
+        if i in used or not lo <= math.hypot(b[0] - a[0], b[1] - a[1]) <= hi:
+            continue
+        hit = None
+        for j in near(b):
+            if hit or j == i or j in used or (c := other(j, b)) is None:
+                continue
+            for k in near(c):
+                if hit or k in (i, j) or k in used or (d := other(k, c)) is None:
+                    continue
+                for m in near(d):
+                    if m in (i, j, k) or m in used or (e := other(m, d)) is None:
+                        continue
+                    if math.hypot(e[0] - a[0], e[1] - a[1]) <= tol and _column_outline([a, b, c, d, a]):
+                        hit = ((i, j, k, m), [a, b, c, d])
+                        break
+        if hit:
+            used.update(hit[0])
+            found.append(hit)
+    if not found:
+        return None
+    # the segments by 1 m cells along their length: the checks below look near each rectangle only
+    area_cells = defaultdict(set)
+    for n, (p, q, _li, _si) in enumerate(segs):
+        steps = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / 0.5))
+        for k in range(steps + 1):
+            area_cells[(int(math.floor(p[0] + (q[0] - p[0]) * k / steps)),
+                        int(math.floor(p[1] + (q[1] - p[1]) * k / steps)))].add(n)
+
+    def around(poly, pad):
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        return {n for cx in range(int(math.floor(min(xs) - pad)), int(math.floor(max(xs) + pad)) + 1)
+                for cy in range(int(math.floor(min(ys) - pad)), int(math.floor(max(ys) + pad)) + 1)
+                for n in area_cells.get((cx, cy), ())}
+
+    def inside(poly, x, y):
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        return min(xs) + 0.01 < x < max(xs) - 0.01 and min(ys) + 0.01 < y < max(ys) - 0.01
+
+    def walled(poly, ids):
+        """Sides with another wall face parallel just outside them (0.08–0.45 m away)."""
+        near_ids = around(poly, 0.5)
+        cx, cy = sum(p[0] for p in poly) / 4, sum(p[1] for p in poly) / 4
+        count = 0
+        for n in range(4):
+            (ax, ay), (bx, by) = poly[n], poly[(n + 1) % 4]
+            length = math.hypot(bx - ax, by - ay)
+            ux, uy = (bx - ax) / length, (by - ay) / length
+            nx, ny = -uy, ux
+            if (cx - ax) * nx + (cy - ay) * ny > 0:
+                nx, ny = -nx, -ny  # outward
+            mx, my = (ax + bx) / 2, (ay + by) / 2
+            for s_i in near_ids:
+                p, q = segs[s_i][0], segs[s_i][1]
+                if s_i in ids:
+                    continue
+                qx, qy = q[0] - p[0], q[1] - p[1]
+                ql = math.hypot(qx, qy)
+                if ql < 0.1 or abs(qx * uy - qy * ux) > 0.05 * ql:
+                    continue  # not parallel
+                off = (p[0] - mx) * nx + (p[1] - my) * ny
+                if not 0.08 <= off <= 0.45:
+                    continue
+                t0, t1 = sorted(((p[0] - mx) * ux + (p[1] - my) * uy, (q[0] - mx) * ux + (q[1] - my) * uy))
+                if t0 <= 0.0 <= t1:
+                    count += 1
+                    break
+        return count
+
+    keep = []
+    for ids, poly in found:
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        nested = any(o is not poly and (inside(o, xs[0], ys[0]) or inside(poly, o[0][0], o[0][1])) for _i, o in found)
+        crossed = any(n not in ids and (inside(poly, segs[n][0][0], segs[n][0][1]) or inside(poly, segs[n][1][0], segs[n][1][1]))
+                      for n in around(poly, 0.0))
+        if not nested and not crossed and walled(poly, ids) < 2:
+            keep.append((ids, poly))
+    if not keep:
+        return None
+    taken = defaultdict(set)
+    for ids, _poly in keep:
+        for n in ids:
+            taken[segs[n][2]].add(segs[n][3])
+    left = []
+    for li, line in enumerate(lines):
+        if li not in taken:
+            left.append(line)
+            continue
+        run = [line[0]]
+        for si in range(len(line) - 1):
+            if si in taken[li]:
+                if len(run) >= 2:
+                    left.append(run)
+                run = [line[si + 1]]
+            else:
+                run.append(line[si + 1])
+        if len(run) >= 2:
+            left.append(run)
+    return left, [poly for _ids, poly in keep]
 
 
 def _wall_outline(points):
@@ -1587,7 +1790,8 @@ def site_regions(buildings, site, raw):
         if not kept or not isinstance(measure, dict) or measure.get("error"):
             continue
         polygons = [[_sheet_point(x, y, plan.get("moved")) for x, y in hull] for _name, hull in towers]
-        parts = takeoff.measure_regions(kept.get("wall") or [], kept.get("col") or [], kept.get("slab") or [], polygons)
+        parts = takeoff.measure_regions(kept.get("wall") or [], kept.get("col") or [], kept.get("slab") or [], polygons,
+                                        holes=kept.get("holes") or ())
         for (name, _hull), part in zip(towers, parts):
             part.update(name=name, source="layout")
         if parts:
@@ -1787,12 +1991,16 @@ def main(manifest_path, out_path):
                 left_out[key] = LeftOut.find(members, row["frame_bbox"], (manifest.get("lines") or {}).get(key),
                                              frame_drawn=not row.get("frame_estimated"))
             return left_out[key]
-        views.extend(_plan_views(name, doc, rows, xrefs, member_roles, left_out_for))  # also settles one-sheet frames
+        file_texts = []
+        views.extend(_plan_views(name, doc, rows, xrefs, member_roles, left_out_for, file_texts))  # also settles one-sheet frames
         for row in structural:
             floor = floor_of(row["drawing_title"])
             # podium candidates (basements, roofs) keep their lines until the 3D layout is known
             kept = {} if floor.get("group") in ("basement", "roof") else None
             model = _plan_model(members, row["frame_bbox"], left_out_for(row), kept)
+            marks = _member_marks(file_texts, row["frame_bbox"])
+            if marks:
+                model["marks"] = marks
             model["id"] = plan_key(name, row)
             if kept:
                 raw_plans[model["id"]] = kept

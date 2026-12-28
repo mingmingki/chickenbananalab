@@ -5062,12 +5062,12 @@ body.cbl-modal-open {
 </div>
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage_cards.css' %}?v=20261015-cards">
-<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261229-rebar3d">
-<script src="{% static 'core/js/quantity_stage.js' %}?v=20261229-rebar3d"></script>
+<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261229-b1pit">
+<script src="{% static 'core/js/quantity_stage.js' %}?v=20261229-b1pit"></script>
 <script src="{% static 'core/js/quantity_deck.js' %}?v=20261120-back"></script>
-<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261229-rebar3d"></script>
+<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261229-b1pit"></script>
 <script src="{% static 'core/js/quantity_checklist.js' %}?v=20261228-checklist"></script>
-<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261229-rebar3d"></script>
+<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261229-b1pit"></script>
 
 <script>
 (function () {
@@ -9302,6 +9302,8 @@ body.cbl-modal-open {
     var buildings = takeoff.buildings || [];
     if (!buildings.length) return null;
     state.floorOverrides = Object.assign({}, takeoff.overrides || {});  // what this job kept, so a change adds to it
+    // the 3D's beams take the depths the takeoff read (the mark beside each beam, its schedule)
+    if (state.mass3d && state.mass3d.viewer && state.mass3d.viewer.setBeamSizes) state.mass3d.viewer.setBeamSizes(takeoff);
     var pick = { name: buildings[0].name };
     var bar = document.createElement("div");
     bar.className = "qd-mass-bar";
@@ -9530,6 +9532,7 @@ body.cbl-modal-open {
                      overrides: state.floorOverrides || {} };
       var fresh = await quantityPost("/api/quantity/floor-takeoff/", common);
       cards.takeoff.refresh(fresh.takeoff);
+      if (state.mass3d && state.mass3d.viewer && state.mass3d.viewer.setBeamSizes) state.mass3d.viewer.setBeamSizes(fresh.takeoff);
       if (cards.rebar) {
         var again = await quantityPost("/api/quantity/floor-rebar/", Object.assign({ general_spec: cards.spec || null,
                                                                                      extras: state.rebarExtras || undefined }, common));
