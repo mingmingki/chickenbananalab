@@ -178,33 +178,76 @@ class ProgramDownloadPageTests(TestCase):
         self.assertEqual(_version_from_filename("ChickenBananaLabZIP_Setup_v1.2.1.exe"), "v1.2.1")
         self.assertEqual(_version_from_filename("tool.exe"), "")
 
+    def upload(self, mac="", windows=""):
+        for key, stem in (("pdf", "PDF"), ("ss", "SS"), ("zip", "ZIP")):
+            program = ProgramDownload.objects.get(slug=f"chickenbananalab-{key}")
+            program.mac_file.save(mac.format(stem), ContentFile(b"x" * 2048), save=False)
+            program.windows_file.save(windows.format(stem), ContentFile(b"y"), save=False)
+            program.mac_is_public = program.windows_is_public = True
+            program.save()
+
+    def check_new(self, html, which, platforms):
+        """Words and pictures of the new editions are on the page, exist, and have English."""
+        for definition in PROGRAM_DEFINITIONS:
+            new = definition.get("new")
+            if not new:
+                continue
+            self.assertIn(definition["app_icon"], html)
+            self.assertIsNotNone(finders.find(definition["app_icon"]))
+            texts = [f if isinstance(f, str) else f[which] for f in new["features"]]
+            for platform in platforms:
+                path, alt = new["shots"][platform]
+                self.assertIn(path, html)
+                self.assertIsNotNone(finders.find(path), path)
+                texts += [alt, new["requires"][platform]]
+            for text in (*texts, "새로 만들었어요"):
+                self.assertIn(text, html)
+                self.assertIn(text, EN_TEXT)
+
     def test_new_mac_edition_shows_its_own_features_logo_and_picture(self):
         old = self.page()
         self.assertNotIn("새로 만들었어요", old)          # 1.x file: old text only
         self.assertIn("암호가 걸린 PDF 열기", old)
-        for key, stem in (("pdf", "PDF"), ("ss", "SS"), ("zip", "ZIP")):
-            program = ProgramDownload.objects.get(slug=f"chickenbananalab-{key}")
-            program.mac_file.save(f"ABCHICKEND_{stem}_v2.0.0_macOS_universal.dmg", ContentFile(b"x" * 2048), save=False)
-            program.windows_file.save(f"ChickenBananaLab{stem}_Setup_v1.2.2.exe", ContentFile(b"y"), save=False)
-            program.mac_is_public = program.windows_is_public = True
-            program.save()
+        self.upload("ABCHICKEND_{}_v2.0.0_macOS_universal.dmg", "ChickenBananaLab{}_Setup_v1.2.2.exe")
         html = self.page()
         self.assertEqual(html.count("새로 만들었어요"), 3)
+        self.assertEqual(html.count("Mac 2.0 <"), 0)
+        self.assertEqual(html.count("Mac v2.0 <"), 3)
         self.assertEqual(html.count("Windows 기능 보기"), 3)
         self.assertEqual(html.count("macOS 14 이상"), 3)
+        self.assertNotIn("Windows 10 이상", html)
+        self.assertNotIn("pd-shot-tabs\"", html)
         self.assertIn("Apple 실리콘·Intel Mac 공용", html)
         self.assertIn("ABCHICKEND_PDF_v2.0.0_macOS_universal.dmg", html)
         self.assertIn("v2.0.0", html)
-        for definition in PROGRAM_DEFINITIONS:
-            new = definition.get("mac_new")
-            if not new:
-                continue
-            for path in (definition["app_icon"], new["shot"]):
-                self.assertIn(path, html)
-                self.assertIsNotNone(finders.find(path), path)
-            for text in (*new["features"], new["requires"], new["shot_alt"], "새로 만들었어요", "Windows 기능 보기", "Apple 실리콘·Intel Mac 공용"):
-                self.assertIn(text, html)
-                self.assertIn(text, EN_TEXT)
+        self.check_new(html, "mac", ["mac"])
+        self.assertIn("Windows 기능 보기", EN_TEXT)
+        self.assertIn("Apple 실리콘·Intel Mac 공용", EN_TEXT)
+
+    def test_both_new_editions_share_one_list_and_have_a_picture_each(self):
+        self.upload("ABCHICKEND_{}_v2.0.0_macOS_universal.dmg", "ABCHICKEND_{}_v2.0.0_Windows_x64_Setup.exe")
+        html = self.page()
+        self.assertEqual(html.count("새로 만들었어요"), 3)
+        self.assertEqual(html.count("Mac·Windows v2.0 <"), 3)
+        self.assertNotIn("Windows 기능 보기", html)
+        self.assertNotIn("Mac 기능 보기", html)
+        self.assertEqual(html.count("macOS 14 이상"), 3)
+        self.assertEqual(html.count("Windows 10 이상"), 3)
+        self.assertEqual(html.count("64비트 Windows용"), 3)
+        self.assertEqual(html.count('data-pd-shot="windows"'), 3)
+        self.assertEqual(html.count('data-pd-picture="windows" hidden'), 3)
+        self.assertIn("function showShot", html)          # visitors get the switch, not only staff
+        self.assertIn("Finder·탐색기 오른쪽 클릭 메뉴에서 바로 압축·풀기", html)
+        self.check_new(html, "both", ["mac", "windows"])
+
+    def test_new_windows_edition_alone(self):
+        self.upload("ChickenBananaLab{}_v1.2.2_macOS_arm64.dmg", "ABCHICKEND_{}_v2.0.0_Windows_x64_Setup.exe")
+        html = self.page()
+        self.assertEqual(html.count("Windows v2.0 <"), 3)
+        self.assertEqual(html.count("Mac 기능 보기"), 3)
+        self.assertNotIn("macOS 14 이상", html)
+        self.check_new(html, "windows", ["windows"])
+        self.assertIn("Mac 기능 보기", EN_TEXT)
 
     def test_new_mac_text_waits_for_a_public_new_file(self):
         pdf = ProgramDownload.objects.get(slug="chickenbananalab-pdf")

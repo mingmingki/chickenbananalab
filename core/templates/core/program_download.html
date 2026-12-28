@@ -108,7 +108,11 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
   .pd-info-body { min-width: 0; flex: 1 1 auto; }
   .pd-side { min-width: 0; }
   .pd-shot { margin: 0 0 16px; border: 1px solid #e3e9ed; border-radius: 16px; overflow: hidden; background: #eef2f4; }
+  .pd-shot[hidden] { display: none; }
   .pd-shot img { display: block; width: 100%; height: auto; }
+  .pd-shot-tabs { display: flex; width: max-content; margin: 0 0 10px auto; padding: 3px; border-radius: 999px; background: #eef2f4; }
+  .pd-shot-tabs button { min-height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--pd-sub); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .pd-shot-tabs button[aria-pressed="true"] { background: #fff; color: var(--app-accent); box-shadow: 0 1px 4px rgba(15, 23, 42, .14); }
   .pd-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 -4px; font-size: 15px; font-weight: 900; }
   .pd-new { padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--app-accent) 13%, #fff); color: var(--app-accent); font-size: 12px; font-weight: 800; }
   .pd-more { margin-top: 14px; }
@@ -368,7 +372,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
       <div class="pd-cards">
         {% for program in programs %}
         <article class="pd-card pd-card--{{ program.icon }}" id="pd-{{ program.icon }}">
-          <div class="pd-info{% if program.mac_new %} pd-info--pc{% endif %}">
+          <div class="pd-info{% if program.new %} pd-info--pc{% endif %}">
             {% if program.app_icon %}
             <img class="pd-pc-icon" src="{% static program.app_icon %}?v=1" alt="" width="96" height="96">
             {% else %}
@@ -380,14 +384,14 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
             <div class="pd-info-body">
               <h3 class="pd-name">{{ program.name }}</h3>
               <p class="pd-desc">{{ program.description }}</p>
-              {% if program.mac_new %}
-              <h4 class="pd-kind">Mac {{ program.mac_new.version }} <span class="pd-new">새로 만들었어요</span></h4>
+              {% if program.new %}
+              <h4 class="pd-kind">{{ program.new.title }} <span class="pd-new">새로 만들었어요</span></h4>
               <ul class="pd-features">
-                {% for feature in program.mac_new.features %}<li>{{ feature }}</li>{% endfor %}
+                {% for feature in program.new.features %}<li>{{ feature }}</li>{% endfor %}
               </ul>
-              {% if program.features and program.has_windows %}
+              {% if program.features and program.old_platform %}
               <details class="pd-more">
-                <summary>Windows 기능 보기</summary>
+                <summary>{{ program.old_platform }} 기능 보기</summary>
                 <ul class="pd-features">
                   {% for feature in program.features %}<li>{{ feature }}</li>{% endfor %}
                 </ul>
@@ -402,8 +406,17 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
           </div>
 
           <div class="pd-side">
-          {% if program.mac_new %}
-          <figure class="pd-shot"><img src="{% static program.mac_new.shot %}?v=1" alt="{{ program.mac_new.shot_alt }}" width="1200" height="780" loading="lazy" decoding="async"></figure>
+          {% if program.new %}
+          <div class="pd-shots" data-pd-shots>
+            {% if program.new.shots|length > 1 %}
+            <div class="pd-shot-tabs" role="group" aria-label="{{ program.name }} 화면 고르기">
+              {% for shot in program.new.shots %}<button type="button" data-pd-shot="{{ shot.platform }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ shot.label }}</button>{% endfor %}
+            </div>
+            {% endif %}
+            {% for shot in program.new.shots %}
+            <figure class="pd-shot" data-pd-picture="{{ shot.platform }}"{% if not forloop.first %} hidden{% endif %}><img src="{% static shot.src %}?v=1" alt="{{ shot.alt }}" width="1200" height="780" loading="lazy" decoding="async"></figure>
+            {% endfor %}
+          </div>
           {% endif %}
           <div class="pd-platforms">
             {% for item in program.platforms %}
@@ -560,6 +573,26 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
     </div>
   </section>
 </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // 화면 그림: Mac / Windows 고르기. 처음에는 보는 사람의 컴퓨터에 맞춘다.
+  function showShot(box, platform) {
+    if (!box.querySelector('[data-pd-shot="' + platform + '"]')) return;
+    box.querySelectorAll("[data-pd-shot]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.pdShot === platform)); });
+    box.querySelectorAll("[data-pd-picture]").forEach(function (f) { f.hidden = f.dataset.pdPicture !== platform; });
+  }
+  document.querySelectorAll("#pd [data-pd-shots]").forEach(function (box) {
+    if (/Windows/.test(navigator.userAgent)) showShot(box, "windows");
+    box.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-pd-shot]");
+      if (button) showShot(box, button.dataset.pdShot);
+    });
+  });
+})();
+</script>
 
 {% if is_staff %}
 <script>

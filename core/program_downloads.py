@@ -14,7 +14,8 @@ from .models import ProgramDownload
 
 
 # icon/label/features는 /program/download/ 페이지에서만 쓴다(DB에 넣지 않는다).
-# app_icon: 새 로고 그림. mac_new: 새로 만든 Mac판(버전 since 이상 파일이 올라왔을 때만)의 설명과 화면.
+# app_icon: 새 로고 그림. new: 새로 만든 프로그램(버전 since 이상 파일이 올라온 운영체제만)의 설명과 화면.
+# features의 dict는 운영체제마다 말이 다른 줄이다(both = 둘 다 새 버전일 때).
 PROGRAM_DEFINITIONS = [
     {
         "slug": "chickenbananalab-cut",
@@ -33,11 +34,13 @@ PROGRAM_DEFINITIONS = [
         "icon": "pdf",
         "label": "PDF",
         "app_icon": "core/images/programs/pdf.webp",
-        "mac_new": {
+        "new": {
             "since": 2,
-            "requires": "macOS 14 이상",
-            "shot": "core/images/programs/pdf-shot.webp",
-            "shot_alt": "Mac용 ABCHICKEND PDF 2.0 화면",
+            "requires": {"mac": "macOS 14 이상", "windows": "Windows 10 이상"},
+            "shots": {
+                "mac": ("core/images/programs/pdf-shot.webp", "Mac용 ABCHICKEND PDF 2.0 화면"),
+                "windows": ("core/images/programs/pdf-shot-win.webp", "Windows용 ABCHICKEND PDF 2.0 화면"),
+            },
             "features": [
                 "형광펜·밑줄·메모·펜·도형, 서명과 도장 그림 넣기",
                 "페이지 순서 바꾸기, 삭제, 회전, 다른 PDF 끼워 넣기",
@@ -63,11 +66,13 @@ PROGRAM_DEFINITIONS = [
         "icon": "ss",
         "label": "SS",
         "app_icon": "core/images/programs/ss.webp",
-        "mac_new": {
+        "new": {
             "since": 2,
-            "requires": "macOS 14 이상",
-            "shot": "core/images/programs/ss-shot.webp",
-            "shot_alt": "Mac용 ABCHICKEND SS 2.0 화면",
+            "requires": {"mac": "macOS 14 이상", "windows": "Windows 10 이상"},
+            "shots": {
+                "mac": ("core/images/programs/ss-shot.webp", "Mac용 ABCHICKEND SS 2.0 화면"),
+                "windows": ("core/images/programs/ss-shot-win.webp", "Windows용 ABCHICKEND SS 2.0 화면"),
+            },
             "features": [
                 "영역·창·전체 화면 캡처, 스크롤되는 긴 화면 이어 붙이기",
                 "캡처한 그림에 화살표·글자·번호·모자이크 넣기, 자르기",
@@ -93,18 +98,28 @@ PROGRAM_DEFINITIONS = [
         "icon": "zip",
         "label": "ZIP",
         "app_icon": "core/images/programs/zip.webp",
-        "mac_new": {
+        "new": {
             "since": 2,
-            "requires": "macOS 14 이상",
-            "shot": "core/images/programs/zip-shot.webp",
-            "shot_alt": "Mac용 ABCHICKEND ZIP 2.0 화면",
+            "requires": {"mac": "macOS 14 이상", "windows": "Windows 10 이상"},
+            "shots": {
+                "mac": ("core/images/programs/zip-shot.webp", "Mac용 ABCHICKEND ZIP 2.0 화면"),
+                "windows": ("core/images/programs/zip-shot-win.webp", "Windows용 ABCHICKEND ZIP 2.0 화면"),
+            },
             "features": [
                 "ZIP, 7Z, TAR 계열 등 7가지 형식으로 압축",
                 "ZIP, 7Z, RAR, TAR, LZH, CAB, ISO 등 풀기",
-                "윈도우에서 만든 압축 파일의 깨진 한글 이름 바로잡기",
+                {
+                    "mac": "윈도우에서 만든 압축 파일의 깨진 한글 이름 바로잡기",
+                    "windows": "예전 압축 파일의 깨진 한글 이름 바로잡기",
+                    "both": "예전 압축 파일의 깨진 한글 이름 바로잡기",
+                },
                 "풀지 않고 안을 보고, 필요한 파일만 꺼내기",
                 "암호 압축(AES-256)과 나눠 담기",
-                "Finder 오른쪽 클릭 메뉴에서 바로 압축·풀기",
+                {
+                    "mac": "Finder 오른쪽 클릭 메뉴에서 바로 압축·풀기",
+                    "windows": "탐색기 오른쪽 클릭 메뉴에서 바로 압축·풀기",
+                    "both": "Finder·탐색기 오른쪽 클릭 메뉴에서 바로 압축·풀기",
+                },
             ],
         },
         "features": [
@@ -479,16 +494,33 @@ def _platform_note(platform, filename):
     return ""
 
 
-def _mac_new(definition, platforms):
-    """새로 만든 Mac판이 실제로 올라와 있을 때만 그 설명을 쓴다."""
-    new = definition.get("mac_new")
-    mac = next((item for item in platforms if item["platform"] == "mac" and item["has_file"]), None)
-    if not new or not mac or not mac["version"]:
+def _new_edition(definition, platforms):
+    """새로 만든 판이 실제로 올라와 있는 운영체제만 그 설명과 화면을 보여 준다."""
+    new = definition.get("new")
+    if not new:
         return None
-    if int(mac["version"][1:].split(".")[0]) < new["since"]:
+    ready = [
+        item for item in platforms
+        if item["has_file"] and item["version"] and int(item["version"][1:].split(".")[0]) >= new["since"]
+    ]
+    if not ready:
         return None
-    mac["requires"] = new["requires"]
-    return {**new, "version": ".".join(mac["version"].split(".")[:2])}
+    for item in ready:
+        item["requires"] = new["requires"][item["platform"]]
+        item["is_new"] = True
+    which = "both" if len(ready) > 1 else ready[0]["platform"]
+    versions = [".".join(item["version"].split(".")[:2]) for item in ready]
+    title = f"{'·'.join(item['label'] for item in ready)} {versions[0]}"
+    if len(set(versions)) > 1:
+        title = " · ".join(f"{item['label']} {version}" for item, version in zip(ready, versions))
+    return {
+        "title": title,
+        "features": [feature if isinstance(feature, str) else feature[which] for feature in new["features"]],
+        "shots": [
+            {"platform": item["platform"], "label": item["label"], "src": new["shots"][item["platform"]][0], "alt": new["shots"][item["platform"]][1]}
+            for item in ready
+        ],
+    }
 
 
 def _page_platform(program, platform, is_staff):
@@ -533,6 +565,7 @@ def program_download_page(request):
         if not platforms:
             continue
 
+        new = _new_edition(definition, platforms)
         programs.append({
             "slug": program.slug,
             "name": program.name,
@@ -541,8 +574,8 @@ def program_download_page(request):
             "label": definition.get("label", "APP"),
             "features": definition.get("features", []),
             "app_icon": definition.get("app_icon", ""),
-            "mac_new": _mac_new(definition, platforms),
-            "has_windows": any(item["platform"] == "windows" for item in platforms),
+            "new": new,
+            "old_platform": next((item["label"] for item in platforms if new and item["has_file"] and not item.get("is_new")), ""),
             "platforms": platforms,
             "download_total": sum(item["download_count"] for item in platforms),
         })
