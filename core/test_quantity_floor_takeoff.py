@@ -32,6 +32,23 @@ class WallMeasureTests(SimpleTestCase):
         measured = ft.measure_walls(lines)
         self.assertAlmostEqual(measured["area"], 4.4 * 3.4 - 4.0 * 3.0, delta=0.15)
 
+    def test_a_stair_break_line_on_the_wall_layer_is_not_a_wall(self):
+        # a stairwell's 200 mm walls round a 1.3 x 1.9 m flight, its break line drawn corner to
+        # corner on the wall layer: the two thin triangles are no wall sections
+        walls = box(0, 0, 1.7, 2.3) + box(0.2, 0.2, 1.5, 2.1)
+        plain = ft.measure_walls(walls)["area"]
+        broken = walls + [(0.2, 0.2, 1.5, 2.1)]
+        self.assertEqual(ft.lone_slants(broken), {len(walls)})
+        self.assertAlmostEqual(ft.measure_walls(broken)["area"], plain, delta=0.05)
+
+    def test_a_slanted_wall_keeps_both_faces(self):
+        # a 200 mm wall at 30 degrees between two straight walls: its faces are parallel twins
+        import math
+        dx, dy = math.cos(math.radians(30)), math.sin(math.radians(30))
+        nx, ny = -dy * 0.2, dx * 0.2
+        lines = box(-3, -0.1, 0, 0.1) + [(0, -0.1 + 0, 4 * dx, 4 * dy - 0.1), (nx, ny - 0.1, 4 * dx + nx, 4 * dy + ny - 0.1)]
+        self.assertEqual(ft.lone_slants(lines), set())
+
     def test_an_open_wall_end_is_closed_before_measuring(self):
         lines = [(0, 0, 5, 0), (0, 0.2, 5, 0.2), (0, 0, 0, 0.2)]  # the right end line is missing
         self.assertEqual(len(ft.wall_caps(lines)), 1)
@@ -224,6 +241,17 @@ class FloorRuleTests(SimpleTestCase):
         self.assertAlmostEqual(rows["2"]["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2, places=2)
         self.assertTrue(any("계단 선이 없어" in n for n in rows["2"]["notes"]))
         self.assertEqual(rows["B1"]["concrete"]["stair"], 0)  # basements keep to their own plans
+
+    def test_a_towers_stair_runs_down_its_basements_and_grows_with_the_storey_height(self):
+        model = self.model()
+        model["buildings"][0]["kind"] = "tower"
+        model["buildings"][0]["levels"][1]["height"] = 4.0  # a tall ground floor under 2.85 m floors
+        rows = {r["key"]: r for r in ft.build_takeoff(model)["buildings"][0]["rows"]}
+        self.assertAlmostEqual(rows["2"]["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2, places=2)
+        self.assertAlmostEqual(rows["1"]["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2 * 4.0 / 2.85, places=2)
+        self.assertAlmostEqual(rows["B1"]["concrete"]["stair"], 10 * ft.STAIR_CONCRETE_PER_M2 * 3.5 / 2.85, places=2)
+        self.assertAlmostEqual(rows["B1"]["formwork"]["stair"], 10 * ft.STAIR_FORM_PER_M2 * 3.5 / 2.85, places=2)
+        self.assertTrue(any("층고 3.5m" in n for n in rows["B1"]["notes"]))
 
     def test_the_window_schedule_height_replaces_the_assumed_opening_height(self):
         model = self.model()

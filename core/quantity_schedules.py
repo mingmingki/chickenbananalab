@@ -342,6 +342,8 @@ def _read_header_table(rows, band, left, right, start_key, claimed, foundation=F
         inside = [t for t in items if left <= _center(t) < right and id(t) not in claimed]
         if not inside:
             continue
+        if not data and not any(_center(t) < reach for t in inside):
+            continue  # a row of the column group beside this one starts higher up: not this table's end
         if copy and not data and not schedule_mark(" ".join(t["text"] for t in inside if _nearest(columns, _center(t), limit) is mark_column)) \
                 and not any(parse_level_text(t["text"]) for t in inside):
             continue  # above the copy's first row
