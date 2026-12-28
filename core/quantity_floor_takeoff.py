@@ -1656,6 +1656,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             wall_h = height if key == "PHR" and above is None else max(height - t, 0.0)  # parapets: no slab above
             notes, approximate = ([thickness_note] if thickness_note else []), kind == "basement"
             used = []  # (key, label, value, m³, how to change, edit box value, set by a person) assumed on this storey
+            storey_gaps = []  # what this storey could not count, for the person's checklist (quantity_feedback)
             vertical_area = float(measure.get("area") or 0) + float(measure.get("col_area") or 0)
             faces = float(measure.get("faces") or 0) + float(measure.get("col_perimeter") or 0)
             outside = min(float(measure.get("outside_faces") or 0), faces)
@@ -1889,6 +1890,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     beams_from.update(owner=beam_owner_of, towers=towers)
                 above_members = beam_members(links, dict(beams_from, share=1.0)) if links else None
                 if above_members and above_members.get("left_out_unlabelled_m"):
+                    storey_gaps.append({"kind": "beam_lines", "m": above_members["left_out_unlabelled_m"]})
                     notes.append(f"보 선 {above_members['left_out_unlabelled_m']:.0f}m는 벽식 평면의 부호 없는 선(아래층 벽 점선 등)이거나 "
                                  "일람표에 춤이 없는 부호라 뺐어요")
                 if above_members and beam_share < 1.0:
@@ -1901,6 +1903,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     notes.append("보는 이 동 보 일람표에 있는 보만 셌어요 (확대 평면의 주차장 보는 주차장 행에서)")
                 if above_members is None:
                     if links:
+                        storey_gaps.append({"kind": "beams_unlinked"})
                         notes.append("보는 일람표와 연결된 평면을 찾지 못해 빠졌어요")
                 else:
                     guessed = guessed_concrete = 0.0
@@ -1922,6 +1925,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             elif slab_area <= 0 and key == "PHR":
                 notes.append(f"옥탑 지붕 위 벽은 난간벽으로 보고 높이 {height:.1f}m로 봤어요")
             elif slab_area <= 0:
+                storey_gaps.append({"kind": "no_plan_above"})
                 notes.append("위층 평면이 없어 이 층 위 슬래브·보는 빠졌어요")
             if not links:
                 notes.append("보와 기둥 구분은 AI 판독 뒤 일람표로 채워져요")
@@ -1964,7 +1968,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                              "window_gaps": round(gaps, 1), "opening_height": opening_used,
                              **({"outer_form": round(outer_form, 2)} if outer_form else {})},
                 "approximate": approximate, "notes": notes, "fixed": fixed, "beams_from": beams_from,
-                "columns_from": columns_from,
+                "columns_from": columns_from, **({"gaps": storey_gaps} if storey_gaps else {}),
             })
         _flag_sparse_walls(name, levels, rows)
         buildings.append(dict({"name": building.get("name"), "rows": rows}, **_building_totals(rows)))

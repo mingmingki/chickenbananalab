@@ -80,6 +80,10 @@ class Brain:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("CREATE TABLE IF NOT EXISTS event (id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL NOT NULL, "
                                "profile TEXT, owner TEXT, job TEXT, kind TEXT NOT NULL, payload TEXT NOT NULL)")
+            # what each job could not do (quantity_feedback.summary), the latest per job and part:
+            # not answers, so never read as knowledge; staff see which gaps come back on many drawings
+            connection.execute("CREATE TABLE IF NOT EXISTS job_gap (job TEXT NOT NULL, part TEXT NOT NULL, at REAL NOT NULL, "
+                               "owner TEXT, items TEXT NOT NULL, PRIMARY KEY (job, part))")
             yield connection
             connection.commit()
         finally:
@@ -208,6 +212,38 @@ class Brain:
         with self.connection() as c:
             cursor = c.execute(f"DELETE FROM event WHERE id IN ({','.join('?' * len(ids))})", ids)
             return cursor.rowcount
+
+    def note_gaps(self, job, part, items, owner=None):
+        """Keep what one job could not do ([{"id", "level", "title", "share", "checked"}], no file names),
+        replacing what the same job and part kept before."""
+        if not job:
+            return
+        with self.connection() as c:
+            c.execute("INSERT OR REPLACE INTO job_gap (job, part, at, owner, items) VALUES (?,?,?,?,?)",
+                      (str(job)[:200], str(part)[:20], time.time(), str(owner or ""),
+                       json.dumps(list(items or [])[:200], ensure_ascii=False)[:60000]))
+
+    def gaps(self, limit_jobs=300):
+        """What jobs could not do, by item id over the newest jobs: [{"id", "level", "jobs", "checked",
+        "last", "title" (the newest), "share" (the largest)}], the most frequent first."""
+        with self.connection() as c:
+            rows = c.execute("SELECT job, at, items FROM job_gap WHERE job IN (SELECT job FROM job_gap GROUP BY job "
+                             "ORDER BY MAX(at) DESC LIMIT ?) ORDER BY at", (limit_jobs,)).fetchall()
+        by_id = {}
+        for job, at, items in rows:
+            for entry in json.loads(items or "[]"):
+                if not isinstance(entry, dict) or not entry.get("id"):
+                    continue
+                gap = by_id.setdefault(entry["id"], {"id": entry["id"], "level": entry.get("level"), "jobs": set(),
+                                                     "checked": set(), "last": at, "title": "", "share": None})
+                gap["jobs"].add(job)
+                if entry.get("checked"):
+                    gap["checked"].add(job)
+                gap["last"], gap["title"], gap["level"] = at, entry.get("title") or gap["title"], entry.get("level") or gap["level"]
+                if isinstance(entry.get("share"), (int, float)):
+                    gap["share"] = max(gap["share"] or 0.0, float(entry["share"]))
+        out = [dict(g, jobs=len(g["jobs"]), checked=len(g["checked"])) for g in by_id.values()]
+        return sorted(out, key=lambda g: (-g["jobs"], -(g["share"] or 0), g["id"]))
 
     def summary(self):
         """How much has been kept: events per kind, jobs, people, first and last time."""

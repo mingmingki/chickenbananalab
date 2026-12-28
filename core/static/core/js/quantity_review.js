@@ -85,6 +85,7 @@
           '<div class="rv-card" data-card></div>' +
         '</section>' +
       '</main>' +
+      '<div class="rv-checklist" data-checklist></div>' +
       '<section class="rv-questions" data-questions></section>' +
       '<section class="rv-feedback" data-feedback></section>';
 
@@ -675,7 +676,37 @@
         .catch(function (err) { button.disabled = false; button.textContent = "저장하고 다시 계산"; alert(err.message || "저장하지 못했어요"); });
     }
 
-    renderBuildings(); renderTotals(); renderStoreys();
+    // 담당자 확인: what the reading could not do; 확인했어요 is saved at once (no recalculation needed)
+    function renderChecklist() {
+      var host = $("[data-checklist]");
+      if (!host || !window.cblQuantityChecklist || !data.checklist) return;
+      host.textContent = "";
+      // the list sits below the drawings: a button in the header takes the person to it
+      var done = {};
+      ((data.feedback && data.feedback.checked) || []).forEach(function (id) { done[id] = true; });
+      var open = data.checklist.filter(function (i) { return !done[i.id]; }).length;
+      if (open && !root.querySelector("[data-ck-jump]")) {
+        var jump = document.createElement("button");
+        jump.type = "button";
+        jump.className = "rv-ck-jump";
+        jump.setAttribute("data-ck-jump", "");
+        jump.textContent = "담당자 확인 " + open + "가지 ↓";
+        jump.addEventListener("click", function () { host.scrollIntoView({ behavior: "smooth", block: "start" }); });
+        root.querySelector(".rv-head").appendChild(jump);
+      }
+      host.appendChild(window.cblQuantityChecklist.render(data.checklist, {
+        checked: (data.feedback && data.feedback.checked) || [], open: 8,
+        save: web ? function (ids) {
+          return fetch(options.save_url, {
+            method: "POST", credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": options.csrf || "" },
+            body: JSON.stringify({ floor_job_id: options.floor_job_id, checked: ids })
+          }).then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); });
+        } : null
+      }));
+    }
+
+    renderBuildings(); renderTotals(); renderStoreys(); renderChecklist();
     startViewer();
     syncViewer(); render2d(); render3dLegend(); renderFeedback(); renderQuestions();
     return {

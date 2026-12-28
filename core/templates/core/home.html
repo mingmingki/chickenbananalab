@@ -5038,10 +5038,11 @@ body.cbl-modal-open {
 </div>
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage_cards.css' %}?v=20261015-cards">
-<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261212-profile">
+<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261228-checklist">
 <script src="{% static 'core/js/quantity_stage.js' %}?v=20261120-back"></script>
 <script src="{% static 'core/js/quantity_deck.js' %}?v=20261120-back"></script>
 <script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261120-review"></script>
+<script src="{% static 'core/js/quantity_checklist.js' %}?v=20261228-checklist"></script>
 <script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261119-polish"></script>
 
 <script>
@@ -6115,6 +6116,7 @@ body.cbl-modal-open {
   // works while the PDFs are being picked. A changed CAD selection starts them again.
   state.checkRun = null;
   state.floorJob = null;
+  state.feedbackChecked = null;
   state.floorReview = {};
   state.roleEdits = {};
 
@@ -6147,6 +6149,7 @@ body.cbl-modal-open {
       var fv = data && data.floor_views;
       if (fv && fv.started) {
         state.floorJob = { id: fv.job_id, status: "running", label: "평면도를 준비하고 있어요", started: Date.now() };
+        state.feedbackChecked = null;  // a new job: its own 확인했어요 marks
         pollFloorJob(state.floorJob);
       } else {
         state.floorJob = { status: "none", reason: (fv && fv.reason) || "" };
@@ -6990,6 +6993,9 @@ body.cbl-modal-open {
   async function summaryStep(flow) {
     var takeoff = flow.takeoff;
     lastAnalysisResults = flow.data.results;
+    var checklist = quantityChecklist(takeoff, flow.rebar, flow.arch);
+    if (checklist.length) flow.data.results.floor_feedback = checklist; else delete flow.data.results.floor_feedback;
+    var missingCount = checklist.filter(function (i) { return i.level === "missing" && !i.checked; }).length;
     var summary = takeoff ? resultSummary(takeoff, flow.rebar, false, flow.arch) : null;
     if (summary) {
       state.quantityCards.summary = { refresh: function () {
@@ -7002,7 +7008,10 @@ body.cbl-modal-open {
       var steps = flowSteps();
       await qCard({ eyebrow: "0" + steps, label: "Summary", art: false, wide: true, total: steps, index: steps }, "결과를 한눈에 정리했어요.",
         (flow.arch ? "CAD로 층별 수량·철근·토공·외부와 건축 벽체·창호·마감을 냈어요." : "CAD로 층별 수량·철근과 토공·외부를 냈어요.") +
-        " AI 비용은 들지 않았어요. 임의로 정한 값은 앞 카드와 엑셀 '임의로 정한 것' 시트에 있어요." +
+        " AI 비용은 들지 않았어요." +
+        (checklist.length ? " 도면에서 못 한 것 " + checklist.length + "가지" + (missingCount ? "(수량이 빠진 것 " + missingCount + "가지)" : "") +
+          "를 맨 위 '담당자 확인'에 모았어요 — 엑셀 '담당자 확인' 시트에도 있어요." : " 도면에서 못 읽은 것은 없어요.") +
+        " 임의로 정한 값은 앞 카드와 엑셀 '임의로 정한 것' 시트에 있어요." +
         (archPlans().length ? "" : " 건축 평면도 CAD를 함께 올리면 조적·ALC·건식벽 면적, 창·문 개수, 실별 마감도 내요."));
       deck.append(summary);
     } else {
@@ -9443,6 +9452,13 @@ body.cbl-modal-open {
     return (Number(value) || 0).toLocaleString("ko-KR", { minimumFractionDigits: digits || 0, maximumFractionDigits: digits || 0 });
   }
 
+  // what the reading could not do, from the three steps (the rebar step's list holds the takeoff's)
+  function quantityChecklist(takeoff, rebar, arch) {
+    if (!window.cblQuantityChecklist) return [];
+    return window.cblQuantityChecklist.merge((rebar && rebar.feedback) || [], (takeoff && takeoff.feedback) || [],
+                                             (arch && arch.feedback) || []);
+  }
+
   function resultSummary(takeoff, rebar, assumedOpen, arch) {
     var buildings = (takeoff && takeoff.buildings) || [];
     if (!buildings.length) return null;
@@ -9602,6 +9618,22 @@ body.cbl-modal-open {
           }).join("") + '<td><b>' + esc(fmt(row.total)) + '</b></td></tr>';
         }).join("") + '</table>';
       box.querySelector(".qd-summary-table div").innerHTML = table;
+    }
+    // 담당자 확인: what the reading could not do, first on the card (확인했어요 is saved with the floor job)
+    var checklist = quantityChecklist(takeoff, rebar, arch);
+    if (checklist.length && window.cblQuantityChecklist) {
+      var job = state.floorJob;
+      box.insertBefore(window.cblQuantityChecklist.render(checklist, {
+        checked: state.feedbackChecked || checklist.filter(function (i) { return i.checked; }).map(function (i) { return i.id; }),
+        save: job && job.id ? function (ids) {
+          return quantityPost("/api/quantity/floor-edits/", { floor_job_id: job.id, checked: ids }).then(function (data) {
+            state.feedbackChecked = ids;
+            checklist.forEach(function (i) { i.checked = ids.indexOf(i.id) >= 0; });  // the Excel's '담당자 확인' sheet follows
+            return data;
+          });
+        } : null,
+        onReview: function () { var b = document.getElementById("qty-open-review"); if (b) b.click(); }
+      }), box.firstChild);
     }
     // the assumed values of both steps, to change here (the takeoff and rebar cards are behind)
     var boxes = document.createElement("div");

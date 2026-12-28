@@ -41,6 +41,23 @@
         </ul>
     </details>
 
+    <section class="ql-box">
+        <h2>현장에서 못 한 것 <small>작업마다 담당자에게 알린 항목, 여러 현장에서 되풀이되는 것부터</small></h2>
+        {% if gaps %}
+        <div class="ql-scroll">
+        <table class="ql-table">
+            <thead><tr><th>구분</th><th>항목 (가장 최근 문구)</th><th>현장</th><th>확인함</th><th>가장 큰 비중</th><th>마지막</th></tr></thead>
+            <tbody>
+            {% for g in gaps %}<tr><td class="ql-nowrap"><span class="ql-tag{% if g.level == 'missing' %} on{% endif %}">{{ g.level_label }}</span></td>
+                <td>{{ g.title }}<br><span class="ql-mono">{{ g.id }}</span></td><td>{{ g.jobs }}</td><td>{{ g.checked }}</td>
+                <td>{% if g.share is not None %}{{ g.share }}%{% else %}-{% endif %}</td><td class="ql-nowrap">{{ g.last }}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <p class="ql-muted">여러 현장에서 되풀이되는 항목이 다음에 고칠 읽기 규칙이에요. 파일 이름은 남기지 않아요.</p>
+        {% else %}<p class="ql-muted">아직 없어요. 수량산출을 한 번 돌리면 여기에 쌓여요.</p>{% endif %}
+    </section>
+
     <div class="ql-grid">
         <section class="ql-box">
             <h2>배운 숫자</h2>

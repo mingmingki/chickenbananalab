@@ -837,3 +837,34 @@
 .qd-summary-tile[data-show-assumed]:hover { border-color: rgba(255, 255, 255, .35); }
 .qd-summary-assumed { display: grid; gap: 10px; }
 .qd-flash { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(74, 222, 128, .14); color: #bbf7d0; font-size: 13px; font-weight: 700; }
+
+/* 담당자 확인: what the reading could not do (quantity_checklist.js), on the result card and the review page */
+.qd-ck { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: #111a3a; border: 1px solid rgba(250, 178, 25, .5); }
+.qd-ck.is-clear { border-color: rgba(255, 255, 255, .1); }
+.qd-ck-head { display: grid; gap: 2px; }
+.qd-ck-head b { font-size: 15px; color: #fff; word-break: keep-all; }
+.qd-ck-head span { font-size: 12.5px; color: #94a3b8; word-break: keep-all; }
+.qd-ck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.qd-ck-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08); }
+.qd-ck-item.is-done { opacity: .55; }
+.qd-ck-level { grid-row: span 3; align-self: start; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.qd-ck-level.missing { background: #f87171; color: #1f0a0a; }
+.qd-ck-level.default { background: #fab219; color: #1a1200; }
+.qd-ck-level.check { background: #93c5fd; color: #0b1a33; }
+.qd-ck-title { font-size: 14px; font-weight: 700; color: #fff; word-break: keep-all; }
+.qd-ck-body { display: grid; gap: 3px; font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, .8); word-break: keep-all; }
+.qd-ck-body .qd-ck-do { color: #fde68a; }
+.qd-ck-body small { color: #94a3b8; font-size: 11.5px; overflow-wrap: anywhere; }
+.qd-ck-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.qd-ck-act button, .qd-ck-more { padding: 6px 11px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 8px; background: transparent;
+  color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.qd-ck-act button:hover, .qd-ck-more:hover { border-color: #fab219; }
+.qd-ck-more { justify-self: start; }
+.qd-ck-status { margin: 0; font-size: 12px; color: #fca5a5; }
+.qd-ck-status:empty { display: none; }
+@media (max-width: 560px) {
+  .qd-ck { padding: 12px; }
+  .qd-ck-item { grid-template-columns: minmax(0, 1fr); }
+  .qd-ck-level { grid-row: auto; justify-self: start; }
+}
