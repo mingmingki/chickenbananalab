@@ -204,6 +204,7 @@ internal static partial class Program
                     shape = null;
                 }
                 bool first = true;
+                var info = InfoOf(entity);
                 if (lines.Count == 0 && entity is not ModelerGeometry) continue;
                 foreach (var (view, line) in lines.Select(line => (View: -2, Points: line)).Concat(deep))
                 {
@@ -215,6 +216,13 @@ internal static partial class Program
                     if (!document.AppIds.Contains(WiresAppId)) document.AppIds.Add(new AppId(WiresAppId));
                     space.Entities.Add(wire);
                     var marks = new List<ExtendedDataRecord> { new ExtendedDataString(kind), new ExtendedDataString(Hex(handle)) };
+                    if (first && info != null)
+                    {
+                        // What is written on it, in pieces.
+                        marks.Add(new ExtendedDataString("INFO"));
+                        for (int i = 0; i < info.Length; i += 240) marks.Add(new ExtendedDataString(info.Substring(i, Math.Min(240, info.Length - i))));
+                        info = null;
+                    }
                     if (first && entity is Solid3D)
                     {
                         // Its exact shape on the first line, in pieces; or why there is none.
