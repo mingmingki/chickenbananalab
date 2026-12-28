@@ -144,6 +144,11 @@ class StoreyAndValueTests(SimpleTestCase):
         self.assertEqual(by_id["storeys:no_plan_above"]["examples"], ["101동 15층"])
         self.assertEqual(by_id["storeys:no_plan_above"]["level"], "missing")
         self.assertEqual(by_id["storeys:approximate"]["examples"], ["101동 지하1층"])  # the foundation row is told on its own
+        takeoff["buildings"][0]["rows"][1]["gaps"] = [{"kind": "columns_unlabelled", "area": 5.9}]
+        drawn = {i["id"]: i for i in qf.storey_items(takeoff)}["storeys:columns_unlabelled"]
+        self.assertEqual(drawn["examples"], ["101동 지하1층"])
+        self.assertIn("5.9㎡", drawn["impact"])
+        self.assertTrue(drawn["review"])
         levels = {"conflicts": [{"section": "101동", "level": "1", "values": [10.2, 10.9], "reason": "elevation_differs_between_drawings"},
                                 {"section": "공통", "level": "B2", "values": [1.1], "reason": "several_elevations_in_one_drawing"}]}
         item = qf.level_items(levels)[0]

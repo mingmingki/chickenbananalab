@@ -367,8 +367,8 @@ def _where(building, row):
 def storey_items(takeoff):
     """Storeys the takeoff could not count in full: no plan above, beams not linked, approximate rows."""
     out = []
-    no_plan, unlinked, approximate = [], [], []
-    approx_m3 = 0.0
+    no_plan, unlinked, approximate, drawn_cols = [], [], [], []
+    approx_m3 = drawn_area = 0.0
     for building in (takeoff or {}).get("buildings") or []:
         for row in building.get("rows") or []:
             for gap in row.get("gaps") or []:
@@ -376,6 +376,9 @@ def storey_items(takeoff):
                     no_plan.append(_where(building, row))
                 elif gap.get("kind") == "beams_unlinked":
                     unlinked.append(_where(building, row))
+                elif gap.get("kind") == "columns_unlabelled":
+                    drawn_cols.append(_where(building, row))
+                    drawn_area += float(gap.get("area") or 0)
             if row.get("approximate") and row.get("key") != "FT":
                 approximate.append(_where(building, row))
                 approx_m3 += float(((row.get("concrete") or {}).get("total")) or 0)
@@ -388,6 +391,11 @@ def storey_items(takeoff):
                         impact="그 층의 보 콘크리트·거푸집·철근이 빠졌어요",
                         why="이 층 평면의 보 부호가 어느 일람표와도 이어지지 않았어요",
                         action="그 층 구조평면도와 보 일람표가 함께 올라갔는지 봐 주세요", examples=unlinked))
+    if drawn_cols:
+        out.append(item("storeys:columns_unlabelled", "check", "층", f"기둥 부호 없이 그려진 단면으로 기둥을 센 층이 {_count(drawn_cols)} 있어요",
+                        impact=f"기둥 단면 {drawn_area:,.1f}㎡ (층고만큼 콘크리트·거푸집), 철근은 이 현장에 가장 많은 기둥의 배근으로 가정했어요",
+                        why="그 층 평면과 아래층 평면에 기둥 부호가 없어요",
+                        action="기둥 부호가 적힌 평면이나 기둥 일람표가 있으면 함께 올려 주세요", examples=drawn_cols, review=True))
     if approximate:
         out.append(item("storeys:approximate", "check", "층", f"근사로 계산해 합계에서 따로 둔 층이 {_count(approximate)} 있어요",
                         impact=f"콘크리트 {approx_m3:,.0f}㎥는 합계 막대에 넣지 않고 따로 보여요",

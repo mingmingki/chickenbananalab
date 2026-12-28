@@ -199,6 +199,7 @@ def review_data(model, takeoff, rebar=None, arch=None, views=None, title="", fee
                 if walls else None,
                 "approximate": bool(row.get("approximate")), "notes": (row.get("notes") or [])[:6],
                 **({"draw": bars["draw"]} if isinstance(bars.get("draw"), dict) and bars["draw"] else {}),  # the 3D's bars
+                **({"beam_draw": row["beam_draw"]} if isinstance(row.get("beam_draw"), dict) else {}),  # each beam's depth
                 "plan": picture(plan_view(views, name, level)), "arch_plan": picture(_arch_view(views, name, level, walls)),
             })
         foundation = takeoff_rows.get(name, {}).get("FT")

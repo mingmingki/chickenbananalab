@@ -160,6 +160,25 @@ class _Tally:
 
 # ── schedule rows ──
 
+def _typical_column(links):
+    """(mark, schedule values, b, h) of the column the plans label most often with bars in its
+    schedule row, for columns drawn without a mark; the default column when none is read."""
+    from . import quantity_floor_takeoff as ft
+    best = None
+    for item in (links or {}).get("marks") or []:
+        if item.get("category") != "columns" or not item.get("mark"):
+            continue
+        count = int(item.get("label_total") or 0) or sum(int(o.get("count") or 0) for o in item.get("occurrences") or [])
+        rows = _rows_of(links, "columns", item["mark"])
+        values = next((r.get("values") or {} for r in rows if (r.get("values") or {}).get("main_bar")), None)
+        b, h = ft._size((values or {}).get("size")) if values else (None, None)
+        if values and b and h and count and (best is None or count > best[0]):
+            best = (count, item["mark"], values, b, h)
+    if best:
+        return best[1], best[2], best[3], best[4]
+    return None, dict(DEFAULTS["column"]), 0.5, 0.5
+
+
 def _rows_of(links, category, mark, index=None):
     """Schedule rows of a mark: those of one schedule entry (``index``, as the takeoff chose it by
     level), else the first entry's; a column or wall listed again for other floors ("C202" 지상2층~
@@ -539,6 +558,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
     beam_depth = float((takeoff.get("assumptions") or {}).get("beam_depth_default") or ft.BEAM_DEPTH_DEFAULT)
     rows_by = {(b.get("name"), r.get("key")): r for b in takeoff.get("buildings") or [] for r in b.get("rows") or []}
     project_walls = _project_wall_rows(links)
+    typical_column = _typical_column(links)
     noted_mark, noted_rows = _noted_wall_rows(links)
     out_buildings, overall = [], defaultdict(float)
     for building in (model or {}).get("buildings") or []:
@@ -680,6 +700,15 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                     column_used[picked] += column["count"]
                 else:
                     unbarred["columns"][column["mark"]] += column["count"]
+            drawn = sum(float(g.get("area") or 0) for g in row.get("gaps") or [] if g.get("kind") == "columns_unlabelled")
+            if drawn > 0 and not column_used:
+                # columns drawn without a mark (the takeoff counted their section): the bars of the
+                # column the project's plans label most often, over the same section
+                mark, values, cb, ch = typical_column
+                _column(tally, values, cb, ch, drawn / max(cb * ch, 0.01), height)
+                column_used[(values.get("main_bar"), values.get("hoop_end"), values.get("hoop_mid") or values.get("hoop"), False)] += 1
+                tally.note(f"부호 없이 그려진 기둥 단면 {drawn:.1f}㎡는 " +
+                           (f"이 현장에 가장 많은 기둥 {mark}의 배근으로 봤어요" if mark else "기본 배근(8-D19, D10@200)으로 봤어요"))
             if column_used:
                 main, end, mid, transfer = _most_used(column_used, None)
                 draw["column"] = {"main": main, "hoop_end": end, "hoop_mid": mid, "transfer": transfer}

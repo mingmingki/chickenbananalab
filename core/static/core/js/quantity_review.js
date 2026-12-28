@@ -186,8 +186,13 @@
         stage.innerHTML = '<p class="rv-empty">3D로 그릴 구조 평면이 없어요.</p>';
         return;
       }
+      // each beam's depth as the takeoff read it (the mark beside it, its schedule)
+      var beamSizes = {};
+      buildings.forEach(function (b) {
+        b.storeys.forEach(function (s) { if (s.beam_draw) (beamSizes[b.name] = beamSizes[b.name] || {})[s.key] = s.beam_draw; });
+      });
       viewer = window.cblQuantityMass3D.mount(stage, liveModel(), {
-        colorBy: "storey", planSvg: planSvgFor, edits: feedback.edits.slice(),
+        colorBy: "storey", planSvg: planSvgFor, edits: feedback.edits.slice(), beamSizes: beamSizes,
         onEdit: function (edits) { feedback.edits = (edits || []).slice(); renderFeedback(); }
       });
       if (viewer.setColorBy) viewer.setColorBy("storey");

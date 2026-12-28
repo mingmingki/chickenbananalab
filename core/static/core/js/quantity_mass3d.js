@@ -29,6 +29,74 @@
 
   function slabThickness(level) { return level.key.charAt(0) === "B" ? 0.25 : 0.21; }
 
+  // beam depths from the takeoff ({building: {storey key: {marks: {TG1: [b, h]}, sizes: [[b, h, m]],
+  // default, t}}}): the mark written beside the beam, else the size most of that width has, else
+  // the takeoff's default. The drop below the slab = depth − slab
+  function beamSizesOf(takeoff) {
+    var out = {};
+    ((takeoff && takeoff.buildings) || []).forEach(function (b) {
+      (b.rows || []).forEach(function (r) {
+        if (r.beam_draw) (out[b.name] = out[b.name] || {})[r.key] = r.beam_draw;
+      });
+    });
+    return out;
+  }
+  function markDepth(info, plan, bm) {
+    var marks = (plan && plan.marks) || [], sizes = info.marks || {}, best = null;
+    var reach = Math.max(1.2, 3 * bm.t);
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i], size = sizes[String(m[2]).toUpperCase()];
+      if (!size || Math.abs(size[0] - bm.t) > 0.25) continue;  // not a beam of this floor, or a neighbour's of another width
+      var rx = m[0] - bm.a[0], ry = m[1] - bm.a[1], s = rx * bm.u[0] + ry * bm.u[1];
+      if (s < -0.3 || s > bm.len + 0.3) continue;
+      var d = Math.abs(rx * bm.n[0] + ry * bm.n[1] - bm.t / 2);
+      if (d <= reach && (!best || d < best.d)) best = { d: d, h: size[1] };
+    }
+    if (!best) return null;
+    return best.h == null ? (info["default"] || null) : best.h;  // a mark whose schedule has no depth: the default
+  }
+  function widthDepth(info, w) {
+    var best = null;
+    (info.sizes || []).forEach(function (s) {
+      var off = Math.abs(s[0] - w);
+      if (off > 0.15) return;
+      // the same width first, then a depth the schedule gave, then the most metres
+      var score = (off <= 0.06 ? 2e6 : 0) + (s[3] ? 1e6 : 0) + s[2];
+      if (!best || score > best.score) best = { score: score, h: s[1] };
+    });
+    return best ? best.h : null;
+  }
+  // the depth of every beam of a plan for one storey's sizes: the mark beside it; a girder keeps
+  // its mark through the columns, so a span without one takes the nearest marked span's on the same
+  // line and width; else by width
+  function planDepths(info, plan) {
+    var beams = solidsOf(plan).beams, depth = beams.map(function (bm) { return markDepth(info, plan, bm); });
+    var centre = beams.map(function (bm) { return [bm.a[0] + bm.n[0] * bm.t / 2, bm.a[1] + bm.n[1] * bm.t / 2]; });
+    return beams.map(function (bm, i) {
+      if (depth[i] != null) return depth[i];
+      var best = null;
+      for (var j = 0; j < beams.length; j++) {
+        var o = beams[j];
+        if (depth[j] == null || Math.abs(o.t - bm.t) > 0.05 || Math.abs(o.u[0] * bm.u[1] - o.u[1] * bm.u[0]) > 0.035) continue;
+        var dx = centre[j][0] - centre[i][0], dy = centre[j][1] - centre[i][1];
+        if (Math.abs(-dx * bm.u[1] + dy * bm.u[0]) > 0.1) continue;  // not on the same line
+        var s0 = dx * bm.u[0] + dy * bm.u[1], s1 = s0 + o.len * (o.u[0] * bm.u[0] + o.u[1] * bm.u[1]);
+        var gap = Math.max(0, Math.min(s0, s1) - bm.len, -Math.max(s0, s1));
+        if (gap <= 15 && (!best || gap < best.gap)) best = { gap: gap, h: depth[j] };
+      }
+      return best ? best.h : widthDepth(info, bm.t);
+    });
+  }
+  function beamDrop(sizes, name, key, plan, bm, t) {
+    var info = ((sizes || {})[name] || {})[key];
+    if (!info) return BEAM_DEPTH;
+    var cache = plan._depths = plan._depths || {}, id = name + "|" + key;
+    if (!cache[id] || cache[id].info !== info) cache[id] = { info: info, h: planDepths(info, plan) };  // new sizes: again
+    var h = bm.id != null ? cache[id].h[bm.id] : markDepth(info, plan, bm);
+    if (h == null) h = info["default"] || (BEAM_DEPTH + t);
+    return Math.max(0.1, h - (info.t || t));
+  }
+
   function addQuad(out, ax, az, bx, bz, y0, y1) {
     out.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
   }
@@ -595,7 +663,9 @@
     if (plan._solids) return plan._solids;
     var walls = pairFaces(plan.walls, WALL_T[0], WALL_T[1], LOOSE_T);
     var beams = pairFaces(plan.beams, BEAM_W[0], BEAM_W[1], 0.3);
-    plan._solids = { walls: walls.boxes.concat(walls.loose), beams: beams.boxes.concat(beams.loose),
+    beams = beams.boxes.concat(beams.loose);
+    beams.forEach(function (bm, i) { bm.id = i; });  // the depth of each beam is kept by its place in this list
+    plan._solids = { walls: walls.boxes.concat(walls.loose), beams: beams,
                      outline: (plan.slab || []).length ? rectOutline(plan.slab) : [] };
     return plan._solids;
   }
@@ -644,6 +714,14 @@
     Object.keys(inner).forEach(function (name) {
       outer[name] = function () { return inner[name].apply(null, arguments); };
     });
+    outer.setBeamSizes = function (takeoff) {
+      var sizes = takeoff && takeoff.buildings ? beamSizesOf(takeoff) : (takeoff || {});
+      var keep = inner.getState();
+      inner.dispose();
+      options = Object.assign({}, options, { beamSizes: sizes });
+      inner = mountOnce(container, model, options);
+      inner.restore(keep);
+    };
     outer.setEdits = function (edits) {
       var keep = inner.getState();
       inner.dispose();
@@ -808,7 +886,8 @@
         }
         if (above) {
           beamsUnder(solidsOf(above.beams).beams, slabPlan).forEach(function (bm) {
-            addPrism(beams, bm.quad, under - BEAM_DEPTH, under, { edges: beamEdges, edgeVertical: false, edgeTop: false, edgeBottom: true });
+            var drop = beamDrop(options.beamSizes, b.name, level.key, above.beams, bm, t);
+            addPrism(beams, bm.quad, under - drop, under, { edges: beamEdges, edgeVertical: false, edgeTop: false, edgeBottom: true });
           });
         }
         // parapets on a roof: the storey above set back (its own slab is the roof) or the top roof
@@ -913,12 +992,13 @@
       if (slabPlan && !(slabPlan.slab || []).length && slabPlan.slab_area) area.slab = slabPlan.slab_area;
       if (beamPlan) {
         beamsUnder(solidsOf(beamPlan).beams, slabPlan).forEach(function (bm) {
-          var q = bm.quad, y0 = under - BEAM_DEPTH;
+          var drop = beamDrop(options.beamSizes, entry.name, level.key, beamPlan, bm, t);
+          var q = bm.quad, y0 = under - drop;
           // the two long sides and the bottom (보 옆면·밑면)
           addQuad(beamSide, q[0][0], -q[0][1], q[1][0], -q[1][1], y0, under);
           addQuad(beamSide, q[2][0], -q[2][1], q[3][0], -q[3][1], y0, under);
           addPrism(beamBottom, q, y0 - 0.012, y0 - 0.012, { sides: false, top: false });
-          area.beam += 2 * bm.len * BEAM_DEPTH;
+          area.beam += 2 * bm.len * drop;
           area.beamBottom += bm.len * bm.t;
         });
       }
@@ -1061,7 +1141,8 @@
       var beamBoxes = lv.top ? beamsUnder(solidsOf(lv.top.beams).beams, lv.top.slab) : [];
       beamBoxes.forEach(function (b) {
         if (b.len < 0.2) return;
-        var yTop = top - 0.05, yBottom = under - BEAM_DEPTH + 0.05, cover = Math.min(0.04, b.t / 4);
+        var yTop = top - 0.05, yBottom = under - beamDrop(options.beamSizes, entry.name, lv.data.key, lv.top.beams, b, t) + 0.05;
+        var cover = Math.min(0.04, b.t / 4);
         function at(s, o) { return [b.a[0] + b.u[0] * s + b.n[0] * o, b.a[1] + b.u[1] * s + b.n[1] * o]; }
         [[topBars, yTop, -0.025, true], [bottomBars, yBottom, 0.025, false]].forEach(function (pair) {
           var count = Math.max(2, Math.min(pair[0].n || 3, 12)), color = gradeColor(pair[0].grade || bm.grade);
@@ -2235,7 +2316,8 @@
       } else if (best.kind === "beam") {
         var bm = best.b, bs = spec.beam || { d: 10, s: 0.2, grade: "SD400" }, cover = Math.min(0.04, bm.t / 4);
         var tb = bs.top || { n: 3, d: 22, grade: bs.grade }, bb = bs.bottom || { n: 3, d: 22, grade: bs.grade };
-        var yTop = top - 0.05, yBottom = under - BEAM_DEPTH + 0.05;
+        var drop = beamDrop(options.beamSizes, ref.entry.name, data.key, lv.top.beams, bm, t);
+        var yTop = top - 0.05, yBottom = under - drop + 0.05;
         var at = function (s2, o) { return [bm.a[0] + bm.u[0] * s2 + bm.n[0] * o, bm.a[1] + bm.u[1] * s2 + bm.n[1] * o]; };
         var lapsSaid = [];
         [[tb, yTop - radius(bs.d) * 2 - radius(tb.d), -1, true, "상부근"], [bb, yBottom + radius(bs.d) * 2 + radius(bb.d), 1, false, "하부근"]].forEach(function (row) {
@@ -2261,13 +2343,13 @@
           set.bar(HOOP_COLOR, [p[0], yBottom, -p[1]], [p[0], yTop, -p[1]], sr);
           set.bar(HOOP_COLOR, [q[0], yBottom, -q[1]], [q[0], yTop, -q[1]], sr);
         }
-        title = "보 폭 " + Math.round(bm.t * 1000) + " · 길이 " + bm.len.toFixed(2) + "m";
+        title = "보 " + Math.round(bm.t * 1000) + "×" + Math.round((drop + t) * 1000) + " · 길이 " + bm.len.toFixed(2) + "m";
         rows.push(swatch(HOOP_COLOR) + "늑근 D" + (bs.d || 10) + " " + (bs.grade || "SD400") + " " + sp(sStep) + (spec.beam ? "" : " (일람표 없음 · 가정)"));
         rows.push(swatch(LAP_COLOR) + (lapsSaid.length ? "이음 " + lapsSaid.join(" · ") + " (정척 " + (spec.stock || 10) + "m보다 길어요)" :
           ((tb.lap || bb.lap) ? "정척 " + (spec.stock || 10) + "m 안이라 이음 없이 한 가닥이에요" : lapNote)));
         var mid = at(bm.len / 2, bm.t / 2);
         centre = [mid[0], (yTop + yBottom) / 2, -mid[1]];
-        size = [Math.min(bm.len, 3 + bm.len * 0.4), BEAM_DEPTH + 0.6];  // a long beam: its middle, the ends run on
+        size = [Math.min(bm.len, 3 + bm.len * 0.4), drop + 0.6];  // a long beam: its middle, the ends run on
         face = { n: bm.n, phi: 1.3 };
       } else {
         var w = best.w, wv = spec.wall_vertical || { d: 13, s: 0.2, grade: "SD400" }, wh = spec.wall_horizontal || { d: 10, s: 0.2, grade: "SD400" };

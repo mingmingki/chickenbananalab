@@ -71,6 +71,44 @@ class ReadTests(SimpleTestCase):
         self.assertEqual([(r["from"], r["to"], r["height_m"]) for r in rows], [("B2", "B1", 3.5), ("B1", "R", 4.1)])
 
 
+class SteppedRoofTests(SimpleTestCase):
+    """A parking section sheet as drawn on 상신빌라 A-703/704: each name 1.8 letters above its
+    "(EL+…)"; a roof just under the G.L line; one column copies "지하1층 바닥" onto its roof line."""
+
+    def texts(self):
+        out, h = [], 300.0
+        def mark(x, y, name, el, name_dx=354):
+            out.append({"text": el, "x": x, "y": y, "h": h})
+            if name:
+                out.append({"text": name, "x": x + name_dx, "y": y + 553, "h": h})
+        for x, roof, ground in ((5500, "(EL+13.00)", "(EL+14.00)"), (73300, "(EL+15.00)", "(EL+16.20)")):
+            mark(x, 20700, "지하2층 바닥", "(EL+7.40)")
+            mark(x, 24200, "지하1층 바닥", "(EL+10.90)")
+            mark(x, 26300, "지붕 바닥", roof)
+            mark(x, 27300, None, ground)
+            out.append({"text": "G.L", "x": x + 1355, "y": 27300 + 553, "h": h})
+        mark(90000, 11200, "지하1층 바닥", "(EL+10.90)")
+        mark(90000, 15300, "지하1층 바닥", "(EL+15.00)")  # the copied label
+        out.append({"text": "- GL±0=EL+16.20", "x": 76000, "y": 47700, "h": 250.0})
+        return out
+
+    def test_names_sit_on_the_sheets_side_and_a_copied_label_is_left_out(self):
+        found = ql.read_sheet_levels(self.texts())
+        self.assertEqual(found["elevation_conflicts"]["R"], [13.0, 15.0])  # 14.00 is the G.L, not a roof
+        self.assertEqual(found["elevations"]["B1"], 10.9)
+        self.assertEqual(sorted(found["roof_ground"]), [[13.0, 14.0], [15.0, 16.2]])
+        self.assertEqual(found["datum_gl"], 16.2)
+
+    def test_a_stepped_deck_roof_is_the_one_under_the_datum_ground(self):
+        sheet = {"drawing_number": "A-703", "drawing_title": "지하주차장 종단면도", "levels": ql.read_sheet_levels(self.texts())}
+        table = ql.build_level_table({"arch": {"sheets": [sheet]}})
+        section = table["sections"]["지하주차장"]
+        self.assertEqual(section["elevations"]["R"], 15.0)
+        self.assertNotIn("R", section["uncertain"])
+        self.assertEqual(section["heights"]["B1"]["height_m"], 4.1)
+        self.assertIn("stepped_roof_under_datum_ground", {c["reason"] for c in table["conflicts"]})
+
+
 class TableTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):

@@ -18,6 +18,7 @@ from collections import Counter, defaultdict
 
 EL_VALUE = re.compile(r"(?:EL|(?<![A-Z])S\.?L|(?<![A-Z\d])F\.?L)\.?\s*[=:]?\s*(?P<sign>[+＋\-−±])?\s*"
                       r"(?P<value>\d+(?:,\d{3})*(?:\.\d+)?)", re.I)
+GL_DATUM = re.compile(r"G\.?\s*L\s*[±+]\s*0(?![.\d])", re.I)  # "GL±0=EL+16.20": the site's datum ground
 SECTION_MARK = re.compile(r"\bS\.?L\b|^\s*G\.?\s*L\.?\s*$|\bF\.?L\b", re.I)
 # a legend pairing a building's ground with its ground floor: "GL = EL+10.40 / 1FL+11.00"
 GROUND_PAIR = re.compile(r"G\.?\s*L\s*[=:]?\s*(?:E\.?L\.?)?\s*(?P<gl>[+\-]?\s*\d+(?:\.\d+)?)\s*[/,]\s*"
@@ -107,20 +108,69 @@ def ground_pairs(texts):
 def read_sheet_levels(texts):
     """Elevation marks {level: elevation_m} and section-detail storey heights of one frame."""
     named = [t for t in texts if level_key(t["text"]) and parse_elevation(t["text"]) is None and len(t["text"]) <= 24]
-    elevations = defaultdict(Counter)
+    els = []  # [text, value, key or None, the names beside it]
     for text in texts:
         value = parse_elevation(text["text"])
         if value is None:
             continue
-        key = level_key(text["text"])
+        key, near = level_key(text["text"]), []
         if key is None:
             h = max(float(text.get("h") or 1.0), 1.0)
             near = [u for u in named if abs(u["y"] - text["y"]) <= 2.5 * max(h, u.get("h") or 1.0)
                     and abs(u["x"] - text["x"]) <= 40 * h]
-            if near:
-                key = level_key(min(near, key=lambda u: abs(u["x"] - text["x"]) + abs(u["y"] - text["y"]))["text"])
-        if key:
-            elevations[key][round(value, 3)] += 1
+        els.append([text, value, key, near])
+    # the sheet's own way of writing a level mark: the name above its "(EL+…)" (or below, or on
+    # its line), read from the marks with one name beside them; a mark between two names (a roof
+    # just under the G.L line) takes the one on that side
+    sides = Counter(_side(text, near[0]) for text, _v, key, near in els if key is None and len(near) == 1)
+    side, count = sides.most_common(1)[0] if sides else (None, 0)
+    side = side if side and count >= 3 and count >= 0.75 * sum(sides.values()) else None
+    for mark in els:
+        text, _value, key, near = mark
+        if key is None and near:
+            same = [u for u in near if _side(text, u) == side] if side else []
+            pick = min(same or near, key=lambda u: abs(u["x"] - text["x"]) + abs(u["y"] - text["y"]))
+            mark[2] = level_key(pick["text"])
+    # one level line of a section drawn twice in its column with two values ("지하1층 바닥" copied
+    # onto the roof line): the value the sheet's other columns give stays, the copy is left out
+    resolved = [m for m in els if m[2]]
+    el_columns = []
+    for mark in sorted(resolved, key=lambda m: m[0]["x"]):
+        h = max(float(mark[0].get("h") or 1.0), 1.0)
+        for column in el_columns:
+            if abs(column[0][0]["x"] - mark[0]["x"]) <= 3 * h:
+                column.append(mark)
+                break
+        else:
+            el_columns.append([mark])
+    sheet_values = defaultdict(Counter)
+    for _text, value, key, _near in resolved:
+        sheet_values[key][round(value, 3)] += 1
+    dropped = set()
+    for column in el_columns:
+        by_key = defaultdict(list)
+        for mark in column:
+            by_key[mark[2]].append(mark)
+        for key, same in by_key.items():
+            if len({round(m[1], 3) for m in same}) > 1:
+                keep = max(same, key=lambda m: sheet_values[key][round(m[1], 3)])
+                if sheet_values[key][round(keep[1], 3)] > 1:
+                    dropped.update(id(m) for m in same if round(m[1], 3) != round(keep[1], 3))
+    elevations = defaultdict(Counter)
+    for mark in resolved:
+        if id(mark) not in dropped:
+            elevations[mark[2]][round(mark[1], 3)] += 1
+    # a stepped deck roof: each section column gives its roof with the ground line above it
+    roof_ground = []
+    for column in el_columns:
+        roofs = {round(m[1], 3) for m in column if m[2] == "R" and id(m) not in dropped}
+        grounds = {round(m[1], 3) for m in column if m[2] == "GL" and id(m) not in dropped}
+        if len(roofs) == 1 and len(grounds) == 1:
+            pair = [roofs.pop(), grounds.pop()]
+            if pair not in roof_ground:
+                roof_ground.append(pair)
+    datum = Counter(round(parse_elevation(t["text"]), 3) for t in texts
+                    if GL_DATUM.search(_norm(t["text"])) and parse_elevation(t["text"]) is not None)
     marks = [t for t in texts if SECTION_MARK.search(_norm(t["text"])) and level_key(t["text"])]
     columns = []
     for mark in sorted(marks, key=lambda t: t["x"]):
@@ -155,7 +205,17 @@ def read_sheet_levels(texts):
     pairs = ground_pairs(texts)
     if pairs:
         result["ground_pairs"] = pairs
+    if roof_ground and datum:
+        result["roof_ground"] = roof_ground
+        result["datum_gl"] = datum.most_common(1)[0][0]
     return result or None
+
+
+def _side(mark, name):
+    """Where a level name sits from its elevation mark: "above", "below" or "line" (beside it)."""
+    h = max(float(mark.get("h") or 1.0), 1.0)
+    dy = float(name["y"]) - float(mark["y"])
+    return "above" if dy > 0.5 * h else "below" if dy < -0.5 * h else "line"
 
 
 def _storeys(elevations, uncertain=()):
@@ -189,7 +249,8 @@ def build_level_table(*cad_sets):
     """Storey heights per section from every identified frame of the uploads."""
     from . import quantity_member_links as links
 
-    by_section = defaultdict(lambda: {"elevations": defaultdict(Counter), "sheets": defaultdict(set), "mixed": set()})
+    by_section = defaultdict(lambda: {"elevations": defaultdict(Counter), "sheets": defaultdict(set), "mixed": set(),
+                                      "datum": Counter(), "roof_ground": [], "roofs": set()})
     section_rows = defaultdict(list)
     pairs = Counter()
     for cad in cad_sets:
@@ -207,6 +268,10 @@ def build_level_table(*cad_sets):
                     by_section[section]["elevations"][level][value] += 1
                     by_section[section]["sheets"][level].add(sheet.get("drawing_number") or "?")
                 by_section[section]["mixed"].update(levels.get("elevation_conflicts") or {})  # one drawing, several values
+                if levels.get("datum_gl") is not None:
+                    by_section[section]["datum"][levels["datum_gl"]] += 1
+                    by_section[section]["roof_ground"].extend(tuple(p) for p in levels.get("roof_ground") or [])
+                by_section[section]["roofs"].update((levels.get("elevation_conflicts") or {}).get("R") or [])
                 for row in levels.get("section_heights") or []:
                     area = row.get("area") or section_area(title) or section
                     section_rows[area].append(dict(row, sheet=sheet.get("drawing_number")))
@@ -222,6 +287,18 @@ def build_level_table(*cad_sets):
                     uncertain.add(level)
                 conflicts.append({"section": section, "level": level, "values": sorted(values),
                                   "reason": "elevation_differs_between_drawings"})
+        roofs = set(data["elevations"].get("R") or ()) | data["roofs"]  # across drawings and within one
+        if roofs and max(roofs) - min(roofs) > TOLERANCE_M and data["datum"]:
+            # a stepped deck roof (it follows the sloping ground): the roof under the site's datum
+            # ground (GL±0), where the buildings stand, is the one the deck storey reaches
+            datum = data["datum"].most_common(1)[0][0]
+            under = {r for r, g in data["roof_ground"] if abs(g - datum) <= TOLERANCE_M}
+            if under and max(under) - min(under) <= TOLERANCE_M:
+                elevations["R"] = min(under)
+                uncertain.discard("R")
+                data["mixed"].discard("R")
+                conflicts.append({"section": section, "level": "R", "values": sorted(roofs), "chosen": min(under),
+                                  "reason": "stepped_roof_under_datum_ground"})
         for level in sorted(data["mixed"]):
             conflicts.append({"section": section, "level": level, "values": [elevations.get(level)],
                               "reason": "several_elevations_in_one_drawing"})

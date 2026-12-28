@@ -171,6 +171,8 @@ def clean_plan(plan):
     if plan.get("gaps"):
         plan["gaps"] = [g for g in plan["gaps"] if inside((g[0] + g[2]) / 2, (g[1] + g[3]) / 2)]
     plan["slab"] = [r for r in plan.get("slab") or [] if inside((r[0] + r[2]) / 2, (r[1] + r[3]) / 2)]
+    if plan.get("marks"):
+        plan["marks"] = [m for m in plan["marks"] if inside(m[0], m[1])]
     if plan.get("slab_polygon") and not kept:
         plan["slab_polygon"] = []
     if dropped:
@@ -374,6 +376,8 @@ def move_plan(plan, turn, dx, dy):
             gaps.append(segment(g)[:5] + [round(nx, 3), round(ny, 3)])
         plan["gaps"] = gaps
     plan["cols"] = [[list(point(p[0], p[1])) for p in poly] for poly in plan.get("cols") or []]
+    if plan.get("marks"):
+        plan["marks"] = [list(point(m[0], m[1])) + list(m[2:]) for m in plan["marks"]]
     rects = []
     for r in plan.get("slab") or []:
         a, b = point(r[0], r[1]), point(r[2], r[3])

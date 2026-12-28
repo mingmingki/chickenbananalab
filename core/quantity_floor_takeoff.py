@@ -332,6 +332,27 @@ def _inside_convex(polygon, x, y):
     return True
 
 
+def _hole_mask(polygons, minx, miny, cell, shape):
+    """bool grid: cell centres inside any of the (convex) polygons."""
+    mask = np.zeros(shape, dtype=bool)
+    for polygon in polygons or []:
+        if len(polygon) < 3:
+            continue
+        ys = [p[1] for p in polygon]
+        row0 = max(0, int((min(ys) - miny) / cell))
+        row1 = min(shape[0] - 1, int((max(ys) - miny) / cell) + 1)
+        edges = list(zip(polygon, list(polygon[1:]) + list(polygon[:1])))
+        for row in range(row0, row1 + 1):
+            y = miny + (row + 0.5) * cell
+            xs = [x1 + (y - y1) * (x2 - x1) / (y2 - y1) for (x1, y1), (x2, y2) in edges if (y1 <= y < y2) or (y2 <= y < y1)]
+            if len(xs) >= 2:
+                c0 = max(0, int((min(xs) - minx) / cell + 0.5))
+                c1 = min(shape[1], int((max(xs) - minx) / cell + 0.5))
+                if c1 > c0:
+                    mask[row, c0:c1] = True
+    return mask
+
+
 def _region_grid(regions, minx, miny, cell, shape):
     """int8 grid: 1 + index of the convex region a cell centre lies in, 0 outside all of them."""
     grid = np.zeros(shape, dtype=np.int8)
@@ -500,8 +521,11 @@ def lone_slants(segments):
     return out
 
 
-def measure_walls(segments, is_outside=None, probe=0.5, regions=None):
+def measure_walls(segments, is_outside=None, probe=0.5, regions=None, holes=None):
     """Plan area of the cut concrete walls and the length of their faces (all / outside).
+
+    ``holes``: polygons left out of the wall area (columns drawn with the wall lines: their sides
+    still close the walls that frame into them, their inside is counted as a column).
 
     The wall lines are drawn on a fine grid; open wall ends are closed first. Regions enclosed
     by lines that are thinner than about 0.9 m are wall cross-sections; wider ones are rooms or
@@ -539,6 +563,8 @@ def measure_walls(segments, is_outside=None, probe=0.5, regions=None):
     band = thin
     for _ in range(GROW):
         band = _and(_dil8(band), _or(solid, band))
+    if holes:
+        band = _and(band, _not(_hole_mask(holes, minx, miny, cell, shape)))
     centre = _and(drawn, _dil8(band), _not(band))
     area = (int(band.sum()) + 0.5 * int(centre.sum())) * cell * cell
     labels = _region_grid(regions, minx, miny, cell, shape) if regions else None
@@ -671,13 +697,13 @@ def _window_gaps(outer, band, minx, miny, cell, is_outside, probe):
     return found
 
 
-def measure_plan(walls, cols, opens, stairs, is_outside=None, above=(), slab_rects=()):
+def measure_plan(walls, cols, opens, stairs, is_outside=None, above=(), slab_rects=(), holes=()):
     """Takeoff measures of one plan frame. walls/opens/stairs/above: polylines; cols: closed outlines.
 
     ``above`` are the walls of the floor above drawn on a podium plan; their outlines split the
     plan into tower parts (``regions``: wall section, faces, columns and slab inside each)."""
     regions = outline_regions(_segments_of(above)) if above else []
-    measured = measure_walls(_segments_of(walls), is_outside, regions=regions or None)
+    measured = measure_walls(_segments_of(walls), is_outside, regions=regions or None, holes=list(holes) or None)
     if regions:
         _finish_regions(regions, measured["regions"], cols, slab_rects)
     col_area = sum(_polygon_area(c) for c in cols if len(c) >= 3)
@@ -701,14 +727,14 @@ def _finish_regions(polygons, parts, cols, slab_rects):
     return parts
 
 
-def measure_regions(walls, cols, slab_rects, polygons):
+def measure_regions(walls, cols, slab_rects, polygons, holes=()):
     """Region measures of a podium plan for outlines found another way (where the 3D layout set
     each tower on the deck) when the plan draws no walls of the floor above. Same fields as the
     ``regions`` of measure_plan, one per polygon, in the given order."""
     polygons = [list(p) for p in polygons if len(p) >= 3]
     if not polygons:
         return []
-    measured = measure_walls(_segments_of(walls), None, regions=polygons)
+    measured = measure_walls(_segments_of(walls), None, regions=polygons, holes=list(holes) or None)
     return _finish_regions(polygons, measured.get("regions") or [], cols, slab_rects)
 
 
@@ -1196,7 +1222,7 @@ def slab_thickness_for(links, building, sheet, level_key, fallback_mm=None, slab
         return None
     wanted = sheet_plans(links, building, sheet, level_key)
     prefixes = [p for p in (_level_prefix(level) for level in reversed(level_aliases(links, building, level_key or ""))) if p]
-    found = []
+    found, unlabelled = [], None
     for item in links.get("marks") or []:
         if item.get("category") != "slabs":
             continue
@@ -1207,17 +1233,42 @@ def slab_thickness_for(links, building, sheet, level_key, fallback_mm=None, slab
         count = sum(o.get("count") or 0 for o in item.get("occurrences") or [] if o.get("plan") in wanted)
         if count and (named or fallback_mm):
             found.append((named, table[named] if named else fallback_mm, count))
-    if not any(named for named, _mm, _c in found):
+        if named and any(d.get("plan") in wanted for d in item.get("unlabelled_default_plans") or []):
+            unlabelled = named  # "미표기 슬래브 : S1" on this plan, "RS1" in the roof schedule
+    if not any(named for named, _mm, _c in found) and not unlabelled:
         return None
     labelled = sum(c for _m, _mm, c in found)
-    if fallback_mm and slab_area and labelled < float(slab_area) / SLAB_PANEL_M2:
-        found.append((None, fallback_mm, float(slab_area) / SLAB_PANEL_M2 - labelled))
+    if (unlabelled or fallback_mm) and slab_area and labelled < float(slab_area) / SLAB_PANEL_M2:
+        found.append((unlabelled, table[unlabelled] if unlabelled else fallback_mm, float(slab_area) / SLAB_PANEL_M2 - labelled))
     total = sum(c for _m, _mm, c in found)
     thickness = sum(mm * c for _m, mm, c in found) / total / 1000.0
     note = "슬래브 두께 {:.0f}mm (일람표 {}".format(thickness * 1000, "·".join(sorted({m for m, _mm, _c in found if m})))
     if any(not m for m, _mm, _c in found):
         note += ", 일람표에 없는 슬래브는 {:.0f}mm".format(fallback_mm)
     return round(thickness, 3), note + ")"
+
+
+DECK_RISE_MIN_SHARE = 0.25  # of a tower's basement walls cut from the deck, its own plan raises at least this
+
+
+def _deck_height_walls(plan, region, height, t):
+    """(area, faces, height m, rising area) of the walls a tower's basement cut from the deck plan
+    leaves at the deck's height: only the walls its own plan draws on up under its ground floor
+    (``plan["rise"]``, from quantity_site) reach that floor; the rest stop at the deck roof, where
+    the deck stops under the tower. None when the plan gives no such walls, or so few of the
+    region's (under DECK_RISE_MIN_SHARE) that it is no basement plan of the tower's own: then
+    which walls go on up is not drawn, and all keep the tower's storey height."""
+    rise = (plan or {}).get("rise") or {}
+    start = float(rise.get("from") or 0)
+    if not rise.get("walls") or not 1.5 <= start <= height - 0.3:
+        return None
+    measured = measure_walls(_segments_of([[[w[0], w[1]], [w[2], w[3]]] for w in rise["walls"]]))
+    up_area, up_faces = float(measured.get("area") or 0), float(measured.get("faces") or 0)
+    area = float(region.get("area") or 0) - up_area
+    faces = float(region.get("faces") or 0) - up_faces
+    if up_area < DECK_RISE_MIN_SHARE * float(region.get("area") or 0) or area < 0.5:
+        return None
+    return area, max(faces, 0.0), max(start - t, 0.0), up_area
 
 
 def _region(plan, index):
@@ -1751,9 +1802,11 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             storey_gaps = []  # what this storey could not count, for the person's checklist (quantity_feedback)
             vertical_area = float(measure.get("area") or 0) + float(measure.get("col_area") or 0)
             faces = float(measure.get("faces") or 0) + float(measure.get("col_perimeter") or 0)
+            drawn_cols = float(measure.get("col_area") or 0)  # column outlines drawn on the plan (㎡)
             outside = min(float(measure.get("outside_faces") or 0), faces)
             # podium basements: each tower takes its outline out of the podium plan of the same level
             region = None
+            low_area = low_faces = low_h = 0.0  # walls of a tower's basement that stop at the deck roof
             podium_split = kind == "basement" and match and (name in match or name == host_name)
             if podium_split and name in match and own_basement(building, level, host_levels.get(key)):
                 approximate = False
@@ -1763,15 +1816,22 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                 if region:
                     vertical_area = float(region.get("area") or 0) + float(region.get("col_area") or 0)
                     faces = float(region.get("faces") or 0) + float(region.get("col_perimeter") or 0)
+                    drawn_cols = float(region.get("col_area") or 0)
                     outside = 0.0
                     approximate = False
                     notes.append(f"지하는 {host_name} 평면에서 이 동 영역을 잘라 계산했어요")
+                    low = _deck_height_walls(vplan, region, height, t)
+                    if low:
+                        low_area, low_faces, low_h, up_area = low
+                        notes.append(f"이 동 영역 벽 중 1층 바닥까지 올라가는 벽 {up_area:.1f}㎡만 층 높이로, 나머지 "
+                                     f"{low_area:.1f}㎡는 {host_name} 지붕 높이({low_h + t:.2f}m)까지로 셌어요")
             elif podium_split:
                 taken = [_region(vplan, i) for _n, i in matched]
                 taken = [r for r in taken if r]
                 if taken:
                     vertical_area -= sum(float(r.get("area") or 0) + float(r.get("col_area") or 0) for r in taken)
                     faces -= sum(float(r.get("faces") or 0) + float(r.get("col_perimeter") or 0) for r in taken)
+                    drawn_cols -= sum(float(r.get("col_area") or 0) for r in taken)
                     vertical_area, faces = max(vertical_area, 0.0), max(faces, 0.0)
                     outside = min(outside, faces)
                     approximate = False
@@ -1783,6 +1843,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                 if taken:
                     vertical_area -= sum(float(r.get("area") or 0) + float(r.get("col_area") or 0) for r in taken)
                     faces -= sum(float(r.get("faces") or 0) + float(r.get("col_perimeter") or 0) for r in taken)
+                    drawn_cols -= sum(float(r.get("col_area") or 0) for r in taken)
                     vertical_area, faces = max(vertical_area, 0.0), max(faces, 0.0)
                     outside = min(outside, faces)
                     notes.append(f"주차장 지붕 도면의 동 영역 벽({', '.join(n for n, _i in matched)})은 각 동 1층에서 계산했어요")
@@ -1815,9 +1876,15 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                         notes.append(f"이 층 평면에 기둥 표기가 없어 {lower.get('label') or lower.get('key')} 기둥이 이어진다고 봤어요")
                         break
             column_area = sum(c["count"] * c["b"] * c["h"] for c in (members or {}).get("columns") or [])
+            if column_area <= 0 and drawn_cols >= 0.1:
+                # no column marks for this storey anywhere: the column outlines drawn on its plan
+                column_area = drawn_cols
+                notes.append(f"기둥 부호가 없어 평면에 그려진 기둥 단면 {drawn_cols:.1f}㎡로 셌어요")
+                storey_gaps.append({"kind": "columns_unlabelled", "area": round(drawn_cols, 2)})
             column_area = min(column_area, vertical_area)
-            concrete = {"foundation": 0.0, "wall": (vertical_area - column_area) * wall_h, "column": column_area * wall_h, "beam": 0.0,
-                        "slab": 0.0, "stair": 0.0}
+            low_area = min(low_area, max(vertical_area - column_area, 0.0))
+            concrete = {"foundation": 0.0, "wall": (vertical_area - column_area - low_area) * wall_h + low_area * low_h,
+                        "column": column_area * wall_h, "beam": 0.0, "slab": 0.0, "stair": 0.0}
             form = dict.fromkeys(FORM_KEYS, 0.0)
             parts = dict.fromkeys(FORM_PARTS, 0.0)  # 보 옆면·밑면: already inside the form kinds above
             opening_used = None
@@ -1863,7 +1930,8 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             if kind == "basement":
                 # the outer face of a basement wall is cast against the shoring (합벽): one face formed;
                 # an open cut forms both (added back once the excavation method is known)
-                form["euro"] += (faces - outside) * wall_h
+                low_faces = min(low_faces, max(faces - outside, 0.0))
+                form["euro"] += (faces - outside - low_faces) * wall_h + low_faces * low_h
                 outer_form = outside * wall_h
             elif kind == "roof":
                 form["gang"] += outside * wall_h
@@ -1978,6 +2046,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     edge = (outside + float(hmeasure.get("outline") or measure.get("outline") or 0)) * t
                     form["gang"] += edge
             beams_from = None
+            beam_draw = None  # the beams' sizes by mark, for the 3D (depth of each beam by the mark beside it)
             if above is not None and (hplan is not None or slab_area > 0):
                 beams_from = {"building": beam_source[0], "sheet": beam_source[1], "level": beam_source[2],
                               "share": round(beam_share, 4)}
@@ -2002,6 +2071,14 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                         notes.append("보는 일람표와 연결된 평면을 찾지 못해 빠졌어요")
                 else:
                     guessed = guessed_concrete = 0.0
+                    by_mark, by_size = {}, defaultdict(float)
+                    for beam in above_members["beams"]:
+                        if beam.get("mark"):
+                            by_mark[str(beam["mark"]).upper()] = [round(beam["b"], 3), round(beam["h"], 3) if beam["h"] else None]
+                        by_size[(round(beam["b"], 3), round(beam["h"] or beam_depth, 3), 1 if beam["h"] else 0)] += beam["length"]
+                    if by_size:  # [b, h, m, 1 when the schedule gave the depth]
+                        beam_draw = {"marks": by_mark, "sizes": [[b, h, round(m, 1), k] for (b, h, k), m in sorted(by_size.items())],
+                                     "default": round(beam_depth, 3), "t": round(t, 3)}
                     for beam in above_members["beams"]:
                         depth = beam["h"]
                         if depth is None:
@@ -2083,6 +2160,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                 **({"form_parts": _round(parts, 2)} if any(parts.values()) else {}),
                 "approximate": approximate, "notes": notes, "fixed": fixed, "beams_from": beams_from,
                 "columns_from": columns_from, **({"gaps": storey_gaps} if storey_gaps else {}),
+                **({"beam_draw": beam_draw} if beam_draw else {}),
             })
         _flag_sparse_walls(name, levels, rows)
         buildings.append(dict({"name": building.get("name"), "rows": rows}, **_building_totals(rows)))

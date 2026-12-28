@@ -81,6 +81,18 @@ class RebarTests(SimpleTestCase):
         self.assertGreater(one["draw"]["column"]["lap"], 0)
         self.assertGreater(one["draw"]["beam"]["top"]["lap"], one["draw"]["beam"]["bottom"]["lap"] * 0.99)
 
+    def test_columns_drawn_without_a_mark_take_the_bars_of_the_most_labelled_column(self):
+        m = model()
+        m["buildings"][0]["plans"][0]["measure"]["col_area"] = 1.8  # five 600×600 outlines, no marks on B1
+        takeoff = ft.build_takeoff(m, links())
+        b1 = {r["key"]: r for r in takeoff["buildings"][0]["rows"]}["B1"]
+        self.assertIn({"kind": "columns_unlabelled", "area": 1.8}, b1["gaps"])
+        rebar = fr.build_rebar(m, links(), takeoff)
+        row = {r["key"]: r for r in rebar["buildings"][0]["rows"]}["B1"]
+        self.assertGreater(row["kg"]["column"], 0)
+        self.assertIn("D22|SD500", row["by_bar"])  # C1's 12-SHD22
+        self.assertTrue(any("부호 없이 그려진 기둥 단면 1.8㎡" in n and "C1" in n for n in row["notes"]))
+
     def test_outer_openings_get_their_bars(self):
         m = model()
         m["buildings"][0]["plans"][1]["measure"].update(window_gaps=6.0, window_gap_count=3)
