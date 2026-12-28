@@ -387,6 +387,119 @@ def end_lines(segments):
     return out
 
 
+LONE_TURN_DEG = 8.0     # a line this far off the plan's wall directions is a slant
+TWIN_GAP = (0.05, 1.0)  # a wall face has its other face this far away, parallel
+TWIN_DEG = 4.0
+
+
+def _angle(seg):
+    return math.degrees(math.atan2(seg[3] - seg[1], seg[2] - seg[0])) % 180.0
+
+
+def _turn(a, b, period=180.0):
+    d = abs(a - b) % period
+    return min(d, period - d)
+
+
+def _has_twin(seg, others, length):
+    """Another line parallel to ``seg`` a wall's thickness away, running beside it for a while."""
+    ux, uy = (seg[2] - seg[0]) / length, (seg[3] - seg[1]) / length
+    angle = _angle(seg)
+    for other in others:
+        if other is seg or _turn(_angle(other), angle) > TWIN_DEG:
+            continue
+        mx, my = (other[0] + other[2]) / 2.0 - seg[0], (other[1] + other[3]) / 2.0 - seg[1]
+        gap = abs(mx * uy - my * ux)
+        if not TWIN_GAP[0] <= gap <= TWIN_GAP[1]:
+            continue
+        a = (other[0] - seg[0]) * ux + (other[1] - seg[1]) * uy
+        b = (other[2] - seg[0]) * ux + (other[3] - seg[1]) * uy
+        if min(max(a, b), length) - max(min(a, b), 0.0) >= 0.3 * min(length, abs(b - a)):
+            return True
+    return False
+
+
+def _spans_a_box(seg, segments, main):
+    """A slanted line running corner to corner across a drawn box: two opposite sides of the box
+    it spans (in the plan's wall directions) are drawn along most of their length."""
+    a = math.radians(main)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def turn(x, y):  # into the plan's wall directions
+        return x * ca + y * sa, -x * sa + y * ca
+    (ax, ay), (bx, by) = turn(seg[0], seg[1]), turn(seg[2], seg[3])
+    x0, x1, y0, y1 = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
+    tol = JOIN_TOL * 4
+    sides = {"left": [], "right": [], "bottom": [], "top": []}
+    for other in segments:
+        (px, py), (qx, qy) = turn(other[0], other[1]), turn(other[2], other[3])
+        if abs(px - qx) <= tol:  # runs up the box
+            lo, hi = max(min(py, qy), y0), min(max(py, qy), y1)
+            for side, at in (("left", x0), ("right", x1)):
+                if abs(px - at) <= tol and abs(qx - at) <= tol and hi > lo:
+                    sides[side].append((lo, hi))
+        elif abs(py - qy) <= tol:  # runs across the box
+            lo, hi = max(min(px, qx), x0), min(max(px, qx), x1)
+            for side, at in (("bottom", y0), ("top", y1)):
+                if abs(py - at) <= tol and abs(qy - at) <= tol and hi > lo:
+                    sides[side].append((lo, hi))
+
+    def covered(spans, length):
+        total, end = 0.0, None
+        for lo, hi in sorted(spans):
+            if end is None or lo > end:
+                total += hi - lo
+                end = hi
+            elif hi > end:
+                total += hi - end
+                end = hi
+        return length > 0 and total >= 0.6 * length
+    return ((covered(sides["left"], y1 - y0) and covered(sides["right"], y1 - y0))
+            or (covered(sides["bottom"], x1 - x0) and covered(sides["top"], x1 - x0)))
+
+
+def lone_slants(segments):
+    """Indexes of slanted lines with no parallel face across a wall's thickness whose both ends
+    meet other lines obliquely, running corner to corner across a drawn box: a stair's break line
+    or the cross over a shaft drawn on the wall layer. They would cut the stair box into thin
+    triangles read as wall sections. A slanted wall keeps both faces; the end line of a wall in a
+    turned wing meets its faces square; an arc's chords meet the next chord nearly straight on."""
+    weights = Counter()
+    for seg in segments:
+        length = math.hypot(seg[2] - seg[0], seg[3] - seg[1])
+        if length >= 0.3:
+            weights[round(_angle(seg)) % 90] += length
+    if not weights:
+        return set()
+    main = weights.most_common(1)[0][0]
+    out = set()
+    for i, seg in enumerate(segments):
+        length = math.hypot(seg[2] - seg[0], seg[3] - seg[1])
+        if length < 0.3 or _turn(_angle(seg), main, 90.0) <= LONE_TURN_DEG:
+            continue
+        angle, met = _angle(seg), 0
+        for px, py in ((seg[0], seg[1]), (seg[2], seg[3])):
+            turns = [_turn(_angle(other), angle) for j, other in enumerate(segments)
+                     if j != i and _point_segment_distance(px, py, other) <= JOIN_TOL * 4]
+            if any(t >= 80.0 for t in turns):
+                break  # met square: a wall's end or a turned wall
+            if any(t >= 15.0 for t in turns):
+                met += 1
+        if met == 2 and not _has_twin(seg, segments, length) and _spans_a_box(seg, segments, main):
+            out.add(i)
+    # the rest of the same symbol: short slanted strokes (a break's zigzag) inside a box crossed above
+    boxes = [(min(segments[i][0], segments[i][2]) - 0.1, min(segments[i][1], segments[i][3]) - 0.1,
+              max(segments[i][0], segments[i][2]) + 0.1, max(segments[i][1], segments[i][3]) + 0.1) for i in out]
+    for i, seg in enumerate(segments):
+        length = math.hypot(seg[2] - seg[0], seg[3] - seg[1])
+        if i in out or not 0.05 <= length <= 1.0 or _turn(_angle(seg), main, 90.0) <= LONE_TURN_DEG:
+            continue
+        if any(b[0] <= min(seg[0], seg[2]) and max(seg[0], seg[2]) <= b[2] and b[1] <= min(seg[1], seg[3])
+               and max(seg[1], seg[3]) <= b[3] for b in boxes) and not _has_twin(seg, segments, length):
+            out.add(i)
+    return out
+
+
 def measure_walls(segments, is_outside=None, probe=0.5, regions=None):
     """Plan area of the cut concrete walls and the length of their faces (all / outside).
 
@@ -397,6 +510,9 @@ def measure_walls(segments, is_outside=None, probe=0.5, regions=None):
     """
     if not segments:
         return {"area": 0.0, "faces": 0.0, "outside_faces": 0.0, "caps": 0, "cell": BASE_CELL}
+    slants = lone_slants(segments)
+    if slants:
+        segments = [seg for i, seg in enumerate(segments) if i not in slants]
     caps = wall_caps(segments)
     lines = list(segments) + caps
     xs = [v for s in lines for v in (s[0], s[2])]
@@ -606,6 +722,29 @@ WINDOW_HEIGHT = 1.8        # assumed opening height; the wall above and below an
 # → 2.6 m² of forms (the 경성빌라 hand takeoff: 4.7 m³ and 33 m² per floor for 12.5 m² of flights)
 STAIR_CONCRETE_PER_M2 = 0.35
 STAIR_FORM_PER_M2 = 2.6
+STAIR_STOREY_M = 2.8  # a typical storey when a building has none above ground
+
+
+def typical_storey(levels):
+    """The storey height most floors above ground share (the one the stair rates above are for)."""
+    heights = Counter(round(float(l.get("height") or 0), 2) for l in levels
+                      if _storey_kind(l.get("key") or "") == "ground" and float(l.get("height") or 0) > 0)
+    return heights.most_common(1)[0][0] if heights else STAIR_STOREY_M
+
+
+def stair_climb(height, typical=STAIR_STOREY_M):
+    """How many typical storeys of stair one storey climbs: flights and steps grow with the rise
+    (a 6.9 m parking floor under 2.8 m floors has about two and a half storeys of stair in the
+    same stairwell)."""
+    if not height or not typical:
+        return 1.0
+    return min(max(float(height) / float(typical), 0.75), 3.0)
+
+
+def _climb_note(height, climb):
+    return f" (층고 {float(height):g}m라 {climb:.1f}배)" if abs(climb - 1.0) >= 0.1 else ""
+
+
 FORM_KEYS = ("al_vertical", "al_horizontal", "gang", "euro", "plywood", "stair")
 FORM_LABELS = {"al_vertical": "AL폼 수직", "al_horizontal": "AL폼 수평", "gang": "갱폼", "euro": "유로폼", "plywood": "합판",
                "stair": "계단"}
@@ -1605,24 +1744,27 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     used.append(("window_height", "외벽 개구부 높이", said(f"{window_m:g}m", window_from) + " — 위·아래는 벽", gap_area * left, "",
                                  window_m, window_from == "person"))
             stair_area = sum(measure.get("stairs") or [])
+            climb = stair_climb(height, typical_storey(levels))
             if stair_area and kind != "basement":
-                concrete["stair"] = stair_area * STAIR_CONCRETE_PER_M2
-                form["stair"] = stair_area * STAIR_FORM_PER_M2
-                notes.append(f"계단은 평면의 계단 {stair_area:.0f}㎡로 추정")
-            elif kind == "ground" and above is not None:
-                # typical floors often leave the stair to the architect's plan: the stair stacks, so
-                # the nearest floor that draws it stands in
+                concrete["stair"] = stair_area * STAIR_CONCRETE_PER_M2 * climb
+                form["stair"] = stair_area * STAIR_FORM_PER_M2 * climb
+                notes.append(f"계단은 평면의 계단 {stair_area:.0f}㎡로 추정" + _climb_note(height, climb))
+            elif above is not None and (kind == "ground" or (kind == "basement" and building.get("kind") == "tower")):
+                # the stair stacks: typical floors often leave it to the architect's plan, and a tower's
+                # core stair runs down through the parking floors (whose plans are read for walls, not
+                # stairs: ramps look alike), so the nearest floor above ground that draws it stands in
                 drawn = [(abs(i - index), l, sum(((_plan_at(building, l) or {}).get("measure") or {}).get("stairs") or []))
                          for i, l in enumerate(levels) if _storey_kind(l.get("key") or "") == "ground" and i != index]
                 drawn = sorted((d for d in drawn if d[2] > 0), key=lambda d: d[0])
                 if drawn:
                     _gap, source_level, stair_area = drawn[0]
-                    concrete["stair"] = stair_area * STAIR_CONCRETE_PER_M2
-                    form["stair"] = stair_area * STAIR_FORM_PER_M2
+                    concrete["stair"] = stair_area * STAIR_CONCRETE_PER_M2 * climb
+                    form["stair"] = stair_area * STAIR_FORM_PER_M2 * climb
                     notes.append(f"이 층 평면에 계단 선이 없어 {source_level.get('label') or source_level.get('key')}의 계단 "
-                                 f"{stair_area:.0f}㎡가 이어진다고 봤어요")
+                                 f"{stair_area:.0f}㎡가 이어진다고 봤어요" + _climb_note(height, climb))
             if concrete["stair"]:
-                used.append(("stair_rate", "계단 콘크리트", f"계단 평면 1㎡당 {STAIR_CONCRETE_PER_M2}㎥", concrete["stair"], "", None, False))
+                used.append(("stair_rate", "계단 콘크리트", f"계단 평면 1㎡당 {STAIR_CONCRETE_PER_M2}㎥ (기준층 층고 기준)",
+                             concrete["stair"], "", None, False))
             outer_form = 0.0
             if kind == "basement":
                 # the outer face of a basement wall is cast against the shoring (합벽): one face formed;

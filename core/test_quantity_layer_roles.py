@@ -35,6 +35,26 @@ class MissingFormTests(SimpleTestCase):
                           ("S02-003", "101동 지상2층~15층 구조평면도")])
         self.assertEqual([round(v) for v in rows[0]["frame_bbox"]], [0, 0, 84100, round(84100 / 2 ** 0.5)])
 
+    def test_sheets_stacked_upward_take_their_frames_from_the_form_copies(self):
+        # a wall list of three sheets stacked one over another; a small block repeats at each
+        # sheet's top-left corner with the sheet's caption just above it
+        inserts, texts = [], []
+        for i, (number, dong) in enumerate((("S02 - 403", "103동"), ("S02 - 402", "102동"), ("S02 - 401", "101동"))):
+            base = i * 17820.0
+            inserts.append({"name": "xr-form(현장)", "raw_name": "XR-Form(현장)", "xref": True, "handle": f"F{i}",
+                            "x": 0.0, "y": base, "sx": 30.0, "sy": 30.0, "rotation": 0.0})
+            inserts.append({"name": "mk0", "raw_name": "MK0", "xref": False, "handle": f"M{i}",
+                            "x": 1005.0, "y": base + 17005.0, "sx": 0.73, "sy": 0.73, "rotation": 0.0})
+            texts.append(text(f"벽체 일람표-({dong})", 3000, base + 17300, h=500))
+            texts.append(text(number, 23439, base + 728, h=200))
+        rows = identity.resolve_cad_sheets({"wall.dwg": {"inserts": inserts, "texts": texts, "templates": [],
+                                                         "block_texts": []}})["wall.dwg"]
+        frames = {r["drawing_number"]: [round(v) for v in r["frame_bbox"]] for r in rows}
+        self.assertEqual(frames["S02-403"][1::2], [0, 17820])
+        self.assertEqual(frames["S02-402"][1::2], [17820, 35640])
+        self.assertEqual(frames["S02-401"][1::2], [35640, 53460])
+        self.assertEqual({r["drawing_number"]: r["drawing_title"] for r in rows}["S02-403"], "벽체 일람표-(103동)")
+
     def test_without_numbers_titles_still_make_sheets(self):
         evidence = self.evidence("선화B구역_form")
         evidence["texts"] = [t for t in evidence["texts"] if "-" not in t["text"]]
