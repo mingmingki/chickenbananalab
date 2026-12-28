@@ -166,6 +166,9 @@ EN_TEXT = {
     "Windows에서 전체 화면·영역·창 단위로 캡처하거나 녹화할 수 있는 프로그램입니다.": "Capture or record the full screen, an area or a window on Windows.",
     "Windows에서 PDF 합치기·분할·페이지 추출 등 다양한 PDF 작업을 간편하게 처리하는 프로그램입니다.": "Merge, split, extract pages and more with PDFs on Windows.",
     "macOS에서 PDF 합치기·분할·페이지 추출 등 다양한 PDF 작업을 간편하게 처리하는 프로그램입니다.": "Merge, split, extract pages and more with PDFs on macOS.",
+    "macOS 14 이상에서 ZIP·7Z·RAR 등 여러 압축 파일을 풀고, 암호를 걸어 압축하는 프로그램입니다. Apple 실리콘·Intel Mac 공용입니다.": "Extract ZIP, 7Z, RAR and more, and create password-protected archives on macOS 14 or later. For Apple silicon and Intel Macs.",
+    "macOS 14 이상에서 화면을 캡처·녹화하고, 화살표와 글자를 넣어 편집하는 프로그램입니다. Apple 실리콘·Intel Mac 공용입니다.": "Capture and record the screen, then add arrows and text, on macOS 14 or later. For Apple silicon and Intel Macs.",
+    "macOS 14 이상에서 PDF를 보고 표시하고, 합치기·나누기·페이지 정리를 하는 프로그램입니다. Apple 실리콘·Intel Mac 공용입니다.": "View, mark up, merge, split and reorganise PDFs on macOS 14 or later. For Apple silicon and Intel Macs.",
 
     # Home: videos and calendar
     "동영상/쇼츠": "Videos/Shorts",
