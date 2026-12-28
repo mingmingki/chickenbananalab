@@ -29,6 +29,7 @@ ASSETS = {
     "mass3d": os.path.join(_STATIC, "js", "quantity_mass3d.js"),
     "deck_css": os.path.join(_STATIC, "css", "quantity_deck.css"),
     "review": os.path.join(_STATIC, "js", "quantity_review.js"),
+    "checklist": os.path.join(_STATIC, "js", "quantity_checklist.js"),
     "review_css": os.path.join(_STATIC, "css", "quantity_review.css"),
 }
 
@@ -267,6 +268,7 @@ def render_html(data, options=None):
         f'<script type="application/json" id="cbl-review-data">{_json_for_script(data)}</script>'
         f'<script type="application/json" id="cbl-review-options">{_json_for_script(options)}</script>'
         f"<script>{_read(ASSETS['three'])}</script><script>{_read(ASSETS['mass3d'])}</script>"
+        f"<script>{_read(ASSETS['checklist'])}</script>"
         f"<script>{_read(ASSETS['review'])}</script>"
         "<script>window.cblQuantityReview.mount(document.getElementById('cbl-review'),"
         "JSON.parse(document.getElementById('cbl-review-data').textContent),"

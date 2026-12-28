@@ -132,7 +132,7 @@ def load_cache(path):
 
 def save_cache(path, read):
     with gzip.open(path, "wt", encoding="utf-8") as handle:
-        json.dump({k: read.get(k) for k in ("floor_views", "links", "openings", "finishes")}, handle, ensure_ascii=False, default=str)
+        json.dump({k: read.get(k) for k in ("floor_views", "links", "openings", "finishes", "reading")}, handle, ensure_ascii=False, default=str)
 
 
 def read_drawings(files, workdir, log=None):
@@ -156,7 +156,8 @@ def read_drawings(files, workdir, log=None):
         if not result.get("ok"):
             raise CommandError("평면도를 읽지 못했어요: " + str(result.get("error") or "알 수 없는 오류"))
         return {"floor_views": result["results"]["floor_views"], "links": qv._floor_links(job_id),
-                "openings": qv._floor_openings(job_id), "finishes": qv._floor_finishes(job_id)}
+                "openings": qv._floor_openings(job_id), "finishes": qv._floor_finishes(job_id),
+                "reading": qv._quantity_state().get("floor_reading", job_id) or {}}
 
 
 def compute(read, overrides=None, foundations=None, feedback=None):
@@ -184,8 +185,11 @@ def compute(read, overrides=None, foundations=None, feedback=None):
     from core.quantity_review_questions import collect
     assumed = [a for part in (floor, rebar, arch) for a in (part or {}).get("assumed") or []]
     questions = collect(arch, floor_views.get("views") or [], answers, assumed, overrides)
+    from core import quantity_feedback
+    checklist = quantity_feedback.collect(read.get("reading"), floor_views, links, floor, rebar, arch,
+                                          quantity_feedback.clean_checked(feedback.get("checked")))
     return {"floor_views": floor_views, "model": model, "links": links, "openings": openings, "finishes": read.get("finishes"), "takeoff": floor,
-            "rebar": rebar, "arch": arch, "questions": questions,
+            "rebar": rebar, "arch": arch, "questions": questions, "checklist": checklist,
             "feedback": {"storey_heights": feedback.get("storey_heights") or {}, "overrides": overrides,
                          "foundations": foundations, "edits": edits, "answers": answers}}
 
@@ -199,6 +203,7 @@ def review_html(result, title):
     from core import quantity_review
     data = quantity_review.review_data(result["model"], result["takeoff"], result["rebar"], result["arch"],
                                        result["floor_views"].get("views") or [], title=title, feedback=result.get("feedback"))
+    data["checklist"] = result.get("checklist") or []
     return quantity_review.render_html(data)
 
 
@@ -211,7 +216,8 @@ def excel_bytes(result):
     """The Excel the page downloads for the free CAD path."""
     from core import quantity_views as qv
     body = json.dumps({"results": {"floor_takeoff": result["takeoff"], "floor_rebar": result["rebar"],
-                                   "floor_arch": result["arch"], "floor_questions": result.get("questions") or []}},
+                                   "floor_arch": result["arch"], "floor_questions": result.get("questions") or [],
+                                   "floor_feedback": result.get("checklist") or []}},
                       ensure_ascii=False, default=str)
     # the storeys of the 3D (elevation, height, plan) go to the '3D 층 구성' sheet
     request = RequestFactory().post("/api/quantity/download-excel/", data=body, content_type="application/json")

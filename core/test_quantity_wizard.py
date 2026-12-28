@@ -170,7 +170,7 @@ class BackNavigationTests(SimpleTestCase):
         self.assertIn("var run = state.massRun && state.massRun.model === model ? state.massRun", self.html)  # one viewer
         gate = self.html[self.html.index("function gateRow(note, buttons, noBack) {"):][:400]
         self.assertIn("(noBack ? '' : BACK_BUTTON)", gate)
-        summary = self.html[self.html.index("async function summaryStep(flow) {"):][:3000]
+        summary = self.html[self.html.index("async function summaryStep(flow) {"):][:4000]
         self.assertIn('onceClick(row.querySelector("[data-back]"), function () { resolve("back"); });', summary)
 
     def test_a_card_gone_back_to_comes_from_the_left_and_the_steps_follow(self):

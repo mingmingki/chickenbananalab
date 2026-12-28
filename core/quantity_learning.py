@@ -21,6 +21,8 @@ ROLE_LABELS = {"wall": "벽", "wall_below": "아래층 벽", "wall_above": "위�
 VALUE_LABELS = {"foundation:tower": ("기초 두께 (주동)", "m"), "foundation:parking": ("기초 두께 (지하주차장)", "m")}
 MAX_NAMES = 300
 MAX_WORDS = 80
+MAX_GAPS = 60
+GAP_LEVELS = {"missing": "빠짐", "default": "기본값", "check": "확인"}
 
 
 def when(at):
@@ -120,10 +122,13 @@ def page_data(brain, kind=None, limit=100, users=None, job_titles=None, recent=N
                        "text": event_text(event["kind"], event["payload"])})
     kinds = [{"kind": k, "label": KIND_LABELS.get(k, k), "count": c}
              for k, c in sorted(summary["kinds"].items(), key=lambda item: -item[1])]
+    gaps = [dict(g, last=when(g["last"]), level_label=GAP_LEVELS.get(g["level"], g["level"] or "-"),
+                 share=round(g["share"] * 100) if g.get("share") is not None else None)
+            for g in brain.gaps()][:MAX_GAPS]
     return {"summary": dict(summary, first=when(summary["first"]), last=when(summary["last"])), "kinds": kinds,
             "names": names[:MAX_NAMES], "names_total": len(names), "names_used": sum(n["used"] for n in names),
             "words": words[:MAX_WORDS], "words_used": sum(w["used"] for w in words),
-            "values": values, "choices": choices, "events": events, "kind": kind or "",
+            "values": values, "choices": choices, "events": events, "kind": kind or "", "gaps": gaps,
             "seed_jobs": len({job for job, _k, _p in qb.seed_events(brain.seed)}) if brain.seed else 0,
             "rules": {"name_jobs": qb.NAME_MIN_JOBS, "name_share": round(qb.NAME_MIN_SHARE * 100),
                       "word_votes": qb.WORD_MIN_VOTES, "word_share": round(qb.WORD_MIN_SHARE * 100),

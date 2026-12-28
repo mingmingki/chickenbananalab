@@ -492,6 +492,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             hplan = plans[above["plan"]] if above and isinstance(above.get("plan"), int) and above["plan"] < len(plans) else None
             tally = _Tally(general_spec)
             guesses = []  # (key, label, value, kg, how to change, edit box value, set by a person) assumed on this storey
+            unbarred = {"walls": Counter(), "columns": Counter(), "beams": Counter()}  # marks whose schedule row gave no bars
             concrete = row.get("concrete") or {}
             slab_area = float((row.get("measures") or {}).get("slab_area") or 0)
             t = (float(concrete.get("slab") or 0) / slab_area) if slab_area else (0.0 if key == "PHR" and above is None else ft.SLAB_THICKNESS)
@@ -505,6 +506,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             for mark, length, thickness in (_wall_runs(links, name, level.get("sheet"), key) if links else []):
                 values = (_row_for_level(_rows_of(links, "walls", mark), key) or {}).get("values") or {}
                 if not values.get("vertical_bar") and not values.get("horizontal_bar"):
+                    unbarred["walls"][mark] += length
                     continue
                 _wall(tally, values, length, thickness, height, top_storey)
                 used[(values.get("vertical_bar"), values.get("horizontal_bar"), thickness)] += length
@@ -581,6 +583,8 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                 if values.get("main_bar"):
                     _column(tally, values, column["b"], column["h"], column["count"], height)
                     column_used[values.get("main_bar")] += column["count"]
+                else:
+                    unbarred["columns"][column["mark"]] += column["count"]
             if column_used:
                 draw["column"] = {"main": _most_used(column_used, None)}
 
@@ -602,6 +606,8 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                         _beam(tally, rows_, beam["length"], beam["b"], depth)
                         beam_used[(rows_[0].get("values") or {}).get("stirrup")] += beam["length"]
                     else:
+                        if beam.get("mark"):
+                            unbarred["beams"][beam["mark"]] += beam["length"]
                         before = tally.total()
                         _beam(tally, [{"values": DEFAULTS["beam"]}], beam["length"], beam["b"], depth)
                         guesses.append(("beam_bars", "부호 없는 보 배근", "3-D19 상·하부, D10@200 늑근", tally.total() - before,
@@ -688,8 +694,10 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             if not row.get("approximate"):
                 for b, v in bars.items():
                     overall[b] += v
+            gaps = {category: {mark: round(v, 1) for mark, v in marks.items()} for category, marks in unbarred.items() if marks}
             rows.append({"key": key, "label": row.get("label"), "kg": kg, "by_bar": bars, "notes": tally.notes,
-                         "approximate": bool(row.get("approximate")), "draw": _draw_spec(draw, general_spec)})
+                         "approximate": bool(row.get("approximate")), "draw": _draw_spec(draw, general_spec),
+                         **({"gaps": gaps} if gaps else {})})
         totals = dict.fromkeys(KINDS + ("total",), 0.0)
         by_bar = defaultdict(float)
         for r in rows:

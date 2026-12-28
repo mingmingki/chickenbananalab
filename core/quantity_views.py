@@ -1881,7 +1881,7 @@ def _links_order(files, opened):
     return sorted(files, key=rank)
 
 
-def _cad_member_links(job_id, files, manifest):
+def _cad_member_links(job_id, files, manifest, reading=None):
     """The schedules linked to the plan marks, read from the structural CAD alone (no AI): the
     same reading the AI run attaches, here for the CAD-only path. Plans already opened for the
     pictures are not converted again; the time is bounded and a file that fails is left out."""
@@ -1898,6 +1898,8 @@ def _cad_member_links(job_id, files, manifest):
         if remaining <= 0:
             logger.warning("quantity_cad_links_time_budget job=%s read=%s of=%s left=%s", job_id[:16], len(dwg_data),
                            len(structural), [f["name"][:40] for f in structural[index:index + 8]])
+            if reading is not None:
+                reading["links_skipped"] = [f["name"] for f in structural[index:]][:100]
             break
         _progress_set(job_id, "schedules", index, len(structural) + 1, f"일람표 읽는 중 ({index + 1}/{len(structural)})")
         try:
@@ -1918,6 +1920,8 @@ def _cad_member_links(job_id, files, manifest):
             evidence[item["name"]] = quantity_sheet_identity.extract_sheet_evidence(doc, decode=_cad_text, source_member_sha=identity["source_member_sha"])
         except Exception as exc:
             logger.warning("quantity_cad_links_file_failed job=%s file=%s error=%s", job_id[:16], item["name"][:60], str(exc)[:160])
+            if reading is not None:
+                reading["links_failed"].append(item["name"])
         finally:
             doc = None
     if not dwg_data:
@@ -1930,30 +1934,30 @@ def _cad_member_links(job_id, files, manifest):
         return None
 
 
-def _cad_opening_schedule(job_id, files, manifest):
+def _cad_opening_schedule(job_id, files, manifest, reading=None):
     """The window and door schedule (창호일람표) read from the architectural CAD (no AI): each type's
     size and count, for the architectural takeoff. Bounded in time like the structural schedules."""
     from . import quantity_arch_schedule
     from . import quantity_floor_views as fv
     read = _read_arch_sheets(job_id, [f for f in files if fv.is_opening_schedule_file(f["name"])], manifest, "창호일람표",
-                             quantity_arch_schedule.read_opening_schedule)
+                             quantity_arch_schedule.read_opening_schedule, reading)
     merged = quantity_arch_schedule.merge(read)
     return merged if merged["types"] else None
 
 
-def _cad_finish_schedule(job_id, files, manifest):
+def _cad_finish_schedule(job_id, files, manifest, reading=None):
     """The finish schedule (실내재료마감표) read from the architectural CAD (no AI): each room's
     finishes and ceiling height, for the finishes of the architectural takeoff."""
     from . import quantity_arch_finish_schedule as fs
     read = _read_arch_sheets(job_id, [f for f in files if fs.is_finish_schedule_file(f["name"])], manifest, "마감표",
-                             fs.read_finish_schedule)
+                             fs.read_finish_schedule, reading)
     merged = fs.merge(read)
     return merged if merged["rooms"] else None
 
 
-def _read_arch_sheets(job_id, sheets, manifest, label, reader):
+def _read_arch_sheets(job_id, sheets, manifest, label, reader, reading=None):
     """[reader(texts, sheet name)] of architectural schedule sheets, read one at a time within the
-    schedules' time budget (a sheet that fails is left out)."""
+    schedules' time budget (a sheet that fails is left out, and kept in ``reading`` to tell the person)."""
     from . import quantity_arch_schedule
     from . import quantity_floor_views as fv
     if not sheets:
@@ -1964,6 +1968,8 @@ def _read_arch_sheets(job_id, sheets, manifest, label, reader):
     for index, item in enumerate(sheets):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
+            if reading is not None:
+                reading["arch_skipped"] += [{"name": f["name"], "label": label} for f in sheets[index:]][:50]
             break
         _progress_set(job_id, "schedules", index, len(sheets) + 1, f"{label} 읽는 중 ({index + 1}/{len(sheets)})")
         try:
@@ -1979,6 +1985,8 @@ def _read_arch_sheets(job_id, sheets, manifest, label, reader):
             read.append(reader(quantity_arch_schedule.drawing_texts(doc, decode=_cad_text), sheet))
         except Exception as exc:
             logger.warning("quantity_arch_schedule_file_failed job=%s file=%s error=%s", job_id[:16], item["name"][:60], str(exc)[:160])
+            if reading is not None:
+                reading["arch_failed"].append({"name": item["name"], "label": label})
         finally:
             doc = None
     return read
@@ -2081,6 +2089,7 @@ def _run_floor_views_job(job_id, inputs):
             refs = {fv.reference_key(f["name"]): f for f in files
                     if fv.is_reference_file(f["name"]) and f not in plans}
             manifest, needed = [], set()
+            reading = {"convert_failed": [], "links_failed": [], "links_skipped": [], "arch_failed": [], "arch_skipped": []}
 
             def to_dxf(item):
                 if item["path"].endswith(".dxf"):
@@ -2100,6 +2109,7 @@ def _run_floor_views_job(job_id, inputs):
                     entry, text = to_dxf(item)
                 except Exception as exc:
                     logger.warning("quantity_floor_views_convert_failed file=%s error=%s", item["name"], str(exc)[:200])
+                    reading["convert_failed"].append({"name": item["name"], "kind": "plan"})
                     continue
                 manifest.append(entry)
                 needed |= fv.referenced_files(text)
@@ -2112,6 +2122,7 @@ def _run_floor_views_job(job_id, inputs):
                     entry, _text = to_dxf(refs[key])
                 except Exception as exc:
                     logger.warning("quantity_floor_views_convert_failed file=%s error=%s", key, str(exc)[:200])
+                    reading["convert_failed"].append({"name": refs[key]["name"], "kind": "xref"})
                     continue
                 manifest.append(entry)
             level_names = []
@@ -2121,11 +2132,13 @@ def _run_floor_views_job(job_id, inputs):
                     entry, _text = to_dxf(item)
                 except Exception as exc:
                     logger.warning("quantity_floor_views_convert_failed file=%s error=%s", item["name"], str(exc)[:200])
+                    reading["convert_failed"].append({"name": item["name"], "kind": "level"})
                     continue
                 manifest.append(entry)
                 level_names.append(item["name"])
             if not any(entry["name"] in {p["name"] for p in plans} for entry in manifest):
-                _result_set(job_id, {"ok": False, "error": "평면도 캐드 파일을 열지 못했어요."})
+                _result_set(job_id, {"ok": False, "error": "평면도 캐드 파일을 열지 못했어요. AutoCAD에서 DWG 2018 형식으로 "
+                                                         "다시 저장(또는 DXF로 내보내기)해 올려 주세요."})
                 return
             plan_names = [p["name"] for p in plans]
             try:
@@ -2133,23 +2146,25 @@ def _run_floor_views_job(job_id, inputs):
             except Exception as exc:  # a re-run is a convenience; the reading itself goes on
                 logger.warning("quantity_floor_views_cache_failed job=%s error=%s", job_id[:16], str(exc)[:200])
             try:
-                links = _cad_member_links(job_id, files, manifest)
+                links = _cad_member_links(job_id, files, manifest, reading)
                 if links:
                     _quantity_state().put("floor_links", job_id, {"links": links}, ttl=_RESULT_TTL_SEC)
             except Exception as exc:  # the pictures and the 3D do not depend on the schedules
                 logger.warning("quantity_cad_links_failed job=%s error=%s", job_id[:16], str(exc)[:200])
             try:
-                openings = _cad_opening_schedule(job_id, files, manifest)
+                openings = _cad_opening_schedule(job_id, files, manifest, reading)
                 if openings:
                     _quantity_state().put("floor_openings", job_id, openings, ttl=_RESULT_TTL_SEC)
             except Exception as exc:  # the architectural takeoff goes on with the block widths
                 logger.warning("quantity_opening_schedule_failed job=%s error=%s", job_id[:16], str(exc)[:200])
             try:
-                finishes = _cad_finish_schedule(job_id, files, manifest)
+                finishes = _cad_finish_schedule(job_id, files, manifest, reading)
                 if finishes:
                     _quantity_state().put("floor_finishes", job_id, finishes, ttl=_RESULT_TTL_SEC)
             except Exception as exc:  # the finishes go on by the room names
                 logger.warning("quantity_finish_schedule_failed job=%s error=%s", job_id[:16], str(exc)[:200])
+            # what could not be read, told to the person with the results (quantity_feedback)
+            _quantity_state().put("floor_reading", job_id, reading, ttl=_RESULT_TTL_SEC)
             _render_floor_views(job_id, work, {"files": manifest, "plans": plan_names, "levels": level_names})
     except subprocess.TimeoutExpired:
         _result_set(job_id, {"ok": False, "error": "평면도를 칠하는 데 시간이 너무 오래 걸려 멈췄어요."})
@@ -2280,11 +2295,36 @@ def api_quantity_floor_rebar(request):
     except Exception:
         logger.exception("quantity_floor_rebar_failed job=%s", floor_job[:16])
         return JsonResponse({"error": "층별 철근을 계산하지 못했어요."}, status=500)
+    rebar["feedback"] = _floor_feedback(floor_job, result, links, takeoff, rebar, owner=request.user.pk)
     return JsonResponse({"ok": True, "rebar": rebar})
 
 
 def _floor_edits(floor_job):
     return (_quantity_state().get("floor_edits", floor_job) or {}).get("edits") or []
+
+
+def _floor_feedback(floor_job, result, links=None, takeoff=None, rebar=None, arch=None, part="structure", owner=None):
+    """담당자 확인: what this job could not do, for the person (quantity_feedback.collect), with the
+    items they already marked 확인했어요. The list, without file names, is kept per job for staff
+    (the learning page). Never costs the results: a failure here is logged and gives an empty list."""
+    from . import quantity_feedback
+    try:
+        kept = _quantity_state().get("floor_edits", floor_job) or {}
+        checked = quantity_feedback.clean_checked(kept.get("checked"))
+        floor_views = ((result or {}).get("results") or {}).get("floor_views") or {}
+        if part == "arch":
+            items = quantity_feedback.rank(quantity_feedback.arch_items(arch), checked)
+        else:
+            items = quantity_feedback.collect(_quantity_state().get("floor_reading", floor_job) or {}, floor_views, links,
+                                              takeoff, rebar, arch, checked)
+    except Exception:
+        logger.exception("quantity_feedback_failed job=%s", floor_job[:16])
+        return []
+    try:
+        _brain().note_gaps(floor_job, part, quantity_feedback.summary(items), owner=owner)
+    except Exception as exc:
+        logger.warning("quantity_feedback_note_failed job=%s error=%s", floor_job[:16], str(exc)[:200])
+    return items
 
 
 def _floor_storey_heights(floor_job):
@@ -2574,10 +2614,11 @@ def api_quantity_floor_edits(request):
     if not job or job.get("owner") != str(request.user.pk) or job.get("operation") != "api_quantity_floor_views":
         return JsonResponse({"error": "층별 확인 작업을 찾을 수 없어요."}, status=404)
     kept = _quantity_state().get("floor_edits", floor_job) or {}
-    if not any(key in body for key in ("edits", "foundations", "overrides", "storey_heights", "answers")):
+    from .quantity_feedback import clean_checked
+    if not any(key in body for key in ("edits", "foundations", "overrides", "storey_heights", "answers", "checked")):
         return JsonResponse({"ok": True, "edits": kept.get("edits") or [], "foundations": kept.get("foundations") or {},
                              "overrides": kept.get("overrides") or {}, "storey_heights": kept.get("storey_heights") or {},
-                             "answers": kept.get("answers") or {}})
+                             "answers": kept.get("answers") or {}, "checked": clean_checked(kept.get("checked"))})
     if "edits" in body and not isinstance(body.get("edits"), list):
         return JsonResponse({"error": "고친 내용이 없어요."}, status=400)
     edits = quantity_edits.clean(body["edits"]) if "edits" in body else (kept.get("edits") or [])
@@ -2593,12 +2634,13 @@ def api_quantity_floor_edits(request):
                       else clean_storey_heights(kept.get("storey_heights") or {}))
     from .quantity_review_questions import clean_answers
     answers = clean_answers(body.get("answers") if "answers" in body else kept.get("answers"))
+    checked = clean_checked(body.get("checked") if "checked" in body else kept.get("checked"))
     _quantity_state().put("floor_edits", floor_job, {"edits": edits, "foundations": foundations, "overrides": overrides,
                                                      "storey_heights": storey_heights, "answers": answers,
-                                                     "owner": str(request.user.pk)},
+                                                     "checked": checked, "owner": str(request.user.pk)},
                           ttl=_RESULT_TTL_SEC)
     return JsonResponse({"ok": True, "edits": edits, "foundations": foundations, "overrides": overrides,
-                         "storey_heights": storey_heights, "answers": answers})
+                         "storey_heights": storey_heights, "answers": answers, "checked": checked})
 
 
 LEARNING_EVENTS_SHOWN = 100
@@ -2687,9 +2729,11 @@ def quantity_floor_review(request, floor_job):
         logger.exception("quantity_floor_review_failed job=%s", floor_job[:16])
         return HttpResponse("수량을 계산하지 못했어요.", status=500)
     feedback = {"storey_heights": kept.get("storey_heights") or {}, "overrides": kept.get("overrides") or {},
-                "foundations": kept.get("foundations") or {}, "edits": edits, "answers": kept.get("answers") or {}}
+                "foundations": kept.get("foundations") or {}, "edits": edits, "answers": kept.get("answers") or {},
+                "checked": kept.get("checked") or []}
     data = quantity_review.review_data(model, takeoff, rebar, arch, floor_views.get("views") or [],
                                        title=str(job.get("title") or "층별 확인"), feedback=feedback)
+    data["checklist"] = _floor_feedback(floor_job, result, links, takeoff, rebar, arch, owner=request.user.pk)
     html = quantity_review.render_html(data, {"save_url": "/api/quantity/floor-edits/", "floor_job_id": floor_job,
                                               "csrf": get_token(request)})
     response = HttpResponse(html, content_type="text/html; charset=utf-8")
@@ -2736,6 +2780,7 @@ def api_quantity_floor_takeoff(request):
     except Exception:
         logger.exception("quantity_floor_takeoff_failed job=%s", floor_job[:16])
         return JsonResponse({"error": "층별 수량을 계산하지 못했어요."}, status=500)
+    takeoff["feedback"] = _floor_feedback(floor_job, result, links, takeoff, owner=request.user.pk)
     return JsonResponse({"ok": True, "takeoff": takeoff})
 
 
@@ -2772,6 +2817,7 @@ def api_quantity_floor_arch(request):
     except Exception:
         logger.exception("quantity_floor_arch_failed job=%s", floor_job[:16])
         return JsonResponse({"error": "건축 수량을 계산하지 못했어요."}, status=500)
+    arch["feedback"] = _floor_feedback(floor_job, result, arch=arch, part="arch", owner=request.user.pk)
     return JsonResponse({"ok": True, "arch": arch})
 
 
@@ -8896,6 +8942,30 @@ def _write_assumed_sheet(ws, takeoff, rebar, navy_fill, header_font, body_font, 
     ws.freeze_panes = "A2"
 
 
+def _write_feedback_sheet(ws, items, navy_fill, header_font, body_font, left, thin):
+    """담당자 확인: 도면에서 못 한 것 (quantity_feedback) — 빠짐, 기본값, 확인 순서로, 무엇이 얼마나 걸렸고 무엇을 하면 되는지."""
+    headers = ["구분", "못 한 것", "수량에 미친 영향", "왜", "할 일", "예", "확인"]
+    for col, text in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=text)
+        cell.font, cell.fill, cell.border = header_font, navy_fill, thin
+    row = 2
+    for entry in (items if isinstance(items, list) else [])[:200]:
+        if not isinstance(entry, dict):
+            continue
+        examples = entry.get("examples") if isinstance(entry.get("examples"), list) else []
+        values = [entry.get("level_label"), entry.get("title"), entry.get("impact"), entry.get("why"), entry.get("action"),
+                  ", ".join(str(e)[:80] for e in examples[:20]), "확인함" if entry.get("checked") else ""]
+        for col, value in enumerate(values, 1):
+            cell = ws.cell(row=row, column=col, value=str(value)[:1000] if value is not None else "")
+            cell.font, cell.border, cell.alignment = body_font, thin, left
+        row += 1
+    if row == 2:
+        ws.cell(row=2, column=1, value="도면에서 못 읽은 것이 없어요.").font = body_font
+    for letter, width in zip("ABCDEFG", (10, 44, 44, 44, 44, 40, 10)):
+        ws.column_dimensions[letter].width = width
+    ws.freeze_panes = "A2"
+
+
 def _write_questions_sheet(ws, questions, navy_fill, header_font, body_font, left, thin):
     """도면 검토 요청: 도면에서 못 읽어 사람에게 묻는 것 (quantity_review_questions) — 검토 페이지의 평면에 표시돼요."""
     kinds = {"layer": "벽처럼 그려진 레이어", "room": "실", "opening": "창호 크기", "value": "일람표 값"}
@@ -9557,7 +9627,7 @@ def _build_excel_response(request):
     has_floor_takeoff = isinstance(floor_takeoff, dict) and bool(floor_takeoff.get("buildings"))
     # "AI 없이 CAD로만 진행": no AI reading, so the floor sheets lead and the AI-only sheets are left out
     cad_only = has_floor_takeoff and not any(results.get(k) for k in ("structural", "architectural"))
-    CAD_ONLY_SHEETS = ("요약", "층별 집계(N층 기준)", "토공·외부", "층별 철근(N층 기준)", "건축 집계(층별)", "창호 집계", "마감 집계(층별)",
+    CAD_ONLY_SHEETS = ("요약", "담당자 확인", "층별 집계(N층 기준)", "토공·외부", "층별 철근(N층 기준)", "건축 집계(층별)", "창호 집계", "마감 집계(층별)",
                        "실별 면적", "임의로 정한 것", "도면 검토 요청", "검토 사항", "3D 층 구성")
     floor_arch = results.get("floor_arch")
 
@@ -9583,7 +9653,10 @@ def _build_excel_response(request):
             _write_summary_sheet(ws_summary, floor_takeoff, floor_rebar if isinstance(floor_rebar, dict) else None,
                                  navy_fill, header_font, body_font, center, left, thin,
                                  floor_arch if isinstance(floor_arch, dict) else None)
-        ws_floor_takeoff = wb.create_sheet(CAD_ONLY_SHEETS[1])
+        if results.get("floor_feedback"):
+            _write_feedback_sheet(wb.create_sheet("담당자 확인"), results["floor_feedback"], navy_fill, header_font, body_font,
+                                  left, thin)
+        ws_floor_takeoff = wb.create_sheet("층별 집계(N층 기준)")
         _write_floor_takeoff_sheet(ws_floor_takeoff, floor_takeoff,
                                    navy_fill, yellow_fill, light_fill, header_font, body_font, center, left, thin)
         if (floor_takeoff.get("earthwork") or {}).get("groups") or (floor_takeoff.get("exterior") or {}).get("buildings"):
