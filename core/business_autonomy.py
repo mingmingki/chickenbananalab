@@ -325,6 +325,8 @@ def online_duties(now=None):
             synced += 1
         result["github_checked"] = synced
     if _active("agent_distribution"):
+        from .business_community_outreach import scan_outreach
+        result["community_outreach"] = run_duty("community_outreach", lambda: scan_outreach(now), errors) or {}
         # 2026-12-22 홍보 고도화: 계산기·양식·영상 등 글이 아닌 페이지도 바뀌면 검색엔진에 알린다.
         from .search_pages import notify_changed_pages
         result["search_pages"] = run_duty("search_pages", notify_changed_pages, errors) or {}
