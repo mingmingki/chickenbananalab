@@ -508,18 +508,35 @@
     return null;
   }
   // a beam is drawn where a slab is drawn over it: a tower's ground-floor sheet also draws the
-  // parking deck's beams round the tower, and those belong to the deck (drawn with the parking)
+  // parking deck's beams round the tower, and those belong to the deck (drawn with the parking).
+  // A beam kept runs only as far as the slab over it: one end out in the open air (a deck girder
+  // the sheet draws on past the tower's edge) is cut back to the slab edge
   function beamsUnder(beams, slabPlan) {
     var under = underSlab(slabPlan);
     if (!under) return beams;  // nothing to tell by: every beam, as before
-    return beams.filter(function (b) {
-      var hits = 0, n = 5, off = b.t / 2 + 0.3;
-      for (var k = 0; k < n; k++) {
-        var s = b.len * (k + 0.5) / n, cx = b.a[0] + b.u[0] * s + b.n[0] * b.t / 2, cy = b.a[1] + b.u[1] * s + b.n[1] * b.t / 2;
-        if (under(cx, cy) || under(cx + b.n[0] * off, cy + b.n[1] * off) || under(cx - b.n[0] * off, cy - b.n[1] * off)) hits += 1;
+    var out = [];
+    beams.forEach(function (b) {
+      var off = b.t / 2 + 0.3;
+      function covered(s) {
+        var cx = b.a[0] + b.u[0] * s + b.n[0] * b.t / 2, cy = b.a[1] + b.u[1] * s + b.n[1] * b.t / 2;
+        return under(cx, cy) || under(cx + b.n[0] * off, cy + b.n[1] * off) || under(cx - b.n[0] * off, cy - b.n[1] * off);
       }
-      return hits >= 3;
+      var hits = 0;
+      for (var k = 0; k < 5; k++) if (covered(b.len * (k + 0.5) / 5)) hits += 1;
+      if (hits < 3) return;
+      // the ends: the first and the last stretch of about 0.25 m under the slab
+      var n = Math.max(5, Math.ceil(b.len / 0.25)), first = -1, last = -1;
+      for (var j = 0; j < n; j++) if (covered(b.len * (j + 0.5) / n)) { if (first < 0) first = j; last = j; }
+      var s0 = first * b.len / n, s1 = (last + 1) * b.len / n;
+      if (s0 < 0.3) s0 = 0;  // a short miss at a support stays: the beam reaches its column
+      if (b.len - s1 < 0.3) s1 = b.len;
+      if (s0 === 0 && s1 === b.len) { out.push(b); return; }
+      var a = [b.a[0] + b.u[0] * s0, b.a[1] + b.u[1] * s0], len = s1 - s0;
+      var e = [a[0] + b.u[0] * len, a[1] + b.u[1] * len], nt = [b.n[0] * b.t, b.n[1] * b.t];
+      out.push(Object.assign({}, b, { a: a, len: len, cut: true,
+        quad: [a, e, [e[0] + nt[0], e[1] + nt[1]], [a[0] + nt[0], a[1] + nt[1]]] }));
     });
+    return out;
   }
   function inQuad(q, x, y) {
     var sign = 0;
