@@ -152,7 +152,7 @@ class CadSheetViewTests(SimpleTestCase):
         html = _html()
         keys = html[html.index("CBL_FREE_DWG_DOCUMENT_KEYS_V1=["):]
         self.assertIn("'CBL_FREE_DWG_SHEETS_V1'", keys[:keys.index("]")])
-        self.assertEqual(html.count("window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;"), html.count("window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;"))
+        self.assertEqual(html.count("window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;"), html.count("window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;"))
 
     def test_the_script_has_no_closing_page_tags(self):
         # The view puts the notice before the last </body> of the page.

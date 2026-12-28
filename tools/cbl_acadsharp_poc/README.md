@@ -176,6 +176,8 @@ AutoCAD 2013 이후 형식(ZWCAD 포함)은 REGION/3DSOLID의 ACIS 데이터를 
 거절), 이 패치는 그 SAB를 AC1018 엔티티의 version 2 데이터로 그대로 쓴다. 사무동 도면과
 `core/test_fixtures/cad/region_acds_ac1032.dwg`에서 ODA(검토용)가 원본과 저장본의 REGION을 같은
 데이터로 읽었다. 3DSOLID/BODY는 `acadsharp-modeler-write.patch`부터 저장된다(아래).
+ODA 라이브러리를 쓰는 프로그램은 엔티티에도 속이 빈 ACIS 데이터(154바이트)를 남기기도 한다. 그래서 AcDs에 데이터가 있으면 늘 그것을
+쓴다. 전에는 그런 도면의 솔리드가 보이지 않았고, 저장하면 빈 솔리드가 됐다.
 
 
 ## 쓰기 속도 (`acadsharp-writer-lookups.patch`)와 저장 한 번의 변환기 실행
@@ -370,8 +372,8 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 - 모양 데이터가 없는 객체와 만든 과정(history)이 든 솔리드는 고치지 않고 거절한다.
 - `--wires`는 옆에서 보는 그림도 쓴다: 확장데이터의 `3D` 뒤에 각 점의 높이(와 그 윤곽이 보이는 방향)가 있다. 둥근 면의 윤곽은
   도면에 있는 뷰포트의 방향마다 따로 구한다.
-- 솔리드의 첫 선에는 `BREP`와 함께 모양 전체(꼭짓점·모서리·면, JSON, 240자씩)가 있다. 평면·원통·원뿔·구·도넛 면만 읽는다.
-  읽지 못하면 `!까닭`을 쓴다(`AcisBody.Brep.cs`). 만들기·합치기·빼기·자르기 계산은 편집기(`cblSolidV1`)가 한다.
+- 솔리드의 첫 선에는 `BREP`와 함께 모양 전체(꼭짓점·모서리·면, JSON, 240자씩)가 있다. 평면·원통·원뿔(타원 뿔도)·구·도넛
+  면과 자유 곡면(`spline-surface`), 자유 곡선 모서리(`intcurve-curve`)를 읽는다. 읽지 못하면 `!까닭`을 쓴다(`AcisBody.Brep.cs`). 만들기·합치기·빼기·자르기 계산은 편집기(`cblSolidV1`)가 한다.
 - `add_solid {sat}`: 편집기가 만든 ACIS 글자(SAT 208)를 새 3DSOLID로 넣는다. 넣기 전에 `AcisBody`로 다시 읽어 본다.
 - `lift`(transform, add_copy): 솔리드를 행렬이 정한 자리보다 그만큼 더 높이 둔다. `heightScale`(update): 편집기에서 크기를 바꾼
   평면 객체의 높이를 같은 비율로 바꾼다.
@@ -402,6 +404,8 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 
 - `add_layout {name, paper:[가로mm, 세로mm], like}`: 새 배치. `like`는 용지 설정을 본뜰 배치의 블록 이름이다. `update_layout {space, name, paper}`,
   `delete_layout {space}`. 답에는 실제 블록 이름(`block`)이 들어 있다.
+- `--create`로 만든 새 도면에는 처음부터 배치 하나(`배치1`, A3 가로)가 있다. 편집기의 새 도면도 같은 배치로 시작한다. 배치를 고친
+  새 도면을 저장하면 서버는 빈 도면을 먼저 만든 다음 다른 저장처럼 처리한다.
 - 도면의 첫 종이 공간(`*Paper_Space`)을 지우면 다음 배치가 그 자리로 온다(`moved` = 그 배치의 옛 블록 이름). 마지막 배치는 지울 수 없다.
 - 용지는 모든 AutoCAD에 있는 `DWG To PDF.pc3`의 ISO 용지 이름으로 적는다.
 - 서버는 이 명령들을 다른 편집과 따로 실행한다(`CBL_FREE_DWG_LAYOUT_TABS_V1`): 새 배치·이름·용지가 먼저다. 삭제도 함께 하지만,

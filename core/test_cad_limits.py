@@ -6,9 +6,10 @@ import shutil
 import subprocess
 from pathlib import Path
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
 from . import views as core_views
 from .test_cad_dwg_sheets_solids import OTHER_SHEET, SHEET, SHEETS, SOLIDS, _WriterCase
@@ -17,6 +18,14 @@ from .test_cad_dwg_text_validation import EXECUTABLE
 NODE = shutil.which("node")
 PAGE = Path(settings.BASE_DIR) / "core" / "static" / "core" / "tools" / "CBLCAD_VER2.html"
 _CACHE = {}
+# A cone over an ellipse, cut off, as the converter hands it over: 6 by 3 below, 2.4 by 1.2 above, 4 high.
+_LEAN = math.hypot(1, 0.45)
+OVAL_CONE = {
+    "m": [1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 20, 0, 1], "V": [3, 0, 0, 1.2, 0, 4],
+    "E": [[0, 0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0.5, 0, 2 * math.pi], [1, 1, 0, 0, 4, 0, 0, 1, 1.2, 0, 0, 0.5, 0, 2 * math.pi]],
+    "S": [["c", 0, 0, 0, 0, 0, 1, 3, 0, 0, 0.5, -0.45 / _LEAN, 1 / _LEAN], ["p", 0, 0, 0, 0, 0, -1], ["p", 0, 0, 4, 0, 0, 1]],
+    "F": [[0, 1, [1], [-2]], [1, 1, [-1]], [2, 1, [2]]],
+}
 
 
 def _kernel():
@@ -109,6 +118,83 @@ class CadSolidSaveTests(_SolidCase):
     def test_a_broken_solid_is_not_written(self):
         _, run = self.write(SOLIDS[0], [{"type": "add_solid", "layer": "0", "sat": "nothing", "clientShapeId": "x"}])
         self.assertNotEqual(run.returncode, 0)
+
+    def written(self, bodies):
+        """The bodies of a script [{sat, is}], and what the editor reads after they were saved: [(body, read)]."""
+        made = self.js(bodies)
+        before = self.bodies(SOLIDS[0])
+        saved = self.save(SOLIDS[0], [{"type": "add_solid", "layer": "0", "sat": one["sat"], "clientShapeId": f"solid-{i}"} for i, one in enumerate(made)])
+        after = {handle: body for handle, body in self.bodies(saved).items() if handle not in before}
+        self.assertEqual(len(after), len(made))
+        return [(one, after[handle]) for one, handle in zip(made, sorted(after, key=lambda h: int(h, 16)))]
+
+    def test_round_faces_that_cross_keep_their_curve(self):
+        """Two pipes that cross aslant met in many small planes."""
+        pairs = self.written("""var a=K.cone([0,0,0],10,10,60),b=K.placed(K.cone([0,0,-40],6,6,80),[[1,0,0],[0,Math.cos(1),Math.sin(1)],[0,-Math.sin(1),Math.cos(1)]],[2,0,30]),s=K.sphere([9,0,30],8);
+          out=[K.boolean(a,b,'subtract'),K.boolean(a,b,'union'),K.boolean(a,s,'subtract')].map(function(B){return{sat:K.sat(B),is:say(B),faces:B.F.length,flat:!!B.flat};});""")
+        for one, read in pairs:
+            self.assertEqual((one["flat"], one["is"]["bad"], read["bad"]), (False, None, None))
+            self.assertLess(one["faces"], 12)
+            self.assertIn("intcurve-curve", one["sat"])
+            self.assertAlmostEqual(one["is"]["v"], read["v"], delta=read["v"] * 1e-4)
+        whole, hole, both = 6000 * math.pi, pairs[0][1]["v"], pairs[1][1]["v"]
+        self.assertLess(hole, whole)
+        self.assertAlmostEqual(both - hole, 36 * math.pi * 80, delta=36 * math.pi * 80 * 2e-3)
+
+    def test_an_oval_cone_is_worked_with(self):
+        """It was refused; now it is a free surface that is cut, joined and saved."""
+        shape = json.dumps(OVAL_CONE)
+        pairs = self.written("""var c=K.read(%s),r=K.boolean(c,K.box([10,20,0.5],5,0.6,0.7),'subtract');
+          out=[c,r].map(function(B){return{sat:K.sat(B),is:say(B),faces:B.F.length,flat:!!B.flat};});""" % shape)
+        volume = math.pi * 0.5 * 4 / 3 * (9 + 3.6 + 1.44)
+        for (one, read), faces in zip(pairs, (3, 8)):
+            self.assertEqual((one["flat"], one["faces"], one["is"]["bad"], read["bad"]), (False, faces, None, None))
+            self.assertIn("spline-surface", one["sat"])
+            self.assertAlmostEqual(one["is"]["v"], read["v"], delta=read["v"] * 1e-4)
+        self.assertAlmostEqual(pairs[0][1]["v"], volume, delta=volume * 1e-3)
+        self.assertLess(pairs[1][1]["v"], pairs[0][1]["v"])
+
+    def test_an_oval_cone_of_the_file_is_read(self):
+        """The converter refused a cone surface over an ellipse."""
+        sat = (Path(__file__).parent / "test_fixtures" / "cad" / "oval_cone.sat").read_text()
+        before = self.bodies(SOLIDS[0])
+        after = self.bodies(self.save(SOLIDS[0], [{"type": "add_solid", "layer": "0", "sat": sat, "clientShapeId": "oval"}]))
+        [body] = [body for handle, body in after.items() if handle not in before]
+        volume = math.pi * 0.5 * 4 / 3 * (9 + 3.6 + 1.44)
+        self.assertIsNone(body["bad"])
+        self.assertAlmostEqual(body["v"], volume, delta=volume * 1e-3)
+
+
+@skipUnless(EXECUTABLE is not None, "ACadSharp runtime is required")
+class CadNewDrawingSheetTests(_WriterCase):
+    """A drawing made here has a sheet from the start, and its sheets can be changed before it is saved."""
+
+    def post(self, ops, layouts):
+        request = RequestFactory().post("/api/cblcad/free-dwg-save/?mode=free-dwg",
+                                        {"ops": json.dumps({"ops": ops, "layouts": layouts}), "target_version": "AC1018", "filename": "new.dwg"})
+        with patch.object(core_views, "_cbl_is_free_dwg_request", return_value=True), \
+                patch.object(core_views, "_cbl_free_dwg_local_find_dwgread_v1", return_value=None):
+            response = core_views.cblcad_free_dwg_save_local_api(request)
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        saved = self.tmp / "saved.dwg"
+        saved.write_bytes(b"".join(response.streaming_content) if response.streaming else response.content)
+        return self.dxf(saved)
+
+    line = {"type": "add_line", "layer": "0", "aci": 256, "linetype": "Continuous", "start": [0, 0, 0], "end": [100, 50, 0]}
+
+    def test_the_first_sheet(self):
+        doc = self.post([self.line, dict(self.line, space="*Paper_Space")], None)
+        self.assertEqual(doc.layout_names_in_taborder(), ["Model", "배치1"])
+        self.assertEqual((len(doc.modelspace().query("LINE")), len(doc.layout("배치1").query("LINE"))), (1, 1))
+        paper = doc.layout("배치1").dxf
+        self.assertEqual((round(paper.paper_width), round(paper.paper_height)), (420, 297))
+
+    def test_the_sheets_are_changed_before_the_first_save(self):
+        doc = self.post([self.line, dict(self.line, space="$NEW1")],
+                        {"update": [{"block": "*Paper_Space", "name": "평면도", "paper": [594, 420]}],
+                         "add": [{"block": "$NEW1", "name": "단면도", "like": "*Paper_Space", "paper": [297, 210]}]})
+        self.assertEqual(doc.layout_names_in_taborder(), ["Model", "평면도", "단면도"])
+        self.assertEqual([len(doc.layout(name).query("LINE")) for name in ("평면도", "단면도")], [0, 1])
 
 
 @skipUnless(EXECUTABLE is not None, "ACadSharp runtime is required")

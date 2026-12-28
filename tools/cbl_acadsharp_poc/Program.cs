@@ -156,6 +156,7 @@ internal static partial class Program
             // Korean AutoCAD does.  ACadSharp has no "ansi_949" entry; its name
             // for KS C 5601 (DWG code page index 40) is "kcs5601".
             document.Header.CodePage = "kcs5601";
+            FirstSheet(document);
             var editReport = opsPath != null && File.Exists(opsPath) ? ApplyOperations(document, opsPath) : null;
             using (var writer = new DwgWriter(temp, document))
             {
@@ -197,6 +198,8 @@ internal static partial class Program
 
         foreach (var operation in operations.EnumerateArray())
         {
+            // What goes on a sheet leaves the model as it is.
+            if (operation.TryGetProperty("space", out var space) && !string.IsNullOrEmpty(space.GetString())) continue;
             if (!operation.TryGetProperty("type", out var typeProperty)) continue;
             var type = typeProperty.GetString() ?? string.Empty;
             if (type.Equals("add_line", StringComparison.OrdinalIgnoreCase) ||
@@ -3019,10 +3022,12 @@ internal static partial class Program
         foreach (var geometry in document.ModelSpace.Entities.OfType<ModelerGeometry>()
                      .Concat(document.BlockRecords.SelectMany(block => block.Entities.OfType<ModelerGeometry>())).Distinct())
         {
-            if (geometry.AcisData != null && geometry.AcisData.Length > 0) continue;
+            // What stands with the entity itself is then an empty body (programs
+            // with the ODA libraries write one): such solids were not shown, and
+            // saved as nothing.
             if (document.DataStorage.TryGetDataByHandle(geometry.Handle, out var data) && data != null && IsSab(data))
             {
-                geometry.AcisData = data;
+                geometry.ReplaceAcisData(data);
                 attached++;
             }
         }

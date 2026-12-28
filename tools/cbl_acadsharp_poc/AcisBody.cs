@@ -441,13 +441,33 @@ internal sealed partial class AcisBody
 
     private static double Turn(double angle) { angle %= 2 * Math.PI; return angle <= 1e-12 ? angle + 2 * Math.PI : angle; }
 
-    // Points of the first spline ("nubs" or "nurbs": degree, closure, knots with
-    // multiplicities, control points) of a curve record, or of the one it refers to.
+    // Points of the first spline of a curve record, or of the one it refers to.
     private List<XYZ>? SplinePoints(Entry curve)
+    {
+        if (!curve.Tokens.Any(t => t.Kind == 'w' && t.Text is "nubs" or "nurbs")) return SharedSpline(curve);
+        if (CurveSpline(curve) is not { } spline) return null;
+        var (degree, knots, points, _) = spline;
+        var result = new List<XYZ>();
+        for (int span = degree; span < knots.Count - degree - 1; span++)
+        {
+            double u0 = knots[span], u1 = knots[span + 1];
+            if (u1 - u0 < 1e-14) continue;
+            const int steps = 12;
+            for (int k = result.Count == 0 ? 0 : 1; k <= steps; k++) result.Add(DeBoor(degree, knots, points, span, u0 + (u1 - u0) * k / steps));
+        }
+        return result.Count > 1 ? result : null;
+    }
+
+    private sealed record Spline(int Degree, List<double> Knots, List<(XYZ P, double W)> Points, bool Rational);
+    private sealed record Sheet(int DegreeU, int DegreeV, List<double> KnotsU, List<double> KnotsV, List<(XYZ P, double W)> Points, bool Rational);
+
+    // The first spline of a curve ("nubs" or "nurbs": degree, closure, knots with multiplicities,
+    // control points), its own or the one it refers to.
+    private Spline? CurveSpline(Entry curve)
     {
         var tokens = curve.Tokens;
         int at = tokens.FindIndex(t => t.Kind == 'w' && t.Text is "nubs" or "nurbs");
-        if (at < 0) return SharedSpline(curve);
+        if (at < 0) return Shared(curve) is { } other && other.Tokens.Any(t => t.Text is "nubs" or "nurbs") ? CurveSpline(other) : null;
         bool rational = tokens[at].Text == "nurbs";
         int i = at + 1;
         double Read() => i < tokens.Count && tokens[i].Kind is 'n' or 'b' ? tokens[i++].Number : throw new InvalidDataException("unknown ACIS spline");
@@ -457,62 +477,110 @@ internal sealed partial class AcisBody
             i++; // open, closed or periodic
             int count = (int)Read();
             if (degree is < 1 or > 25 || count is < 2 or > 100000) return null;
-            var knots = new List<double>();
-            for (int k = 0; k < count; k++)
-            {
-                double value = Read(); int times = (int)Read();
-                // The end knots are written one short.
-                if (k == 0 || k == count - 1) times++;
-                if (times is < 0 or > 30) return null;
-                for (int m = 0; m < times; m++) knots.Add(value);
-            }
+            if (Knots(Read, count) is not { } knots) return null;
             var points = new List<(XYZ P, double W)>();
             for (int k = 0; k < knots.Count - degree - 1; k++)
             {
                 var p = new XYZ(Read(), Read(), Read());
                 points.Add((p, rational ? Read() : 1));
             }
-            var result = new List<XYZ>();
-            for (int span = degree; span < knots.Count - degree - 1; span++)
+            return points.Count > degree ? new(degree, knots, points, rational) : null;
+        }
+        catch (InvalidDataException) { return null; }
+    }
+
+    private static List<double>? Knots(Func<double> read, int count)
+    {
+        var knots = new List<double>();
+        for (int k = 0; k < count; k++)
+        {
+            double value = read(); int times = (int)read();
+            // The end knots are written one short.
+            if (k == 0 || k == count - 1) times++;
+            if (times is < 0 or > 30 || knots.Count > 0 && value < knots[^1]) return null;
+            for (int m = 0; m < times; m++) knots.Add(value);
+        }
+        return knots;
+    }
+
+    // The spline a free surface is kept as beside its recipe ("full nubs": two degrees, two
+    // closures, two singularities, two counts, knots along u and v, control points, u first).
+    private Sheet? SurfaceSpline(Entry surface, int steps = 0)
+    {
+        var tokens = surface.Tokens;
+        int depth = 0;
+        for (int at = 0; at < tokens.Count; at++)
+        {
+            if (tokens[at].Kind == '{') depth++;
+            else if (tokens[at].Kind == '}') depth--;
+            else if (depth == 1 && tokens[at].Kind == 'w' && tokens[at].Text is "nubs" or "nurbs" && ReadSheet(tokens, at) is { } sheet) return sheet;
+        }
+        // One definition leads to the next; a broken file may lead round in a ring.
+        return steps < 20 && Shared(surface) is { } other ? SurfaceSpline(other, steps + 1) : null;
+    }
+
+    private static Sheet? ReadSheet(List<Token> tokens, int at)
+    {
+        bool rational = tokens[at].Text == "nurbs";
+        int i = at + 1;
+        double Read() => i < tokens.Count && tokens[i].Kind == 'n' ? tokens[i++].Number : throw new InvalidDataException("no ACIS spline surface");
+        int Whole(int least, int most) => Read() is var v && v == Math.Floor(v) && v >= least && v <= most ? (int)v : throw new InvalidDataException("no ACIS spline surface");
+        try
+        {
+            int du = Whole(1, 25), dv = Whole(1, 25);
+            i += rational ? 5 : 4; // where the weights run, closures and singularities
+            int nu = Whole(2, 5000), nv = Whole(2, 5000);
+            if (Knots(Read, nu) is not { } ku || Knots(Read, nv) is not { } kv) return null;
+            int across = ku.Count - du - 1, along = kv.Count - dv - 1;
+            if (across <= du || along <= dv || (long)across * along > 200_000) return null;
+            var points = new List<(XYZ P, double W)>(across * along);
+            for (int k = 0; k < across * along; k++)
             {
-                double u0 = knots[span], u1 = knots[span + 1];
-                if (u1 - u0 < 1e-14) continue;
-                const int steps = 12;
-                for (int k = result.Count == 0 ? 0 : 1; k <= steps; k++) result.Add(DeBoor(degree, knots, points, span, u0 + (u1 - u0) * k / steps));
+                var p = new XYZ(Read(), Read(), Read());
+                points.Add((p, rational ? Read() : 1));
             }
-            return result.Count > 1 ? result : null;
+            return new(du, dv, ku, kv, points, rational);
         }
         catch (InvalidDataException) { return null; }
     }
 
     // "{ ref 3 }": the third shared definition ("{ exactcur ...") of the file, from 0.
+    private int Wanted(Entry entry)
+    {
+        int at = entry.Tokens.FindIndex(t => t.Kind == 'w' && t.Text == "ref");
+        return at < 0 || at + 1 >= entry.Tokens.Count || entry.Tokens[at + 1].Kind != 'n' ? -1 : (int)entry.Tokens[at + 1].Number;
+    }
+
     private List<XYZ>? SharedSpline(Entry curve)
     {
-        int at = curve.Tokens.FindIndex(t => t.Kind == 'w' && t.Text == "ref");
-        if (at < 0 || at + 1 >= curve.Tokens.Count || curve.Tokens[at + 1].Kind != 'n') return null;
-        int wanted = (int)curve.Tokens[at + 1].Number;
-        if (!_shared.TryGetValue(wanted, out var spline)) _shared[wanted] = spline = FindSharedSpline(wanted);
+        int wanted = Wanted(curve);
+        if (wanted < 0) return null;
+        if (!_shared.TryGetValue(wanted, out var spline)) _shared[wanted] = spline = Shared(curve) is { } part && part.Tokens.Any(t => t.Text is "nubs" or "nurbs") ? SplinePoints(part) : null;
         return spline;
     }
 
-    private List<XYZ>? FindSharedSpline(int wanted)
+    private List<(Entry Entry, int At)>? _definitions;
+    private Entry? Shared(Entry entry)
     {
-        int index = 0;
-        foreach (var entry in _entries)
-            for (int i = 0; i + 1 < entry.Tokens.Count; i++)
-            {
-                if (entry.Tokens[i].Kind != '{' || entry.Tokens[i + 1].Text == "ref") continue;
-                if (index++ != wanted) continue;
-                var part = new Entry();
-                int depth = 0;
-                for (int k = i; k < entry.Tokens.Count; k++)
-                {
-                    part.Tokens.Add(entry.Tokens[k]);
-                    if (entry.Tokens[k].Kind == '{') depth++; else if (entry.Tokens[k].Kind == '}' && --depth == 0) break;
-                }
-                return part.Tokens.Any(t => t.Kind == 'w' && t.Text == "ref") && !part.Tokens.Any(t => t.Text is "nubs" or "nurbs") ? null : SplinePoints(part);
-            }
-        return null;
+        int wanted = Wanted(entry);
+        if (_definitions == null)
+        {
+            _definitions = new();
+            foreach (var e in _entries)
+                for (int i = 0; i + 1 < e.Tokens.Count; i++)
+                    if (e.Tokens[i].Kind == '{' && e.Tokens[i + 1].Text != "ref") _definitions.Add((e, i));
+        }
+        if (wanted < 0 || wanted >= _definitions.Count) return null;
+        var (home, at) = _definitions[wanted];
+        var part = new Entry();
+        int depth = 0;
+        for (int k = at; k < home.Tokens.Count; k++)
+        {
+            part.Tokens.Add(home.Tokens[k]);
+            if (home.Tokens[k].Kind == '{') depth++; else if (home.Tokens[k].Kind == '}' && --depth == 0) break;
+        }
+        // A definition that only refers to others has no spline of its own.
+        return part.Tokens.Any(t => t.Text is "nubs" or "nurbs") ? part : null;
     }
 
     private static XYZ DeBoor(int degree, List<double> knots, List<(XYZ P, double W)> points, int span, double u)
