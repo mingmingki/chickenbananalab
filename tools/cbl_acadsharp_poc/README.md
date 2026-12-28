@@ -377,6 +377,9 @@ ATTRIB의 330에 INSERT가 아니라 INSERT가 든 블록(모형 공간)을 적�
 - `add_solid {sat}`: 편집기가 만든 ACIS 글자(SAT 208)를 새 3DSOLID로 넣는다. 넣기 전에 `AcisBody`로 다시 읽어 본다.
 - `lift`(transform, add_copy): 솔리드를 행렬이 정한 자리보다 그만큼 더 높이 둔다. `heightScale`(update): 편집기에서 크기를 바꾼
   평면 객체의 높이를 같은 비율로 바꾼다.
+- `info`(add_solid, set_properties, move·transform·add_copy의 `properties`): 솔리드에 적은 정보값. `[[이름, 값], …]`이고 빈 목록이면
+  지운다. 확장데이터 `CBL_INFO`에 항목마다 `{ 이름 값… }`으로 쓴다(코드페이지에 없는 글자는 `\U+XXXX`). `add_copy`가 만든 객체에도
+  옮긴다. `--wires`는 첫 선에 `INFO`(base64 JSON)로 돌려준다. `Program.Info.cs`, `core/test_cad_dwg_solid_info.py`.
 - `core/test_cad_dwg_sheets_solids.py`, `core/test_cad_limits.py`.
 
 ## 도면 코드페이지에 없는 확장데이터 글자 (`acadsharp-xdata-codepage.patch`)

@@ -1962,6 +1962,7 @@ internal static partial class Program
             document.BlockRecords.Add(block);
             copyDimension.Block = block;
         }
+        CopyInfo(document, source, copy);
         (target ?? document.ModelSpace).Entities.Add(copy);
         if (source is Viewport sourceViewport && copy is Viewport copyViewport) FinishViewportCopy(document, sourceViewport, copyViewport, target ?? document.ModelSpace);
         return copy;
@@ -2924,6 +2925,7 @@ internal static partial class Program
             if (Enum.TryParse<LineWeightType>(raw, true, out var parsed)) entity.LineWeight = parsed;
             else if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numeric)) entity.LineWeight = (LineWeightType)numeric;
         }
+        ApplyInfo(document, entity, op);
     }
 
     // Ops carry true colour like DXF group 420 (0xRRGGBB); ACadSharp's
