@@ -245,6 +245,36 @@ class RetainingWallTests(SimpleTestCase):
         self.assertLess(thin["kg"]["wall"], b1["kg"]["wall"])
 
 
+class WallMixTests(SimpleTestCase):
+    """Wall marks labelled on a storey's plan without measured lines (구미공단4: marks on unit plans,
+    rows from 옹벽 배근 일람표 pasted as Excel): each label stands for about one wall piece."""
+
+    def links(self, count=3):
+        found = links()
+        found["plans"].append({"drawing_number": "S-1", "kind": "floor_plan", "section": "101동"})
+        found["schedule_rows"].append([{"levels_text": "B1", "values": {
+            "vertical_bar": "HD16@200", "horizontal_bar": "HD13@200", "thickness": "250"}}])
+        found["marks"].append({"category": "walls", "mark": "W5", "specs": [{"rows": 3}],
+                               "occurrences": [{"plan": 2, "drawing_number": "S-1", "count": count}]})
+        return found
+
+    def test_labels_without_lines_take_their_schedule_bars(self):
+        self.assertEqual([(c, t) for c, _v, t in fr._wall_mix(self.links(), "101동", "S-1", "B1")], [(3, 0.25)])
+        self.assertEqual(fr._wall_mix(self.links(), "101동", "S-2", "B1"), [])  # W1 there is measured: its own run
+        before = {r["key"]: r for r in fr.build_rebar(model(), links())["buildings"][0]["rows"]}["B1"]
+        after = {r["key"]: r for r in fr.build_rebar(model(), self.links())["buildings"][0]["rows"]}["B1"]
+        self.assertGreater(after["kg"]["wall"], before["kg"]["wall"])
+        self.assertTrue(any("벽 부호 3곳" in n and "4m" in n for n in after["notes"]))
+
+    def test_the_labels_never_cover_more_than_the_storey_walls(self):
+        m = model()
+        m["buildings"][0]["plans"][0]["measure"]["area"] = 1.0  # 1 m² of wall: 1000 labels cannot add more
+        many = {r["key"]: r for r in fr.build_rebar(m, self.links(1000))["buildings"][0]["rows"]}["B1"]
+        note = next(n for n in many["notes"] if "벽 부호 1000곳" in n)
+        self.assertIn("(1.0㎡)", note)
+        self.assertFalse(any("부호 없는 벽" in n for n in many["notes"]))
+
+
 class SlabScheduleRebarTests(SimpleTestCase):
     """Slab bars from the slab schedule rows of the marks labelled on the plan above (구미공단4 S-655)."""
 

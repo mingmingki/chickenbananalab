@@ -201,8 +201,9 @@ def _header_tables(texts, claimed, foundation=False):
     for index, (y, h, items) in enumerate(rows):
         keys = [_header_label(t["text"], foundation) for t in items]
         recognized = [k for k in keys if k]
-        if len(recognized) < 3 or not ({"levels", "mark"} & set(recognized)) or any(id(t) in claimed for t in items):
-            continue
+        if len(recognized) < 3 or not ({"levels", "mark"} & set(recognized)) \
+                or any(id(t) in claimed for t, k in zip(items, keys) if k):
+            continue  # (another table's rows at the same height as this header do not hide it)
         band = [(y, h, items)]
         for step in (-1, 1):
             position = index + step
@@ -345,18 +346,20 @@ def _read_header_table(rows, band, left, right, start_key, claimed, foundation=F
         if not data and not any(_center(t) < reach for t in inside):
             continue  # a row of the column group beside this one starts higher up: not this table's end
         if copy and not data and not schedule_mark(" ".join(t["text"] for t in inside if _nearest(columns, _center(t), limit) is mark_column)) \
-                and not any(parse_level_text(t["text"]) for t in inside):
-            continue  # above the copy's first row
+                and not any(parse_level_text(t["text"]) and not re.fullmatch(r"\d{1,3}", _key(t["text"])) for t in inside):
+            continue  # above the copy's first row (a lone "1" of a drawing caption is no floor)
         gap = (last_y - y) if last_y is not None else 0.0
         if gap > (8 if not data else 4) * max(height, h):
             break
-        if any(_label(HEADER_LABELS, t["text"]) for t in inside) and sum(1 for t in inside if _label(HEADER_LABELS, t["text"])) >= 3:
-            break  # the next header below
+        if sum(1 for t in inside if _center(t) < reach and _label(HEADER_LABELS, t["text"])) >= 3:
+            break  # the next header below (a header of the table beside this one is not)
         cells = {}
         for text in inside:
             column = _nearest(columns, _center(text), limit)
             if column is not None:
                 cells.setdefault(column["key"], []).append(text)
+        if not data and not cells:
+            continue  # only texts of a table beside this one at this height: this table's first row is lower
         values = {key: " ".join(t["text"] for t in sorted(found, key=lambda t: t["x"])) for key, found in cells.items()}
         if start_key == "mark" and level_column is not None:
             # a mark column beside floor rows: a mark spans several floor ranges and is written
