@@ -949,8 +949,9 @@ def _complete_frames(rows, evidence, texts):
             continue
         anchors = [inserts]
         for copies in named.values():
-            spacing = _spacing(i["x"] for i in copies) or _spacing(i["y"] for i in copies)
-            if len(copies) >= 2 and spacing and abs(spacing - dx) <= 0.01 * dx:
+            # sheets side by side repeat across, sheets stacked repeat upward: compare like with like
+            across, up = _spacing(i["x"] for i in copies), _spacing(i["y"] for i in copies)
+            if len(copies) >= 2 and ((across and abs(across - dx) <= 0.01 * dx) or (up and abs(up - dy) <= 0.01 * dy)):
                 anchors.insert(0, copies)
         margin = 0.005 * dx
 

@@ -635,7 +635,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
             if stair_area and extras["stair"]:
                 tally.kg["stair"] += stair_area * stair_kg
                 tally.bars["D13|" + grade_of("D13", 13, general_spec)[0]] += stair_area * stair_kg
-                tally.note(f"계단 {stair_area:.0f}㎡는 {stair_kg:g}kg/㎡(D13)로 봤어요")
+                tally.note(f"계단 철근은 계단 평면 1㎡당 {stair_kg:g}kg(D13, 기준층 층고 기준)으로 봤어요")
                 guesses.append(("stair_bars", "계단 철근", said(f"{stair_kg:g}kg/㎡ (D13)", stair_from), stair_area * stair_kg,
                              "추가 항목에서 끌 수 있어요", stair_kg, stair_from == "person"))
 

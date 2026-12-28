@@ -161,6 +161,20 @@ class WallListTests(SimpleTestCase):
         self.assertEqual(cw103[1]["values"]["vertical_bar"], "D10 @300")
         self.assertNotIn("col_7f~15f", tables["W101"]["labels"])
 
+    def test_a_copy_beside_starting_higher_does_not_end_the_list_before_its_first_row(self):
+        # 102동 list: right under the header only the copy beside has a row; the list's first mark is lower
+        out = [text(v, x, 32289) for v, x in (("WALL", 1646), ("층", 3000), ("두께", 4011), ("수직철근", 4885),
+                                               ("CLOSED HOOP", 5774), ("수평철근", 7145))]
+        out += [text("9F ~ 15F", 9921, 32063), text("D10 @450", 11992, 32063),
+                text("W200", 1647, 31875), text("B2 ~ B1", 2773, 31875), text("200", 4024, 31875),
+                text("D10 @250", 4808, 31875), text("D10 @250", 7069, 31875), text("8F", 10163, 31875),
+                text("W201", 1647, 31425), text("B2 ~ 15F", 2773, 31425), text("200", 4024, 31425),
+                text("D13 @200", 4808, 31425), text("D10 @200", 7069, 31425)]
+        tables = {t["mark"]: t for t in qs.read_tables(out)}
+        self.assertTrue({"W200", "W201"} <= set(tables))
+        self.assertEqual(tables["W200"]["rows"][0]["values"]["vertical_bar"], "D10 @250")
+        self.assertEqual(tables["W201"]["rows"][0]["values"]["vertical_bar"], "D13 @200")
+
 
 class WallTypeBeamTests(SimpleTestCase):
     def links(self, unlabelled_mm, measured_mm):
