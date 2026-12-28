@@ -104,6 +104,22 @@ MOBILE_APPS = [
         "box_text": "iPhone·iPad 유아 한글 · 따라 쓰기, 소리 찾기, 낱말 카드, 이야기책 · 무료(전체 이용권 한 번 구매)",
         "box_icon": "가",
     },
+    {
+        "key": "english",
+        "icon": "english",
+        "store_id": "6852311258",
+        "name": "ABCD English",
+        "tagline": "3~6세 영어 놀이 · 알파벳과 첫 단어",
+        "features": [
+            "알파벳 따라 쓰기, 글자 소리 듣기, 단어 만들기",
+            "그림책 읽기, 노래, 색칠, 낱말 놀이 (화면과 음성은 모두 영어)",
+            "전체 이용권: 단어 카드 435개, 그림책 30편, 놀이 10가지, 광고 없음",
+        ],
+        "requires": "iOS 17 이상",
+        "note": "무료 다운로드 · 전체 이용권은 선택 구매(앱 내 구입, 한 번 결제)",
+        "box_text": "iPhone·iPad 유아 영어 · 알파벳 따라 쓰기, 글자 소리, 그림책, 노래 · 무료(전체 이용권 한 번 구매)",
+        "box_icon": "Aa",
+    },
 ]
 
 APP_BY_KEY = {app["key"]: app for app in MOBILE_APPS}
