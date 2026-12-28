@@ -74,7 +74,12 @@ class RebarTests(SimpleTestCase):
         self.assertIn("D22|SD500", one["by_bar"])
         self.assertAlmostEqual(rebar["with_loss_kg"], rebar["net_kg"] * qc.REBAR_WASTE_FACTOR, delta=0.5)
         # the unmarked walls (140 m) run longer than W1 (10 m): the 3D shows the plain wall bars
-        self.assertEqual(one["draw"]["wall_vertical"], {"d": 10, "s": 0.3, "grade": "SD400"})
+        lap10, _ = qc.get_splice_length("D10", None, category="전단벽")
+        self.assertEqual(one["draw"]["wall_vertical"], {"d": 10, "s": 0.3, "grade": "SD400", "lap": round(lap10, 3)})
+        # the laps the takeoff counts, for the 3D to mark: column main bars, beam top and bottom bars
+        self.assertEqual(one["draw"]["stock"], qc.STOCK_BAR_LENGTH_M)
+        self.assertGreater(one["draw"]["column"]["lap"], 0)
+        self.assertGreater(one["draw"]["beam"]["top"]["lap"], one["draw"]["beam"]["bottom"]["lap"] * 0.99)
 
     def test_outer_openings_get_their_bars(self):
         m = model()

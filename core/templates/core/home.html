@@ -5062,12 +5062,12 @@ body.cbl-modal-open {
 </div>
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage.css' %}?v=20261015-cards">
 <link rel="stylesheet" href="{% static 'core/css/quantity_stage_cards.css' %}?v=20261015-cards">
-<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261228-sangsin">
-<script src="{% static 'core/js/quantity_stage.js' %}?v=20261228-sangsin"></script>
+<link rel="stylesheet" href="{% static 'core/css/quantity_deck.css' %}?v=20261229-rebar3d">
+<script src="{% static 'core/js/quantity_stage.js' %}?v=20261229-rebar3d"></script>
 <script src="{% static 'core/js/quantity_deck.js' %}?v=20261120-back"></script>
-<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261228-sangsin"></script>
+<script src="{% static 'core/js/quantity_mass3d.js' %}?v=20261229-rebar3d"></script>
 <script src="{% static 'core/js/quantity_checklist.js' %}?v=20261228-checklist"></script>
-<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261228-sangsin"></script>
+<script src="{% static 'core/js/quantity_plan_edit.js' %}?v=20261229-rebar3d"></script>
 
 <script>
 (function () {
@@ -8909,7 +8909,7 @@ body.cbl-modal-open {
 
   var MASS_LEGEND = {
     mass: [["#facc15", "벽·기둥"], ["#e2e8f0", "슬래브"], ["#fb923c", "보"]],
-    rebar: [["#4ade80", "SD400"], ["#f59e0b", "SD500"], ["#f43f5e", "SD600"], ["#facc15", "아래층 (흐리게)"]],
+    rebar: [["#4ade80", "주근 SD400"], ["#f59e0b", "주근 SD500"], ["#f43f5e", "주근 SD600"], ["#7dd3fc", "띠철근·늑근"], ["#c084fc", "이음"], ["#facc15", "아래층 (흐리게)"]],
     form: [["#38bdf8", "AL폼 수직(내벽)"], ["#a78bfa", "갱폼(외벽 바깥면)"], ["#2dd4bf", "유로폼(지하)"],
            ["#7dd3fc", "AL폼 수평(슬래브)"], ["#fbbf24", "보 거푸집"]]
   };
@@ -9129,7 +9129,8 @@ body.cbl-modal-open {
       await massCard({ eyebrow: "02", label: "Rebar", art: false, wide: true, total: flowSteps(), index: 2 },
         "철근을 입혔어요.",
         "벽은 수직·수평근, 기둥은 주근과 띠철근(위·아래 끝은 더 촘촘히), 보는 상·하부 주근과 늑근, 슬래브는 상·하부근을 일람표 간격으로 그렸어요. " +
-        "색은 강종이에요 (초록 SD400 · 주황 SD500 · 빨강 SD600). 실제 무게는 2D 산출에서 계산해요.");
+        "주근 색은 강종이에요 (초록 SD400 · 주황 SD500 · 빨강 SD600). 띠철근·늑근은 하늘색, 이음은 보라색이에요 (층마다 바닥 위 겹침, 정척보다 긴 보). " +
+        "부재를 누르면 그 철근을 크게 보여 드려요. 실제 무게는 2D 산출에서 계산해요.");
       if (deck) deck.append(host); else flowEl.appendChild(host);
       var info = document.createElement("p");
       info.className = "qd-sub";

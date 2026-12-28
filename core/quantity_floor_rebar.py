@@ -1047,15 +1047,31 @@ def _slab_layers(links, building, above):
     return list(mix[0][1]) if mix else []
 
 
+def _draw_lap(diameter, spec, category, top=False):
+    """The lap the 3D marks on a bar (m), as the takeoff counts it; None when it is left out."""
+    try:
+        length, source = qc.get_splice_length(f"D{diameter}", spec, top_bar=top, category=category)
+    except (TypeError, ValueError):
+        return None
+    if source == qc.EXCLUDED_SOURCE or not length:
+        return None
+    return round(float(length), 3)
+
+
 def _draw_spec(draw, general_spec):
-    """What the 3D draws for a storey: bar spacing (m) and the grade colour of walls, slab, beams."""
-    out = {}
+    """What the 3D draws for a storey: bar spacing (m), the grade colour of walls, slab, beams, and
+    the laps the takeoff counts (columns and wall verticals at every storey, beams past a stock bar)."""
+    out = {"stock": qc.STOCK_BAR_LENGTH_M}
     wall = draw.get("wall") or {}
     for part in ("vertical", "horizontal"):
         bar = _spaced(wall.get(part))
         if bar:
             grade, _known = grade_of(wall.get(part), bar[0], general_spec)
             out["wall_" + part] = {"d": bar[0], "s": bar[1], "grade": grade}
+            if part == "vertical":
+                lap = _draw_lap(bar[0], general_spec, "전단벽")
+                if lap:
+                    out["wall_vertical"]["lap"] = lap
     if wall:
         out["wall_layers"] = wall.get("layers", 2)
     slab = (draw.get("slab") or {}).get("bars") or []
@@ -1084,11 +1100,15 @@ def _draw_spec(draw, general_spec):
         for part in ("top", "bottom"):
             main = counted(beam.get(part), spec_for(beam))
             if main:
-                out["beam"][part] = main
+                lap = _draw_lap(main["d"], spec_for(beam), "보", top=part == "top")
+                out["beam"][part] = dict(main, **({"lap": lap} if lap else {}))
     column = draw.get("column") or {}
     main = counted(column.get("main"), spec_for(column))
     if main:
         out["column"] = dict(main)
+        lap = _draw_lap(main["d"], spec_for(column), "기둥")
+        if lap:
+            out["column"]["lap"] = lap
         end, mid = _spaced(column.get("hoop_end")), _spaced(column.get("hoop_mid"))
         hoop = mid or end
         if hoop:

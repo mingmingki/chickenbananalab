@@ -198,6 +198,7 @@ def review_data(model, takeoff, rebar=None, arch=None, views=None, title="", fee
                          "dry": _num(_wall_area(arch_walls, "dry"), 1), "windows": walls.get("windows"), "doors": walls.get("doors")}
                 if walls else None,
                 "approximate": bool(row.get("approximate")), "notes": (row.get("notes") or [])[:6],
+                **({"draw": bars["draw"]} if isinstance(bars.get("draw"), dict) and bars["draw"] else {}),  # the 3D's bars
                 "plan": picture(plan_view(views, name, level)), "arch_plan": picture(_arch_view(views, name, level, walls)),
             })
         foundation = takeoff_rows.get(name, {}).get("FT")
