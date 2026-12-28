@@ -86,9 +86,9 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
     box-shadow: 0 14px 34px rgba(15, 23, 42, .06); scroll-margin-top: 84px;
   }
   .pd-card--cut  { --app-accent: #6b45df; }
-  .pd-card--pdf  { --app-accent: #d83b34; }
-  .pd-card--ss   { --app-accent: #43a15f; }
-  .pd-card--zip  { --app-accent: #41a88d; }
+  .pd-card--pdf  { --app-accent: #d9261f; }
+  .pd-card--ss   { --app-accent: #2a45d8; }
+  .pd-card--zip  { --app-accent: #0f7f5b; }
   .pd-card--view { --app-accent: #f0b319; }
 
   .pd-info { display: flex; gap: 22px; min-width: 0; }
@@ -104,7 +104,16 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
     display: flex; align-items: center; justify-content: center; min-height: 32px;
     background: var(--app-accent); color: #fff; font-size: 19px; font-weight: 900; letter-spacing: -.02em;
   }
-  .pd-info-body { min-width: 0; }
+  .pd-pc-icon { flex: 0 0 96px; width: 96px; height: 96px; filter: drop-shadow(0 6px 12px rgba(15, 23, 42, .16)); }
+  .pd-info-body { min-width: 0; flex: 1 1 auto; }
+  .pd-side { min-width: 0; }
+  .pd-shot { margin: 0 0 16px; border: 1px solid #e3e9ed; border-radius: 16px; overflow: hidden; background: #eef2f4; }
+  .pd-shot img { display: block; width: 100%; height: auto; }
+  .pd-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 -4px; font-size: 15px; font-weight: 900; }
+  .pd-new { padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--app-accent) 13%, #fff); color: var(--app-accent); font-size: 12px; font-weight: 800; }
+  .pd-more { margin-top: 14px; }
+  .pd-more summary { cursor: pointer; color: var(--pd-sub); font-size: 14px; font-weight: 800; }
+  .pd-more .pd-features { margin-top: 10px; }
   .pd-name { font-size: 24px; font-weight: 900; letter-spacing: -.03em; line-height: 1.25; }
   .pd-desc { margin-top: 6px; color: var(--pd-sub); font-size: 15px; font-weight: 700; }
   .pd-features { display: grid; gap: 7px; margin-top: 16px; }
@@ -218,6 +227,11 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
     .pd-card { padding: 20px; border-radius: 20px; }
     .pd-info { gap: 16px; }
     .pd-icon { flex-basis: 72px; width: 72px; border-radius: 18px; }
+    .pd-pc-icon { flex-basis: 72px; width: 72px; height: 72px; }
+    .pd-info--pc { display: block; }
+    .pd-info--pc .pd-pc-icon { float: left; margin: 0 16px 14px 0; }
+    .pd-info--pc .pd-name { padding-top: 8px; }
+    .pd-info--pc .pd-kind { clear: left; margin-top: 0; }
     .pd-app-icon { flex-basis: 72px; width: 72px; height: 72px; border-radius: 17px; }
     .pd-icon-top { padding: 7px; }
     .pd-icon-top img { width: 42px; height: 42px; }
@@ -290,7 +304,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
             <rect x="282" y="186" width="66" height="26" rx="13" fill="#1d64f2"/>
             <path d="M315 192v12m-6-5 6 6 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
-            <rect x="94" y="234" width="40" height="40" rx="11" fill="#43a15f"/>
+            <rect x="94" y="234" width="40" height="40" rx="11" fill="#2a45d8"/>
             <text x="114" y="259" font-family="sans-serif" font-size="12" font-weight="900" fill="#fff" text-anchor="middle">SS</text>
             <rect x="146" y="240" width="88" height="10" rx="5" fill="#94a3b8"/>
             <rect x="146" y="258" width="62" height="8" rx="4" fill="#cbd5e1"/>
@@ -354,15 +368,32 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
       <div class="pd-cards">
         {% for program in programs %}
         <article class="pd-card pd-card--{{ program.icon }}" id="pd-{{ program.icon }}">
-          <div class="pd-info">
+          <div class="pd-info{% if program.mac_new %} pd-info--pc{% endif %}">
+            {% if program.app_icon %}
+            <img class="pd-pc-icon" src="{% static program.app_icon %}?v=1" alt="" width="96" height="96">
+            {% else %}
             <div class="pd-icon" aria-hidden="true">
               <div class="pd-icon-top"><img src="{% static 'core/images/abchickend_mark.png' %}?v=3" alt="" width="58" height="58" loading="lazy"></div>
               <div class="pd-icon-label">{{ program.label }}</div>
             </div>
+            {% endif %}
             <div class="pd-info-body">
               <h3 class="pd-name">{{ program.name }}</h3>
               <p class="pd-desc">{{ program.description }}</p>
-              {% if program.features %}
+              {% if program.mac_new %}
+              <h4 class="pd-kind">Mac {{ program.mac_new.version }} <span class="pd-new">새로 만들었어요</span></h4>
+              <ul class="pd-features">
+                {% for feature in program.mac_new.features %}<li>{{ feature }}</li>{% endfor %}
+              </ul>
+              {% if program.features and program.has_windows %}
+              <details class="pd-more">
+                <summary>Windows 기능 보기</summary>
+                <ul class="pd-features">
+                  {% for feature in program.features %}<li>{{ feature }}</li>{% endfor %}
+                </ul>
+              </details>
+              {% endif %}
+              {% elif program.features %}
               <ul class="pd-features">
                 {% for feature in program.features %}<li>{{ feature }}</li>{% endfor %}
               </ul>
@@ -370,6 +401,10 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
             </div>
           </div>
 
+          <div class="pd-side">
+          {% if program.mac_new %}
+          <figure class="pd-shot"><img src="{% static program.mac_new.shot %}?v=1" alt="{{ program.mac_new.shot_alt }}" width="1200" height="780" loading="lazy" decoding="async"></figure>
+          {% endif %}
           <div class="pd-platforms">
             {% for item in program.platforms %}
             <section class="pd-platform" aria-label="{{ program.name }} {{ item.label }}용">
@@ -406,6 +441,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
                   <span>{{ item.download_count }}회 다운로드</span>
                 </div>
                 {% if item.note %}<div class="pd-note">{{ item.note }}</div>{% endif %}
+                {% if item.requires %}<div class="pd-note">{{ item.requires }}</div>{% endif %}
               {% else %}
                 <div class="pd-waiting">관리자 업로드 대기</div>
               {% endif %}
@@ -420,6 +456,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
               {% endif %}
             </section>
             {% endfor %}
+          </div>
           </div>
         </article>
         {% endfor %}

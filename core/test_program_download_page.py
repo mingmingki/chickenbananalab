@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from .mobile_apps import MOBILE_APPS
 from .models import ProgramDownload
 from .post_tools_models import PostToolClick
-from .program_downloads import _ensure_programs, _version_from_filename
+from .program_downloads import PROGRAM_DEFINITIONS, _ensure_programs, _version_from_filename
 from .site_language import EN_TEXT
 
 MEDIA_ROOT = tempfile.mkdtemp(prefix="program-download-page-")
@@ -177,3 +177,40 @@ class ProgramDownloadPageTests(TestCase):
         self.assertEqual(_version_from_filename("ChickenBananaLabSS_v1.4.2_macOS_arm64.dmg"), "v1.4.2")
         self.assertEqual(_version_from_filename("ChickenBananaLabZIP_Setup_v1.2.1.exe"), "v1.2.1")
         self.assertEqual(_version_from_filename("tool.exe"), "")
+
+    def test_new_mac_edition_shows_its_own_features_logo_and_picture(self):
+        old = self.page()
+        self.assertNotIn("새로 만들었어요", old)          # 1.x file: old text only
+        self.assertIn("암호가 걸린 PDF 열기", old)
+        for key, stem in (("pdf", "PDF"), ("ss", "SS"), ("zip", "ZIP")):
+            program = ProgramDownload.objects.get(slug=f"chickenbananalab-{key}")
+            program.mac_file.save(f"ABCHICKEND_{stem}_v2.0.0_macOS_universal.dmg", ContentFile(b"x" * 2048), save=False)
+            program.windows_file.save(f"ChickenBananaLab{stem}_Setup_v1.2.2.exe", ContentFile(b"y"), save=False)
+            program.mac_is_public = program.windows_is_public = True
+            program.save()
+        html = self.page()
+        self.assertEqual(html.count("새로 만들었어요"), 3)
+        self.assertEqual(html.count("Windows 기능 보기"), 3)
+        self.assertEqual(html.count("macOS 14 이상"), 3)
+        self.assertIn("Apple 실리콘·Intel Mac 공용", html)
+        self.assertIn("ABCHICKEND_PDF_v2.0.0_macOS_universal.dmg", html)
+        self.assertIn("v2.0.0", html)
+        for definition in PROGRAM_DEFINITIONS:
+            new = definition.get("mac_new")
+            if not new:
+                continue
+            for path in (definition["app_icon"], new["shot"]):
+                self.assertIn(path, html)
+                self.assertIsNotNone(finders.find(path), path)
+            for text in (*new["features"], new["requires"], new["shot_alt"], "새로 만들었어요", "Windows 기능 보기", "Apple 실리콘·Intel Mac 공용"):
+                self.assertIn(text, html)
+                self.assertIn(text, EN_TEXT)
+
+    def test_new_mac_text_waits_for_a_public_new_file(self):
+        pdf = ProgramDownload.objects.get(slug="chickenbananalab-pdf")
+        pdf.mac_file.save("ABCHICKEND_PDF_v2.0.0_macOS_universal.dmg", ContentFile(b"x"), save=False)
+        pdf.mac_is_public, pdf.windows_is_public = False, True
+        pdf.save()
+        html = self.page()
+        self.assertNotIn("새로 만들었어요", html)
+        self.assertIn("암호가 걸린 PDF 열기", html)

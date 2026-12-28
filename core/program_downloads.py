@@ -14,6 +14,7 @@ from .models import ProgramDownload
 
 
 # icon/label/features는 /program/download/ 페이지에서만 쓴다(DB에 넣지 않는다).
+# app_icon: 새 로고 그림. mac_new: 새로 만든 Mac판(버전 since 이상 파일이 올라왔을 때만)의 설명과 화면.
 PROGRAM_DEFINITIONS = [
     {
         "slug": "chickenbananalab-cut",
@@ -31,6 +32,21 @@ PROGRAM_DEFINITIONS = [
         "order": 20,
         "icon": "pdf",
         "label": "PDF",
+        "app_icon": "core/images/programs/pdf.webp",
+        "mac_new": {
+            "since": 2,
+            "requires": "macOS 14 이상",
+            "shot": "core/images/programs/pdf-shot.webp",
+            "shot_alt": "Mac용 ABCHICKEND PDF 2.0 화면",
+            "features": [
+                "형광펜·밑줄·메모·펜·도형, 서명과 도장 그림 넣기",
+                "페이지 순서 바꾸기, 삭제, 회전, 다른 PDF 끼워 넣기",
+                "여러 PDF 합치기, 나누기, 용량 줄이기",
+                "스캔한 문서의 글자를 읽어 검색되게 만들기 (한글·영어)",
+                "암호 걸기·풀기, 워터마크, 쪽 번호",
+                "여러 문서를 탭으로 열기, 다크 모드",
+            ],
+        },
         "features": [
             "페이지 썸네일, 확대·축소, 회전",
             "PDF 안의 글자 검색과 인쇄",
@@ -46,6 +62,21 @@ PROGRAM_DEFINITIONS = [
         "order": 30,
         "icon": "ss",
         "label": "SS",
+        "app_icon": "core/images/programs/ss.webp",
+        "mac_new": {
+            "since": 2,
+            "requires": "macOS 14 이상",
+            "shot": "core/images/programs/ss-shot.webp",
+            "shot_alt": "Mac용 ABCHICKEND SS 2.0 화면",
+            "features": [
+                "영역·창·전체 화면 캡처, 스크롤되는 긴 화면 이어 붙이기",
+                "캡처한 그림에 화살표·글자·번호·모자이크 넣기, 자르기",
+                "화면 속 글자를 읽어 복사하기, 색 뽑기",
+                "컴퓨터 소리와 마이크를 함께 담는 녹화, 일시 정지",
+                "녹화하면서 화면에 그리기, 클릭한 곳 표시",
+                "녹화한 영상 앞뒤 자르기, GIF로 저장",
+            ],
+        },
         "features": [
             "전체 화면, 선택 영역, 창 단위 캡처",
             "전체 화면, 영역, 창 녹화",
@@ -61,6 +92,21 @@ PROGRAM_DEFINITIONS = [
         "order": 40,
         "icon": "zip",
         "label": "ZIP",
+        "app_icon": "core/images/programs/zip.webp",
+        "mac_new": {
+            "since": 2,
+            "requires": "macOS 14 이상",
+            "shot": "core/images/programs/zip-shot.webp",
+            "shot_alt": "Mac용 ABCHICKEND ZIP 2.0 화면",
+            "features": [
+                "ZIP, 7Z, TAR 계열 등 7가지 형식으로 압축",
+                "ZIP, 7Z, RAR, TAR, LZH, CAB, ISO 등 풀기",
+                "윈도우에서 만든 압축 파일의 깨진 한글 이름 바로잡기",
+                "풀지 않고 안을 보고, 필요한 파일만 꺼내기",
+                "암호 압축(AES-256)과 나눠 담기",
+                "Finder 오른쪽 클릭 메뉴에서 바로 압축·풀기",
+            ],
+        },
         "features": [
             "ZIP, TAR, TGZ, TBZ2 압축 만들기",
             "ZIP, JAR, TAR 계열 압축 풀기",
@@ -433,6 +479,18 @@ def _platform_note(platform, filename):
     return ""
 
 
+def _mac_new(definition, platforms):
+    """새로 만든 Mac판이 실제로 올라와 있을 때만 그 설명을 쓴다."""
+    new = definition.get("mac_new")
+    mac = next((item for item in platforms if item["platform"] == "mac" and item["has_file"]), None)
+    if not new or not mac or not mac["version"]:
+        return None
+    if int(mac["version"][1:].split(".")[0]) < new["since"]:
+        return None
+    mac["requires"] = new["requires"]
+    return {**new, "version": ".".join(mac["version"].split(".")[:2])}
+
+
 def _page_platform(program, platform, is_staff):
     file_field = getattr(program, _file_attr(platform))
     payload = _file_payload(
@@ -482,6 +540,9 @@ def program_download_page(request):
             "icon": definition.get("icon", "zip"),
             "label": definition.get("label", "APP"),
             "features": definition.get("features", []),
+            "app_icon": definition.get("app_icon", ""),
+            "mac_new": _mac_new(definition, platforms),
+            "has_windows": any(item["platform"] == "windows" for item in platforms),
             "platforms": platforms,
             "download_total": sum(item["download_count"] for item in platforms),
         })
