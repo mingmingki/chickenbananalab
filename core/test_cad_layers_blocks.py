@@ -477,7 +477,7 @@ class CadLayerBlockWiringTests(SimpleTestCase):
         self.assertIn("window.cblOwnBlocksV1 = clone(st.ownBlocks || {});", self.html)
         # The blocks made in the previous drawing are not offered in the opened one.
         self.assertIn("// opened DWG's own blocks are listed from its references.\n    try { window.blocks = {}; } catch(e) {}", self.html)
-        resets = "window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;"
+        resets = "window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;"
         self.assertEqual(self.html.count("window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};" + resets), 2)
         self.assertIn("window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];" + resets, self.html)
 

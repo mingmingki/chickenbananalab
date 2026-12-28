@@ -10558,8 +10558,6 @@ def cblcad_free_dwg_save_local_api(request):
         return _cbl_JsonResponse({"ok": False, "error": f"편집 명령이 올바르지 않습니다: {exc}"}, status=400)
     try:
         layout_changes = _cbl_free_dwg_layout_changes_v1(operations_payload.get("layouts") if isinstance(operations_payload, dict) else None)
-        if layout_changes and upload is None and local_source_path is None:
-            raise _CBLFreeDwgSaveValidationError("저장 검증 실패: 배치를 바꿀 원본 도면이 없습니다.")
     except _CBLFreeDwgSaveValidationError as exc:
         return _cbl_JsonResponse({"ok": False, "oda_executed": False, "error": str(exc)}, status=400,
                                  json_dumps_params={"ensure_ascii": False})
@@ -10605,6 +10603,13 @@ def cblcad_free_dwg_save_local_api(request):
                 original = prepared
                 ops = [dict(op, space=layout_names[op["space"]]) if isinstance(op, dict) and op.get("space") in layout_names else op for op in ops]
                 return prepared_json
+            has_source = upload is not None or local_source_path is not None
+            if not has_source and layout_changes:
+                # Sheets are changed in a drawing that is there: an empty one first.
+                blank = _cbl_acadsharp_run_v1([str(executable), "--create", str(original), "AC1018"], timeout=300)
+                if blank.returncode != 0 or not original.is_file():
+                    raise RuntimeError("새 도면을 만들지 못했습니다.")
+                has_source = True
             if upload is not None:
                 original.write_bytes(b"".join(upload.chunks()))
                 if original.stat().st_size < 1024:
@@ -10619,8 +10624,9 @@ def cblcad_free_dwg_save_local_api(request):
                     operations_payload["ops"] = ops
                 else:
                     operations_payload = ops
-            elif local_source_path is not None:
-                _cbl_shutil.copyfile(local_source_path, original)
+            elif has_source:
+                if local_source_path is not None:
+                    _cbl_shutil.copyfile(local_source_path, original)
                 if original.stat().st_size < 1024:
                     raise ValueError("원본 DWG가 비어 있거나 비정상적으로 작습니다.")
                 original_for_ops = with_new_sheets(_cbl_free_dwg_save_local_json_v1(original, dwgread))
@@ -10633,7 +10639,7 @@ def cblcad_free_dwg_save_local_api(request):
             ops_path.write_text(_cbl_json.dumps(operations_payload, ensure_ascii=False), encoding="utf-8")
             reread_metadata = temp_root / "saved_metadata.json"
             restore_json = None
-            if upload is not None or local_source_path is not None:
+            if has_source:
                 command = [str(executable), str(original), str(output), "AC1018", str(ops_path),
                            "--reread-metadata", str(reread_metadata)]
                 if restores:
@@ -10673,7 +10679,7 @@ def cblcad_free_dwg_save_local_api(request):
                               original, output, dwgread, ops, acad_report, original_json=original_for_ops,
                               saved_json=None if dwgread else _cbl_free_dwg_reread_metadata_json_v1(reread_metadata),
                               restore_json=restore_json)
-                          if upload is not None or local_source_path is not None else {
+                          if has_source else {
                               "before_entities": 0,
                               "after_entities": int((acad_report.get("reread") or {}).get("EntityTotal", 0)),
                               "before_counts": {},

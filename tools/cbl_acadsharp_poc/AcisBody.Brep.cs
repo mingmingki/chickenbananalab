@@ -5,13 +5,14 @@ using CSMath;
 namespace CblAcadSharpPoc;
 
 // A solid as exact faces and edges for the editor, which joins and cuts solids itself:
-//   {"m":[turn (9), place (3), scale],"V":[x,y,z,...],"E":[[a,b] or [a,b,centre,normal,major,ratio,t0,t1]],
+//   {"m":[turn (9), place (3), scale],"V":[x,y,z,...],"E":[[a,b] or [a,b,centre,normal,major,ratio,t0,t1] or
+//         [a,b,"b",degree,[knots],[points],[weights] or 0, 1 when the edge runs against it, 1 when two faces cross in it]],
 //    "S":[["p",point,normal] | ["c",centre,axis,major,ratio,sine,cosine] | ["s",centre,radius] |
-//         ["t",centre,axis,major,minor]],"F":[[surface,1 or -1,[edge+1, minus: against it],...]]}
+//         ["t",centre,axis,major,minor] | ["n",degree u,degree v,[knots u],[knots v],[points, u first],[weights] or 0]],"F":[[surface,1 or -1,[edge+1, minus: against it],...]]}
 // with every point in the body's own place.  A tip of a cone has no loop here.
 internal sealed partial class AcisBody
 {
-    private const int MostFaces = 4000;
+    private const int MostFaces = 12_000;
 
     // Null when a face or an edge is of a kind the editor does not calculate with.
     public string? Brep(out string? why)
@@ -64,7 +65,7 @@ internal sealed partial class AcisBody
                 case "sphere-surface" when v.Length >= 4 && v[3] != 0:
                     if (v[3] < 0) side = -side;
                     text = Join("s", new[] { v[0], v[1], v[2], Math.Abs(v[3]) }); break;
-                case "torus-surface" when v.Length >= 8 && v[6] > Math.Abs(v[7]) && v[7] != 0:
+                case "torus-surface" when v.Length >= 8 && v[6] > -Math.Abs(v[7]) && v[7] != 0:
                     if (v[7] < 0) side = -side;
                     text = Join("t", new[] { v[0], v[1], v[2], v[3], v[4], v[5], v[6], Math.Abs(v[7]) }); break;
                 case "cone-surface" when v.Length >= 10:
@@ -75,8 +76,14 @@ internal sealed partial class AcisBody
                     // The surface looks to the axis when the cosine is negative.
                     if (cosine < 0) { side = -side; cosine = -cosine; sine = -sine; }
                     if (Math.Abs(sine) < 1e-12) { sine = 0; cosine = 1; }
-                    if (v[9] <= 0 || sine != 0 && Math.Abs(v[9] - 1) > 1e-9) { why = "oval cone"; return null; }
+                    if (v[9] <= 0) { why = "cone"; return null; }
                     text = Join("c", v[..10].Append(sine).Append(cosine)); break;
+                }
+                case "spline-surface" when SurfaceSpline(surface) is { } sheet:
+                {
+                    // Turned over, it looks to its other side.
+                    if (surface.Tokens.FirstOrDefault(t => t.Kind is 'b' or '{') is { Kind: 'b', Number: 1 }) side = -side;
+                    text = $"[\"n\",{sheet.DegreeU},{sheet.DegreeV},[{List(sheet.KnotsU)}],[{List(sheet.KnotsV)}],[{Points(sheet.Points)}],{Weights(sheet.Points, sheet.Rational)}]"; break;
                 }
                 default: why = surface.Name; return null;
             }
@@ -115,6 +122,12 @@ internal sealed partial class AcisBody
                             double from = Angle(points[a]), to = a == b ? from + 2 * Math.PI : from + Turn(Angle(points[b]) - from);
                             line = $"[{a},{b},{string.Join(',', new[] { c.X, c.Y, c.Z, n.X, n.Y, n.Z, major.X, major.Y, major.Z, ratio, from, to }.Select(Number))}]";
                         }
+                        else if (curve.Name == "intcurve-curve" && CurveSpline(curve) is { } spline)
+                        {
+                            bool turned = curve.Tokens.FirstOrDefault(t => t.Kind is 'b' or '{') is { Kind: 'b', Number: 1 };
+                            bool crossing = curve.Tokens.Any(t => t.Kind == 'w' && t.Text == "surfintcur");
+                            line = $"[{a},{b},\"b\",{spline.Degree},[{List(spline.Knots)}],[{Points(spline.Points)}],{Weights(spline.Points, spline.Rational)},{(back != turned ? 1 : 0)},{(crossing ? 1 : 0)}]";
+                        }
                         else { why = curve.Name; return null; }
                         E.Add(line);
                         edges[edge] = number = E.Count - 1;
@@ -132,6 +145,9 @@ internal sealed partial class AcisBody
         if (all.Contains("NaN", StringComparison.Ordinal) || all.Contains("Infinity", StringComparison.Ordinal)) { why = "numbers"; return null; }
         return all;
 
+        static string List(IEnumerable<double> values) => string.Join(',', values.Select(Number));
+        static string Points(IEnumerable<(XYZ P, double W)> points) => List(points.SelectMany(p => new[] { p.P.X, p.P.Y, p.P.Z }));
+        static string Weights(IEnumerable<(XYZ P, double W)> points, bool rational) => rational ? "[" + List(points.Select(p => p.W)) + "]" : "0";
         static string Join(string kind, IEnumerable<double> values) => "[\"" + kind + "\"," + string.Join(',', values.Select(Number)) + "]";
     }
 }

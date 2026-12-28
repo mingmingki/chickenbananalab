@@ -53,6 +53,18 @@ internal static partial class Program
         return new { type = "add_layout", block = layout.AssociatedBlock.Name, name = layout.Name };
     }
 
+    // The sheet a new drawing starts with, as the editor shows it before the first save.
+    private static void FirstSheet(CadDocument document)
+    {
+        var layout = document.Layouts!.First(x => x.IsPaperSpace);
+        string before = layout.Name;
+        layout.Name = "배치1";
+        CurrentTab(document, before, layout.Name);
+        foreach (var frame in layout.AssociatedBlock.Entities.OfType<Viewport>().ToList()) layout.AssociatedBlock.Entities.Remove(frame);
+        SetPaper(layout, 420, 297);
+        EnsureSheetFrame(layout.AssociatedBlock);
+    }
+
     // "paper": [width, height] in millimetres.  The page setup becomes that of the PDF
     // printer every AutoCAD has: the names of papers belong to a printer.
     private static void SetPaper(Layout layout, JsonElement op)
@@ -60,7 +72,12 @@ internal static partial class Program
         if (!op.TryGetProperty("paper", out var paper) || paper.ValueKind != JsonValueKind.Array) return;
         var size = paper.EnumerateArray().Select(x => x.GetDouble()).ToArray();
         if (size.Length != 2 || size.Any(x => !(x >= 50 && x <= 5000))) throw new InvalidDataException("paper without a size");
-        double width = size[0], height = size[1], small = Math.Min(width, height);
+        SetPaper(layout, size[0], size[1]);
+    }
+
+    private static void SetPaper(Layout layout, double width, double height)
+    {
+        double small = Math.Min(width, height);
         var series = small switch { 841 => "A0", 594 => "A1", 420 => "A2", 297 => "A3", 210 => "A4", _ => null };
         layout.SystemPrinterName = "DWG To PDF.pc3";
         layout.PaperSize = series == null ? FormattableString.Invariant($"UserDefinedMetric ({width:F2} x {height:F2}MM)") : FormattableString.Invariant($"ISO_full_bleed_{series}_({width:F2}_x_{height:F2}_MM)");

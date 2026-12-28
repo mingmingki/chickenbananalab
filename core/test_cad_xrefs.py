@@ -198,7 +198,7 @@ class CadExternalReferencePageTests(SimpleTestCase):
         html, _ = self.script()
         keys = html[html.index("CBL_FREE_DWG_DOCUMENT_KEYS_V1=["):]
         self.assertIn("'CBL_FREE_DWG_XREFS_V1'", keys[:keys.index("]")])
-        self.assertEqual(html.count("window.CBL_FREE_DWG_SHEETS_V1=null;"), html.count("window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;"))
+        self.assertEqual(html.count("window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;"), html.count("window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;"))
 
     def test_reading_a_reference_does_not_use_the_open_drawing(self):
         # parseDXF puts the layers of what it reads into the open drawing.

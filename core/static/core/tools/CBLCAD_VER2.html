@@ -7140,14 +7140,13 @@ window.cblBuildFullDxfBlockSnapIndexV1=cblBuildFullDxfBlockSnapIndexV1;
 window.cblInstallFullDxfBlockSnapV1=cblInstallFullDxfBlockSnapV1;
 
 // ===== FILE =====
-function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;if(window.cblSheetViewV1)window.cblSheetViewV1.close();shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
-function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(window.cblSheetViewV1)window.cblSheetViewV1.close();window.cblSolidsV1.unpack(d.solids);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
-window.cblWholeRefuseV1=function(){
- var list=(window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes||[];
- if(!list.some(function(s){return s&&s.cblWholeV1;}))return false;
- alert('이 도면은 큰 블록이 많아 .wcd로 저장하면 내용이 빠집니다. DWG나 DXF로 저장해 주세요.');return true;
-};
-function fileSave(){if(window.cblWholeRefuseV1())return;var d=JSON.stringify({shapes:(window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},solids:window.cblSolidsV1.pack((window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,blocks,window.cblOwnBlocksV1),v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
+function fileNew(){if(!confirm('새 파일? 저장되지 않은 내용이 사라집니다.'))return;if(window.cblSheetViewV1)window.cblSheetViewV1.close();shapes=[];sel=[];hist=[];hIdx=-1;layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];actLay=1;blocks={};curFile='untitled.wcd';if(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true){window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBL_FREE_DWG_CURRENT_FILENAME='';}saveH();updUI();updLayers();updBlkList();requestCadRenderV1();}
+function fileOpen(){var inp=document.createElement('input');inp.type='file';inp.accept='.wcd,.json';inp.onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var d=JSON.parse(ev.target.result);if(d.dwg&&d.dwg.data){window.cblWcdV1.open(d,f.name);return;}if(window.cblSheetViewV1)window.cblSheetViewV1.close();window.cblSolidsV1.unpack(d.solids);shapes=d.shapes||[];layers=d.layers||[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];blocks=d.blocks||{};window.cblOwnBlocksV1=d.ownBlocks||{};actLay=1;curFile=f.name;saveH();updUI();updLayers();updBlkList();setTimeout(zoomFit,50);setHint('열기 완료: '+f.name+' ('+shapes.length+'개)');}catch(err){alert('파일 오류: '+err.message);}};r.readAsText(f);};inp.click();}
+function fileSave(){
+ if(window.cblWcdV1.whole())return window.cblWcdV1.save(curFile.replace(/\.[^.]+$/,'')+'.wcd',filePlainSaveV1);
+ filePlainSaveV1();
+}
+function filePlainSaveV1(){var d=JSON.stringify({shapes:(window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,layers:layers,blocks:blocks,ownBlocks:window.cblOwnBlocksV1||{},solids:window.cblSolidsV1.pack((window.cblSpacesV1&&window.cblSpacesV1.model()||window).shapes,blocks,window.cblOwnBlocksV1),v:'4'},null,2);var b=new Blob([d],{type:'application/json'});var u=URL.createObjectURL(b);var a=document.createElement('a');a.href=u;a.download=curFile.replace(/\.[^.]+$/,'')+'.wcd';a.click();URL.revokeObjectURL(u);setHint('저장 완료');}
 function fileSaveAs(){var n=prompt('파일 이름:',curFile.replace(/\.[^.]+$/,'')||'untitled');if(!n)return;curFile=n+'.wcd';fileSave();}
 // new, open, save, saveAs: the DWG file commands of the page; without them the old .wcd ones.
 function cblFileCommandV1(kind){
@@ -8700,6 +8699,8 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
    return;
   }
 
+  if (data.dwg && data.dwg.data) { window.cblWcdV1.open(data, data.name || data.fileName); return; }
+
   window.cblSolidsV1.unpack(data.solids);
   setShapes(data.shapes || data.objects || []);
   setLayers(data.layers || []);
@@ -8734,7 +8735,7 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
  };
 
  window.cblBottomSaveJSON = function(){
-  if (window.cblWholeRefuseV1()) return;
+  if (window.cblWcdV1.whole()) return window.cblWcdV1.save(safeName(getBaseName(), 'wcd'), function(name){ downloadText(name, serializeJSON(), 'application/json;charset=utf-8'); });
   var name = safeName(getBaseName(), 'wcd');
   downloadText(name, serializeJSON(), 'application/json;charset=utf-8');
   hint('CBL JSON 저장 완료: ' + name);
@@ -40103,7 +40104,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   window.cblFreeDwgDetachSourceV1=function(name,options){
     try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
     var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
-    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
+    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1=null;window.CBL_FREE_DWG_CURRENT_BUFFER_V1=null;window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
     window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME=dwgName;window.CBLCAD_V29_ORIGINAL_FILE_NAME=dwgName;
@@ -41753,6 +41754,26 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(!parts.length)return '';
     return 'DXF에는 '+parts.join(', ')+'를 쓰지 못했습니다(무료 변환기의 DXF 형식이 지원하지 않음). DWG로 저장하면 그대로 남습니다.';
   }
+  // The drawing as it is now, as the bytes of a DWG; its file and its state stay.
+  window.cblFreeDwgBytesV1=async function(){
+    if(window.CBL_FREE_DWG_SAVE_BLOCKED_V1)throw new Error(String(window.CBL_FREE_DWG_SAVE_BLOCKED_V1));
+    if(freeDwgSaveInFlightV1)throw new Error('다른 저장이 끝난 뒤 다시 해 주세요.');
+    freeDwgSaveInFlightV1=true;
+    try{
+      var pack=buildOps(),source=window.CBLCAD_V29_LAST_DWG_FILE,layouts=window.cblSpacesV1&&window.cblSpacesV1.changes()||undefined;
+      if(source instanceof File&&!pack.ops.length&&!(pack.textStyles||[]).length&&!layouts)return new Uint8Array(await source.arrayBuffer());
+      var fd=new FormData();
+      fd.append('target_version','AC1018');fd.append('filename','project.dwg');fd.append('download_name','project.dwg');
+      fd.append('delivery','binary');fd.append('ops',JSON.stringify({ops:pack.ops,textStyles:pack.textStyles||[],layouts:layouts}));
+      if(source instanceof File)fd.append('original_dwg',source,source.name||'drawing.dwg');
+      if(pack.ops.some(function(o){return o&&o.fromOpened===true;})&&window.CBL_FREE_DWG_OPENED_FILE_V1 instanceof File)fd.append('restore_dwg',window.CBL_FREE_DWG_OPENED_FILE_V1,'opened.dwg');
+      var res=await fetch('/api/cblcad/free-dwg-save/?mode=free-dwg',{method:'POST',body:fd,credentials:'same-origin'});
+      if(!res.ok){var ep=null;try{ep=await res.json();}catch(_jsonError){}throw new Error(ep&&ep.error?String(ep.error):('HTTP '+res.status));}
+      var bytes=new Uint8Array(await res.arrayBuffer());
+      if(String.fromCharCode.apply(null,bytes.subarray(0,6))!=='AC1018')throw new Error('도면을 만들지 못했습니다.');
+      return bytes;
+    }finally{resetFreeDwgSaveStateV1();}
+  };
   // "DXF 저장": the same ops as a DWG save, sent with delivery=dxf; the server
   // validates the DWG and returns it as DXF (blocks, dimensions, styles and
   // Korean text kept).  The drawing's file, handle and save baseline stay as
@@ -41912,7 +41933,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
     try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
@@ -42698,14 +42719,17 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 //   {at:[x,y,z], V:[[x,y,z]], E:[{a,b,c}], F:[{s,o,l}], S:[surface]}   (points from `at`)
 //   surface  {t:'p',o,n} plane | {t:'c',o,n,m,q,s,c} cylinder or cone: axis n, base ellipse with
 //            the half axis m and the ratio q, sine and cosine of its slope | {t:'s',o,r} ball |
-//            {t:'t',o,n,R,r} ring
-//   edge     from V[a] to V[b]: straight, or c = {o,n,m,q,t0,t1} an arc of an ellipse about n
+//            {t:'t',o,n,R,r} ring | {t:'n',du,dv,ku,kv,nu,nv,p,w?} a free surface: degrees, knots
+//            and control points (u runs first) with their weights
+//   edge     from V[a] to V[b]: straight, or c = {o,n,m,q,t0,t1} an arc of an ellipse about n, or
+//            c = {d,k,p,w?,t0,t1} a free curve: degree, knots, control points, weights
 //   face     on S[s]; o = 1 when its outside is the side the surface looks to (away from the
 //            axis or the middle); l = loops of edge numbers + 1, negative: run against the edge.
 //            From outside a loop runs to the left of nothing: the face lies on its left hand.
 // To join and cut, both solids become flat facets whose corners lie on the true surfaces; the
-// result is put back on those surfaces.  Where that is not possible (a curve that is neither a
-// line nor an ellipse) the round face stays in facets and `flat` says so.
+// result is put back on those surfaces.  Where two of them meet in neither a line nor an ellipse
+// the edge becomes a free curve that lies on both.  Where even that is not possible (faces that
+// hardly cross) the round face stays in facets and `flat` says so.
 (function(){
   'use strict';
   var TAU=Math.PI*2,N=72;
@@ -42727,6 +42751,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // ---- surfaces ----
   // Where a point lies next to a surface: how far outside, and the direction out.
   function off(s,p){
+    if(s.t==='n')return offFree(s,p);
     var q=sub(p,s.o),h,w,r;
     if(s.t==='p')return{d:dot(q,s.n),n:s.n};
     if(s.t==='s'){r=len(q);return{d:r-s.r,n:r>1e-12?mul(q,1/r):[0,0,1]};}
@@ -42767,23 +42792,186 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
 
   // ---- curves ----
-  function curvePoint(c,t){var y=mul(cross(c.n,c.m),c.q);return add(c.o,add(mul(c.m,Math.cos(t)),mul(y,Math.sin(t))));}
-  function curveAngle(c,p){var y=mul(cross(c.n,c.m),c.q),q=sub(p,c.o);return Math.atan2(dot(q,y)/dot(y,y),dot(q,c.m)/dot(c.m,c.m));}
+  function curvePoint(c,t){if(c.p)return splineAt(c,t)[0];var y=mul(cross(c.n,c.m),c.q);return add(c.o,add(mul(c.m,Math.cos(t)),mul(y,Math.sin(t))));}
+  function curveAngle(c,p){if(c.p)return splineNear(c,p);var y=mul(cross(c.n,c.m),c.q),q=sub(p,c.o);return Math.atan2(dot(q,y)/dot(y,y),dot(q,c.m)/dot(c.m,c.m));}
   // The angle of a point as it comes on the way from t0 to t1.
-  function within(c,t,room){var r=t-c.t0;r-=Math.floor(r/TAU)*TAU;if(r>TAU-(room||1e-9))r-=TAU;return c.t0+r;}
+  function within(c,t,room){
+    if(c.p){if(!c.per)return t;var P=c.k[c.p.length]-c.k[c.d],w=t-c.t0;w-=Math.floor(w/P)*P;return c.t0+(w>P*(1-1e-9)?w-P:w);}
+    var r=t-c.t0;r-=Math.floor(r/TAU)*TAU;if(r>TAU-(room||1e-9))r-=TAU;return c.t0+r;}
   function boxOf(points){
     var b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
     points.forEach(function(p){for(var i=0;i<3;i++){if(p[i]<b[i])b[i]=p[i];if(p[i]>b[i+3])b[i+3]=p[i];}});return b;
   }
   function edgePoints(B,e,n){
     if(!e.c)return[B.V[e.a],B.V[e.b]];
+    if(e.c.p)return[e.c.t0].concat(splineStops(e.c,n||N),[e.c.t1]).map(function(t){return curvePoint(e.c,t);});
     var out=[],k=Math.max(2,Math.ceil((e.c.t1-e.c.t0)/TAU*(n||N)));
     for(var i=0;i<=k;i++)out.push(curvePoint(e.c,e.c.t0+(e.c.t1-e.c.t0)*i/k));return out;
   }
   function boundsOf(B){
     var pts=B.V.slice();B.E.forEach(function(e){if(e.c)pts=pts.concat(edgePoints(B,e,24));});
-    B.F.forEach(function(f){var s=B.S[f.s];if(s.t==='s'||s.t==='t'){var r=s.t==='s'?s.r:s.R+s.r;pts.push(add(s.o,[r,r,r]),sub(s.o,[r,r,r]));}});
+    B.F.forEach(function(f){var s=B.S[f.s];if(s.t==='s'||s.t==='t'){var r=s.t==='s'?s.r:s.R+s.r;pts.push(add(s.o,[r,r,r]),sub(s.o,[r,r,r]));}if(s.t==='n')pts=pts.concat(samplesOf(s).P);});
     return boxOf(pts);
+  }
+
+  // ---- free curves and surfaces ----
+  var kept=new WeakMap();
+  function memo(o,name,make){var m=kept.get(o);if(!m)kept.set(o,m={});return m[name]===undefined?m[name]=make():m[name];}
+  // The piece between two knots a value lies in; n control points.
+  function spanOf(k,d,n,t){
+    var i,lo=d,hi=n;
+    if(t>=k[n]){i=n-1;while(i>d&&k[i]>=k[i+1])i--;return i;}
+    if(t<=k[d]){i=d;while(i<n-1&&k[i+1]<=k[i])i++;return i;}
+    while(hi-lo>1){var m=lo+hi>>1;if(k[m]<=t)lo=m;else hi=m;}return lo;
+  }
+  // How much each control point counts there, and how that changes.
+  function shares(k,d,i,t){
+    var n=[1],low=[1],j,r;
+    for(j=1;j<=d;j++){
+      if(j===d)low=n;var saved=0,next=[];
+      for(r=0;r<j;r++){var right=k[i+r+1]-t,left=t-k[i+1-j+r],den=right+left,x=den>0?n[r]/den:0;next[r]=saved+right*x;saved=left*x;}
+      next[j]=saved;n=next;
+    }
+    var by=[];for(r=0;r<=d;r++){var a=r>0?k[i+r]-k[i+r-d]:0,b=r<d?k[i+r+1]-k[i+r+1-d]:0;by[r]=d*((a>0?low[r-1]/a:0)-(b>0?low[r]/b:0));}
+    return[n,by];
+  }
+  function splineAt(c,t){
+    var n=c.p.length,a=c.k[c.d],b=c.k[n];if(c.per&&(t<a||t>b))t=a+(t-a)-Math.floor((t-a)/(b-a))*(b-a);t=t<a?a:t>b?b:t;
+    var i=spanOf(c.k,c.d,n,t),s=shares(c.k,c.d,i,t),x=0,y=0,z=0,w=0,dx=0,dy=0,dz=0,dw=0;
+    for(var r=0;r<=c.d;r++){
+      var j=i-c.d+r,p=c.p[j],g=c.w?c.w[j]:1,f=s[0][r]*g,e=s[1][r]*g;
+      x+=p[0]*f;y+=p[1]*f;z+=p[2]*f;w+=f;dx+=p[0]*e;dy+=p[1]*e;dz+=p[2]*e;dw+=e;
+    }
+    x/=w;y/=w;z/=w;return[[x,y,z],[(dx-x*dw)/w,(dy-y*dw)/w,(dz-z*dw)/w]];
+  }
+  // Values spread over a free curve, close together, with the way walked and turned until there.
+  function splineTable(c){
+    return memo(c.p,'table',function(){
+      var n=c.p.length,T=[],whole={d:c.d,k:c.k,p:c.p,w:c.w},spans=0,i,j;for(i=c.d;i<n;i++)if(c.k[i+1]>c.k[i])spans++;
+      var many=Math.max(4,Math.ceil(64/spans));if(c.d===1)many=1;
+      for(i=c.d;i<n;i++)if(c.k[i+1]>c.k[i])for(j=0;j<many;j++)T.push(c.k[i]+(c.k[i+1]-c.k[i])*j/many);
+      T.push(c.k[n]);
+      var P=T.map(function(t){return splineAt(whole,t)[0];}),way=[0],bend=[0],last=null;
+      for(i=1;i<P.length;i++){
+        var d=sub(P[i],P[i-1]),l=len(d),u=l>0?mul(d,1/l):last,a=last&&u?Math.acos(Math.max(-1,Math.min(1,dot(last,u)))):0;
+        way.push(way[i-1]+l);bend.push(bend[i-1]+a);last=u;
+      }
+      return{t:T,p:P,way:way,bend:bend};
+    });
+  }
+  function splineNear(c,p){
+    var T=splineTable(c),n=T.p.length,a=c.k[c.d],b=c.k[c.p.length],best=null,D=T.p.map(function(q){return gap(p,q);}),low=[];
+    for(var i=0;i<n;i++)if((i===0||D[i]<=D[i-1])&&(i===n-1||D[i]<=D[i+1]))low.push(i);
+    low.sort(function(x,y){return D[x]-D[y];});
+    low.slice(0,3).forEach(function(i){
+      var t=T.t[i],s=splineAt(c,t),d=gap(p,s[0]);
+      for(var k=0;k<40;k++){
+        var g=dot(s[1],s[1]);if(!(g>0))break;var step=dot(sub(p,s[0]),s[1])/g,go=t+step,ok=false;
+        for(var h=0;h<12;h++){
+          if(!c.per)go=go<a?a:go>b?b:go;var s2=splineAt(c,go),d2=gap(p,s2[0]);if(d2<=d){ok=d2<d;break;}go=(t+go)/2;
+        }
+        if(!ok)break;var moved1=Math.abs(go-t);t=go;s=s2;d=d2;if(moved1<=1e-15*(b-a))break;
+      }
+      if(!best||d<best.d-1e-12*(1+d))best={t:t,d:d};
+    });
+    var t=best.t;if(c.per&&(t<a||t>b))t=a+(t-a)-Math.floor((t-a)/(b-a))*(b-a);return t;
+  }
+  // Where a free curve gets corners: often where it bends.
+  function splineStops(c,n,least){
+    var T=splineTable(c),step=TAU/n,last=T.t.length-1,L=T.way[last]||1,out=[];
+    function at(t){
+      var P=c.k[c.p.length]-c.k[c.d],turns=0;if(c.per){turns=Math.floor((t-c.k[c.d])/P);t-=turns*P;}
+      var lo=0,hi=last;while(hi-lo>1){var m=lo+hi>>1;if(T.t[m]<=t)lo=m;else hi=m;}
+      var f=(t-T.t[lo])/(T.t[hi]-T.t[lo]),w=function(i){return T.bend[i]/step+T.way[i]/L*2;};return turns*w(last)+w(lo)+(w(hi)-w(lo))*f;
+    }
+    var a=at(c.t0),b=at(c.t1),k=Math.max(2,least||0,Math.min(2000,Math.ceil(b-a)));
+    for(var i=1;i<k;i++){
+      var want=a+(b-a)*i/k,x=c.t0,y=c.t1;for(var j=0;j<40;j++){var m=(x+y)/2;if(at(m)<want)x=m;else y=m;}
+      out.push((x+y)/2);
+    }
+    return out;
+  }
+  // The same curve the other way round.
+  function backwards(c){return Object.assign({},c,{k:c.k.map(function(v){return-v;}).reverse(),p:c.p.slice().reverse(),w:c.w?c.w.slice().reverse():undefined,t0:-c.t1,t1:-c.t0});}
+
+  function freeAt(s,u,v){
+    var a=s.ku[s.du],b=s.ku[s.nu],c=s.kv[s.dv],d=s.kv[s.nv],e=endsOf(s);
+    if(e.cu&&(u<a||u>b))u-=Math.floor((u-a)/(b-a))*(b-a);if(e.cv&&(v<c||v>d))v-=Math.floor((v-c)/(d-c))*(d-c);
+    return rawAt(s,u<a?a:u>b?b:u,v<c?c:v>d?d:v);
+  }
+  // A point of a free surface and how it goes on along u and v.
+  function rawAt(s,u,v){
+    var i=spanOf(s.ku,s.du,s.nu,u),j=spanOf(s.kv,s.dv,s.nv,v),A=shares(s.ku,s.du,i,u),B=shares(s.kv,s.dv,j,v);
+    var S=[0,0,0,0],U=[0,0,0,0],V=[0,0,0,0];
+    for(var y=0;y<=s.dv;y++)for(var x=0;x<=s.du;x++){
+      var at=i-s.du+x+(j-s.dv+y)*s.nu,p=s.p[at],w=s.w?s.w[at]:1,f=A[0][x]*B[0][y]*w,g=A[1][x]*B[0][y]*w,h=A[0][x]*B[1][y]*w;
+      S[0]+=p[0]*f;S[1]+=p[1]*f;S[2]+=p[2]*f;S[3]+=f;U[0]+=p[0]*g;U[1]+=p[1]*g;U[2]+=p[2]*g;U[3]+=g;V[0]+=p[0]*h;V[1]+=p[1]*h;V[2]+=p[2]*h;V[3]+=h;
+    }
+    var k=S[3],P=[S[0]/k,S[1]/k,S[2]/k];
+    return[P,[(U[0]-P[0]*U[3])/k,(U[1]-P[1]*U[3])/k,(U[2]-P[2]*U[3])/k],[(V[0]-P[0]*V[3])/k,(V[1]-P[1]*V[3])/k,(V[2]-P[2]*V[3])/k]];
+  }
+  // Is it closed along u or v, and which of its sides are one point?
+  function endsOf(s){
+    return memo(s.p,'ends',function(){
+      var a=s.ku[s.du],b=s.ku[s.nu],c=s.kv[s.dv],d=s.kv[s.nv],box1=boxOf(s.p),room=1e-7*(Math.max(box1[3]-box1[0],box1[4]-box1[1],box1[5]-box1[2])||1),k=[0,0.13,0.29,0.5,0.71,0.87,1];
+      function at(u,v){return rawAt(s,a+(b-a)*u,c+(d-c)*v)[0];}
+      function same(f,g){return k.every(function(x){return gap(f(x),g(x))<=room*10;});}
+      function dot1(f){return k.every(function(x){return gap(f(x),f(0))<=room;});}
+      var L=function(v){return at(0,v);},R=function(v){return at(1,v);},D=function(u){return at(u,0);},T=function(u){return at(u,1);};
+      return{cu:same(L,R),cv:same(D,T),tu:[dot1(L),dot1(R)],tv:[dot1(D),dot1(T)],room:room,pu:[L(0),R(0)],pv:[D(0),T(0)]};
+    });
+  }
+  // Points strewn over a free surface, to begin from.
+  function samplesOf(s){
+    return memo(s.p,'samples',function(){
+      function list(k,d,n){
+        var spans=[],out=[],i,j;for(i=d;i<n;i++)if(k[i+1]>k[i])spans.push(i);
+        var many=Math.max(1,Math.min(d*2,Math.ceil(48/spans.length))),skip=Math.max(1,Math.ceil(spans.length/64));
+        spans.forEach(function(i,x){if(x%skip)return;for(j=0;j<many;j++)out.push(k[i]+(k[i+1]-k[i])*j/many);});out.push(k[n]);return out;
+      }
+      var U=list(s.ku,s.du,s.nu),V=list(s.kv,s.dv,s.nv),P=[],e=endsOf(s),tip=[],m=U.length-1,l=V.length-1;V.forEach(function(v,j){U.forEach(function(u,i){P.push(rawAt(s,u,v)[0]);tip.push(e.tu[0]&&!i||e.tu[1]&&i===m||e.tv[0]&&!j||e.tv[1]&&j===l);});});
+      return{U:U,V:V,P:P,tip:tip};
+    });
+  }
+  // The nearest point of a free surface: {u,v,p,n}.
+  function foot(s,p){
+    var G=samplesOf(s),e=endsOf(s),i,best=0,D=Infinity,m=G.U.length,x=p[0],y=p[1],z=p[2];
+    // Not from a tip: no way leads round it there.
+    for(i=0;i<G.P.length;i++){if(G.tip[i])continue;var q=G.P[i],a=q[0]-x,b=q[1]-y,c=q[2]-z,w=a*a+b*b+c*c;if(w<D){D=w;best=i;}}
+    var u=G.U[best%m],v=G.V[Math.floor(best/m)],u0=s.ku[s.du],u1=s.ku[s.nu],v0=s.kv[s.dv],v1=s.kv[s.nv];
+    var S=freeAt(s,u,v),d=gap(S[0],p),tiny=1e-14*(1+len(p));
+    for(var k=0;k<60;k++){
+      var r=sub(p,S[0]),A=dot(S[1],S[1]),B=dot(S[1],S[2]),C=dot(S[2],S[2]),g=dot(r,S[1]),h=dot(r,S[2]),det=A*C-B*B,du,dv;
+      if(det>1e-14*A*C){du=(g*C-h*B)/det;dv=(h*A-g*B)/det;}else if(A>=C&&A>0){du=g/A;dv=0;}else if(C>0){du=0;dv=h/C;}else break;
+      // At a side it goes on along the side.
+      if(!e.cu&&(u<=u0&&du<0||u>=u1&&du>0)){du=0;dv=C>0?h/C:0;}
+      if(!e.cv&&(v<=v0&&dv<0||v>=v1&&dv>0)){dv=0;du=!e.cu&&(u<=u0&&g<0||u>=u1&&g>0)?0:A>0?g/A:0;}
+      var ok=false,f=1,nu,nv,S2,d2;
+      for(var t=0;t<14;t++,f/=2){
+        nu=u+du*f;nv=v+dv*f;
+        if(!e.cu)nu=nu<u0?u0:nu>u1?u1:nu;if(!e.cv)nv=nv<v0?v0:nv>v1?v1:nv;
+        S2=freeAt(s,nu,nv);d2=gap(S2[0],p);if(d2<d){ok=true;break;}
+      }
+      if(!ok)break;var step=gap(S2[0],S[0]);u=nu;v=nv;S=S2;d=d2;if(step<=tiny)break;
+    }
+    if(e.cu)u-=Math.floor((u-u0)/(u1-u0))*(u1-u0);if(e.cv)v-=Math.floor((v-v0)/(v1-v0))*(v1-v0);
+    return{u:u,v:v,p:S[0],n:normalAt(s,u,v,S)};
+  }
+  function normalAt(s,u,v,S){
+    var u0=s.ku[s.du],u1=s.ku[s.nu],v0=s.kv[s.dv],v1=s.kv[s.nv];S=S||freeAt(s,u,v);
+    for(var k=0;k<4;k++){
+      var n=cross(S[1],S[2]),l=len(n);if(l>1e-7*len(S[1])*len(S[2])&&l>0&&len(S[1])>1e-7*len(S[2])*(v1-v0)/(u1-u0)&&len(S[2])>1e-7*len(S[1])*(u1-u0)/(v1-v0))return mul(n,1/l);
+      // In a tip the direction of a point close by counts.
+      var f=Math.pow(10,k-4);S=freeAt(s,u+((u0+u1)/2-u)*f,v+((v0+v1)/2-v)*f);
+    }
+    return unit(cross(S[1],S[2]));
+  }
+  function facing(s,p){return s.t==='n'?foot(s,p).n:off(s,p).n;}
+  function offFree(s,p){
+    var f=foot(s,p),q=sub(p,f.p),d=dot(q,f.n),aside=len(sub(q,mul(f.n,d)));
+    // Past its sides a free surface ends.
+    if(aside>1e-9*(1+len(p))+Math.abs(d)*1e-3){var l=len(q);return{d:l,n:mul(q,1/l)};}
+    return{d:d,n:f.n};
   }
 
   // ---- points that are the same ----
@@ -42827,6 +43015,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // Does the arc run about the axis (at one height), or along it?
   function arcKind(s,f,c){
+    if(c.p)return null;
     var par=Math.abs(dot(unit(c.n),f[2]));
     if(s.t==='c')return 'round';
     if(par>1-1e-9)return 'round';
@@ -42835,7 +43024,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // How a ball is best looked at: an axis that all its edges go round or along.
   function ballAxis(edges,wish){
-    var tries=[[0,0,1]].concat(wish||[]);edges.forEach(function(e){if(e.c)tries.push(unit(e.c.n));});
+    var tries=[[0,0,1]].concat(wish||[]);edges.forEach(function(e){if(e.c&&!e.c.p)tries.push(unit(e.c.n));});
     var normals=tries.slice();
     for(var i=0;i<Math.min(6,normals.length);i++)for(var j=i+1;j<Math.min(8,normals.length);j++){var x=cross(normals[i],normals[j]);if(len(x)>1e-6)tries.push(unit(x));}
     if(edges.length){tries=tries.slice(1).concat([tries[0]]);}else if(wish&&wish.length)tries=wish.concat(tries);
@@ -42843,9 +43032,42 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // points: {P, id}; more: for each surface further angles {u:[], v:[]}, and a wish for balls.
   function facet(B,points,more,steps){
+    for(var finer={},flat1={},go=0;;go++){
+      try{var out=facets(B,points,more,steps,finer,flat1);}
+      // A face that does not go in strips is laid flat.
+      catch(e){if(e.face===undefined||flat1[e.face]||go>9)throw e;flat1[e.face]=true;continue;}
+      var thin=go<4?crossed(B,points.P,out):[];if(!thin.length)return out;
+      thin.forEach(function(e){finer[e]=(finer[e]||1)*4;});
+    }
+  }
+  // The curved edges of flat faces so thin that their outline crosses itself when it is cut short.
+  function crossed(B,P,cells){
+    var out=[];
+    cells.forEach(function(c){
+      var s=B.S[c.s];if(s.t!=='p')return;var round=[],free=false;
+      B.F[c.f].l.forEach(function(l){l.forEach(function(x){var e=B.E[Math.abs(x)-1];if(e.c){round.push(Math.abs(x)-1);if(e.c.p)free=true;}});});
+      if(!round.length)return;var bad=dot(normalOf(P,c.l[0]),s.n)*c.o<0.5;
+      if(!bad&&free&&c.l.length===1&&c.l[0].length<400){
+        var a=axes(s.n),q=c.l[0].map(function(p){return[dot(P[p],a[0]),dot(P[p],a[1])];}),n=q.length;
+        var side=function(a,b,c){return(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);};
+        for(var i=0;i<n&&!bad;i++){
+          var u=q[i],v=q[(i+1)%n],x0=Math.min(u[0],v[0]),x1=Math.max(u[0],v[0]),y0=Math.min(u[1],v[1]),y1=Math.max(u[1],v[1]);
+          for(var j=i+2;j<n;j++){
+            if(i===0&&j===n-1)continue;var z=q[j],w=q[(j+1)%n];if(z[0]<x0&&w[0]<x0||z[0]>x1&&w[0]>x1||z[1]<y0&&w[1]<y0||z[1]>y1&&w[1]>y1)continue;
+            if(side(u,v,z)*side(u,v,w)<0&&side(z,w,u)*side(z,w,v)<0){bad=true;break;}
+          }
+        }
+      }
+      if(bad)out=out.concat(round);
+    });
+    return out.filter(function(e,i){return out.indexOf(e)===i;});
+  }
+  function facets(B,points,more,steps,finer,flat1){
     var n=steps||N,step=TAU/n,edgesOf=B.F.map(function(f){var l=[];f.l.forEach(function(loop){loop.forEach(function(e){l.push(Math.abs(e)-1);});});return l;});
     var G=B.F.map(function(f,i){
       var s=B.S[f.s];if(s.t==='p')return null;
+      if(flat1[i]&&s.t==='s')return{s:s,free:true,wish:(more&&more[f.s]||{}).p||[]};
+      if(s.t==='n'||s.t==='t'&&s.R<=s.r||flat1[i])return{s:s,laid:true,wish:(more&&more[f.s]||{}).p||[]};
       var its=edgesOf[i].map(function(e){return B.E[e];}),g=null,m=more&&more[f.s]||{},tries=s.t==='s'?ballAxis(its,m.a):[null];
       tries.some(function(a){
         var q=a?Object.assign({},s,{a:a}):s,fr=frameOf(q);
@@ -42857,7 +43079,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       });
       // A ball cut every which way is covered with triangles instead.
       if(!g&&s.t==='s')return{s:s,free:true,wish:m.p||[]};
-      if(!g)lost(i);
+      // Any other face with edges that run freely is laid flat.
+      if(!g)return{s:s,laid:true,wish:m.p||[]};
       function near(p){
         var q=sub(p,s.o),h=dot(q,g.f[2]),w=len(sub(q,mul(g.f[2],h)));
         if(w>1e-9*(1+len(q)))put(g.u,angleOn(g.f,q));
@@ -42877,9 +43100,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     // Along an edge between two round faces the facets of both meet.
     var faces=B.E.map(function(){return[];});edgesOf.forEach(function(l,i){l.forEach(function(e){if(faces[e].indexOf(i)<0)faces[e].push(i);});});
     function lost(i){var r=new Refusal('이 솔리드의 둥근 면을 읽지 못했습니다');r.face=i;throw r;}
-    function lists(g){if(g.free)return;g.U=grid(g.u,0,TAU,step);g.W=g.s.t==='s'?grid(g.v.filter(function(v){return Math.abs(v)<Math.PI/2-1e-9;}),-Math.PI/2,Math.PI/2,step):g.s.t==='t'?grid(g.v,0,TAU,step):null;}
+    function loose(k){return G[k]&&(G[k].free||G[k].laid);}
+    var spread=layOut(B,G,edgesOf,faces,step,points.eps,lost,finer);
+    function lists(g){if(g.free||g.laid)return;g.U=grid(g.u,0,TAU,step);g.W=g.s.t==='s'?grid(g.v.filter(function(v){return Math.abs(v)<Math.PI/2-1e-9;}),-Math.PI/2,Math.PI/2,step):g.s.t==='t'?grid(g.v,0,TAU,step):null;}
     function onEdge(e,g){
-      if(g.free)return[];
+      if(g.free||g.laid)return[];
       var c=e.c,out=[],s=g.s,kind=arcKind(s,g.f,c);
       function take(p){var t=within(c,curveAngle(c,p));if(t>c.t0+1e-9&&t<c.t1-1e-9)out.push(t);}
       if(kind==='up'){
@@ -42901,7 +43126,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var grown=false;
       B.E.forEach(function(e,i){
         if(!e.c||faces[i].length!==2)return;
-        var a=G[faces[i][0]],b=G[faces[i][1]];if(!a||!b||a.free||b.free)return;
+        var a=G[faces[i][0]],b=G[faces[i][1]];if(!a||!b||loose(faces[i][0])||loose(faces[i][1]))return;
         [[a,b],[b,a]].forEach(function(w){
           var was=w[1].u.length+w[1].v.length;
           onEdge(e,w[0]).forEach(function(t){
@@ -42915,11 +43140,18 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       if(!grown)break;
     }
     var V=B.V.map(points.id),samples=B.E.map(function(e,i){
-      if(!e.c)return[V[e.a],V[e.b]];
-      var ts=[];faces[i].forEach(function(k){if(G[k])ts=ts.concat(onEdge(e,G[k]));});
-      if(faces[i].some(function(k){return G[k]&&G[k].free;})&&!faces[i].some(function(k){return G[k]&&!G[k].free;})){var k0=Math.ceil((e.c.t1-e.c.t0)/step-1e-9);for(var k1=1;k1<k0;k1++)ts.push(e.c.t0+(e.c.t1-e.c.t0)*k1/k0);}
-      ts.sort(function(a,b){return a-b;});var out=[V[e.a]],last=e.c.t0;
-      ts.forEach(function(t){if(t-last>1e-8){out.push(points.id(curvePoint(e.c,t)));last=t;}});
+      var hits=spread.hits[i];if(!e.c&&!hits.length&&!spread.stops[i])return[V[e.a],V[e.b]];
+      var ts=[],strips=faces[i].some(function(k){return G[k]&&!loose(k);}),t0=e.c?e.c.t0:0,t1=e.c?e.c.t1:1;
+      if(e.c)faces[i].forEach(function(k){if(G[k])ts=ts.concat(onEdge(e,G[k]));});
+      if(!strips&&faces[i].some(loose))ts=stopsOf(B,e,i,spread,step);
+      // Corners where a face laid flat was cut open stand alone.
+      var room=strips?0:(t1-t0)/(ts.length+1)*0.2,tiny=e.c&&!e.c.p?1e-8:(t1-t0)*2e-9;
+      ts=ts.filter(function(t){return!hits.some(function(h){return Math.abs(h.t-t)<=Math.max(room,tiny);});}).map(function(t){return{t:t};}).concat(hits);
+      ts.sort(function(a,b){return a.t-b.t;});var out=[V[e.a]],last=t0;
+      ts.forEach(function(h){
+        if(!h.g&&h.t-last<=tiny)return;
+        var p=points.id(e.c?curvePoint(e.c,h.t):add(B.V[e.a],mul(sub(B.V[e.b],B.V[e.a]),h.t)));out.push(p);last=h.t;if(h.g)h.g.on[h.axis].add(p);
+      });
       out.push(V[e.b]);return out;
     });
     var out=[];
@@ -42932,6 +43164,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         clean.sort(function(a,b){return Math.abs(areaOn(points.P,b,n0))-Math.abs(areaOn(points.P,a,n0));});
         if(clean.length)out.push({s:face.s,o:face.o,f:i,l:clean});return;
       }
+      if(g.laid){laid(g,face,loops,points,function(a,b,c){out.push({s:face.s,o:face.o,f:i,laid:true,l:[face.o<0?[c,b,a]:[a,b,c]]});},function(){lost(i);});return;}
       if(g.free){strewn(g,face,loops,points,step,function(a,b,c){out.push({s:face.s,o:face.o,f:i,l:[face.o<0?[c,b,a]:[a,b,c]]});},function(){lost(i);});return;}
       round3(g,face,loops,i);
     });
@@ -43009,6 +43242,254 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       }
     }
     return out;
+  }
+  // ---- faces laid flat ----
+  // One direction of a face: M steps of its facets from end to end; idx tells how many steps a
+  // value is from the beginning, val the value there; per: it is closed; tip: a side is one point.
+  function evenAxis(a,b,M,per,tip){return{M:M,per:per,tip:tip||[false,false],idx:function(v){return(v-a)/(b-a)*M;},val:function(x){return a+(b-a)*x/M;}};}
+  // Steps of a free surface: as wide as its bend allows.
+  function bentAxis(s,which,step){
+    var W=memo(s.p,'bend'+which,function(){
+      var k=which?s.kv:s.ku,d=which?s.dv:s.du,n=which?s.nv:s.nu,o=which?s.ku:s.kv,od=which?s.du:s.dv,on2=which?s.nu:s.nv,a=k[d],b=k[n],M=Math.max(64,Math.min(512,(n-d)*4)),bend=[],way=[],i,j;
+      for(i=0;i<=M;i++){bend.push(0);way.push(0);}
+      for(j=0;j<7;j++){
+        var x=o[od]+(o[on2]-o[od])*(j+0.5)/7,P=null,T=null,Z=null,sum=0,run=0,L=[0],R=[0];
+        for(i=0;i<=M;i++){
+          var y=a+(b-a)*i/M,S=which?rawAt(s,x,y):rawAt(s,y,x),t=S[which?2:1],l=len(t),z=cross(S[1],S[2]),m=len(z);
+          t=l>0?mul(t,1/l):T;z=m>1e-9*len(S[1])*len(S[2])&&m>0?mul(z,1/m):Z;
+          if(i){run+=gap(S[0],P);sum+=Math.max(T&&t?Math.acos(Math.max(-1,Math.min(1,dot(T,t)))):0,Z&&z?Math.acos(Math.max(-1,Math.min(1,dot(Z,z)))):0);L.push(run);R.push(sum);}
+          P=S[0];T=t;Z=z;
+        }
+        for(i=1;i<=M;i++){bend[i]=Math.max(bend[i],R[i]-R[i-1]);way[i]=Math.max(way[i],run>0?(L[i]-L[i-1])/run:0);}
+      }
+      return{a:a,b:b,M:M,bend:bend,way:way};
+    });
+    var C=[0],i;for(i=1;i<=W.M;i++)C.push(C[i-1]+W.bend[i]/step+W.way[i]*0.5+1e-6);
+    var all=C[W.M],M=Math.max(1,Math.min(180,Math.ceil(all))),e=endsOf(s);
+    return{M:M,per:which?e.cv:e.cu,tip:which?e.tv:e.tu,
+      idx:function(v){var x=(v-W.a)/(W.b-W.a)*W.M,j=Math.max(0,Math.min(W.M-1,Math.floor(x)));return(C[j]+(C[j+1]-C[j])*(x-j))/all*M;},
+      val:function(x){x=x/M*all;var lo=0,hi=W.M;while(hi-lo>1){var m=lo+hi>>1;if(C[m]<=x)lo=m;else hi=m;}return W.a+(W.b-W.a)*(lo+(x-C[lo])/(C[hi]-C[lo]))/W.M;}};
+  }
+  // How a round face is laid flat: the two values of a point (null where one has no meaning) and back.
+  function sheetOf(s,step,pts,room){
+    var n=Math.round(TAU/step);
+    if(s.t==='n'){
+      var e=endsOf(s),near=room+e.room;
+      return{X:bentAxis(s,0,step),Y:bentAxis(s,1,step),on:function(u,v){return freeAt(s,u,v)[0];},uv:function(p){
+        var f=foot(s,p),u=f.u,v=f.v;
+        [0,1].forEach(function(i){if(e.tu[i]&&gap(p,e.pu[i])<=near){u=i?s.ku[s.nu]:s.ku[s.du];v=null;}else if(e.tv[i]&&gap(p,e.pv[i])<=near){v=i?s.kv[s.nv]:s.kv[s.dv];u=null;}});
+        return[u,v];
+      }};
+    }
+    var f1=frameOf(s);
+    if(s.t==='t'){
+      var tip=s.R<=s.r,top=tip?Math.acos(Math.max(-1,Math.min(1,-s.R/s.r))):Math.PI;
+      return{X:evenAxis(0,TAU,n,true),Y:tip?evenAxis(-top,top,Math.max(2,Math.ceil(2*top/step)),false,[true,true]):evenAxis(0,TAU,n,true),on:function(u,v){return on(s,f1,u,v);},uv:function(p){
+        var q=sub(p,s.o),h=dot(q,f1[2]),w=len(sub(q,mul(f1[2],h))),v=second(s,f1,p);if(!tip)return[angleOn(f1,q),v];
+        if(v>Math.PI)v-=TAU;if(w<=room+1e-9*s.r)return[null,h>0?top:-top];return[angleOn(f1,q),Math.max(-top,Math.min(top,v))];
+      }};
+    }
+    // Along a pipe or a cone its facets run straight from end to end.
+    var end=apexOf(s),low=Infinity,high=-Infinity,tall=end?second(s,f1,end):null,wide=gap(s.o,end||s.o)+len(s.m);pts.forEach(function(p){var h=second(s,f1,p);if(end&&gap(p,end)<=room+1e-9*wide)h=tall;low=Math.min(low,h);high=Math.max(high,h);});
+    if(!(high>low)){low-=1;high+=1;}
+    return{X:evenAxis(0,TAU,n,true),Y:evenAxis(low,high,1,false,[end!==null&&tall===low,end!==null&&tall===high]),on:function(u,v){return on(s,f1,u,v);},uv:function(p){
+      if(end&&gap(p,end)<=room+1e-9*wide)return[null,tall];return[angleOn(f1,sub(p,s.o)),second(s,f1,p)];
+    }};
+  }
+  function around(x,M){x%=M;return x<0?x+M:x;}
+  function pointOn(B,e,t){return e.c?curvePoint(e.c,t):add(B.V[e.a],mul(sub(B.V[e.b],B.V[e.a]),t));}
+  // Where an edge gets corners when no strips tell: by its bend, and by how far it runs over the faces.
+  function stopsOf(B,e,i,spread,step){
+    var k=spread.stops[i]||1,t0=e.c?e.c.t0:0,t1=e.c?e.c.t1:1,out=[];
+    if(e.c&&e.c.p)return splineStops(e.c,TAU/step,k);
+    if(e.c)k=Math.max(k,Math.ceil((t1-t0)/step-1e-9));
+    for(var j=1;j<k;j++)out.push(t0+(t1-t0)*j/k);return out;
+  }
+  // Closed faces are cut open where no corner is; edges get a corner there: {stops, hits} by edge.
+  function layOut(B,G,edgesOf,faces,step,eps,lost,finer){
+    var stops=B.E.map(function(){return 0;}),hits=B.E.map(function(){return[];}),any=false;
+    G.forEach(function(g,i){
+      if(!g||!g.laid)return;any=true;
+      var pts=[];edgesOf[i].forEach(function(e){pts=pts.concat(edgePoints(B,B.E[e],24));});
+      g.m=sheetOf(g.s,step,pts,eps*2);g.on=[new Set(),new Set()];g.seam=[0,0];
+      edgesOf[i].forEach(function(k){
+        // How many steps the edge goes over this face.
+        var e=B.E[k],t0=e.c?e.c.t0:0,t1=e.c?e.c.t1:1,last=null,sum=[0,0];if(g.s.t==='c'&&!e.c)return;
+        for(var j=0;j<=12;j++){
+          var w=g.m.uv(pointOn(B,e,t0+(t1-t0)*j/12)),x=[g.m.X,g.m.Y].map(function(a,n){return w[n]===null?null:a.idx(w[n]);});
+          if(last)[g.m.X,g.m.Y].forEach(function(a,n){if(x[n]===null||last[n]===null)return;var d=Math.abs(x[n]-last[n]);if(a.per)d=Math.min(d,a.M-d);sum[n]+=d;});
+          last=x;
+        }
+        stops[k]=Math.max(stops[k],Math.min(400,Math.ceil(Math.max(sum[0],sum[1])-1e-6)));
+      });
+    });
+    var spread={stops:stops,hits:hits};
+    Object.keys(finer||{}).forEach(function(k){
+      var e=B.E[k],many=stopsOf(B,e,k,spread,step).length+1;stops[k]=many*finer[k];stopsOf(B,e,k,spread,step).forEach(function(t){hits[k].push({t:t});});
+    });
+    if(!any&&!Object.keys(finer||{}).length)return spread;
+    G.forEach(function(g,i){
+      if(!g||!g.laid)return;
+      var own=edgesOf[i].filter(function(e,k,l){return l.indexOf(e)===k;}),axes1=[g.m.X,g.m.Y];
+      var runs=own.map(function(k){
+        var e=B.E[k],t0=e.c?e.c.t0:0,t1=e.c?e.c.t1:1,ts=[t0].concat(stopsOf(B,e,k,spread,step),[t1]);
+        return ts.map(function(t){return{t:t,w:g.m.uv(pointOn(B,e,t))};});
+      });
+      axes1.forEach(function(a,n){
+        if(!a.per)return;
+        var all=[];runs.forEach(function(r){r.forEach(function(h){if(h.w[n]!==null)all.push(around(a.idx(h.w[n]),a.M));});});all.sort(function(x,y){return x-y;});
+        var seam=0.37,wide=0;all.forEach(function(x,j){var y=j+1<all.length?all[j+1]:all[0]+a.M;if(y-x>wide){wide=y-x;seam=x+(y-x)*0.47;}});
+        if(all.length&&wide<1e-5)lost(i);
+        seam=g.seam[n]=around(seam,a.M);
+        function side(w){var d=around(a.idx(w)-seam,a.M);return d>a.M/2?d-a.M:d;}
+        runs.forEach(function(r,j){
+          var k=own[j],e=B.E[k];
+          for(var x=1;x<r.length;x++){
+            if(r[x].w[n]===null||r[x-1].w[n]===null)continue;
+            var d0=side(r[x-1].w[n]),d1=side(r[x].w[n]);if(d0<0===d1<0||Math.abs(d0-d1)>a.M/2)continue;
+            var lo=r[x-1].t,hi=r[x].t;
+            for(var y=0;y<52;y++){var m=(lo+hi)/2,w=g.m.uv(pointOn(B,e,m))[n];if(w===null)break;if(side(w)<0===d0<0)lo=m;else hi=m;}
+            hits[k].push({t:(lo+hi)/2,g:g,axis:n});
+          }
+        });
+      });
+    });
+    // Strips next to such a face have a side there too.
+    hits.forEach(function(l,k){l.forEach(function(h){faces[k].forEach(function(i){var g=G[i];if(g&&!g.free&&!g.laid&&B.E[k].c)g.near(pointOn(B,B.E[k],h.t));});});});
+    return spread;
+  }
+  // The facets of a face laid flat: its outline, cut open where the face is closed, filled with triangles.
+  function laid(g,face,loops,points,put,lost){
+    var m=g.m,A=[m.X,m.Y],W=m.X.M,H=m.Y.M,Q=[],ids=[],raw=new Map(),rings=[],chains=[];
+    function value(id){
+      var r=raw.get(id);if(r)return r;
+      var w=m.uv(points.P[id]);r=A.map(function(a,n){
+        if(w[n]===null)return null;if(g.on[n].has(id))return'on';
+        var x=a.idx(w[n]);return a.per?around(x-g.seam[n],a.M):Math.max(0,Math.min(a.M,x));
+      });
+      raw.set(id,r);return r;
+    }
+    function tip(id){var v=value(id);return v[0]===null||v[1]===null;}
+    function corner(x,y,id){Q.push([x,y]);ids.push(id);return Q.length-1;}
+    loops.forEach(function(l){
+      l=l.filter(function(p,k){return p!==l[(k+1)%l.length];});if(face.o<0)l=l.slice().reverse();if(l.length<2)return;
+      var segs=l.map(function(p,k){
+        var q=l[(k+1)%l.length],a=value(p).slice(),b=value(q).slice();
+        A.forEach(function(x,n){
+          if(a[n]===null)a[n]=b[n];else if(b[n]===null)b[n]=a[n];
+          if(a[n]===null)lost();
+          // An edge that lies on the seam: the face is to the left of it.
+          if(a[n]==='on'&&b[n]==='on'){var y=1-n,d=typeof a[y]==='number'&&typeof b[y]==='number'?b[y]-a[y]:0;if(!d)lost();a[n]=b[n]=(d>0)===(n===0)?x.M:0;return;}
+          if(a[n]==='on')a[n]=b[n]<x.M/2?0:x.M;else if(b[n]==='on')b[n]=a[n]<x.M/2?0:x.M;
+          else if(x.per&&Math.abs(a[n]-b[n])>x.M/2)lost();
+        });
+        return{a:a,b:b,p:p,q:q};
+      });
+      var n=segs.length,cut=segs.map(function(s,k){var t=segs[(k+n-1)%n];return tip(s.p)||Math.abs(t.b[0]-s.a[0])>1e-7||Math.abs(t.b[1]-s.a[1])>1e-7;}),first=cut.indexOf(true);
+      if(first<0){rings.push(segs.map(function(s){return[s.a[0],s.a[1],s.p];}));return;}
+      var run=null;
+      for(var k=0;k<n;k++){
+        var j=(first+k)%n,s=segs[j];if(cut[j]){run=[[s.a[0],s.a[1],s.p]];chains.push(run);}
+        run.push([s.b[0],s.b[1],s.q]);
+      }
+    });
+    // Along the border, against the clock: below, right, above, left.
+    var L=2*(W+H),open=[A[1].per||A[1].tip[0],A[0].per||A[0].tip[1],A[1].per||A[1].tip[1],A[0].per||A[0].tip[0]],marks=null;
+    function where(p){
+      if(p[1]===0&&open[0])return p[0];if(p[0]===W&&open[1])return W+p[1];if(p[1]===H&&open[2])return W+H+W-p[0];if(p[0]===0&&open[3])return 2*W+H+H-p[1];lost();
+    }
+    function spot(x,y){return points.id(m.on(A[0].val(A[0].per?around(x+g.seam[0],W):x),A[1].val(A[1].per?around(y+g.seam[1],H):y)));}
+    function border(){
+      if(marks)return marks;marks=[];
+      function lines(n){var a=A[n],out=[];for(var i=0;i<a.M;i++){var x=a.per?around(i-g.seam[n],a.M):i;if(x>1e-3&&x<a.M-1e-3)out.push(x);}return out;}
+      var X=lines(0),Y=lines(1);
+      [[0,0],[W,0],[W,H],[0,H]].forEach(function(p,i){marks.push({s:[0,W,W+H,2*W+H][i],x:p[0],y:p[1]});});
+      X.forEach(function(x){marks.push({s:x,x:x,y:0},{s:W+H+W-x,x:x,y:H});});Y.forEach(function(y){marks.push({s:W+y,x:W,y:y},{s:2*W+H+H-y,x:0,y:y});});
+      marks.sort(function(a,b){return a.s-b.s;});return marks;
+    }
+    function sideAt(s){s=around(s,L);return s<W?0:s<W+H?1:s<2*W+H?2:3;}
+    function along(from,far){
+      var list=border().map(function(b){return{d:around(b.s-from,L),b:b};}).filter(function(b){return b.d>1e-9&&b.d<far-1e-9;}).sort(function(a,b){return a.d-b.d;}),last=0;
+      list.concat([{d:far}]).forEach(function(b){if(b.d-last>1e-9&&!open[sideAt(from+(last+b.d)/2)])lost();last=b.d;});
+      return list.map(function(b){return[b.b.x,b.b.y,spot(b.b.x,b.b.y)];});
+    }
+    chains.forEach(function(c){c.from=where(c[0]);c.to=where(c[c.length-1]);});
+    var polys=[];
+    chains.forEach(function(c){
+      if(c.used)return;var ring=[],at=c;
+      do{
+        at.used=true;ring=ring.concat(at);var next=null,far=Infinity;
+        chains.forEach(function(k){if(k.used&&k!==c)return;var d=around(k.from-at.to,L);if(d>L-1e-9)d=0;if(d<far){far=d;next=k;}});
+        ring=ring.concat(along(at.to,far));at=next;
+      }while(at!==c);
+      polys.push(ring);
+    });
+    function area(r){var a=0;for(var i=0,j=r.length-1;i<r.length;j=i++)a+=r[j][0]*r[i][1]-r[i][0]*r[j][1];return a/2;}
+    // Points one after the other in the same place count once.
+    function neat(r){return r.filter(function(p,i){var q=r[(i+1)%r.length];return Math.abs(p[0]-q[0])>1e-9||Math.abs(p[1]-q[1])>1e-9;});}
+    polys=polys.map(neat).map(function(r){return{r:r,a:area(r)};});if(polys.some(function(p){return!(p.a>0);}))lost();
+    rings=rings.map(function(r){return{r:r,a:area(r)};});
+    var outer=polys.concat(rings.filter(function(r){return r.a>0;})).sort(function(a,b){return a.a-b.a;}),holes=rings.filter(function(r){return r.a<=0;});
+    function inside(r,x,y){var n=false;for(var i=0,j=r.length-1;i<r.length;j=i++)if(r[j][1]>y!==r[i][1]>y&&x<(r[i][0]-r[j][0])*(y-r[j][1])/(r[i][1]-r[j][1])+r[j][0])n=!n;return n;}
+    function holder(h){return outer.find(function(o){return h.r.filter(function(p){return inside(o.r,p[0],p[1]);}).length*2>h.r.length;});}
+    if(!outer.length||holes.some(function(h){return!holder(h);})){
+      // The face goes all over its surface but for its holes.
+      if(open.indexOf(false)>=0)lost();
+      var whole=border().map(function(b){return[b.x,b.y,spot(b.x,b.y)];});outer.push({r:whole,a:W*H});
+    }
+    holes.forEach(function(h){var o=holder(h);if(!o)lost();(o.h||(o.h=[])).push(h.r);});
+    var near=[],rim=[];
+    var shapes=outer.map(function(o){function own(r){var l=r.map(function(p){return corner(p[0],p[1],p[2]);});l.forEach(function(p,i){rim.push([p,l[(i+1)%l.length]]);});return l;}return{l:own(o.r),h:(o.h||[]).map(own),o:o};});
+    function covered(x,y){return outer.some(function(o){return inside(o.r,x,y)&&!(o.h||[]).some(function(h){return inside(h,x,y);});});}
+    function clear(x,y,room){
+      for(var i=0;i<rim.length;i++){var a=Q[rim[i][0]],b=Q[rim[i][1]],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l>0?((x-a[0])*dx+(y-a[1])*dy)/l:0;t=t<0?0:t>1?1:t;dx=x-a[0]-t*dx;dy=y-a[1]-t*dy;if(dx*dx+dy*dy<room*room)return false;}
+      return true;
+    }
+    // Corners the other solid asks for, then points all over.
+    (g.wish||[]).forEach(function(p){
+      if(Math.abs(off(g.s,p).d)>points.eps*20||tip(points.id(p)))return;var id=points.id(p),v=value(id);
+      if(ids.indexOf(id)<0&&typeof v[0]==='number'&&typeof v[1]==='number'&&covered(v[0],v[1])&&clear(v[0],v[1],1e-4)&&near.every(function(q){return Math.hypot(q[0]-v[0],q[1]-v[1])>1e-4;}))near.push([v[0],v[1],id]);
+    });
+    var wished=near.length;
+    for(var j=0;j<H;j++)for(var i1=0;i1<W;i1++){
+      var i=j%2?W-1-i1:i1,x=i+(j%2?0.29:0.71)+0.06*Math.sin(12.9*i+78.2*j),y=j+0.5+0.06*Math.cos(31.7*i+17.3*j);if(H===1||x>=W||y>=H)continue;
+      if(!covered(x,y)||!clear(x,y,0.4))continue;for(var k=0,ok=true;k<wished&&ok;k++)if(Math.hypot(near[k][0]-x,near[k][1]-y)<0.4)ok=false;
+      if(ok)near.push([x,y,-1]);
+    }
+    near.forEach(function(p){if(p[2]<0)p[2]=spot(p[0],p[1]);});
+    cover(shapes,Q,near,function(p){return corner(p[0],p[1],p[2]);},function(a,b,c){a=ids[a];b=ids[b];c=ids[c];if(a!==b&&b!==c&&c!==a)put(a,b,c);},lost);
+  }
+  // Triangles over flat polygons with holes, the points `extra` among them, none of them thin without need.
+  function cover(shapes,Q,extra,corner,put,lost){
+    var K=1e7,T=new Map();
+    function side(a,b,c){return(Q[b][0]-Q[a][0])*(Q[c][1]-Q[a][1])-(Q[b][1]-Q[a][1])*(Q[c][0]-Q[a][0]);}
+    function tri(a,b,c){T.set(a*K+b,c);T.set(b*K+c,a);T.set(c*K+a,b);}
+    shapes.forEach(function(s){if(!earClip(s.l,s.h,Q,tri))lost();});
+    function round1(a,b,c,d){
+      var ax=Q[a][0]-Q[d][0],ay=Q[a][1]-Q[d][1],bx=Q[b][0]-Q[d][0],by=Q[b][1]-Q[d][1],cx=Q[c][0]-Q[d][0],cy=Q[c][1]-Q[d][1],A=ax*ax+ay*ay,B=bx*bx+by*by,C=cx*cx+cy*cy;
+      return ax*(by*C-B*cy)-ay*(bx*C-B*cx)+A*(bx*cy-by*cx);
+    }
+    function settle1(list){
+      var n=0;while(list.length&&n++<2e6){
+        var e=list.pop(),a=Math.floor(e/K),b=e%K,c=T.get(e),d=T.get(b*K+a);if(c===undefined||d===undefined||c===d)continue;
+        if(!(round1(a,b,c,d)>1e-11)||!(side(a,d,c)>1e-12&&side(d,b,c)>1e-12)||T.has(c*K+d)||T.has(d*K+c))continue;
+        T.delete(e);T.delete(b*K+a);tri(a,d,c);tri(d,b,c);list.push(a*K+d,d*K+b,b*K+c,c*K+a);
+      }
+    }
+    settle1(Array.from(T.keys()));
+    var near=T.keys().next().value;
+    extra.forEach(function(x){
+      var p=corner(x),e=T.has(near)?near:T.keys().next().value,ok=false,a,b,c;
+      for(var n=0;n<4000;n++){
+        a=Math.floor(e/K);b=e%K;c=T.get(e);
+        if(side(a,b,p)<0)e=b*K+a;else if(side(b,c,p)<0)e=c*K+b;else if(side(c,a,p)<0)e=a*K+c;else{ok=true;break;}
+        if(!T.has(e))break;
+      }
+      if(!ok)for(var m of T){a=Math.floor(m[0]/K);b=m[0]%K;c=m[1];if(side(a,b,p)>=0&&side(b,c,p)>=0&&side(c,a,p)>=0){ok=true;break;}}
+      if(!ok||!(side(a,b,p)>1e-10&&side(b,c,p)>1e-10&&side(c,a,p)>1e-10))return;
+      tri(a,b,p);tri(b,c,p);tri(c,a,p);near=p*K+a;settle1([a*K+b,b*K+c,c*K+a]);
+    });
+    T.forEach(function(c,e){var a=Math.floor(e/K),b=e%K;if(a<b&&a<c)put(a,b,c);});
   }
   // Triangles that fill a polygon with holes: loops of numbers of points of Q, the first one
   // counterclockwise, the holes clockwise.  False when that does not go.
@@ -43093,7 +43574,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       if(!ok){ok=false;for(var m of T){a=Math.floor(m[0]/K);b=m[0]%K;c=m[1];if(side(a,b,p)>=0&&side(b,c,p)>=0&&side(c,a,p)>=0){ok=true;break;}}}
       if(!ok){Q.pop();W.pop();return;}
       ids.push(id===undefined?points.id(add(s.o,mul(v,s.r))):id);
-      tri(a,b,p);tri(b,c,p);tri(c,a,p);near=a*K+b;settleSides([a*K+b,b*K+c,c*K+a]);
+      tri(a,b,p);tri(b,c,p);tri(c,a,p);near=p*K+a;settleSides([a*K+b,b*K+c,c*K+a]);
     }
     var L=loops.map(function(l){return l.map(function(p){return Q[p];});}),own1=[];
     function clear(v,room,list){for(var i=0;i<list.length;i++)if(gap(list[i],v)<room)return false;return true;}
@@ -43339,6 +43820,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // ---- back on the true surfaces ----
   function sameSurface(a,b,eps){
     if(a.t!==b.t)return 0;
+    if(a.t==='n')return a.p.length===b.p.length&&a.nu===b.nu&&a.p.every(function(p,i){return gap(p,b.p[i])<=eps;})?1:0;
     if(a.t==='p'){var d=dot(a.n,b.n);return Math.abs(d)>1-1e-12&&Math.abs(dot(sub(b.o,a.o),a.n))<=eps?d>0?1:-1:0;}
     if(a.t==='s')return gap(a.o,b.o)<=eps&&Math.abs(a.r-b.r)<=eps?1:0;
     if(Math.abs(dot(a.n,b.n))<1-1e-12)return 0;
@@ -43407,7 +43889,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var u=sub(P2,P1),v=sub(P3,P1),n=cross(u,v),L=dot(n,n);if(!(L>1e-24))return null;
     var o=add(P1,mul(add(mul(cross(v,n),-dot(u,u)),mul(cross(u,n),dot(v,v))),1/(2*L)));o=add(P1,mul(sub(mul(cross(n,u),dot(v,v)),mul(cross(n,v),dot(u,u))),1/(2*L)));
     var c={o:o,n:unit(n),m:sub(P1,o),q:1};
-    return onBoth(c,a,b,pts,eps)?c:null;
+    if(onBoth(c,a,b,pts,eps))return c;
+    // Two pipes may meet in one plane.
+    var cut={t:'p',o:P1,n:unit(n)},pipe=a.t==='c'?a:b.t==='c'?b:null;if(plane||!pipe||!pts.every(function(p){return Math.abs(off(cut,p).d)<=eps*4;}))return null;
+    c=common(cut,pipe,pts,eps);return c&&c!=='line'&&onBoth(c,a,b,pts,eps)?c:null;
   }
   function lineOn(s,a,b,eps){for(var i=1;i<8;i++)if(Math.abs(off(s,add(a,mul(sub(b,a),i/8))).d)>eps*4)return false;return true;}
   function onBoth(c,a,b,pts,eps){
@@ -43429,8 +43914,80 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     return ellipseOf(o,mul(x,m),mul(y,n));
   }
 
+  // A smooth free curve through points on two surfaces, with more points between until it lies on both.
+  function through(q,a,b,closed,size){
+    var want=Math.max(4e-7,size*1e-10),i,n=q.length,sign=0;
+    // Where it goes on: across the directions both faces look to.
+    function way(p){var x=cross(facing(a,p),facing(b,p)),l=len(x);return l<1e-3?null:mul(x,sign/l);}
+    sign=1;var sum=0,T=q.map(way);for(i=1;i<n;i++){var d0=sub(q[i],q[i-1]);[T[i],T[i-1]].forEach(function(t){if(t)sum+=dot(d0,t);});}
+    if(sum<0){sign=-1;T=T.map(function(t){return t&&mul(t,-1);});}
+    // Corners of facets say little where it bends sharply: there it is followed step by step.
+    function follow(p,q){
+      var far=gap(p,q),h=far/6,x=p,t=way(p),out=[];
+      for(var k=0;k<600;k++){
+        if(!t)return null;var rest=sub(q,x),l=len(rest);
+        if(l<=h*1.05&&dot(rest,t)>l*0.85)return out;if(l<h&&dot(rest,t)<=0&&out.length){out.pop();return out;}
+        var s=settle(add(x,mul(t,h)),[a,b],far),y=s&&s.left<=size*1e-8?s.p:null,u=y&&way(y);
+        if(!u||dot(t,u)<0.97||dot(sub(y,x),t)<h*0.5){h/=2;if(h<far*1e-5)return null;continue;}
+        out.push(y);x=y;t=u;h=Math.min(h*1.4,far/3);
+      }
+      return null;
+    }
+    var Q=[q[0]],U=[T[0]];
+    for(i=1;i<n;i++){
+      var g=sub(q[i],Q[Q.length-1]),lg=len(g),t0=U[U.length-1];if(lg<=size*1e-12){if(i===n-1&&Q.length>1)Q[Q.length-1]=q[i];continue;}
+      if(T[i]&&t0&&dot(g,t0)<0&&dot(g,T[i])<0&&dot(T[i],t0)>0.5){
+        // One step back: a corner of facets that does not count, and before the end the one before it.
+        if(i<n-1||Q.length<2)continue;Q.pop();U.pop();i--;continue;
+      }
+      if(t0&&dot(g,t0)<lg*0.9||T[i]&&dot(g,T[i])<lg*0.9){var more1=follow(Q[Q.length-1],q[i]);if(!more1)return null;more1.forEach(function(p){Q.push(p);U.push(null);});}
+      Q.push(q[i]);U.push(T[i]);
+    }
+    q=Q;n=q.length;
+    // Points close together say nothing more.
+    var L=0;for(i=1;i<n;i++)L+=gap(q[i],q[i-1]);if(!(L>0))return null;
+    var P=[q[0]],bent=0,run=0,last=null;
+    for(i=1;i<n-1;i++){
+      var d=sub(q[i],q[i-1]),l=len(d);if(l<L*1e-9)continue;run+=l;d=mul(d,1/l);if(last)bent+=Math.acos(Math.max(-1,Math.min(1,dot(d,last))));last=d;
+      if((bent>0.06||run>L/8)&&gap(q[i],P[P.length-1])>L*1e-4&&gap(q[i],q[n-1])>L*1e-4){P.push(q[i]);bent=run=0;}
+    }
+    P.push(q[n-1]);
+    if(P.length<3){var h=n>2?q[n>>1]:(settle(mid(P[0],P[1]),[a,b],size*0.02)||{}).p;if(!h||gap(h,P[0])<L*1e-6||gap(h,P[1])<L*1e-6)return null;P.splice(1,0,h);}
+    for(i=1;i<P.length-1;i++){var u=unit(sub(P[i],P[i-1])),v=unit(sub(P[i+1],P[i]));if(dot(u,v)<0.2)return null;}
+    var m=P.length,from=way(P[0]),to=closed?from:way(P[m-1]);
+    // Its ends may lie a little beside both, where other faces of the drawing left them: it bends over to them.
+    var aside=0;if(!closed)[P[0],P[m-1]].forEach(function(p){var s=settle(p,[a,b],size*0.02);aside=Math.max(aside,s?gap(s.p,p):0);});aside=aside>want?aside*1.5:0;
+    for(var round=0;round<14;round++){
+      var c=smooth(P,from,to),more=[],worst=0;
+      for(i=0;i<P.length-1;i++){
+        var t=(c.k[i+3]+c.k[i+4])/2,x=curvePoint(c,t),s=settle(x,[a,b],size*0.02);
+        if(!s||s.left>Math.max(want,size*1e-8))return null;var e=gap(s.p,x);worst=Math.max(worst,e);if(e>((i<8||i>P.length-10)&&aside||want))more.push([i,s.p]);
+      }
+      if(!more.length||P.length+more.length>1600){if(worst>Math.max(want,size*2e-8,aside))return null;c.fit=Math.max(worst,1e-9);c.x=1;if(closed)c.per=1;return c;}
+      for(i=more.length-1;i>=0;i--)P.splice(more[i][0]+1,0,more[i][1]);
+    }
+    return null;
+  }
+  // The cubic curve through points that bends evenly; from, to: its directions at the ends.
+  // t: the values it has at the points, else the way between them.
+  function smooth(P,from,to,t){
+    var n=P.length-1,i;if(!t){t=[0];for(i=1;i<=n;i++)t.push(t[i-1]+gap(P[i],P[i-1]));}
+    var k=[t[0],t[0],t[0]].concat(t,[t[n],t[n],t[n]]),C=[P[0]];
+    function guess(a,b,c,ta,tb,tc){var x=mul(sub(b,a),1/(tb-ta)),y=mul(sub(c,b),1/(tc-tb));return add(x,mul(sub(x,y),(tb-ta)/(tc-ta)));}
+    var D0=from||guess(P[0],P[1],P[2],t[0],t[1],t[2]),D1=to||mul(guess(P[n],P[n-1],P[n-2],-t[n],-t[n-1],-t[n-2]),-1);
+    var first=add(P[0],mul(D0,(k[4]-k[3])/3)),end=sub(P[n],mul(D1,(k[n+3]-k[n+2])/3));
+    // The points between: three neighbours count at every knot.
+    var A=[],B=[],G=[],R=[];
+    for(i=1;i<n;i++){var s=shares(k,3,i+3,t[i])[0];A.push(s[0]);B.push(s[1]);G.push(s[2]);R.push(P[i]);}
+    var m=n-1;R[0]=sub(R[0],mul(first,A[0]));R[m-1]=sub(R[m-1],mul(end,G[m-1]));
+    for(i=1;i<m;i++){var f=A[i]/B[i-1];B[i]-=f*G[i-1];R[i]=sub(R[i],mul(R[i-1],f));}
+    var X=[];X[m-1]=mul(R[m-1],1/B[m-1]);for(i=m-2;i>=0;i--)X[i]=mul(sub(R[i],mul(X[i+1],G[i])),1/B[i]);
+    return{d:3,k:k,p:C.concat([first],X,[end,P[n]]),t0:t[0],t1:t[n]};
+  }
+
   // cells: facets of a closed body; surf(cell) its surface.  Makes the exact body.
-  function lift(P,cells,S,eps,size,keep){
+  // known: the edges the solids had, by the numbers of the two surfaces they lie on.
+  function lift(P,cells,S,eps,size,keep,known,room){
     var flat=new Set(keep||[]),planes=[],nFlat=0;
     function planeId(n,w){for(var i=0;i<planes.length;i++){var p=planes[i];if(dot(p.n,n)>1-1e-11&&Math.abs(p.w-w)<=eps*2)return i;}planes.push({n:n,w:w});return planes.length-1;}
     cells.forEach(function(c){
@@ -43491,7 +44048,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var tips=[];S.forEach(function(s,i){if(!flat.has(i)){var t=apexOf(s);if(t)tips.push(t);}});
       function isTip(p){return tips.some(function(t){return gap(t,P[p])<=eps*2;});}
       // Edges: sides in a row between the same two groups.
-      function goesOn(h){var n=h.next;return n.o===h.o&&n.mate.next===h.mate&&!isTip(h.b)&&n!==h;}
+      // An edge a solid had begins and ends where it did.
+      function had(g,o){var a=cells[g],b=cells[o];return known&&a.key.charAt(0)==='s'&&(b.key.charAt(0)==='s'||S[b.s].t==='p')||known&&S[a.s].t==='p'&&b.key.charAt(0)==='s'?known.get(key2(a.s,b.s)):undefined;}
+      function stopsAt(h){var l=had(h.g,h.o);return l&&l.some(function(k){return k.free&&(k.a===h.b||k.b===h.b);});}
+      function goesOn(h){var n=h.next;return n.o===h.o&&n.mate.next===h.mate&&!isTip(h.b)&&!stopsAt(h)&&n!==h;}
       var edges=[],bad=new Set(),verts=new Map();
       rim.forEach(function(h){
         if(h.e!==undefined)return;
@@ -43507,6 +44067,12 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       function drop(g){var c=cells[g];if(c.key.charAt(0)==='s'){bad.add(c.s);return true;}return false;}
       edges.forEach(function(e){
         var A=surf(e.first.g),B=surf(e.first.o),pts=e.run.map(function(h){return P[h.a];});pts.push(P[e.b]);
+        // First of all the edge it was.
+        var was=had(e.first.g,e.first.o),best=null;
+        (was||[]).forEach(function(k){var far=0;pts.forEach(function(p){far=Math.max(far,k.c?gap(p,curvePoint(k.c,curveAngle(k.c,p))):beside(k,p));});if(!best||far<best.far)best={k:k,far:far};});
+        // Where two faces run into each other only the edge itself tells how far it goes.
+        var h=pts[pts.length>>1];
+        if(best&&best.far<=size*0.02&&(best.k.free||len(cross(facing(A,h),facing(B,h)))<0.05)){e.was=best.k;e.c=best.k.c;e.fine=pts.map(function(p){return e.c?curvePoint(e.c,curveAngle(e.c,p)):p;});return;}
         if(A.t==='p'&&B.t==='p'){e.c=null;if(e.closed)no('이 모양은 계산하지 못했습니다');return;}
         // Corners between two facets lie a little inside: onto both surfaces first.
         var room=size*0.02,set=[A,B],fine=pts.map(function(p,i){var ok=Math.abs(off(A,p).d)<=eps*0.1&&Math.abs(off(B,p).d)<=eps*0.1?{p:p,left:0}:settle(p,set,room);return ok&&ok.left<=eps?ok.p:null;});
@@ -43514,7 +44080,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         e.fine=fine;
         var c=common(A,B,fine,eps);
         if(c&&c!=='line'&&!onBoth(c,A,B,fine,eps))c=null;
-        if(!c||e.closed&&c==='line'){drop(e.first.g);drop(e.first.o);return;}
+        if(e.closed&&c==='line')c=null;
+        if(!c){e.free=true;e.c={free:true};return;}
         e.c=c==='line'?null:c;
       });
       if(bad.size)return{bad:Array.from(bad)};
@@ -43527,7 +44094,13 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var V=[],at=new Map();
       edges.forEach(function(e){[e.first,e.last.mate].forEach(function(h){var p=h.a,l=verts.get(p);if(!l)verts.set(p,l=new Set());l.add(h.g);l.add(h.o);});});
       verts.forEach(function(groups,p){
-        var list=Array.from(groups).map(surf),q=P[p];
+        var list=Array.from(groups).map(surf),q=P[p],on1=null;
+        edges.forEach(function(e){if(e.was&&(e.a===p||e.b===p)&&(!on1||e.was.a===p||e.was.b===p))on1=e;});
+        if(on1){
+          // On an edge that was there: where the other faces cross it.
+          if(on1.was.a!==p&&on1.was.b!==p){var others=[];groups.forEach(function(g){if(g!==on1.first.g&&g!==on1.first.o)others.push(surf(g));});q=crossing(on1.was,q,others);if(!q){groups.forEach(drop);return;}}
+          at.set(p,V.length);V.push(q);return;
+        }
         if(list.some(function(s){return s.t!=='p';})){
           var r=settle(q,list,size*0.02);
           if(!r||r.left>eps){groups.forEach(drop);return;}
@@ -43539,16 +44112,39 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         at.set(p,V.length);V.push(q);
       });
       if(bad.size)return{bad:Array.from(bad)};
+      // A splinter between facets by a corner: its corners are that one corner, and it falls away.
+      edges.forEach(function(e){
+        var a=at.get(e.a),b=at.get(e.b);if(e.closed||e.a===e.b||e.was||gap(V[a],V[b])>eps*0.01)return;
+        if(e.c){var A=surf(e.first.g),B=surf(e.first.o),run=function(p){return cross(facing(A,p),facing(B,p));},t=run(V[a]);if(len(t)<1e-3||!e.fine.every(function(p){var u=run(p);return dot(u,t)>0.5*len(u)*len(t);}))return;}
+        e.gone=true;at.forEach(function(v,p){if(v===b)at.set(p,a);});
+      });
       var E=edges.map(function(e){
-        var a=at.get(e.a),b=at.get(e.b);if(!e.c)return{a:a,b:b};
+        var a=at.get(e.a),b=at.get(e.b);if(e.gone)return null;if(!e.c)return{a:a,b:b};
+        if(e.free){
+          var q=e.fine.slice();q[0]=V[a];q[q.length-1]=V[b];
+          var f=through(q,surf(e.first.g),surf(e.first.o),a===b,size);if(!f){drop(e.first.g);drop(e.first.o);return null;}
+          return{a:a,b:b,c:f};
+        }
+        if(e.c.p){
+          var g=e.c,T=e.fine.map(function(p){return splineNear(g,p);}),span=g.k[g.p.length]-g.k[g.d],sum=0;for(var j=1;j<T.length;j++){var x=T[j]-T[j-1];if(g.per||a===b)x-=Math.round(x/span)*span;sum+=x;}
+          if(sum<0)g=backwards(g);
+          var t0=splineNear(g,V[a]),t1=splineNear(g,V[b]);if(a===b){t0=g.t0;t1=g.t1;}else if(g.per&&t1<=t0)t1+=span;
+          if(!(t1>t0)){drop(e.first.g);drop(e.first.o);return null;}
+          return{a:a,b:b,c:Object.assign({},g,{t0:t0,t1:t1})};
+        }
         var c={o:e.c.o,n:e.c.n,m:e.c.m,q:e.c.q};
         // Its direction: the way the points go.
         var way=0,last=curveAngle(c,e.fine[0]);for(var i=1;i<e.fine.length;i++){var t=curveAngle(c,e.fine[i]),d=t-last;d-=Math.round(d/TAU)*TAU;way+=d;last=t;}
         if(way<0)c={o:c.o,n:mul(c.n,-1),m:c.m,q:c.q};
         c.t0=turn(curveAngle(c,V[a]));
-        if(e.closed)c.t1=c.t0+TAU;else{c.t1=c.t0+turn(curveAngle(c,V[b])-c.t0);if(Math.abs(c.t1-c.t0-Math.abs(way))>0.35)bad.add(-1);}
+        if(e.closed||a===b)c.t1=c.t0+TAU;else{c.t1=c.t0+turn(curveAngle(c,V[b])-c.t0);if(Math.abs(c.t1-c.t0-Math.abs(way))>0.35)bad.add(-1);}
+        // A corner of a loosely drawn solid beside the curve: the edge bends over to it.
+        if(room&&!bad.has(-1)&&Math.max(gap(curvePoint(c,c.t0),V[a]),gap(curvePoint(c,c.t1),V[b]))>1e-6*(1+len(c.m))){
+          var z=e.fine.slice();z[0]=V[a];z[z.length-1]=V[b];z=through(z,surf(e.first.g),surf(e.first.o),a===b,size);if(z)return{a:a,b:b,c:z};
+        }
         return{a:a,b:b,c:c};
       });
+      if(bad.size&&!bad.has(-1))return{bad:Array.from(bad)};
       if(bad.has(-1)){bad.delete(-1);edges.forEach(function(e){if(e.c){drop(e.first.g);drop(e.first.o);}});return{bad:Array.from(bad)};}
       // Faces.
       var faces=new Map(),outS=[],outF=[];
@@ -43561,18 +44157,38 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         if(loop.length>1&&loop[0]===loop[loop.length-1]&&edges[Math.abs(loop[0])-1].closed)loop.pop();
         faces.get(h.g).l.push(loop);
       });
+      if(edges.some(function(e){return e.gone;})){
+        var left=0,num=edges.map(function(e){return e.gone?0:++left;});E=E.filter(Boolean);
+        faces.forEach(function(f,i){
+          var l=f.l.map(function(l){return l.map(function(x){return x>0?num[x-1]:-num[-x-1];}).filter(Boolean);}).filter(function(l){return l.length;});
+          if(f.l.length&&!l.length)faces.delete(i);f.l=l;
+        });
+      }
       faces.forEach(function(f){
         var s=surf(f.g),c=cells[f.g],o=c.key.charAt(0)==='p'?1:c.o;
         outS.push(s.t==='p'?{t:'p',o:s.o,n:s.n}:s);outF.push({s:outS.length-1,o:o,l:f.l,w:c.key.charAt(0)==='p'?undefined:c.s});
       });
       return{body:{V:V,E:E,F:outF,S:outS}};
     }
+    function beside(k,p){var a=P[k.a],d=sub(P[k.b],a),t=dot(sub(p,a),d)/dot(d,d);return gap(p,add(a,mul(d,Math.max(0,Math.min(1,t)))));}
+    // Where an edge goes through other faces, near p.
+    function crossing(k,p,others){
+      var a=P[k.a],d=sub(P[k.b],a),at1=function(t){return k.c?curvePoint(k.c,t):add(a,mul(d,t));},t=k.c?curveAngle(k.c,p):dot(sub(p,a),d)/dot(d,d),best=null;
+      if(!others.length)return at1(t);
+      others.forEach(function(s){
+        var h=(k.c?k.c.t1-k.c.t0:1)*1e-4,x=t,y=t+h,f=off(s,at1(x)).d,g=off(s,at1(y)).d;
+        for(var i=0;i<60&&Math.abs(g)>1e-13*size&&g!==f;i++){var z=y-g*(y-x)/(g-f);x=y;f=g;y=z;g=off(s,at1(y)).d;}
+        var q=at1(y);if(Math.abs(g)<=eps&&gap(q,p)<=size*0.02&&(!best||gap(q,p)<gap(best,p)))best=q;
+      });
+      return best&&others.every(function(s){return Math.abs(off(s,best).d)<=Math.max(eps*20,room||0);})?best:null;
+    }
   }
 
   // ---- joining and cutting ----
   function moved(B,d){
     if(!d[0]&&!d[1]&&!d[2])return B;
-    return{at:B.at,flat:B.flat,V:B.V.map(function(p){return add(p,d);}),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:Object.assign({},e.c,{o:add(e.c.o,d)})}:e;}),F:B.F,S:B.S.map(function(s){return Object.assign({},s,{o:add(s.o,d)});})};
+    function all(l){return l.map(function(p){return add(p,d);});}
+    return{at:B.at,flat:B.flat,room:B.room,V:B.V.map(function(p){return add(p,d);}),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:Object.assign({},e.c,e.c.p?{p:all(e.c.p)}:{o:add(e.c.o,d)})}:e;}),F:B.F,S:B.S.map(function(s){return Object.assign({},s,s.t==='n'?{p:all(s.p)}:{o:add(s.o,d)});})};
   }
   // Set down elsewhere: M = [x, y, z] where the axes go (at right angles, alike long; a mirror
   // too), and where the place [0,0,0] goes.
@@ -43581,16 +44197,18 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function d(v){return[0,1,2].map(function(i){return R[0][i]*v[0]+R[1][i]*v[1]+R[2][i]*v[2];});}
     function p(v){return mul(d(v),k);}
     // In a mirror what ran to the left runs to the right: arcs go about the turned axis.
-    function curve(c){var n=d(c.n);return Object.assign({},c,{o:p(c.o),m:p(c.m),n:mirror?mul(n,-1):n});}
-    return{at:add(p(at),to),flat:B.flat,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),
-      F:mirror?B.F.map(function(f){return Object.assign({},f,{l:f.l.map(function(l){return l.slice().reverse().map(function(x){return-x;});})});}):B.F,
-      S:B.S.map(function(s){var q=Object.assign({},s,{o:p(s.o)});if(s.n)q.n=d(s.n);if(s.m)q.m=p(s.m);if(s.r)q.r=s.r*k;if(s.R)q.R=s.R*k;return q;})};
+    function curve(c){if(c.p)return Object.assign({},c,{p:c.p.map(p),fit:c.fit?c.fit*k:c.fit});var n=d(c.n);return Object.assign({},c,{o:p(c.o),m:p(c.m),n:mirror?mul(n,-1):n});}
+    // A free surface looks to its other side then.
+    function side(f){return mirror&&B.S[f.s].t==='n'?-f.o:f.o;}
+    return{at:add(p(at),to),flat:B.flat,room:B.room?B.room*k:B.room,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),
+      F:mirror?B.F.map(function(f){return Object.assign({},f,{o:side(f),l:f.l.map(function(l){return l.slice().reverse().map(function(x){return-x;});})});}):B.F,
+      S:B.S.map(function(s){if(s.t==='n')return Object.assign({},s,{p:s.p.map(p)});var q=Object.assign({},s,{o:p(s.o)});if(s.n)q.n=d(s.n);if(s.m)q.m=p(s.m);if(s.r)q.r=s.r*k;if(s.R)q.R=s.R*k;return q;})};
   }
   // Where the edges of one solid go through a round surface.
   function piercings(B,s){
     var out=[];
     B.E.forEach(function(e){
-      var n=e.c?Math.max(8,Math.ceil((e.c.t1-e.c.t0)/TAU*72)):24,a=B.V[e.a],b=B.V[e.b],at=function(k){return e.c?curvePoint(e.c,e.c.t0+(e.c.t1-e.c.t0)*k):add(a,mul(sub(b,a),k));};
+      var n=e.c?e.c.p?Math.max(16,splineStops(e.c,72).length*2):Math.max(8,Math.ceil((e.c.t1-e.c.t0)/TAU*72)):24,a=B.V[e.a],b=B.V[e.b],at=function(k){return e.c?curvePoint(e.c,e.c.t0+(e.c.t1-e.c.t0)*k):add(a,mul(sub(b,a),k));};
       var last=off(s,at(0)).d,lk=0;
       for(var i=1;i<=n;i++){
         var k=i/n,d=off(s,at(k)).d;
@@ -43605,7 +44223,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var out={};
     A.S.forEach(function(s,i){
       if(s.t==='p')return;
-      var w=out[i]={p:piercings(B,s).concat(B.V.filter(function(p){return Math.abs(off(s,p).d)<=eps*10;})),u:[],v:[],a:[]},f=s.t==='s'?null:frameOf(s);
+      var w=out[i]={p:piercings(B,s).concat(B.V.filter(function(p){return Math.abs(off(s,p).d)<=eps*10;})),u:[],v:[],a:[]},f=s.t==='s'||s.t==='n'?null:frameOf(s);
+      if(s.t==='n')return;
       B.F.forEach(function(face){
         var g=B.S[face.s];
         if(g.t==='p'){
@@ -43644,7 +44263,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   function once(A,B,what,look,sizes){
     A=centered(A);B=moved(B,sub(B.at||[0,0,0],A.at));
-    var ba=boundsOf(A),bb=boundsOf(B),size=Math.max(sizeOf(ba),sizeOf(bb)),eps=Math.max(1e-9,size*1e-7),at=A.at;
+    var ba=boundsOf(A),bb=boundsOf(B),size=Math.max(sizeOf(ba),sizeOf(bb)),eps=Math.max(1e-9,size*1e-7),at=A.at,room=3*Math.max(A.room||0,B.room||0);
     if(!(size>0))no('크기가 없는 솔리드입니다');
     if(apart(ba,bb,eps)){
       if(what==='intersect')return null;if(what==='subtract')return Object.assign({},A,{same:true});
@@ -43662,13 +44281,21 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         joinCorners(pts.P,cells,eps);
         var rough=volumeOf(pts.P,cells);if(!(rough>size*size*size*1e-13))return null;
         // Looked at again: closed, and as large as the facets were.
-        var body,fine,keep=[];
+        var body,fine,keep=[],known=new Map();
+        [[A,0],[B,A.S.length]].forEach(function(w){
+          var by=w[0].E.map(function(){return[];});w[0].F.forEach(function(f){f.l.forEach(function(l){l.forEach(function(e){var s=f.s+w[1];by[Math.abs(e)-1].push(m[s]===undefined?s:m[s]);});});});
+          w[0].E.forEach(function(e,i){
+            if(by[i].length!==2||by[i][0]===by[i][1])return;var k=key2(by[i][0],by[i][1]),l=known.get(k);if(!l)known.set(k,l=[]);
+            // Edges that run freely, or beside a free surface, are not worked out again.
+            l.push({a:pts.id(w[0].V[e.a]),b:pts.id(w[0].V[e.b]),c:e.c,free:!!(e.c&&e.c.p)||S[by[i][0]].t==='n'||S[by[i][1]].t==='n'});
+          });
+        });
         for(var go=0;;go++){
-          body=lift(pts.P,cells,S,eps,size,keep);
+          body=lift(pts.P,cells,S,eps,size,keep,known,room);
           try{fine=volume(body,steps);[36,144].forEach(function(n){facet(body,pool(eps*0.01),null,n);});break;}
           catch(e){var f=e.face===undefined?null:body.F[e.face];if(!f||f.w===undefined||go>8)throw e;keep.push(f.w);}
         }
-        body.at=at;body.flat=!!(body.flat||A.flat||B.flat);body.F.forEach(function(f){delete f.w;});
+        body.at=at;body.flat=!!(body.flat||A.flat||B.flat);if(room)body.room=Math.max(A.room||0,B.room||0,looseness(body));body.F.forEach(function(f){delete f.w;});
         if(Math.abs(fine-rough)>(sizes?0.006:0.004)*Math.abs(rough)+eps*size*size)no('이 모양은 계산하지 못했습니다');
         if(look)look.cells=cells;
         return centered(body);
@@ -43861,37 +44488,71 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 
   // Is every edge used once each way, and is it closed?  Text of what is wrong, or ''.
   function check(B){
-    var f=B.E.map(function(){return[0,0];}),bad='';
+    var f=B.E.map(function(){return[0,0];}),bad='',room=(B.room||0)*1.01;
     B.F.forEach(function(face,i){face.l.forEach(function(l){
       var at=null,first=null;
       l.forEach(function(x){var e=B.E[Math.abs(x)-1];f[Math.abs(x)-1][x>0?0:1]++;var a=x>0?e.a:e.b,b=x>0?e.b:e.a;if(at!==null&&at!==a)bad='face '+i+' loop broken';if(first===null)first=a;at=b;});
       if(at!==first)bad='face '+i+' loop open';
     });});
     f.forEach(function(n,i){if(n[0]!==1||n[1]!==1)bad='edge '+i+' used '+n.join('/');});
-    B.E.forEach(function(e,i){if(!e.c)return;[[e.a,e.c.t0],[e.b,e.c.t1]].forEach(function(w){if(gap(curvePoint(e.c,w[1]),B.V[w[0]])>1e-6*(1+len(e.c.m)))bad='edge '+i+' ends elsewhere';});});
-    B.F.forEach(function(face,i){var s=B.S[face.s];face.l.forEach(function(l){l.forEach(function(x){edgePoints(B,B.E[Math.abs(x)-1],16).forEach(function(p){if(Math.abs(off(s,p).d)>1e-6*(1+len(p)))bad='edge '+(Math.abs(x)-1)+' leaves face '+i+' by '+off(s,p).d;});});});});
+    B.E.forEach(function(e,i){if(!e.c)return;[[e.a,e.c.t0],[e.b,e.c.t1]].forEach(function(w){if(gap(curvePoint(e.c,w[1]),B.V[w[0]])>1e-6*(1+len(e.c.p?B.V[w[0]]:e.c.m))+room)bad='edge '+i+' ends elsewhere';});});
+    B.F.forEach(function(face,i){var s=B.S[face.s];face.l.forEach(function(l){l.forEach(function(x){edgePoints(B,B.E[Math.abs(x)-1],16).forEach(function(p){if(Math.abs(off(s,p).d)>1e-6*(1+len(p))+room)bad='edge '+(Math.abs(x)-1)+' leaves face '+i+' by '+off(s,p).d;});});});});
     return bad;
   }
 
   // ---- a solid of the drawing, as the converter hands it over (AcisBody.Brep.cs) ----
   function read(j){
-    var V=[],i,m=j.m;for(i=0;i<j.V.length;i+=3)V.push([j.V[i],j.V[i+1],j.V[i+2]]);
-    var E=j.E.map(function(e){return e.length<3?{a:e[0],b:e[1]}:{a:e[0],b:e[1],c:{o:[e[2],e[3],e[4]],n:unit([e[5],e[6],e[7]]),m:[e[8],e[9],e[10]],q:e[11],t0:e[12],t1:e[13]}};});
+    var V=[],i,m=j.m,B;for(i=0;i<j.V.length;i+=3)V.push([j.V[i],j.V[i+1],j.V[i+2]]);
+    function points(l){var out=[];for(var i=0;i<l.length;i+=3)out.push([l[i],l[i+1],l[i+2]]);return out;}
+    var E=j.E.map(function(e){return e.length<3?{a:e[0],b:e[1]}:e[2]==='b'?curve(e):{a:e[0],b:e[1],c:{o:[e[2],e[3],e[4]],n:unit([e[5],e[6],e[7]]),m:[e[8],e[9],e[10]],q:e[11],t0:e[12],t1:e[13]}};});
+    // [from, to, 'b', degree, knots, points, weights or 0, 1 when it runs back, 1 when two faces cross there]
+    function curve(e){
+      var c={d:e[3],k:e[4],p:points(e[5]),t0:0,t1:0};if(e[6])c.w=e[6];if(e[8])c.x=1;
+      c.t0=c.k[c.d];c.t1=c.k[c.p.length];if(e[7])c=backwards(c);if(!c.w)delete c.w;
+      var P=c.t1-c.t0,a=V[e[0]],b=V[e[1]],size=len(sub(c.p[0],c.p[c.p.length>>1]))+1e-9;if(gap(curvePoint(c,c.t0),curvePoint(c,c.t1))<=1e-6*size)c.per=1;
+      var t0=splineNear(c,a),t1=splineNear(c,b);
+      if(e[0]===e[1]){if(Math.min(t0-c.t0,c.t1-t0)<1e-6*P)t0=c.t0;c.t0=t0;c.t1=t0+P;}
+      else{if(c.per&&P-(t0-c.t0)<1e-9*P)t0=c.t0;if(c.per&&t1<=t0+1e-9*P)t1+=P;c.t0=t0;c.t1=t1;if(!(t1>t0))no('이 솔리드의 면을 읽지 못했습니다');}
+      return{a:e[0],b:e[1],c:c};
+    }
     var S=j.S.map(function(s){
+      if(s[0]==='n'){var w={t:'n',du:s[1],dv:s[2],ku:s[3],kv:s[4],p:points(s[5])};w.nu=w.ku.length-w.du-1;w.nv=w.kv.length-w.dv-1;if(s[6])w.w=s[6];return w;}
       var o=[s[1],s[2],s[3]];if(s[0]==='s')return{t:'s',o:o,r:s[4]};
       var n=unit([s[4],s[5],s[6]]);if(s[0]==='p')return{t:'p',o:o,n:n};
       return s[0]==='t'?{t:'t',o:o,n:n,R:s[7],r:s[8]}:{t:'c',o:o,n:n,m:[s[7],s[8],s[9]],q:Math.abs(s[10]-1)<1e-12?1:s[10],s:s[11],c:s[12]};
     });
-    var F=j.F.map(function(f){return{s:f[0],o:f[1],l:f.slice(2)};}),B={at:[0,0,0],V:V,E:E,F:F,S:S};
+    var F=j.F.map(function(f){return{s:f[0],o:f[1],l:f.slice(2)};});B={at:[0,0,0],V:V,E:E,F:F,S:S};
     // A plane of a face looks out of the solid here.
     F.forEach(function(f){var s=S[f.s];if(s.t==='p'&&f.o<0){S[f.s]={t:'p',o:s.o,n:mul(s.n,-1)};f.o=1;}});
     halves(B);
+    // An oval cone is kept as a free surface, as far as its face goes.
+    F.forEach(function(f){var s=S[f.s];if(s.t==='c'&&s.s&&s.q!==1)f.s=S.push(ovalCone(s,[].concat.apply([],f.l.map(function(l){return[].concat.apply([],l.map(function(x){return edgePoints(B,E[Math.abs(x)-1],72);}));}))))-1;});
     var k=m[12]||1;B=placed(B,[[m[0]*k,m[1]*k,m[2]*k],[m[3]*k,m[4]*k,m[5]*k],[m[6]*k,m[7]*k,m[8]*k]],[m[9],m[10],m[11]]);
     // Points far from where the solid stands lose their last digits: counted from its middle.
     B=centered(B);
+    // Free faces and edges come as near to each other as the program that drew them left them.
+    if(B.S.some(function(s){return s.t==='n';})||B.E.some(function(e){return e.c&&e.c.p;}))B.room=looseness(B);
     var bad=check(B);if(bad)no('이 솔리드의 면을 읽지 못했습니다');
     if(!(volume(B)>0))no('이 솔리드의 면을 읽지 못했습니다');
     return B;
+  }
+  function ovalCone(s,pts){
+    var low=Infinity,high=-Infinity,M=len(s.m),tall=-M*s.c/s.s,x=s.m,y=mul(cross(s.n,s.m),s.q),w=Math.SQRT1_2,p=[],W=[];
+    pts.forEach(function(q){var h=dot(sub(q,s.o),s.n);low=Math.min(low,h);high=Math.max(high,h);});if(!(high>low))no('이 솔리드의 면을 읽지 못했습니다');
+    // Its tip is an end, not a place it goes through.
+    if(Math.abs(low-tall)<1e-9*(high-low))low=tall;if(Math.abs(high-tall)<1e-9*(high-low))high=tall;
+    [low,high].forEach(function(h){
+      var k=h===tall?0:1+h*s.s/s.c/M,o=add(s.o,mul(s.n,h));
+      [[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0]].forEach(function(a,i){p.push(add(o,add(mul(x,a[0]*k),mul(y,a[1]*k))));W.push(i%2?w:1);});
+    });
+    return{t:'n',du:2,dv:1,ku:[0,0,0,1,1,2,2,3,3,4,4,4],kv:[low,low,high,high],nu:9,nv:2,p:p,w:W};
+  }
+  function looseness(B){
+    var far=0,size=sizeOf(boundsOf(B));
+    B.F.forEach(function(f){var s=B.S[f.s];f.l.forEach(function(l){l.forEach(function(x){var e=B.E[Math.abs(x)-1];if(s.t!=='n'&&!(e.c&&e.c.p))return;edgePoints(B,e,16).forEach(function(p){far=Math.max(far,Math.abs(off(s,p).d));});});});});
+    B.E.forEach(function(e){if(e.c&&e.c.p)far=Math.max(far,gap(curvePoint(e.c,e.c.t0),B.V[e.a]),gap(curvePoint(e.c,e.c.t1),B.V[e.b]));});
+    if(far>size*2e-4)no('이 솔리드의 면을 읽지 못했습니다');
+    return far;
   }
   // A face that goes round the tip of a cone is parted into two halves that meet in it.
   function halves(B){
@@ -43930,7 +44591,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function corner(h){
       var found=-1;f.l[round].forEach(function(x){var e=B.E[Math.abs(x)-1];[e.a,e.b].forEach(function(v){if(gap(B.V[v],h.p)<1e-9*(1+gap(h.p,tip)))found=v;});});if(found>=0)return found;
       // The edge there falls into two, in every face that uses it.
-      var k=-1;f.l[round].forEach(function(x){var e=B.E[Math.abs(x)-1],c=e.c;if(k>=0)return;if(c){var t=within(c,curveAngle(c,h.p));if(t>c.t0&&t<c.t1&&gap(curvePoint(c,t),h.p)<1e-7*(1+len(c.m)))k=Math.abs(x)-1;}else{var d=sub(B.V[e.b],B.V[e.a]),w=dot(sub(h.p,B.V[e.a]),d)/dot(d,d);if(w>0&&w<1&&gap(add(B.V[e.a],mul(d,w)),h.p)<1e-7*(1+len(d)))k=Math.abs(x)-1;}});
+      var k=-1;f.l[round].forEach(function(x){var e=B.E[Math.abs(x)-1],c=e.c;if(k>=0)return;if(c){var t=within(c,curveAngle(c,h.p));if(t>c.t0&&t<c.t1&&gap(curvePoint(c,t),h.p)<1e-7*(1+(c.p?gap(h.p,tip):len(c.m))))k=Math.abs(x)-1;}else{var d=sub(B.V[e.b],B.V[e.a]),w=dot(sub(h.p,B.V[e.a]),d)/dot(d,d);if(w>0&&w<1&&gap(add(B.V[e.a],mul(d,w)),h.p)<1e-7*(1+len(d)))k=Math.abs(x)-1;}});
       if(k<0)no('이 솔리드의 면을 읽지 못했습니다');
       var e=B.E[k],v=B.V.length;B.V.push(h.p);var second1={a:v,b:e.b};if(e.c){var t=within(e.c,curveAngle(e.c,h.p));second1.c=Object.assign({},e.c,{t0:t});e.c=Object.assign({},e.c,{t1:t});}e.b=v;B.E.push(second1);var n=B.E.length;
       B.F.forEach(function(g){g.l=g.l.map(function(l){var out=[];l.forEach(function(x){if(x===k+1)out.push(x,n);else if(x===-k-1)out.push(-n,x);else out.push(x);});return out;});});
@@ -43939,7 +44600,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var a=corner(P),b=corner(Q),T=B.V.length;B.V.push(tip);B.E.push({a:a,b:T},{a:b,b:T});var ea=B.E.length-1,eb=B.E.length;
     var l=f.l[round],start=function(x){var e=B.E[Math.abs(x)-1];return x>0?e.a:e.b;},from=l.findIndex(function(x){return start(x)===a;});l=l.slice(from).concat(l.slice(0,from));
     var cut=l.findIndex(function(x){return start(x)===b;}),one=l.slice(0,cut).concat([eb,-ea]),two=l.slice(cut).concat([ea,-eb]);
-    var mid0=B.E[Math.abs(l[0])-1],ua=angleOn(fr,sub(B.V[a],s.o)),ref=mid0.c?curvePoint(mid0.c,l[0]>0?mid0.c.t0+1e-3:mid0.c.t1-1e-3):mid(B.V[mid0.a],B.V[mid0.b]),way=angleOn(fr,sub(ref,s.o))-ua;way-=Math.round(way/TAU)*TAU;
+    var mid0=B.E[Math.abs(l[0])-1],ua=angleOn(fr,sub(B.V[a],s.o)),near=mid0.c&&mid0.c.p?(mid0.c.t1-mid0.c.t0)*1e-3:1e-3,ref=mid0.c?curvePoint(mid0.c,l[0]>0?mid0.c.t0+near:mid0.c.t1-near):mid(B.V[mid0.a],B.V[mid0.b]),way=angleOn(fr,sub(ref,s.o))-ua;way-=Math.round(way/TAU)*TAU;
     var rest=f.l.filter(function(_,k){return k!==round;}),loops=[[one],[two]];
     rest.forEach(function(r){var u=turn((angleOn(fr,sub(B.V[start(r[0])],s.o))-ua)*(way>0?1:-1));loops[u<Math.PI?0:1].push(r);});
     B.S[f.s]=Object.assign({part:1},s);B.S.push(Object.assign({part:2},s));f.l=loops[0];B.F.push({s:B.S.length-1,o:f.o,l:loops[1]});
@@ -43973,17 +44634,18 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function outlines(B,n){
     n=unit(n);var out=[],more={},round=[];
     B.S.forEach(function(s,i){
-      if(s.t==='p')return;if(s.t!=='c'){round.push(i);return;}
+      if(s.t==='p'||s.t==='n')return;if(s.t!=='c'||s.R<=s.r){round.push(i);return;}
       var f=frameOf(s),x=dot(n,f[0]),y=dot(n,f[1]),u=[];
       if(s.q!==1){x/=dot(f[0],f[0]);y/=dot(f[1],f[1]);}
       // cos * (x cos u + y sin u) = sin * (n along the axis)
       var L=Math.hypot(x,y),k=L>1e-9?dot(n,s.n)*s.s/s.c/L:2;if(Math.abs(k)>1)return;
       var t=Math.atan2(y,x),d=Math.acos(k);u=[turn(t+d),turn(t-d)];more[i]={u:u};more[i].f=f;
     });
-    if(!Object.keys(more).length&&!round.length)return out;
+    if(!Object.keys(more).length&&!round.length&&!B.S.some(function(s){return s.t==='n';}))return out;
     var size=sizeOf(boundsOf(B)),pts=pool(Math.max(1e-10,size*1e-9)),F=facet(B,pts,more),P=pts.P,sides=new Map();
+    turning(B,F.filter(function(c){return c.laid&&(B.S[c.s].t!=='t'||B.S[c.s].R<=B.S[c.s].r);}),P,n,out);
     F.forEach(function(c){
-      var m=more[c.s];if(!m)return;
+      var m=more[c.s];if(!m||c.laid)return;
       c.l.forEach(function(l){for(var i=0;i<l.length;i++){var a=l[i],b=l[(i+1)%l.length],k=c.f+'/'+key2(a,b);if(!sides.has(k)){sides.set(k,[a,b]);continue;}
         var s=B.S[c.s],on2=[a,b].every(function(p){var q=sub(P[p],s.o),w=len(sub(q,mul(s.n,dot(q,s.n))));if(w<1e-7*(1+size))return true;var u=angleOn(m.f,q);return m.u.some(function(v){var d=Math.abs(u-v);return Math.min(d,TAU-d)<1e-5;});});
         if(on2&&a!==b)out.push([P[a],P[b]]);}});
@@ -43991,8 +44653,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(!round.length)return out;
     prepare(P,F);
     B.F.forEach(function(face,index){
-      var s=B.S[face.s];if(s.t!=='s'&&s.t!=='t')return;
-      var mine=F.filter(function(c){return c.f===index;}),whole=!face.l.length,room=s.r*0.03;
+      var s=B.S[face.s];if(s.t!=='s'&&s.t!=='t'||s.R<=s.r)return;
+      var mine=F.filter(function(c){return c.f===index;}),whole=!face.l.length,room=Math.max(s.r*0.03,s.t==='t'?(s.R+s.r)*0.0011:0);
       function has(p){return whole||mine.some(function(c){var d=dot(p,c.n)-c.w;if(Math.abs(d)>room)return false;var q=c.to(p);return inPoly(c.q,q[0],q[1],s.r*0.004)>=0;});}
       var curves=[];
       if(s.t==='s'){var a=axes(n);curves.push(function(t){return add(s.o,add(mul(a[0],s.r*Math.cos(t)),mul(a[1],s.r*Math.sin(t))));});}
@@ -44016,12 +44678,33 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     });
     return out;
   }
+  // Where faces of triangles turn away: across every triangle that looks to both sides.
+  function turning(B,cells,P,n,out){
+    var side=new Map(),by=new Map();
+    cells.forEach(function(c){c.l[0].forEach(function(p){var k=c.f+'/'+p;if(!side.has(k)){var v=dot(facing(B.S[c.s],P[p]),n);side.set(k,v);by.set(c.f,Math.max(by.get(c.f)||0,Math.abs(v)));}});});
+    var ends=new Map(),parts=[];
+    cells.forEach(function(c){
+      if(!(by.get(c.f)>1e-6))return;var l=c.l[0],hit=[];
+      l.forEach(function(a,i){var b=l[(i+1)%l.length],x=side.get(c.f+'/'+a)||1e-15,y=side.get(c.f+'/'+b)||1e-15;if(x<0===y<0)return;hit.push([c.f+'/'+key2(a,b),add(P[a],mul(sub(P[b],P[a]),x/(x-y)))]);});
+      if(hit.length!==2)return;var k=parts.push({h:hit})-1;hit.forEach(function(h){var e=ends.get(h[0]);if(!e)ends.set(h[0],e=[]);e.push(k);});
+    });
+    parts.forEach(function(p,i){
+      if(p.used)return;p.used=true;var line=[p.h[0][1],p.h[1][1]];
+      [1,0].forEach(function(w){
+        var key=p.h[w][0],at=i;
+        for(;;){var next=ends.get(key).find(function(k){return!parts[k].used;});if(next===undefined)break;var q=parts[next];q.used=true;var o=q.h[0][0]===key?1:0;if(w)line.push(q.h[o][1]);else line.unshift(q.h[o][1]);key=q.h[o][0];at=next;}
+      });
+      out.push(line);
+    });
+  }
   // Triangles for a shaded picture: corners and the directions the surface looks to there.
   function mesh(B,steps){
-    var pts=pool(Math.max(1e-10,sizeOf(boundsOf(B))*1e-9)),F=facet(B,pts,null,steps||48),P=pts.P,pos=[],nor=[],bad=0;
+    var pts=pool(Math.max(1e-10,sizeOf(boundsOf(B))*1e-9)),F=facet(B,pts,null,steps||48),P=pts.P,pos=[],nor=[],bad=0,seen=new Map();
+    // The direction of a free surface takes a while to find: once for every corner.
+    function normal(c,s,p){if(s.t!=='n')return off(s,P[p]).n;var k=c.s+'/'+p,d=seen.get(k);if(!d)seen.set(k,d=facing(s,P[p]));return d;}
     F.forEach(function(c){
       var s=B.S[c.s],n=normalOf(P,c.l[0]),l=c.l[0];
-      function corner(p){var q=P[p],d=n;if(s.t!=='p'){d=off(s,q).n;if(dot(d,n)<0)d=mul(d,-1);if(dot(d,n)<0.7)d=n;}pos.push(q[0],q[1],q[2]);nor.push(d[0],d[1],d[2]);}
+      function corner(p){var q=P[p],d=n;if(s.t!=='p'){d=normal(c,s,p);if(dot(d,n)<0)d=mul(d,-1);if(dot(d,n)<0.7)d=n;}pos.push(q[0],q[1],q[2]);nor.push(d[0],d[1],d[2]);}
       function tri(a,b,d){corner(a);corner(b);corner(d);}
       if(c.l.length===1&&l.length<5&&s.t!=='p'){for(var i=1;i<l.length-1;i++)tri(l[0],l[i],l[i+1]);return;}
       var to=flat2(n),ids=[],loops=c.l.map(function(k){return k.map(function(p){ids.push(p);return ids.length-1;});}),Q=ids.map(function(p){return to(P[p]);}),mark=pos.length;
@@ -44045,6 +44728,53 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function rec(){R.push('');return R.length-1;}
     function n1(v){if(Math.abs(v)<1e-15)return'0';var t=String(v);return t.indexOf('e')<0?t:v.toExponential();}
     function xyz(p){return n1(p[0])+' '+n1(p[1])+' '+n1(p[2]);}
+    // Knots are written with how often they come, those at the ends once less.
+    function knots(k){var l=[];k.forEach(function(v){var z=l[l.length-1];if(z&&z[0]===v)z[1]++;else l.push([v,1]);});l[0][1]--;l[l.length-1][1]--;return{n:l.length,t:l.map(function(z){return n1(z[0])+' '+z[1];}).join(' ')};}
+    // Where the first, the second and the third derivative jump: three lists, each with its length.
+    function jumps(k,d,most){
+      var l=[[],[],[]],i,j,end=k.length-d-1;for(i=d+1;i<end;i=j){for(j=i;j<end&&k[j]===k[i];j++);var o=Math.max(1,d-(j-i)+1);if(o<=most&&k[i]>k[d]&&k[i]<k[end])l[o-1].push(k[i]);}
+      return l.map(function(v){return[v.length].concat(v.map(n1)).join(' ');}).join('\n');
+    }
+    function poles(p,w,flat1){return p.map(function(q,i){return(flat1?n1(q[0])+' '+n1(q[1]):xyz(q))+(w?' '+n1(w[i]):'');}).join('\n');}
+    // The surface as it stands in its record and in the curves on it.
+    function surfaceText(s,name){
+      var end=' I I I I';name=name||'';
+      if(s.t==='n')return'spline'+name+' '+(name?H:'')+'forward \u0001'+surfaces.indexOf(s)+'\u0002'+end;
+      if(name)name+=' '+H;else name=' ';
+      if(s.t==='p')return'plane'+name+xyz(s.o)+' '+xyz(unit(s.n))+' '+xyz(axes(s.n)[0])+' forward_v'+end;
+      if(s.t==='c')return'cone'+name+xyz(s.o)+' '+xyz(unit(s.n))+' '+xyz(s.m)+' '+n1(s.q)+' I I '+n1(s.s)+' '+n1(s.c)+' '+n1(len(s.m))+' forward'+end;
+      if(s.t==='s')return'sphere'+name+xyz(s.o)+' '+n1(s.r)+' 1 0 0 0 0 1 forward_v'+end;
+      return'torus'+name+xyz(s.o)+' '+xyz(unit(s.n))+' '+n1(s.R)+' '+n1(s.r)+' '+xyz(axes(s.n)[0])+' forward_v'+end;
+    }
+    function freeText(s){
+      var u=knots(s.ku),v=knots(s.kv),e=endsOf(s),a=s.ku[s.du],b=s.ku[s.nu],c=s.kv[s.dv],d=s.kv[s.nv];
+      function closed(yes,i){if(!yes)return'open';var x=i?rawAt(s,(a+b)/2,c):rawAt(s,a,(c+d)/2),y=i?rawAt(s,(a+b)/2,d):rawAt(s,b,(c+d)/2);return dot(unit(x[i+1]),unit(y[i+1]))>1-1e-8?'periodic':'closed';}
+      function tips(t){return t[0]?t[1]?'both':'low':t[1]?'high':'none';}
+      return'{ exactsur full '+(s.w?'nurbs ':'nubs ')+s.du+' '+s.dv+' '+(s.w?'both ':'')+closed(e.cu,0)+' '+closed(e.cv,1)+' '+tips(e.tu)+' '+tips(e.tv)+' '+u.n+' '+v.n+'\n'+u.t+'\n'+v.t+'\n'+poles(s.p,s.w)+'\n'+n1(s.fit||0)+'\n'+jumps(s.ku,s.du,2)+'\n'+jumps(s.kv,s.dv,2)+'\nF '+n1(a)+' F '+n1(b)+' F '+n1(c)+' F '+n1(d)+' }';
+    }
+    function curveText(c,s){
+      var k=knots(c.k),shut=c.per?'periodic':'open',cross1=c.x&&s.length===2;
+      return'{ '+(cross1?'surfintcur':'exactcur')+' full '+(c.w?'nurbs ':'nubs ')+c.d+' '+shut+' '+k.n+'\n'+k.t+'\n'+poles(c.p,c.w)+'\n'+n1(c.fit||0)+'\n'+(cross1?s.map(function(x){return surfaceText(x);}).join('\n'):'null_surface\nnull_surface')+'\nnullbs\nnullbs\nI I\n'+(cross1?'0\n0\n0\n':jumps(c.k,c.d,3)+'\nF 1 F 0 ')+'}';
+    }
+    // An edge as it runs over a free surface, by the values it has as a curve.
+    function sheetCurve(s,e,t0,t1){
+      var end=endsOf(s),P=[s.ku[s.nu]-s.ku[s.du],s.kv[s.nv]-s.kv[s.dv]],per=[end.cu,end.cv];
+      function at(t){var c=e.c;return c?curvePoint(c,c.t0+(t-t0)/(t1-t0)*(c.t1-c.t0)):add(B.V[e.a],mul(sub(B.V[e.b],B.V[e.a]),(t-t0)/(t1-t0)));}
+      function values(T){
+        var last=null,out=T.map(function(t){var p=at(t),f=foot(s,p),w=[f.u,f.v,0];[0,1].forEach(function(i){if(end.tu[i]&&gap(p,end.pu[i])<=end.room*10)w[1]=null;if(end.tv[i]&&gap(p,end.pv[i])<=end.room*10)w[0]=null;});return w;});
+        [0,1].forEach(function(i){
+          var good=out.findIndex(function(w){return w[i]!==null;});if(good<0){out.forEach(function(w){w[i]=0;});return;}
+          for(var j=good;j>=0;j--)if(out[j][i]===null)out[j][i]=out[j+1][i];
+          for(j=1;j<out.length;j++){if(out[j][i]===null)out[j][i]=out[j-1][i];else if(per[i])out[j][i]-=Math.round((out[j][i]-out[j-1][i])/P[i])*P[i];}
+        });
+        return out;
+      }
+      function worst(c,T){var w=0;T.forEach(function(t){var q=curvePoint(c,t);w=Math.max(w,gap(freeAt(s,q[0],q[1])[0],at(t)));});return w;}
+      function many(n){var l=[];for(var i=0;i<=n;i++)l.push(t0+(t1-t0)*i/n);return l;}
+      var room=Math.max(1e-6,(B.room||0)*2),test=many(24).map(function(t,i){return i<24?t+(t1-t0)*0.013:t;}),w=values(many(24)),line={d:1,k:[t0,t0,t1,t1],p:[w[0],w[24]],t0:t0,t1:t1};
+      if(worst(line,test)<=room)return{c:line,fit:0};
+      for(var n=24;;n*=2){var T=many(n),c=smooth(values(T),null,null,T),far=worst(c,test);if(far<=room||n>=384)return{c:c,fit:far>1e-9?far:0};}
+    }
     var H='$-1 -1 $-1 ',head=rec(),body=rec(),place=at[0]||at[1]||at[2]?rec():-1,list=pieces(B);
     R[head]='asmheader $-1 -1 @12 208.0.4.7009 #';
     if(place>=0)R[place]='transform $-1 -1 1 0 0 0 1 0 0 0 1 '+xyz(at)+' 1 no_rotate no_reflect no_shear #';
@@ -44061,32 +44791,43 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         sh.f.forEach(function(f,j){B.F[f].l.forEach(function(l,m){l.forEach(function(e,q){sides[f+'/'+m+'/'+q]=rec();(edges[Math.abs(e)]||(edges[Math.abs(e)]=[])).push({id:sides[f+'/'+m+'/'+q],e:e});});});});
         Object.keys(edges).forEach(function(key){
           var e=B.E[key-1],id=rec(),c=rec(),t0=0,t1;
-          if(!e.c){var d=sub(B.V[e.b],B.V[e.a]);t1=len(d);R[c]='straight-curve '+H+xyz(B.V[e.a])+' '+xyz(unit(d))+' I I #';}
+          if(e.c&&e.c.p){
+            t0=e.c.t0;t1=e.c.t1;var on2=[];sh.f.forEach(function(f){if(B.F[f].l.some(function(l){return l.some(function(x){return Math.abs(x)===+key;});}))on2.push(surfaces[B.F[f].s]);});
+            R[c]='intcurve-curve '+H+'forward '+curveText(e.c,on2)+' I I #';
+          }else if(!e.c){var d=sub(B.V[e.b],B.V[e.a]);t1=len(d);R[c]='straight-curve '+H+xyz(B.V[e.a])+' '+xyz(unit(d))+' I I #';}
           else{
             var a=e.c,m=a.m,sweep=a.t1-a.t0;
             if(a.q===1)m=sub(curvePoint(a,a.t0),a.o);else{t0=turn(a.t0);if(t0>Math.PI)t0-=TAU;if(Math.abs(sweep-TAU)<1e-9)t0=0;}
             t1=t0+sweep;R[c]='ellipse-curve '+H+xyz(a.o)+' '+xyz(unit(a.n))+' '+xyz(m)+' '+n1(a.q)+' I I #';
           }
           var p=vertex(e.a,id),q=vertex(e.b,id);
-          R[id]='edge '+H+'$'+p+' '+n1(t0)+' $'+q+' '+n1(t1)+' $'+edges[key][0].id+' $'+c+' forward @7 unknown #';edges[key].id=id;
+          R[id]='edge '+H+'$'+p+' '+n1(t0)+' $'+q+' '+n1(t1)+' $'+edges[key][0].id+' $'+c+' forward @7 unknown #';edges[key].id=id;edges[key].t=[t0,t1];
         });
         sh.f.forEach(function(f,j){
           var F=B.F[f],s=surfaces[F.s],sf=rec(),loops=F.l.map(rec),t;
-          if(s.t==='p')t='plane-surface '+H+xyz(s.o)+' '+xyz(unit(s.n))+' '+xyz(axes(s.n)[0])+' forward_v I I I I #';
-          else if(s.t==='c')t='cone-surface '+H+xyz(s.o)+' '+xyz(unit(s.n))+' '+xyz(s.m)+' '+n1(s.q)+' I I '+n1(s.s)+' '+n1(s.c)+' '+n1(len(s.m))+' forward I I I I #';
-          else if(s.t==='s')t='sphere-surface '+H+xyz(s.o)+' '+n1(s.r)+' 1 0 0 0 0 1 forward_v I I I I #';
-          else t='torus-surface '+H+xyz(s.o)+' '+xyz(unit(s.n))+' '+n1(s.R)+' '+n1(s.r)+' '+xyz(axes(s.n)[0])+' forward_v I I I I #';
+          t=surfaceText(s,'-surface')+' #';
           R[sf]=t;R[faces[j]]='face '+H+'$'+(j+1<faces.length?faces[j+1]:-1)+' $'+(loops.length?loops[0]:-1)+' $'+ids[k]+' $-1 $'+sf+' '+(F.o>0?'forward':'reversed')+' single #';
           F.l.forEach(function(l,m){
             var own=l.map(function(_,q){return sides[f+'/'+m+'/'+q];});
             R[loops[m]]='loop '+H+'$'+(m+1<loops.length?loops[m+1]:-1)+' $'+own[0]+' $'+faces[j]+' #';
             l.forEach(function(e,q){
               var both=edges[Math.abs(e)],mate=both.length===2?both[0].id===own[q]?both[1].id:both[0].id:-1;
-              R[own[q]]='coedge '+H+'$'+own[(q+1)%l.length]+' $'+own[(q+l.length-1)%l.length]+' $'+mate+' $'+both.id+' '+(e>0?'forward':'reversed')+' $'+loops[m]+' $-1 #';
+              var way=-1;
+              if(s.t==='n'){var g=sheetCurve(s,B.E[Math.abs(e)-1],both.t[0],both.t[1]),k=knots(g.c.k);way=rec();R[way]='pcurve '+H+'0 '+(e>0?'forward':'reversed')+' { exppc nubs '+g.c.d+' open '+k.n+'\n'+k.t+'\n'+poles(g.c.p,null,true)+'\n'+n1(g.fit)+'\n'+surfaceText(s)+'\n} 0 0 #';}
+              R[own[q]]='coedge '+H+'$'+own[(q+1)%l.length]+' $'+own[(q+l.length-1)%l.length]+' $'+mate+' $'+both.id+' '+(e>0?'forward':'reversed')+' $'+loops[m]+' $'+way+' #';
             });
           });
         });
       });
+    });
+    // A free surface is written once; after that its number stands for it.
+    var count=0,number={};
+    R=R.map(function(t){
+      if(t.indexOf('{')<0&&t.indexOf('\u0001')<0)return t;
+      return t.split(/\u0001(\d+)\u0002/).map(function(part1,i){
+        if(i%2){if(number[part1]!==undefined)return'{ ref '+number[part1]+' }';number[part1]=count++;return freeText(surfaces[part1]);}
+        count+=part1.split('{').length-1;return part1;
+      }).join('');
     });
     var day='Mon Jan 01 00:00:00 2027';
     return['20800 '+R.length+' 2 0 ','@10 ABCHICKEND @14 ACIS 208.00 NT @24 '+day+' ','1 9.9999999999999995e-007 1e-010 '].concat(R,['End-of-ACIS-data ']).join('\n');
@@ -44112,8 +44853,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // Why the faces of a solid of the file are not known here.
   function whyText(w){
     w=String(w||'');
-    if(/spline|spl|exact|blend|helix|int|sum|offset|sweep/i.test(w))return'자유 곡면이 있는 솔리드';
-    if(/oval cone|ellipse/.test(w))return'타원 뿔이 있는 솔리드';
+    if(/spline|spl|exact|blend|helix|int|sum|offset|sweep/i.test(w))return'읽을 수 없는 자유 곡면이 있는 솔리드';
     if(/too/.test(w))return'면이 너무 많은 솔리드';
     if(/sheet|wire/.test(w))return'속이 찬 솔리드가 아닌 면이나 선';
     if(/block/.test(w))return'가로세로 비율이 다른 블록 안의 솔리드';
@@ -47184,7 +47924,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     edit([],function(){shapes=shapes.filter(function(s){return!gone.has(s);});made.forEach(function(m){addShapes(O3.make(m.B,lookOf(m.like)));});});
   }
   // Told after a result whose round faces had to become small flat ones.
-  function flatNote(B){return[].concat(B).some(function(b){return b&&b.flat;})?'. 둥근 면이 비스듬히 만나는 곳이 있어 잘게 나눈 평면으로 만들었습니다':'';}
+  function flatNote(B){return[].concat(B).some(function(b){return b&&b.flat;})?'. 곡면 그대로 이을 수 없는 곳이 있어 그 면은 잘게 나눈 평면으로 만들었습니다':'';}
   function all3(list,what){
     var R=list[0];for(var i=1;i<list.length;i++){R=K3.boolean(R,list[i],what);if(!R)return null;}return R;
   }
@@ -48654,6 +49394,52 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   window.cblSideV1={reader:reader,camera:camera,see:see,draw:draw,measure:measure};
 })();
 </script>
+<script id="CBL_PROJECT_V1_SCRIPT">
+// Project files (.wcd).  A drawing that is only a model is kept as the objects of the editor;
+// one with sheets, blocks of its file or references holds the whole DWG, so nothing is lost.
+(function(){
+  'use strict';
+  function say(t){try{setHint(t);}catch(e){}}
+  // More than the plain file could hold: 2 when it would lose something, 1 when a DWG is behind it.
+  function whole(){
+    var model=window.cblSpacesV1&&window.cblSpacesV1.modelShapes()||window.shapes||[],sheets=window.CBL_FREE_DWG_SHEETS_V1||[],spaces=window.cblSpacesV1&&window.cblSpacesV1.list()||[],refs=window.CBL_FREE_DWG_XREFS_V1;
+    if(model.some(function(s){return s&&s.cblWholeV1;})||refs&&refs.list&&refs.list.length)return 2;
+    if(sheets.length>1||sheets.some(function(q){return q.objects||q.views&&q.views.length||q.was!==undefined||q.resized;})||spaces.some(function(q){return q.name&&q.shapes.length;}))return 2;
+    return window.CBLCAD_V29_LAST_DWG_FILE instanceof File?1:0;
+  }
+  function pack(bytes){var out='';for(var i=0;i<bytes.length;i+=24576)out+=btoa(String.fromCharCode.apply(null,bytes.subarray(i,i+24576)));return out;}
+  async function save(name,plain){
+    var need=whole();
+    say('프로젝트 파일을 만드는 중...');
+    try{
+      var bytes=await window.cblFreeDwgBytesV1(),base=String(name).replace(/\.[^.]*$/,'');
+      var url=URL.createObjectURL(new Blob([JSON.stringify({app:'ABCHICKEND CAD',version:'dwg-1',savedAt:new Date().toISOString(),name:base+'.wcd',dwg:{name:base+'.dwg',size:bytes.length,data:pack(bytes)}})],{type:'application/json'}));
+      var a=document.createElement('a');a.href=url;a.download=base+'.wcd';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      say('프로젝트 파일로 저장했습니다: '+base+'.wcd');return true;
+    }catch(error){
+      // The editor's own objects can still be kept without the DWG.
+      if(need===1){plain(name);say('프로젝트 파일로 저장했습니다: '+name);return true;}
+      var text='프로젝트 파일을 만들지 못했습니다: '+String(error&&error.message||error);say(text);alert(text);return false;
+    }
+  }
+  // The DWG in a project file, or null when it holds none.
+  function file(data,name){
+    if(!data||!data.dwg||!data.dwg.data)return null;
+    var raw=atob(String(data.dwg.data)),bytes=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    var base=String(name||data.name||data.dwg.name||'drawing').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')||'drawing';
+    return new File([bytes],base+'.dwg',{type:'application/acad'});
+  }
+  // Opened like a DWG without a place on the disk: the first save asks for one.
+  function open(data,name){
+    var f=file(data,name);if(!f)return Promise.resolve(false);
+    window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;
+    return window.cblFreeDwgLocalOpenFileV1(f,null).then(function(done){
+      if(done)say('프로젝트 파일을 열었습니다: '+f.name.replace(/\.dwg$/,'.wcd')+'. 저장하면 새 DWG 파일로 저장됩니다');return done;
+    },function(error){var text='프로젝트 파일을 열지 못했습니다: '+String(error&&error.message||error);say(text);alert(text);return false;});
+  }
+  window.cblWcdV1={whole:whole,save:save,open:open,file:file};
+})();
+</script>
 <script id="CBL_SHEET_VIEW_V1_SCRIPT">
 // The sheets of a drawing (paper space).  Each sheet has a tab under the drawing.  Its
 // objects are edited like those of the model: a sheet that is opened takes the place of
@@ -48673,6 +49459,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // {items: {'': the model while a sheet is open, block: what a sheet holds}}
   Object.defineProperty(window,'CBL_FREE_DWG_SPACES_V1',{configurable:true,enumerable:true,
     get:function(){return STORE;},set:function(v){if(v===STORE)return;close();STORE=v||null;}});
+
+  // What a new drawing starts with; the file it is saved in is made with the same sheet.
+  window.cblNewSheetsV1=function(){return[{name:'배치1',order:1,block:'*Paper_Space',paper:{x:0,y:0,w:420,h:297,mm:1},views:[],objects:0}];};
 
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';';});}
   function el(tag,id,html){var e=document.createElement(tag);e.id=id;if(html)e.innerHTML=html;return e;}
@@ -49358,6 +50147,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   window.cblSheetViewV1={using:using,show:show,close:close,look:look,fit:fit,picture:picture,print:print,printAll:printAll,add:add,copy:copy,rename:setName,paper:setPaper,remove:remove,menu:menu,changes:changes,printHere:printHere,under:under,skips:skips,through:through,into:into,make:make,viewAt:viewAt,realLength:realLength,views:views,change:change,scale:setScale,said:said,
     frame:cblViewFrameV1,lens:lens,modelShapes:modelShapes,redraw:function(){version++;redraw();},refs:function(){return HERE?HERE.it.refs:null;},page:function(){return HERE?HERE.it.page:null;},overlay:function(g){if(HERE)ink(g,false);},
     current:function(){return HERE&&{n:HERE.n,sheet:HERE.sheet,list:shapes,page:HERE.it.page,mm:HERE.it.mm};},timing:function(){return PIC&&PIC.ms;}};
+  if(!LIST&&!window.CBLCAD_V29_LAST_DWG_FILE&&window.CBL_CAD_RUNTIME_CONFIG)window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1();
 })();
 </script>
 <script id="CBL_XREF_V1_SCRIPT">
@@ -49387,10 +50177,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function sheet0(){return window.CBL_FREE_DWG_SHEETS_V1;}
   async function read(file){
     var name=file.name,shapesOf,insBase=[0,0],inner=[],table=[],src=null,side=null;
-    if(/\.wcd$/i.test(name)){
-      var d=JSON.parse(await file.text());table=d.layers||[];shapesOf=d.shapes||[];
-    }else{
-      var form=new FormData();form.append('file',file,name);
+    var project=/\.wcd$/i.test(name)?JSON.parse(await file.text()):null,dwg=project&&window.cblWcdV1.file(project,name),plain=!!project&&!dwg;
+    if(plain){table=project.layers||[];shapesOf=project.shapes||[];}
+    else{
+      var form=new FormData();form.append('file',dwg||file,dwg?dwg.name:name);project=null;
       var res=await fetch('/api/cblcad/free-dwg-to-dxf/?format=acadsharp-dxf&mode=free-dwg',{method:'POST',body:form,credentials:'same-origin'}),out=null;
       try{out=await res.json();}catch(e){}
       if(!res.ok||!out||!out.ok||!out.dxf)throw new Error(out&&out.error||'파일을 읽지 못했습니다');
@@ -49412,7 +50202,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       }};
       out.dxf='';
     }
-    var d=pack(shapesOf,table,function(l){return l.name;},!/\.wcd$/i.test(name),src);
+    var d=pack(shapesOf,table,function(l){return l.name;},!plain,src);
     return Object.assign(d,{file:name,side:side,base:insBase,refs:inner.concat(d.refs),handle:file.cblHandleV1||null,modified:file.lastModified,source:file,bytes:file.cblBytesV1||null});
   }
   // Objects ready to be drawn in another place: without a layer of this drawing.
