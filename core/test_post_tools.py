@@ -146,3 +146,5 @@ class CompressorAppTests(TestCase):
             item = post_tools.item_for(key)
             self.assertTrue(item["title"].startswith("ABCHICKEND "), key)
             self.assertRegex(item["url"], r"^https://apps\.apple\.com/kr/app/id\d{10}$")
+        self.assertEqual(post_tools.item_for("english")["title"], "ABCD English")
+        self.assertEqual(post_tools.item_for("english")["url"], "https://apps.apple.com/kr/app/id6852311258")
