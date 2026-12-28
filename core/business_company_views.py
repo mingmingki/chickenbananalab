@@ -77,7 +77,7 @@ def back_to_tasks(request):
 def work_action(request, pk):
     work = get_object_or_404(BusinessWorkItem,pk=pk)
     action = request.POST.get("action")
-    if action == "approve" and work.kind == "external" and work.status == "review":
+    if action == "approve" and work.kind in {"external", "community_outreach"} and work.status == "review":
         work.status = "ready"
     elif action == "done" and work.status in {"ready","review","queued","blocked"}:
         work.status = "done"
