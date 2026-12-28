@@ -4,11 +4,17 @@
 (function () {
   "use strict";
 
+  // concrete in muted tones, told apart by shade (beams warmer, parking cooler); fixes stay bright
   var COLOR = {
-    wall: 0xfacc15, col: 0xeab308, slab: 0xe2e8f0, beam: 0xfb923c, rebar: 0xef4444,
-    parkingWall: 0x94a3b8, parkingCol: 0x64748b, facilityWall: 0x2dd4bf, facilityCol: 0x14b8a6, user: 0x22d3ee, opening: 0xc084fc,
-    alWall: 0x38bdf8, gang: 0xa78bfa, euro: 0x2dd4bf, alSlab: 0x7dd3fc, beamForm: 0xfbbf24
+    wall: 0xcfc7b8, col: 0xb3a792, slab: 0xe2ddd3, beam: 0xc39468, rebar: 0xef4444, glass: 0x7fb8ea, edge: 0x2f343b,
+    parkingWall: 0xb4bfcd, parkingCol: 0x96a5b8, facilityWall: 0xb3d6ce, facilityCol: 0x8cc2b6, user: 0x22d3ee, opening: 0xc084fc,
+    alWall: 0x38bdf8, gang: 0xa78bfa, euro: 0x2dd4bf, alSlab: 0x7dd3fc, beamForm: 0xfbbf24, beamBottom: 0xf97316
   };
+  var WALL_T = [0.08, 0.7];    // two face lines this far apart are one wall
+  var BEAM_W = [0.15, 1.3];    // ... one beam
+  var LOOSE_T = 0.12;          // a face line with no partner (an end cap, a wall drawn as one line)
+  var PARAPET = { h: 1.2, t: 0.15 };  // the roof's parapet where no wall stands on the roof edge
+  var HEAD_MIN = 2.1;          // an outer opening's head at least this high above the floor
   // colour by storey: each floor told apart at a glance (basement, ground, typical floors in two
   // alternating blues, roof); slabs keep their own colour
   var STOREY = { basement: 0x9a7b54, ground: 0x10b981, typicalA: 0x60a5fa, typicalB: 0x2563eb, roof: 0x9ca3af, focus: 0xf43f5e };
@@ -34,13 +40,14 @@
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geometry.computeVertexNormals();
     var material = new THREE.MeshStandardMaterial({
-      color: color, roughness: 0.65, metalness: 0.05, side: THREE.DoubleSide,
+      color: color, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide,
       transparent: opacity < 1, opacity: opacity, depthWrite: opacity >= 0.6,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
     });
     var m = new THREE.Mesh(geometry, material);
     m.userData.baseOpacity = opacity;
     m.userData.baseColor = color;
+    m.castShadow = m.receiveShadow = opacity >= 0.6;
     return m;
   }
   function lines(THREE, positions, color, opacity) {
@@ -149,6 +156,214 @@
     return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
   }
 
+  // ── solids from the plan's lines ──
+  // Walls and beams are drawn as two face lines: facing lines a wall's (or beam's) width apart are
+  // paired and the box between them is the member; what no line faces is a thin box on the line.
+  function faceInfo(l, i) {
+    var dx = l[2] - l[0], dy = l[3] - l[1], len = Math.hypot(dx, dy);
+    if (!(len >= 0.05)) return null;
+    var ux = dx / len, uy = dy / len;
+    if (ux < -1e-9 || (ux <= 1e-9 && uy < 0)) { ux = -ux; uy = -uy; }
+    var s0 = l[0] * ux + l[1] * uy, s1 = l[2] * ux + l[3] * uy;
+    return { i: i, ux: ux, uy: uy, nx: -uy, ny: ux, len: len, ax: l[0], ay: l[1], bx: l[2], by: l[3],
+             c: ((l[0] + l[2]) * -uy + (l[1] + l[3]) * ux) / 2, mx: (l[0] + l[2]) / 2, my: (l[1] + l[3]) / 2,
+             s0: Math.min(s0, s1), s1: Math.max(s0, s1), deg: (Math.atan2(uy, ux) * 180 / Math.PI + 180) % 180, cover: [] };
+  }
+  // plan corners of the box s0..s1 along the line f, c0..c1 across it
+  function quadOf(f, s0, s1, c0, c1) {
+    return [[s0 * f.ux + c0 * f.nx, s0 * f.uy + c0 * f.ny], [s1 * f.ux + c0 * f.nx, s1 * f.uy + c0 * f.ny],
+            [s1 * f.ux + c1 * f.nx, s1 * f.uy + c1 * f.ny], [s0 * f.ux + c1 * f.nx, s0 * f.uy + c1 * f.ny]];
+  }
+  function pairFaces(list, minT, maxT, looseT) {
+    var faces = [], buckets = {}, reach = 0;
+    (list || []).forEach(function (l, i) {
+      var f = faceInfo(l, i);
+      if (!f) return;
+      faces.push(f);
+      reach = Math.max(reach, Math.abs(f.mx), Math.abs(f.my));
+      var k = Math.round(f.deg) % 180;
+      (buckets[k] = buckets[k] || []).push(f);
+    });
+    // lines a degree or two apart measure their offsets on slightly different normals
+    var slack = maxT + 0.04 * reach + 0.05;
+    Object.keys(buckets).forEach(function (k) { buckets[k].sort(function (a, b) { return a.c - b.c; }); });
+    function lower(sorted, value) {
+      var lo = 0, hi = sorted.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (sorted[mid].c < value) lo = mid + 1; else hi = mid; }
+      return lo;
+    }
+    var seen = {}, boxes = [];
+    faces.forEach(function (f) {
+      var k = Math.round(f.deg) % 180, best = null;
+      [k - 1, k, k + 1].forEach(function (b) {
+        var sorted = buckets[(b + 180) % 180];
+        if (!sorted) return;
+        for (var j = lower(sorted, f.c - slack); j < sorted.length && sorted[j].c <= f.c + slack; j++) {
+          var g = sorted[j];
+          if (g === f) continue;
+          var da = Math.abs(f.deg - g.deg);
+          if (Math.min(da, 180 - da) > 2) continue;
+          var d = g.mx * f.nx + g.my * f.ny - f.c, ad = Math.abs(d);
+          if (ad < minT || ad > maxT) continue;
+          var p0 = g.ax * f.ux + g.ay * f.uy, p1 = g.bx * f.ux + g.by * f.uy;
+          var o0 = Math.max(f.s0, Math.min(p0, p1)), o1 = Math.min(f.s1, Math.max(p0, p1));
+          if (o1 - o0 < Math.min(0.1, 0.5 * Math.min(f.len, g.len))) continue;
+          if (!best || ad < best.ad - 0.005 || (Math.abs(ad - best.ad) <= 0.005 && o1 - o0 > best.o1 - best.o0)) {
+            best = { g: g, d: d, ad: ad, o0: o0, o1: o1 };
+          }
+        }
+      });
+      if (!best) return;
+      var g = best.g, key = Math.min(f.i, g.i) + "_" + Math.max(f.i, g.i);
+      if (seen[key]) return;
+      seen[key] = 1;
+      boxes.push({ quad: quadOf(f, best.o0, best.o1, f.c, f.c + best.d), t: best.ad, len: best.o1 - best.o0,
+                   u: [f.ux, f.uy], n: [f.nx * Math.sign(best.d), f.ny * Math.sign(best.d)], a: [best.o0 * f.ux + f.c * f.nx, best.o0 * f.uy + f.c * f.ny] });
+      f.cover.push([best.o0, best.o1]);
+      var q0 = (best.o0 * f.ux + f.c * f.nx) * g.ux + (best.o0 * f.uy + f.c * f.ny) * g.uy;
+      var q1 = (best.o1 * f.ux + f.c * f.nx) * g.ux + (best.o1 * f.uy + f.c * f.ny) * g.uy;
+      g.cover.push([Math.min(q0, q1), Math.max(q0, q1)]);
+    });
+    var loose = [];
+    faces.forEach(function (f) {
+      f.cover.sort(function (a, b) { return a[0] - b[0]; });
+      var at = f.s0;
+      f.cover.concat([[f.s1, f.s1]]).forEach(function (r) {
+        if (r[0] - at >= 0.12) {
+          loose.push({ quad: quadOf(f, at, r[0], f.c - looseT / 2, f.c + looseT / 2), t: looseT, len: r[0] - at, loose: true,
+                       u: [f.ux, f.uy], n: [f.nx, f.ny], a: [at * f.ux + (f.c - looseT / 2) * f.nx, at * f.uy + (f.c - looseT / 2) * f.ny] });
+        }
+        at = Math.max(at, r[1]);
+      });
+    });
+    return { boxes: boxes, loose: loose };
+  }
+  // the parts of the slab rectangles' edges no other rectangle shares: the slab's outline, each
+  // piece with its outward normal [x0, y0, x1, y1, nx, ny]
+  function rectOutline(rects) {
+    var out = [], eps = 0.02;
+    function cut(range, cuts) {
+      var parts = [range];
+      cuts.forEach(function (c) {
+        var next = [];
+        parts.forEach(function (p) {
+          if (c[1] <= p[0] + eps || c[0] >= p[1] - eps) { next.push(p); return; }
+          if (c[0] > p[0] + eps) next.push([p[0], c[0]]);
+          if (c[1] < p[1] - eps) next.push([c[1], p[1]]);
+        });
+        parts = next;
+      });
+      return parts.filter(function (p) { return p[1] - p[0] > eps; });
+    }
+    (rects || []).forEach(function (r, i) {
+      var sides = [
+        { at: r[1], range: [r[0], r[2]], axis: "y", n: [0, -1], other: 3 }, { at: r[3], range: [r[0], r[2]], axis: "y", n: [0, 1], other: 1 },
+        { at: r[0], range: [r[1], r[3]], axis: "x", n: [-1, 0], other: 2 }, { at: r[2], range: [r[1], r[3]], axis: "x", n: [1, 0], other: 0 }];
+      sides.forEach(function (side) {
+        var cuts = [];
+        rects.forEach(function (q, j) {
+          if (j === i || Math.abs(q[side.other] - side.at) > eps) return;
+          cuts.push(side.axis === "y" ? [q[0], q[2]] : [q[1], q[3]]);
+        });
+        cut(side.range, cuts).forEach(function (p) {
+          if (side.axis === "y") out.push([p[0], side.at, p[1], side.at, side.n[0], side.n[1]]);
+          else out.push([side.at, p[0], side.at, p[1], side.n[0], side.n[1]]);
+        });
+      });
+    });
+    return out;
+  }
+  // a polygon whose edges cross (a slab outline read badly) is drawn as its convex hull
+  function simplePolygon(points) {
+    var n = points.length;
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    function hits(a, b, c, d) {
+      return cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+    }
+    var bad = false;
+    for (var i = 0; i < n && !bad; i++) {
+      for (var j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        if (hits(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) { bad = true; break; }
+      }
+    }
+    if (!bad) return points;
+    var sorted = points.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), lowerHull = [], upperHull = [];
+    sorted.forEach(function (p) {
+      while (lowerHull.length >= 2 && cross(lowerHull[lowerHull.length - 2], lowerHull[lowerHull.length - 1], p) <= 0) lowerHull.pop();
+      lowerHull.push(p);
+    });
+    sorted.slice().reverse().forEach(function (p) {
+      while (upperHull.length >= 2 && cross(upperHull[upperHull.length - 2], upperHull[upperHull.length - 1], p) <= 0) upperHull.pop();
+      upperHull.push(p);
+    });
+    return lowerHull.slice(0, -1).concat(upperHull.slice(0, -1));
+  }
+  // a prism over plan corners (plan y → -z): caps and sides, and its edges as lines
+  function addPrism(out, corners, y0, y1, opts) {
+    opts = opts || {};
+    var p = corners.map(function (q) { return [q[0], -q[1]]; }), n = p.length, i;
+    if (opts.caps !== false) {
+      var tris = n === 4 ? [[0, 1, 2], [0, 2, 3]] : (window.THREE ? window.THREE.ShapeUtils.triangulateShape(
+        p.map(function (q) { return new window.THREE.Vector2(q[0], q[1]); }), []) : []);
+      [y0, y1].forEach(function (y, k) {
+        if ((k === 0 && opts.bottom === false) || (k === 1 && opts.top === false)) return;
+        tris.forEach(function (t) { out.push(p[t[0]][0], y, p[t[0]][1], p[t[1]][0], y, p[t[1]][1], p[t[2]][0], y, p[t[2]][1]); });
+      });
+    }
+    if (opts.sides !== false) {
+      for (i = 0; i < n; i++) addQuad(out, p[i][0], p[i][1], p[(i + 1) % n][0], p[(i + 1) % n][1], y0, y1);
+    }
+    if (opts.edges) {
+      var e = opts.edges;
+      for (i = 0; i < n; i++) {
+        var a = p[i], b = p[(i + 1) % n];
+        if (opts.edgeVertical !== false) e.push(a[0], y0, a[1], a[0], y1, a[1]);
+        if (opts.edgeTop !== false) e.push(a[0], y1, a[1], b[0], y1, b[1]);
+        if (opts.edgeBottom) e.push(a[0], y0, a[1], b[0], y0, b[1]);
+      }
+    }
+  }
+  function segDistance(px, py, l) {
+    var dx = l[2] - l[0], dy = l[3] - l[1], len2 = dx * dx + dy * dy;
+    var t = len2 ? Math.max(0, Math.min(1, ((px - l[0]) * dx + (py - l[1]) * dy) / len2)) : 0;
+    return Math.hypot(px - (l[0] + dx * t), py - (l[1] + dy * t));
+  }
+  // what one plan gives every storey drawn from it, worked out once
+  function solidsOf(plan) {
+    if (plan._solids) return plan._solids;
+    var walls = pairFaces(plan.walls, WALL_T[0], WALL_T[1], LOOSE_T);
+    var beams = pairFaces(plan.beams, BEAM_W[0], BEAM_W[1], 0.3);
+    plan._solids = { walls: walls.boxes.concat(walls.loose), beams: beams.boxes.concat(beams.loose),
+                     outline: (plan.slab || []).length ? rectOutline(plan.slab) : [] };
+    return plan._solids;
+  }
+  // the roof edge where nothing stands on it: the parapet runs there
+  function parapetEdges(slabPlan, abovePlan) {
+    var rects = slabPlan.slab || [], walls = (abovePlan && abovePlan.walls) || [], out = [];
+    function inside(x, y) { return rects.some(function (r) { return r[0] - 1e-6 <= x && x <= r[2] + 1e-6 && r[1] - 1e-6 <= y && y <= r[3] + 1e-6; }); }
+    // only the edges facing the open air (a light well or a recess faces the slab again within 25 m)
+    var edges = solidsOf(slabPlan).outline.filter(function (e) {
+      var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2;
+      for (var d = 0.3; d < 25; d += 0.5) if (inside(mx + e[4] * d, my + e[5] * d)) return false;
+      return true;
+    });
+    edges.forEach(function (e) {
+      var len = Math.hypot(e[2] - e[0], e[3] - e[1]), n = Math.max(1, Math.round(len / 0.25)), run = null;
+      for (var k = 0; k <= n; k++) {
+        var t = k / n, x = e[0] + (e[2] - e[0]) * t, y = e[1] + (e[3] - e[1]) * t;
+        var free = !walls.some(function (w) { return segDistance(x, y, w) < 0.5; });
+        if (free && !run) run = [x, y];
+        if ((!free || k === n) && run) {
+          var ex = free ? x : x - (e[2] - e[0]) / n, ey = free ? y : y - (e[3] - e[1]) / n;
+          if (Math.hypot(ex - run[0], ey - run[1]) >= 0.3) out.push([run[0], run[1], ex, ey, e[4], e[5]]);
+          run = null;
+        }
+      }
+    });
+    return out;
+  }
+
   // the controller stays the same object when the model is drawn again with new fixes
   function mount(container, model, options) {
     options = options || {};
@@ -183,6 +398,9 @@
     var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
     renderer.localClippingEnabled = true;
     var scene = new THREE.Scene();
@@ -190,10 +408,19 @@
     var orthographic = new THREE.OrthographicCamera(-50, 50, 50, -50, -5000, 5000);
     var camera = perspective;
     var clipPlanes = [];  // section planes, shared by every material
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.95));
-    var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+    // a soft sky, a warm sun that casts the shadows and a cool fill from the other side
+    scene.add(new THREE.HemisphereLight(0xeef2f7, 0x4b443c, 0.5));
+    var sun = new THREE.DirectionalLight(0xfff1da, 0.9);
     sun.position.set(60, 120, 40);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.05;
     scene.add(sun);
+    scene.add(sun.target);
+    var fill = new THREE.DirectionalLight(0xc7d7f0, 0.28);
+    fill.position.set(-80, 50, -70);
+    scene.add(fill);
 
     var buildings = [];
     function boundsOf(b) {
@@ -206,98 +433,156 @@
       return bounds;
     }
     function placed(b) { return !!(b.site && b.site.placed); }
+    // a placed tower may stand turned a few degrees on the parking (site.spin, about the plan origin)
+    function spinOf(b) { return placed(b) ? Number((b.site && b.site.spin) || 0) : 0; }
+    function spunBox(bb, deg) {
+      if (!bb || !deg) return bb;
+      var c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), xs = [], ys = [];
+      [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]].forEach(function (p) {
+        xs.push(p[0] * c - p[1] * s); ys.push(p[0] * s + p[1] * c);
+      });
+      return [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+    }
     var siteBounds = null;
     (model.buildings || []).forEach(function (b) {
-      var bb = placed(b) ? boundsOf(b) : null;
+      var bb = placed(b) ? spunBox(boundsOf(b), spinOf(b)) : null;
       if (bb) siteBounds = siteBounds ? [Math.min(siteBounds[0], bb[0]), Math.min(siteBounds[1], bb[1]),
                                           Math.max(siteBounds[2], bb[2]), Math.max(siteBounds[3], bb[3])] : bb;
     });
     var offset = siteBounds ? siteBounds[2] - siteBounds[0] + 24 : 0;
+    var parapetH = Number(options.parapetHeight) || PARAPET.h;
+    function rectCorners(r) { return [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]; }
     (model.buildings || []).forEach(function (b) {
       var bounds = boundsOf(b);
       if (!bounds) return;
-      var group = new THREE.Group();
-      var lift = (b.site && b.site.lift) || 0;
+      var outer = new THREE.Group(), group = new THREE.Group();
+      var lift = (b.site && b.site.lift) || 0, spin = spinOf(b);
       if (placed(b) && siteBounds) {
-        group.position.set(-siteBounds[0], lift, siteBounds[3]); // the parking's plan; plan y → -z
+        outer.position.set(-siteBounds[0], lift, siteBounds[3]); // the parking's plan; plan y → -z
+        group.rotation.y = spin * Math.PI / 180;
       } else {
-        group.position.set(offset - bounds[0], lift, bounds[3]); // beside the site, the plan's top edge at z = 0
+        outer.position.set(offset - bounds[0], lift, bounds[3]); // beside the site, the plan's top edge at z = 0
         offset += (bounds[2] - bounds[0]) + 18;
       }
-      scene.add(group);
-      var entry = { name: b.name, data: b, group: group, levels: [], bounds: bounds, lift: lift, kind: b.kind || "", placed: placed(b) };
+      outer.add(group);
+      scene.add(outer);
+      var entry = { name: b.name, data: b, group: group, outer: outer, spin: spin, levels: [], bounds: bounds, lift: lift,
+                    kind: b.kind || "", placed: placed(b) };
       var wallColor = b.kind === "parking" ? COLOR.parkingWall : (b.kind === "facility" ? COLOR.facilityWall : COLOR.wall);
       var colColor = b.kind === "parking" ? COLOR.parkingCol : (b.kind === "facility" ? COLOR.facilityCol : COLOR.col);
       b.levels.forEach(function (level, index) {
         var plan = b.plans[level.plan];
         var above = topPlans(b, index);
         var slabPlan = above ? above.slab : null;
+        var nextPlan = index + 1 < b.levels.length ? b.plans[b.levels[index + 1].plan] : null;
         var t = slabThickness(level);
-        var top = level.elev + level.height;
-        var walls = [], cols = [], slab = [], beams = [];
-        plan.walls.forEach(function (w) { addQuad(walls, w[0], -w[1], w[2], -w[3], level.elev, top - t); });
-        (plan.cols || []).forEach(function (c) {
-          for (var i = 0; i < c.length; i++) {
-            var a = c[i], z = c[(i + 1) % c.length];
-            addQuad(cols, a[0], -a[1], z[0], -z[1], level.elev, top - t);
-          }
-        });
-        ((slabPlan && slabPlan.slab) || []).forEach(function (r) {
-          addFlat(slab, r[0], -r[1], r[2], -r[3], top);
-          addFlat(slab, r[0], -r[1], r[2], -r[3], top - t);
-        });
-        if (index === 0) (plan.slab || []).forEach(function (r) { addFlat(slab, r[0], -r[1], r[2], -r[3], level.elev); });
-        ((above && above.beams.beams) || []).forEach(function (s) { addQuad(beams, s[0], -s[1], s[2], -s[3], top - t - BEAM_DEPTH, top - t); });
+        var top = level.elev + level.height, under = top - t;
+        var basement = level.key.charAt(0) === "B";
+        var walls = [], cols = [], slab = [], beams = [], glass = [], edges = [], beamEdges = [];
+        // walls: the box between each wall's two faces
+        solidsOf(plan).walls.forEach(function (w) { addPrism(walls, w.quad, level.elev, under, { edges: edges, edgeTop: false }); });
+        // the outer openings: the wall over the head (and under the sill) is concrete, like the takeoff
+        // counts it; the glass between
+        if (!basement) {
+          var openingH = Number(level.opening_height || options.openingHeight) || 1.8;
+          var head = Math.min(under - level.elev, Math.max(openingH, HEAD_MIN)), sill = Math.max(0, head - openingH);
+          (plan.gaps || []).forEach(function (g) {
+            var nx = g[5] || 0, ny = g[6] || 0, d = g[4] || 0.2;
+            var quad = [[g[0], g[1]], [g[2], g[3]], [g[2] + nx * d, g[3] + ny * d], [g[0] + nx * d, g[1] + ny * d]];
+            if (under - (level.elev + head) > 0.02) addPrism(walls, quad, level.elev + head, under, { edges: edges, edgeTop: false, edgeBottom: true });
+            if (sill > 0.05) addPrism(walls, quad, level.elev, level.elev + sill, { edges: edges });
+            addQuad(glass, g[0] + nx * d / 2, -(g[1] + ny * d / 2), g[2] + nx * d / 2, -(g[3] + ny * d / 2), level.elev + sill, level.elev + head);
+          });
+        }
+        (plan.cols || []).forEach(function (c) { if (c.length >= 3) addPrism(cols, c, level.elev, under, { edges: edges, edgeTop: false }); });
+        // the slab on top: its rectangles with sides along the outline only
+        function slabOf(source, y0, y1) {
+          (source.slab || []).forEach(function (r) { addPrism(slab, rectCorners(r), y0, y1, { sides: false }); });
+          solidsOf(source).outline.forEach(function (e) {
+            addQuad(slab, e[0], -e[1], e[2], -e[3], y0, y1);
+            edges.push(e[0], y1, -e[1], e[2], y1, -e[3], e[0], y0, -e[1], e[2], y0, -e[3]);
+          });
+        }
+        if (slabPlan) slabOf(slabPlan, under, top);
+        if (index === 0 && (plan.slab || []).length) slabOf(plan, level.elev - t, level.elev);
+        // the top storey (a penthouse) under its own roof when the plan is a small part of the storey below
+        var ownRoof = false;
+        if (!nextPlan && index > 0 && (plan.slab || []).length) {
+          var below = b.plans[b.levels[index - 1].plan];
+          if ((plan.slab_area || 0) < 0.6 * ((below && below.slab_area) || 0)) { slabOf(plan, under, top); ownRoof = true; }
+        }
+        if (above) {
+          solidsOf(above.beams).beams.forEach(function (bm) {
+            addPrism(beams, bm.quad, under - BEAM_DEPTH, under, { edges: beamEdges, edgeVertical: false, edgeTop: false, edgeBottom: true });
+          });
+        }
+        // parapets on a roof: the storey above set back (its own slab is the roof) or the top roof
+        var parapets = [];
+        function addParapets(list, y) {
+          list.forEach(function (e) {
+            var q = [[e[0], e[1]], [e[2], e[3]], [e[2] - e[4] * PARAPET.t, e[3] - e[5] * PARAPET.t], [e[0] - e[4] * PARAPET.t, e[1] - e[5] * PARAPET.t]];
+            addPrism(parapets, q, y, y + parapetH, { edges: edges, edgeVertical: false, edgeBottom: false });
+          });
+        }
+        // like the takeoff: the main roof under the roof storey (R·PH), its edge facing the open air
+        var nextKey = index + 1 < b.levels.length ? b.levels[index + 1].key : "";
+        if (!basement && b.kind !== "parking" && slabPlan && slabPlan === plan && /^(R|PH|PHR)$/.test(nextKey)) {
+          addParapets(parapetEdges(plan, nextPlan), top);
+        }
         var user = plan.user || { walls: [], cols: [] }, userWalls = [];
-        user.walls.forEach(function (w) { addQuad(userWalls, w[0], -w[1], w[2], -w[3], level.elev, top - t); });
-        (user.cols || []).forEach(function (c) {
-          for (var i = 0; i < c.length; i++) {
-            var a = c[i], z = c[(i + 1) % c.length];
-            addQuad(userWalls, a[0], -a[1], z[0], -z[1], level.elev, top - t);
-          }
-        });
+        var userPairs = pairFaces(user.walls, WALL_T[0], WALL_T[1], LOOSE_T);
+        userPairs.boxes.concat(userPairs.loose).forEach(function (w) { addPrism(userWalls, w.quad, level.elev, under); });
+        (user.cols || []).forEach(function (c) { addPrism(userWalls, c, level.elev, under); });
         var userBeams = [];
         (((above && above.beams.user) || {}).beams || []).forEach(function (s) {
           var dx = s[2] - s[0], dy = s[3] - s[1], len = Math.hypot(dx, dy) || 1, h = (s[4] || 0.4) / 2;
           var nx = -dy / len * h, ny = dx / len * h;
-          [[nx, ny], [-nx, -ny]].forEach(function (o) {
-            addQuad(userBeams, s[0] + o[0], -(s[1] + o[1]), s[2] + o[0], -(s[3] + o[1]), top - t - BEAM_DEPTH, top - t);
-          });
-          var corners = [[s[0] + nx, s[1] + ny], [s[2] + nx, s[3] + ny], [s[2] - nx, s[3] - ny], [s[0] - nx, s[1] - ny]];
-          userBeams.push(corners[0][0], top - t - BEAM_DEPTH, -corners[0][1], corners[1][0], top - t - BEAM_DEPTH, -corners[1][1],
-                         corners[2][0], top - t - BEAM_DEPTH, -corners[2][1], corners[0][0], top - t - BEAM_DEPTH, -corners[0][1],
-                         corners[2][0], top - t - BEAM_DEPTH, -corners[2][1], corners[3][0], top - t - BEAM_DEPTH, -corners[3][1]);
+          addPrism(userBeams, [[s[0] + nx, s[1] + ny], [s[2] + nx, s[3] + ny], [s[2] - nx, s[3] - ny], [s[0] - nx, s[1] - ny]], under - BEAM_DEPTH, under);
         });
         // openings people cut into a wall: a box a little thicker than the wall, so it shows through
         var userOpens = [];
         (user.opens || []).forEach(function (o) {
           var dx = o[2] - o[0], dy = o[3] - o[1], len = Math.hypot(dx, dy) || 1, h = (o[4] || 0.2) / 2 + 0.03;
-          var nx = -dy / len * h, ny = dx / len * h, y0 = level.elev, y1 = Math.min(level.elev + (o[5] || 2.1), top - t);
-          var c = [[o[0] + nx, o[1] + ny], [o[2] + nx, o[3] + ny], [o[2] - nx, o[3] - ny], [o[0] - nx, o[1] - ny]];
-          for (var i = 0; i < 4; i++) addQuad(userOpens, c[i][0], -c[i][1], c[(i + 1) % 4][0], -c[(i + 1) % 4][1], y0, y1);
-          userOpens.push(c[0][0], y1, -c[0][1], c[1][0], y1, -c[1][1], c[2][0], y1, -c[2][1], c[0][0], y1, -c[0][1], c[2][0], y1, -c[2][1], c[3][0], y1, -c[3][1]);
+          var nx = -dy / len * h, ny = dx / len * h, y1 = Math.min(level.elev + (o[5] || 2.1), under);
+          addPrism(userOpens, [[o[0] + nx, o[1] + ny], [o[2] + nx, o[3] + ny], [o[2] - nx, o[3] - ny], [o[0] - nx, o[1] - ny]], level.elev, y1);
         });
         var levelGroup = new THREE.Group();
         var massMeshes = [];
+        function kind(m, k) { m.userData.kind = k; return m; }
+        function edgeLines(positions, of) {
+          var l = lines(THREE, positions, COLOR.edge, 0.5);
+          l.userData.kind = of; l.userData.edge = true; l.userData.baseOpacity = 0.5;
+          return l;
+        }
         if (userOpens.length) massMeshes.push(kind(mesh(THREE, userOpens, COLOR.opening, 0.55), "wall"));
         if (userWalls.length) massMeshes.push(kind(mesh(THREE, userWalls, COLOR.user, 0.95), "wall"));
         if (userBeams.length) massMeshes.push(kind(mesh(THREE, userBeams, COLOR.user, 0.95), "beam"));
-        function kind(m, k) { m.userData.kind = k; return m; }
-        if (walls.length) massMeshes.push(kind(mesh(THREE, walls, wallColor, 0.92), "wall"));
-        if (cols.length) massMeshes.push(kind(mesh(THREE, cols, colColor, 0.95), "col"));
-        if (slab.length) massMeshes.push(kind(mesh(THREE, slab, COLOR.slab, 0.8), "slab"));
-        var polygonPlan = slabPlan && slabPlan.slab_polygon ? slabPlan : (index === 0 && plan.slab_polygon ? plan : null);
-        if (polygonPlan && polygonPlan.slab_polygon.length >= 3) {
-          var shape = new THREE.Shape(polygonPlan.slab_polygon.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
+        if (walls.length) massMeshes.push(kind(mesh(THREE, walls, wallColor, 1), "wall"));
+        if (parapets.length) massMeshes.push(kind(mesh(THREE, parapets, wallColor, 1), "wall"));
+        if (cols.length) massMeshes.push(kind(mesh(THREE, cols, colColor, 1), "col"));
+        if (slab.length) massMeshes.push(kind(mesh(THREE, slab, COLOR.slab, 1), "slab"));
+        if (glass.length) {
+          var pane = kind(mesh(THREE, glass, COLOR.glass, 0.38), "glass");
+          pane.castShadow = false;
+          massMeshes.push(pane);
+        }
+        if (edges.length) massMeshes.push(edgeLines(edges, "edge"));
+        if (beamEdges.length) massMeshes.push(edgeLines(beamEdges, "beam"));
+        // an open outline (approximate slab): its outline polygon, faint, so it is not taken for a real slab
+        var polygonPlan = slabPlan && slabPlan.slab_polygon && slabPlan.slab_polygon.length >= 3 ? slabPlan
+          : (index === 0 && plan.slab_polygon && plan.slab_polygon.length >= 3 ? plan : null);
+        if (polygonPlan) {
+          var outline = simplePolygon(polygonPlan.slab_polygon);
+          var shape = new THREE.Shape(outline.map(function (p) { return new THREE.Vector2(p[0], p[1]); }));
           var geometry = new THREE.ShapeGeometry(shape);
           geometry.rotateX(-Math.PI / 2); // shape y → -z
-          var flat = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: COLOR.slab, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+          var flat = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: COLOR.slab, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
           flat.position.y = polygonPlan === plan && !slabPlan ? level.elev : top;
-          flat.userData.baseOpacity = 0.16;
+          flat.userData.baseOpacity = 0.14;
           flat.userData.kind = "slab";
           massMeshes.push(flat);
         }
-        if (beams.length) massMeshes.push(kind(mesh(THREE, beams, COLOR.beam, 0.9), "beam"));
+        if (beams.length) massMeshes.push(kind(mesh(THREE, beams, COLOR.beam, 1), "beam"));
         massMeshes.forEach(function (m) { levelGroup.add(m); });
         group.add(levelGroup);
         var lvEntry = { index: index, data: level, plan: plan, top: above, group: levelGroup, mass: massMeshes, rebar: null, form: null };
@@ -310,31 +595,45 @@
     // ── formwork & rebar, built on demand ──
     function formFor(entry, lv) {
       if (lv.form) return lv.form;
-      var level = lv.data, plan = lv.plan, t = slabThickness(level), top = level.elev + level.height;
+      var level = lv.data, plan = lv.plan, t = slabThickness(level), top = level.elev + level.height, under = top - t;
       var basement = level.key.charAt(0) === "B";
-      var inner = [], outer = [], soffit = [], beamForm = [];
-      var area = { wall: 0, gang: 0, slab: 0, beam: 0 };
+      var inner = [], outer = [], soffit = [], beamSide = [], beamBottom = [];
+      var area = { wall: 0, gang: 0, slab: 0, beam: 0, beamBottom: 0 };
       plan.walls.forEach(function (w) {
         var len = Math.hypot(w[2] - w[0], w[3] - w[1]);
         var face = len * (level.height - t);
-        if (w[4] && !basement) { addQuad(outer, w[0], -w[1], w[2], -w[3], level.elev, top - t); area.gang += face; }
-        else { addQuad(inner, w[0], -w[1], w[2], -w[3], level.elev, top - t); area.wall += face; }
+        if (w[4] && !basement) { addQuad(outer, w[0], -w[1], w[2], -w[3], level.elev, under); area.gang += face; }
+        else { addQuad(inner, w[0], -w[1], w[2], -w[3], level.elev, under); area.wall += face; }
+      });
+      (plan.cols || []).forEach(function (c) {
+        if (c.length < 3) return;
+        addPrism(inner, c, level.elev, under, { caps: false });
+        for (var i = 0; i < c.length; i++) area.wall += Math.hypot(c[(i + 1) % c.length][0] - c[i][0], c[(i + 1) % c.length][1] - c[i][1]) * (level.height - t);
       });
       var slabPlan = lv.top ? lv.top.slab : null, beamPlan = lv.top ? lv.top.beams : null;
       ((slabPlan && slabPlan.slab) || []).forEach(function (r) {
-        addFlat(soffit, r[0], -r[1], r[2], -r[3], top - t - 0.01);
+        addFlat(soffit, r[0], -r[1], r[2], -r[3], under - 0.01);
         area.slab += (r[2] - r[0]) * (r[3] - r[1]);
       });
       if (slabPlan && !(slabPlan.slab || []).length && slabPlan.slab_area) area.slab = slabPlan.slab_area;
-      ((beamPlan && beamPlan.beams) || []).forEach(function (s) {
-        addQuad(beamForm, s[0], -s[1], s[2], -s[3], top - t - BEAM_DEPTH, top - t);
-        area.beam += Math.hypot(s[2] - s[0], s[3] - s[1]) * BEAM_DEPTH;
-      });
+      if (beamPlan) {
+        solidsOf(beamPlan).beams.forEach(function (bm) {
+          var q = bm.quad, y0 = under - BEAM_DEPTH;
+          // the two long sides and the bottom (보 옆면·밑면)
+          addQuad(beamSide, q[0][0], -q[0][1], q[1][0], -q[1][1], y0, under);
+          addQuad(beamSide, q[2][0], -q[2][1], q[3][0], -q[3][1], y0, under);
+          addPrism(beamBottom, q, y0 - 0.012, y0 - 0.012, { sides: false, top: false });
+          area.beam += 2 * bm.len * BEAM_DEPTH;
+          area.beamBottom += bm.len * bm.t;
+        });
+      }
       var group = new THREE.Group();
       if (inner.length) group.add(mesh(THREE, inner, basement ? COLOR.euro : COLOR.alWall, 0.55));
       if (outer.length) group.add(mesh(THREE, outer, COLOR.gang, 0.7));
       if (soffit.length) group.add(mesh(THREE, soffit, basement ? COLOR.euro : COLOR.alSlab, 0.5));
-      if (beamForm.length) group.add(mesh(THREE, beamForm, COLOR.beamForm, 0.6));
+      if (beamSide.length) group.add(mesh(THREE, beamSide, COLOR.beamForm, 0.75));
+      if (beamBottom.length) group.add(mesh(THREE, beamBottom, COLOR.beamBottom, 0.9));
+      group.traverse(function (o) { o.castShadow = false; o.receiveShadow = false; });
       useClip(group);
       lv.group.add(group);
       lv.form = { group: group, area: area, basement: basement };
@@ -347,50 +646,126 @@
     function gradeColor(grade) { return GRADE[grade] || GRADE.SD400; }
     function rebarFor(entry, lv) {
       if (lv.rebar) return lv.rebar;
-      var level = lv.data, plan = lv.plan, t = slabThickness(level), top = level.elev + level.height;
+      var level = lv.data, plan = lv.plan, t = slabThickness(level), top = level.elev + level.height, under = top - t;
       var spec = (state.rebarSpec && state.rebarSpec[entry.name + "|" + level.key]) || {};
-      var byColor = {}, bars = 0;
-      function push(color, a, b) {
-        var list = byColor[color] = byColor[color] || [];
+      var byColor = {}, bars = 0, mats = {};
+      function push(color, a, b, into) {
+        var bucket = into || byColor;
+        var list = bucket[color] = bucket[color] || [];
         list.push(a[0], a[1], a[2], b[0], b[1], b[2]);
         bars += 1;
       }
-      var bottom = level.elev + 0.05, ceiling = top - t - 0.05;
+      function ring(color, pts, y) {  // a closed loop of plan points at height y (hoops, stirrups)
+        for (var i = 0; i < pts.length; i++) {
+          var a = pts[i], z = pts[(i + 1) % pts.length];
+          var list = byColor[color] = byColor[color] || [];
+          list.push(a[0], y, -a[1], z[0], y, -z[1]);
+        }
+        bars += 1;
+      }
+      var bottom = level.elev + 0.05, ceiling = under - 0.05;
+      // walls: vertical and horizontal bars in each face layer, inside the concrete
       var wv = spec.wall_vertical || { s: SPACING, grade: "SD400" }, wh = spec.wall_horizontal || { s: SPACING, grade: "SD400" };
-      var cv = gradeColor(wv.grade), ch = gradeColor(wh.grade);
-      plan.walls.concat((plan.user || {}).walls || []).forEach(function (w) {
-        var dx = w[2] - w[0], dy = w[3] - w[1], len = Math.hypot(dx, dy);
-        if (len < 0.2) return;
-        var nx = dy / len * 0.05, ny = -dx / len * 0.05; // just inside the face: each face is a layer
-        for (var s = Math.min(0.1, len / 2); s < len; s += Math.max(wv.s, 0.08)) {
-          var x = w[0] + dx * s / len + nx, y = w[1] + dy * s / len + ny;
-          push(cv, [x, bottom, -y], [x, ceiling, -y]);
-        }
-        for (var h = bottom + 0.1; h < ceiling; h += Math.max(wh.s, 0.08)) {
-          push(ch, [w[0] + nx, h, -(w[1] + ny)], [w[2] + nx, h, -(w[3] + ny)]);
-        }
+      var cv = gradeColor(wv.grade), ch = gradeColor(wh.grade), layers = spec.wall_layers || 2;
+      var userPairs = pairFaces((plan.user || {}).walls, WALL_T[0], WALL_T[1], LOOSE_T);
+      solidsOf(plan).walls.concat(userPairs.boxes, userPairs.loose).forEach(function (w) {
+        if (w.len < 0.15) return;
+        var offs = w.t >= 0.15 && layers >= 2 && !w.loose ? [0.05, w.t - 0.05] : [w.t / 2];
+        offs.forEach(function (o) {
+          var x0 = w.a[0] + w.n[0] * o, y0 = w.a[1] + w.n[1] * o;
+          for (var s = Math.min(0.06, w.len / 2); s < w.len; s += Math.max(wv.s, 0.08)) {
+            var x = x0 + w.u[0] * s, y = y0 + w.u[1] * s;
+            push(cv, [x, bottom, -y], [x, ceiling, -y]);
+          }
+          for (var h = bottom + 0.05; h < ceiling; h += Math.max(wh.s, 0.08)) {
+            push(ch, [x0, h, -y0], [x0 + w.u[0] * w.len, h, -(y0 + w.u[1] * w.len)]);
+          }
+        });
       });
+      // columns: main bars round the section, hoops closer at both ends than in the middle
+      var cs = spec.column || { n: 8, grade: "SD400" };
+      var hoop = cs.hoop || { s_mid: 0.2, s_end: 0.2, grade: cs.grade };
+      (plan.cols || []).concat((plan.user || {}).cols || []).forEach(function (c) {
+        if (c.length < 3) return;
+        var cx = 0, cy = 0;
+        c.forEach(function (p) { cx += p[0]; cy += p[1]; });
+        cx /= c.length; cy /= c.length;
+        var inset = c.map(function (p) {
+          var dx = p[0] - cx, dy = p[1] - cy, r = Math.hypot(dx, dy) || 1, k = Math.max(0.2, 1 - 0.06 / r);
+          return [cx + dx * k, cy + dy * k];
+        });
+        var per = 0, sides = [];
+        for (var i = 0; i < inset.length; i++) {
+          var a = inset[i], z = inset[(i + 1) % inset.length], l = Math.hypot(z[0] - a[0], z[1] - a[1]);
+          sides.push([a, z, l]); per += l;
+        }
+        var n = Math.max(4, cs.n || 8), color = gradeColor(cs.grade);
+        for (var k = 0; k < n; k++) {
+          var at = per * k / n;
+          for (var j = 0; j < sides.length; j++) {
+            if (at <= sides[j][2] || j === sides.length - 1) {
+              var f = sides[j][2] ? Math.min(1, at / sides[j][2]) : 0;
+              var x = sides[j][0][0] + (sides[j][1][0] - sides[j][0][0]) * f, y = sides[j][0][1] + (sides[j][1][1] - sides[j][0][1]) * f;
+              push(color, [x, level.elev + 0.02, -y], [x, under + t - 0.05, -y]);
+              break;
+            }
+            at -= sides[j][2];
+          }
+        }
+        var span = ceiling - bottom, xs = c.map(function (p) { return p[0]; }), ys = c.map(function (p) { return p[1]; });
+        var side = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys));
+        var zone = Math.min(Math.max(span / 6, side, 0.45), span / 2), hc = gradeColor(hoop.grade);
+        var sEnd = Math.max(hoop.s_end || hoop.s_mid || 0.2, 0.05), sMid = Math.max(hoop.s_mid || sEnd, 0.05);
+        for (var y = bottom; y <= bottom + zone + 1e-6; y += sEnd) ring(hc, inset, y);
+        for (y = bottom + zone + sMid; y < ceiling - zone - 1e-6; y += sMid) ring(hc, inset, y);
+        for (y = ceiling - zone; y <= ceiling + 1e-6; y += sEnd) ring(hc, inset, y);
+      });
+      // the slab: top and bottom mats both ways
       var slabPlan = lv.top ? lv.top.slab : null;
       var rects = (slabPlan && slabPlan.slab) || [];
       if (rects.length) {
-        var bb = slabBounds(slabPlan), sl = spec.slab || { s: SPACING, grade: "SD400" }, cs = gradeColor(sl.grade);
+        var bb = slabBounds(slabPlan), sl = spec.slab || { s: SPACING, grade: "SD400" }, csl = gradeColor(sl.grade);
         var step = Math.max(sl.s, 0.08);
-        [top - 0.04, top - t + 0.04].forEach(function (y) {
+        [top - 0.04, under + 0.04].forEach(function (y) {
           for (var at = bb[1] + step / 2; at < bb[3]; at += step) {
-            spans(rects, "x", at).forEach(function (sp) { push(cs, [sp[0], y, -at], [sp[1], y, -at]); });
+            spans(rects, "x", at).forEach(function (sp) { push(csl, [sp[0], y, -at], [sp[1], y, -at], mats); });
           }
           for (var ax = bb[0] + step / 2; ax < bb[2]; ax += step) {
-            spans(rects, "y", ax).forEach(function (sp) { push(cs, [ax, y, -sp[0]], [ax, y, -sp[1]]); });
+            spans(rects, "y", ax).forEach(function (sp) { push(csl, [ax, y, -sp[0]], [ax, y, -sp[1]], mats); });
           }
         });
       }
-      var bm = spec.beam || { grade: "SD400" }, cb = gradeColor(bm.grade);
-      ((lv.top && lv.top.beams.beams) || []).concat(((lv.top && lv.top.beams.user) || {}).beams || []).forEach(function (sg) {
-        [top - t - 0.06, top - t - BEAM_DEPTH + 0.06].forEach(function (y) { push(cb, [sg[0], y, -sg[1]], [sg[2], y, -sg[3]]); });
+      // beams: top and bottom bars, stirrups round the section
+      var bm = spec.beam || { s: 0.2, grade: "SD400" };
+      var topBars = bm.top || { n: 3, grade: bm.grade }, bottomBars = bm.bottom || { n: 3, grade: bm.grade };
+      var beamBoxes = lv.top ? solidsOf(lv.top.beams).beams : [];
+      beamBoxes.forEach(function (b) {
+        if (b.len < 0.2) return;
+        var yTop = top - 0.05, yBottom = under - BEAM_DEPTH + 0.05, cover = Math.min(0.04, b.t / 4);
+        function at(s, o) { return [b.a[0] + b.u[0] * s + b.n[0] * o, b.a[1] + b.u[1] * s + b.n[1] * o]; }
+        [[topBars, yTop], [bottomBars, yBottom]].forEach(function (pair) {
+          var count = Math.max(2, Math.min(pair[0].n || 3, 12)), color = gradeColor(pair[0].grade || bm.grade);
+          for (var k = 0; k < count; k++) {
+            var o = cover + (b.t - 2 * cover) * (count === 1 ? 0.5 : k / (count - 1));
+            var p0 = at(0.03, o), p1 = at(b.len - 0.03, o);
+            push(color, [p0[0], pair[1], -p0[1]], [p1[0], pair[1], -p1[1]]);
+          }
+        });
+        var sc = gradeColor(bm.grade), sStep = Math.max(bm.s || 0.2, 0.05);
+        for (var s = 0.05; s < b.len - 0.02; s += sStep) {
+          var p = at(s, cover), q = at(s, b.t - cover);
+          var list = byColor[sc] = byColor[sc] || [];
+          list.push(p[0], yBottom, -p[1], q[0], yBottom, -q[1], q[0], yBottom, -q[1], q[0], yTop, -q[1],
+                    q[0], yTop, -q[1], p[0], yTop, -p[1], p[0], yTop, -p[1], p[0], yBottom, -p[1]);
+          bars += 1;
+        }
       });
       var segment = new THREE.Group();
       Object.keys(byColor).forEach(function (color) {
-        segment.add(lines(THREE, byColor[color], Number(color), 0.85));
+        segment.add(lines(THREE, byColor[color], Number(color), 0.95));
+      });
+      Object.keys(mats).forEach(function (color) {
+        segment.add(lines(THREE, mats[color], Number(color), 0.32));
       });
       useClip(segment);
       lv.group.add(segment);
@@ -426,13 +801,18 @@
           lv.group.position.y = state.explode * i;  // floors pulled apart to see each one
           var faint = state.mode !== "mass" || (state.level != null && !focus);
           lv.mass.forEach(function (m) {
+            if (m.userData.edge) {  // outlines: only on the plain mass
+              m.visible = !faint && state.kinds[m.userData.kind] !== false;
+              return;
+            }
             m.visible = state.kinds[m.userData.kind] !== false;
-            if (m.userData.baseColor != null && m.material.color && m.userData.kind !== "slab") {
+            if (m.userData.baseColor != null && m.material.color && m.userData.kind !== "slab" && m.userData.kind !== "glass") {
               m.material.color.setHex(state.colorBy === "storey" ? storeyColor(lv.data.key || "", i) : m.userData.baseColor);
             }
             m.material.opacity = faint ? Math.min(0.14, m.userData.baseOpacity) : m.userData.baseOpacity;
-            m.material.transparent = true;
+            m.material.transparent = m.material.opacity < 1;
             m.material.depthWrite = !faint && m.userData.baseOpacity >= 0.6;
+            m.castShadow = !faint && m.userData.baseOpacity >= 0.6 && m.userData.kind !== "glass";
           });
           var wantRebar = state.mode === "rebar" && shown && (state.level == null ? i === 0 && false : i === state.level);
           if (wantRebar) rebarFor(b, lv);
@@ -555,6 +935,28 @@
     scene.updateMatrixWorld(true);
     buildings.forEach(function (b) { worldBox.expandByObject(b.group); });
     if (worldBox.isEmpty()) worldBox.set(new THREE.Vector3(-10, 0, -10), new THREE.Vector3(10, 10, 10));
+    (function () {  // the sun's shadow covers the whole site; a ground that only takes the shadows
+      var size = worldBox.getSize(new THREE.Vector3()), center = worldBox.getCenter(new THREE.Vector3());
+      var reach = Math.max(size.x, size.z, size.y) * 0.75 + 10;
+      sun.position.set(center.x + reach * 0.55, center.y + reach * 1.1, center.z + reach * 0.4);
+      sun.target.position.copy(center);
+      var cam = sun.shadow.camera;
+      cam.left = -reach; cam.right = reach; cam.top = reach; cam.bottom = -reach;
+      cam.near = 1; cam.far = reach * 4;
+      cam.updateProjectionMatrix();
+      var ground = new THREE.Mesh(new THREE.PlaneGeometry(reach * 4, reach * 4), new THREE.ShadowMaterial({ opacity: 0.28 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(center.x, worldBox.min.y - 0.03, center.z);
+      ground.receiveShadow = true;
+      ground.userData.ground = true;
+      scene.add(ground);
+      var grid = new THREE.GridHelper(reach * 3, Math.round(reach * 3 / 5), 0x64748b, 0x334155);
+      grid.material.transparent = true;
+      grid.material.opacity = 0.18;
+      grid.position.set(center.x, worldBox.min.y - 0.04, center.z);
+      grid.userData.ground = true;
+      scene.add(grid);
+    })();
     var AXES = { x: "좌우(X)", y: "높이(Y)", z: "앞뒤(Z)" };
     var section = { x: { on: false, value: 0, flip: false }, y: { on: false, value: 0, flip: false }, z: { on: false, value: 0, flip: false } };
     var sbox = { on: false, x: [worldBox.min.x, worldBox.max.x], y: [worldBox.min.y, worldBox.max.y], z: [worldBox.min.z, worldBox.max.z] };
@@ -570,7 +972,8 @@
     function wallCenter() {
       var xs = [], zs = [];
       visibleEntries().forEach(function (b) {
-        var gx = b.group.position.x, gz = b.group.position.z;
+        if (b.spin) return;  // a turned tower: its plan axes are not the world's
+        var gx = b.outer.position.x, gz = b.outer.position.z;
         b.levels.forEach(function (lv) {
           lv.plan.walls.forEach(function (w) { xs.push(gx + (w[0] + w[2]) / 2); zs.push(gz - (w[1] + w[3]) / 2); });
         });
@@ -652,7 +1055,8 @@
     function cutRects(axis, value) {
       var out = [];
       visibleEntries().forEach(function (b) {
-        var gx = b.group.position.x, gz = b.group.position.z, lift = b.lift || 0;
+        if (b.spin) return;  // the cut through a turned tower is not drawn (its plan axes are not the world's)
+        var gx = b.outer.position.x, gz = b.outer.position.z, lift = b.lift || 0;
         var planAxis = axis === "x" ? "x" : "y";
         var p = axis === "x" ? value - gx : gz - value;
         function toU(range) {
@@ -915,7 +1319,7 @@
         '<div class="q3d-panel" data-panel="box" hidden><label><input type="checkbox" data-boxon> 단면 상자 켜기</label>' + ["x", "z", "y"].map(function (a) {
           return '<div class="q3d-row"><span>' + AXES[a] + '</span>' + rangeRow(a, "boxlo", sbox[a][0], lo[a], hi[a]) + rangeRow(a, "boxhi", sbox[a][1], lo[a], hi[a]) + '</div>';
         }).join("") + '</div>' +
-        '<div class="q3d-panel" data-panel="kinds" hidden>' + [["wall", "벽"], ["col", "기둥"], ["beam", "보"], ["slab", "슬래브"]].map(function (k) {
+        '<div class="q3d-panel" data-panel="kinds" hidden>' + [["wall", "벽"], ["col", "기둥"], ["beam", "보"], ["slab", "슬래브"], ["glass", "창 유리"]].map(function (k) {
           return '<label><input type="checkbox" data-kind="' + k[0] + '" checked> ' + k[1] + '</label>';
         }).join("") + '</div>' +
         (options.onEdit ? '<div class="q3d-panel q3d-fix" data-panel="fix" hidden><div class="q3d-row">' +
@@ -1091,7 +1495,8 @@
       raycaster.setFromCamera(ndc, camera);
       var targets = [];
       scene.traverse(function (o) {
-        if (o.isMesh && shown(o) && o.parent !== measure.marks && o.parent !== fix.marks && !(skipSlab && o.userData.kind === "slab")) targets.push(o);
+        if (o.isMesh && shown(o) && !o.userData.ground && o.userData.kind !== "glass" && o.parent !== measure.marks && o.parent !== fix.marks &&
+            !(skipSlab && o.userData.kind === "slab")) targets.push(o);
       });
       var hits = raycaster.intersectObjects(targets, false);
       for (var i = 0; i < hits.length; i++) {
@@ -1167,7 +1572,7 @@
       var rect = el.getBoundingClientRect();
       var ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
-      var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(ref.entry.group.position.y + y));
+      var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(ref.entry.outer.position.y + y));
       var out = new THREE.Vector3();
       return raycaster.ray.intersectPlane(plane, out) ? out : null;
     }
@@ -1384,7 +1789,12 @@
       },
       setMode: function (mode) { state.mode = mode; apply(); },
       setBuilding: function (name) { state.building = name || null; state.level = null; apply(); fit(); resetRanges(); },
-      setLevel: function (index) { state.level = index == null ? null : index; apply(); fit(); },
+      setLevel: function (index) {
+        state.level = index == null ? null : index;
+        apply(); fit();
+        // one storey's bars: closer, so each bar, hoop and stirrup can be told apart
+        if (state.mode === "rebar" && state.level != null) { orbit.radius *= 0.55; place(); render(); }
+      },
       fit: fit,
       resize: resize,
       // formwork area (m²) by level for one building, built on demand
@@ -1396,7 +1806,7 @@
           f.group.visible = state.mode === "form" && (state.level == null || state.level === lv.index) &&
             (!state.building || state.building === b.name);
           return { label: lv.data.label, basement: f.basement, wall: f.area.wall, gang: f.area.gang, slab: f.area.slab,
-                   beam: f.area.beam, approximate: f.basement || !lv.top || !!lv.top.slab.slab_approximate };
+                   beam: f.area.beam, beam_bottom: f.area.beamBottom, approximate: f.basement || !lv.top || !!lv.top.slab.slab_approximate };
         });
       },
       rebarBars: function (name, index) {

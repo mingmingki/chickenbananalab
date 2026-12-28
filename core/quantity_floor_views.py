@@ -13,12 +13,15 @@ from __future__ import annotations
 import functools
 import html
 import json
+import logging
 import math
 import os
 import re
 import sys
 import unicodedata
 from collections import defaultdict
+
+logger = logging.getLogger(__name__)
 
 FLOOR_VIEWS_VERSION = 1
 CATEGORIES = ("frame", "beam", "masonry", "alc", "dry", "opening", "other")
@@ -47,6 +50,12 @@ MIN_OTHER_MM = 150.0      # shorter unclassified lines (hatching, symbols) are l
 OTHER_KINDS = ("LINE", "LWPOLYLINE", "POLYLINE")
 OTHER_DEPTH = 2           # an xref inside the sheet and a block in it; deeper blocks are symbols
 MIN_EXTENT_MM = 30.0
+# words of the drawing laid under the coloured members on the layout check, so a person checks the
+# layout against the drawing itself (marks, room names, grid bubbles); dimensions are left out
+MAX_TEXTS_PER_DRAWING = 30000
+MAX_TEXTS_PER_VIEW = 2500
+MAX_TEXT_CHARS = 40
+MIN_TEXT_MM = 60.0  # smaller words (hatch notes, symbol tags) are left out
 
 
 def _nfc(text):
@@ -309,6 +318,102 @@ def _walk(doc, entities, matrix, inherit, xrefs, out, depth=0, classify=None, de
         if max(xs) - min(xs) < MIN_EXTENT_MM and max(ys) - min(ys) < MIN_EXTENT_MM:
             continue
         out.append((category, min(xs), min(ys), max(xs), max(ys), points))
+
+
+def _text_item(entity, matrix, out, limit):
+    """(text, x, y, height, angle°, anchor, shift) of one TEXT/MTEXT/ATTRIB in drawing coordinates;
+    shift moves the baseline down by that share of the height (text drawn from its top or middle)."""
+    import math
+    from ezdxf.math import Vec3
+    kind = entity.dxftype()
+    try:
+        raw = entity.plain_text() if kind == "MTEXT" else entity.dxf.get("text", "")
+    except Exception:
+        return
+    text = " ".join(str(raw or "").split())[:MAX_TEXT_CHARS]
+    if not text:
+        return
+    try:
+        if kind == "MTEXT":
+            height = float(entity.dxf.get("char_height", 0) or 0)
+            rotation = float(entity.get_rotation() or 0)
+            corner = int(entity.dxf.get("attachment_point", 1) or 1)
+            anchor = ("start", "middle", "end")[(corner - 1) % 3]
+            shift = (1.0, 0.5, 0.0)[min(2, (corner - 1) // 3)]
+            where = entity.dxf.insert
+        else:
+            height = float(entity.dxf.get("height", 0) or 0)
+            rotation = float(entity.dxf.get("rotation", 0) or 0)
+            halign, valign = int(entity.dxf.get("halign", 0) or 0), int(entity.dxf.get("valign", 0) or 0)
+            anchor = {1: "middle", 2: "end", 4: "middle"}.get(halign, "start")
+            shift = {2: 0.5, 3: 1.0}.get(valign, 0.5 if halign == 4 else 0.0)
+            where = entity.dxf.align_point if (halign or valign) and entity.dxf.hasattr("align_point") else entity.dxf.insert
+        point = matrix.transform(Vec3(where))
+        size = height * matrix.transform_direction(Vec3(0, 1, 0)).magnitude
+        turn = math.radians(rotation)
+        way = matrix.transform_direction(Vec3(math.cos(turn), math.sin(turn), 0))
+    except Exception:
+        return
+    if size < MIN_TEXT_MM:
+        return
+    if limit is not None and not (limit[0] <= point.x <= limit[2] and limit[1] <= point.y <= limit[3]):
+        return
+    out.append((text, float(point.x), float(point.y), size, math.degrees(math.atan2(way.y, way.x)), anchor, shift))
+
+
+def _walk_texts(doc, entities, matrix, xrefs, out, depth=0, limit=None):
+    """The words written on a drawing (in blocks, attributes and xrefs too), in drawing coordinates."""
+    from ezdxf.math import Matrix44
+    for entity in entities:
+        if len(out) >= MAX_TEXTS_PER_DRAWING:
+            return
+        kind = entity.dxftype()
+        if kind in ("TEXT", "MTEXT"):
+            _text_item(entity, matrix, out, limit)
+            continue
+        if kind != "INSERT" or depth > 6 or is_key_map(entity.dxf.name):
+            continue
+        block = doc.blocks.get(entity.dxf.name)
+        if block is None:
+            continue
+        try:
+            placed = Matrix44.chain(entity.matrix44(), matrix)
+        except Exception:
+            continue
+        clip = _clip_polygon(entity, matrix)
+        found = [] if clip else out
+        for attrib in entity.attribs:  # attributes sit in the insert's own space already
+            _text_item(attrib, matrix, found, limit)
+        if block.block_record.is_xref:
+            path = block.block.dxf.get("xref_path", "") or entity.dxf.name
+            target = xrefs.get(_key(re.split(r"[\\/]", path)[-1])) or xrefs.get(_key(entity.dxf.name))
+            if target is not None and not is_form_key(_key(path)):
+                _walk_texts(target, target.modelspace(), placed, xrefs, found, depth + 1, limit)
+        else:
+            _walk_texts(doc, block, placed, xrefs, found, depth + 1, limit)
+        if clip:
+            polygon, inverted = clip
+            out.extend(item for item in found if _inside(polygon, item[1], item[2]) != inverted)
+
+
+def _text_svg(texts, box):
+    """The words inside one frame as SVG text (1 unit = 10 mm, y down), biggest first when capped."""
+    x0, y0, x1, y1 = box
+    inside = [t for t in texts if x0 <= t[1] <= x1 and y0 <= t[2] <= y1]
+    if len(inside) > MAX_TEXTS_PER_VIEW:
+        inside = sorted(inside, key=lambda t: -t[3])[:MAX_TEXTS_PER_VIEW]
+    parts = []
+    for text, x, y, size, angle, anchor, shift in inside:
+        sx, sy, fs = (x - x0) / 10.0, (y1 - y) / 10.0, size / 10.0
+        if shift:
+            # a text placed by its top or middle: move the baseline down along the text's own up
+            # direction (world up (-sin, cos) is (-sin, -cos) in the picture, whose y runs down)
+            turn = math.radians(angle)
+            sx, sy = sx + math.sin(turn) * fs * shift, sy + math.cos(turn) * fs * shift
+        rotate = f' transform="rotate({-angle:.0f} {sx:.0f} {sy:.0f})"' if abs(angle) > 0.5 else ""
+        lead = f' text-anchor="{anchor}"' if anchor != "start" else ""
+        parts.append(f'<text x="{sx:.0f}" y="{sy:.0f}" font-size="{fs:.0f}"{lead}{rotate}>{html.escape(text, quote=False)}</text>')
+    return f'<g class="fv-text">{"".join(parts)}</g>' if parts else ""
 
 
 def _frames_limit(rows):
@@ -668,9 +773,10 @@ def _ask_paths(paths, box, layers):
                    for layer, parts in by_layer.items())
 
 
-def _svg(paths, box, other=True, left_out=None):
+def _svg(paths, box, other=True, left_out=None, texts=None):
     """Plan picture of one frame (1 unit = 10 mm, y down). A path category may be (category, layer):
-    the path then carries the layer, so a person picking a line in the editor learns its layer."""
+    the path then carries the layer, so a person picking a line in the editor learns its layer.
+    ``texts`` (from _walk_texts): the drawing's words, laid first so the members draw over them."""
     x0, y0, x1, y1 = box
     width, height = (x1 - x0) / 10.0, (y1 - y0) / 10.0
     groups, counts, total, others = defaultdict(list), defaultdict(int), 0, 0
@@ -733,7 +839,8 @@ def _svg(paths, box, other=True, left_out=None):
         if isinstance(c, tuple):
             return f'<path class="fv-{c[0]}" data-layer="{attr(c[1])}" d="{d}"/>'
         return f'<path class="fv-{c}" d="{d}"/>'
-    body = "".join(path(c) for c in sorted(groups, key=lambda c: (rank.get(c[0] if isinstance(c, tuple) else c, 99), str(c))))
+    body = (_text_svg(texts, box) if texts else "") + "".join(
+        path(c) for c in sorted(groups, key=lambda c: (rank.get(c[0] if isinstance(c, tuple) else c, 99), str(c))))
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
            f'preserveAspectRatio="xMidYMid meet">{body}</svg>')
     return svg, dict(counts)
@@ -783,6 +890,12 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None):
         return (category, layer_roles.base_name(base))
     paths = []
     _walk(doc, doc.modelspace(), Matrix44(), None, xrefs, paths, classify=classify, limit=_frames_limit(plans))
+    texts = []
+    try:
+        _walk_texts(doc, doc.modelspace(), Matrix44(), xrefs, texts, limit=_frames_limit(plans))
+    except Exception:  # the words are only a backdrop: the picture never depends on them
+        logger.warning("floor_view_texts_failed file=%s", name, exc_info=True)
+        texts = []
     whole = [row for row in plans if row["frame_bbox"][2] - row["frame_bbox"][0] > 1e11]
     if whole and paths:
         # a one-sheet drawing read without a frame: the drawn extent, ignoring a few stray objects
@@ -809,7 +922,7 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None):
     for row in plans:
         structural = floor_of(row["drawing_title"])["discipline"] == "struct"
         left_out = left_out_for(row) if structural and left_out_for else None
-        svg, counts = _svg(paths, row["frame_bbox"], other=structural, left_out=left_out)
+        svg, counts = _svg(paths, row["frame_bbox"], other=structural, left_out=left_out, texts=texts)
         if not any(v for k, v in counts.items() if k != "other"):
             continue
         floor = floor_of(row["drawing_title"])
@@ -1115,6 +1228,7 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
         model["measure"] = takeoff.measure_plan(raw["wall"], raw["col"], raw["open"], raw["stair"],
                                                 None if model["slab_approximate"] else is_outside,
                                                 above=raw["above"], slab_rects=slab)
+        model["gaps"] = model["measure"].pop("window_gap_lines", None) or []
         model["hull_area"] = round(hull_area, 1)
         model["measure"]["outline"] = round(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges), 1)
         if raw_out is not None:
@@ -1440,6 +1554,7 @@ def site_regions(buildings, site, raw):
     plans are measured again inside those outlines on their unrounded lines (``raw``: plan id →
     walls, columns, slab) and each region carries its tower's name. Returns the tower names."""
     from . import quantity_floor_takeoff as takeoff
+    from . import quantity_site
     host = next((b for b in buildings if b.get("name") == (site or {}).get("host")), None)
     if host is None or not raw:
         return []
@@ -1458,6 +1573,7 @@ def site_regions(buildings, site, raw):
         index = (ground or {}).get("plan")
         own = building.get("plans") or []
         walls = (own[index].get("walls") or []) if isinstance(index, int) and index < len(own) else []
+        walls = quantity_site.spun_lines(building, walls)  # a tower turned a few degrees on the deck
         hull = takeoff._hull([(w[0], w[1]) for w in walls] + [(w[2], w[3]) for w in walls])
         if len(hull) >= 3 and takeoff._polygon_area(hull) >= LAYOUT_REGION_MIN_M2:
             towers.append((building.get("name"), hull))

@@ -41,7 +41,7 @@
   // colours of the picture's classes, for the image of a marked part sent to the AI
   var PICTURE_STYLE = "path{fill:none;stroke-linecap:round}.fv-frame{stroke:#facc15;stroke-width:2.4}.fv-beam{stroke:#fb923c;stroke-width:1.8;stroke-dasharray:6 4}" +
     ".fv-masonry{stroke:#4ade80;stroke-width:2}.fv-alc{stroke:#bef264;stroke-width:1.8}.fv-dry{stroke:#7dd3fc;stroke-width:1.4}.fv-opening{stroke:#c4b5fd;stroke-width:1.2}" +
-    ".fv-other{stroke:#94a3b8;stroke-width:1;stroke-opacity:.7}.fv-removed{stroke:#f87171;stroke-width:1.4;stroke-dasharray:5 4}" +
+    ".fv-other{stroke:#94a3b8;stroke-width:1;stroke-opacity:.7}.fv-text text{fill:#cbd5e1;fill-opacity:.75;font-family:sans-serif}.fv-removed{stroke:#f87171;stroke-width:1.4;stroke-dasharray:5 4}" +
     ".qpe-add{fill:rgba(34,211,238,.45);stroke:#22d3ee}.qpe-remove{fill:rgba(248,113,113,.2);stroke:#f87171}.qpe-opening{fill:rgba(192,132,252,.45);stroke:#c084fc}" +
     ".qpe-erased{stroke:#f87171;stroke-dasharray:5 4}.qpe-erased-under{stroke:#0b1238;stroke-width:4}" +
     ".qpe-mark{fill:rgba(244,114,182,.08);stroke:#f472b6;stroke-width:3;stroke-dasharray:10 6}";

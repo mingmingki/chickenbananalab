@@ -356,6 +356,24 @@
 .qd-status.miss { color: var(--qd-rose); }
 .qd-item-files { margin-top: 4px; color: var(--qd-soft); font-size: 12.5px; word-break: break-all; }
 .qd-item .qd-input { margin-top: 9px; min-height: 40px; padding: 9px 12px; font-size: 13.5px; }
+.qd-btn.qd-item-note { min-height: 32px; padding: 0 12px; border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font-size: 12.5px; white-space: nowrap; }
+.qd-select {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 9px;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 12px;
+  background: rgba(10, 14, 48, .28) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+}
+.qd-select:focus { border-color: rgba(165, 243, 252, .9); }
+.qd-select option { color: #0f172a; background: #fff; }
 .qd-okset { border: 1px solid var(--qd-line); border-radius: 12px; background: rgba(255, 255, 255, .04); }
 .qd-okset summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--qd-mint); font-size: 13.5px; font-weight: 800; cursor: pointer; list-style: none; }
 .qd-okset summary::-webkit-details-marker { display: none; }
@@ -502,6 +520,46 @@
 }
 @media (max-width: 760px) { .qd-mass-stage { height: 62dvh; } .qd-mass-legend { margin-left: 0; } }
 
+/* full view: the floor layout and the 3D take the whole stage under the header line */
+#cblQuantityMessengerModal.qty-deck-mode .qty-body:has(.qd-card.is-full.is-current) { justify-content: flex-start; padding: 6px 12px 12px; }
+#cblQuantityMessengerModal.qty-deck-mode .qd-deck:has(> .qd-card.is-full.is-current) { flex: 1 1 auto; width: 100%; }
+.qd-card.is-full { --qd-max: calc(100dvh - var(--qd-full-top, 132px)); align-self: stretch; height: var(--qd-max); border-radius: 16px; }
+.qd-card.is-full .qd-card-main { padding: 16px 22px 14px; }
+.qd-card.is-full .qd-eyebrow { margin-bottom: 8px; }
+.qd-card.is-full .qd-title, .qd-card.is-full .qd-title.is-long { margin-bottom: 8px; font-size: 20px; }
+.qd-card.is-full .qd-body { gap: 10px; }
+.qd-card.is-full .qd-floor { grid-template-columns: 150px minmax(0, 1fr); }
+.qd-card.is-full .qd-mass-stage { height: max(380px, calc(var(--qd-max) - 250px)); }
+/* wide screens: the drawing takes every pixel the card has left (title, legend and buttons keep theirs) */
+@media (min-width: 761px) {
+  .qd-card.is-full:has(.qd-floor) .qd-card-main { display: flex; flex-direction: column; }
+  .qd-card.is-full .qd-body:has(.qd-floor) { flex: 1 1 auto; min-height: 0; }
+  .qd-card.is-full .qd-floor-host:has(.qd-floor) { flex: 1 1 auto; min-height: 0; }
+  .qd-card.is-full .qd-floor { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .qd-card.is-full .qd-floor-rail { max-height: none; }
+  .qd-card.is-full .qd-floor-main { min-height: 0; }
+  .qd-card.is-full .qd-floor-stage { flex: 1 1 auto; height: auto; min-height: 320px; }
+}
+/* phones: the card scrolls, and once scrolled the drawing is the whole screen */
+@media (max-width: 760px) {
+  #cblQuantityMessengerModal.qty-deck-mode .qty-body:has(.qd-card.is-full.is-current) { padding: 4px 6px 8px; }
+  .qd-card.is-full .qd-card-main { padding: 12px 12px 12px; }
+  .qd-card.is-full .qd-title, .qd-card.is-full .qd-title.is-long { font-size: 17px; }
+  .qd-card.is-full .qd-floor { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .qd-card.is-full .qd-floor-host > .qd-sub { display: none; }
+  .qd-card.is-full .qd-floor-head { align-items: center; flex-wrap: nowrap; }
+  .qd-card.is-full .qd-floor-head > div:first-child { min-width: 0; flex: 1 1 auto; }
+  .qd-card.is-full .qd-floor-name { font-size: 16px; }
+  .qd-card.is-full .qd-floor-sheet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qd-card.is-full .qd-floor-fix { flex: 0 0 auto; padding: 6px 10px; font-size: 12px; }
+  .qd-card.is-full .qd-floor-variants { flex: 0 0 auto; }
+  .qd-card.is-full .qd-floor-variants button, .qd-card.is-full .qd-floor-variants span { white-space: nowrap; padding: 5px 8px; }
+  .qd-card.is-full .qd-floor-legend { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .qd-card.is-full .qd-floor-legend button { flex: 0 0 auto; white-space: nowrap; }
+  .qd-card.is-full .qd-floor-stage { height: max(360px, calc(var(--qd-max) - 120px)); }
+  .qd-card.is-full .qd-mass-stage { height: max(360px, calc(var(--qd-max) - 300px)); }
+}
+
 /* AI is thinking */
 #cblQuantityMessengerModal.qty-deck-mode .qd-card .qty-thinking {
   display: flex !important;
@@ -527,6 +585,12 @@
   animation: qd-spin 1.1s linear infinite !important;
 }
 @keyframes qd-spin { to { transform: rotate(360deg); } }
+/* the wait: about how long, a thin bar, one line on what is going on */
+#cblQuantityMessengerModal.qty-deck-mode .qd-card .qd-wait { gap: 14px; }
+.qd-wait-time { color: #fff; font-size: 17px; font-weight: 800; letter-spacing: -.01em; word-break: keep-all; }
+.qd-wait-bar { display: block; width: min(320px, 80%); height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.qd-wait-bar i { display: block; width: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a5f3fc, #818cf8); transition: width .9s ease; }
+.qd-wait-tip { min-height: 1.5em; max-width: 460px; color: var(--qd-soft); font-size: 14px; font-weight: 600; line-height: 1.5; word-break: keep-all; transition: opacity .4s; }
 
 /* step transition card */
 .qd-card.is-transition { grid-template-columns: minmax(0, 1fr); text-align: center; }
@@ -636,7 +700,12 @@
 }
 
 /* plan fixes: unclassified lines, the fix toolbar, marks on the plan, the full-screen editor */
-.qd-floor-canvas .fv-other { stroke: #94a3b8; stroke-width: .7; stroke-opacity: .55; }
+.qd-floor-canvas .fv-other { stroke: #94a3b8; stroke-width: .7; stroke-opacity: .45; }
+/* the drawing's own words under the layout (실 이름·부호·치수) */
+.qd-floor-canvas .fv-text text { fill: #cbd5e1; fill-opacity: .72; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.qd-floor-legend button.fv-key-text i { width: auto; height: auto; background: none !important; color: #cbd5e1; line-height: 1; }
+.fv-key-text i::before { content: "가"; font-size: 11px; font-style: normal; font-weight: 800; }
+.qd-floor-stage.hide-text .fv-text { display: none; }
 .qd-floor-canvas .fv-ask { display: none; } /* a layer the review page asks about, shown there only */
 .qd-floor-stage.qpe-drawing { cursor: crosshair; }
 .qd-floor-canvas .qpe-add { fill: rgba(34, 211, 238, .45); stroke: #22d3ee; stroke-width: 1.4; vector-effect: non-scaling-stroke; }

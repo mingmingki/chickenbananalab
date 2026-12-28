@@ -985,9 +985,88 @@ def is_foundation_plan(title):
         and "SCHEDULE" not in compact
 
 
+# the steel grade by bar size as the drawings write it: "fy = 400 MPa(HD13이하)", "fy = 500 MPa (KS D 3504
+# SD 500, D16이상의 철근)", "SD500 : D16~D25". A rule names one strength and one size bound or range.
+GRADE_FY = re.compile(r"F\s*Y\s*=?\s*(\d{3})\s*(?:MPA|N/MM)|SD\s*(\d{3})(?!\d)", re.I)
+GRADE_BOUND = re.compile(r"(?:H|S|U)?D\s*(\d{2})\s*(이하|이상|미만|초과)")
+GRADE_RANGE = re.compile(r"(?:H|S|U)?D\s*(\d{2})\s*[~∼\-]\s*(?:H|S|U)?D?\s*(\d{2})(?!\d)")
+
+
+GRADE_EXCEPT = re.compile(r"제외|EXCEPT")
+GRADE_TRANSFER = re.compile(r"전이|TRANSFER")
+
+
+def read_rebar_grades(texts):
+    """[(fy MPa, smallest bar size, largest bar size, scope)] rules written on a sheet (None: no
+    bound). scope: None for every bar, "transfer" for the transfer storey's beams and columns
+    ("전이층 보, 기둥 주근의 D16이상"), "other" for the rest ("...을 제외한 D16이상")."""
+    rules = []
+    for text in texts:
+        raw = str(text.get("text") or "")
+        if len(raw) > 160:
+            continue
+        upper = raw.upper()
+        strengths = {int(a or b) for a, b in GRADE_FY.findall(upper)}
+        strengths = {fy for fy in strengths if fy in (300, 350, 400, 500, 550, 600, 700)}
+        if len(strengths) != 1:
+            continue  # no strength, or several in one line (a lap table title, a list of grades)
+        fy = strengths.pop()
+        bounds = GRADE_BOUND.findall(upper)
+        ranges = GRADE_RANGE.findall(upper)
+        if len(bounds) + len(ranges) != 1:
+            continue
+        if bounds:
+            size, way = int(bounds[0][0]), bounds[0][1]
+            rule = (fy, None, size if way == "이하" else size - 1) if way in ("이하", "미만") else (fy, size if way == "이상" else size + 1, None)
+        else:
+            low, high = sorted((int(ranges[0][0]), int(ranges[0][1])))
+            rule = (fy, low, high)
+        scope = "other" if GRADE_EXCEPT.search(upper) else "transfer" if GRADE_TRANSFER.search(upper) else None
+        rules.append(rule + (scope,))
+    return rules
+
+
+def rebar_grade_tables(rules):
+    """{"general": rows, "transfer": rows} for general_spec["rebar_grade_table"]: the rules for every
+    bar (and for the bars other than the transfer members'), and those for the transfer members."""
+    rules = [tuple(r) + (None,) * (4 - len(r)) for r in rules or []]
+    return {"general": rebar_grade_table([r for r in rules if r[3] in (None, "other")]),
+            "transfer": rebar_grade_table([r for r in rules if r[3] == "transfer"])}
+
+
+def rebar_grade_table(rules):
+    """general_spec["rebar_grade_table"] rows from the rules of all sheets (the most written strength
+    wins a size), or None. Sizes no rule covers below a bound are taken as SD400, the usual grade."""
+    if not rules:
+        return None
+    sizes = (10, 13, 16, 19, 22, 25, 29, 32, 35, 38, 41, 51)
+    votes = {}
+    for fy, low, high, *_scope in rules:
+        for size in sizes:
+            if (low is None or size >= low) and (high is None or size <= high):
+                votes.setdefault(size, {}).setdefault(fy, 0)
+                votes[size][fy] += 1
+    if not votes:
+        return None
+    chosen = {size: max(v.items(), key=lambda kv: (kv[1], -kv[0]))[0] for size, v in votes.items()}
+    table, previous = [], None
+    for size in sizes:
+        fy = chosen.get(size, 400)
+        if table and fy == previous:
+            table[-1]["bar_size_max"] = size
+        else:
+            table.append({"bar_size_max": size, "fy_mpa": fy, "grade": f"SD{fy}"})
+        previous = fy
+    table[-1]["bar_size_max"] = None  # the last rule runs on to the largest bars
+    return table
+
+
 def read_sheet_content(texts, title, dimensions=None):
     content = {"tables": read_tables(texts, foundation=is_foundation_title(title), dimensions=dimensions), "notes": read_notes(texts),
                "specs": read_specs(texts) if is_foundation_plan(title) else []}
+    grades = read_rebar_grades(texts)
+    if grades:
+        content["rebar_grades"] = grades
     if SLAB_TITLE.search(_key(title)):
         thickness = read_slab_thickness(texts)
         if thickness:

@@ -599,6 +599,9 @@ def measure_walls(segments, is_outside=None, probe=0.5, regions=None):
             "end_faces": round(end_faces, 2), "caps": len(caps), "cell": round(cell, 3),
             "window_gaps": round(sum(g[0] for g in gaps), 2), "window_gap_count": len(gaps),
             "window_gap_area": round(sum(g[0] * g[1] for g in gaps), 3),
+            # where each opening is, for the 3D (the wall over and under it): the outer face from
+            # end to end, the wall thickness and the way into the wall
+            "window_gap_lines": [[round(v, 2) for v in g[2:6]] + [round(g[1], 2), round(g[6], 3), round(g[7], 3)] for g in gaps],
             **({"regions": [{k: round(v, 3) for k, v in part.items()} for part in by_region]} if regions else {})}
 
 
@@ -624,7 +627,8 @@ def _wall_depth(band, minx, miny, cell, x, y, ux, uy):
 def _window_gaps(outer, band, minx, miny, cell, is_outside, probe):
     """Openings in the outer walls (windows, balcony sashes): two outer faces on one line whose
     ends stop 0.3-4 m apart with no wall between, the gap lying on the building edge.
-    Returns [(length, wall thickness)]."""
+    Returns [(length, wall thickness, x0, y0, x1, y1, nx, ny)]: the gap on the outer face and the
+    unit step into the wall."""
     found, seen = [], set()
     for i, (ax, ay, bx, by, side) in enumerate(outer):
         length = math.hypot(bx - ax, by - ay)
@@ -663,7 +667,7 @@ def _window_gaps(outer, band, minx, miny, cell, is_outside, probe):
         depth_a = _wall_depth(band, minx, miny, cell, bx - ux * 0.1, by - uy * 0.1, nx, ny)
         cx, cy = ax + ux * (s1 + 0.1), ay + uy * (s1 + 0.1)
         depth_b = _wall_depth(band, minx, miny, cell, cx, cy, nx, ny)
-        found.append((gap, (depth_a + depth_b) / 2))
+        found.append((gap, (depth_a + depth_b) / 2, bx, by, ax + ux * s1, ay + uy * s1, nx, ny))
     return found
 
 
@@ -716,6 +720,9 @@ BEAM_DEPTH_DEFAULT = 0.6   # beams whose schedule gives no depth ("180 X 건축�
 # past half unmarked, the "beam" lines are a wall-type floor's dashed walls below and slab edges
 UNLABELLED_BEAM_SHARE_MAX = 0.5
 WINDOW_HEIGHT = 1.8        # assumed opening height; the wall above and below an outer opening is concrete
+ROOF_PARAPET_H = 1.2       # m: the roof's parapet where the roof sheet draws no wall on the roof edge (건축법 난간 1.2m)
+ROOF_PARAPET_T = 0.15      # m thick
+ROOF_PARAPET_CLEAR = 0.5   # m: a wall of the storey above this near the edge stands there instead
 # stairs per m² of the stair found in plan: the hull of the tread lines, so the flights only. Per m²
 # of flights: 150 mm waist on the slope (0.18) plus 178 x 260 mm steps (0.09), the landings about
 # half the flights again (0.09) → 0.35 m³; soffits on the slope, risers, landings and string sides
@@ -749,6 +756,9 @@ FORM_KEYS = ("al_vertical", "al_horizontal", "gang", "euro", "plywood", "stair")
 FORM_LABELS = {"al_vertical": "AL폼 수직", "al_horizontal": "AL폼 수평", "gang": "갱폼", "euro": "유로폼", "plywood": "합판",
                "stair": "계단"}
 CONCRETE_KEYS = ("foundation", "wall", "column", "beam", "slab", "stair")
+# parts of the formwork shown apart; each is already counted in one of the FORM_KEYS kinds
+FORM_PARTS = ("beam_side", "beam_bottom")
+FORM_PART_LABELS = {"beam_side": "보 옆면", "beam_bottom": "보 밑면"}
 CONCRETE_LABELS = {"foundation": "기초", "wall": "벽", "column": "기둥", "beam": "보", "slab": "슬래브", "stair": "계단"}
 FOUNDATION_DEFAULT_M = {"tower": 1.0, "parking": 0.6}  # assumed until the drawing or a person gives it
 
@@ -993,6 +1003,82 @@ def _link_members(links, building, sheet, level=None, keep=None):
             if share > 0:
                 beams.append({"mark": None, "length": share * length / 1000.0, "b": int(width) / 1000.0, "h": None})
     return {"beams": beams, "columns": columns, "left_out_unlabelled_m": round(left_out, 1)}
+
+
+def rect_outline(rects, eps=0.02):
+    """The parts of the rectangles' edges no other rectangle shares (the slab's outline):
+    [(x0, y0, x1, y1)]. The 3D draws the slab sides and the parapets on the same pieces."""
+    out = []
+    for i, r in enumerate(rects or []):
+        sides = ((r[1], (r[0], r[2]), "y", 3), (r[3], (r[0], r[2]), "y", 1),
+                 (r[0], (r[1], r[3]), "x", 2), (r[2], (r[1], r[3]), "x", 0))
+        for at, span, axis, other in sides:
+            parts = [list(span)]
+            for j, q in enumerate(rects):
+                if j == i or abs(q[other] - at) > eps:
+                    continue
+                c0, c1 = (q[0], q[2]) if axis == "y" else (q[1], q[3])
+                kept = []
+                for p0, p1 in parts:
+                    if c1 <= p0 + eps or c0 >= p1 - eps:
+                        kept.append([p0, p1])
+                        continue
+                    if c0 > p0 + eps:
+                        kept.append([p0, c0])
+                    if c1 < p1 - eps:
+                        kept.append([c1, p1])
+                parts = kept
+            for p0, p1 in parts:
+                if p1 - p0 > eps:
+                    out.append((p0, at, p1, at) if axis == "y" else (at, p0, at, p1))
+    return out
+
+
+def _segment_distance(px, py, line):
+    dx, dy = line[2] - line[0], line[3] - line[1]
+    length2 = dx * dx + dy * dy
+    t = max(0.0, min(1.0, ((px - line[0]) * dx + (py - line[1]) * dy) / length2)) if length2 else 0.0
+    return math.hypot(px - (line[0] + dx * t), py - (line[1] + dy * t))
+
+
+def outer_outline(rects, reach=25.0):
+    """The outline pieces that face the open air: from the middle of the piece, outward, no slab
+    rectangle within ``reach`` m (a light well, a court or a recess faces the slab again)."""
+    rects = rects or []
+
+    def inside(x, y):
+        return any(r[0] - 1e-6 <= x <= r[2] + 1e-6 and r[1] - 1e-6 <= y <= r[3] + 1e-6 for r in rects)
+    out = []
+    for x0, y0, x1, y1 in rect_outline(rects):
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        if y0 == y1:  # horizontal piece: outward is the side with no rectangle right next to it
+            nx, ny = 0.0, (1.0 if inside(mx, my - 0.05) else -1.0)
+        else:
+            nx, ny = (1.0 if inside(mx - 0.05, my) else -1.0), 0.0
+        if not any(inside(mx + nx * d, my + ny * d) for d in (0.3 + 0.5 * k for k in range(int(reach / 0.5)))):
+            out.append((x0, y0, x1, y1, nx, ny))
+    return out
+
+
+def roof_edge_free(plan, above_plan):
+    """m of a roof slab's outer edge (the plan's slab outline facing the open air) with no wall of
+    the storey above standing on it: where the parapet runs."""
+    walls = [w[:4] for w in (above_plan or {}).get("walls") or [] if len(w) >= 4]
+    clear = ROOF_PARAPET_CLEAR
+    total = 0.0
+    for x0, y0, x1, y1, _nx, _ny in outer_outline(plan.get("slab") or []):
+        length = math.hypot(x1 - x0, y1 - y0)
+        near = [w for w in walls if min(w[0], w[2]) - clear <= max(x0, x1) and max(w[0], w[2]) + clear >= min(x0, x1)
+                and min(w[1], w[3]) - clear <= max(y0, y1) and max(w[1], w[3]) + clear >= min(y0, y1)]
+        n = max(1, round(length / 0.25))
+        free = 0
+        for k in range(n):
+            t = (k + 0.5) / n
+            px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            if not any(_segment_distance(px, py, w) < clear for w in near):
+                free += 1
+        total += length * free / n
+    return total
 
 
 def _net_slab(plan):
@@ -1545,11 +1631,13 @@ def _building_totals(rows):
     """{"totals", "approximate_totals"} of one building's rows (the approximate ones apart)."""
     totals = {"concrete": dict.fromkeys(CONCRETE_KEYS + ("total",), 0.0), "formwork": dict.fromkeys(FORM_KEYS + ("total",), 0.0)}
     approx = {"concrete": dict.fromkeys(CONCRETE_KEYS + ("total",), 0.0), "formwork": dict.fromkeys(FORM_KEYS + ("total",), 0.0)}
+    for block in (totals, approx):
+        block["form_parts"] = dict.fromkeys(FORM_PARTS, 0.0)
     for row in rows:
         target = approx if row["approximate"] else totals
-        for group in ("concrete", "formwork"):
-            for k, v in row[group].items():
-                target[group][k] += v
+        for group in ("concrete", "formwork", "form_parts"):
+            for k, v in (row.get(group) or {}).items():
+                target[group][k] = target[group].get(k, 0.0) + v
     return {"totals": {g: _round(v, 1) for g, v in totals.items()},
             "approximate_totals": {g: _round(v, 1) for g, v in approx.items()}}
 
@@ -1601,6 +1689,8 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
     beam_mm, beam_from = pick("beam_depth", overrides, learned, BEAM_DEPTH_DEFAULT * 1000)
     window_m, window_from = pick("window_height", overrides, learned, WINDOW_HEIGHT)
     parapet_m, parapet_from = pick("parapet", overrides, learned, None)
+    roof_parapet_m, roof_parapet_from = pick("roof_parapet", overrides, learned, ROOF_PARAPET_H)
+    roof_parapet_m = max(float(roof_parapet_m or 0), 0.0)
     beam_depth = beam_mm / 1000.0
     from . import quantity_edits
     fixes_by_plan = quantity_edits.by_plan(edits)
@@ -1627,8 +1717,10 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
         ft_row = _foundation_row(building, plans, levels, host_name, host, match, links, given, learned, assumed, overrides)
         if ft_row:
             rows.append(ft_row)
+        parapet_carry = 0.0  # m of roof edge the storey below left for this storey's parapet
         for index, level in enumerate(levels):
             key, kind = level.get("key") or "", _storey_kind(level.get("key") or "")
+            parapet_here, parapet_carry = parapet_carry, 0.0
             vplan = plans[level["plan"]] if isinstance(level.get("plan"), int) and level["plan"] < len(plans) else {}
             above = levels[index + 1] if index + 1 < len(levels) else None
             hplan = plans[above["plan"]] if above and isinstance(above.get("plan"), int) and above["plan"] < len(plans) else None
@@ -1727,6 +1819,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             concrete = {"foundation": 0.0, "wall": (vertical_area - column_area) * wall_h, "column": column_area * wall_h, "beam": 0.0,
                         "slab": 0.0, "stair": 0.0}
             form = dict.fromkeys(FORM_KEYS, 0.0)
+            parts = dict.fromkeys(FORM_PARTS, 0.0)  # 보 옆면·밑면: already inside the form kinds above
             opening_used = None
             if gaps and kind != "basement":
                 # the wall left above and below the openings in the outer walls: their height from the
@@ -1868,6 +1961,8 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     # the floor above is set back: the slab still covers this storey (terraces)
                     slab_area = own
                     notes.append("위층이 들어가 있어 테라스까지 이 층 평면 크기로 슬래브를 잡았어요")
+                    if building.get("kind") != "parking" and _storey_kind(above.get("key") or "") == "roof":
+                        parapet_carry = roof_edge_free(vplan, hplan)  # the roof's edge: a parapet on the roof storey
                 elif upper is not None:
                     slab_area = upper
                 else:
@@ -1915,9 +2010,15 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                             guessed_concrete += beam["b"] * max(depth - t, 0.0) * beam["length"]
                         drop = max(depth - t, 0.0)
                         concrete["beam"] += beam["b"] * drop * beam["length"]
-                        # the sides below the slab; the bottom lies in the slab soffit already
+                        # the sides below the slab; the bottom lies in the slab soffit already, so it is
+                        # shown apart (보 밑면) but booked under the soffit's form
                         area = (2 * drop + (0.0 if slab_area > 0 else beam["b"])) * beam["length"]
                         form["plywood" if kind == "basement" else "al_vertical"] += area
+                        parts["beam_side"] += 2 * drop * beam["length"]
+                        if drop > 0:
+                            parts["beam_bottom"] += beam["b"] * beam["length"]
+                    if slab_area > 0:  # the soffit's share under the beams, never more than the soffit
+                        parts["beam_bottom"] = min(parts["beam_bottom"], soffit)
                     if guessed:
                         notes.append(f"보 {guessed:.0f}m는 춤이 도면에 없어 {beam_mm:.0f}mm로 봤어요")
                         used.append(("beam_depth", "일람표에 춤이 없는 보", said(f"춤 {beam_mm:.0f}mm", beam_from), guessed_concrete,
@@ -1946,6 +2047,16 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                         added_form += v
                 notes.append(quantity_edits.note(fixes, added_concrete, added_form))
                 fixed = {"count": len(fixes), "concrete": round(added_concrete, 2), "formwork": round(added_form, 2)}
+            if parapet_here > 0 and roof_parapet_m > 0:
+                # the roof edge of the storey below: no wall drawn on it, so a parapet (both faces formed)
+                parapet_concrete = parapet_here * roof_parapet_m * ROOF_PARAPET_T
+                concrete["wall"] += parapet_concrete
+                form["euro"] += 2 * parapet_here * roof_parapet_m
+                notes.append(f"옥상 가장자리 {parapet_here:.0f}m에 난간벽(파라펫) 높이 {roof_parapet_m:.1f}m·두께 "
+                             f"{ROOF_PARAPET_T * 1000:.0f}mm를 넣었어요 (지붕 평면에 그 벽이 없어요)")
+                used.append(("roof_parapet", "옥상 난간벽(파라펫) 높이", said(f"{roof_parapet_m:.1f}m", roof_parapet_from),
+                             parapet_concrete, "도면의 난간 높이로 바꿔 주세요 (0이면 빼요)", round(roof_parapet_m, 2),
+                             roof_parapet_from == "person"))
             concrete["total"] = sum(concrete[k] for k in CONCRETE_KEYS)
             form["total"] = sum(form[k] for k in FORM_KEYS)
             if slab_area > 0 and thickness_note is None:
@@ -1966,7 +2077,10 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                 "measures": {"vertical_area": round(vertical_area, 2), "faces": round(faces, 1),
                              "outside_faces": round(outside, 1), "slab_area": round(slab_area, 1),
                              "window_gaps": round(gaps, 1), "opening_height": opening_used,
+                             **({"roof_parapet": {"m": round(parapet_here, 2), "h": round(roof_parapet_m, 2), "t": ROOF_PARAPET_T}}
+                                if parapet_here > 0 and roof_parapet_m > 0 else {}),
                              **({"outer_form": round(outer_form, 2)} if outer_form else {})},
+                **({"form_parts": _round(parts, 2)} if any(parts.values()) else {}),
                 "approximate": approximate, "notes": notes, "fixed": fixed, "beams_from": beams_from,
                 "columns_from": columns_from, **({"gaps": storey_gaps} if storey_gaps else {}),
             })

@@ -21,6 +21,7 @@ EDITABLE = {
     "beam_depth": {"kind": "number", "unit": "mm", "min": 200, "max": 2500, "step": 50, "label": "일람표에 춤이 없는 보"},
     "window_height": {"kind": "number", "unit": "m", "min": 0.3, "max": 3.0, "step": 0.1, "label": "외벽 개구부 높이"},
     "parapet": {"kind": "number", "unit": "m", "min": 0.2, "max": 3.0, "step": 0.1, "label": "옥탑 지붕 위 난간벽 높이"},
+    "roof_parapet": {"kind": "number", "unit": "m", "min": 0.0, "max": 3.0, "step": 0.1, "label": "옥상 난간벽(파라펫) 높이"},
     "wall_footing_place": {"kind": "toggle", "on": "외벽 아래에 넣기", "label": "줄기초 위치"},
     "plain_wall_bars": {"kind": "bar", "hint": "예: D10@300, HD13@200", "label": "부호 없는 벽 배근"},
     "slab_bars": {"kind": "bar", "hint": "예: D10@200 (상·하부 양방향)", "label": "슬래브 배근"},
@@ -38,11 +39,11 @@ EDITABLE = {
     "exterior_finish": {"kind": "choice", "choices": ["외부 수성페인트", "석재", "외단열 미장", "금속패널", "타일"], "label": "외벽 마감재"},
     "waterproof_rise": {"kind": "number", "unit": "m", "min": 0.1, "max": 3.0, "step": 0.1, "label": "욕실 벽 방수 높이"},
 }
-TAKEOFF_KEYS = ("slab_thickness", "beam_depth", "window_height", "parapet", "wall_footing_place",
+TAKEOFF_KEYS = ("slab_thickness", "beam_depth", "window_height", "parapet", "roof_parapet", "wall_footing_place",
                 "excavation_method", "excavation_margin", "excavation_slope", "exterior_finish", "basement_outer_form")
 REBAR_KEYS = ("plain_wall_bars", "slab_bars", "stair_bars", "grade", "foundation_bars", "mat_extra_bars")
 ARCH_KEYS = ("slab_thickness", "door_height", "window_opening_height", "ceiling_height", "waterproof_rise")
-LEARNED = ("slab_thickness", "beam_depth", "window_height", "parapet", "stair_bars", "door_height", "window_opening_height",
+LEARNED = ("slab_thickness", "beam_depth", "window_height", "parapet", "roof_parapet", "stair_bars", "door_height", "window_opening_height",
            "ceiling_height", "waterproof_rise", "excavation_margin", "excavation_slope")  # numbers other jobs start from
 # choices other jobs start from once enough jobs agree (quantity_brain.trusted_choices): what the
 # drawings leave to practice. Site-bound ones (excavation method, exterior finish) and the per-drawing

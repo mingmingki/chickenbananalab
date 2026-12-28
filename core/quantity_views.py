@@ -9271,9 +9271,10 @@ def _write_floor_rebar_sheet(ws, rebar, navy_fill, yellow_fill, header_font, bod
 
 def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, header_font, body_font, center, left, thin):
     """층별 집계표: 동마다 층 행, 콘크리트(부재별)와 거푸집(종류별). 근사 행은 회색, 합계에서 뺀다."""
-    from .quantity_floor_takeoff import CONCRETE_KEYS, CONCRETE_LABELS, FORM_KEYS, FORM_LABELS
+    from .quantity_floor_takeoff import CONCRETE_KEYS, CONCRETE_LABELS, FORM_KEYS, FORM_LABELS, FORM_PARTS, FORM_PART_LABELS
     headers = (["층", "층고(m)"] + [f"{CONCRETE_LABELS[k]}(㎥)" for k in CONCRETE_KEYS] + ["콘크리트 계(㎥)"]
-               + [f"{FORM_LABELS[k]}(㎡)" for k in FORM_KEYS] + ["거푸집 계(㎡)", "비고"])
+               + [f"{FORM_LABELS[k]}(㎡)" for k in FORM_KEYS] + ["거푸집 계(㎡)"]
+               + [f"{FORM_PART_LABELS[k]}(㎡)*" for k in FORM_PARTS] + ["비고"])
     last = len(headers)
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last)
     ws.cell(row=1, column=1, value=f"층별 집계 — {takeoff.get('rule') or 'N층 기준'} (CAD 평면·일람표 기준 추정)")
@@ -9282,7 +9283,8 @@ def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, 
     ws.cell(row=1, column=1).alignment = center
     missing = takeoff.get("not_included") or []
     note = ((f"빠진 항목: {', '.join(missing)}. " if missing else "")
-            + "회색 행(근사)은 합계에서 뺐습니다. 도면에 없어 임의로 정한 값(슬래브 두께, 보 춤 등)은 '임의로 정한 것' 시트에 있습니다.")
+            + "회색 행(근사)은 합계에서 뺐습니다. 도면에 없어 임의로 정한 값(슬래브 두께, 보 춤 등)은 '임의로 정한 것' 시트에 있습니다. "
+            + "* 보 옆면·밑면은 따로 보여 드리는 값이에요 — 앞의 거푸집 종류(보 옆면은 수직, 보 밑면은 슬래브 밑면과 같은 수평)에 이미 들어 있어 거푸집 계에 또 더하지 않았어요.")
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last)
     ws.cell(row=2, column=1, value=note).alignment = left
     ws.row_dimensions[2].height = 30
@@ -9298,10 +9300,11 @@ def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, 
             cell.font, cell.fill, cell.alignment, cell.border = header_font, navy_fill, center, thin
         row += 1
         for item in building.get("rows") or []:
-            concrete, form = item.get("concrete") or {}, item.get("formwork") or {}
+            concrete, form, parts = item.get("concrete") or {}, item.get("formwork") or {}, item.get("form_parts") or {}
             values = ([item.get("label"), item.get("height")] + [concrete.get(k, 0) for k in CONCRETE_KEYS]
-                      + [concrete.get("total", 0)] + [form.get(k, 0) for k in FORM_KEYS] + [form.get("total", 0),
-                      ("근사 · " if item.get("approximate") else "") + " / ".join(item.get("notes") or [])])
+                      + [concrete.get("total", 0)] + [form.get(k, 0) for k in FORM_KEYS] + [form.get("total", 0)]
+                      + [parts.get(k, 0) for k in FORM_PARTS]
+                      + [("근사 · " if item.get("approximate") else "") + " / ".join(item.get("notes") or [])])
             for col, value in enumerate(values, 1):
                 cell = ws.cell(row=row, column=col, value=value)
                 cell.font, cell.border = body_font, thin
@@ -9310,9 +9313,10 @@ def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, 
                     cell.fill = grey
             row += 1
         for label, block in (("합계", building.get("totals") or {}), ("근사 행 합계(참고)", building.get("approximate_totals") or {})):
-            concrete, form = block.get("concrete") or {}, block.get("formwork") or {}
+            concrete, form, parts = block.get("concrete") or {}, block.get("formwork") or {}, block.get("form_parts") or {}
             values = ([label, ""] + [concrete.get(k, 0) for k in CONCRETE_KEYS] + [concrete.get("total", 0)]
-                      + [form.get(k, 0) for k in FORM_KEYS] + [form.get("total", 0), ""])
+                      + [form.get(k, 0) for k in FORM_KEYS] + [form.get("total", 0)]
+                      + [parts.get(k, 0) for k in FORM_PARTS] + [""])
             for col, value in enumerate(values, 1):
                 cell = ws.cell(row=row, column=col, value=value)
                 cell.font = Font(name="맑은 고딕", bold=True, size=10)
@@ -9320,7 +9324,7 @@ def _write_floor_takeoff_sheet(ws, takeoff, navy_fill, yellow_fill, light_fill, 
                 cell.alignment = left if col == 1 else center
             row += 1
         row += 1
-    widths = [12, 8] + [10] * (len(CONCRETE_KEYS) + 1) + [11] * (len(FORM_KEYS) + 1) + [60]
+    widths = [12, 8] + [10] * (len(CONCRETE_KEYS) + 1) + [11] * (len(FORM_KEYS) + 1) + [11] * len(FORM_PARTS) + [60]
     for col, width in enumerate(widths[:last], 1):
         ws.column_dimensions[get_column_letter(col)].width = width
     ws.freeze_panes = "B3"

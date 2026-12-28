@@ -68,7 +68,9 @@ class FlowPageTests(SimpleTestCase):
 
     def test_the_check_card_hides_architectural_noise_and_opens_notes_on_demand(self):
         self.assertIn("var archCad = (state.elevCadFiles || []).length > 0;", self.html)
-        self.assertIn('class="qd-btn link qd-item-note"', self.html)
+        self.assertIn('<button type="button" class="qd-btn qd-item-note"', self.html)
+        self.assertIn(">다른 파일 선택</button>", self.html)  # a picker of the uploaded files, not "다른 파일에 있어요"
+        self.assertNotIn("다른 파일에 있어요", self.html)
 
     def test_the_summary_opens_its_own_card(self):
         self.assertIn("function resultSummary(takeoff, rebar, assumedOpen, arch)", self.html)

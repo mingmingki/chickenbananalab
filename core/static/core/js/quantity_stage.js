@@ -153,16 +153,20 @@
     });
   }
 
+  // the intro counts as gone the moment it starts to leave: the first card's question comes
+  // 200 ms later, while the intro still fades out, and must be spoken
+  var introOpen = false;
   function botSaid(html) {
     var text = plain(html);
     if (!text) return;
     caption.textContent = text;
-    if (intro.hidden) speak(text);
+    if (!introOpen) speak(text);
   }
 
   var introStart = null;
   function dismissIntro() {
-    if (intro.hidden) return;
+    if (intro.hidden || !introOpen) return;
+    introOpen = false;
     intro.classList.add("is-leaving");
     window.setTimeout(function () { intro.hidden = true; intro.classList.remove("is-leaving"); }, 450);
     var go = introStart;
@@ -175,14 +179,29 @@
     caption.textContent = GREETING;
     intro.style.top = header.offsetHeight + "px";
     intro.hidden = false;
+    introOpen = true;
     startButton.disabled = false;
     renderToggle();
     window.setTimeout(function () { startButton.focus(); }, 60);
   }
 
+  // 시작하기 goes straight to the first card, whose question is spoken. The greeting is on the
+  // screen already; a silent utterance inside the click lets browsers that only speak after a
+  // tap (Safari on iPhone) speak the questions that follow.
+  function unlockSpeech() {
+    if (!voiceOn || !synth) return;
+    try {
+      synth.cancel();
+      var silent = new SpeechSynthesisUtterance(" ");
+      silent.volume = 0;
+      silent.lang = "ko-KR";
+      synth.speak(silent);
+    } catch (e) { /* speech stays off: the captions carry on */ }
+  }
   startButton.addEventListener("click", function () {
     startButton.disabled = true;
-    speak(GREETING, function () { window.setTimeout(dismissIntro, 250); });
+    unlockSpeech();
+    dismissIntro();
   });
 
   toggle.addEventListener("click", function () {

@@ -334,8 +334,11 @@ def build_member_links(cad_data):
         slab_thickness = {"marks": slab_marks,
                           "default": max(set(slab_defaults), key=slab_defaults.count) if slab_defaults else None,
                           "sources": sorted({s for s in slab_sources if s})}
+    grade_rules = [tuple(rule) for sheets in sheets_by_file.values() for sheet in sheets for rule in sheet.get("rebar_grades") or []]
+    grades = schedules.rebar_grade_tables(grade_rules)
     return {"schema": "quantity_member_links_v2", "marks": ordered, "plans": plans, "schedule_rows": row_sets,
-            "issues": registry["issues"], "quantity_verified": False, "slab_thickness": slab_thickness}
+            "issues": registry["issues"], "quantity_verified": False, "slab_thickness": slab_thickness,
+            "rebar_grade_table": grades["general"], "rebar_grade_transfer": grades["transfer"]}
 
 
 def spec_rows(spec, matrix):
