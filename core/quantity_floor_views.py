@@ -1172,8 +1172,8 @@ def _plan_model(paths, box, left_out=None, raw_out=None):
     """Members of one structural frame in metres, frame-local (x right, y up), plus the takeoff
     measures (wall section area, faces, openings) taken on the unrounded lines. ``left_out``
     (LeftOut): stray and erased segments, not members (a column loses its outline whole).
-    ``raw_out`` (a dict) receives the unrounded walls, columns and slab the measures were taken
-    on, so a podium plan can be measured again by tower once the 3D layout has placed them."""
+    ``raw_out`` (a dict) receives the unrounded walls, columns, stairs and slab the measures were
+    taken on, so a podium plan can be measured again once the 3D layout has placed the towers."""
     from . import quantity_floor_takeoff as takeoff
     x0, y0, x1, y1 = box
     r = lambda v: round(v, 2)
@@ -1219,6 +1219,12 @@ def _plan_model_path(category, local, closed, walls, beams, edges, cols, opens, 
 
 
 def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, raw_out=None):
+    flights = _wall_layer_stairs(raw["wall"])
+    if flights:  # stairs drawn on the wall layer: counted as stairs, not as walls
+        raw["wall"], treads = flights
+        raw["stair"].extend(treads)
+        walls[:] = [[r(ax), r(ay), r(bx), r(by)] for line in raw["wall"] for (ax, ay), (bx, by) in zip(line, line[1:])
+                    if abs(ax - bx) + abs(ay - by) >= 0.05]
     found = _line_columns(raw["wall"])
     raw["holes"] = []
     if found:  # columns drawn on the wall layer: drawn and counted as columns, not as walls
@@ -1271,7 +1277,9 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
         model["hull_area"] = round(hull_area, 1)
         model["measure"]["outline"] = round(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges), 1)
         if raw_out is not None:
-            raw_out.update(wall=raw["wall"], col=raw["col"], slab=[list(rect) for rect in slab], holes=raw.get("holes") or [])
+            raw_out.update(wall=raw["wall"], col=raw["col"], slab=[list(rect) for rect in slab], holes=raw.get("holes") or [],
+                           open=raw["open"], stair=raw["stair"], above=raw["above"],
+                           outside=None if model["slab_approximate"] else is_outside)
     except Exception as exc:  # the colored plans and the 3D model must not depend on the takeoff
         model["measure"] = {"error": str(exc)[:200]}
     return model
@@ -1307,6 +1315,104 @@ def _column_outline(points):
         return False
     short, long_ = min(sides), max(sides)
     return short >= COLUMN_OUTLINE_MIN_SIDE and long_ <= COLUMN_OUTLINE_MAX_SIDE and not _wall_outline(pts + [pts[0]])
+
+
+STAIR_TREAD_M = (0.235, 0.325)  # m from one step to the next in plan
+STAIR_TREAD_LENGTH = (0.8, 4.0)  # m: how wide a flight is
+STAIR_TREADS_MIN = 6  # lines, one step apart, that make a flight
+
+
+def _wall_layer_stairs(lines):
+    """Flights of stairs drawn on the wall layer: at least STAIR_TREADS_MIN lines side by side, all as
+    long as each other and one step apart, which no walls are. Read as walls, every two of them would
+    be the faces of a wall and the stairwell solid concrete.
+    Returns (the wall lines left, the lines of the stairs) or None; what lies within the flights
+    (handrails, the arrow, the cut line) goes with them, the walls round them stay."""
+    segs = []  # (a, b, line index)
+    for li, line in enumerate(lines):
+        segs.extend((a, b, li) for a, b in zip(line, line[1:]) if abs(a[0] - b[0]) + abs(a[1] - b[1]) > 0.005)
+    turned = defaultdict(list)  # by direction: (offset across, start, end along, segment)
+    for i, (a, b, _li) in enumerate(segs):
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if STAIR_TREAD_LENGTH[0] <= length <= STAIR_TREAD_LENGTH[1]:
+            turned[round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180.0) % 180].append(i)
+    flights = []  # (unit along the treads, first and last tread across, start and end along)
+    for angle, _members in sorted(turned.items()):
+        # drawn a hair apart in direction, treads can fall on both sides of a rounded degree
+        members = turned[angle] + turned.get((angle + 1) % 180, [])
+        if len(members) < STAIR_TREADS_MIN:
+            continue
+        a, b, _li = segs[turned[angle][0]]
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        rows = []
+        for i in members:
+            p, q, _li = segs[i]
+            along = sorted((p[0] * ux + p[1] * uy, q[0] * ux + q[1] * uy))
+            rows.append(((p[1] + q[1]) / 2 * ux - (p[0] + q[0]) / 2 * uy, along[0], along[1]))
+        rows.sort()
+        used = set()
+        for k, first in enumerate(rows):
+            if k in used:
+                continue
+            run, last = [k], first
+            treads = [first[0]]
+            for j in range(k + 1, len(rows)):
+                row = rows[j]
+                if row[0] - treads[-1] > STAIR_TREAD_M[1]:
+                    break
+                if abs(row[1] - first[1]) > 0.12 or abs(row[2] - first[2]) > 0.12:
+                    continue
+                if row[0] - last[0] <= 0.07:  # the nosing, or the same line drawn again
+                    run.append(j)
+                elif row[0] - treads[-1] >= STAIR_TREAD_M[0]:
+                    treads.append(row[0])
+                    run.append(j)
+                    last = row
+            steps = [q - p for p, q in zip(treads, treads[1:])]
+            if len(treads) >= STAIR_TREADS_MIN and max(steps) - min(steps) <= 0.04:
+                used.update(run)
+                flights.append(((ux, uy), treads[0], max(rows[j][0] for j in run), min(rows[j][1] for j in run), max(rows[j][2] for j in run)))
+    if not flights:
+        return None
+    # two flights side by side are one stair: what lies between them is their handrail
+    wells = []
+    for (ux, uy), low, high, start, end in flights:
+        for well in wells:
+            (vx, vy), wl, wh, ws, we = well
+            if abs(ux * vy - uy * vx) > 0.02 or (ux * vx + uy * vy) < 0:
+                continue
+            if min(high, wh) - max(low, wl) > 0.6 * min(high - low, wh - wl) and max(start, ws) - min(end, we) <= 0.6:
+                well[1:] = [min(low, wl), max(high, wh), min(start, ws), max(end, we)]
+                break
+        else:
+            wells.append([(ux, uy), low, high, start, end])
+    left, stairs, touched = [], [], False
+    for line in lines:
+        kept = [line[0]]
+        for a, b in zip(line, line[1:]):
+            inside = False
+            for (ux, uy), low, high, start, end in wells:
+                along = [p[0] * ux + p[1] * uy for p in (a, b)]
+                across = [p[1] * ux - p[0] * uy for p in (a, b)]
+                if min(along) < start - 0.03 or max(along) > end + 0.03 or min(across) < low - 0.03 or max(across) > high + 0.03:
+                    continue
+                # a wall's face runs along the end of the treads
+                if max(along) - start < 0.03 or end - min(along) < 0.03:
+                    continue
+                inside = True
+                break
+            if inside:
+                touched = True
+                stairs.append([a, b])
+                if len(kept) > 1:
+                    left.append(kept)
+                kept = [b]
+            else:
+                kept.append(b)
+        if len(kept) > 1:
+            left.append(kept)
+    return (left, stairs) if touched else None
 
 
 def _line_columns(lines, tol=0.01):
@@ -1726,6 +1832,12 @@ def build_model(plans, table, site=True, raw=None):
             model["site"] = {"error": str(exc)[:200]}
         else:
             try:
+                standing = clear_deck_roof(buildings, model["site"], raw or {})
+                if standing:
+                    model["site"]["ground_floors_on_deck_roof"] = standing
+            except Exception as exc:  # nor what the deck's roof sheet shows of the towers
+                model["site"]["deck_roof_error"] = str(exc)[:200]
+            try:
                 placed = site_regions(buildings, model["site"], raw or {})
                 if placed:
                     model["site"]["regions_from_layout"] = placed
@@ -1746,6 +1858,82 @@ def _sheet_point(x, y, moved):
     for _ in range(int(moved.get("turn") or 0) % 4):
         x, y = y, -x
     return x, y
+
+
+DECK_ROOF_MIN_M2 = 0.5  # ㎡ of tower wall on the deck's roof sheet worth measuring that sheet again
+
+
+def clear_deck_roof(buildings, site, raw):
+    """The parking deck's roof plan without the ground floors that stand on it.
+
+    The sheet of a deck's roof usually draws the first storey of every tower as well. Those walls,
+    columns and stairs are counted in the towers' own rows, so once the 3D layout has placed the
+    towers the deck's roof plan is measured again on its unrounded lines (``raw``) without them:
+    what lies on a tower's ground-floor lines, and the stairs inside that floor when the tower's
+    plan draws stairs of its own (they stay openings of the slab). A sheet with tower outlines of
+    its own (``regions``) is left alone, the takeoff cuts those out.
+    Returns the names of the towers found on it."""
+    from . import quantity_floor_takeoff as takeoff
+    from . import quantity_site
+    host = next((b for b in buildings if b.get("name") == (site or {}).get("host")), None)
+    plan = quantity_site._plan_of(host, "R") if host else None
+    kept = (raw or {}).get((plan or {}).get("id"))
+    before = (plan or {}).get("measure")
+    if not kept or not isinstance(before, dict) or before.get("error") or before.get("regions"):
+        return []
+    if any(level.get("plan") is not None and level.get("key") != "R" and quantity_site._plan_of(host, level.get("key")) is plan
+           for level in host.get("levels") or []):
+        return []  # one sheet for the roof and a storey below it: its walls are that storey's too
+    here = lambda x, y: _sheet_point(x, y, plan.get("moved"))
+    walls = [[a, b] for line in kept.get("wall") or [] for a, b in zip(line, line[1:])]
+    cols, stairs = list(kept.get("col") or []), list(kept.get("stair") or [])
+    on_walls, on_cols, on_stairs, names = [False] * len(walls), [False] * len(cols), [False] * len(stairs), []
+    for building in buildings:
+        if building is host or not (building.get("site") or {}).get("placed"):
+            continue
+        pair = next((key for key, deck in quantity_site._pairs(building, host) if deck == "R"), None)
+        ground = quantity_site._plan_of(building, pair) if pair else None
+        lines = [[*here(x0, y0), *here(x1, y1)] for x0, y0, x1, y1 in
+                 quantity_site.spun_lines(building, quantity_site._wall_lines(ground or {}))]
+        if not lines:
+            continue
+        hit = quantity_site._on_grid([[a[0], a[1], b[0], b[1]] for a, b in walls], lines)
+        hit_cols = quantity_site.outlines_on(cols, lines)
+        hit_stairs = [False] * len(stairs)
+        hull = takeoff._hull([(l[0], l[1]) for l in lines] + [(l[2], l[3]) for l in lines])
+        if ((ground.get("measure") or {}).get("stairs")) and len(hull) >= 3:
+            hit_stairs = [takeoff._inside_convex(hull, sum(p[0] for p in line) / len(line), sum(p[1] for p in line) / len(line))
+                          for line in stairs]
+        if any(hit) or any(hit_cols):
+            names.append(building.get("name"))
+        on_walls = [a or b for a, b in zip(on_walls, hit)]
+        on_cols = [a or b for a, b in zip(on_cols, hit_cols)]
+        on_stairs = [a or b for a, b in zip(on_stairs, hit_stairs)]
+    if not names:
+        return []
+    walls = [w for w, on in zip(walls, on_walls) if not on]
+    cols = [c for c, on in zip(cols, on_cols) if not on]
+    treads = [line for line, on in zip(stairs, on_stairs) if on]
+    stairs = [line for line, on in zip(stairs, on_stairs) if not on]
+    holes = [c for c in kept.get("holes") or [] if any(c is k or c == k for k in cols)]
+    after = takeoff.measure_plan(walls, cols, kept.get("open") or [], stairs, kept.get("outside"),
+                                 above=kept.get("above") or [], slab_rects=kept.get("slab") or [], holes=holes)
+    gaps = after.pop("window_gap_lines", None) or []
+    gone = {key: round(max(float(before.get(key) or 0) - float(after.get(key) or 0), 0.0), 2) for key in ("area", "col_area")}
+    hall = takeoff.measure_plan([], [], [], treads)["stairs"] if treads else []
+    if gone["area"] + gone["col_area"] < DECK_ROOF_MIN_M2 and not hall:
+        return []
+    after["openings"] = list(after.get("openings") or []) + hall  # the slab stays open over the towers' stairs
+    if before.get("outline") is not None:
+        after["outline"] = before["outline"]
+    after["towers_out"] = {"names": sorted(n for n in names if n), "wall": gone["area"], "column": gone["col_area"],
+                           "stair": round(sum(hall), 1)}
+    moved = plan.get("moved") or {}
+    shown = {"gaps": gaps}  # the drawn plan has been moved into place, its opening lines with it
+    quantity_site.move_plan(shown, int(moved.get("turn") or 0), float(moved.get("dx") or 0), float(moved.get("dy") or 0))
+    plan["measure"], plan["gaps"] = after, shown["gaps"]
+    kept.update(wall=walls, col=cols, stair=stairs, holes=holes)
+    return after["towers_out"]["names"]
 
 
 def site_regions(buildings, site, raw):
@@ -1995,8 +2183,10 @@ def main(manifest_path, out_path):
         views.extend(_plan_views(name, doc, rows, xrefs, member_roles, left_out_for, file_texts))  # also settles one-sheet frames
         for row in structural:
             floor = floor_of(row["drawing_title"])
-            # podium candidates (basements, roofs) keep their lines until the 3D layout is known
-            kept = {} if floor.get("group") in ("basement", "roof") else None
+            # podium candidates (basements, roofs, a site's ground floor: the deck's roof, _as_deck)
+            # keep their lines until the 3D layout is known
+            deck_roof = floor.get("building") == "기타" and floor.get("floor") == "1층"
+            kept = {} if floor.get("group") in ("basement", "roof") or deck_roof else None
             model = _plan_model(members, row["frame_bbox"], left_out_for(row), kept)
             marks = _member_marks(file_texts, row["frame_bbox"])
             if marks:

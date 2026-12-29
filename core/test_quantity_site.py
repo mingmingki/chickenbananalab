@@ -85,6 +85,16 @@ class FitTests(SimpleTestCase):
         self.assertAlmostEqual(best[2], 70, delta=0.4)
         self.assertAlmostEqual(best[3], 20, delta=0.4)
 
+    def test_a_tower_on_the_far_end_of_a_long_deck_is_not_put_beside_it(self):
+        t = tower()
+        for turn, dx, dy in ((0, 110, 55), (0, 5, 56), (2, 145, 75), (0, -8, -8)):
+            with self.subTest(turn=turn, dx=dx, dy=dy):
+                best = site.fits(t, site._wall_lines(parking(moved(t, turn, dx, dy))))[0]
+                self.assertGreater(best[0], 0.9)
+                self.assertEqual(best[1], turn)
+                self.assertAlmostEqual(best[2], dx, delta=0.4)
+                self.assertAlmostEqual(best[3], dy, delta=0.4)
+
     def dense(self):
         rnd = random.Random(7)
         lines = []
