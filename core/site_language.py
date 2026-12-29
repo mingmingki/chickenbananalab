@@ -171,6 +171,8 @@ EN_TEXT = {
     "macOS 14 이상에서 PDF를 보고 표시하고, 합치기·나누기·페이지 정리를 하는 프로그램입니다. Apple 실리콘·Intel Mac 공용입니다.": "View, mark up, merge, split and reorganise PDFs on macOS 14 or later. For Apple silicon and Intel Macs.",
     "Windows 10 이상에서 ZIP·7Z·RAR 등 여러 압축 파일을 풀고, 암호를 걸어 압축하는 프로그램입니다. 64비트 Windows용입니다.": "Extract ZIP, 7Z, RAR and more, and create password-protected archives on Windows 10 or later (64-bit).",
     "Windows 10 이상에서 화면을 캡처·녹화하고, 화살표와 글자를 넣어 편집하는 프로그램입니다. 64비트 Windows용입니다.": "Capture and record the screen, then add arrows and text, on Windows 10 or later (64-bit).",
+    "macOS 14 이상에서 영상을 자르고 이어 붙이고, 자막·음악·효과를 넣어 저장하는 영상 편집 프로그램입니다. Apple 실리콘과 인텔 맥에서 모두 됩니다.": "Cut and join videos, add subtitles, music and effects, and save them on macOS 14 or later. For Apple silicon and Intel Macs.",
+    "Windows 10 이상에서 영상을 자르고 이어 붙이고, 자막·음악·효과를 넣어 저장하는 영상 편집 프로그램입니다. 64비트 Windows용입니다.": "Cut and join videos, add subtitles, music and effects, and save them on Windows 10 or later (64-bit).",
     "Windows 10 이상에서 PDF를 보고 표시하고, 합치기·나누기·페이지 정리를 하는 프로그램입니다. 64비트 Windows용입니다.": "View, mark up, merge, split and reorganise PDFs on Windows 10 or later (64-bit).",
 
     # Home: videos and calendar

@@ -30,6 +30,7 @@ PROGRAM_DEFINITIONS = [
             "requires": {"mac": "macOS 14 이상", "windows": "Windows 10 이상"},
             "shots": {
                 "mac": ("core/images/programs/cut-shot.webp", "Mac용 ABCHICKEND CUT 화면"),
+                "windows": ("core/images/programs/cut-shot-win.webp", "Windows용 ABCHICKEND CUT 화면"),
             },
             "features": [
                 "영상·사진·음악을 여러 줄로 얹고 자르기, 속도 바꾸기, 거꾸로 돌리기",
