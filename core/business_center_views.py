@@ -14,6 +14,7 @@ from .admin_home_views import _admin_required
 from .auto_queue_times import today_done_q
 from . import business_flow, business_jobs, trade_revenue, business_site_metrics, business_company
 from .business_company_models import ROLES, BusinessWorkItem
+from . import business_org
 from .models import AIAutoKeywordQueue, AIAutoWriterSetting, BusinessJob, BusinessJobRun, GeminiUsageLog, Post, TradeRevenueSnapshot
 
 RESULT_LABELS = {
@@ -41,10 +42,21 @@ def task_page(request):
     role = request.GET.get("role", "")
     role = role if role in dict(ROLES) else ""
     rows = BusinessWorkItem.objects.filter(status="done").order_by("-updated_at", "-id") if show == "done" else BusinessWorkItem.objects.exclude(status="done")
+    specialist = request.GET.get("specialist", "")
+    specialist = specialist if specialist in business_org.LABELS else ""
+    # A specific desk determines its parent role, avoiding contradictory filters.
+    if specialist:
+        role = business_org.DESK_ROLES[specialist]
+    rows = business_org.with_desk(rows)
     if role:
         rows = rows.filter(role=role)
-    return {"task_show": show, "task_role": role, "task_roles": ROLES,
-            "company_tasks": Paginator(rows, 20).get_page(request.GET.get("tpage"))}
+    if specialist:
+        rows = rows.filter(specialist_key=specialist)
+    page = Paginator(rows, 20).get_page(request.GET.get("tpage"))
+    for work in page:
+        work.specialist_label = business_org.LABELS.get(work.specialist_key, work.get_role_display())
+    return {"task_show": show, "task_role": role, "task_roles": ROLES, "task_specialist": specialist,
+            "task_specialists": business_org.specialist_choices(), "company_tasks": page}
 
 
 @never_cache
@@ -71,8 +83,11 @@ def business_center(request):
     company = business_company.dashboard(definitions)
     from .business_ops import context
     ops = context(definitions)
+    desks = business_org.board()
     for agent in company["company_roster"]:
         agent["performance"]=ops["ops_agent_metrics"].get(agent["key"],{})
+        agent["specialists"]=desks.get(agent["key"], [])
+    company["specialist_total"] = len(business_org.LABELS)
     return render(request, "core/business_center.html", {
         "revenue_known": any(total["revenue"] is not None for total in company["finance_totals"]),
         "trade": trade_revenue.display(latest_trade.payload if latest_trade else None),
@@ -115,7 +130,7 @@ def business_job_action(request, pk):
         "DAILY_LIMIT": "오늘 실행 한도에 도달했습니다. 재시도와 수동 실행도 한도에 포함됩니다.",
         "BACKOFF": "재시도 대기 중입니다. 다음 실행 시각까지 기다려 주세요.",
         "HANDLER_NOT_ALLOWED": "이 작업은 실행 허용 목록에 없습니다.",
-        "HALTED": "전체 긴급 중지 중입니다. AI 본부에서 재개한 뒤 요청하세요.",
+        "HALTED": "전체 긴급 중지 중입니다. 자율 운영에서 재개한 뒤 요청하세요.",
         "NOT_FOUND": "작업을 찾을 수 없습니다.",
     }
     if code in {"QUEUED", "UPDATED"}:
