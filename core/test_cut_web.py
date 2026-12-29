@@ -75,7 +75,7 @@ class CutPageTests(TestCase):
         self.assertIn("noindex", html)
         names = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html, re.S).group(1))["imports"]
         for url in list(names.values()) + re.findall(r'(/static/core/[^"\'?\s]+)', html):
-            if not url.endswith("/"):
+            if not url.endswith(("/", "/*")):
                 self.assertIsNotNone(finders.find(static_name(url)), url)
         asked = set()
         for path in (FOLDER / "js").glob("*.js"):
@@ -106,12 +106,41 @@ class CutPageTests(TestCase):
             "titles": rows("TITLES"), "lines": rows("LINES_STILL") + rows("LINES_SPOKEN"),
             "stickers": rows("STICKERS"), "fonts": len(value("FONTS")), "looks": rows("LOOKS"),
             "effects": len(value("EFFECTS")), "joins": len(value("JOIN_NAMES")) - 1,
-            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices())})
+            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices()),
+            "places": len(self.places()), "themes": len(self.themes())})
         self.assertEqual(len([p for p in (FOLDER / "stickers").iterdir()]), cut_views.COUNTS["stickers"])
 
     def voices(self):
         code = (FOLDER / "js/voice.js").read_text(encoding="utf-8")
         return re.findall(r'\["([FM]\d)", "', re.search(r"export const VOICES = (.*?);", code).group(1))
+
+    def places(self):
+        """DRAWING 웹판의 입체 배경 이름."""
+        code = (FOLDER.parent / "drawing/places.js").read_text(encoding="utf-8")
+        return re.findall(r"""[{,]\s*["']?id["']?\s*:\s*["']([a-z]+)["']""", code)
+
+    def themes(self):
+        code = (FOLDER / "js/story.js").read_text(encoding="utf-8")
+        return re.findall(r'^  \{ id: "(\w+)", name:', code, re.M)
+
+    def test_story_knows_every_drawn_place(self):
+        # 글로 쇼츠 만들기: 배경 92곳마다 찾는 낱말과 작은 그림이 있어야 한다.
+        code = (FOLDER / "js/scene.js").read_text(encoding="utf-8")
+        words = re.findall(r'^  ([a-z]+): "', code, re.M)
+        self.assertEqual(sorted(words), sorted(self.places()))
+        self.assertEqual(sorted(p.stem for p in (FOLDER.parent / "drawing/places").glob("*.webp")), sorted(words))
+
+    def test_editor_knows_where_the_drawn_places_are(self):
+        self.client.force_login(self.member)
+        html = self.client.get("/cut/studio/").content.decode()
+        names = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html, re.S).group(1))["imports"]
+        self.assertTrue({"@cut/story", "@cut/scene", "@cut/place"} <= set(names))
+        address = re.search(r"/static/core/drawing/\*\?v=[\w-]+", html).group(0)
+        code = (FOLDER / "js/place.js").read_text(encoding="utf-8")
+        used = set(re.findall(r'url\("([\w./-]+)"\)', code)) | {n + ".js" for n in re.findall(r'"([a-z]+)"', re.search(r"opening = \(async(.*)", code).group(1))}
+        self.assertTrue({"places.js", "place-worker.js", "places/places.bin"} <= used, used)
+        for name in used:
+            self.assertIsNotNone(finders.find("core/drawing/" + name), name + " " + address)
 
     def test_every_voice_has_a_sample(self):
         self.assertEqual({f"{v}.mp3" for v in self.voices()}, {p.name for p in (FOLDER / "voices").iterdir()})

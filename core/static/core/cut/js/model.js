@@ -211,7 +211,7 @@ export function moveClips(p, ids, index) {
 }
 export function insertClips(p, l, index) { if (!l.length) return; p.clips.splice(clamp(index, 0, p.clips.length), 0, ...l); lastJoin(p); }
 export function gapAt(p, t) { const l = places(p); let q = null; for (const x of l) if (t >= x.start) q = x; if (!q) return 0; return t > (q.start + q.end) / 2 ? q.index + 1 : q.index; }
-/** Things above belong to the clip they begin in: when clips get shorter, move or go, these follow. Music stays where it is. */
+/** Things above belong to the clip they begin in: when clips get shorter, move or go, these follow. Music stays where it is (see `tied`). */
 export function follow(p, old, except = new Set()) {
   const a = places(old), b = places(p); if (!a.length || !b.length || JSON.stringify(a) === JSON.stringify(b)) return; const end = b[b.length - 1].end;
   const moved = t => {
@@ -225,8 +225,10 @@ export function follow(p, old, except = new Set()) {
   };
   const were = {}; old.titles.forEach(x => { were[x.id] = x.start; }); old.layers.forEach(x => { were[x.clip.id] = x.start; }); old.sounds.forEach(x => { were[x.id] = x.start; });
   const go = (x, id) => { if (!except.has(id) && were[id] === x.start) x.start = tick(moved(x.start)); };
-  p.titles.forEach(x => go(x, x.id)); p.layers.forEach(x => go(x, x.clip.id)); p.sounds.forEach(x => { if (x.voice) go(x, x.id); }); part(p);
+  p.titles.forEach(x => go(x, x.id)); p.layers.forEach(x => go(x, x.clip.id)); p.sounds.forEach(x => { if (tied(x)) go(x, x.id); }); part(p);
 }
+/** A voice and a short effect belong to the picture they were put to; music goes its own way. */
+export const tied = s => !!s.voice || (!s.gives && (s.to - s.from) / (s.speed || 1) <= 3.5);
 export function lift(p, id) { const f = find(p, id); if (f?.kind !== "clip") return false; const c = f.x; c.join = noJoin(); const a = f.start, b = a + clipSeconds(c); p.clips.splice(f.index, 1); lastJoin(p); p.layers.push({ start: a, row: topRow(p, a, b), clip: c }); return true; }
 export function lowerDown(p, id) { const f = find(p, id); if (f?.kind !== "layer" || !isFilm(f.x)) return false; p.layers.splice(f.index, 1); f.x.enter = "none"; f.x.leave = "none"; insertClips(p, [f.x], p.clips.length ? gapAt(p, f.start) : 0); return true; }
 export function detach(p, id) {
@@ -308,7 +310,7 @@ export function takeOut(p, cuts) {
   const stretch = (start, end) => [at(start), at(end)];
   p.titles = p.titles.flatMap(t => { const [a, b] = stretch(t.start, titleEnd(t)); if (b - a < 0.15) return []; const w = t.words.map(x => at(t.start + x) - a); return [{ ...t, start: a, seconds: tick(b - a), words: w }]; });
   p.layers = p.layers.flatMap(l => { const [a, b] = stretch(l.start, layerEnd(l)); if (b - a < 0.15) return []; if (isStill(l.clip)) { l.clip.to = l.clip.from + (b - a); return [{ ...l, start: a }]; } return [{ ...l, start: a }]; });
-  p.sounds = p.sounds.map(s => ({ ...s, start: s.voice ? at(s.start) : s.start })); p.marks = [...new Set(p.marks.map(at))].sort((a, b) => a - b); part(p); settle(p); return gone.reduce((n, [a, b]) => n + b - a, 0) || filmSeconds(old) - filmSeconds(p);
+  p.sounds = p.sounds.map(s => ({ ...s, start: tied(s) ? at(s.start) : s.start })); p.marks = [...new Set(p.marks.map(at))].sort((a, b) => a - b); part(p); settle(p); return gone.reduce((n, [a, b]) => n + b - a, 0) || filmSeconds(old) - filmSeconds(p);
 }
 
 // ---- stickers, finished scenes and styles -----------------------------------

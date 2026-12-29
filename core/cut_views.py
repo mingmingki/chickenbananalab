@@ -32,6 +32,7 @@ from django.utils import timezone
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
 
+from .drawing_views import file_url as drawing_file
 from .program_access import access
 from .program_models import CutFilm
 
@@ -49,6 +50,7 @@ WORKERS = {"words-worker", "voice-worker"}
 COUNTS = {
     "titles": 50, "lines": 21, "stickers": 152, "fonts": 18, "looks": 45,
     "effects": 44, "joins": 32, "voices": 10, "boards": 35, "sounds": 42,
+    "places": 92, "themes": 6,
 }
 
 MAX_FILMS = 200
@@ -132,6 +134,8 @@ def cut_studio(request):
             # 목소리를 만드는 파일. 저장소에 없고 서버의 media/cut-voice/ 에 있다(tools/cut_voice_pack.py).
             "voice": f"{settings.MEDIA_URL}cut-voice/",
             "voiceTerms": reverse("cut_voice"),
+            # 배경 그림은 DRAWING 웹판의 입체 배경을 그대로 쓴다. *는 파일 이름이 들어갈 자리.
+            "places": {"url": drawing_file("*")},
         },
     })
 

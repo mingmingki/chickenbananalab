@@ -1042,6 +1042,18 @@ EN_TEXT.update({
     "말이 없는 두 곳을 찾아 빨갛게 표시한 창": "A window with two silent parts marked in red",
     "조용한 부분 자르기": "Cut the silence",
     "말이 없는 틈을 찾아 한꺼번에 잘라 냅니다. 자르기 전에 어디가 잘리는지 보여 줍니다.": "Finds the gaps without speech and cuts them all at once. You see what will be cut first.",
+    "글로 쇼츠": "Text to Shorts",
+    "글만 쓰면 쇼츠 한 편이 나옵니다": "Write a text, get a finished Short",
+    "글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경 그림도 찾아 놓습니다.": "Paste a text and it is split into scenes, read aloud in the voice you pick and subtitled in time with the words. Every scene also gets a background picture that fits what is said.",
+    "내 사진과 영상을 한꺼번에 넣기": "Drop in your own photos and clips all at once",
+    "예시 세 편은 편집기에 있는 예시 글로 만들었습니다. 목소리는 AI가 만든 것입니다.": "These three films were made from the sample texts in the editor. The voices are made by AI.",
+    "글로 만든 쇼츠 예시": "Shorts made from text",
+    "카페 이야기 소리 켜기": "Café story, turn sound on",
+    "겨울 공사 현장 이야기 소리 켜기": "Winter building site story, turn sound on",
+    "바다 여행 이야기 소리 켜기": "Seaside trip story, turn sound on",
+    "또렷하게": "Clear",
+    "소식처럼": "News",
+    "잔잔하게": "Calm",
     "글을 쓰면 목소리로 읽어 줍니다": "Type it and hear it read aloud",
     "목소리 들어 보기": "Listen to the voices",
     "밝고 발랄한": "Bright and lively",
@@ -1087,7 +1099,7 @@ EN_TEXT.update({
     "처음 한 번 말소리를 알아듣는 파일을 내려받습니다. 크기는 약 170 MB부터이니 와이파이에서 받으세요. 그다음부터는 내 기기 안에서만 돌아갑니다.": "The first time, a speech recognition file is downloaded. It starts at about 170 MB, so use Wi-Fi. After that it runs only on your device.",
     "크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.": "Recent versions of Chrome, Edge, Samsung Internet and Safari. iPhone and iPad need iOS 16.4 or later. Long films are faster on a computer.",
     "만든 영상을 유튜브에 올려도 되나요?": "Can I post my videos on YouTube?",
-    "직접 찍은 영상과 여기에 들어 있는 글꼴, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.": "Yes. Your own footage and the fonts, stickers and sounds included here can be used in monetized videos too. For music and photos you add yourself, check their terms of use.",
+    "직접 찍은 영상과 여기에 들어 있는 글꼴, 배경 그림, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.": "Yes. Your own footage and the fonts, background pictures, stickers and sounds included here can be used in monetized videos too. For music and photos you add yourself, check their terms of use.",
     "영상 하나 넣어 보세요": "Try it with one clip",
     "첫 영상은 몇 분이면 만들 수 있습니다.": "Your first film takes only a few minutes.",
     "무료로 시작하기": "Start for free",
@@ -1097,4 +1109,6 @@ EN_PATTERNS.append((r"^한글 글꼴 (\d+)가지$", "$1 Korean fonts"))
 EN_PATTERNS.append((r"^필터 (\d+)가지, 효과 (\d+)가지, 전환 (\d+)가지를 내 영상에 입힌 모습으로 미리 보고 고릅니다\.$", "$1 filters, $2 effects and $3 transitions, all previewed on your own clip."))
 EN_PATTERNS.append((r"^제목, 순위, 퀴즈, 유튜브 끝 화면처럼 자주 쓰는 장면 (\d+)개를 넣고 글자만 바꾸면 됩니다\.$", "Drop in one of $1 ready scenes, such as titles, rankings, quizzes and YouTube end screens, and just change the text."))
 EN_PATTERNS.append((r"^녹음하지 않아도 됩니다\. 글을 쓰고 목소리를 고르면 소리와 자막이 함께 영상에 들어갑니다\. 목소리는 (\d+)가지이고, 모두 AI가 만듭니다\.$", "No recording needed. Write your text, pick a voice, and the sound and subtitles go into your film together. There are $1 voices, all made by AI."))
+EN_PATTERNS.append((r"^배경 그림 (\d+)곳, 시간과 날씨도 바꾸기$", "$1 background places, any time of day and weather"))
+EN_PATTERNS.append((r"^분위기 (\d+)가지, 만든 뒤에도 하나씩 고치기$", "$1 looks, and every part can still be changed"))
 EN_PATTERNS.append((r"^효과음 (\d+)개, 박자에 맞춰 자르기$", "$1 sound effects, cuts on the beat"))

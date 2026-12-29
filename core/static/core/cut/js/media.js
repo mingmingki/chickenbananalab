@@ -32,7 +32,7 @@ class OldEar {
 class Asset {
   constructor(m, blob) { this.m = m; this.id = m.id; this.blob = blob; this.kind = m.kind; this.turn = 0; this.pieces = new Map(); this.open = this.load(); this.open.catch(() => {}); }
   async load() {
-    if (this.kind === "photo") { const i = await createImageBitmap(this.blob, { imageOrientation: "from-image" }).catch(() => this.drawn()); if (!i) throw new Trouble("이 사진 형식은 이 브라우저에서 열 수 없습니다. JPG나 PNG로 바꿔 주세요."); this.width = i.width; this.height = i.height; const k = 4096 / Math.max(i.width, i.height); this.image = k < 1 ? await createImageBitmap(i, { resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: "high" }) : i; return this; }
+    if (this.kind === "photo") { const i = await createImageBitmap(this.blob, { imageOrientation: "from-image" }).catch(() => this.drawn()); if (!i) throw new Trouble("이 사진 형식은 이 브라우저에서 열 수 없습니다. JPG나 PNG로 바꿔 주세요."); this.width = i.width; this.height = i.height; const k = (Math.min(screen.width, screen.height) < 600 ? 2560 : 4096) / Math.max(i.width, i.height); /* a phone has less memory */ this.image = k < 1 ? await createImageBitmap(i, { resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: "high" }) : i; return this; }
     this.input = new Input({ formats: ALL_FORMATS, source: new BlobSource(this.blob, { maxCacheSize: 24 * 1024 * 1024 }) }); let ok = await this.input.canRead().catch(() => false);
     if (ok) {
       const v = this.kind === "video" ? await quiet(this.input.getPrimaryVideoTrack()) : null, a = await quiet(this.input.getPrimaryAudioTrack()); if (this.kind === "video" && !v && !a) throw new Trouble("영상이나 소리가 들어 있지 않은 파일입니다.");
@@ -74,7 +74,7 @@ export class Library extends EventTarget {
   /** Opens a file of a project: from memory, from this browser, or from the things that come with the program. */
   async ensure(m) {
     if (!m || m.kind === "table") return null; let a = this.map.get(m.id); if (a) return a.open.catch(() => null); let blob = null;
-    if (m.path.startsWith("cut:")) { const s = m.path.slice(4), u = s.startsWith("sticker/") ? "stickers/" + s.slice(8) + ".webp" : "sounds/" + (await import("@cut/data")).SOUNDS[s]?.[0]; blob = await fetch(this.base + u + this.ver).then(r => (r.ok ? r.blob() : null)).catch(() => null); } else blob = (await store.get("files", m.id).catch(() => null))?.blob || null;
+    if (m.path.startsWith("cut:place/")) blob = await import("@cut/place").then(x => { x.setPlaces(this.places); return x.pictureOf(m); }).catch(() => null); else if (m.path.startsWith("cut:")) { const s = m.path.slice(4), u = s.startsWith("sticker/") ? "stickers/" + s.slice(8) + ".webp" : "sounds/" + (await import("@cut/data")).SOUNDS[s]?.[0]; blob = await fetch(this.base + u + this.ver).then(r => (r.ok ? r.blob() : null)).catch(() => null); } else blob = (await store.get("files", m.id).catch(() => null))?.blob || null;
     a = this.map.get(m.id); if (a) return a.open.catch(() => null); if (!blob) { if (!this.lost.has(m.id)) { this.lost.add(m.id); this.tell("lost"); } return null; } a = new Asset(m, blob); this.map.set(m.id, a); const r = await a.open.catch(() => null); this.tell("open"); return r;
   }
   /** Takes a new file. Gives the entry for the project; the copy for the next time is written behind. */

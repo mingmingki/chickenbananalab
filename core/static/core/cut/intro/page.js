@@ -1,9 +1,9 @@
 // 소개 화면: 보이는 예시 영상만 돌리고, 앱 안의 브라우저에서는 다른 브라우저로 안내한다.
 (function () {
-  var films = [].slice.call(document.querySelectorAll('.ci-six video'));
+  var films = [].slice.call(document.querySelectorAll('.ci-six video,.ci-films video'));
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm || !window.IntersectionObserver) {
-    films.forEach(function (v) { v.controls = true; });
+    films.forEach(function (v) { if (!v.closest('[data-film]')) v.controls = true; });
   } else {
     var eye = new IntersectionObserver(function (list) {
       list.forEach(function (e) {
@@ -19,10 +19,21 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-voice]');
     if (!b) return;
-    var same = b === on; hush(); if (same) return;
+    var same = b === on; quiet(); hush(); if (same) return;
     if (!sound) { sound = new Audio(); sound.addEventListener('ended', hush); sound.addEventListener('error', hush); }
     on = b; b.setAttribute('aria-pressed', 'true'); sound.src = b.getAttribute('data-voice');
     var p = sound.play(); if (p && p.catch) p.catch(function (x) { if (x.name !== 'AbortError') hush(); });
+  });
+
+  // 글로 만든 쇼츠: 누르면 처음부터 소리와 함께 돈다. 한 편만 소리가 난다.
+  var loud = null;
+  var quiet = function () { if (!loud) return; loud.firstElementChild.muted = true; loud.setAttribute('aria-pressed', 'false'); if (calm) loud.firstElementChild.pause(); loud = null; };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-film]');
+    if (!b) return;
+    var same = b === loud; quiet(); hush(); if (same) return;
+    var v = b.firstElementChild; loud = b; b.setAttribute('aria-pressed', 'true'); v.muted = false; v.currentTime = 0;
+    var p = v.play(); if (p && p.catch) p.catch(function (x) { if (x.name !== 'AbortError') quiet(); });
   });
 
   // 로그인 단추를 누르면 로그인 칸으로 가서 잠깐 표시한다.

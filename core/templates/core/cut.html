@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>무료 온라인 영상 편집기 ABCHICKEND CUT | ABCHICKEND</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="설치 없이 브라우저에서 영상을 자르고 자막을 넣는 무료 편집기입니다. 자동 자막, 배경 지우기, 얼굴 모자이크, 손떨림 줄이기까지 컴퓨터와 휴대폰에서 씁니다.">
+<meta name="description" content="설치 없이 브라우저에서 영상을 자르고 자막을 넣는 무료 편집기입니다. 글만 쓰면 목소리와 자막이 들어간 쇼츠를 만들고, 자동 자막과 배경 지우기까지 컴퓨터와 휴대폰에서 씁니다.">
 <meta name="theme-color" content="#0f0f13">
 <link rel="canonical" href="{{ site_origin }}{% url 'cut_intro' %}">
 <meta property="og:type" content="website">
@@ -25,7 +25,7 @@
 <a class="ci-skip" href="#main">본문으로 건너뛰기</a>
 <header class="ci-top">
   <a class="ci-brand" href="{% url 'cut_intro' %}"><img src="{% static 'core/cut/img/icon.webp' %}?v={{ pack }}" width="34" height="34" alt=""><b>ABCHICKEND CUT</b></a>
-  <nav aria-label="이 페이지"><a href="#ai">AI 기능</a><a href="#tools">편집 도구</a><a href="#phone">휴대폰</a><a href="#ask">자주 묻는 것</a></nav>
+  <nav aria-label="이 페이지"><a href="#short">글로 쇼츠</a><a href="#ai">AI 기능</a><a href="#tools">편집 도구</a><a href="#phone">휴대폰</a><a href="#ask">자주 묻는 것</a></nav>
   <span class="ci-gap"></span>
   {% include "core/partials/site_lang_switch.html" %}
   <a class="ci-home" href="{% url 'home' %}">ABCHICKEND 홈</a>
@@ -85,7 +85,23 @@
     </div>
   </section>
 
-  <section class="ci-part" id="ai">
+  <section class="ci-part" id="short">
+    <div class="ci-wrap ci-short">
+      <div>
+        <h2>글만 쓰면 쇼츠 한 편이 나옵니다</h2>
+        <p class="ci-lead">글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경 그림도 찾아 놓습니다.</p>
+        <ul class="ci-ticks"><li>배경 그림 {{ counts.places }}곳, 시간과 날씨도 바꾸기</li><li>내 사진과 영상을 한꺼번에 넣기</li><li>분위기 {{ counts.themes }}가지, 만든 뒤에도 하나씩 고치기</li></ul>
+        <p class="ci-tiny">예시 세 편은 편집기에 있는 예시 글로 만들었습니다. 목소리는 AI가 만든 것입니다.</p>
+      </div>
+      <ul class="ci-films" aria-label="글로 만든 쇼츠 예시">
+        <li><button type="button" data-film aria-label="카페 이야기 소리 켜기" aria-pressed="false"><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/short1.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/short1.mp4' %}?v={{ ver }}" width="432" height="768"></video></button><b>또렷하게</b></li>
+        <li><button type="button" data-film aria-label="겨울 공사 현장 이야기 소리 켜기" aria-pressed="false"><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/short2.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/short2.mp4' %}?v={{ ver }}" width="432" height="768"></video></button><b>소식처럼</b></li>
+        <li><button type="button" data-film aria-label="바다 여행 이야기 소리 켜기" aria-pressed="false"><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/short3.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/short3.mp4' %}?v={{ ver }}" width="432" height="768"></video></button><b>잔잔하게</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="ci-part ci-part--line" id="ai">
     <div class="ci-wrap">
       <h2>손이 많이 가는 일은 AI가 합니다</h2>
       <p class="ci-lead">모두 내 기기 안에서 돌아갑니다. 영상을 어디에도 보내지 않습니다.</p>
@@ -159,7 +175,7 @@
       <details><summary>자동 자막은 어떻게 쓰나요?</summary><p>처음 한 번 말소리를 알아듣는 파일을 내려받습니다. 크기는 약 170 MB부터이니 와이파이에서 받으세요. 그다음부터는 내 기기 안에서만 돌아갑니다.</p></details>
       <details><summary>AI 목소리는 어떻게 쓰나요?</summary><p>처음 한 번 목소리 파일을 약 120 MB 내려받고, 그다음부터는 내 기기 안에서 만듭니다. 한국어, 영어, 일본어 등 11개 언어를 읽습니다. 수익을 내는 영상에도 쓸 수 있지만, AI가 만든 목소리라고 알려야 합니다. <a href="{% url 'cut_voice' %}">AI 목소리 이용 조건</a></p></details>
       <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.</p></details>
-      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.</p></details>
+      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 배경 그림, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.</p></details>
     </div>
   </section>
 
