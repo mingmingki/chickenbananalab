@@ -41,7 +41,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from urllib.parse import urlencode
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_http_methods
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .views import (admin_required, _CBLAcadSharpBusy, _cbl_decode_dxf_unicode_escapes_v1,
                     _cbl_free_dwg_to_dxf_text_v1, _cbl_free_dwg_unreadable_objects_v1)
@@ -2738,8 +2738,41 @@ def quantity_floor_review(request, floor_job):
                                        title=str(job.get("title") or "층별 확인"), feedback=feedback)
     data["checklist"] = _floor_feedback(floor_job, result, links, takeoff, rebar, arch, owner=request.user.pk)
     html = quantity_review.render_html(data, {"save_url": "/api/quantity/floor-edits/", "floor_job_id": floor_job,
+                                              "cad_url": "/tools/cad/?" + urlencode({"mode": "free-dwg", "takeoff": floor_job}),
                                               "csrf": get_token(request)})
     response = HttpResponse(html, content_type="text/html; charset=utf-8")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_GET
+@_admin_only_json
+def api_quantity_floor_solids(request, floor_job):
+    """층별 확인 작업의 벽·기둥·보·슬래브를 CAD 3D로 열 때 쓰는 자료 (/tools/cad/?mode=free-dwg&takeoff=작업).
+    수량은 바꾸지 않는다. 작업을 시작한 사람만 볼 수 있다."""
+    from django.templatetags.static import static
+    from . import quantity_floor_takeoff, quantity_review
+    floor_job = (floor_job or "").strip()[:200]
+    job = _quantity_state().get("job", floor_job) if floor_job else None
+    if not job or job.get("owner") != str(request.user.pk) or job.get("operation") != "api_quantity_floor_views":
+        return JsonResponse({"error": "수량산출 작업을 찾을 수 없습니다. 수량산출 화면에서 다시 열어 주세요."}, status=404)
+    result = _result_get(floor_job) or {}
+    model = _floor_model(floor_job, result)
+    if not result.get("ok") or not model.get("buildings"):
+        return JsonResponse({"error": "이 작업에는 3D로 세울 구조 평면이 없습니다."}, status=409)
+    edits = _floor_edits(floor_job)
+    try:
+        takeoff = quantity_floor_takeoff.build_takeoff(model, _floor_links(floor_job), edits=edits,
+                                                       foundations=_floor_foundations(floor_job), learned=_learned_values(floor_job),
+                                                       overrides=_floor_overrides(floor_job), opening_heights=_opening_heights(floor_job, result))
+    except Exception:
+        logger.exception("quantity_floor_solids_failed job=%s", floor_job[:16])
+        return JsonResponse({"error": "수량산출 결과를 읽지 못했습니다."}, status=500)
+    data = quantity_review.solids_data(model, takeoff, title=str(job.get("title") or ""), edits=edits)
+    with open(quantity_review.ASSETS["mass3d"], "rb") as handle:  # a new viewer is never taken from the browser's cache
+        version = hashlib.sha256(handle.read()).hexdigest()[:12]
+    response = JsonResponse({"ok": True, "script": static("core/js/quantity_mass3d.js") + "?v=" + version, **data},
+                            json_dumps_params={"ensure_ascii": False, "separators": (",", ":")})
     response["Cache-Control"] = "no-store"
     return response
 

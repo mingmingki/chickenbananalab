@@ -30,7 +30,9 @@ TAKEOFF_VERSION = 1
 # ── plan measures ──────────────────────────────────────────────────────────
 
 BASE_CELL = 0.02          # 20 mm grid: a 180 mm wall is nine cells across
-MAX_CELLS = 6_000_000     # bigger plans (parking decks) use a coarser grid
+MAX_CELLS = 6_000_000     # bigger plans (parking decks) use a coarser grid ...
+WALL_CELL = 0.05          # ... but none on which the two faces of a 200 mm wall run together ...
+MOST_CELLS = 24_000_000   # ... unless it would take more than this (about 450 MB while measuring)
 THIN_HALF_WIDTH = 0.45    # enclosed regions thinner than about 0.9 m are wall sections
 GROW = 1                  # line thickening that closes hairline gaps at corners
 CAP_MIN, CAP_MAX = 0.08, 1.0
@@ -544,6 +546,8 @@ def measure_walls(segments, is_outside=None, probe=0.5, regions=None, holes=None
     minx, miny = min(xs) - 0.6, min(ys) - 0.6
     width, height = max(xs) + 0.6 - minx, max(ys) + 0.6 - miny
     cell = max(BASE_CELL, math.sqrt(width * height / MAX_CELLS))
+    if cell > WALL_CELL:
+        cell = max(WALL_CELL, math.sqrt(width * height / MOST_CELLS))
     shape = (int(height / cell) + 1, int(width / cell) + 1)
     drawn = _raster(lines, minx, miny, cell, shape)
     solid = drawn
@@ -1536,6 +1540,8 @@ def _foundation_row(building, plans, levels, host_name, host, match, links, give
             notes.append(f"{host_name} 평면에서 이 동 영역을 잘라 기초 면적으로 봤어요")
     if area is None:
         area = _net_slab(plan)
+        if area is not None:
+            area += sum((plan.get("measure") or {}).get("stairs") or [])  # the mat runs on under the stairs
         if area is None:
             area = float(plan.get("hull_area") or plan.get("slab_area") or 0)
             if area:
@@ -1846,7 +1852,14 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     drawn_cols -= sum(float(r.get("col_area") or 0) for r in taken)
                     vertical_area, faces = max(vertical_area, 0.0), max(faces, 0.0)
                     outside = min(outside, faces)
-                    notes.append(f"주차장 지붕 도면의 동 영역 벽({', '.join(n for n, _i in matched)})은 각 동 1층에서 계산했어요")
+                    if not measure.get("towers_out"):
+                        notes.append(f"주차장 지붕 도면의 동 영역 벽({', '.join(n for n, _i in matched)})은 각 동 1층에서 계산했어요")
+            standing = measure.get("towers_out") if kind == "roof" else None
+            if standing:  # taken out of the plan's measures already (quantity_floor_views.clear_deck_roof)
+                parts = [f"벽·기둥 {standing['wall'] + standing['column']:.1f}㎡"] + (
+                    [f"계단 {standing['stair']:.0f}㎡"] if standing.get("stair") else [])
+                notes.append(f"주차장 지붕 도면에 함께 그려진 {', '.join(standing.get('names') or [])} 1층의 {'와 '.join(parts)}는 "
+                             "각 동 1층에서 계산했어요")
             if kind == "basement" and approximate:
                 notes.append("지하층은 동 평면과 주차장 평면이 겹쳐 그려져 있어 근사값이에요")
 

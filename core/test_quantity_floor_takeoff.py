@@ -92,6 +92,18 @@ class WallMeasureTests(SimpleTestCase):
         self.assertAlmostEqual(ft.cluster_areas(treads, margin=0.4, min_area=4.0)[0], 12.5, delta=0.1)
 
 
+    def test_a_very_large_deck_keeps_its_thin_walls(self):
+        # 230 x 200 m: on a grid of 6 million cells the two faces of a 200 wall run together
+        lines = box(0, 0, 230, 200) + box(0.2, 0.2, 229.8, 199.8)
+        for i in range(1, 20):
+            x = i * 11.03
+            lines += box(x, 10, x + 0.2, 190)
+        area = 2 * (230 + 199.6) * 0.2 + 19 * 180 * 0.2
+        measured = ft.measure_walls(lines)
+        self.assertAlmostEqual(measured["area"], area, delta=0.05 * area)
+        self.assertLessEqual(measured["cell"], 0.05)
+
+
 class PlanModelTests(SimpleTestCase):
     def test_the_plan_model_carries_the_takeoff_measures(self):
         def path(category, points):
@@ -590,7 +602,7 @@ class TakeoffPageTests(SimpleTestCase):
         self.assertLess(body.index("takeoffStep(aiFlow)"), body.index("lastAnalysisResults = data.results || {};"))
         self.assertIn("if (takeoff) results.floor_takeoff = takeoff; else delete results.floor_takeoff;", html)
         self.assertIn('fetch("/api/quantity/floor-takeoff/"', html)
-        self.assertIn("quantity_mass3d.js' %}?v=20261229-b1pit", html)
+        self.assertIn("quantity_mass3d.js' %}?v=20261229-cad3d", html)
         self.assertIn("quantity_deck.css' %}?v=20261229-b1pit", html)
 
     def test_the_3d_view_puts_the_slab_of_plan_n_plus_1_on_top_of_storey_n(self):

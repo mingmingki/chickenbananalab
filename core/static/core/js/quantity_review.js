@@ -63,6 +63,7 @@
         '<div class="rv-title"><b>2D·3D 도면 검토</b><span>' + esc(data.title || "") + '</span></div>' +
         '<nav class="rv-buildings" data-buildings></nav>' +
         '<div class="rv-totals" data-totals></div>' +
+        (options.cad_url ? '<a class="rv-ck-jump rv-cad" href="' + esc(options.cad_url) + '" target="_blank" rel="noopener">CAD 3D로 열기</a>' : '') +
       '</header>' +
       '<main class="rv-main">' +
         '<aside class="rv-storeys"><div class="rv-panel-head"><b>층 구성</b><span data-storey-hint></span></div>' +
@@ -694,6 +695,10 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     }
+    var cad = root.querySelector(".rv-cad");
+    if (cad) cad.addEventListener("click", function (e) {  // the CAD gets what is saved, not what is on the screen
+      if (JSON.stringify(feedback) !== savedFeedback && !window.confirm("아직 저장하지 않은 고친 내용이 있습니다. 그 내용을 빼고 CAD로 열까요?\n(넣으려면 먼저 '저장하고 다시 계산'을 눌러 주세요)")) e.preventDefault();
+    });
     function save(button) {
       button.disabled = true;
       button.textContent = "저장하고 계산하는 중…";

@@ -1,4 +1,5 @@
 """Floor-by-floor colored plans: layer materials, floor names, file choice, drawing walk and the job."""
+import copy
 import io
 import json
 import os
@@ -352,6 +353,72 @@ class LayoutRegionTests(SimpleTestCase):
         tower["site"]["levels"] = ["B1"]
         raw = {7: {"wall": [[[0, 0], [30, 0]]], "col": [], "slab": [[0, 0, 30, 10]]}}
         self.assertEqual(fv.site_regions([deck, tower], {"host": "주차장"}, raw), [])
+
+
+class DeckRoofTests(SimpleTestCase):
+    """The deck's roof sheet draws the towers' first storeys as well: they are the towers', once."""
+
+    @staticmethod
+    def wall(x0, y0, x1, y1, t=0.2):
+        if y0 == y1:
+            ring = [(x0, y0), (x1, y0), (x1, y0 + t), (x0, y0 + t), (x0, y0)]
+        else:
+            ring = [(x0, y0), (x0 + t, y0), (x0 + t, y1), (x0, y1), (x0, y0)]
+        return [[a, b] for a, b in zip(ring, ring[1:])]
+
+    def deck(self, extra=(), **measure):
+        """A deck roof sheet drawn 100 m off the site: a parapet wall of its own at x 60, a tower wall,
+        a column of the tower and one of its own, a stair in the tower and one outside it."""
+        from core import quantity_floor_takeoff as takeoff
+        walls = self.wall(160, 0, 160, 10) + self.wall(100, 5, 110, 5) + list(extra)
+        col = lambda x, y: [(x, y), (x + 0.5, y), (x + 0.5, y + 0.5), (x, y + 0.5)]
+        treads = lambda x, y: [[(x, y + i * 0.28), (x + 2.5, y + i * 0.28)] for i in range(9)]
+        raw = {"wall": walls, "col": [col(103, 1), col(150, 5)], "slab": [[90, -10, 170, 40]], "holes": [], "open": [],
+               "stair": treads(105, 6) + treads(152, 20), "above": [], "outside": None}
+        plan = {"id": 9, "moved": {"turn": 0, "dx": -100.0, "dy": 0.0}, "walls": [], "slab_area": 4000.0, "slab_approximate": False,
+                "measure": dict(takeoff.measure_plan(walls, raw["col"], [], raw["stair"]), outline=12.5, **measure)}
+        return {"name": "지하주차장", "levels": [{"key": "R", "plan": 0, "elev": 0.0, "height": 3.0, "label": "지붕"}], "plans": [plan]}, {9: raw}
+
+    def tower(self, stairs=(5.0,)):
+        lines = [[a[0] - 100, a[1], b[0] - 100, b[1]] for a, b in self.wall(100, 5, 110, 5) + self.wall(100, 0, 100, 10)
+                 + self.wall(110, 0, 110, 10)]
+        return {"name": "101동", "site": {"placed": True},
+                "levels": [{"key": "1", "plan": 0, "elev": 0.0, "height": 3.0, "label": "1층"}],
+                "plans": [{"walls": lines, "cols": [[[3, 1], [3.5, 1], [3.5, 1.5], [3, 1.5]]], "measure": {"stairs": list(stairs)}}]}
+
+    def test_the_towers_first_storey_leaves_the_deck_roof(self):
+        from core import quantity_floor_takeoff as takeoff
+        deck, raw = self.deck()
+        plan = deck["plans"][0]
+        before, net = plan["measure"], takeoff._net_slab(plan)
+        self.assertAlmostEqual(before["area"], 4.0, delta=0.1)  # the tower's wall and the deck's own
+        self.assertEqual((before["cols"], len(before["stairs"])), (2, 2))
+        self.assertEqual(fv.clear_deck_roof([deck, self.tower()], {"host": "지하주차장"}, raw), ["101동"])
+        after = plan["measure"]
+        self.assertAlmostEqual(after["area"], 2.0, delta=0.05)
+        self.assertEqual((after["cols"], len(after["stairs"]), after["outline"]), (1, 1, 12.5))
+        self.assertAlmostEqual(after["towers_out"]["wall"], 2.0, delta=0.1)
+        self.assertAlmostEqual(after["towers_out"]["column"], 0.25, delta=0.01)
+        self.assertAlmostEqual(takeoff._net_slab(plan), net, delta=0.2)  # the slab stays open over the tower's stairs
+        note = next(n for r in takeoff.build_takeoff({"buildings": [deck]})["buildings"][0]["rows"] for n in r["notes"] if "각 동 1층" in n)
+        self.assertIn("101동", note)
+
+    def test_the_stairs_stay_when_the_tower_draws_none(self):
+        deck, raw = self.deck()
+        fv.clear_deck_roof([deck, self.tower(stairs=())], {"host": "지하주차장"}, raw)
+        self.assertEqual(len(deck["plans"][0]["measure"]["stairs"]), 2)
+
+    def test_a_deck_roof_without_the_towers_and_one_with_their_outlines_stay_as_they_are(self):
+        deck, raw = self.deck()
+        tower = self.tower()
+        tower["site"] = {"placed": False}
+        before = copy.deepcopy(deck)
+        self.assertEqual(fv.clear_deck_roof([deck, tower], {"host": "지하주차장"}, raw), [])
+        self.assertEqual(deck, before)
+        deck, raw = self.deck(regions=[{"area": 2.0}])
+        before = copy.deepcopy(deck)
+        self.assertEqual(fv.clear_deck_roof([deck, self.tower()], {"host": "지하주차장"}, raw), [])
+        self.assertEqual(deck, before)
 
 
 class ScheduleReadingOrderTests(SimpleTestCase):

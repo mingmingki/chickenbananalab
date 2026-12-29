@@ -301,8 +301,10 @@ def fits(moving, fixed, turns=(0, 1, 2, 3), peaks=3, spacing=6.0):
             value = float(corr[iy, ix])
             if value <= 0.5:
                 break
-            sy = iy - height if iy > height // 2 else iy
-            sx = ix - width if ix > width // 2 else ix
+            # the correlation wraps round: only shifts past the fixed drawing's own size are backward
+            # ones (a tower on the far half of a long deck is a forward shift of more than half of it)
+            sy = iy - height if iy >= fixed_grown.shape[0] else iy
+            sx = ix - width if ix >= fixed_grown.shape[1] else ix
             dx = fixed_origin[0] + sx * cell - origin[0]
             dy = fixed_origin[1] + sy * cell - origin[1]
             share = value / min(count, fixed_count)
@@ -609,10 +611,24 @@ def _on_grid(lines, reference):
     return out
 
 
+def outlines_on(outlines, reference):
+    """For each closed outline (a column): do at least half its sides lie on the reference drawing?"""
+    sides, owner = [], []
+    for index, outline in enumerate(outlines):
+        for a, b in zip(outline, list(outline[1:]) + list(outline[:1])):
+            sides.append([a[0], a[1], b[0], b[1]])
+            owner.append(index)
+    counts = [[0, 0] for _ in outlines]
+    for index, hit in zip(owner, _on_grid(sides, reference)):
+        counts[index][0] += 1
+        counts[index][1] += 1 if hit else 0
+    return [bool(total) and 2 * hits >= total for total, hits in counts]
+
+
 def _once(host, placed):
     """A placed tower's basement walls already on the parking plan of that level are left to the
-    parking; the parking deck's walls standing where a tower's ground floor stands are left to the
-    tower."""
+    parking; the parking deck's walls and columns standing where a tower's ground floor stands are
+    left to the tower."""
     for building in placed:
         for key, host_key in _pairs(building, host):
             plan, deck = _plan_of(building, key), _plan_of(host, host_key)
@@ -649,6 +665,9 @@ def _once(host, placed):
                 walls = deck.get("walls") or []
                 hit = _on_grid([w[:4] for w in walls], spun_lines(building, _wall_lines(plan)))
                 deck["walls"] = [w for w, h in zip(walls, hit) if not h]
+                cols = deck.get("cols") or []
+                hit = outlines_on(cols, spun_lines(building, _wall_lines(plan)))
+                deck["cols"] = [c for c, h in zip(cols, hit) if not h]
 
 
 def _under_ground_floor(building, pad=0.3):
