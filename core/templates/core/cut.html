@@ -25,7 +25,7 @@
 <a class="ci-skip" href="#main">본문으로 건너뛰기</a>
 <header class="ci-top">
   <a class="ci-brand" href="{% url 'cut_intro' %}"><img src="{% static 'core/cut/img/icon.webp' %}?v={{ pack }}" width="34" height="34" alt=""><b>ABCHICKEND CUT</b></a>
-  <nav aria-label="이 페이지"><a href="#ai">AI 기능</a><a href="#tools">편집 도구</a><a href="#phone">휴대폰</a><a href="#ask">자주 묻는 것</a></nav>
+  <nav aria-label="이 페이지"><a href="#ready">템플릿</a><a href="#ai">AI 기능</a><a href="#tools">편집 도구</a><a href="#phone">휴대폰</a><a href="#ask">자주 묻는 것</a></nav>
   <span class="ci-gap"></span>
   {% include "core/partials/site_lang_switch.html" %}
   <a class="ci-home" href="{% url 'home' %}">ABCHICKEND 홈</a>
@@ -85,12 +85,29 @@
     </div>
   </section>
 
-  <section class="ci-part" id="ai">
+  <section class="ci-part" id="ready">
+    <div class="ci-wrap">
+      <h2>사진을 넣으면 영상이 완성됩니다</h2>
+      <p class="ci-lead">사진과 영상을 고르고 글자만 바꾸세요. 음악 박자에 맞춰 장면이 바뀌고, 음악이 끝날 때 영상도 끝납니다. 완성형 템플릿은 {{ counts.templates }}가지입니다.</p>
+      <div class="ci-tall">
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/ready/taste.webp' %}?v={{ pack }}" src="{% static 'core/cut/intro/t-taste.mp4' %}?v={{ ver }}" width="360" height="640" aria-label="국수와 음식 사진에 큰 예능 글자가 나오는 세로 영상"></video><h3>맛집 쇼츠</h3></article>
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/ready/sea.webp' %}?v={{ pack }}" src="{% static 'core/cut/intro/t-sea.mp4' %}?v={{ ver }}" width="360" height="640" aria-label="파도와 바다 사진이 휙 넘어가는 세로 영상"></video><h3>바다 여행</h3></article>
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/ready/pet.webp' %}?v={{ pack }}" src="{% static 'core/cut/intro/t-pet.mp4' %}?v={{ ver }}" width="360" height="640" aria-label="강아지 사진에 동글동글한 글자가 붙은 세로 영상"></video><h3>우리 집 강아지·고양이</h3></article>
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/ready/birthday.webp' %}?v={{ pack }}" src="{% static 'core/cut/intro/t-birthday.mp4' %}?v={{ ver }}" width="360" height="640" aria-label="색종이가 날리는 생일 축하 영상"></video><h3>생일 축하</h3></article>
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/ready/cafe.webp' %}?v={{ pack }}" src="{% static 'core/cut/intro/t-cafe.mp4' %}?v={{ ver }}" width="360" height="640" aria-label="인화한 카페 사진이 탁자에 놓이는 세로 영상"></video><h3>카페 기록</h3></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="ci-part ci-part--line" id="ai">
     <div class="ci-wrap">
       <h2>손이 많이 가는 일은 AI가 합니다</h2>
       <p class="ci-lead">모두 내 기기 안에서 돌아갑니다. 영상을 어디에도 보내지 않습니다.</p>
       <div class="ci-six">
         <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/caption.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/caption.mp4' %}?v={{ ver }}" width="720" height="404" aria-label="말하는 낱말마다 자막이 커지는 영상"></video><h3>자동 자막</h3><p>말소리를 글로 바꾸고 낱말마다 시간을 맞춥니다. 틀린 글자는 목록에서 바로 고칩니다.</p></article>
+        <article><img src="{% static 'core/cut/intro/shorts.webp' %}?v={{ ver }}" width="760" height="428" loading="lazy" alt="긴 영상에서 쇼츠로 쓸 곳 세 군데를 찾아 보여 주는 창"><h3>쇼츠 자동 고르기</h3><p>긴 영상의 말을 듣고 따로 떼어도 이야기가 되는 곳을 찾습니다. 고른 곳은 세로 쇼츠로 따로 만들어 줍니다.</p></article>
+        <article><img src="{% static 'core/cut/intro/script.webp' %}?v={{ ver }}" width="760" height="428" loading="lazy" alt="말한 글에서 ‘음’과 쉬는 곳을 골라 표시한 화면"><h3>글로 자르기</h3><p>말한 글에서 낱말을 지우면 영상도 그만큼 잘립니다. ‘음’, ‘어’ 같은 군말은 한 번에 찾아 줍니다.</p></article>
+        <article><img src="{% static 'core/cut/intro/tongue.webp' %}?v={{ ver }}" width="760" height="428" loading="lazy" alt="커피 영상 아래에 한국어와 영어 자막이 함께 나오는 장면"><h3>자막 번역</h3><p>자막을 영어, 일본어 같은 16개 언어로 옮깁니다. 두 언어를 함께 보이거나 언어별 자막 파일로 저장합니다.</p></article>
         <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/back.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/back.mp4' %}?v={{ ver }}" width="720" height="404" aria-label="강가에 있던 사람의 배경이 숲속 집으로 바뀌는 영상"></video><h3>배경 지우기</h3><p>초록 천이 없어도 사람만 남깁니다. 뒤에 다른 영상이나 색을 깔 수 있습니다.</p></article>
         <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/faces.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/faces.mp4' %}?v={{ ver }}" width="720" height="404" aria-label="얼굴을 따라가며 모자이크로 가리는 영상"></video><h3>얼굴 모자이크</h3><p>영상 속 얼굴을 찾아 보여 줍니다. 가릴 얼굴만 고르면 움직여도 따라갑니다.</p></article>
         <article><div class="ci-half"><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/steady.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/steady.mp4' %}?v={{ ver }}" width="720" height="404" aria-label="왼쪽은 흔들리는 영상, 오른쪽은 흔들림을 줄인 영상"></video><i>전</i><i>후</i></div><h3>흔들림 줄이기</h3><p>걸으면서 찍은 영상을 차분하게 만듭니다. 세기는 나중에도 바꿀 수 있습니다.</p></article>
@@ -104,6 +121,15 @@
           <li><button type="button" data-voice="{% static 'core/cut/voices/F3.mp3' %}?v={{ pack }}"><span><b>아나운서</b><small>여자</small></span></button></li>
           <li><button type="button" data-voice="{% static 'core/cut/voices/M1.mp3' %}?v={{ pack }}"><span><b>활기찬</b><small>남자</small></span></button></li>
           <li><button type="button" data-voice="{% static 'core/cut/voices/M2.mp3' %}?v={{ pack }}"><span><b>낮고 묵직한</b><small>남자</small></span></button></li>
+        </ul>
+      </div>
+      <div class="ci-voice">
+        <div><h3>배경 음악이 영상과 함께 끝납니다</h3><p>곡을 고르면 영상 길이에 맞춰 줄이거나 늘려서 넣습니다. 곡의 끝부분이 그대로 살아 있어서 뚝 끊기지 않습니다. 곡은 {{ counts.songs }}개이고, 모두 AI로 만들었습니다.</p></div>
+        <ul aria-label="음악 들어 보기">
+          <li><button type="button" data-voice="{{ music }}m01.m4a"><span><b>햇살 산책</b><small>밝은 일상</small></span></button></li>
+          <li><button type="button" data-voice="{{ music }}m13.m4a"><span><b>새벽 작업</b><small>로파이</small></span></button></li>
+          <li><button type="button" data-voice="{{ music }}m25.m4a"><span><b>새 제품</b><small>회사·제품</small></span></button></li>
+          <li><button type="button" data-voice="{{ music }}m31.m4a"><span><b>큰 문</b><small>웅장한</small></span></button></li>
         </ul>
       </div>
     </div>
@@ -125,7 +151,7 @@
     <div class="ci-wrap ci-row">
       <div><h2>시작과 끝 화면도 준비되어 있습니다</h2>
         <p>제목, 순위, 퀴즈, 유튜브 끝 화면처럼 자주 쓰는 장면 {{ counts.boards }}개를 넣고 글자만 바꾸면 됩니다.</p>
-        <ul><li>효과음 {{ counts.sounds }}개, 박자에 맞춰 자르기</li><li>화면 녹화, 카메라 촬영, 목소리 녹음</li><li>잡음 줄이기와 목소리 바꾸기</li></ul></div>
+        <ul><li>사진만 고르면 완성되는 템플릿 {{ counts.templates }}가지</li><li>배경 음악 {{ counts.songs }}곡과 효과음 {{ counts.sounds }}개</li><li>음악 박자에 맞춰 자르기</li><li>화면 녹화, 카메라 촬영, 목소리 녹음</li><li>잡음 줄이기와 목소리 바꾸기</li></ul></div>
       <img src="{% static 'core/cut/intro/board.webp' %}?v={{ ver }}" width="1800" height="1080" loading="lazy" alt="시작 장면 목록에서 고르는 화면">
     </div>
   </section>
@@ -159,7 +185,9 @@
       <details><summary>자동 자막은 어떻게 쓰나요?</summary><p>처음 한 번 말소리를 알아듣는 파일을 내려받습니다. 크기는 약 170 MB부터이니 와이파이에서 받으세요. 그다음부터는 내 기기 안에서만 돌아갑니다.</p></details>
       <details><summary>AI 목소리는 어떻게 쓰나요?</summary><p>처음 한 번 목소리 파일을 약 120 MB 내려받고, 그다음부터는 내 기기 안에서 만듭니다. 한국어, 영어, 일본어 등 11개 언어를 읽습니다. 수익을 내는 영상에도 쓸 수 있지만, AI가 만든 목소리라고 알려야 합니다. <a href="{% url 'cut_voice' %}">AI 목소리 이용 조건</a></p></details>
       <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.</p></details>
-      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.</p></details>
+      <details><summary>자막 번역은 어디에서 되나요?</summary><p>컴퓨터의 크롬 새 버전은 단추 하나로 기기 안에서 번역합니다. 다른 브라우저와 휴대폰에서는 자막을 복사해 파파고나 AI 채팅에 붙여 넣고, 번역된 글을 다시 붙여 넣으면 줄마다 맞춰 들어갑니다.</p></details>
+      <details><summary>유튜브나 인스타그램에 바로 올라가나요?</summary><p>‘올리기 준비’에서 제목, 설명, 태그, 챕터, 표지를 맞춘 다음 유튜브, 틱톡, 인스타그램의 올리기 페이지를 엽니다. 휴대폰에서는 공유 단추로 앱에 보냅니다. 올리는 일은 내 계정에서 직접 합니다.</p></details>
+      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 스티커, 배경 음악, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요. <a href="{% url 'cut_music' %}">배경 음악 이용 조건</a></p></details>
     </div>
   </section>
 

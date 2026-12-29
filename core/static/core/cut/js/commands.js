@@ -5,6 +5,7 @@ import { measure } from "@cut/letters";
 import { toast, files, work, dialog, h, btn } from "@cut/ui";
 import { kindOf, Trouble } from "@cut/media";
 import { CanvasSink } from "mediabunny";
+import { SONGS, songOf, layMusic } from "@cut/music";
 
 const NONE = () => ({ kind: "none", seconds: 0.6 });
 /** Cuts one side of a thing off at a moment of the film. */
@@ -69,10 +70,17 @@ export function commands(app) {
     joint() { const l = app.player.where; if (l.length < 2) return null; let best = 0, d = Infinity; for (let i = 0; i + 1 < l.length; i++) { const x = Math.abs(l[i].end - l[i].join / 2 - T()); if (x < d) { d = x; best = i; } } return best; },
     board(id, q) { const b = BOARDS.find(x => x.id === id), ids = app.doc.change(p => putBoard(p, b, at(q?.t), measure)); app.player.changed(true); const first = [...ids].map(F).filter(Boolean).sort((a, z) => a.start - z.start), w = first.find(f => f.kind === "title") || first[0]; app.select(w?.x.id); const a = Math.min(...first.map(f => f.start)); app.glance(a, a + b.seconds, true); },
     noise(n, q) { const id = app.doc.change(p => { const m = own(p, () => soundMedia(n)), s = soundOf(m, at(q?.t)); s.row = room(0, s.start, soundEnd(s), lower(p)); p.sounds.push(s); return s.id; }); app.player.changed(true); app.select(id); },
+    /** A piece of music. It gets the length of the film from where it begins, and ends together with it. */
+    music(id, q) {
+      const s = SONGS.find(x => x.id === id), end = P().clips.length ? app.player.seconds : 0; let t = at(q?.t); if (!q && end && end - t < 3) t = 0; const left = end - t, fit = left >= 4, made = app.doc.change(p => { const x = soundOf({ id: "", name: s.name, length: s.length }, t); x.volume = 0.6; x.gives = true; layMusic(p, x, s, fit ? left : 0); x.row = room(0, x.start, soundEnd(x), lower(p)); p.sounds.push(x); return x.id; });
+      app.player.changed(true); app.select(made); app.timeline.show(t); if (fit) toast("영상 길이에 맞춰 넣었습니다. 영상이 끝날 때 곡도 끝납니다.", { act: ["곡 전체 넣기", () => C.musicLength(made, 0)] }); return made;
+    },
+    /** Another length for music that is there already: `want` seconds, 0 for the whole piece, -1 for "until the film ends". */
+    musicLength(id, want) { const f = F(id), s = f && songOf(mediaOf(P(), f.x.media)); if (!s) return; if (want < 0) { want = app.player.seconds - f.start; if (want < 4) return no("음악이 시작하는 자리부터 영상 끝까지가 너무 짧습니다."); } app.doc.change(p => { const x = find(p, id).x; layMusic(p, x, s, want * x.speed); x.row = room(x.row, x.start, soundEnd(x), lower(p).filter(y => y.id !== id)); }); app.player.changed(true); app.selected?.(); },
     table(id) { const l = C.colours(); if (!l.length) return no("필터를 넣을 클립을 고르세요."); app.doc.change(p => l.forEach(f => { const c = find(p, f.x.id).x; delete c.look; if (!c.table) c.amount = 100; c.table = id; }), { follow: false }); },
     /** Another look for titles that are there already. The words, the time and the place stay. */
     dressTitle(s, l) { app.doc.change(p => l.forEach(f => { const x = find(p, f.x.id).x, n = titleFrom(s); x.style = n.style; x.enter = n.enter; x.leave = n.leave; x.loop = n.loop; x.pose.size = n.pose.size; x.keys = []; }), { follow: false }); C.peek(l[0].x.id); },
-    fillSound(id) { const n = app.doc.change(p => repeatSound(p, id)); if (!n) no("이미 영상 끝까지 이어져 있습니다."); },
+    fillSound(id) { if (songOf(mediaOf(P(), F(id)?.x.media))) { C.musicLength(id, -1); return; } const n = app.doc.change(p => repeatSound(p, id)); if (!n) no("이미 영상 끝까지 이어져 있습니다."); },
     /** Is there an empty rim beside a film? */
     rims() { const p = P(), [W, H] = filmSize(p, 1000); return p.clips.some(c => { if (c.kind !== "video" && c.kind !== "photo") return false; const [w, h] = natural(c, W, H); return w < W - 4 || h < H - 4; }); },
     replaceWords() { const a = h("input.tx", { type: "text", placeholder: "찾을 말", autofocus: true }), b = h("input.tx", { type: "text", placeholder: "바꿀 말" }), go = () => { const x = a.value; if (!x) return; let n = 0; app.doc.change(p => p.titles.forEach(t => { if (t.text.includes(x)) { n += t.text.split(x).length - 1; t.text = t.text.split(x).join(b.value); } }), { follow: false }); d.close(); toast(n ? `${n}곳을 바꿨습니다.` : "찾는 말이 없습니다."); }, d = dialog("찾아 바꾸기", h("div.stack", a, b), { foot: [btn("취소", () => d.close()), btn("모두 바꾸기", go, { main: true })] }); },

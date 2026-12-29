@@ -106,7 +106,8 @@ class CutPageTests(TestCase):
             "titles": rows("TITLES"), "lines": rows("LINES_STILL") + rows("LINES_SPOKEN"),
             "stickers": rows("STICKERS"), "fonts": len(value("FONTS")), "looks": rows("LOOKS"),
             "effects": len(value("EFFECTS")), "joins": len(value("JOIN_NAMES")) - 1,
-            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices())})
+            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices()),
+            "songs": len(self.songs()), "templates": len(self.templates())})
         self.assertEqual(len([p for p in (FOLDER / "stickers").iterdir()]), cut_views.COUNTS["stickers"])
 
     def voices(self):
@@ -138,6 +139,87 @@ class CutPageTests(TestCase):
         self.assertIn("Attachment A", Path(finders.find(licence)).read_text(encoding="utf-8"))
         self.assertIn('href="/cut/voice/"', self.page("/terms/"))
         self.assertIn("AI 목소리로 읽은 글", self.page("/privacy/"))
+
+    def songs(self):
+        code = (FOLDER / "js/songs.js").read_text(encoding="utf-8")
+        found = re.findall(r'^\{id:"(m\d\d)",name:"([^"]+)",group:"(\w+)",say:"([^"]+)",(.*)\},?$', code, re.M)
+        self.assertEqual(len(found), code.count("{id:"))
+        return found
+
+    def test_every_song_can_be_shown_and_fitted(self):
+        groups = re.findall(r'\["(\w+)", "', re.search(
+            r"MUSIC_GROUPS = (.*?);", (FOLDER / "js/music.js").read_text(encoding="utf-8")).group(1))
+        songs = self.songs()
+        self.assertEqual({s[2] for s in songs}, set(groups))
+        self.assertEqual(len({s[0] for s in songs}), len(songs))
+        self.assertEqual(len({s[1] for s in songs}), len(songs))
+        for number, name, _group, say, rest in songs:
+            values = dict(re.findall(r'(\w+):"?([\w.]*)"?', rest))
+            beats = len(values["beats"]) // 2
+            # The last loud beat; a quiet ending of up to about 17 seconds may follow it.
+            self.assertTrue(60 < beats < 400 and beats - 48 < int(values["end"]) <= beats, name)
+            self.assertEqual(len(values["jumps"]) % 6, 0, name)
+            for i in range(0, len(values["jumps"]), 6):
+                jump = values["jumps"][i:i + 6]
+                self.assertTrue(int(jump[:2], 36) <= beats and int(jump[2:4], 36) <= beats, name)
+            self.assertTrue(30 < float(values["length"]) < 180, name)
+            self.assertTrue(has_hangul(name + say), number)
+
+    def test_songs_of_the_intro_are_songs_of_the_list(self):
+        names = {number: name for number, name, *_ in self.songs()}
+        shown = re.findall(r'data-voice="/media/cut-music/v\d+-\w+/(m\d\d)\.m4a"><span><b>([^<]+)</b>', self.page())
+        self.assertEqual(len(shown), 4)
+        for number, name in shown:
+            self.assertEqual(names[number], name)
+
+    def test_editor_and_pages_know_where_the_music_and_its_terms_are(self):
+        self.client.force_login(self.member)
+        html = self.client.get("/cut/studio/").content.decode()
+        self.assertIn("/media/cut-music/", html)
+        self.assertIn("/cut/music/", html)
+        html = self.page("/cut/music/")
+        self.assertIn(f"배경 음악 {len(self.songs())}곡", html)
+        self.assertIn("AI로 만들었습니다", html)
+        self.assertIn("MIT License", html)
+        self.assertIn('href="/cut/music/"', self.page("/terms/"))
+        self.assertIn('href="/cut/music/"', self.page())
+
+    def templates(self):
+        code = (FOLDER / "js/templates.js").read_text(encoding="utf-8")
+        body = code[code.index("export const TEMPLATES = ["):]
+        return {part.split('"', 1)[0]: part for part in re.split(r'\n    id: "', body)[1:]}
+
+    def test_everything_a_template_uses_exists(self):
+        code = (FOLDER / "js/data.js").read_text(encoding="utf-8")
+        ready = (FOLDER / "js/ready.js").read_text(encoding="utf-8")
+        groups = set(re.findall(r'\["(\w+)", "', re.search(
+            r"TEMPLATE_GROUPS = (.*?);", (FOLDER / "js/templates.js").read_text(encoding="utf-8")).group(1)))
+        songs = {s[0] for s in self.songs()}
+        known = set(re.findall(r'"([^"\n]+)"', code))
+        used = {}
+        for name, part in self.templates().items():
+            used[name] = re.search(r'group: "(\w+)"', part).group(1)
+            self.assertIn(re.search(r'song: "(m\d\d)"', part).group(1), songs, name)
+            looks = set(re.findall(r'look: "([^"]+)"', part))
+            noises = set(re.findall(r'R\.noise\((?:\w+ \? )?"([^"]+)"', part))
+            effects = set(re.findall(r'R\.tint\("([^"]+)"', part))
+            stickers = set(re.findall(r'R\.stick\("([^"]+)"', part))
+            self.assertEqual((looks | noises | effects | stickers) - known, set(), name)
+            joins = re.search(r"joins: \[(.*?)\]", part)
+            self.assertEqual(set(re.findall(r'"(\w+)"', joins.group(1) if joins else "")) - known, set(), name)
+        self.assertEqual(set(used.values()), groups)
+        fonts = re.search(r"const F = \{(.*?)\};", (FOLDER / "js/templates.js").read_text(encoding="utf-8")).group(1)
+        self.assertEqual(set(re.findall(r'"([^"]+)"', fonts)) - known, set())
+        self.assertEqual(set(re.findall(r'R\.noise\("([^"]+)"', ready)) - known, set())
+
+    def test_every_template_has_a_picture(self):
+        self.assertEqual({f"{name}.webp" for name in self.templates()}, {p.name for p in (FOLDER / "ready").iterdir()})
+        shown = re.findall(r"core/cut/ready/(\w+)\.webp", self.page())
+        self.assertEqual(len(shown), 5)
+        for name in shown:
+            self.assertTrue((FOLDER / "intro" / f"t-{name}.mp4").is_file(), name)
+        self.client.force_login(self.member)
+        self.assertIn("/media/cut-ready/", self.client.get("/cut/studio/").content.decode())
 
     def test_home_card_opens_the_intro_or_the_editor(self):
         def card():

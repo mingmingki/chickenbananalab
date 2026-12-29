@@ -75,7 +75,7 @@ export class Look {
 // ---- moments of the finished film, to be looked at
 /** Only the films and photos: words, shapes, stickers and what already covers something would be in the way. */
 const bare = p => { const q = copy(p), k = c => { c.sound = false; delete c.back; }; q.titles = []; q.sounds = []; q.layers = q.layers.filter(l => isFilm(l.clip) && l.clip.kind !== "color" && !isOwn(mediaOf(p, l.clip.media) || { path: "" })); q.clips.forEach(k); q.layers.forEach(l => k(l.clip)); return q; };
-class Film {
+export class Film {
   constructor(app, p, w, h) { this.p = p; this.w = w; this.h = h; this.canvas = board(w, h); this.painter = new Painter(this.canvas, { keep: true, tables: id => app.tables.get(id) }); this.pics = new Pictures(this.painter, app.lib); this.pics.media = id => mediaOf(p, id); this.pl = places(p); this.long = filmSeconds(p); this.px = new Uint8Array(w * h * 4); this.app = app; this.n = 0; }
   static async make(app, p, w, h, signal) { const f = new Film(app, p, w, h); f.calm = app.lib.calm; app.lib.calm = true; try { f.pics.extra = await extra(app, f.painter, p, signal); } catch (e) { f.close(); throw e; } return f; }
   async at(t) { const l = onScreen(this.p, t, this.pl); await Promise.all(l.map(([c, at]) => this.pics.exact(c, at).catch(() => {}))); this.painter.frame(this.p, t, (c, at) => this.pics.now(c, at), { places: this.pl, last: true }); if (++this.n % 30 === 0) this.pics.sweep(new Set(l.map(x => x[0].id)), 0); return this.canvas; }

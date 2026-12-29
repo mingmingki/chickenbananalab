@@ -1,0 +1,325 @@
+{
+ "drop": {
+  "p": [
+   "train/19",
+   "train/14",
+   "w-crane/12",
+   "w-building-facade/11",
+   "train/08",
+   "coffee/15",
+   "airplane-window/07",
+   "mountain/08",
+   "beach-waves/11",
+   "train/15",
+   "w-construction/11",
+   "w-building-facade/06",
+   "train/00",
+   "mountain/17"
+  ],
+  "w": {}
+ },
+ "rank": {
+  "p": [
+   "breakfast/12",
+   "breakfast/04",
+   "breakfast/11",
+   "breakfast/18",
+   "breakfast/01"
+  ],
+  "w": {
+   "title": "아침 메뉴 TOP 5",
+   "lines": "소시지와 빵\n과일 한 그릇\n팬케이크\n크루아상\n달걀 프라이"
+  }
+ },
+ "workout": {
+  "p": [
+   "gym/01",
+   "gym/19",
+   "gym/07",
+   "gym/08",
+   "gym/16",
+   "gym/02",
+   "gym/17",
+   "gym/09",
+   "gym/10",
+   "gym/18",
+   "gym/03"
+  ],
+  "w": {}
+ },
+ "day": {
+  "p": [
+   "coffee/04",
+   "laptop-desk/00",
+   "coffee/16",
+   "breakfast/14",
+   "laptop-desk/01",
+   "laptop-desk/17",
+   "coffee/07",
+   "coffee/18",
+   "w-crane/01",
+   "breakfast/03",
+   "train/18",
+   "coffee/14"
+  ],
+  "w": {}
+ },
+ "cafe": {
+  "p": [
+   "coffee/01",
+   "cafe-dessert/02",
+   "coffee/14",
+   "cafe-dessert/03",
+   "coffee/13",
+   "cafe-dessert/01",
+   "coffee/15",
+   "cafe-dessert/04",
+   "coffee/10",
+   "cafe-dessert/05"
+  ],
+  "w": {}
+ },
+ "pet": {
+  "p": [
+   "dog/15",
+   "dog/04",
+   "dog/12",
+   "dog/18",
+   "dog/02",
+   "dog/13",
+   "dog/10",
+   "dog/17",
+   "dog/01",
+   "dog/14"
+  ],
+  "w": {}
+ },
+ "sea": {
+  "p": [
+   "beach-waves/03",
+   "beach-waves/14",
+   "beach-waves/08",
+   "beach-waves/19",
+   "airplane-window/14",
+   "beach-waves/06",
+   "beach-waves/07",
+   "beach-waves/05",
+   "beach-waves/01",
+   "beach-waves/18",
+   "beach-waves/00",
+   "beach-waves/11",
+   "beach-waves/09"
+  ],
+  "w": {
+   "title": "바다 여행",
+   "lines": "아침 바다\n파도 소리\n해 지는 곳",
+   "end": "또 올게, 바다"
+  }
+ },
+ "sky": {
+  "p": [
+   "mountain/01",
+   "airplane-window/03",
+   "mountain/15",
+   "mountain/08",
+   "mountain/17",
+   "mountain/10",
+   "mountain/16",
+   "mountain/11",
+   "mountain/09"
+  ],
+  "w": {
+   "place": "산과 호수 · 2026"
+  }
+ },
+ "memory": {
+  "p": [
+   "train/17",
+   "beach-waves/13",
+   "wedding/04",
+   "mountain/02",
+   "train/18",
+   "w-crane/01",
+   "beach-waves/16",
+   "coffee/11",
+   "wedding/08",
+   "mountain/16",
+   "beach-waves/01",
+   "coffee/08"
+  ],
+  "w": {}
+ },
+ "taste": {
+  "p": [
+   "noodles/03",
+   "noodles/01",
+   "noodles/09",
+   "noodles/00",
+   "noodles/02",
+   "noodles/13",
+   "noodles/05",
+   "cooking-kitchen/11",
+   "noodles/08",
+   "breakfast/00",
+   "noodles/04"
+  ],
+  "w": {
+   "menu": "새우 볶음면",
+   "lines": "새우가 통째로 들어가요\n면이 이렇게 쫄깃해요\n이건 꼭 시키세요"
+  }
+ },
+ "recipe": {
+  "p": [
+   "cooking-kitchen/10",
+   "cooking-kitchen/06",
+   "cooking-kitchen/05",
+   "cooking-kitchen/17",
+   "noodles/06"
+  ],
+  "w": {
+   "lines": "채소를 먹기 좋게 썰어요\n면을 8분 동안 삶아요\n소스를 약한 불에 끓여요\n버섯을 볶아 곁들여요"
+  }
+ },
+ "birthday": {
+  "p": [
+   "dog/06",
+   "wedding/02",
+   "cafe-dessert/03",
+   "breakfast/05",
+   "dog/15",
+   "cafe-dessert/02",
+   "dog/13",
+   "breakfast/04",
+   "dog/04",
+   "cafe-dessert/05"
+  ],
+  "w": {
+   "name": "콩이",
+   "end": "우리에게 와 줘서 고마워"
+  }
+ },
+ "wedding": {
+  "p": [
+   "wedding/06",
+   "wedding/10",
+   "wedding/01",
+   "wedding/02",
+   "wedding/12",
+   "wedding/00",
+   "wedding/09",
+   "wedding/11",
+   "wedding/04"
+  ],
+  "w": {}
+ },
+ "launch": {
+  "p": [
+   "w-headphones/02",
+   "w-headphones/01",
+   "w-headphones/10",
+   "w-headphones/00",
+   "w-headphones/04",
+   "w-headphones/12"
+  ],
+  "w": {
+   "lines": "귀에 가볍게 닿습니다\n밖에서도 오래 씁니다\n소리는 또렷하게"
+  }
+ },
+ "shop": {
+  "p": [
+   "noodles/13",
+   "noodles/03",
+   "cooking-kitchen/01",
+   "breakfast/00",
+   "cooking-kitchen/11",
+   "noodles/01",
+   "coffee/15",
+   "breakfast/07",
+   "cooking-kitchen/14",
+   "noodles/05",
+   "coffee/14"
+  ],
+  "w": {}
+ },
+ "site": {
+  "p": [
+   "w-construction/01",
+   "w-construction/00",
+   "w-construction/15",
+   "w-building-facade/05",
+   "w-scaffolding/01",
+   "w-living-room/07",
+   "w-construction/13",
+   "w-construction/19",
+   "w-construction/18"
+  ],
+  "w": {}
+ },
+ "change": {
+  "p": [
+   "cooking-kitchen/07",
+   "noodles/06",
+   "coffee/12",
+   "coffee/14",
+   "cooking-kitchen/03",
+   "breakfast/11"
+  ],
+  "w": {
+   "title": "재료가 요리로",
+   "sub": "만들기 전과 만든 후",
+   "end": "다음엔 무엇을 만들까요?"
+  }
+ },
+ "news": {
+  "p": [
+   "w-building-facade/11",
+   "laptop-desk/00",
+   "w-building-facade/03",
+   "laptop-desk/08",
+   "laptop-desk/17",
+   "w-building-facade/13"
+  ],
+  "w": {}
+ },
+ "newyear": {
+  "p": [
+   "w-fireworks/02",
+   "w-fireworks/04",
+   "mountain/09",
+   "w-fireworks/14",
+   "beach-waves/05",
+   "w-fireworks/08",
+   "w-fireworks/05",
+   "w-fireworks/11"
+  ],
+  "w": {}
+ },
+ "grow": {
+  "p": [
+   "w-baby/03",
+   "w-baby/08",
+   "w-baby/02",
+   "w-baby/13",
+   "w-baby/19",
+   "w-baby/05",
+   "w-baby/14",
+   "w-baby/17"
+  ],
+  "w": {
+   "lines": "처음 만난 날\n손바닥만 한 두 발\n꽃 구경 간 날\n첫 신발\n바다에 간 날"
+  }
+ },
+ "winter": {
+  "p": [
+   "w-snow/02",
+   "w-christmas/02",
+   "w-snow/17",
+   "w-christmas/09",
+   "w-snow/05",
+   "w-christmas/07",
+   "w-snow/19",
+   "w-christmas/11"
+  ],
+  "w": {}
+ }
+}

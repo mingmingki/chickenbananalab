@@ -293,8 +293,10 @@ export function linesOf(words, longest, seconds = 5, pause = 0.5) {
 }
 
 // ---- taking stretches of time out (silence) --------------------------------
-/** `cuts` are [from, to] in film time. Everything above keeps its place in what is said; music plays on. */
-export function takeOut(p, cuts) {
+/** A text without some of its words. New lines stay where they are. */
+export const without = (s, drop) => { let n = 0; return s.split("\n").map(l => wordsOf(l).filter(() => !drop.has(n++)).join(" ")).filter(Boolean).join("\n"); };
+/** `cuts` are [from, to] in film time. Everything above keeps its place in what is said; music plays on. `drop`: words of subtitles that go away with them, { id: Set of numbers }. */
+export function takeOut(p, cuts, drop = {}) {
   const old = copy(p), list = []; for (const [a, b] of cuts.slice().sort((x, y) => x[0] - y[0])) { const s = frameTime(p, a), e = frameTime(p, b), n = list[list.length - 1]; if (n && s - n[1] < 0.1) n[1] = Math.max(n[1], e); else if (e - s > 0.05) list.push([s, e]); }
   const gone = [];
   for (const [a, b] of list.reverse()) {
@@ -305,10 +307,12 @@ export function takeOut(p, cuts) {
     }
   }
   lastJoin(p); gone.sort((x, y) => x[0] - y[0]); const at = t => { let less = 0; for (const [a, b] of gone) { if (t >= b) less += b - a; else if (t > a) return a - less; else break; } return tick(t - less); };
-  const stretch = (start, end) => [at(start), at(end)];
-  p.titles = p.titles.flatMap(t => { const [a, b] = stretch(t.start, titleEnd(t)); if (b - a < 0.15) return []; const w = t.words.map(x => at(t.start + x) - a); return [{ ...t, start: a, seconds: tick(b - a), words: w }]; });
-  p.layers = p.layers.flatMap(l => { const [a, b] = stretch(l.start, layerEnd(l)); if (b - a < 0.15) return []; if (isStill(l.clip)) { l.clip.to = l.clip.from + (b - a); return [{ ...l, start: a }]; } return [{ ...l, start: a }]; });
-  p.sounds = p.sounds.map(s => ({ ...s, start: s.voice ? at(s.start) : s.start })); p.marks = [...new Set(p.marks.map(at))].sort((a, b) => a - b); part(p); settle(p); return gone.reduce((n, [a, b]) => n + b - a, 0) || filmSeconds(old) - filmSeconds(p);
+  const stretch = (start, end) => [at(start), at(end)], left = (a, b) => { const l = []; for (const [x, y] of gone) { if (y <= a || x >= b) continue; if (x - a > 0.05) l.push([a, x]); a = Math.max(a, y); } if (b - a > 0.05) l.push([a, b]); return l; };
+  p.titles = p.titles.flatMap(t => { const [a, b] = stretch(t.start, titleEnd(t)); if (b - a < 0.15) return []; const all = wordsOf(t.text), known = all.length === t.words.length, off = known && drop[t.id]; if (off && all.every((_, i) => off.has(i))) return []; const w = t.words.filter((_, i) => !off || !off.has(i)).map(x => Math.max(0, at(t.start + x) - a)); return [{ ...t, text: off ? without(t.text, off) : t.text, start: a, seconds: tick(b - a), words: w }]; });
+  p.layers = p.layers.flatMap(l => { const [a, b] = stretch(l.start, layerEnd(l)); if (b - a < 0.15) return []; if (isStill(l.clip)) { l.clip.to = l.clip.from + (b - a); return [{ ...l, start: a }]; } const m = left(l.start, layerEnd(l)); if (m.length === 1 && m[0][1] - m[0][0] > clipSeconds(l.clip) - 0.02) return [{ ...l, start: a }];
+    // A film above the main one: what covers everything and says nothing plays on and ends earlier, the others belong to the same moment and are cut as well.
+    const c = l.clip, talks = c.sound && c.volume > 0 && mediaOf(p, c.media)?.sound; if (!talks && c.pose.size > 0.95 && !c.keys.length) { trimEnd(c, b - a - clipSeconds(c)); return [{ ...l, start: a }]; } return m.map(([x, y], i) => { let k = c; if (y < layerEnd(l) - 0.02) k = halves(k, tick(y - l.start))[0]; if (x > l.start + 0.02) k = halves(k, tick(x - l.start))[1]; if (!i) k.id = c.id; else if (k.id === c.id) k = { ...copy(k), id: uid() }; return { ...l, start: at(x), clip: k }; }); });
+  p.sounds = p.sounds.flatMap(s => { if (!s.voice) return [s]; const e = soundEnd(s), m = left(s.start, e); return m.map(([x, y], i) => ({ ...copy(s), id: i ? uid() : s.id, start: at(x), from: s.from + (x - s.start) * s.speed, to: Math.min(s.to, s.from + (y - s.start) * s.speed), fadeIn: x > s.start + 0.01 ? 0.02 : s.fadeIn, fadeOut: y < e - 0.01 ? 0.02 : s.fadeOut })); }); p.marks = [...new Set(p.marks.map(at))].sort((a, b) => a - b); part(p); settle(p); return gone.reduce((n, [a, b]) => n + b - a, 0) || filmSeconds(old) - filmSeconds(p);
 }
 
 // ---- stickers, finished scenes and styles -----------------------------------
@@ -382,7 +386,10 @@ export class Doc extends EventTarget {
   live(f) { if (this.held == null) this.begin(); this.p = JSON.parse(this.held); const before = copy(this.p); const r = f(this.p); if (r !== false) follow(this.p, before, r instanceof Set ? r : undefined); this.tell("live"); }
   end() { const h = this.held; this.held = null; if (h == null) return; settle(this.p); if (JSON.stringify(this.p) !== h) { this.undos.push(h); this.redos = []; this.dirty = true; this.last = null; } this.tell("change"); }
   cancel() { if (this.held != null) { this.p = JSON.parse(this.held); this.held = null; this.tell("change"); } }
-  undo() { if (!this.undos.length) return false; this.redos.push(JSON.stringify(this.p)); this.p = JSON.parse(this.undos.pop()); this.last = null; this.dirty = true; this.tell("change"); return true; }
-  redo() { if (!this.redos.length) return false; this.undos.push(JSON.stringify(this.p)); this.p = JSON.parse(this.redos.pop()); this.last = null; this.dirty = true; this.tell("change"); return true; }
+  /** What does not change the film is no step of its own and stays when steps are taken back. */
+  aside(f) { f(this.p); this.dirty = true; this.tell("change"); }
+  turn(s) { const q = JSON.parse(s); if (this.p.post) q.post = this.p.post; this.p = q; }
+  undo() { if (!this.undos.length) return false; this.redos.push(JSON.stringify(this.p)); this.turn(this.undos.pop()); this.last = null; this.dirty = true; this.tell("change"); return true; }
+  redo() { if (!this.redos.length) return false; this.undos.push(JSON.stringify(this.p)); this.turn(this.redos.pop()); this.last = null; this.dirty = true; this.tell("change"); return true; }
   tell(n) { this.dispatchEvent(new Event(n)); }
 }

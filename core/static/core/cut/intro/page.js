@@ -1,6 +1,6 @@
 // 소개 화면: 보이는 예시 영상만 돌리고, 앱 안의 브라우저에서는 다른 브라우저로 안내한다.
 (function () {
-  var films = [].slice.call(document.querySelectorAll('.ci-six video'));
+  var films = [].slice.call(document.querySelectorAll('.ci-six video,.ci-tall video'));
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm || !window.IntersectionObserver) {
     films.forEach(function (v) { v.controls = true; });

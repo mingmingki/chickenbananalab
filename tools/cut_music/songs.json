@@ -1,0 +1,702 @@
+[
+ {
+  "id": "m01",
+  "name": "햇살 산책",
+  "group": "bright",
+  "bpm": 112,
+  "key": "C major",
+  "say": "bright cheerful acoustic pop, strummed acoustic guitar, ukulele, hand claps, light drums, warm bass, happy morning walk, everyday vlog background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m02",
+  "name": "주말 아침",
+  "group": "bright",
+  "bpm": 104,
+  "key": "G major",
+  "say": "sunny indie folk pop, fingerpicked acoustic guitar, glockenspiel, brushed drums, whistling synth lead, relaxed weekend mood, cafe vlog background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m03",
+  "name": "카페 한 잔",
+  "group": "bright",
+  "bpm": 96,
+  "key": "F major",
+  "say": "cozy bossa nova, nylon guitar, soft rhodes piano, upright bass, light shaker and rim clicks, gentle coffee shop background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m04",
+  "name": "집 꾸미기",
+  "group": "bright",
+  "bpm": 108,
+  "key": "D major",
+  "say": "playful light pop, pizzicato strings, soft piano, finger snaps, round bass, crisp drums, home and lifestyle video background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m05",
+  "name": "요리하는 날",
+  "group": "bright",
+  "bpm": 118,
+  "key": "B-flat major",
+  "say": "cheerful gypsy swing jazz, acoustic rhythm guitar, clarinet melody, upright bass, brushed snare, cooking show background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m06",
+  "name": "우리 강아지",
+  "group": "bright",
+  "bpm": 120,
+  "key": "A major",
+  "say": "cute happy pop, ukulele, toy piano, marimba, light claps and kick drum, funny pet video background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m07",
+  "name": "창가의 피아노",
+  "group": "calm",
+  "bpm": 72,
+  "key": "C major",
+  "say": "gentle solo piano, soft felt piano, intimate room sound, slow tender melody, calm and warm, reflective background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m08",
+  "name": "느린 오후",
+  "group": "calm",
+  "bpm": 80,
+  "key": "G major",
+  "say": "calm acoustic guitar duet, soft fingerpicking, warm pads, no drums, peaceful afternoon, relaxing background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m09",
+  "name": "밤 산책",
+  "group": "calm",
+  "bpm": 76,
+  "key": "E minor",
+  "say": "quiet ambient piano with soft synth pads and distant electric guitar swells, slow, night city walk, calm background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m10",
+  "name": "숲의 숨",
+  "group": "calm",
+  "bpm": 65,
+  "key": "D major",
+  "say": "peaceful ambient, warm evolving pads, soft bells, airy flute, gentle harp, meditation and nature background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m11",
+  "name": "비 오는 날",
+  "group": "calm",
+  "bpm": 70,
+  "key": "A minor",
+  "say": "melancholic calm piano and cello, soft room reverb, slow tempo, rainy day, gentle emotional background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m12",
+  "name": "별 헤는 밤",
+  "group": "calm",
+  "bpm": 68,
+  "key": "E-flat major",
+  "say": "dreamy lullaby, music box, soft piano, warm strings pad, slow and tender, starry night background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m13",
+  "name": "새벽 작업",
+  "group": "lofi",
+  "bpm": 78,
+  "key": "F major",
+  "say": "lo-fi hip hop, mellow electric piano chords, soft dusty drums, round bass, vinyl warmth, relaxed study background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m14",
+  "name": "라디오 켜고",
+  "group": "lofi",
+  "bpm": 84,
+  "key": "D minor",
+  "say": "jazzy lo-fi hip hop, warm rhodes chords, muted trumpet melody, swinging boom bap drums, upright bass, relaxed background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m15",
+  "name": "공부 두 시간",
+  "group": "lofi",
+  "bpm": 74,
+  "key": "B-flat major",
+  "say": "chillhop, soft nylon guitar loop, lazy drums, sub bass, gentle bells, focused study background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m16",
+  "name": "버스 창밖",
+  "group": "lofi",
+  "bpm": 88,
+  "key": "E minor",
+  "say": "chill lo-fi beat, clean electric guitar with chorus, warm pads, laid back drums, deep bass, commuting vlog background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m17",
+  "name": "막차",
+  "group": "lofi",
+  "bpm": 72,
+  "key": "C minor",
+  "say": "late night lo-fi, dark mellow piano, slow dusty drums, warm sub bass, tape saturation, lonely city background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m18",
+  "name": "달려",
+  "group": "up",
+  "bpm": 128,
+  "key": "A minor",
+  "say": "energetic electro house, punchy four on the floor kick, plucky synth lead, side chained pads, big drop, workout and sports background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m19",
+  "name": "금요일 밤",
+  "group": "up",
+  "bpm": 116,
+  "key": "B minor",
+  "say": "funky nu disco, slap bass, rhythm guitar, bright brass stabs, tight drums, feel good party background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m20",
+  "name": "점프",
+  "group": "up",
+  "bpm": 140,
+  "key": "E minor",
+  "say": "high energy pop punk rock, distorted electric guitars, driving bass, fast drums, action sports background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m21",
+  "name": "네온 거리",
+  "group": "up",
+  "bpm": 104,
+  "key": "F-sharp minor",
+  "say": "retro synthwave, analog arpeggio, gated drums, warm bass, soaring synth lead, night drive background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m22",
+  "name": "여름 파티",
+  "group": "up",
+  "bpm": 124,
+  "key": "G major",
+  "say": "uplifting tropical house, marimba pluck lead, bright piano chords, airy synths, bouncy bass, summer party background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m23",
+  "name": "골목 비트",
+  "group": "up",
+  "bpm": 94,
+  "key": "D minor",
+  "say": "confident boom bap hip hop, chopped piano loop, hard drums, deep bass, scratches, street style background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m24",
+  "name": "쇼츠 한 방",
+  "group": "up",
+  "bpm": 150,
+  "key": "C minor",
+  "say": "modern trap beat, heavy 808 bass, crisp hi hat rolls, dark bell melody, short video hype background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m25",
+  "name": "새 제품",
+  "group": "work",
+  "bpm": 118,
+  "key": "D major",
+  "say": "modern corporate, muted electric guitar pulses, piano, soft synth pads, steady drums, optimistic and confident, product introduction background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m26",
+  "name": "회사 소개",
+  "group": "work",
+  "bpm": 110,
+  "key": "C major",
+  "say": "inspiring corporate, piano motif, warm strings, light percussion, gradual build, trustworthy and hopeful, company profile background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m27",
+  "name": "기술 이야기",
+  "group": "work",
+  "bpm": 120,
+  "key": "E minor",
+  "say": "minimal technology electronic, clean synth arpeggios, soft kick, subtle glitch percussion, deep bass, innovation explainer background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m28",
+  "name": "차분한 설명",
+  "group": "work",
+  "bpm": 100,
+  "key": "F major",
+  "say": "soft minimal tutorial background, mellow marimba and muted plucks, light shaker, warm pad, unobtrusive explainer music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m29",
+  "name": "현장의 하루",
+  "group": "work",
+  "bpm": 108,
+  "key": "G major",
+  "say": "steady motivational pop rock, clean electric guitars, solid drums, warm bass, piano accents, hard working people documentary background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m30",
+  "name": "발표 시작",
+  "group": "work",
+  "bpm": 126,
+  "key": "A major",
+  "say": "upbeat event opener, bright synth chords, claps, energetic drums, rising build and drop, conference opening background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m31",
+  "name": "큰 문",
+  "group": "grand",
+  "bpm": 90,
+  "key": "D minor",
+  "say": "epic cinematic orchestra, powerful brass, driving string ostinato, huge taiko drums, heroic theme, movie trailer background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m32",
+  "name": "정상에서",
+  "group": "grand",
+  "bpm": 80,
+  "key": "C major",
+  "say": "uplifting orchestral, soaring strings, french horns, timpani, piano, triumphant slow build, aerial landscape background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m33",
+  "name": "새벽의 기사",
+  "group": "grand",
+  "bpm": 100,
+  "key": "G minor",
+  "say": "heroic fantasy adventure orchestra, bold horns melody, marching snare, fast strings, choir-like pads, game background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m34",
+  "name": "우주로",
+  "group": "grand",
+  "bpm": 85,
+  "key": "B minor",
+  "say": "cinematic space ambient, deep synth bass, slow orchestral swell, shimmering arpeggios, vast and mysterious, science documentary background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m35",
+  "name": "마지막 승부",
+  "group": "grand",
+  "bpm": 140,
+  "key": "E minor",
+  "say": "intense hybrid trailer, distorted synth bass, aggressive percussion, staccato strings, braams, sports final background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m36",
+  "name": "고마워요",
+  "group": "touch",
+  "bpm": 74,
+  "key": "A-flat major",
+  "say": "emotional piano and strings ballad, tender melody, gentle build, warm and grateful, wedding and family video background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m37",
+  "name": "졸업",
+  "group": "touch",
+  "bpm": 82,
+  "key": "D major",
+  "say": "nostalgic acoustic, piano and acoustic guitar, soft strings, light drums entering later, graduation and memories background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m38",
+  "name": "오래된 사진",
+  "group": "touch",
+  "bpm": 66,
+  "key": "F major",
+  "say": "sentimental slow waltz, solo violin and piano, warm vintage tone, old photographs, touching background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m39",
+  "name": "다시 한 걸음",
+  "group": "touch",
+  "bpm": 92,
+  "key": "E major",
+  "say": "hopeful cinematic pop, piano, swelling strings, soft electronic drums, building to an uplifting climax, overcoming and hope background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m40",
+  "name": "살금살금",
+  "group": "fun",
+  "bpm": 104,
+  "key": "C minor",
+  "say": "sneaky comedy, pizzicato strings, bassoon, tiptoe rhythm, finger snaps, muted trumpet, mischievous background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m41",
+  "name": "우당탕",
+  "group": "fun",
+  "bpm": 138,
+  "key": "F major",
+  "say": "fast slapstick comedy, tuba, xylophone, banjo, circus drums, silly chase, funny video background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m42",
+  "name": "엉뚱한 하루",
+  "group": "fun",
+  "bpm": 112,
+  "key": "G major",
+  "say": "quirky playful, kazoo-like synth, ukulele, wood blocks, tuba bass, goofy and light, variety show background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m43",
+  "name": "오락실",
+  "group": "fun",
+  "bpm": 132,
+  "key": "C major",
+  "say": "retro 8-bit chiptune, square wave melody, fast arpeggios, noise drums, cheerful arcade game background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m44",
+  "name": "사건의 밤",
+  "group": "dark",
+  "bpm": 78,
+  "key": "D minor",
+  "say": "dark investigation, low pulsing bass, sparse piano notes, ticking percussion, tense strings, true crime documentary background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m45",
+  "name": "숨소리",
+  "group": "dark",
+  "bpm": 60,
+  "key": "C minor",
+  "say": "horror ambient, eerie drones, dissonant strings, distant metallic sounds, slow creeping tension, scary story background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m46",
+  "name": "카운트다운",
+  "group": "dark",
+  "bpm": 120,
+  "key": "A minor",
+  "say": "suspense thriller, ticking clock, staccato strings, pulsing synth bass, rising tension, quiz and countdown background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m47",
+  "name": "바다 가는 길",
+  "group": "trip",
+  "bpm": 106,
+  "key": "E major",
+  "say": "breezy surf indie pop, jangly electric guitars, tambourine, warm bass, sunny road trip, travel vlog background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m48",
+  "name": "하늘 위에서",
+  "group": "trip",
+  "bpm": 100,
+  "key": "A major",
+  "say": "uplifting travel, airy electronic pop, bright plucks, wide pads, driving drums, drone footage background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m49",
+  "name": "한옥 마당",
+  "group": "trip",
+  "bpm": 72,
+  "key": "G major",
+  "say": "peaceful traditional Korean style, gayageum plucks, daegeum flute, soft janggu percussion, warm ambient pads, palace and hanok background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ },
+ {
+  "id": "m50",
+  "name": "첫눈",
+  "group": "trip",
+  "bpm": 96,
+  "key": "F major",
+  "say": "warm Christmas winter, sleigh bells, celesta, soft piano, jazz brushes, cozy strings, holiday background music, clean professional mix, instrumental, no vocals",
+  "len": 120,
+  "seeds": [
+   101,
+   102,
+   103
+  ]
+ }
+]

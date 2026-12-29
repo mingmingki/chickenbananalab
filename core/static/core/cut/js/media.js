@@ -30,8 +30,9 @@ class OldEar {
 
 /** One file with everything that is needed to read it. */
 class Asset {
-  constructor(m, blob) { this.m = m; this.id = m.id; this.blob = blob; this.kind = m.kind; this.turn = 0; this.pieces = new Map(); this.open = this.load(); this.open.catch(() => {}); }
+  constructor(m, blob, song) { this.m = m; this.id = m.id; this.blob = blob; this.song = song || null; this.kind = m.kind; this.turn = 0; this.pieces = new Map(); this.open = this.load(); this.open.catch(() => {}); }
   async load() {
+    if (this.song) { const { root, parts } = this.song; await root.open; this.root = root; let at = 0; this.parts = parts.map(([a, z]) => { const p = { a: Math.round(a * RATE), at, n: Math.round((z - a) * RATE) }; at += p.n; return p; }); this.length = at / RATE; return this; }
     if (this.kind === "photo") { const i = await createImageBitmap(this.blob, { imageOrientation: "from-image" }).catch(() => this.drawn()); if (!i) throw new Trouble("이 사진 형식은 이 브라우저에서 열 수 없습니다. JPG나 PNG로 바꿔 주세요."); this.width = i.width; this.height = i.height; const k = 4096 / Math.max(i.width, i.height); this.image = k < 1 ? await createImageBitmap(i, { resizeWidth: Math.round(i.width * k), resizeHeight: Math.round(i.height * k), resizeQuality: "high" }) : i; return this; }
     this.input = new Input({ formats: ALL_FORMATS, source: new BlobSource(this.blob, { maxCacheSize: 24 * 1024 * 1024 }) }); let ok = await this.input.canRead().catch(() => false);
     if (ok) {
@@ -43,7 +44,7 @@ class Asset {
     return this;
   }
   drawn() { return new Promise(ok => { const u = URL.createObjectURL(this.blob), i = new Image(); i.onload = () => { const w = i.naturalWidth || 1024, h = i.naturalHeight || 1024, c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(i, 0, 0, w, h); URL.revokeObjectURL(u); ok(createImageBitmap(c)); }; i.onerror = () => { URL.revokeObjectURL(u); ok(null); }; i.src = u; }); }
-  get hasSound() { return !!(this.audio || this.whole); }
+  get hasSound() { return !!(this.audio || this.whole || this.root); }
   async rate() { if (!this.video) return 0; const s = await quiet(this.video.computePacketStats(120)); return s ? Math.round(s.averagePacketRate * 100) / 100 : 30; }
 
   // ---- sound as numbers: two sides, 48,000 a second, in pieces of two seconds
@@ -53,7 +54,7 @@ class Asset {
   }
   ready(i) { const p = this.pieces.get(i); if (p?.d) { p.used = performance.now(); return p.d; } return null; }
   async make(i) {
-    const L = new Float32Array(PIECE), R = new Float32Array(PIECE), a = (i * PIECE) / RATE, b = a + PIECE / RATE; if (i < 0) return [L, R]; let hz, l, r, base;
+    const L = new Float32Array(PIECE), R = new Float32Array(PIECE), a = (i * PIECE) / RATE, b = a + PIECE / RATE; if (i < 0) return [L, R]; if (this.root) return this.joined(i * PIECE, L, R); let hz, l, r, base;
     if (this.whole) { hz = this.whole.sampleRate; l = this.whole.getChannelData(0); r = this.whole.numberOfChannels > 1 ? this.whole.getChannelData(1) : l; base = 0; }
     else if (this.audio) {
       hz = this.hz; const from = Math.max(0, a - 0.02), n = Math.ceil((b - from + 0.04) * hz); l = new Float32Array(n); r = new Float32Array(n); base = from; this.sink = this.sink || new AudioBufferSink(this.audio);
@@ -62,6 +63,13 @@ class Asset {
     if (hz === RATE) { const s = Math.round((a - base) * hz); L.set(l.subarray(s, s + PIECE)); R.set(r.subarray(s, s + PIECE)); } else { const k = hz / RATE, s = (a - base) * hz, end = l.length - 2; for (let j = 0; j < PIECE; j++) { const x = s + j * k, q = Math.floor(x), f = x - q; if (q < 1 || q >= end) { if (q >= 0 && q < l.length) { L[j] = l[q]; R[j] = r[q]; } continue; } for (const [o, d] of [[L, l], [R, r]]) { const p0 = d[q - 1], p1 = d[q], p2 = d[q + 1], p3 = d[q + 2]; o[j] = p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0))); } } }
     return [L, R];
   }
+  /** Music that was given another length: its parts one after the other. At a joint both sides are heard for a thirtieth of a second. */
+  async joined(from, L, R) {
+    const X = 800, l = this.parts, n = L.length; for (let k = 0; k < l.length; k++) {
+      const p = l[k], a = Math.max(from, p.at - (k ? X : 0)), z = Math.min(from + n, p.at + p.n + (k + 1 < l.length ? X : 0)), m = z - a; if (m <= 0) continue; const x = new Float32Array(m), y = new Float32Array(m), s = p.a + a - p.at; if (s + m <= 0) continue; await this.root.pcm(Math.max(0, s), m - Math.max(0, -s), x, y, Math.max(0, -s));
+      for (let i = 0; i < m; i++) { const t = a + i, u = k ? (t - p.at + X) / (2 * X) : 1, v = k + 1 < l.length ? (p.at + p.n + X - t) / (2 * X) : 1, g = (u < 1 ? Math.sin(u * 1.5707963) : 1) * (v < 1 ? Math.sin(v * 1.5707963) : 1); L[t - from] += x[i] * g; R[t - from] += y[i] * g; }
+    } return [L, R];
+  }
   /** Copies `n` numbers from place `at` into L and R. Waits for what is not there yet. */
   async pcm(at, n, L, R, off = 0) { const a = Math.floor(at / PIECE), b = Math.floor((at + n - 1) / PIECE); for (let i = a; i <= b; i++) { const d = this.ready(i) || (await this.piece(i)), s = i * PIECE, lo = Math.max(at, s), hi = Math.min(at + n, s + PIECE); L.set(d[0].subarray(lo - s, hi - s), off + lo - at); R.set(d[1].subarray(lo - s, hi - s), off + lo - at); } }
   close() { this.pieces.clear(); this.input?.dispose?.(); this.image?.close?.(); }
@@ -69,14 +77,17 @@ class Asset {
 
 /** All files that are open, and the queue that makes small pictures and waves of them. */
 export class Library extends EventTarget {
-  constructor(base, ver) { super(); this.base = base; this.ver = ver ? "?v=" + ver : ""; this.map = new Map(); this.jobs = []; this.looks = new Map(); this.waves = new Map(); this.lost = new Set(); }
+  constructor(base, ver, music) { super(); this.base = base; this.music = music || ""; this.songs = new Map(); this.ver = ver ? "?v=" + ver : ""; this.map = new Map(); this.jobs = []; this.looks = new Map(); this.waves = new Map(); this.lost = new Set(); }
   get(id) { return this.map.get(id); }
   /** Opens a file of a project: from memory, from this browser, or from the things that come with the program. */
   async ensure(m) {
     if (!m || m.kind === "table") return null; let a = this.map.get(m.id); if (a) return a.open.catch(() => null); let blob = null;
-    if (m.path.startsWith("cut:")) { const s = m.path.slice(4), u = s.startsWith("sticker/") ? "stickers/" + s.slice(8) + ".webp" : "sounds/" + (await import("@cut/data")).SOUNDS[s]?.[0]; blob = await fetch(this.base + u + this.ver).then(r => (r.ok ? r.blob() : null)).catch(() => null); } else blob = (await store.get("files", m.id).catch(() => null))?.blob || null;
-    a = this.map.get(m.id); if (a) return a.open.catch(() => null); if (!blob) { if (!this.lost.has(m.id)) { this.lost.add(m.id); this.tell("lost"); } return null; } a = new Asset(m, blob); this.map.set(m.id, a); const r = await a.open.catch(() => null); this.tell("open"); return r;
+    if (m.path.startsWith("cut:music/")) { const { planOf } = await import("@cut/music"), plan = planOf(m.path), root = plan && (await this.song(plan.id)); if (root) { a = this.map.get(m.id); if (a) return a.open.catch(() => null); a = new Asset(m, null, { root, parts: plan.parts }); this.map.set(m.id, a); this.lost.delete(m.id); const r = await a.open.catch(() => null); this.tell("open"); return r; } }
+    else if (m.path.startsWith("cut:")) { const s = m.path.slice(4), u = s.startsWith("sticker/") ? "stickers/" + s.slice(8) + ".webp" : "sounds/" + (await import("@cut/data")).SOUNDS[s]?.[0]; blob = await fetch(this.base + u + this.ver).then(r => (r.ok ? r.blob() : null)).catch(() => null); } else blob = (await store.get("files", m.id).catch(() => null))?.blob || null;
+    a = this.map.get(m.id); if (a) return a.open.catch(() => null); if (!blob) { if (!this.lost.has(m.id)) { this.lost.add(m.id); this.tell("lost"); } return null; } a = new Asset(m, blob); this.map.set(m.id, a); this.lost.delete(m.id); const r = await a.open.catch(() => null); this.tell("open"); return r;
   }
+  /** A piece of the music that comes with the program. All lengths of it are made out of one file. */
+  song(id) { let s = this.songs.get(id); if (!s) { s = fetch(this.music + id + ".m4a").then(r => (r.ok ? r.blob() : null)).then(async b => { if (!b) return null; const a = new Asset({ id: "song " + id, kind: "sound" }, b); await a.open; return a; }).catch(() => null).then(a => { if (!a) this.songs.delete(id); return a; }); this.songs.set(id, s); } return s; }
   /** Takes a new file. Gives the entry for the project; the copy for the next time is written behind. */
   async add(file, id = uid()) {
     const kind = kindOf(file); if (!kind) throw new Trouble("영상, 사진, 소리 파일만 넣을 수 있습니다."); const m = { id, kind, name: file.name.replace(/\.[^.]+$/, ""), path: "web:" + file.name, width: 0, height: 0, length: 0, rate: 0, sound: false, bytes: file.size, made: false }, a = new Asset(m, file); await a.open; Object.assign(m, { kind: a.kind, width: a.width || 0, height: a.height || 0, length: a.length || 0, sound: a.hasSound, rate: await a.rate() }); if (m.kind !== "photo" && !(m.length > 0.03)) throw new Trouble("길이를 알 수 없는 파일입니다."); this.map.set(id, a); this.lost.delete(id); this.keep(m, file); return m;

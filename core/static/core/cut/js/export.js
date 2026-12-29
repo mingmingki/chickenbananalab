@@ -4,7 +4,7 @@ import { Painter } from "@cut/gl";
 import { Pictures, onScreen } from "@cut/player";
 import { Mix } from "@cut/audio";
 import { RATE, Trouble } from "@cut/media";
-import { filmSize, filmSeconds, places, mediaOf } from "@cut/model";
+import { filmSize, filmSeconds, places, mediaOf, usedMedia, isOwn } from "@cut/model";
 import { loadFonts, loadFont } from "@cut/letters";
 
 export const SIZES = [[720, "720p", "작게 · 빨리"], [1080, "1080p", "선명하게"], [1440, "1440p", "더 선명하게"], [2160, "4K", "가장 크게"]];
@@ -16,10 +16,14 @@ export const aac = async () => { if (await canEncodeAudio("aac", { numberOfChann
 const rightRange = (_, meta) => { const c = meta?.decoderConfig, s = c?.colorSpace; if (s?.fullRange && /Apple/.test(navigator.vendor)) c.colorSpace = { primaries: s.primaries, transfer: s.transfer, matrix: s.matrix, fullRange: false }; };
 const buffer = (L, R) => { const b = new AudioBuffer({ numberOfChannels: 2, length: L.length, sampleRate: RATE }); b.copyToChannel(L, 0); b.copyToChannel(R, 1); return b; };
 
+/** Music, sounds and stickers of the program: what did not arrive before is asked for once more. Gives the ones that are still missing. */
+export async function bring(p, lib) { const used = usedMedia(p), l = p.media.filter(m => isOwn(m) && used.has(m.id)); await Promise.all(l.map(m => lib.ensure(m))); return l.filter(m => lib.lost.has(m.id)); }
+export const FAR = "음악이나 스티커를 받지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.";
+
 /** o: {short, fps, much, writable, from, to, extra, tables, on(progress 0…1), signal}. Gives a Blob, or nothing when `writable` was given. */
 export async function makeFilm(p, lib, o) {
   const [W, H] = filmSize(p, o.short), fps = o.fps || p.rate, a0 = o.from || 0, end = Math.min(filmSeconds(p), o.to || Infinity), long = end - a0; if (!(long > 0)) throw new Trouble("내보낼 내용이 없습니다."); if (!(await canMake(p, o.short, fps))) throw new Trouble(o.short > 1080 ? "이 기기에서는 이 크기로 만들 수 없습니다. 1080p로 해 보세요." : "이 브라우저에서는 영상을 만들 수 없습니다. 크롬이나 엣지 최신 버전에서 열어 주세요.");
-  const lost = p.media.filter(m => lib.lost.has(m.id)); if (lost.length && !o.anyway) throw Object.assign(new Trouble(`파일을 찾을 수 없습니다: ${lost.slice(0, 3).map(m => m.name).join(", ")}`), { lost });
+  if ((await bring(p, lib)).length && !o.anyway) throw new Trouble(FAR); const lost = p.media.filter(m => lib.lost.has(m.id) && !isOwn(m)); if (lost.length && !o.anyway) throw Object.assign(new Trouble(`파일을 찾을 수 없습니다: ${lost.slice(0, 3).map(m => m.name).join(", ")}`), { lost });
   await loadFont(""); await loadFonts(p); const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H; const painter = new Painter(canvas, { keep: false, tables: o.tables }), pics = new Pictures(painter, lib); pics.media = id => mediaOf(p, id); if (o.extra) pics.extra = await o.extra(painter, p, o.signal);
   const target = o.writable ? new StreamTarget(o.writable, { chunked: true, chunkSize: 8 << 20 }) : new BufferTarget(), out = new Output({ format: new Mp4OutputFormat({ fastStart: o.writable ? false : "in-memory" }), target }), video = new CanvasSource(canvas, { codec: "avc", bitrate: bitrate(W, H, fps, o.much), keyFrameInterval: 2, latencyMode: "quality", onEncodedPacket: rightRange }), mix = new Mix(p, lib); let audio = null;
   if (!mix.empty) { await aac(); audio = new AudioBufferSource({ codec: "aac", bitrate: 192000 }); } out.addVideoTrack(video, { frameRate: fps }); if (audio) out.addAudioTrack(audio); let ok = false; const calm = lib.calm; lib.calm = true;
@@ -35,7 +39,7 @@ export async function makeFilm(p, lib, o) {
 }
 /** Only the sound, as M4A or WAV. */
 export async function makeSound(p, lib, o = {}) {
-  const long = filmSeconds(p), mix = new Mix(p, lib); if (mix.empty) throw new Trouble("소리가 없습니다."); const wav = o.kind === "wav", target = new BufferTarget(); if (!wav) await aac(); const out = new Output({ format: wav ? new WavOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }), target }), audio = new AudioBufferSource(wav ? { codec: "pcm-s16" } : { codec: "aac", bitrate: 192000 }); out.addAudioTrack(audio); await out.start(); const whole = Math.round(long * RATE); mix.seek(0);
+  const long = filmSeconds(p), mix = new Mix(p, lib); if (mix.empty) throw new Trouble("소리가 없습니다."); if ((await bring(p, lib)).length) throw new Trouble(FAR); const wav = o.kind === "wav", target = new BufferTarget(); if (!wav) await aac(); const out = new Output({ format: wav ? new WavOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }), target }), audio = new AudioBufferSource(wav ? { codec: "pcm-s16" } : { codec: "aac", bitrate: 192000 }); out.addAudioTrack(audio); await out.start(); const whole = Math.round(long * RATE); mix.seek(0);
   for (let at = 0; at < whole; ) { if (o.signal?.aborted) { await out.cancel(); throw new DOMException("그만둠", "AbortError"); } const z = Math.min(RATE, whole - at), [L, R] = await mix.next(z); await audio.add(buffer(L, R)); at += z; o.on?.(at / whole); } await out.finalize(); return new Blob([target.buffer], { type: wav ? "audio/wav" : "audio/mp4" });
 }
 /** One picture in full size. */
