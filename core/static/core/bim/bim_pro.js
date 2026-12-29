@@ -973,7 +973,7 @@
     r.flags.forEach(function (f) { n++; html.push('<div class="bp-flag ' + esc(f.lv) + '">' + esc(f.msg) + "</div>"); });
     var byCode = {};
     S.items.forEach(function (it) { (it.flags || []).forEach(function (f) { (byCode[f.code] = byCode[f.code] || { lv: f.lv, items: [], msg: f.msg }).items.push(it.k); }); });
-    var NAMES = { G1: "형상 열림", G2: "형상 생성 실패", Q1: "IFC 수량과 형상 차이", D1: "중복 객체 의심", V1: "부재 겹침(공제됨)", M1: "재질 미확인", M2: "다층 재료", M3: "프리캐스트/패널", O4: "개구부 없는 창호", R4: "철근 있는 재질 미확인 부재" };
+    var NAMES = { G1: "형상 열림", G2: "형상 생성 실패", G3: "표시용 간이 형상", Q1: "IFC 수량과 형상 차이", D1: "중복 객체 의심", V1: "부재 겹침(공제됨)", M1: "재질 미확인", M2: "다층 재료", M3: "프리캐스트/패널", O4: "개구부 없는 창호", R4: "철근 있는 재질 미확인 부재" };
     Object.keys(byCode).forEach(function (code) {
       var g = byCode[code];
       n += g.items.length;

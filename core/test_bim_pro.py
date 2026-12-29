@@ -374,28 +374,158 @@ class BimChildProcessTests(TestCase):
         self.assertEqual(self.v.status, "ready", self.v.error)
         self.assertEqual(self.v.schema, "IFC4")
 
-    def test_child_killed_for_memory_marks_error_and_keeps_web(self):
-        import subprocess
+    def _run_child_with(self, *codes):
         from unittest import mock
 
         from . import bim_views
 
-        done = subprocess.CompletedProcess(args=[], returncode=-9, stdout="", stderr="")
-        with mock.patch("subprocess.run", return_value=done) as run:
+        with mock.patch.object(bim_views, "_watch", side_effect=[(c, "") for c in codes]) as watch:
             bim_views._run_child(self.v.id)
-        self.assertIn("bim_analyze", run.call_args[0][0])
         self.v.refresh_from_db()
-        self.assertEqual(self.v.status, "error")
-        self.assertIn("메모리", self.v.error)
+        return watch
+
+    def test_child_killed_for_memory_marks_error_and_keeps_web(self):
+        for code in (-9, "memory"):
+            self.v.status = "processing"
+            self.v.save()
+            watch = self._run_child_with(code)
+            self.assertIn("bim_analyze", watch.call_args[0][0])
+            self.assertEqual(self.v.status, "error")
+            self.assertIn("메모리", self.v.error)
 
     def test_child_timeout_marks_error(self):
-        import subprocess
+        self._run_child_with("timeout")
+        self.assertEqual(self.v.status, "error")
+        self.assertIn("끝나지 않아", self.v.error)
+
+    def test_crashed_child_is_retried_once_with_precise_engine(self):
+        watch = self._run_child_with(-11, 0)
+        self.assertEqual(watch.call_count, 2)
+        self.assertEqual(watch.call_args.kwargs["env"]["BIM_FACETED_FAST"], "0")
+
+    def test_watch_stops_a_child_that_uses_too_much_memory_or_time(self):
+        import sys
         from unittest import mock
 
         from . import bim_views
 
-        with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="x", timeout=1)):
-            bim_views._run_child(self.v.id)
-        self.v.refresh_from_db()
-        self.assertEqual(self.v.status, "error")
-        self.assertIn("끝나지 않아", self.v.error)
+        sleeper = [sys.executable, "-c", "import time; time.sleep(60)"]
+        with mock.patch.object(bim_views, "_process_memory_mb", return_value=bim_views.MAX_MEMORY_MB + 1):
+            self.assertEqual(bim_views._watch(sleeper)[0], "memory")
+        with mock.patch.object(bim_views, "ANALYSIS_TIMEOUT_SECONDS", 0):
+            self.assertEqual(bim_views._watch(sleeper)[0], "timeout")
+        code, tail = bim_views._watch([sys.executable, "-c", "import sys; sys.stderr.write('끝'); sys.exit(3)"])
+        self.assertEqual((code, tail), (3, "끝"))
+
+
+class PairTableChunkTests(SimpleTestCase):
+    """면×면 비교표를 잘게 나눠도 결과가 같아야 한다."""
+
+    @staticmethod
+    def _box(dx, dy, dz, x=0.0):
+        import numpy as np
+
+        v = np.array([[i, j, k] for i in (0, dx) for j in (0, dy) for k in (0, dz)], float) + [x, 0, 0]
+        q = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        f = np.array([t for a, b, c, d in q for t in ((a, b, c), (a, c, d))])
+        m = be.mesh_metrics(v, f)
+        area, normal = be.face_orientation_areas(v, f, m["sign"])
+        return v[f], area, normal
+
+    def test_same_result_with_tiny_chunks(self):
+        from unittest import mock
+
+        ta, _a, na = self._box(1, 1, 1)
+        tb, _b, nb = self._box(1, 1, 0.5, x=1.0)
+        whole = be.coplanar_contact(ta, na, tb, nb)
+        self.assertAlmostEqual(float(whole.sum()), 0.5, places=6)
+        planes = be.convex_planes(ta, na)
+        with mock.patch.object(be, "PAIR_CHUNK", 5):
+            self.assertEqual(be.coplanar_contact(ta, na, tb, nb).tolist(), whole.tolist())
+            self.assertEqual(be.convex_planes(ta, na)[1].tolist(), planes[1].tolist())
+
+
+@skipUnless(HAS_IFC, "ifcopenshell 없음")
+class LightEngineTests(SimpleTestCase):
+    """면으로 쪼개진 무거운 객체는 가벼운 엔진으로 만들되, 구조 부재 물량은 건드리지 않는다."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import math
+
+        import ifcopenshell.api
+
+        from .bim_testkit import _place, _product_shape, build_sample_ifc
+
+        cls.tmp = tempfile.mkdtemp()
+        cls.path = os.path.join(cls.tmp, "light.ifc")
+        build_sample_ifc(cls.path)
+        f = ifcopenshell.open(cls.path)
+        body = [c for c in f.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body"][0]
+        storey = f.by_type("IfcBuildingStorey")[0]
+        conc = [m for m in f.by_type("IfcMaterial") if "콘크리트" in m.Name][0]
+        # 반지름 0.5m, 높이 1m 다각기둥(300각) — 옆면 300 + 위아래 2 = 302면
+        n = 300
+        pts = [(500 * math.cos(2 * math.pi * i / n), 500 * math.sin(2 * math.pi * i / n), z)
+               for z in (0.0, 1000.0) for i in range(n)]
+        faces = [tuple(range(n, 0, -1)), tuple(range(n + 1, 2 * n + 1))]
+        faces += [(i + 1, (i + 1) % n + 1, (i + 1) % n + 1 + n, i + 1 + n) for i in range(n)]
+        cls.volume = n / 2 * 0.25 * math.sin(2 * math.pi / n)
+        for k, (cls_name, name) in enumerate((("IfcFurniture", "의자"), ("IfcColumn", "원기둥"))):
+            fs = f.createIfcPolygonalFaceSet(f.createIfcCartesianPointList3D(pts), True,
+                                             [f.createIfcIndexedPolygonalFace(x) for x in faces], None)
+            el = ifcopenshell.api.run("root.create_entity", f, ifc_class=cls_name, name=name)
+            el.ObjectPlacement = _place(f, 60 + 5 * k, 0, 0)
+            el.Representation = _product_shape(f, f.createIfcShapeRepresentation(body, "Body", "Tessellation", [fs]))
+            ifcopenshell.api.run("spatial.assign_container", f, products=[el], relating_structure=storey)
+            if cls_name == "IfcColumn":
+                ifcopenshell.api.run("material.assign_material", f, products=[el], material=conc)
+        f.write(cls.path)
+        cls.model = ifcopenshell.open(cls.path)
+        cls.products = [p for p in cls.model.by_type("IfcElement") if p.is_a() in ("IfcFurniture", "IfcColumn")]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+        super().tearDownClass()
+
+    def _names(self, meshes):
+        return {self.model.by_id(i).Name for i in meshes}
+
+    def test_only_equipment_uses_the_light_engine(self):
+        meshes, rough = be.light_meshes(self.model, self.products, set(), 0.001)
+        self.assertEqual(self._names(meshes), {"의자"})
+        self.assertEqual(rough, set())
+        (v, f), = meshes.values()
+        self.assertAlmostEqual(be.mesh_metrics(v, f)["volume"], self.volume, places=6)
+
+    def test_objects_with_openings_stay_on_the_precise_engine(self):
+        chair = [p for p in self.products if p.Name == "의자"][0]
+        self.assertEqual(be.light_meshes(self.model, self.products, {chair.id()}, 0.001)[0], {})
+
+    def test_mesh_that_lost_faces_is_rejected(self):
+        from unittest import mock
+
+        with mock.patch.object(be, "_faceted_area", return_value=9e9):
+            self.assertEqual(be.light_meshes(self.model, self.products, set(), 0.001)[0], {})
+            # 면이 아주 많은 객체: 가구는 표시용으로 쓰고 알리지만, 구조 부재는 받아들이지 않는다
+            with mock.patch.object(be, "FACETED_HEAVY_FACES", 250):
+                meshes, rough = be.light_meshes(self.model, self.products, set(), 0.001)
+                self.assertEqual(self._names(meshes), {"의자"})
+                self.assertEqual(self._names(rough), {"의자"})
+
+    def test_heavy_structural_member_gives_the_same_quantity_on_both_engines(self):
+        from unittest import mock
+
+        def column(result):
+            return [el for el in result["elements"] if el["name"] == "원기둥"][0]
+
+        with mock.patch.dict(os.environ, {"BIM_FACETED_FAST": "0"}):
+            precise = column(be.analyze_ifc(self.path)[0])
+        with mock.patch.object(be, "FACETED_HEAVY_FACES", 250):
+            self.assertEqual(self._names(be.light_meshes(self.model, self.products, set(), 0.001)[0]), {"의자", "원기둥"})
+            light = column(be.analyze_ifc(self.path)[0])
+        self.assertAlmostEqual(precise["conc"]["m3"], round(self.volume, 4), places=4)
+        self.assertEqual(light["conc"]["m3"], precise["conc"]["m3"])
+        self.assertAlmostEqual(light["form"]["m2"], precise["form"]["m2"], places=3)

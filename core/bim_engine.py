@@ -28,7 +28,7 @@ import numpy as np
 
 from .quantity_calc import REBAR_UNIT_WEIGHT, REBAR_WASTE_FACTOR, TYPICAL_REBAR_RATIO_KG_M3
 
-ENGINE_VERSION = "bimpro-1.0"
+ENGINE_VERSION = "bimpro-1.1"
 STEEL_DENSITY = 7850.0  # kg/m³
 
 # 부재 분류 — 표시 순서이기도 하다.
@@ -60,9 +60,15 @@ KS_REBAR_DIAMETER_MM = {
 
 SMALL_OPENING_M2 = 0.5  # 이 면적 이하 개구부는 "소규모 개구부"로 표시만 한다(공제 여부는 적용 기준 확인)
 MAX_REBAR_GEOMETRY = 20000  # 이보다 많으면 철근 형상은 만들지 않고 속성값으로만 산출
-# 형상 계산 스레드 수. 스레드마다 OpenCascade 메모리를 따로 쓴다(Revit 건축 샘플 13MB: 1스레드 약 0.9GB,
-# 2스레드 약 1.6GB 최대 사용) — 서버 기본은 1, 여유가 있으면 settings.BIM_GEOMETRY_THREADS로 늘린다.
+# 형상 계산 스레드 수. 스레드마다 OpenCascade 메모리를 따로 쓴다 — 서버 기본은 1,
+# 여유가 있으면 settings.BIM_GEOMETRY_THREADS로 늘린다.
 GEOMETRY_THREADS = 1
+PAIR_CHUNK = 1_000_000  # 면×면·점×면 비교표를 한 번에 만드는 최대 칸 수(메모리 상한)
+# 이미 면으로 쪼개져 있는 객체(가구·설비·위생기구 등)는 이 면 수부터 가벼운 형상 엔진으로 만든다.
+# 정밀 엔진(OpenCASCADE)은 면을 다시 꿰매느라 2만 면짜리 객체 하나에 1~2GB를 쓴다.
+FACETED_MIN_FACES = 200
+# 구조·콘크리트 부재는 물량이 걸려 있어 정밀 엔진을 쓰고, 면이 이만큼 많을 때만 가벼운 엔진을 시도한다.
+FACETED_HEAVY_FACES = 3000
 
 
 class BimEngineError(Exception):
@@ -283,7 +289,7 @@ def points_inside_mesh(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
         return np.zeros(n, dtype=bool)
     inv = 1.0 / det
     out = np.zeros(n, dtype=bool)
-    chunk = max(1, int(1_500_000 // max(1, len(v0))))
+    chunk = max(1, int(300_000 // max(1, len(v0))))  # 한 칸에 약 150바이트 — 한 번에 50MB 안쪽
     for s in range(0, n, chunk):
         p = points[s:s + chunk]
         tvec = p[:, None, :] - v0[None, :, :]
@@ -370,13 +376,22 @@ def coplanar_contact(tri_a, n_a, tri_b, n_b, tol=0.003, same_direction=False):
     out = np.zeros(len(tri_a))
     if len(tri_a) == 0 or len(tri_b) == 0:
         return out
-    dots = n_a @ n_b.T
-    dist = np.abs(np.einsum("nmk,nk->nm", tri_b[None, :, 0, :] - tri_a[:, None, 0, :], n_a))
     amin, amax = tri_a.min(axis=1), tri_a.max(axis=1)
     bmin, bmax = tri_b.min(axis=1), tri_b.max(axis=1)
-    box = np.all((amin[:, None, :] <= bmax[None, :, :] + tol) & (bmin[None, :, :] <= amax[:, None, :] + tol), axis=2)
-    cand = ((dots > 0.999) if same_direction else (dots < -0.999)) & (dist < tol) & box
-    ii, jj = np.nonzero(cand)
+    # A×B 표는 면이 많으면 수 GB가 된다 — A를 나눠서 만든다(결과는 같다).
+    found_i, found_j = [], []
+    chunk = max(1, PAIR_CHUNK // len(tri_b))
+    for s in range(0, len(tri_a), chunk):
+        e = s + chunk
+        na = n_a[s:e]
+        dots = na @ n_b.T
+        dist = np.abs(np.einsum("nmk,nk->nm", tri_b[None, :, 0, :] - tri_a[s:e, None, 0, :], na))
+        box = np.all((amin[s:e, None, :] <= bmax[None, :, :] + tol) & (bmin[None, :, :] <= amax[s:e, None, :] + tol), axis=2)
+        cand = ((dots > 0.999) if same_direction else (dots < -0.999)) & (dist < tol) & box
+        ci, cj = np.nonzero(cand)
+        found_i.append(ci + s)
+        found_j.append(cj)
+    ii, jj = np.concatenate(found_i), np.concatenate(found_j)
     for i in np.unique(ii):
         nrm = n_a[i]
         u = tri_a[i, 1] - tri_a[i, 0]
@@ -404,8 +419,11 @@ def convex_planes(tri_pts, normals, tol=1e-5):
     _u, first = np.unique(key, axis=0, return_index=True)
     n, dd = normals[first], d[first]
     verts = tri_pts.reshape(-1, 3)
-    if np.any(verts @ n.T - dd[None, :] > tol):
-        return None
+    # 정점×평면 표도 나눠서 본다 — 면이 많은 부재는 대개 볼록이 아니라 첫 조각에서 끝난다.
+    chunk = max(1, PAIR_CHUNK // len(verts))
+    for s in range(0, len(n), chunk):
+        if np.any(verts @ n[s:s + chunk].T - dd[None, s:s + chunk] > tol):
+            return None
     return n, dd
 
 
@@ -560,7 +578,162 @@ def _qto_values(psets, volume_scale, area_scale, length_scale):
 # ─────────────────────────────────────────────
 # 형상 반복기
 # ─────────────────────────────────────────────
-def _iterate(model, settings, include=None, exclude=None, threads=None, on_progress=None):
+def _faceted_face_count(items, cache):
+    """형상 항목이 모두 '평평한 면 묶음'이면 면 수, 하나라도 아니면 None (곡면·돌출·불리언은 정밀 엔진이 맡는다)."""
+    total = 0
+    for it in items:
+        iid = it.id()
+        if iid not in cache:
+            cache[iid] = _faceted_item_faces(it, cache)
+        if cache[iid] is None:
+            return None
+        total += cache[iid]
+    return total
+
+
+def _faceted_item_faces(it, cache):
+    if it.is_a("IfcMappedItem"):
+        return _faceted_face_count(it.MappingSource.MappedRepresentation.Items, cache)
+    if it.is_a("IfcPolygonalFaceSet"):
+        return len(it.Faces)
+    if it.is_a("IfcTriangulatedFaceSet"):
+        return len(it.CoordIndex)
+    if it.is_a("IfcFacetedBrep"):
+        shells = [it.Outer] + list(getattr(it, "Voids", None) or [])
+    elif it.is_a("IfcFaceBasedSurfaceModel"):
+        shells = it.FbsmFaces
+    elif it.is_a("IfcShellBasedSurfaceModel"):
+        shells = it.SbsmBoundary
+    else:
+        return None
+    n = 0
+    for sh in shells:
+        for face in sh.CfsFaces:
+            if face.is_a() != "IfcFace" or not all(b.Bound.is_a("IfcPolyLoop") for b in face.Bounds):
+                return None
+            n += 1
+    return n
+
+
+def _loop_area(pts):
+    """평면 다각형 면적(Newell) — 오목해도 맞다."""
+    x = y = z = 0.0
+    x1, y1, z1 = pts[-1]
+    for x2, y2, z2 in pts:
+        x += (y1 - y2) * (z1 + z2)
+        y += (z1 - z2) * (x1 + x2)
+        z += (x1 - x2) * (y1 + y2)
+        x1, y1, z1 = x2, y2, z2
+    return math.sqrt(x * x + y * y + z * z) / 2.0
+
+
+def _faceted_area(items, cache):
+    """IFC에 적힌 다각형에서 바로 구한 겉넓이(파일 단위²). 가벼운 엔진이 면을 빠뜨렸는지 견줄 기준값.
+
+    구할 수 없으면(비등방 축척 등) None.
+    """
+    total = 0.0
+    for it in items:
+        iid = it.id()
+        if iid not in cache:
+            cache[iid] = _faceted_item_area(it, cache)
+        if cache[iid] is None:
+            return None
+        total += cache[iid]
+    return total
+
+
+def _faceted_item_area(it, cache):
+    if it.is_a("IfcMappedItem"):
+        target = it.MappingTarget
+        if target.is_a("IfcCartesianTransformationOperator3DnonUniform"):
+            return None
+        a = _faceted_area(it.MappingSource.MappedRepresentation.Items, cache)
+        scale = target.Scale if target.Scale is not None else 1.0
+        return None if a is None else a * scale * scale
+    if it.is_a("IfcTessellatedFaceSet"):
+        co = it.Coordinates.CoordList
+        pn = getattr(it, "PnIndex", None)
+
+        def loop(ix):
+            return [co[(pn[i - 1] if pn else i) - 1] for i in ix]
+
+        if it.is_a("IfcTriangulatedFaceSet"):
+            return sum(_loop_area(loop(ix)) for ix in it.CoordIndex)
+        total = 0.0
+        for face in it.Faces:
+            total += _loop_area(loop(face.CoordIndex))
+            for hole in getattr(face, "InnerCoordIndices", None) or []:
+                total -= _loop_area(loop(hole))
+        return total
+    if it.is_a("IfcFacetedBrep"):
+        shells = [it.Outer] + list(getattr(it, "Voids", None) or [])
+    elif it.is_a("IfcFaceBasedSurfaceModel"):
+        shells = it.FbsmFaces
+    else:
+        shells = it.SbsmBoundary
+    total = 0.0
+    for sh in shells:
+        for face in sh.CfsFaces:
+            areas = [_loop_area([p.Coordinates for p in b.Bound.Polygon]) for b in face.Bounds]
+            total += 2 * max(areas) - sum(areas)  # 바깥 테두리 − 구멍들
+    return total
+
+
+def _is_equipment(p):
+    """물량과 상관없는 객체(가구·설비·위생기구·창호 등)인지 — 구조 부재이거나 콘크리트가 섞이면 아니다."""
+    if category_of(p.is_a(), p) != "기타":
+        return False
+    layers, kind = _material_layers(p)
+    return classify_material(layers, kind)["class"] in ("non_concrete", "unknown")
+
+
+def light_meshes(model, products, voided_ids, length_scale, threads=None):
+    """이미 면으로 쪼개진 객체를 가벼운 엔진(cgal-simple)으로 만든다 → ({id: (v, f)}, 간이 형상 id 집합).
+
+    가벼운 엔진은 평평하지 않은 면 등을 말없이 빠뜨릴 때가 있다. 그래서 IFC 원본 다각형 면적과 견줘
+    맞는 것만 쓰고, 나머지는 돌려주지 않는다(부르는 쪽이 정밀 엔진으로 만든다).
+      - 구조·콘크리트 부재: 면이 FACETED_HEAVY_FACES 이상일 때만 시도, 닫힌 형상 + 면적 일치(0.01%)여야 쓴다.
+      - 가구·설비 등: 면적 일치(0.1%)면 쓴다. 면이 아주 많으면 어긋나도 표시용으로 쓰고 '간이 형상'으로 알린다.
+    """
+    if os.environ.get("BIM_FACETED_FAST") == "0":
+        return {}, set()
+    counts, areas = {}, {}
+    cand = {}
+    for p in products:
+        if p.id() in voided_ids or getattr(p, "Representation", None) is None:
+            continue
+        reps = [r for r in p.Representation.Representations if r.RepresentationIdentifier in ("Body", "Facetation")]
+        if len(reps) != 1:
+            continue
+        n = _faceted_face_count(reps[0].Items, counts)
+        if n is None or n < FACETED_MIN_FACES:
+            continue
+        equipment = _is_equipment(p)
+        if not equipment and n < FACETED_HEAVY_FACES:
+            continue
+        cand[p.id()] = (p, n, equipment, reps[0].Items)
+    out, rough = {}, set()
+    for eid, v, f in _iterate(model, _settings(), include=[c[0] for c in cand.values()], threads=threads,
+                              library="cgal-simple"):
+        if not len(f):
+            continue
+        _p, n, equipment, items = cand[eid]
+        raw = _faceted_area(items, areas)
+        mm = mesh_metrics(v, f)
+        diff = abs(mm["area"] - raw * length_scale ** 2) / max(mm["area"], 1e-9) if raw else None
+        if equipment:
+            if diff is not None and diff <= 1e-3:
+                out[eid] = (v, f)
+            elif n >= FACETED_HEAVY_FACES:
+                out[eid] = (v, f)
+                rough.add(eid)
+        elif diff is not None and diff <= 1e-4 and mm["closed"]:
+            out[eid] = (v, f)
+    return out, rough
+
+
+def _iterate(model, settings, include=None, exclude=None, threads=None, on_progress=None, library=None):
     import ifcopenshell.geom
 
     threads = max(1, min(int(threads or GEOMETRY_THREADS), multiprocessing.cpu_count()))
@@ -571,6 +744,8 @@ def _iterate(model, settings, include=None, exclude=None, threads=None, on_progr
         kwargs["include"] = include
     if exclude is not None:
         kwargs["exclude"] = exclude
+    if library is not None:
+        kwargs["geometry_library"] = library
     it = ifcopenshell.geom.iterator(settings, model, threads, **kwargs)
     if not it.initialize():
         return
@@ -666,7 +841,6 @@ def analyze_ifc(path: str, progress=None, threads=None) -> tuple[dict, dict, byt
 
     # ── 형상 (주 객체) ──
     step(8, "3D 형상 만드는 중")
-    meshes = {}
     last = {"p": -1}
 
     def geo_progress(pct):
@@ -675,18 +849,22 @@ def analyze_ifc(path: str, progress=None, threads=None) -> tuple[dict, dict, byt
             last["p"] = p
             step(p, f"3D 형상 만드는 중 ({pct}%)")
 
-    for eid, v, f in _iterate(model, _settings(), include=main_products, on_progress=geo_progress, threads=threads):
-        if len(f):
-            meshes[eid] = (v, f)
-    step(40, "개구부 형상 확인 중")
-
-    # 개구부가 있는 호스트: 개구부를 빼지 않은 체적(총체적)도 구한다
     voids = defaultdict(list)  # host id → [opening]
     for rel in model.by_type("IfcRelVoidsElement"):
         host = rel.RelatingBuildingElement
         op = rel.RelatedOpeningElement
         if host is not None and op is not None:
             voids[host.id()].append(op)
+
+    # 이미 면으로 쪼개진 무거운 객체는 가벼운 엔진으로, 나머지(물량이 걸린 부재 포함)는 정밀 엔진으로
+    meshes, rough_ids = light_meshes(model, main_products, set(voids), length_scale, threads=threads)
+    precise = [p for p in main_products if p.id() not in meshes]
+    for eid, v, f in _iterate(model, _settings(), include=precise, on_progress=geo_progress, threads=threads):
+        if len(f):
+            meshes[eid] = (v, f)
+    step(40, "개구부 형상 확인 중")
+
+    # 개구부가 있는 호스트: 개구부를 빼지 않은 체적(총체적)도 구한다
     hosts = [by_id[h] for h in voids if h in by_id and h not in rebar_ids]
     gross_meshes = {}
     if hosts:
@@ -791,7 +969,11 @@ def analyze_ifc(path: str, progress=None, threads=None) -> tuple[dict, dict, byt
         el["q"] = q
         el["bb"] = [round(x, 4) for x in (v.min(axis=0) - origin).tolist() + (v.max(axis=0) - origin).tolist()]
         el["_abs_bb"] = np.concatenate([v.min(axis=0), v.max(axis=0)])
-        tris_by_el[el["id"]] = (v[f], area, normal)
+        if el["mat"]["class"] != "non_concrete":  # 콘크리트가 아닌 객체는 접합·겹침 계산에 쓰지 않는다
+            tris_by_el[el["id"]] = (v[f], area, normal)
+        if el["id"] in rough_ids:
+            el["flags"].append({"lv": "info", "code": "G3",
+                                "msg": "면이 아주 많은 가구·설비 객체 — 표시용 간이 형상(일부 면이 빠질 수 있음, 합계와 무관)"})
         if not mm["closed"] and el["mat"]["class"] != "non_concrete":
             el["flags"].append({"lv": "warn", "code": "G1",
                                 "msg": "형상이 닫혀 있지 않음 — 체적 신뢰도 낮음(모델 확인 필요)"})

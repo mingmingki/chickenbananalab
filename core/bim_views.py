@@ -137,7 +137,7 @@ def run_analysis(version_id: int):
     except MemoryError:
         BimModelVersion.objects.filter(pk=version_id).update(
             status=BimModelVersion.STATUS_ERROR, message="해석 실패", updated_at=timezone.now(),
-            error="서버 메모리가 부족해 이 모델을 해석하지 못했습니다. 모델을 층·동별로 나눈 IFC로 올려 주세요.")
+            error=MEMORY_MESSAGE)
     except Exception as exc:  # noqa: BLE001 — 사용자에게 실패를 그대로 알린다
         log.exception("BIM PRO 해석 실패 version=%s", version_id)
         BimModelVersion.objects.filter(pk=version_id).update(
@@ -146,6 +146,49 @@ def run_analysis(version_id: int):
 
 
 ANALYSIS_TIMEOUT_SECONDS = int(getattr(settings, "BIM_ANALYSIS_TIMEOUT_SECONDS", 1800))
+# 해석 하나가 쓸 수 있는 메모리(실제+스왑). 넘으면 사이트가 느려지기 전에 해석만 멈춘다. 0이면 끔.
+MAX_MEMORY_MB = int(getattr(settings, "BIM_MAX_MEMORY_MB", 1000))
+MEMORY_MESSAGE = ("모델이 커서 서버 메모리가 부족해 해석을 멈췄습니다. 가구·설비를 빼고 내보내거나, "
+                  "층·동별로 나눈 IFC로 올려 주세요.")
+
+
+def _process_memory_mb(pid: int):
+    """프로세스가 쓰는 메모리(실제+스왑, MB). 리눅스가 아니거나 이미 끝났으면 None."""
+    try:
+        with open(f"/proc/{pid}/status", encoding="ascii", errors="ignore") as f:
+            kb = [int(line.split()[1]) for line in f if line.startswith(("VmRSS:", "VmSwap:"))]
+    except (OSError, ValueError, IndexError):
+        return None
+    return sum(kb) / 1024 if kb else None
+
+
+def _watch(cmd, env=None):
+    """자식 프로세스를 끝까지 지켜본다 → (종료 코드 | "timeout" | "memory", stderr 끝부분)."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(cmd, cwd=str(settings.BASE_DIR), env=env,
+                                stdout=subprocess.DEVNULL, stderr=err)
+        deadline = time.monotonic() + ANALYSIS_TIMEOUT_SECONDS
+        code = None
+        while code is None:
+            try:
+                code = proc.wait(timeout=0.5)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            used = _process_memory_mb(proc.pid) if MAX_MEMORY_MB else None
+            if used is not None and used > MAX_MEMORY_MB:
+                code = "memory"
+            elif time.monotonic() > deadline:
+                code = "timeout"
+        if code in ("memory", "timeout"):
+            proc.kill()
+            proc.wait()
+        err.seek(0, os.SEEK_END)
+        err.seek(max(0, err.tell() - 1500))
+        return code, err.read().decode("utf-8", "replace")
 
 
 def _run_child(version_id: int):
@@ -155,24 +198,22 @@ def _run_child(version_id: int):
     사이트 전체(gunicorn)가 죽을 수 있으니, 자식 프로세스가 스스로 OOM 우선 대상(oom_score_adj=1000)이
     되고 우선순위도 낮춘다. 자식이 죽어도 웹은 그대로이고 모델은 '오류'로 표시된다.
     """
-    import subprocess
     import sys
 
     manage = os.path.join(str(settings.BASE_DIR), "manage.py")
-    try:
-        proc = subprocess.run([sys.executable, manage, "bim_analyze", str(version_id)], cwd=str(settings.BASE_DIR),
-                              timeout=ANALYSIS_TIMEOUT_SECONDS, capture_output=True, text=True)
-        code = proc.returncode
-        tail = (proc.stderr or "")[-1500:]
-    except subprocess.TimeoutExpired:
-        code, tail = "timeout", ""
+    cmd = [sys.executable, manage, "bim_analyze", str(version_id)]
+    code, tail = _watch(cmd)
+    if isinstance(code, int) and code < 0 and code != -9:
+        # 가벼운 형상 엔진이 손상된 형상에서 죽는 경우를 대비해, 정밀 엔진만으로 한 번 더 한다.
+        log.warning("BIM PRO 자식 프로세스 비정상 종료 version=%s code=%s — 정밀 엔진으로 재시도", version_id, code)
+        code, tail = _watch(cmd, env={**os.environ, "BIM_FACETED_FAST": "0"})
     v = BimModelVersion.objects.filter(pk=version_id).first()
     if v is None or v.status in (v.STATUS_READY, v.STATUS_ERROR):
         return
     if code == "timeout":
         msg = f"해석이 {ANALYSIS_TIMEOUT_SECONDS // 60}분 안에 끝나지 않아 멈췄습니다. 모델을 나눠 올려 주세요."
-    elif code in (-9, 137):
-        msg = "서버 메모리가 부족해 해석이 중단되었습니다. 모델을 층·동별로 나눈 IFC로 올려 주세요."
+    elif code in ("memory", -9, 137):
+        msg = MEMORY_MESSAGE
     else:
         log.error("BIM PRO 자식 프로세스 실패 version=%s code=%s %s", version_id, code, tail)
         msg = f"해석 프로세스가 비정상 종료되었습니다(코드 {code})."
