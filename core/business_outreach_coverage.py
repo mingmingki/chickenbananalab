@@ -251,7 +251,8 @@ def parse_lookup(code,data):
         valid=(parsed.scheme=="https" and parsed.netloc=="apps.apple.com" and parts and
                parts[0].lower()==code.lower() and parts[-1]=="id"+key and
                str(app.get("sellerName","")).casefold()=="minki park" and
-               str(app.get("trackName","")).casefold().startswith("abchickend"))
+               (str(app.get("trackName","")).casefold().startswith("abchickend")
+                or (key=="6852311258" and app.get("bundleId")=="com.abchickend.english")))
         if not valid:
             if results[key]["state"]!="listed":
                 results[key]={"state":"unverified"}
