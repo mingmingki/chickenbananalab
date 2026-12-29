@@ -122,7 +122,8 @@ class PostDetailTests(TestCase):
         self.assertIn('"author":{"@type":"Person","name":"AB치킨D"', html)
         about = self.client.get("/about/").content.decode("utf-8")
         self.assertIn('id="operator"', about)
-        self.assertIn("현직 건설인 · 건축기사 (2013년 취득)", about)
+        self.assertIn("현직 건설인 · 건축기사", about)
+        self.assertNotIn("2013년 취득", about)
 
     def test_english_post_is_marked_english(self):
         self.assertIn('<html lang="ko">', self.client.get(self.post.get_absolute_url()).content.decode("utf-8"))
