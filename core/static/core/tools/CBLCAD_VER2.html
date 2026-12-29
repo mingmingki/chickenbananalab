@@ -52668,7 +52668,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(m.front)gl.disable(gl.DEPTH_TEST);
     if(m.tri&&m.tri.length){
       scale(m.over?0.0004:0);if(m.see<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
-      else{gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);}
+      else{gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(BACK,1);}
       put(m.tri,10,6,m.flat?1:0);gl.drawArrays(gl.TRIANGLES,0,m.tri.length/10);gl.disable(gl.BLEND);gl.depthMask(true);gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     if(m.line&&m.line.length){scale(0.0008);var s=m.see;m.see=1;put(m.line,7,3,1);m.see=s;gl.drawArrays(gl.LINES,0,m.line.length/7);}
@@ -52689,13 +52689,15 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function runs(list,a,b,kind){var at=-1,to=-1;list.forEach(function(q){if(q[a]!==to){if(to>at)gl.drawArrays(kind,at,to-at);at=q[a];}to=q[b];});if(to>at)gl.drawArrays(kind,at,to-at);}
     aim(f,g,plane);
     if(g.solids.length){
-      scale(0);gl.uniform1f(prog.kind,mode==='hide'?2:0);gl.uniform1f(prog.see,1);use('tri',10,6);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);runs(g.solids,'from','to',gl.TRIANGLES);gl.disable(gl.POLYGON_OFFSET_FILL);
+      scale(0);gl.uniform1f(prog.kind,mode==='hide'?2:0);gl.uniform1f(prog.see,1);use('tri',10,6);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(BACK,1);runs(g.solids,'from','to',gl.TRIANGLES);gl.disable(gl.POLYGON_OFFSET_FILL);
       scale(0.0006);gl.uniform1f(prog.kind,1);use('edge',7,3);gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,1,0.75,0.2,1);runs(g.solids,'e0','e1',gl.LINES);gl.enableVertexAttribArray(2);
     }
     if(g.lines&&g.lines.length){scale(0);gl.uniform1f(prog.kind,1);gl.uniform1f(prog.see,1);use('wire',7,3);gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,1,0.75,0.2,1);runs(g.lines,'from','to',gl.LINES);gl.enableVertexAttribArray(2);}
   }
   function cutPlane(){if(!cut.on)return null;var n=[0,0,0];n[cut.axis]=cut.flip?-1:1;return{n:n,d:(cut.at-data.c[cut.axis])*n[cut.axis]};}
   function cutOff(p){if(!cut.on||!data)return false;var v=p[cut.axis]+data.c[cut.axis]-cut.at;return cut.flip?v<0:v>0;}
+  // Faces are moved back by this many points of their own slope: an edge lies up to 0.7 beside its line.
+  var BACK=0.75;
   var DARK=[0.055,0.075,0.12];
   // shot: {r: how many points for one of the screen, white}: a picture to keep, without the tools.
   function draw(shot){
@@ -52709,9 +52711,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var plane=cutPlane();aim(f,null,plane);function sect(on){gl.uniform1f(prog.sect,on&&plane?1:0);}sect(false);
     var sx=2*cam.k/w,sy=2*cam.k/h,sz=0.98/size;
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);
-    // Edges are drawn a little before their faces: never more than about half a point of the picture,
-    // or those behind would shine through when a small part of something large is looked at.
-    var nearer=Math.max(0.002,Math.min(1,800*sz/cam.k));
+    // Edges are drawn a little before their faces: never more than about a tenth of a point of the picture,
+    // or those behind (the walls under a roof slab) would shine through.
+    var nearer=Math.max(0.002,Math.min(1,160*sz/cam.k));
     function scale(near){gl.uniform4f(prog.S,sx,sy,sz,near*nearer);}
     var n,skip=more&&more.skip?[].concat(more.skip).filter(Boolean).sort(function(a,b){return a.from-b.from;}):null,grid=shot&&shot.white?null:floorLines(f);if(skip&&!skip.length)skip=null;
     // Behind everything, and never cut off at the back.
@@ -52724,7 +52726,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(data.tri.length){
       scale(0);gl.uniform1f(prog.kind,mode==='hide'?2:0);gl.uniform1f(prog.see,mode==='glass'?0.32:1);n=use('tri',10,6);
       if(mode==='glass'){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
-      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);parts(gl.TRIANGLES,'from','to',n);gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(BACK,1);parts(gl.TRIANGLES,'from','to',n);gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.disable(gl.BLEND);gl.depthMask(true);
       scale(0.0006);gl.uniform1f(prog.kind,1);gl.uniform1f(prog.see,1);n=use('edge',7,3);
       if(mode!=='shade'){gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,0.86,0.9,0.96,1);}
