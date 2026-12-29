@@ -42796,25 +42796,29 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 #cblView3dV1.over .p input{font-size:16px}
 #cbl3dTabV1{position:absolute;right:0;top:34%;transform:translateY(-50%);z-index:30;padding:14px 7px;font:700 13px sans-serif;color:#dbeafe;background:#1e3a8a;border:1px solid #3b82f6;border-right:0;border-radius:9px 0 0 9px;cursor:pointer}
 #cbl3dTabV1:hover{background:#2563eb}
-#cblTakeoffV1{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;max-width:calc(100vw - 24px);max-height:min(62vh,620px);box-sizing:border-box;border:1px solid #3b82f6;border-radius:10px;background:#0d1321;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#e2e8f0;font-size:14px}
-#cblTakeoffV1 .h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 12px;border-bottom:1px solid #26334d;cursor:move;touch-action:none}
-#cblTakeoffV1 .h b{font-size:14px;color:#93c5fd;margin-right:auto}
-#cblTakeoffV1 .h label{display:flex;align-items:center;gap:6px;cursor:pointer}
-#cblTakeoffV1 button{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid #33425c;background:#17213a;color:#dbeafe;cursor:pointer}
-#cblTakeoffV1 button:hover{background:#1e3a8a;border-color:#3b82f6}
-#cblTakeoffV1 button:disabled{opacity:.45;cursor:default}
-#cblTakeoffV1 .m{overflow:auto;min-height:60px}
-#cblTakeoffV1 .m p{margin:18px 16px;max-width:360px;line-height:1.5}
-#cblTakeoffV1 table{border-collapse:collapse;min-width:100%;user-select:text}
-#cblTakeoffV1 :is(th,td){padding:6px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #1d2840;font-variant-numeric:tabular-nums}
-#cblTakeoffV1 thead th{position:sticky;top:0;background:#121a2b;color:#a7b6cb;font-weight:600;font-size:13px}
-#cblTakeoffV1 .l{text-align:left}
-#cblTakeoffV1 .w tbody td:not(.l),#cblTakeoffV1 .w tfoot td:not(.l){color:#8494ac}
-#cblTakeoffV1 tbody tr{cursor:pointer}#cblTakeoffV1 tbody tr:hover{background:#17213a}#cblTakeoffV1 tbody tr.on{background:#3a2a08}
-#cblTakeoffV1 td i{font-style:normal;color:#8494ac}
-#cblTakeoffV1 tfoot td{position:sticky;bottom:0;background:#121a2b;font-weight:700;border-top:1px solid #33425c;border-bottom:0}
-#cblTakeoffV1 .f{max-width:640px;line-height:1.5;padding:7px 12px 9px;color:#a7b6cb;font-size:13px}
-#cblTakeoffV1 :is(button,input,tr):focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+:is(#cblTakeoffV1,#cblCheckV1){position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;max-width:calc(100vw - 24px);max-height:min(62vh,620px);box-sizing:border-box;border:1px solid #3b82f6;border-radius:10px;background:#0d1321;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#e2e8f0;font-size:14px}
+:is(#cblTakeoffV1,#cblCheckV1) .h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 12px;border-bottom:1px solid #26334d;cursor:move;touch-action:none}
+:is(#cblTakeoffV1,#cblCheckV1) .h b{font-size:14px;color:#93c5fd;margin-right:auto}
+:is(#cblTakeoffV1,#cblCheckV1) .h label{display:flex;align-items:center;gap:6px;cursor:pointer}
+:is(#cblTakeoffV1,#cblCheckV1) button{font:inherit;font-size:13px;padding:5px 10px;border-radius:6px;border:1px solid #33425c;background:#17213a;color:#dbeafe;cursor:pointer}
+:is(#cblTakeoffV1,#cblCheckV1) button:hover{background:#1e3a8a;border-color:#3b82f6}
+:is(#cblTakeoffV1,#cblCheckV1) button:disabled{opacity:.45;cursor:default}
+:is(#cblTakeoffV1,#cblCheckV1) .m{overflow:auto;min-height:60px}
+:is(#cblTakeoffV1,#cblCheckV1) .m p{margin:18px 16px;max-width:360px;line-height:1.5}
+:is(#cblTakeoffV1,#cblCheckV1) table{border-collapse:collapse;min-width:100%;user-select:text}
+:is(#cblTakeoffV1,#cblCheckV1) :is(th,td){padding:6px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #1d2840;font-variant-numeric:tabular-nums}
+:is(#cblTakeoffV1,#cblCheckV1) thead th{position:sticky;top:0;background:#121a2b;color:#a7b6cb;font-weight:600;font-size:13px}
+:is(#cblTakeoffV1,#cblCheckV1) .l{text-align:left}
+:is(#cblTakeoffV1,#cblCheckV1) .w tbody td:not(.l),:is(#cblTakeoffV1,#cblCheckV1) .w tfoot td:not(.l){color:#8494ac}
+:is(#cblTakeoffV1,#cblCheckV1) tbody tr{cursor:pointer}:is(#cblTakeoffV1,#cblCheckV1) tbody tr:hover{background:#17213a}:is(#cblTakeoffV1,#cblCheckV1) tbody tr.on{background:#3a2a08}
+:is(#cblTakeoffV1,#cblCheckV1) td i{font-style:normal;color:#8494ac}
+:is(#cblTakeoffV1,#cblCheckV1) tfoot td{position:sticky;bottom:0;background:#121a2b;font-weight:700;border-top:1px solid #33425c;border-bottom:0}
+:is(#cblTakeoffV1,#cblCheckV1) .f{max-width:640px;line-height:1.5;padding:7px 12px 9px;color:#a7b6cb;font-size:13px}
+:is(#cblTakeoffV1,#cblCheckV1) :is(button,input,tr):focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+#cblCheckV1{left:max(8px,min(92px,calc(100vw - 640px)));top:226px;transform:none}
+#cblCheckV1 .f{max-width:560px}
+#cblCheckV1 .f b{color:#e2e8f0}
+#cblCheckV1 tr.x td:nth-last-child(-n+3):not(:last-child){color:#fbbf24;font-weight:700}
 #cblFromQuantityV1{position:fixed;left:50%;top:22vh;transform:translateX(-50%);z-index:75;width:min(400px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #3b82f6;border-radius:10px;background:#0d1321;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#e2e8f0;font-size:14px}
 #cblFromQuantityV1 .h{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid #26334d}
 #cblFromQuantityV1 .h b{font-size:14px;color:#93c5fd;margin-right:auto}
@@ -45537,12 +45541,12 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function open(){
     if(box){draw();return;}
     box=document.createElement('div');box.id='cblTakeoffV1';box.setAttribute('role','dialog');box.setAttribute('aria-label','물량표');
-    box.innerHTML='<div class="h"><b>물량표</b><label><input type="checkbox" data-k="floor"'+(byFloor?' checked':'')+'>층별로</label><label><input type="checkbox" data-k="name"'+(byName?' checked':'')+'>이름별로</label><label title="겹친 곳은 한 번만 세고 거푸집 넓이도 냅니다"><input type="checkbox" data-k="clear"'+(clear?' checked':'')+'>겹친 곳 빼기</label><button type="button" data-a="csv">엑셀용 파일로 저장</button><button type="button" data-a="close" aria-label="물량표 닫기">✕</button></div><div class="m"></div><div class="f"></div>';
+    box.innerHTML='<div class="h"><b>물량표</b><label><input type="checkbox" data-k="floor"'+(byFloor?' checked':'')+'>층별로</label><label><input type="checkbox" data-k="name"'+(byName?' checked':'')+'>이름별로</label><label title="겹친 곳은 한 번만 세고 거푸집 넓이도 냅니다"><input type="checkbox" data-k="clear"'+(clear?' checked':'')+'>겹친 곳 빼기</label><button type="button" data-a="csv">엑셀용 파일로 저장</button>'+(window.cblCheckV1&&window.cblCheckV1.ready()?'<button type="button" data-a="check" title="수량산출이 센 값과 나란히 봅니다">수량산출과 비교</button>':'')+'<button type="button" data-a="close" aria-label="물량표 닫기">✕</button></div><div class="m"></div><div class="f"></div>';
     document.body.appendChild(box);
     ['mousedown','pointerdown','wheel','dblclick','contextmenu'].forEach(function(t){box.addEventListener(t,function(e){e.stopPropagation();});});
     box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')close();else if(e.key==='Enter'&&e.target.dataset.i)pick(e.target);});
     box.querySelector('.h').addEventListener('change',function(e){var k=e.target.dataset.k,v=e.target.checked;if(k==='name')byName=v;else if(k==='floor')byFloor=v;else clear=v;draw(k!=='clear'&&!!real);});
-    box.addEventListener('click',function(e){var b=e.target.closest('button'),r=e.target.closest('tr[data-i]');if(b&&b.dataset.a==='close')close();else if(b&&b.dataset.a==='csv')save();else if(r)pick(r);});
+    box.addEventListener('click',function(e){var b=e.target.closest('button'),r=e.target.closest('tr[data-i]');if(b&&b.dataset.a==='close')close();else if(b&&b.dataset.a==='csv')save();else if(b&&b.dataset.a==='check'){close();window.cblCheckV1.open();}else if(r)pick(r);});
     // Dragged by its head.
     var h=box.querySelector('.h'),from=null;
     h.addEventListener('pointerdown',function(e){if(e.target.closest('button,label'))return;var r=box.getBoundingClientRect();from=[e.clientX-r.left,e.clientY-r.top];h.setPointerCapture(e.pointerId);});
@@ -53636,6 +53640,107 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   window.cblView3dV1={open:open,close:close,toggle:function(){if(box)close();else open();},isOpen:function(){return!!box;},tuck:function(away){if(box&&away!==hidden)tuck(away);},started:started,look:look,fit:fit,refresh:refresh,at:at,screen:screen,hide:hide,showAll:showAll,keep:keep,section:cutTo,info:function(){return data&&{away:data.away,cut:cut,solids:data.solids.length,triangles:data.tri.length/30,lines:data.wire.length/14,lost:data.lost,cam:cam,c:data.c,hidden:hidden,ms:Math.round(lineTime)};}};
   if(document.readyState==='complete')started();else window.addEventListener('load',started);
 })();
+// CBL_CHECK_TAKEOFF_V1: the solids beside the concrete that the takeoff worked out from the same
+// drawings, storey by storey.  Two ways of reading one plan that differ show where to look again.
+// The solids are those of the drawing as it is now, told apart by their 건물, 층 and 부재.
+(function(){
+  'use strict';
+  var I=window.cblInfoV1,PART=[['기초','foundation'],['벽','wall'],['기둥','column'],['보','beam'],['슬래브','slab']],NOT=['문·창','계단','지붕'];
+  // A difference that is looked at: more than this share and more than this many cubic metres.
+  var SHARE=0.07,LEAST=1;
+  var WHY={
+    wall:['3D에 벽이 적습니다. 도면의 벽 선이 끊겼거나 한쪽만 그려진 곳을 보세요','3D에 벽이 많습니다. 수량산출이 빠뜨린 벽이나 두 번 그려진 벽을 보세요'],
+    column:['3D에 기둥이 적습니다. 벽에 붙은 기둥이나 선이 끊긴 기둥을 보세요','3D에 기둥이 많습니다. 벽 속에 겹쳐 그린 기둥을 보세요'],
+    beam:['3D에 보가 적습니다. 한쪽 선만 그려진 보가 있는지, 같은 보가 동 도면과 주차장 도면에 함께 그려져 두 번 세어졌는지 보세요','3D에 보가 많습니다. 보 크기 표에서 높이를 확인하세요'],
+    slab:['3D에 슬래브가 적습니다. 오픈구와 슬래브 가장자리를 보세요','3D에 슬래브가 많습니다. 빠진 오픈구가 있는지 보세요'],
+    foundation:['3D에 기초가 적습니다. 기초 크기를 보세요','3D에 기초가 많습니다. 기초 크기를 보세요']};
+  var data=null,box=null,byFloor=false,only=true,timer=0,shown=null,rows=[],named='';
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function metres(){var u='mm';try{u=String(UNITS||'mm');}catch(e){}return{mm:1000,cm:100,m:1}[u]||1000;}
+  function m3(v){return(Math.round(v*10)/10).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1});}
+  function signed(v){var t=m3(Math.abs(v));return t==='0.0'?'0.0':(v<0?'−':'+')+t;}
+  function share(r){return r.a>0?(r.b-r.a)/r.a:r.b>0?1:0;}
+  function far(r){var d=Math.abs(r.b-r.a);return d>LEAST&&(!(r.a>0)||d/r.a>SHARE);}
+
+  // l: [{name, floors: [{key, label, made: {part: m³}, approximate, notes}]}]
+  function set(l){data=l&&l.length?l:null;if(!data)close();else if(box)draw();}
+  // {rows: [{building, floor, at, part, name, a: takeoff, b: solids, n, list, approximate, notes}], lost}
+  function compare(){
+    var by=new Map(),lost=0,k=Math.pow(metres(),3),seen=new Set();
+    data.forEach(function(b,i){b.floors.forEach(function(f,j){by.set((data.length>1?b.name:'')+'\u0001'+f.label,{b:b,f:f,i:i,j:j,got:{}});});});
+    shapes.forEach(function(s){
+      if(!s||!s.cblSolidV1)return;var p=I.get(s,'부재');if(NOT.indexOf(p)>=0)return;
+      var q=by.get((data.length>1?I.get(s,'건물'):'')+'\u0001'+I.get(s,'층')),part=PART.filter(function(x){return x[0]===p;})[0],z=q&&part&&I.size(s);
+      if(!z){lost++;return;}var g=q.got[part[1]]||(q.got[part[1]]={v:0,list:[]});g.v+=z.v/k;g.list.push(s);seen.add(q);
+    });
+    // Only the storeys that were raised are held against the takeoff.
+    var out=[];Array.from(seen).sort(function(p,q){return p.i-q.i||p.j-q.j;}).forEach(function(q){
+      PART.forEach(function(x){
+        var g=q.got[x[1]]||{v:0,list:[]},mat=x[1]==='foundation',from=mat?q.b.mat:q.f,a=mat&&!g.list.length?0:from&&from.made&&Number(from.made[x[1]])||0;
+        if(a<0.05&&!g.list.length)return;out.push({building:q.b.name,floor:mat?'기초':q.f.label,key:mat?'FT':String(q.f.key||''),at:q.i*1000+q.j,part:x[1],name:x[0],a:a,b:g.v,n:g.list.length,list:g.list,approximate:!!(from&&from.approximate),notes:from&&from.notes||[]});
+      });
+    });
+    return{rows:out,lost:lost};
+  }
+  function totals(l){
+    return PART.map(function(x){var q=l.filter(function(r){return r.part===x[1];});return q.length?q.reduce(function(t,r){t.a+=r.a;t.b+=r.b;t.n+=r.n;t.list=t.list.concat(r.list);t.off+=far(r)?1:0;return t;},{part:x[1],name:x[0],a:0,b:0,n:0,list:[],off:0,notes:[]}):null;}).filter(Boolean);
+  }
+  function line(r,i,many){
+    var p=share(r),cls=(far(r)?'x':'')+(i===undefined?'':' p');
+    return'<tr'+(i===undefined?'':' data-i="'+i+'" tabindex="0" title="누르면 3D에서 이 부재들을 고릅니다"')+(cls.trim()?' class="'+cls.trim()+'"':'')+'>'+(byFloor?(many?'<td class="l">'+esc(r.building)+'</td>':'')+'<td class="l">'+esc(r.floor)+(r.approximate?' <i>근사</i>':'')+'</td>':'')
+      +'<td class="l">'+esc(r.name)+'</td><td>'+m3(r.a)+'</td><td>'+m3(r.b)+'</td><td>'+signed(r.b-r.a)+'</td><td>'+(r.a>0?(Math.abs(p)<0.0005?'':p<0?'−':'+')+(Math.abs(p)*100).toFixed(1)+'%':'-')+'</td><td>'+r.n.toLocaleString('ko-KR')+'</td></tr>';
+  }
+  function draw(){
+    if(!box||!data)return;shown=now();var c=compare(),off=c.rows.filter(far).length,many=byFloor&&new Set(c.rows.map(function(r){return r.building;})).size>1;
+    rows=byFloor?c.rows.filter(function(r){return!only||far(r);}):totals(c.rows);
+    var words=(byFloor?many?3:2:1),head=(byFloor?(many?['건물']:[]).concat('층'):[]).concat('부재'),t=rows.reduce(function(t,r){t.a+=r.a;t.b+=r.b;t.n+=r.n;return t;},{name:'합계',a:0,b:0,n:0});
+    box.querySelector('[data-k=only]').disabled=!byFloor;
+    box.querySelector('.m').innerHTML=rows.length?'<table><thead><tr>'+head.map(function(h){return'<th class="l">'+h+'</th>';}).join('')+['수량산출 m³','3D m³','차이 m³','차이','3D 개수'].map(function(h){return'<th>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){return line(r,i,many);}).join('')+'</tbody>'
+      +(byFloor?'':'<tfoot>'+line(t).replace('<td class="l">','<td class="l" colspan="'+words+'">').replace(' class="x"','')+'</tfoot>')+'</table>'
+      :'<p>'+(c.rows.length?'차이가 큰 곳이 없습니다. 수량산출과 3D가 잘 맞습니다.':'견줄 솔리드가 없습니다. 수량산출 결과를 3D로 세운 뒤에 보세요.')+'</p>';
+    named=(c.rows.length?byFloor?'':off?'차이가 큰 곳이 '+off+'군데 있습니다. <b>층별로</b>를 켜면 어디인지 나옵니다. ':'층마다 보아도 차이가 큰 곳이 없습니다. ':'')
+      +'같은 도면을 두 가지 방법으로 센 값입니다. '+Math.round(SHARE*100)+'%보다 많이 다른 곳은 도면과 3D를 함께 보세요. 계단, 독립기초, 줄기초는 3D에 세우지 않아 빠졌습니다.'+(c.lost?' 층이나 부재를 적지 않은 솔리드 '+c.lost.toLocaleString('ko-KR')+'개는 넣지 않았습니다.':'');
+    box.querySelector('.f').innerHTML=named;
+  }
+  function now(){return[shapes,shapes.length,hist[hIdx]];}
+  function pick(tr){
+    var r=rows[+tr.dataset.i];if(!r)return;[].forEach.call(box.querySelectorAll('tr.on'),function(x){x.classList.remove('on');});tr.classList.add('on');
+    var where=(byFloor?(data.length>1&&r.building!==r.floor?r.building+' ':'')+r.floor+' ':'')+r.name;
+    if(r.list.length)window.cblPropsV1.choose(r.list.filter(function(s){return shapes.indexOf(s)>=0;}),where+' '+r.list.length.toLocaleString('ko-KR')+'개를 골랐습니다');
+    var said=far(r)&&byFloor?'<b>'+esc(where)+'</b>: '+esc(WHY[r.part][r.b<r.a?0:1])+'.':'<b>'+esc(where)+'</b>: 차이 '+signed(r.b-r.a)+'m³.';
+    if(byFloor&&far(r)&&/^B/.test(r.key)&&data.length>1)said+=' 지하는 동과 주차장을 나누는 자리가 서로 조금 다를 수 있으니 두 건물을 더해서도 보세요.';
+    if(byFloor&&r.approximate)said+=' 이 층의 수량산출은 근사값입니다.';
+    var notes=(r.notes||[]).filter(function(t){return t.indexOf(r.name)>=0;}).slice(0,3);if(notes.length)said+='<br>수량산출 메모: '+notes.map(esc).join(' / ');
+    var V=window.cblView3dV1;if(r.list.length&&V&&V.isOpen())said+='<br>3D 화면 아래의 <b>이것만</b>을 누르면 고른 부재만 보입니다.';
+    box.querySelector('.f').innerHTML=said;
+  }
+  function csv(){
+    var cell=function(v){v=String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':/^[=+\-@]/.test(v)&&isNaN(v)?"'"+v:v;},n=function(v){return Math.round(v*1000)/1000;},out=[['건물','층','부재','수량산출 m3','3D m3','차이 m3','3D 개수','확인','비고']];
+    compare().rows.forEach(function(r){out.push([r.building,r.floor,r.name,n(r.a),n(r.b),n(r.b-r.a),r.n,far(r)?'확인':'',r.approximate?'수량산출 근사값':'']);});
+    return'﻿'+out.map(function(r){return r.map(cell).join(',');}).join('\r\n')+'\r\n';
+  }
+  function save(){
+    var u=URL.createObjectURL(new Blob([csv()],{type:'text/csv;charset=utf-8'})),a=document.createElement('a'),f='도면';try{f=String(curFile||'').replace(/\.[^.]+$/,'')||f;}catch(e){}
+    a.href=u;a.download=f+' 검산표.csv';a.click();setTimeout(function(){URL.revokeObjectURL(u);},1000);
+  }
+  function open(){
+    if(!data)return false;if(box){draw();return true;}
+    box=document.createElement('div');box.id='cblCheckV1';box.setAttribute('role','dialog');box.setAttribute('aria-label','수량산출과 3D 비교');
+    box.innerHTML='<div class="h"><b>수량산출과 3D 비교</b><label><input type="checkbox" data-k="floor"'+(byFloor?' checked':'')+'>층별로</label><label title="층별로 볼 때, 차이가 큰 줄만 보입니다"><input type="checkbox" data-k="only"'+(only?' checked':'')+'>차이가 큰 곳만</label><button type="button" data-a="csv">엑셀용 파일로 저장</button><button type="button" data-a="close" aria-label="비교 창 닫기">✕</button></div><div class="m"></div><div class="f"></div>';
+    document.body.appendChild(box);
+    ['mousedown','pointerdown','wheel','dblclick','contextmenu'].forEach(function(t){box.addEventListener(t,function(e){e.stopPropagation();});});
+    box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')close();else if(e.key==='Enter'&&e.target.dataset.i)pick(e.target);});
+    box.querySelector('.h').addEventListener('change',function(e){if(e.target.dataset.k==='floor')byFloor=e.target.checked;else only=e.target.checked;draw();});
+    box.addEventListener('click',function(e){var b=e.target.closest('button'),r=e.target.closest('tr[data-i]');if(b&&b.dataset.a==='close')close();else if(b&&b.dataset.a==='csv')save();else if(r)pick(r);});
+    var h=box.querySelector('.h'),from=null;
+    h.addEventListener('pointerdown',function(e){if(e.target.closest('button,label'))return;var r=box.getBoundingClientRect();from=[e.clientX-r.left,e.clientY-r.top];h.setPointerCapture(e.pointerId);});
+    h.addEventListener('pointermove',function(e){if(!from)return;box.style.left=Math.max(0,Math.min(innerWidth-80,e.clientX-from[0]))+'px';box.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-from[1]))+'px';});
+    ['pointerup','pointercancel'].forEach(function(t){h.addEventListener(t,function(){from=null;});});
+    draw();timer=setInterval(function(){if(document.hidden)return;var n=now();if(!shown||n.some(function(x,i){return x!==shown[i];}))draw();},700);return true;
+  }
+  function close(){if(!box)return;clearInterval(timer);box.remove();box=null;}
+  window.cblCheckV1={set:set,ready:function(){return!!data;},open:open,close:close,compare:function(){return data?compare():null;},far:far,csv:csv};
+})();
 // CBL_FROM_QUANTITY_V1: the walls, columns, beams and slabs that the takeoff read from the drawings,
 // opened here as solids: /tools/cad/?mode=free-dwg&takeoff=<the takeoff's floor job>.  What the members
 // are is worked out by the takeoff's own 3D (quantity_mass3d.js, members), so both show the same.
@@ -53730,6 +53835,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         P.add(made,b.name+(b.all?'의':' '+b.storeys[S.from].label+(S.to>S.from?'부터 '+b.storeys[S.to].label+'까지':'')+'의')+' 부재 '+made.length.toLocaleString('ko-KR')+'개를 세웠습니다'+(bad?'. 모양을 만들지 못한 것 '+bad+'개는 빠졌습니다':''));
         close();try{zoomFit();}catch(e){}
         var V=window.cblView3dV1;if(V){if(!V.isOpen())V.open();setTimeout(function(){if(V.isOpen()){V.refresh(true);V.look('등각');}},60);}
+        if(window.cblCheckV1)window.cblCheckV1.open();
         api.last={made:made.length,bad:bad,ms:Math.round(performance.now()-t0)};
       },30);
     })();
@@ -53744,6 +53850,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       // The basements of the towers that are drawn on a parking deck's plans belong to the towers; the deck by itself is shown with them.
       l.forEach(function(b){b.floors.forEach(function(s){s.members.forEach(function(m){if(!m.of)return;m.home=b.name;var d=l.filter(function(x){return x.name===m.of;})[0],f=d&&d.floors.filter(function(x){return x.key===s.key;})[0];if(f)(f.guests=f.guests||[]).push(m);});});});
       l=l.map(function(b){b.storeys=b.storeys.filter(function(s){return s.members.length;});return b;}).filter(function(b){return b.storeys.length;});
+      if(window.cblCheckV1)window.cblCheckV1.set(l.some(function(b){var q=(d.storeys||{})[b.name]||{};return b.storeys.some(function(s){return(q[s.key]||{}).made;});})?l.map(function(b){
+        var q=(d.storeys||{})[b.name]||{};return{name:b.name,mat:q.FT||null,floors:b.storeys.map(function(s){var r=q[s.key]||{};return{key:s.key,label:s.label,made:r.made||null,approximate:r.approximate,notes:r.notes};})};}):null);
       if(!l.length)return say('세울 부재가 없습니다. 수량산출에서 층별 도면을 먼저 확인해 주세요.');
       var u='mm';try{u=String(UNITS||'mm');}catch(e){}S={title:d.title||'',list:l.length>1?[{name:'단지 전체 (건물 '+l.length+'개)',all:l}].concat(l):l,b:0,from:0,to:0,windows:true,unit:{mm:1,cm:10,m:1000}[u]||1};choose(0);if(count()>MANY&&l.length>1)choose(1);ask();
     }).catch(function(e){if(me!==work)return;if(!e.said)console.error('[cblFromQuantityV1]',e);say(e.said||'수량산출 결과를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',again);});

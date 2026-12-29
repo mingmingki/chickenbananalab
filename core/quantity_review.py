@@ -240,16 +240,21 @@ def review_data(model, takeoff, rebar=None, arch=None, views=None, title="", fee
 
 def solids_data(model, takeoff, title="", edits=None):
     """What the CAD needs to open a takeoff as solids: the model itself and, storey by storey, what the
-    takeoff worked out beside it (slab thickness, window height, parapet, beam sizes by mark). The members
-    are made from it in the browser by quantity_mass3d.js, as in the 3D of the takeoff."""
+    takeoff worked out beside it (slab thickness, window height, parapet, beam sizes by mark), with its
+    concrete by part (``made``, ㎥) to hold the solids against. The members are made from it in the browser
+    by quantity_mass3d.js, as in the 3D of the takeoff."""
     storeys, foundations = {}, {}
     for building in (takeoff or {}).get("buildings") or []:
         rows = storeys.setdefault(building.get("name") or "", {})
         for row in building.get("rows") or []:
+            measures, concrete = row.get("measures") or {}, row.get("concrete") or {}
             if row.get("key") == "FT":
                 foundations[building.get("name") or ""] = _num(row.get("height"), 3)
+                mat = row.get("foundation") or {}  # the mat alone: footings and strips are not raised
+                volume = float(mat.get("area") or 0) * float(mat.get("thickness") or 0)
+                rows["FT"] = {"made": {"foundation": round(volume or float(concrete.get("foundation") or 0), 2)},
+                              "approximate": bool(row.get("approximate"))}
                 continue
-            measures, concrete = row.get("measures") or {}, row.get("concrete") or {}
             area, beams = float(measures.get("slab_area") or 0), row.get("beam_draw")
             thickness = _num((beams or {}).get("t"), 3) or (round(float(concrete.get("slab") or 0) / area, 3) if area > 1 else None)
             known = {
@@ -257,7 +262,10 @@ def solids_data(model, takeoff, title="", edits=None):
                 "opening": _num(measures.get("opening_height"), 3), "parapet": _num((measures.get("roof_parapet") or {}).get("h"), 3),
                 "beams": beams if isinstance(beams, dict) else None,
             }
-            rows[row.get("key") or ""] = {k: v for k, v in known.items() if v}
+            rows[row.get("key") or ""] = dict(
+                {k: v for k, v in known.items() if v}, approximate=bool(row.get("approximate")),
+                made={part: round(float(concrete.get(part) or 0), 2) for part in ("wall", "column", "beam", "slab")},
+                notes=[str(note)[:200] for note in row.get("notes") or []][:6])
     return {"title": title, "model": model or {}, "storeys": storeys, "foundations": foundations, "edits": edits or []}
 
 

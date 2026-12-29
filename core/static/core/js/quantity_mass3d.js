@@ -2786,8 +2786,10 @@
       var lift = (b.site && b.site.lift) || 0, spin = spinOf(b), c = Math.cos(spin), s = Math.sin(spin), dx = 0;
       if (!placed(b)) { dx = (aside || 0) - bounds[0]; aside = (aside || 0) + bounds[2] - bounds[0] + 18; }
       function at(p) { return [p[0] * c - p[1] * s + dx, p[0] * s + p[1] * c]; }
+      var onRoof = [];  // the parapets round the slab of the storey below: they stand on this storey's floor
       var storeys = b.levels.map(function (level, index) {
-        var plan = b.plans[level.plan], above = topPlans(b, index), slabPlan = above ? above.slab : null, list = [];
+        var plan = b.plans[level.plan], above = topPlans(b, index), slabPlan = above ? above.slab : null, list = onRoof;
+        onRoof = [];
         var nextPlan = index + 1 < b.levels.length ? b.plans[b.levels[index + 1].plan] : null;
         var said = ((options.storeys || {})[b.name] || {})[level.key] || {}, info = said.beams || null, sizes = {}, t = Number(said.t) || slabThickness(level);
         (sizes[b.name] = {})[level.key] = info;
@@ -2865,9 +2867,13 @@
         }
         var nextKey = index + 1 < b.levels.length ? b.levels[index + 1].key : "";
         if (!basement && b.kind !== "parking" && slabPlan && slabPlan === plan && /^(R|PH|PHR)$/.test(nextKey)) {
+          // counted with the roof, as in the takeoff
+          var here = list, roof = ((options.storeys || {})[b.name] || {})[nextKey] || {};
+          list = onRoof;
           parapetEdges(plan, nextPlan).forEach(function (e) {
-            add("parapet", [[[e[0], e[1]], [e[2], e[3]], [e[2] - e[4] * PARAPET.t, e[3] - e[5] * PARAPET.t], [e[0] - e[4] * PARAPET.t, e[1] - e[5] * PARAPET.t]]], top, top + (Number(said.parapet) || PARAPET.h), { w: PARAPET.t });
+            add("parapet", [[[e[0], e[1]], [e[2], e[3]], [e[2] - e[4] * PARAPET.t, e[3] - e[5] * PARAPET.t], [e[0] - e[4] * PARAPET.t, e[1] - e[5] * PARAPET.t]]], top, top + (Number(roof.parapet) || PARAPET.h), { w: PARAPET.t });
           });
+          list = here;
         }
         var user = plan.user || {}, given = pairFaces(user.walls, WALL_T[0], WALL_T[1], LOOSE_T);
         given.boxes.concat(given.loose).forEach(function (w) { add("wall", [w.quad], elev, under, { w: w.t, note: "added" }); });

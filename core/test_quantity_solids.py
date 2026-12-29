@@ -83,6 +83,17 @@ class MemberListTests(SimpleTestCase):
             parts.setdefault(m["part"], []).append(m)
         return storey, parts
 
+    def test_the_parapet_stands_with_the_roof_as_the_takeoff_counts_it(self):
+        house = small()
+        levels, plans = house["buildings"][0]["levels"], house["buildings"][0]["plans"]
+        levels[1].update(key="R", label="지붕층")
+        plans[1].update(walls=[], beams=[], slab=[], slab_area=0)
+        below, roof = members(house, {"storeys": {"본동": {"1": {"t": 0.2, "parapet": 5.0}, "R": {"parapet": 1.0}}}})[0]["storeys"]
+        self.assertEqual([m for m in below["members"] if m["part"] == "parapet"], [])
+        rail = [m for m in roof["members"] if m["part"] == "parapet"]
+        self.assertGreaterEqual(len(rail), 4)
+        self.assertEqual({(round(m["y0"], 2), round(m["y1"], 2)) for m in rail}, {(13.0, 14.0)})
+
     def test_a_storey_is_its_walls_and_columns_and_what_lies_over_them(self):
         storey, parts = self.storey({"storeys": {"본동": {"1": {"t": 0.2, "beams": {"marks": {"G1": [0.3, 0.7]}, "sizes": [], "default": 0.6, "t": 0.2}}}}})
         self.assertEqual(storey["label"], "1층")
@@ -206,8 +217,21 @@ class SolidsNumbersTests(SimpleTestCase):
             {"key": "R", "measures": {"slab_area": 0, "roof_parapet": {"h": 1.1}}, "concrete": {}}]}]}
         data = review.solids_data(stacked(), takeoff, "현장", [{"kind": "wall"}])
         self.assertEqual(data["foundations"], {"가": 0.9})
-        self.assertEqual(data["storeys"]["가"]["1"], {"t": 0.18, "opening": 1.5})
+        first = data["storeys"]["가"]["1"]
+        self.assertEqual((first["t"], first["opening"]), (0.18, 1.5))
+        self.assertNotIn("parapet", first)
         self.assertEqual(data["storeys"]["가"]["2"]["t"], 0.25)
-        self.assertEqual(data["storeys"]["가"]["R"], {"parapet": 1.1})
+        self.assertEqual(data["storeys"]["가"]["R"]["parapet"], 1.1)
         self.assertEqual(data["title"], "현장")
         self.assertEqual(len(data["edits"]), 1)
+
+    def test_the_concrete_by_part_goes_along_to_hold_the_solids_against(self):
+        takeoff = {"buildings": [{"name": "가", "rows": [
+            {"key": "FT", "height": 0.8, "approximate": True, "concrete": {"foundation": 95.0},
+             "foundation": {"area": 100.0, "thickness": 0.8}},
+            {"key": "1", "measures": {"slab_area": 100}, "notes": ["벽 메모"], "approximate": False,
+             "concrete": {"wall": 12.345, "column": 3, "beam": 0, "slab": 18, "stair": 2, "total": 35.3}}]}]}
+        rows = review.solids_data(stacked(), takeoff)["storeys"]["가"]
+        self.assertEqual(rows["1"]["made"], {"wall": 12.35, "column": 3.0, "beam": 0.0, "slab": 18.0})
+        self.assertEqual((rows["1"]["notes"], rows["1"]["approximate"]), (["벽 메모"], False))
+        self.assertEqual((rows["FT"]["made"], rows["FT"]["approximate"]), ({"foundation": 80.0}, True))  # the mat, not its footings
