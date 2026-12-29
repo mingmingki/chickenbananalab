@@ -88,3 +88,29 @@ class OutreachScaleTests(TestCase):
             result=o.scan_outreach()
         self.assertEqual(result["new"],0)
         fetch.assert_not_called()
+
+class RegionalDeskTests(TestCase):
+    def setUp(self):
+        BusinessJob.objects.filter(key="agent_distribution").update(state="active")
+        BusinessPolicy.objects.filter(pk=1).update(halted=False)
+
+    def test_classification(self):
+        self.assertEqual(o.regional_desk("북아프리카"),"north_africa")
+        self.assertEqual(o.regional_desk("인도네시아"),"southeast_asia")
+        self.assertEqual(o.regional_desk("말레이시아·전세계"),"southeast_asia")
+        self.assertEqual(o.regional_desk("전세계·macOS"),"global")
+        self.assertEqual(o.regional_desk("케냐·아프리카"),"sub_saharan")
+        self.assertEqual(o.regional_desk("일본"),"east_asia")
+        self.assertEqual(o.regional_desk("유럽"),"europe")
+
+    def test_durable_regional_totals_and_no_publish(self):
+        BusinessWorkItem.objects.create(key="sample:regional",role="agent_distribution",
+            kind="community_outreach",title="Sample",status="review",
+            payload={"region":"모로코","outreach_state":"draft","actual_publication":False})
+        result=o.sync_regional_desks()
+        self.assertEqual(result["north_africa"]["channels"],1)
+        self.assertEqual(result["north_africa"]["published_verified"],0)
+        self.assertEqual(BusinessWorkItem.objects.filter(kind="outreach_team").count(),11)
+        o.sync_regional_desks()
+        self.assertEqual(BusinessWorkItem.objects.filter(kind="outreach_team").count(),11)
+        self.assertEqual(BusinessWorkItem.objects.get(key="sample:regional").payload["regional_desk"],"north_africa")
