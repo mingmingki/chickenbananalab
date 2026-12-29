@@ -190,7 +190,7 @@ class ProgramDownloadPageTests(TestCase):
         """Words and pictures of the new editions are on the page, exist, and have English."""
         for definition in PROGRAM_DEFINITIONS:
             new = definition.get("new")
-            if not new:
+            if not new or definition["slug"].endswith("-cut"):      # CUT has a test of its own
                 continue
             self.assertIn(definition["app_icon"], html)
             self.assertIsNotNone(finders.find(definition["app_icon"]))
@@ -248,6 +248,28 @@ class ProgramDownloadPageTests(TestCase):
         self.assertNotIn("macOS 14 이상", html)
         self.check_new(html, "windows", ["windows"])
         self.assertIn("Mac 기능 보기", EN_TEXT)
+
+    def test_cut_shows_its_features_for_the_systems_it_has(self):
+        new = next(d for d in PROGRAM_DEFINITIONS if d["slug"].endswith("-cut"))["new"]
+        cut = ProgramDownload.objects.get(slug="chickenbananalab-cut")
+        self.assertNotIn(new["features"][0], self.page())
+        for platform, name in (("mac", "ABCHICKEND_CUT_v1.0.0_macOS_universal.dmg"), ("windows", "ABCHICKEND_CUT_v1.0.0_Windows_x64_Setup.exe")):
+            getattr(cut, f"{platform}_file").save(name, ContentFile(b"x"), save=False)
+            setattr(cut, f"{platform}_is_public", True)
+            cut.save()
+            html = self.page()
+            self.assertIn(name, html)
+            self.assertIn("core/images/programs/cut.webp", html)
+            for feature in new["features"]:
+                for text in ([feature] if isinstance(feature, str) else feature.values()):
+                    self.assertIn(text, EN_TEXT)
+                if isinstance(feature, str):
+                    self.assertIn(feature, html)
+            for system, (path, alt) in new["shots"].items():
+                self.assertIsNotNone(finders.find(path), path)
+                self.assertIn(alt, EN_TEXT)
+                self.assertEqual(path in html, bool(getattr(cut, f"{system}_file")))
+        self.assertIn("Mac·Windows v1.0 <", html)
 
     def test_new_mac_text_waits_for_a_public_new_file(self):
         pdf = ProgramDownload.objects.get(slug="chickenbananalab-pdf")

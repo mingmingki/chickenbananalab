@@ -24,6 +24,22 @@ PROGRAM_DEFINITIONS = [
         "order": 10,
         "icon": "cut",
         "label": "CUT",
+        "app_icon": "core/images/programs/cut.webp",
+        "new": {
+            "since": 1,
+            "requires": {"mac": "macOS 14 이상", "windows": "Windows 10 이상"},
+            "shots": {
+                "mac": ("core/images/programs/cut-shot.webp", "Mac용 ABCHICKEND CUT 화면"),
+            },
+            "features": [
+                "영상·사진·음악을 여러 줄로 얹고 자르기, 속도 바꾸기, 거꾸로 돌리기",
+                "말소리를 듣고 자막을 자동으로 만들기, SRT 자막 넣고 빼기",
+                "글자 모양 22가지와 한글 글꼴 18가지",
+                "장면 전환·필터·효과·효과음, 모자이크와 화면 속 화면",
+                "음악 박자에 맞춰 자르기, 말할 때 음악 줄이기",
+                "유튜브·쇼츠·릴스 비율로 4K까지 저장, 워터마크 없음",
+            ],
+        },
         "features": [],
     },
     {
@@ -518,7 +534,7 @@ def _new_edition(definition, platforms):
         "features": [feature if isinstance(feature, str) else feature[which] for feature in new["features"]],
         "shots": [
             {"platform": item["platform"], "label": item["label"], "src": new["shots"][item["platform"]][0], "alt": new["shots"][item["platform"]][1]}
-            for item in ready
+            for item in ready if item["platform"] in new["shots"]
         ],
     }
 
