@@ -31,6 +31,7 @@ class StaticViewSitemap(SiteSitemap):
         "tech",
         "program",
         "program_download_page",
+        "cut_intro",
         "drawing_intro",
         "calc_hub",
         "worksite_tools",

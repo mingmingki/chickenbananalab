@@ -1,0 +1,247 @@
+"""ABCHICKEND CUT 웹판.
+
+/cut/                    누구나 보는 소개 화면과 로그인
+/cut/studio/             영상 편집기(로그인한 회원)
+/cut/app.webmanifest     컴퓨터·휴대폰에 프로그램처럼 설치할 때 쓰는 정보
+/cut/api/films/          편집한 내용을 저장하는 곳
+
+영상·사진·소리 파일은 쓰는 사람의 브라우저에만 있다. 서버에는 자른 자리, 글자,
+효과 같은 편집 내용(JSON)만 온다. 영상을 만드는 일도 브라우저가 한다.
+"""
+
+import hashlib
+import json
+import math
+import re
+import zlib
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
+from django.db.models import F, Sum
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import redirect, render
+from django.templatetags.static import static
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import cache_control, never_cache
+from django.views.decorators.http import require_safe
+
+from .program_access import access
+from .program_models import CutFilm
+
+FOLDER = Path(__file__).resolve().parent / "static" / "core" / "cut"
+
+# 다른 이름으로 불러오는 스크립트(import map). 나머지는 js/ 폴더의 파일 이름을 그대로 쓴다.
+VENDOR = {
+    "mediabunny": "vendor/mediabunny.js",
+    "@mediabunny/aac-encoder": "vendor/aac-encoder.js",
+    "@mediapipe/tasks-vision": "vendor/vision/vision.js",
+}
+WORKERS = {"words-worker"}
+
+# 소개 화면에 적는 개수(js/data.js의 목록 길이). 목록을 늘리면 함께 고친다.
+COUNTS = {
+    "titles": 50, "lines": 21, "stickers": 152, "fonts": 18, "looks": 45,
+    "effects": 44, "joins": 32, "boards": 35, "sounds": 42,
+}
+
+MAX_FILMS = 200
+MAX_FILM = 3 * 1024 * 1024        # 편집 내용 하나(줄이기 전)
+MAX_STORED = 30 * 1024 * 1024     # 한 사람이 저장하는 전체(줄인 뒤)
+KEY = re.compile(r"^[0-9A-Fa-f-]{8,36}$")
+
+
+# ───────────── 화면 ─────────────
+
+def _hash(paths):
+    h = hashlib.sha256()
+    for path in sorted(paths):
+        h.update(path.relative_to(FOLDER).as_posix().encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()[:10]
+
+
+@lru_cache(maxsize=1)
+def _versions():
+    """(자주 바뀌는 js·css, 거의 안 바뀌는 큰 파일)의 번호. 파일이 바뀌면 번호도 바뀐다."""
+    code = [p for folder in ("js", "css", "intro") for p in (FOLDER / folder).glob("*.*")]
+    pack = [p for folder in ("fonts", "stickers", "sounds", "img", "vendor") for p in (FOLDER / folder).rglob("*") if p.is_file()]
+    return _hash(code), _hash(pack)
+
+
+def versions():
+    if settings.DEBUG:
+        _versions.cache_clear()
+    return _versions()
+
+
+def import_map():
+    code, pack = versions()
+    names = {f"@cut/{p.stem}": f"{static('core/cut/js/' + p.name)}?v={code}"
+             for p in sorted((FOLDER / "js").glob("*.js")) if p.stem not in WORKERS}
+    names.update({name: f"{static('core/cut/' + path)}?v={pack}" for name, path in VENDOR.items()})
+    return {"imports": names}
+
+
+@require_safe
+def cut_intro(request):
+    studio = reverse("cut_studio")
+    ended = request.user.is_authenticated and not access(request.user, "cut", using=False).allowed
+    code, pack = versions()
+    return render(request, "core/cut.html", {
+        "studio_url": studio,
+        "google_login_url": reverse("google_login") + "?" + urlencode({"next": studio}),
+        "login_url": reverse("login"),
+        "signup_url": reverse("signup") + "?" + urlencode({"next": studio}),
+        "ended": ended,
+        "counts": COUNTS,
+        "ver": code,
+        "pack": pack,
+    })
+
+
+@login_required
+@never_cache
+@require_safe
+def cut_studio(request):
+    if not access(request.user, "cut").allowed:
+        return redirect("cut_intro")
+    code, pack = versions()
+    profile = getattr(request.user, "profile", None)
+    return render(request, "core/cut_studio.html", {
+        "import_map": json.dumps(import_map(), ensure_ascii=False),
+        "style_url": f"{static('core/cut/css/studio.css')}?v={code}",
+        "pack": pack,
+        "conf": {
+            "base": static("core/cut/"),
+            "ver": code,
+            "pack": pack,
+            "api": reverse("cut_films"),
+            "user": request.user.pk,
+            "name": getattr(profile, "nickname", "") or request.user.get_username(),
+            "home": reverse("cut_intro"),
+            "login": reverse("login") + "?" + urlencode({"next": reverse("cut_studio")}),
+            "logout": reverse("logout"),
+            "csrf": get_token(request),
+        },
+    })
+
+
+@require_safe
+@cache_control(public=True, max_age=86400)
+def cut_manifest(request):
+    _, pack = versions()
+    icon = lambda size, purpose="any": {  # noqa: E731
+        "src": f"{static(f'core/cut/img/app-{size}.png')}?v={pack}", "sizes": f"{size}x{size}",
+        "type": "image/png", "purpose": purpose}
+    return JsonResponse({
+        "id": reverse("cut_studio"),
+        "name": "ABCHICKEND CUT",
+        "short_name": "CUT",
+        "description": "브라우저에서 바로 쓰는 영상 편집기",
+        "lang": "ko",
+        "start_url": reverse("cut_studio"),
+        "scope": reverse("cut_intro"),
+        "display": "standalone",
+        "background_color": "#121215",
+        "theme_color": "#1c1c21",
+        "icons": [icon(192), icon(512), icon(512, "maskable")],
+    }, content_type="application/manifest+json", json_dumps_params={"ensure_ascii": False})
+
+
+# ───────────── 편집 내용 저장 ─────────────
+
+def _err(message, status, **extra):
+    return JsonResponse({"error": message, **extra}, status=status)
+
+
+def _row(film):
+    return {"id": film.key, "name": film.name, "seconds": film.seconds, "rev": film.rev, "changed": film.changed.isoformat()}
+
+
+@never_cache
+def cut_films(request):
+    """이 사람이 만든 영상 목록."""
+    if not request.user.is_authenticated:
+        return _err("로그인이 필요합니다.", 401)
+    if request.method != "GET":
+        return _err("지원하지 않는 요청입니다.", 405)
+    films = CutFilm.objects.filter(owner=request.user).defer("data")
+    return JsonResponse({"films": [_row(f) for f in films]})
+
+
+@never_cache
+def cut_film(request, key):
+    if not request.user.is_authenticated:
+        return _err("로그인이 필요합니다.", 401)
+    if not KEY.match(key):
+        return _err("없는 영상입니다.", 404)
+    film = CutFilm.objects.filter(owner=request.user, key=key)
+    if request.method == "GET":
+        film = film.first()
+        if not film:
+            return _err("없는 영상입니다.", 404)
+        return JsonResponse({**_row(film), "film": zlib.decompress(bytes(film.data)).decode("utf-8")})
+    if request.method == "DELETE":
+        film.delete()
+        return JsonResponse({"ok": True})
+    if request.method == "PUT":
+        return _save(request, key)
+    return _err("지원하지 않는 요청입니다.", 405)
+
+
+def _read(request):
+    """보낸 내용을 확인한다. (값, 오류 응답) 가운데 하나를 준다."""
+    big = _err("편집한 내용이 너무 커서 서버에 저장할 수 없습니다.", 413)
+    try:
+        if int(request.META.get("CONTENT_LENGTH") or 0) > MAX_FILM * 2:
+            return None, big
+        sent = json.loads(request.body)
+        text, name, seconds, rev = sent["film"], sent.get("name") or "", sent.get("seconds") or 0, sent.get("rev") or 0
+        if not (isinstance(text, str) and isinstance(name, str) and isinstance(json.loads(text), dict)):
+            raise ValueError
+        seconds, rev = float(seconds), int(rev)
+        if not math.isfinite(seconds):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None, _err("저장할 내용을 읽지 못했습니다.", 400)
+    raw = text.encode("utf-8", "replace")
+    if len(raw) > MAX_FILM:
+        return None, big
+    return {"data": zlib.compress(raw, 6), "name": name.strip()[:80], "seconds": max(0.0, min(seconds, 1e6)), "rev": rev}, None
+
+
+def _save(request, key):
+    if not access(request.user, "cut").allowed:
+        return _err("무료로 쓰는 기간이 끝났습니다.", 402)
+    sent, error = _read(request)
+    if error:
+        return error
+    now, rev = timezone.now(), sent.pop("rev")
+    sent["size"] = len(sent["data"])
+    mine = CutFilm.objects.filter(owner=request.user)
+    other = mine.exclude(key=key).aggregate(n=Sum("size"))["n"] or 0
+    if other + sent["size"] > MAX_STORED:
+        return _err("저장할 수 있는 양을 넘었습니다. 쓰지 않는 영상을 지워 주세요.", 413)
+    for _ in range(3):
+        film = mine.filter(key=key).defer("data").first()
+        if film is None:
+            if mine.count() >= MAX_FILMS:
+                return _err(f"영상은 {MAX_FILMS}개까지 저장할 수 있습니다. 쓰지 않는 영상을 지워 주세요.", 429)
+            try:
+                with transaction.atomic():
+                    film = CutFilm.objects.create(owner=request.user, key=key, rev=max(0, rev) + 1, changed=now, **sent)
+            except IntegrityError:
+                continue
+            return JsonResponse({"rev": film.rev, "changed": film.changed.isoformat()})
+        # 다른 기기가 먼저 고쳤으면 덮어쓰지 않고 알린다. rev -1 은 "그래도 이 기기 것으로".
+        if rev not in (-1, film.rev):
+            return _err("다른 기기에서도 고쳤습니다.", 409, rev=film.rev, changed=film.changed.isoformat())
+        if mine.filter(pk=film.pk, rev=film.rev).update(rev=F("rev") + 1, changed=now, **sent):
+            return JsonResponse({"rev": film.rev + 1, "changed": now.isoformat()})
+    return _err("잠시 뒤에 다시 저장해 주세요.", 503)

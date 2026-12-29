@@ -1934,7 +1934,6 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
   <section class="cbl-svc-group" aria-labelledby="cblSvcOffice">
     <h2 class="cbl-svc-head" id="cblSvcOffice">오피스 생활 프로그램</h2>
     <div class="cbl-svc cbl-svc--four">
-    {# CUT은 아직 비공개라 링크 없이 '출시 준비 중'만 보인다. 공개할 때 span을 a로 바꾼다. #}
     <article class="cbl-svc-card cbl-svc-card--cut">
       <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <rect x="11" y="15" width="42" height="28" rx="5" fill="none" stroke="#009c97" stroke-width="3.2"/>
@@ -1943,8 +1942,8 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
           <circle cx="25" cy="51" r="4" fill="#fff" stroke="#009c97" stroke-width="3"/>
         </svg></span>
       <h2 class="cbl-svc-title">ABCHICKEND CUT</h2>
-      <p class="cbl-svc-text">영상을 자르고 자막을 넣어 쇼츠까지 만드는 영상 편집 프로그램입니다.</p>
-      <span class="cbl-svc-btn is-soon">출시 준비 중</span>
+      <p class="cbl-svc-text">설치 없이 브라우저에서 영상을 자르고 자막을 넣는 무료 편집기입니다.</p>
+      <a class="cbl-svc-btn" href="{% if user.is_authenticated %}{% url 'cut_studio' %}{% else %}{% url 'cut_intro' %}{% endif %}">편집 시작 <span aria-hidden="true">→</span></a>
       <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
           <rect x="62" y="44" width="318" height="232" rx="18" fill="#ffffff" stroke="#cfe0ea" stroke-width="3"/>
           <path d="M62 82H380" stroke="#cfe0ea" stroke-width="3"/>

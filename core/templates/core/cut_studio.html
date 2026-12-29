@@ -1,0 +1,62 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ABCHICKEND CUT</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1c21">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CUT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="{% url 'cut_manifest' %}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/cut/img/app-32.png' %}?v={{ pack }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/cut/img/app-180.png' %}?v={{ pack }}">
+<link rel="stylesheet" href="{{ style_url }}">
+<script type="importmap">{{ import_map|safe }}</script>
+<style>
+.cut-wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:#121215;color:#c4c4cf;font:14px/1.6 Pretendard,system-ui,sans-serif;text-align:center}
+.cut-wait img{border-radius:18px}.cut-wait a{color:#a48bff}.cut-wait b{color:#fff;font-size:17px}
+</style>
+</head>
+<body>
+<div id="studio"></div>
+<div class="cut-wait" id="cutWait"><img src="{% static 'core/cut/img/app-192.png' %}?v={{ pack }}" width="72" height="72" alt=""><span>편집기를 여는 중…</span></div>
+<noscript><p style="padding:24px;color:#fff">자바스크립트를 켜야 편집기를 쓸 수 있습니다.</p></noscript>
+{{ conf|json_script:"cut-conf" }}
+<script>
+// 편집기는 새 브라우저의 기능을 쓴다. 없으면 빈 화면 대신 이유를 알려 준다.
+(function () {
+  var box = document.getElementById('cutWait');
+  window.cutStop = function (title, text) {
+    box.innerHTML = '';
+    var b = document.createElement('b'), p = document.createElement('span'), a = document.createElement('a');
+    b.textContent = title; p.textContent = text; a.textContent = '소개 화면으로'; a.href = "{{ conf.home|escapejs }}";
+    box.appendChild(b); box.appendChild(p); box.appendChild(a); document.body.appendChild(box); window.cutStopped = true;
+  };
+})();
+</script>
+<script type="module">
+const old = "이 브라우저에서는 쓸 수 없습니다", how = "크롬·엣지·사파리·삼성 인터넷의 새 버전에서 열어 주세요. 카카오톡이나 네이버 앱 안에서 열었다면 ‘다른 브라우저로 열기’를 눌러 주세요.";
+const gl = document.createElement("canvas").getContext("webgl2");
+if (!window.VideoDecoder || !window.VideoEncoder || !window.indexedDB) cutStop(old, how);
+else if (!gl) cutStop("그래픽 기능이 꺼져 있습니다", "브라우저 설정에서 ‘하드웨어 가속’을 켠 뒤 다시 열어 주세요.");
+else {
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  try {
+    const { start } = await import("@cut/app");
+    start(document.getElementById("studio"), JSON.parse(document.getElementById("cut-conf").textContent));
+    document.getElementById("cutWait")?.remove();
+  } catch (e) {
+    console.error(e);
+    cutStop("편집기를 열지 못했습니다", "인터넷 연결을 확인하고 새로 고침해 주세요.");
+  }
+}
+</script>
+<script>
+// 모듈을 모르는 옛 브라우저는 위 스크립트를 건너뛴다.
+if (!('noModule' in HTMLScriptElement.prototype)) cutStop('이 브라우저에서는 쓸 수 없습니다', '크롬·엣지·사파리의 새 버전에서 열어 주세요.');
+</script>
+</body>
+</html>

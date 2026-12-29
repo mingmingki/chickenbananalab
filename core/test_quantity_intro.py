@@ -86,13 +86,10 @@ class HomeLayoutTests(TestCase):
         self.assertIn('class="cbl-svc-btn" href="/bim-pro/"', section)
         self.assertIn('class="cbl-svc-btn" href="/program/download/"', section)
         self.assertIn('class="cbl-svc-btn" href="/program/download/#pd-mobile"', section)
-        # CUT은 비공개라 누를 곳이 없다.
-        cut = section[section.index("cbl-svc-card--cut"):section.index("cbl-svc-card--drawing")]
-        self.assertIn('<span class="cbl-svc-btn is-soon">출시 준비 중</span>', cut)
-        self.assertNotIn("href=", cut)
+        self.assertIn('class="cbl-svc-btn" href="/cut/"', section)
+        self.assertNotIn("출시 준비 중", section)
         self.assertNotIn("href=\"/job/", html)
         self.assertNotIn("AI건설 구인구직으로", html)  # 배너의 구인구직 장면
-        self.assertNotIn("비공개라 링크 없이", html)
         self.assertNotIn("cblProgramDownloadModal", section)
         self.assertIn('class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();"', section)
         self.assertIn("core/css/home_layout.css", html)

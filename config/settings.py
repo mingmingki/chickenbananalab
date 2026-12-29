@@ -67,6 +67,11 @@ SITE_BUSINESS = {
     "registration_number": "327-18-03227",
     "email": "abchickend@gmail.com",
 }
+# 웹 프로그램의 요금. "free" = 로그인만 하면 무료,
+# "trial" = 처음 쓴 날부터 한 달 무료, 그 뒤에는 구독(core/program_access.py).
+PROGRAM_PLANS = {"cut": "free", "drawing": "free"}
+# "trial" 로 바꿀 때 적는다. 그전부터 쓰던 사람의 한 달은 이 날부터 센다. 예: {"cut": "2027-03-01"}
+PROGRAM_TRIAL_FROM = {}
 # 이 주소들로 들어온 GET 요청은 SITE_DOMAIN의 같은 경로로 301 이동한다.
 SITE_REDIRECT_DOMAINS = [
     "chickenbananalab.com",

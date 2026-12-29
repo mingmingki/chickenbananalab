@@ -185,3 +185,27 @@ class AIFallbackTopicAdmin(admin.ModelAdmin):
     )
     ordering = ("-created_at", "-id")
 # CBL_AI_FALLBACK_TOPIC_POOL_V1_ADMIN_END
+
+
+from .program_models import CutFilm, ProgramMember
+
+
+@admin.register(ProgramMember)
+class ProgramMemberAdmin(admin.ModelAdmin):
+    list_display = ("program", "user", "started", "seen", "paid_until")
+    list_filter = ("program", "started")
+    search_fields = ("user__username", "user__email")
+    raw_id_fields = ("user",)
+
+
+@admin.register(CutFilm)
+class CutFilmAdmin(admin.ModelAdmin):
+    """편집 내용 자체는 회원의 것이라 보여 주지 않고, 얼마나 쓰는지만 본다."""
+
+    list_display = ("owner", "seconds", "size", "rev", "created", "changed")
+    list_filter = ("changed",)
+    search_fields = ("owner__username",)
+    fields = readonly_fields = ("owner", "seconds", "size", "rev", "created", "changed")
+
+    def has_add_permission(self, request):
+        return False

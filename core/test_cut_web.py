@@ -1,0 +1,280 @@
+"""ABCHICKEND CUT 웹판: 소개 화면, 로그인, 편집기 화면이 부르는 파일, 편집 내용 저장, 무료·구독 문."""
+import json
+import re
+import uuid
+from datetime import timedelta
+from pathlib import Path
+from unittest import mock
+
+from allauth.socialaccount.models import SocialApp
+from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
+from django.contrib.staticfiles import finders
+from django.test import Client, TestCase, override_settings
+from django.utils import timezone
+
+from . import cut_views
+from .program_access import access
+from .program_models import CutFilm, ProgramMember
+from .site_language import EN_PATTERNS, EN_TEXT, has_hangul
+
+FOLDER = Path(__file__).resolve().parent / "static/core/cut"
+User = get_user_model()
+
+
+def static_name(url):
+    return url.split("?")[0].split("/static/", 1)[1]
+
+
+def in_english(text):
+    text = text.replace("&#x27;", "'")
+    return text in EN_TEXT or any(re.match(p, text) for p, _ in EN_PATTERNS)
+
+
+class CutPageTests(TestCase):
+    def setUp(self):
+        self.member = User.objects.create_user("editor", password="editor-pass-1")
+
+    def page(self, url="/cut/"):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_intro_is_public_and_every_login_opens_the_editor(self):
+        html = self.page()
+        self.assertIn("/accounts/google/login/?next=%2Fcut%2Fstudio%2F", html)
+        self.assertIn('name="next" value="/cut/studio/"', html)
+        self.assertIn("next=%2Fcut%2Fstudio%2F", re.search(r'class="ci-new" href="([^"]+)"', html).group(1))
+        self.client.force_login(self.member)
+        html = self.page()
+        self.assertIn('href="/cut/studio/">편집기 열기', html)
+        self.assertNotIn("Google로 계속하기", html)
+        self.assertFalse(ProgramMember.objects.exists())  # 보기만 한 것은 쓴 것으로 세지 않는다
+
+    def test_every_file_of_the_intro_exists(self):
+        files = set(re.findall(r'(/static/core/cut/[^"?]+)', self.page()))
+        self.assertGreaterEqual(len(files), 22)
+        for url in files:
+            self.assertIsNotNone(finders.find(static_name(url)), url)
+
+    def test_password_login_goes_straight_to_the_editor(self):
+        response = self.client.post("/accounts/login/", {
+            "username": "editor", "password": "editor-pass-1", "next": "/cut/studio/"})
+        self.assertRedirects(response, "/cut/studio/")
+
+    def test_editor_needs_login(self):
+        response = self.client.get("/cut/studio/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/accounts/login/?next=/cut/studio/")
+
+    def test_editor_page_has_every_file(self):
+        self.client.force_login(self.member)
+        response = self.client.get("/cut/studio/")
+        self.assertIn("no-store", response["Cache-Control"])
+        html = response.content.decode()
+        self.assertIn("noindex", html)
+        names = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html, re.S).group(1))["imports"]
+        for url in list(names.values()) + re.findall(r'(/static/core/[^"\'?\s]+)', html):
+            if not url.endswith("/"):
+                self.assertIsNotNone(finders.find(static_name(url)), url)
+        asked = set()
+        for path in (FOLDER / "js").glob("*.js"):
+            asked |= set(re.findall(r'(?:from|import)\s*\(?\s*"(@?[a-z][^"]*)"', path.read_text(encoding="utf-8")))
+        self.assertTrue({"@cut/app", "@cut/model"} <= asked | set(names))
+        self.assertEqual({a for a in asked if a.startswith("@cut/")} - set(names), set())
+        self.assertEqual(ProgramMember.objects.get(user=self.member).program, "cut")
+
+    def test_app_information_for_installing(self):
+        response = self.client.get("/cut/app.webmanifest")
+        self.assertEqual(response["Content-Type"], "application/manifest+json")
+        data = json.loads(response.content)
+        self.assertEqual((data["start_url"], data["scope"]), ("/cut/studio/", "/cut/"))
+        for icon in data["icons"]:
+            self.assertIsNotNone(finders.find(static_name(icon["src"])), icon["src"])
+
+    def test_numbers_on_the_intro_match_the_lists_of_the_editor(self):
+        code = (FOLDER / "js/data.js").read_text(encoding="utf-8")
+
+        def rows(name):
+            body = re.search(r"export const " + name + r"=\[\n(.*?)\n?\];", code, re.S).group(1)
+            return len([line for line in body.split("\n") if line.strip()])
+
+        def value(name):
+            return json.loads(re.search(r"export const " + name + r"=(.*?);?$", code, re.M).group(1))
+
+        self.assertEqual(cut_views.COUNTS, {
+            "titles": rows("TITLES"), "lines": rows("LINES_STILL") + rows("LINES_SPOKEN"),
+            "stickers": rows("STICKERS"), "fonts": len(value("FONTS")), "looks": rows("LOOKS"),
+            "effects": len(value("EFFECTS")), "joins": len(value("JOIN_NAMES")) - 1,
+            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS"))})
+        self.assertEqual(len([p for p in (FOLDER / "stickers").iterdir()]), cut_views.COUNTS["stickers"])
+
+    def test_home_card_opens_the_intro_or_the_editor(self):
+        def card():
+            html = self.page("/")
+            return html[html.index("cbl-svc-card--cut"):html.index("cbl-svc-card--drawing")]
+        self.assertIn('class="cbl-svc-btn" href="/cut/"', card())
+        self.client.force_login(self.member)
+        self.assertIn('class="cbl-svc-btn" href="/cut/studio/"', card())
+
+    def test_sitemap_has_the_intro_only(self):
+        first = self.page("/sitemap.xml")
+        parts = [re.sub(r"^https?://[^/]+", "", u) for u in re.findall(r"<loc>([^<]+\.xml[^<]*)</loc>", first)]
+        xml = first + "".join(self.page(u) for u in parts)
+        self.assertIn("/cut/</loc>", xml)
+        self.assertNotIn("/cut/studio/", xml)
+
+    def test_every_korean_text_of_the_intro_has_english(self):
+        missing = set()
+        ended = override_settings(PROGRAM_PLANS={"cut": "trial"})
+        for state in ("guest", "member", "ended"):
+            if state != "guest":
+                self.client.force_login(self.member)
+            if state == "ended":
+                old = timezone.now() - timedelta(days=90)
+                ProgramMember.objects.create(user=self.member, program="cut", started=old, seen=old)
+                ended.enable()
+                self.addCleanup(ended.disable)
+            html = self.page()
+            title = re.search(r"<title>(.*?)</title>", html).group(1)
+            part = re.sub(r"<!--.*?-->|<svg.*?</svg>|<script.*?</script>|<style.*?</style>", "", html[html.index("<body"):], flags=re.S)
+            texts = [title] + [" ".join(t.split()) for t in re.findall(r">([^<>]+)<", part)]
+            texts += re.findall(r'(?:alt|aria-label|placeholder)="([^"]+)"', part)
+            missing |= {t for t in texts if has_hangul(t) and not in_english(t)}
+        self.assertEqual(missing - {"한국어", "Language / 언어"}, set())
+
+    def test_privacy_page_tells_what_is_stored(self):
+        html = self.page("/privacy/")
+        self.assertIn("영상 편집기 ABCHICKEND CUT 이용 정보", html)
+        self.assertIn("서버로 보내지 않습니다", html)
+
+
+class SignupReturnTests(TestCase):
+    form = {"username": "newcutter", "password1": "Zebra-lamp-71", "password2": "Zebra-lamp-71", "terms_agree": "on"}
+
+    def setUp(self):
+        # 가입 화면의 Google 단추가 찾는 설정(시험용 값)
+        SocialApp.objects.create(provider="google", name="Google", client_id="test", secret="test").sites.add(Site.objects.get_current())
+
+    def test_new_member_lands_in_the_editor(self):
+        html = self.client.get("/signup/?next=/cut/studio/").content.decode()
+        self.assertIn('name="next" value="/cut/studio/"', html)
+        self.assertRedirects(self.client.post("/signup/", {**self.form, "next": "/cut/studio/"}), "/cut/studio/")
+
+    def test_plain_signup_still_goes_to_the_profile(self):
+        self.assertNotIn('name="next"', self.client.get("/signup/").content.decode())
+        self.assertEqual(self.client.post("/signup/", self.form).url, "/profile/setup/")
+
+    def test_other_sites_are_not_followed(self):
+        for i, bad in enumerate(("https://example.com/", "//example.com/", "javascript:alert(1)")):
+            self.assertNotIn('name="next"', self.client.get("/signup/", {"next": bad}).content.decode())
+            response = self.client.post("/signup/", {**self.form, "username": f"cutter{i}", "next": bad})
+            self.assertEqual(response.url, "/profile/setup/")
+            self.client.logout()
+
+
+class CutFilmTests(TestCase):
+    def setUp(self):
+        self.one = User.objects.create_user("one", password="one-pass-1")
+        self.two = User.objects.create_user("two", password="two-pass-1")
+        self.client.force_login(self.one)
+        self.key = str(uuid.uuid4())
+
+    def put(self, key=None, client=None, **sent):
+        body = {"film": json.dumps({"tracks": [], "글자": "안녕"}, ensure_ascii=False), "name": "산책", "seconds": 12.5, "rev": 0, **sent}
+        return (client or self.client).put(f"/cut/api/films/{key or self.key}/", json.dumps(body), content_type="application/json")
+
+    def test_save_read_list_delete(self):
+        self.assertEqual(self.put().json()["rev"], 1)
+        self.assertEqual(self.put(rev=1, name="산책 2").json()["rev"], 2)
+        film = self.client.get(f"/cut/api/films/{self.key}/").json()
+        self.assertEqual((film["name"], film["rev"], json.loads(film["film"])["글자"]), ("산책 2", 2, "안녕"))
+        self.assertEqual([f["id"] for f in self.client.get("/cut/api/films/").json()["films"]], [self.key])
+        self.assertEqual(self.client.delete(f"/cut/api/films/{self.key}/").status_code, 200)
+        self.assertEqual(self.client.get(f"/cut/api/films/{self.key}/").status_code, 404)
+
+    def test_an_older_copy_does_not_overwrite(self):
+        self.put()
+        self.put(rev=1)
+        answer = self.put(rev=1, name="예전 것")
+        self.assertEqual((answer.status_code, answer.json()["rev"]), (409, 2))
+        self.assertEqual(CutFilm.objects.get().name, "산책")
+        self.assertEqual(self.put(rev=-1, name="이 기기 것").json()["rev"], 3)
+
+    def test_other_members_and_guests_see_nothing(self):
+        self.put()
+        other = Client()
+        other.force_login(self.two)
+        self.assertEqual(other.get("/cut/api/films/").json()["films"], [])
+        self.assertEqual(other.get(f"/cut/api/films/{self.key}/").status_code, 404)
+        other.delete(f"/cut/api/films/{self.key}/")
+        self.assertEqual(CutFilm.objects.filter(owner=self.one).count(), 1)
+        self.assertEqual(self.put(client=other).json()["rev"], 1)  # 같은 번호라도 자기 것으로 따로 저장된다
+        self.assertEqual(CutFilm.objects.count(), 2)
+        guest = Client()
+        self.assertEqual(guest.get("/cut/api/films/").status_code, 401)
+        self.assertEqual(self.put(client=guest).status_code, 401)
+
+    def test_csrf_is_checked(self):
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.one)
+        self.assertEqual(self.put(client=strict).status_code, 403)
+
+    def test_broken_or_too_big_contents(self):
+        for bad in ({"film": "{"}, {"film": "[]"}, {"film": 3}, {"seconds": "x"}, {"rev": "x"}, {"name": 5}):
+            self.assertEqual(self.put(**bad).status_code, 400, bad)
+        self.assertEqual(self.client.put(f"/cut/api/films/{self.key}/", "nope", content_type="application/json").status_code, 400)
+        self.assertEqual(self.put(key="../../etc").status_code, 404)
+        with mock.patch.object(cut_views, "MAX_FILM", 40):
+            self.assertEqual(self.put().status_code, 413)
+        with mock.patch.object(cut_views, "MAX_STORED", 10):
+            self.assertEqual(self.put().status_code, 413)
+        self.assertEqual(CutFilm.objects.count(), 0)
+
+    def test_number_of_films_is_limited(self):
+        with mock.patch.object(cut_views, "MAX_FILMS", 2):
+            codes = [self.put(key=str(uuid.uuid4())).status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
+
+    def test_deleting_the_member_deletes_the_contents(self):
+        self.put()
+        self.one.delete()
+        self.assertEqual((CutFilm.objects.count(), ProgramMember.objects.count()), (0, 0))
+
+
+class ProgramAccessTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("payer", password="payer-pass-1")
+
+    def since(self, days, **more):
+        when = timezone.now() - timedelta(days=days)
+        ProgramMember.objects.update_or_create(user=self.user, program="cut", defaults={"started": when, "seen": when, **more})
+
+    def test_free_for_everyone_now(self):
+        self.since(400)
+        self.assertEqual(access(self.user, "cut").plan, "free")
+        self.assertTrue(access(self.user, "drawing").allowed)
+
+    @override_settings(PROGRAM_PLANS={"cut": "trial"})
+    def test_one_free_month_then_subscription(self):
+        self.assertEqual(access(self.user, "cut").days_left, 30)
+        self.since(29)
+        self.assertTrue(access(self.user, "cut").allowed)
+        self.since(31)
+        self.assertEqual(access(self.user, "cut").plan, "ended")
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get("/cut/studio/"), "/cut/")
+        self.assertIn("무료로 쓰는 기간이 끝났습니다", self.client.get("/cut/").content.decode())
+        saved = self.client.put(f"/cut/api/films/{uuid.uuid4()}/", json.dumps({"film": "{}"}), content_type="application/json")
+        self.assertEqual(saved.status_code, 402)
+        self.assertEqual(self.client.get("/cut/api/films/").status_code, 200)  # 만들어 둔 것은 계속 꺼내 볼 수 있다
+        self.since(31, paid_until=timezone.now() + timedelta(days=3))
+        self.assertEqual(access(self.user, "cut").plan, "paid")
+
+    def test_members_from_the_free_time_get_a_full_month(self):
+        self.since(400)
+        day = (timezone.localtime() - timedelta(days=10)).strftime("%Y-%m-%d")
+        with override_settings(PROGRAM_PLANS={"cut": "trial"}, PROGRAM_TRIAL_FROM={"cut": day}):
+            left = access(self.user, "cut")
+            self.assertEqual(left.plan, "trial")
+            self.assertIn(left.days_left, (19, 20))

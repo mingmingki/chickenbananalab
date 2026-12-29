@@ -23,6 +23,7 @@ from .business_store_models import BusinessTestListing, BusinessTestOrder  # noq
 from .business_growth_models import BusinessGrowthExperiment, BusinessGrowthObservation, BusinessGrowthLink, BusinessGrowthClickDay  # noqa: F401
 from .business_hq_models import BusinessMarketSignal, BusinessResearchRun, BusinessOpportunity, BusinessProductPlan, BusinessMarketingKit, BusinessCampaign, BusinessCampaignDay, BusinessUnitSetting, BusinessDecision, BusinessSaving  # noqa: F401
 from .calc_models import BusinessLead, CalcDailyStat, FormDownloadStat  # noqa: F401
+from .program_models import CutFilm, ProgramMember  # noqa: F401
 from .natural_post_models import PostSlugRedirect, PostPublishPlan  # noqa: F401
 from .post_tools_models import PostToolClick  # noqa: F401
 from .promotion_models import PostShareClick, SearchPing  # noqa: F401

@@ -42,6 +42,8 @@ EXCLUDE_PATH_PREFIXES = [
     "/robots.txt",
     "/sitemap.xml",
     "/go/",
+    "/cut/api/",
+    "/cut/app.webmanifest",
 ]
 
 

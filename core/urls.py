@@ -8,6 +8,7 @@ from . import business_flow_views
 from . import calc_views
 from . import post_share
 from . import worksite_views
+from . import cut_views
 from . import drawing_views
 from . import trade_revenue_views
 from . import ai_post_page
@@ -314,6 +315,12 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("tech/", views.category_page, {"slug": "tech"}, name="tech"),
     path("program/", views.category_page, {"slug": "program"}, name="program"),
     path("program/download/", program_downloads.program_download_page, name="program_download_page"),
+    # ABCHICKEND CUT 웹판(영상 편집기). 영상 파일은 받지 않고 편집 내용만 저장한다.
+    path("cut/", cut_views.cut_intro, name="cut_intro"),
+    path("cut/studio/", cut_views.cut_studio, name="cut_studio"),
+    path("cut/app.webmanifest", cut_views.cut_manifest, name="cut_manifest"),
+    path("cut/api/films/", cut_views.cut_films, name="cut_films"),
+    path("cut/api/films/<str:key>/", cut_views.cut_film, name="cut_film"),
     path("drawing/", drawing_views.drawing_intro, name="drawing_intro"),
     path("drawing/app/", drawing_views.drawing_app, name="drawing_app"),
     path("dynamo-automation/", views.category_page, {"slug": "dynamo_automation"}, name="dynamo_automation"),

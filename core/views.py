@@ -26,6 +26,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import Q, Count, Sum
 from django.http import Http404, HttpResponse, JsonResponse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -2182,6 +2183,10 @@ def ai_keyword_recommend(request):
 
 def signup(request):
     ref_username = (request.GET.get("ref") or request.POST.get("ref") or "").strip()
+    # 가입을 시작한 화면(예: /cut/studio/)으로 돌려보낸다. 우리 사이트 안의 주소만 받는다.
+    next_url = (request.POST.get("next") or request.GET.get("next") or "").strip()
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        next_url = ""
 
     if request.method == "POST":
         form = CblSignupForm(request.POST)
@@ -2199,7 +2204,7 @@ def signup(request):
                 backend="django.contrib.auth.backends.ModelBackend"
             )
 
-            return redirect("profile_setup")
+            return redirect(next_url or "profile_setup")
 
     else:
         initial = {}
@@ -2211,6 +2216,7 @@ def signup(request):
         "form": form,
         "interest_choices": INTEREST_CHOICES,
         "ref_username": ref_username,
+        "next_url": next_url,
     })
 
 
