@@ -27,7 +27,7 @@ class CatalogTests(TestCase):
                 "CN":{"lookup_state":"checked","last_lookup_success":self.now.isoformat(),"apps":listing("CN")}}})
     def test_reconciles_public_catalog_and_exact_apple_report(self):
         p=BusinessProject.objects.create(name="CALCULATOR PRO",stage="released",summary="owner summary",facts="owner facts")
-        BusinessAppSource.objects.create(provider="apple",external_id="6846139109",apple_id="6846139109",observed_at=self.now,catalog_at=self.now)
+        BusinessAppSource.objects.create(provider="apple",external_id="owned-product-sku",apple_id="6846139109",observed_at=self.now,catalog_at=self.now,versions=[{"state":"READY_FOR_DISTRIBUTION"}])
         ad=BusinessAppSource.objects.create(provider="admob",external_id="6846139109",apple_id="6846139109",observed_at=self.now)
         result=sync_catalog(self.now)
         self.assertEqual(result["linked"],7)

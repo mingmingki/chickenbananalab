@@ -132,7 +132,12 @@ def sync_catalog(now=None):
             s=sources[0]
             if s.project_id==p.pk:
                 linked=True
-            elif (s.external_id==aid and not s.status_error and s.catalog_at and now-timedelta(days=2)<=s.catalog_at<=now+timedelta(minutes=5)):
+            elif (s.external_id and not s.status_error and s.catalog_at
+                  and now-timedelta(days=2)<=s.catalog_at<=now+timedelta(minutes=5)
+                  and any(isinstance(v,dict) and v.get("state") in ("READY_FOR_DISTRIBUTION","READY_FOR_SALE") for v in s.versions)):
+                # Apple daily reports are keyed by SKU, not numeric App Store ID.
+                # The authenticated catalog's exact apple_id, release evidence,
+                # uniqueness and unambiguous project mapping are the join key.
                 s.project=p
                 s.save(update_fields=["project"])
                 linked=True
