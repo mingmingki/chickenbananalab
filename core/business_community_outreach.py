@@ -56,6 +56,66 @@ PARENT_CHANNELS = (
 )
 TRUSTED = frozenset([PC, HANGUL, ENGLISH, CALC, COMPRESS, CAM_MY] + [c[3] for c in CHANNELS] + [c[3] for c in HISTORY] + [c[2] for c in PARENT_CHANNELS])
 
+# Logical desks share one distribution worker, one budget and one approval queue.
+REGIONAL_DESKS = (
+    ("east_asia","동아시아",("한국","일본","대만","홍콩","마카오","몽골","중국","동아시아")),
+    ("southeast_asia","동남아시아",("필리핀","인도네시아","베트남","태국","말레이시아","싱가포르","미얀마","캄보디아","라오스","브루나이","동티모르","동남아")),
+    ("south_asia","남아시아",("인도","파키스탄","방글라데시","스리랑카","네팔","부탄","몰디브","남아시아")),
+    ("middle_east_central","중동·중앙아시아",("중동","중앙아시아","사우디","아랍에미리트","카타르","이스라엘","튀르키예","카자흐","우즈베크","쿠웨이트","오만","바레인","요르단","레바논","이라크","아제르바이잔","아르메니아","조지아","키르기스","타지크","투르크메니")),
+    ("north_africa","북아프리카",("북아프리카","이집트","모로코","알제리","튀니지","리비아","수단","서사하라")),
+    ("sub_saharan","사하라 이남 아프리카",("아프리카","남아공","케냐","가나","나이지리아","탄자니아","우간다","르완다","세네갈","에티오피아","카메룬","콩고","앙골라","잠비아","짐바브웨","보츠와나","모잠비크","마다가스카르")),
+    ("europe","유럽",("유럽","영국","프랑스","독일","스페인","포르투갈","이탈리아","네덜란드","스웨덴","노르웨이","덴마크","핀란드","폴란드","오스트리아","스위스","벨기에","아일랜드","그리스","체코","헝가리","루마니아","우크라이나")),
+    ("north_america","북미",("북미","미국","캐나다")),
+    ("latin_america","중남미·카리브",("중남미","라틴","카리브","멕시코","브라질","아르헨티나","칠레","콜롬비아","페루","코스타리카","파나마","우루과이","에콰도르")),
+    ("oceania","오세아니아",("오세아니아","호주","뉴질랜드","피지","태평양")),
+)
+DESK_LABELS = {key:label for key,label,_ in REGIONAL_DESKS}
+DESK_LABELS["global"] = "글로벌 홍보 총괄"
+
+def regional_desk(region):
+    raw = str(region or "").strip()
+    # Match longer regional terms first; mixed global-local regions have one owner.
+    matches = [(len(t),key) for key,_,terms in REGIONAL_DESKS for t in terms if t in raw]
+    return max(matches)[1] if matches else "global"
+
+def sync_regional_desks(now=None):
+    """Backfill team ownership and durable dashboard work queues without external writes."""
+    from .business_company import halted
+    from .business_company_models import BusinessWorkItem
+    from .models import BusinessJob
+    if halted() or not BusinessJob.objects.filter(key="agent_distribution",state="active").exists():
+        return {"paused":True}
+    now = now or timezone.now()
+    totals = {key:{"channels":0,"review":0,"ready":0,"blocked":0,"follow_up":0,"published_verified":0} for key in DESK_LABELS}
+    with transaction.atomic():
+        for item in BusinessWorkItem.objects.filter(kind="community_outreach").select_for_update():
+            p = dict(item.payload or {})
+            key = regional_desk(p.get("region"))
+            if p.get("regional_desk") != key:
+                p["regional_desk"] = key
+                p["regional_desk_label"] = DESK_LABELS[key]
+                item.payload = p
+                item.save(update_fields=["payload"])
+            stats = totals[key]
+            stats["channels"] += 1
+            if item.status in ("review","ready","blocked"):
+                stats[item.status] += 1
+            if p.get("outreach_state") == "reconcile":
+                stats["follow_up"] += 1
+            if p.get("outreach_state")=="published" and p.get("actual_publication") is True and p.get("publication_url"):
+                stats["published_verified"] += 1
+        for key,label in DESK_LABELS.items():
+            stats = totals[key]
+            scope = "중복 디렉터리 관리·지역팀 통합" if key=="global" else "관할 국가 순환 조사·현지어 홍보·규칙/앱 가용성 검증"
+            detail = (scope+" | 등록 채널 "+str(stats["channels"])+"곳 · 검토 "+str(stats["review"])+" · 승인 "+str(stats["ready"])+" · 차단 "+str(stats["blocked"])+" · 공개 증빙 "+str(stats["published_verified"])+"건. "
+                      +"현재 등록 채널이 없으면 신규 발굴 대상입니다. 173개국 실제 검토 완료로 간주하지 않습니다. 공통 승인·월 예산 한도 적용.")
+            BusinessWorkItem.objects.update_or_create(key="community-outreach:desk:"+key,defaults={
+                "role":"agent_distribution","kind":"outreach_team","title":"지역 담당 · "+label,
+                "detail":detail,"status":"queued","priority":6,
+                "payload":{"regional_desk":key,"regional_desk_label":label,"stats":stats,"scope":scope,
+                           "updated_at":now.isoformat(),"independent_worker":False,"external_writes":0}})
+    return totals
+
 def fetch_public(url):
     if url not in TRUSTED:
         raise ValueError("non-allowlisted outreach source")
@@ -138,7 +198,9 @@ def _record(key, title, source, detail, state, payload):
         "role":"agent_distribution", "kind":"community_outreach", "title":title[:240],
         "detail":detail, "source_url":source, "status":status, "priority":3,
         "payload":{"outreach_state":state, "approval_required":True, "paid":False,
-                   "actual_publication":False, "clicks":None, "downloads":None, "revenue":None, **payload}})
+                   "actual_publication":False, "clicks":None, "downloads":None, "revenue":None, **payload,
+                   "regional_desk":regional_desk(payload.get("region")),
+                   "regional_desk_label":DESK_LABELS[regional_desk(payload.get("region"))]}})
     return int(made)
 
 def scan_outreach(now=None):
@@ -164,7 +226,15 @@ def scan_outreach(now=None):
     budget = min(max(0,MAX_NEW-previous_new), max(0,MAX_PENDING-pending))
     checked, made = {}, 0
     existing = set(BusinessWorkItem.objects.filter(kind="community_outreach").values_list("key",flat=True))
-    candidates = [c for c in CHANNELS if "community-outreach:"+c[0] not in existing][:24]
+    by_desk = {}
+    for c in CHANNELS:
+        if "community-outreach:"+c[0] not in existing:
+            by_desk.setdefault(regional_desk(c[2]), []).append(c)
+    candidates = []
+    while any(by_desk.values()) and len(candidates)<24:
+        for group in by_desk.values():
+            if group and len(candidates)<24:
+                candidates.append(group.pop(0))
     try:
         pc_ok = pc_available(fetch_public(PC)) if budget else False
     except (OSError, ValueError):
@@ -223,6 +293,7 @@ def scan_outreach(now=None):
                     "무료 홍보가 허용되는 게시판과 절차가 있다면 알려주실 수 있을까요?\n"+links+
                     "\n가격·광고·무료 기능은 최신 스토어에서 개별 확인하고 공식 정책을 지켜야 합니다. 허가 전 게시하지 않습니다.",
                     "rule_review", {"region":"한국","products":edu})
+    desk_totals = sync_regional_desks(now)
     states = {}
     for status,payload in BusinessWorkItem.objects.filter(kind="community_outreach").values_list("status","payload"):
         p = payload or {}
@@ -234,5 +305,5 @@ def scan_outreach(now=None):
             "role":"agent_distribution","kind":"outreach_scan","title":"글로벌 홍보 일일 점검 "+day,
             "detail":"확인 후보 "+str(len(checked))+"곳, 공식 안내 확인 "+str(sum(v=="invitation_confirmed" for v in checked.values()))+"곳, 신규 검토 "+str(made)+"건. 이번 실행 외부 게시/판매 없음.",
             "status":"done","priority":8,"payload":{"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,
-                "spend_krw":0,"daily_cap":MAX_NEW,"pending_cap":MAX_PENDING,"states":states,"previous_new":previous_new,"external_writes":0}})
-    return {"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,"spend_krw":0,"states":states,"external_writes":0,"catalog_size":len(CHANNELS)}
+                "spend_krw":0,"daily_cap":MAX_NEW,"pending_cap":MAX_PENDING,"states":states,"regional_desks":desk_totals,"previous_new":previous_new,"external_writes":0}})
+    return {"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,"spend_krw":0,"states":states,"external_writes":0,"catalog_size":len(CHANNELS),"regional_desks":desk_totals}
