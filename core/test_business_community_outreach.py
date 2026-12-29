@@ -50,3 +50,41 @@ class OutreachDailyTests(TestCase):
         self.assertEqual(draft.status,"review")
         self.assertTrue(draft.payload["approval_required"])
         self.assertFalse(draft.payload["actual_publication"])
+
+class OutreachScaleTests(TestCase):
+    def setUp(self):
+        BusinessJob.objects.filter(key="agent_distribution").update(state="active")
+        BusinessPolicy.objects.filter(pk=1).update(halted=False)
+
+    def test_ios_owner_and_country(self):
+        data = b'{"results":[{"trackId":6846139109,"trackName":"ABCHICKEND Calculator","sellerName":"Minki Park"}]}'
+        self.assertEqual(o.ios_metadata(o.CALC,data)["country"],"us")
+        self.assertIsNone(o.ios_metadata(o.CAM_MY,data))
+        self.assertIsNone(o.ios_metadata(o.CALC,data.replace(b"Minki Park",b"Someone else")))
+
+    def test_v2_news_and_app_validation(self):
+        keys={"softonic","appsafari","businesstech_ng"}
+        def fake(url):
+            if url==o.PC:
+                return b"Free PDF SS ZIP Windows Mac"
+            if url==o.CALC:
+                return b'{"results":[{"trackId":6846139109,"trackName":"ABCHICKEND Calculator","sellerName":"Minki Park"}]}'
+            for key,_,_,source,markers,_ in o.CHANNELS:
+                if key in keys and url==source:
+                    return (" ".join(markers)).encode()
+            raise OSError("unavailable")
+        with patch.object(o,"fetch_public",side_effect=fake):
+            result=o.scan_outreach()
+        self.assertEqual(result["new"],3)
+        self.assertEqual(result["external_writes"],0)
+        self.assertEqual(BusinessWorkItem.objects.get(key="community-outreach:businesstech_ng").payload["outreach_state"],"rule_review")
+        self.assertEqual(BusinessWorkItem.objects.get(key="community-outreach:appsafari").payload["products"][0]["country"],"us")
+
+    def test_prior_scan_daily_cap(self):
+        day=timezone.localdate().isoformat()
+        BusinessWorkItem.objects.create(key="community-outreach:scan:"+day,kind="outreach_scan",role="agent_distribution",
+                                        title="previous",status="done",payload={"new":o.MAX_NEW})
+        with patch.object(o,"fetch_public") as fetch:
+            result=o.scan_outreach()
+        self.assertEqual(result["new"],0)
+        fetch.assert_not_called()
