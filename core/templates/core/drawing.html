@@ -1,0 +1,30 @@
+{% load static %}<!DOCTYPE html>
+<html lang="{{ site_lang|default:'ko' }}" data-look="dark">
+<head>
+<meta charset="UTF-8">
+<title>ABCHICKEND DRAWING</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#25262a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DRAWING">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="icon" href="{% static 'core/images/favicon.ico' %}" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static 'core/images/apple-touch-icon-v20261211.png' %}">
+<link rel="stylesheet" href="{{ style_url }}">
+</head>
+<body>
+<main id="app"></main>
+<noscript><p style="padding:24px">자바스크립트를 켜야 그림판을 쓸 수 있습니다.</p></noscript>
+{{ drawing_files|json_script:"drawing-files" }}
+<script>
+(function () {
+  var f = JSON.parse(document.getElementById('drawing-files').textContent), AB = window.AB = {};
+  AB.pourUrl = f.pour; AB.fontFiles = f.fonts;
+  AB.links = {home: "{% url 'home' %}", logo: "{% static 'core/images/apple-touch-icon-v20261211.png' %}"};
+})();
+</script>
+{% for url in script_urls %}<script defer src="{{ url }}"></script>
+{% endfor %}</body>
+</html>

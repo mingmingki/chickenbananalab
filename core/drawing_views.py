@@ -1,0 +1,45 @@
+"""ABCHICKEND DRAWING 웹판.
+
+/drawing/      누구나 보는 소개 화면
+/drawing/app/  그림판(로그인한 회원). 그림은 쓰는 사람의 브라우저에만 저장되고
+               서버로 오지 않는다. 그래서 여기에는 저장이나 올리기 주소가 없다.
+"""
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.templatetags.static import static
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
+
+# 정적 파일을 고치면 올린다(브라우저가 새 파일을 받게 하는 번호).
+VERSION = "20261229-1"
+
+# 그림판이 읽는 스크립트. 순서가 중요하다(뒤 파일이 앞 파일을 쓴다).
+SCRIPTS = (
+    "words", "ui", "shaders", "engine", "brush", "pour", "forms", "psd",
+    "store", "easel", "view", "panels", "app",
+)
+FONTS = ("jua", "dohyeon", "blackhan", "gaegu", "pen", "brush")
+
+
+def file_url(name):
+    return f"{static('core/drawing/' + name)}?v={VERSION}"
+
+
+@require_safe
+def drawing_intro(request):
+    return render(request, "core/drawing_intro.html", {"drawing_version": VERSION})
+
+
+@login_required
+@never_cache
+@require_safe
+def drawing_app(request):
+    return render(request, "core/drawing.html", {
+        "style_url": file_url("drawing.css"),
+        "script_urls": [file_url(f"{name}.js") for name in SCRIPTS],
+        "drawing_files": {
+            "pour": file_url("pour.js"),
+            "fonts": {name: file_url(f"fonts/{name}.woff2") for name in FONTS},
+        },
+    })

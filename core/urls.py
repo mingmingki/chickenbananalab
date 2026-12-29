@@ -8,6 +8,7 @@ from . import business_flow_views
 from . import calc_views
 from . import post_share
 from . import worksite_views
+from . import drawing_views
 from . import trade_revenue_views
 from . import ai_post_page
 from . import content_list
@@ -313,6 +314,8 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("tech/", views.category_page, {"slug": "tech"}, name="tech"),
     path("program/", views.category_page, {"slug": "program"}, name="program"),
     path("program/download/", program_downloads.program_download_page, name="program_download_page"),
+    path("drawing/", drawing_views.drawing_intro, name="drawing_intro"),
+    path("drawing/app/", drawing_views.drawing_app, name="drawing_app"),
     path("dynamo-automation/", views.category_page, {"slug": "dynamo_automation"}, name="dynamo_automation"),
     path("four-d-five-d/", views.category_page, {"slug": "four_d_five_d"}, name="four_d_five_d"),
     path("tool-recommend/", views.category_page, {"slug": "tool_recommend"}, name="tool_recommend"),
