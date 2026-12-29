@@ -66,7 +66,7 @@ def back_to_tasks(request):
     """보던 목록(상태·담당·쪽)이나 앱 화면으로 돌아간다."""
     if request.POST.get("project", "").isdecimal():
         return redirect("business_project", pk=int(request.POST["project"]))
-    query = {key: request.POST.get(key, "") for key in ("tasks", "role", "tpage")}
+    query = {key: request.POST.get(key, "") for key in ("tasks", "role", "specialist", "tpage")}
     query = {key: value for key, value in query.items() if value and len(value) <= 30}
     return redirect(reverse("business_center") + ("?" + urlencode(query) if query else "") + "#tasks")
 

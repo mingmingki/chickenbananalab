@@ -143,6 +143,7 @@ def context(jobs):
     policy=BusinessPolicy.objects.filter(pk=1).first()
     latest=BusinessLearningDay.objects.first()
     return dict(ops_active=sum(j.state=="active" for j in states.values()),ops_total=len(EMPLOYEES),
+                ops_halted=bool(policy and policy.halted),
                 ops_auto_publish=bool(policy and policy.auto_publish),ops_auto_draft=bool(policy and policy.auto_draft),
                 ops_pending=BusinessEditorialRequest.objects.filter(state__in=("queued","running")).count(),
                 ops_connections=BusinessDataConnection.objects.filter(state="connected").count(),

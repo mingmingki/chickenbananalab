@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="dark">
-    <title>AI 비즈니스 센터 | ABCHICKEND</title>
+    <title>AI 비즈니스센터 | ABCHICKEND</title>
     <link rel="stylesheet" href="{% static 'core/css/business_center.css' %}?v=20261219-sidebar-scroll">
     <style>
     .brand-row{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
@@ -20,12 +20,12 @@
 <a class="skip" href="#main">본문으로 이동</a>
 <div class="shell">
     <aside class="sidebar" aria-label="관리 메뉴">
-        <div class="brand-row"><a class="brand" href="{% url 'business_center' %}"><span class="brand-icon" aria-hidden="true">A<span>•</span></span><span>ABCHICKEND<small>BUSINESS CENTER</small></span></a><a class="home-link" href="{% url 'home' %}"><span aria-hidden="true">⌂</span>홈 화면</a></div>
+        <div class="brand-row"><a class="brand" href="{% url 'business_center' %}"><span class="brand-icon" aria-hidden="true">A<span>•</span></span><span>ABCHICKEND<small>AI 비즈니스센터</small></span></a><a class="home-link" href="{% url 'home' %}"><span aria-hidden="true">⌂</span>홈 화면</a></div>
         <p class="nav-label">관리 메뉴</p>
         <nav>
             <a class="selected" href="{% url 'business_center' %}" aria-current="page"><span aria-hidden="true">◈</span> 운영 개요</a>
-            {% if user.is_superuser %}<a href="{% url 'business_hq_home' %}"><span aria-hidden="true">◉</span> AI 본부 (7~11차)</a><a href="{% url 'business_growth' %}"><span aria-hidden="true">↗</span> 수익화 실험실</a><a href="{% url 'business_market' %}">글로벌 시장 레이더</a><a href="{% url 'business_pilot' %}">구매 의향 실험</a><a href="{% url 'business_test_store' %}">판매 테스트</a><a href="{% url 'business_digital' %}"><span aria-hidden="true">▧</span> 디지털 상품 제작실</a><a href="{% url 'business_assets' %}"><span aria-hidden="true">▧</span> 사진 자료실</a><a href="{% url 'business_flow' %}"><span aria-hidden="true">▦</span> 앱·글·홍보 흐름</a><a href="{% url 'business_promotions' %}"><span aria-hidden="true">➚</span> 홍보 문구</a><a href="{% url 'business_tools' %}"><span aria-hidden="true">✉</span> 도구·문의</a>{% endif %}
-            <a href="#company"><span aria-hidden="true">◎</span> AI 조직·업무</a>
+            {% if user.is_superuser %}<a href="{% url 'business_hq_home' %}"><span aria-hidden="true">◉</span> 전략·성과</a><a href="{% url 'business_growth' %}"><span aria-hidden="true">↗</span> 수익화 실험실</a><a href="{% url 'business_market' %}">글로벌 시장 레이더</a><a href="{% url 'business_pilot' %}">구매 의향 실험</a><a href="{% url 'business_test_store' %}">판매 테스트</a><a href="{% url 'business_digital' %}"><span aria-hidden="true">▧</span> 디지털 상품 제작실</a><a href="{% url 'business_assets' %}"><span aria-hidden="true">▧</span> 사진 자료실</a><a href="{% url 'business_flow' %}"><span aria-hidden="true">▦</span> 앱·글·홍보 흐름</a><a href="{% url 'business_promotions' %}"><span aria-hidden="true">➚</span> 홍보 문구</a><a href="{% url 'business_tools' %}"><span aria-hidden="true">✉</span> 도구·문의</a>{% endif %}
+            <a href="#company"><span aria-hidden="true">◎</span> 조직·담당 업무</a><a href="?role=agent_distribution#company"><span aria-hidden="true">↗</span> 글로벌 홍보팀</a>{% if user.is_superuser %}<a href="{% url 'business_hq_ops' %}">자동화·안전 관리</a>{% endif %}
             {% if user.is_superuser %}<a href="{% url 'business_editorial' %}"><span aria-hidden="true">✎</span> 통합 글쓰기</a><a href="{% url 'business_connections' %}"><span aria-hidden="true">⌁</span> 계정·데이터 연동</a>{% endif %}
             <a href="#company-finance"><span aria-hidden="true">₩</span> 통합 재무</a>
             <a href="#trade"><span aria-hidden="true">₮</span> 거래 손익</a>
@@ -41,7 +41,7 @@
 
     <main id="main">
         <div class="topline"><span>워크스페이스 <span class="divider">/</span> 운영 개요</span><span class="snapshot"><span class="status-dot"></span> DB 조회 기준 {{ now|date:"m.d H:i" }} KST</span></div>
-        <header class="page-head"><div><p class="eyebrow">ABCHICKEND AI BUSINESS CENTER</p><h1>AI 회사 운영<span>.</span></h1><p class="muted">ABCHICKEND 및 ABCHICKENDBLOG의 운영 상태를 관리합니다. 수치는 현재 연결된 DB 기준입니다.</p></div><a class="button" href="{% url 'business_center' %}">↻ 새로고침</a></header>
+        <header class="page-head"><div><p class="eyebrow">ABCHICKEND AI BUSINESS CENTER</p><h1>AI 비즈니스센터</h1><p class="muted">ABCHICKEND 전체 사업 · 조직, 제품, 글로벌 홍보, 자동 공개 및 수익 관리</p></div><a class="button" href="{% url 'business_center' %}">↻ 새로고침</a></header>
 
         {% if messages %}<div class="messages" role="status" aria-live="polite">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
 

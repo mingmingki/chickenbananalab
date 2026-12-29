@@ -1,6 +1,6 @@
 {% extends "core/business_hq_base.html" %}{% load admin_ui %}
-{% block title %}한눈에{% endblock %}
-{% block heading %}AI 본부<span class="faint">.</span>{% endblock %}
+{% block title %}전략·성과{% endblock %}
+{% block heading %}전략·성과{% endblock %}
 {% block lead %}<p class="muted">시장조사 → 사업 평가 → 기획 → 홍보 → 수익. 확인된 값만 숫자로, 모르는 값은 미확인으로.</p>{% endblock %}
 {% block content %}
 <section class="grid g4" aria-label="핵심 지표">
@@ -53,10 +53,7 @@
   </section>
 </div>
 
-<section class="card section" aria-labelledby="staff-h"><header><h2 id="staff-h">AI 직원</h2><a href="{% url 'business_hq_ops' %}">자율 운영 ›</a></header>
-  <div class="staff">{% for p in staff %}<div class="person"><span class="avatar" style="background:{{ p.color }}">{{ p.name|slice:":1" }}</span><div class="who"><b>{{ p.name }}</b> <span class="dot {{ p.state }}" title="{{ p.state }}"></span><small>{{ p.role }}</small><small class="faint">{{ p.duty }}</small>
-    <div class="stats"><span>열린 일 {{ p.open }}</span><span>24시간 성공 {{ p.ok }}</span>{% if p.failed %}<span class="neg">실패 {{ p.failed }}</span>{% endif %}</div></div></div>{% endfor %}</div>
-</section>
+<section class="card section"><header><h2>조직·담당 업무</h2><a class="btn small primary" href="{% url 'business_center' %}#company">통합 조직 및 실행 현황</a></header></section>
 
 <section class="card section" aria-labelledby="rules-h"><header><h2 id="rules-h">글 쓰는 AI 직원의 글 규칙</h2><span class="faint">2026-12-22 애드센스 대응 · 모든 자동글에 적용</span></header>
   <style>.post-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}.post-rules li{padding:12px;border-radius:12px;background:var(--card2);border:1px solid var(--line2);word-break:keep-all;overflow-wrap:anywhere}.post-rules b{display:block;font-size:14px}.post-rules small{display:block;margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--muted)}@media(max-width:720px){.post-rules{grid-template-columns:1fr}}</style>
