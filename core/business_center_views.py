@@ -83,6 +83,8 @@ def business_center(request):
     company = business_company.dashboard(definitions)
     from .business_ops import context
     ops = context(definitions)
+    from .business_catalog_autonomy import performance
+    ops["ops_catalog"] = performance(now)
     desks = business_org.board()
     for agent in company["company_roster"]:
         agent["performance"]=ops["ops_agent_metrics"].get(agent["key"],{})

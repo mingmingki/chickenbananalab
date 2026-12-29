@@ -126,7 +126,8 @@ APP_BY_KEY = {app["key"]: app for app in MOBILE_APPS}
 
 
 def store_url(key):
-    return "https://apps.apple.com/kr/app/id" + APP_BY_KEY[key]["store_id"]
+    # Country-neutral official URL: visitors go to their own storefront, not a forced KR store.
+    return "https://apps.apple.com/app/id" + APP_BY_KEY[key]["store_id"]
 
 
 def page_apps():

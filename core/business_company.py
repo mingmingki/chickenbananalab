@@ -166,7 +166,7 @@ def distribution():
 
 APPS = ["CHESS", "CALCULATOR PRO", "PDF PRO", "CLEANER PRO", "PLANNER PRO", "CAMERA PRO", "BIM", "오늘의 발견"]
 def app():
-    """앱 보드가 비어 있으면 이름만 넣어 둔다. 단계는 확인하지 않았으므로 사장님이 고른다."""
+    """Publicly verified catalog reconciliation; other stages remain owner-controlled."""
     from .business_flow import app_agent
     from .business_flow_models import BusinessProject
     seeded = 0
@@ -175,7 +175,11 @@ def app():
     # 예전에 앱마다 하나씩 만들던 막연한 업무는 앱 보드가 대신한다.
     BusinessWorkItem.objects.filter(key__startswith="app:", role="agent_app").exclude(status="done").update(
         status="done", detail="앱 보드로 옮김", updated_at=timezone.now())
+    from .business_catalog_autonomy import sync_catalog, prepare_intro
+    catalog = sync_catalog()
+    intro = prepare_intro()
     result = app_agent()
+    result.update(catalog_sync=catalog, catalog_intro=intro)
     from .business_digital import build_next
     digital_built=build_next()
     from .business_autonomy import app_duties, merge

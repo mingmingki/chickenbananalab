@@ -53,7 +53,7 @@ DESKS = {
     ],
     "agent_app": [
         ("app_planning", "MVP·제품 기획", kinds("hq") & prefix("hq:agent_app:plan:")),
-        ("app_release", "앱 출시·개발 현황", kinds("app")),
+        ("app_release", "앱 출시·개발 현황", kinds("app","app_catalog")),
         ("app_execution", "개발 인수인계·디지털 상품", None),
     ],
     "agent_affiliate": [
