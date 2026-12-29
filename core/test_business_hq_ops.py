@@ -240,7 +240,7 @@ class HQViewTests(TestCase):
         for name in self.PAGES:
             response = self.client.get(reverse(name))
             self.assertEqual(response.status_code, 200, name)
-            self.assertContains(response, "AI 본부")
+            self.assertContains(response, "AI 비즈니스센터")
 
     def test_full_flow_through_screens(self):
         self.client.force_login(self.owner)

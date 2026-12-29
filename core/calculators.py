@@ -466,7 +466,7 @@ def notify_lead(lead):
         f"종류: {html.escape(lead.get_topic_display())}\n"
         f"들어온 곳: {html.escape(lead.source or '문의하기')}\n"
         f"내용: {html.escape(text)}\n\n"
-        "AI 비즈니스 센터 → 도구·문의에서 확인"
+        "AI 비즈니스센터 → 도구·문의에서 확인"
     )
 
 

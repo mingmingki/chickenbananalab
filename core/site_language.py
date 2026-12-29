@@ -44,6 +44,7 @@ EN_TEXT = {
     "회원 계정": "Member account",
     "홈페이지 관리": "Site admin",
     "AI 비즈니스 센터": "AI Business Center",
+    "AI 비즈니스센터": "AI Business Center",
     "회원 메뉴": "Member menu",
     "운영자": "Admin",
     "내 정보": "My account",

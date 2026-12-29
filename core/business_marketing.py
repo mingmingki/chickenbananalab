@@ -322,7 +322,7 @@ def channel_report(days=30, *, now=None):
     for item in (BusinessCampaignDay.objects.filter(day__gte=since).values("campaign__channel", "campaign__country")
                  .annotate(clicks=Sum("clicks"), conversions=Sum("conversions"))):
         channel = CHANNEL_BY_KEY.get(item["campaign__channel"])
-        entry = row(f"m:{item['campaign__channel']}", channel[2] if channel else item["campaign__channel"], f"AI 본부 캠페인 · {item['campaign__country']}")
+        entry = row(f"m:{item['campaign__channel']}", channel[2] if channel else item["campaign__channel"], f"AI 비즈니스센터 캠페인 · {item['campaign__country']}")
         entry["clicks"] += item["clicks"] or 0
         entry["conversions"] = (entry["conversions"] or 0) + (item["conversions"] or 0)
     labels = dict(PROMO_CHANNELS)
