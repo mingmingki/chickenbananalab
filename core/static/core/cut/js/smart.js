@@ -5,6 +5,7 @@ import { find, clipSeconds, copy, filmSeconds, mediaOf, places, takeOut, lines, 
 export const screen = async app => (await import("@cut/record")).screen(app);
 export const camera = async app => (await import("@cut/record")).camera(app);
 export const voice = async app => (await import("@cut/record")).voice(app);
+export const speak = async (app, q) => (await import("@cut/voice")).speak(app, q);
 const no = t => { toast(t); return null; };
 const videos = app => { const s = app.do.some().filter(f => f.x.kind === "video"); return s.length ? s : null; };
 /** The chosen clip, or the one under the playhead. */

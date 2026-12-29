@@ -2,6 +2,7 @@
 
 /cut/                    누구나 보는 소개 화면과 로그인
 /cut/studio/             영상 편집기(로그인한 회원)
+/cut/voice/              AI 목소리("글을 목소리로")를 쓰는 조건
 /cut/app.webmanifest     컴퓨터·휴대폰에 프로그램처럼 설치할 때 쓰는 정보
 /cut/api/films/          편집한 내용을 저장하는 곳
 
@@ -42,12 +43,12 @@ VENDOR = {
     "@mediabunny/aac-encoder": "vendor/aac-encoder.js",
     "@mediapipe/tasks-vision": "vendor/vision/vision.js",
 }
-WORKERS = {"words-worker"}
+WORKERS = {"words-worker", "voice-worker"}
 
 # 소개 화면에 적는 개수(js/data.js의 목록 길이). 목록을 늘리면 함께 고친다.
 COUNTS = {
     "titles": 50, "lines": 21, "stickers": 152, "fonts": 18, "looks": 45,
-    "effects": 44, "joins": 32, "boards": 35, "sounds": 42,
+    "effects": 44, "joins": 32, "voices": 10, "boards": 35, "sounds": 42,
 }
 
 MAX_FILMS = 200
@@ -70,7 +71,7 @@ def _hash(paths):
 def _versions():
     """(자주 바뀌는 js·css, 거의 안 바뀌는 큰 파일)의 번호. 파일이 바뀌면 번호도 바뀐다."""
     code = [p for folder in ("js", "css", "intro") for p in (FOLDER / folder).glob("*.*")]
-    pack = [p for folder in ("fonts", "stickers", "sounds", "img", "vendor") for p in (FOLDER / folder).rglob("*") if p.is_file()]
+    pack = [p for folder in ("fonts", "stickers", "sounds", "voices", "img", "vendor") for p in (FOLDER / folder).rglob("*") if p.is_file()]
     return _hash(code), _hash(pack)
 
 
@@ -128,8 +129,17 @@ def cut_studio(request):
             "login": reverse("login") + "?" + urlencode({"next": reverse("cut_studio")}),
             "logout": reverse("logout"),
             "csrf": get_token(request),
+            # 목소리를 만드는 파일. 저장소에 없고 서버의 media/cut-voice/ 에 있다(tools/cut_voice_pack.py).
+            "voice": f"{settings.MEDIA_URL}cut-voice/",
+            "voiceTerms": reverse("cut_voice"),
         },
     })
+
+
+@require_safe
+def cut_voice(request):
+    """AI 목소리를 쓰는 조건. 모델의 허가(Open RAIL-M)가 쓰는 사람에게도 이 조건을 지키게 하라고 정한다."""
+    return render(request, "core/cut_voice.html")
 
 
 @require_safe

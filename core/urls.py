@@ -318,6 +318,7 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     # ABCHICKEND CUT 웹판(영상 편집기). 영상 파일은 받지 않고 편집 내용만 저장한다.
     path("cut/", cut_views.cut_intro, name="cut_intro"),
     path("cut/studio/", cut_views.cut_studio, name="cut_studio"),
+    path("cut/voice/", cut_views.cut_voice, name="cut_voice"),
     path("cut/app.webmanifest", cut_views.cut_manifest, name="cut_manifest"),
     path("cut/api/films/", cut_views.cut_films, name="cut_films"),
     path("cut/api/films/<str:key>/", cut_views.cut_film, name="cut_film"),

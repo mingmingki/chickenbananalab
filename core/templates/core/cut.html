@@ -97,6 +97,15 @@
         <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/tall.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/tall.mp4' %}?v={{ ver }}" width="720" height="404" aria-label="가로 영상에서 사람을 따라가며 세로 영상으로 바꾸는 모습"></video><h3>가로 영상을 쇼츠로</h3><p>사람을 따라가면서 9:16 화면을 채웁니다. 클립마다 손으로 맞추지 않아도 됩니다.</p></article>
         <article><img src="{% static 'core/cut/intro/silence.webp' %}?v={{ ver }}" width="760" height="495" loading="lazy" alt="말이 없는 두 곳을 찾아 빨갛게 표시한 창"><h3>조용한 부분 자르기</h3><p>말이 없는 틈을 찾아 한꺼번에 잘라 냅니다. 자르기 전에 어디가 잘리는지 보여 줍니다.</p></article>
       </div>
+      <div class="ci-voice">
+        <div><h3>글을 쓰면 목소리로 읽어 줍니다</h3><p>녹음하지 않아도 됩니다. 글을 쓰고 목소리를 고르면 소리와 자막이 함께 영상에 들어갑니다. 목소리는 {{ counts.voices }}가지이고, 모두 AI가 만듭니다.</p></div>
+        <ul aria-label="목소리 들어 보기">
+          <li><button type="button" data-voice="{% static 'core/cut/voices/F2.mp3' %}?v={{ pack }}"><span><b>밝고 발랄한</b><small>여자</small></span></button></li>
+          <li><button type="button" data-voice="{% static 'core/cut/voices/F3.mp3' %}?v={{ pack }}"><span><b>아나운서</b><small>여자</small></span></button></li>
+          <li><button type="button" data-voice="{% static 'core/cut/voices/M1.mp3' %}?v={{ pack }}"><span><b>활기찬</b><small>남자</small></span></button></li>
+          <li><button type="button" data-voice="{% static 'core/cut/voices/M2.mp3' %}?v={{ pack }}"><span><b>낮고 묵직한</b><small>남자</small></span></button></li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -148,6 +157,7 @@
       <details><summary>내 영상이 서버에 올라가나요?</summary><p>아니요. 자르기, 자막, 얼굴 찾기, 영상 만들기를 모두 내 컴퓨터나 휴대폰이 합니다. 서버에는 영상 이름과 자막 글자, 자른 자리 같은 편집 내용만 저장합니다.</p></details>
       <details><summary>다른 기기에서 이어서 편집할 수 있나요?</summary><p>같은 아이디로 로그인하면 만든 영상 목록이 보입니다. 원본 영상은 서버에 없으므로 그 기기에서 한 번 골라 주면 편집한 그대로 이어집니다.</p></details>
       <details><summary>자동 자막은 어떻게 쓰나요?</summary><p>처음 한 번 말소리를 알아듣는 파일을 내려받습니다. 크기는 약 170 MB부터이니 와이파이에서 받으세요. 그다음부터는 내 기기 안에서만 돌아갑니다.</p></details>
+      <details><summary>AI 목소리는 어떻게 쓰나요?</summary><p>처음 한 번 목소리 파일을 약 120 MB 내려받고, 그다음부터는 내 기기 안에서 만듭니다. 한국어, 영어, 일본어 등 11개 언어를 읽습니다. 수익을 내는 영상에도 쓸 수 있지만, AI가 만든 목소리라고 알려야 합니다. <a href="{% url 'cut_voice' %}">AI 목소리 이용 조건</a></p></details>
       <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.</p></details>
       <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 스티커, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.</p></details>
     </div>

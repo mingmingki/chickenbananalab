@@ -106,8 +106,38 @@ class CutPageTests(TestCase):
             "titles": rows("TITLES"), "lines": rows("LINES_STILL") + rows("LINES_SPOKEN"),
             "stickers": rows("STICKERS"), "fonts": len(value("FONTS")), "looks": rows("LOOKS"),
             "effects": len(value("EFFECTS")), "joins": len(value("JOIN_NAMES")) - 1,
-            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS"))})
+            "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices())})
         self.assertEqual(len([p for p in (FOLDER / "stickers").iterdir()]), cut_views.COUNTS["stickers"])
+
+    def voices(self):
+        code = (FOLDER / "js/voice.js").read_text(encoding="utf-8")
+        return re.findall(r'\["([FM]\d)", "', re.search(r"export const VOICES = (.*?);", code).group(1))
+
+    def test_every_voice_has_a_sample(self):
+        self.assertEqual({f"{v}.mp3" for v in self.voices()}, {p.name for p in (FOLDER / "voices").iterdir()})
+        worker = (FOLDER / "js/voice-worker.js").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(re.search(r"VOICES = (\[.*?\])", worker).group(1)), self.voices())
+
+    def test_editor_knows_where_the_voice_files_and_the_terms_are(self):
+        self.client.force_login(self.member)
+        html = self.client.get("/cut/studio/").content.decode()
+        self.assertIn("/media/cut-voice/", html)
+        self.assertIn("/cut/voice/", html)
+        names = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html, re.S).group(1))["imports"]
+        self.assertIn("@cut/voice", names)
+        self.assertNotIn("@cut/voice-worker", names)
+
+    def test_terms_of_the_voices(self):
+        # 모델의 허가가 정한 이용 제한 (a)~(m) 13가지와 허가서 원문, 바꾼 점을 알린다.
+        html = self.page("/cut/voice/")
+        banned = re.search(r"<ol>(.*?)</ol>", html, re.S).group(1)
+        self.assertEqual(banned.count("<li>"), 13)
+        self.assertIn("AI가 만든 목소리라고 밝혀야 합니다", html)
+        self.assertIn("8비트로 바꾸었습니다", html)
+        licence = re.search(r'/static/(core/cut/vendor/Open-RAIL-M\.txt)', html).group(1)
+        self.assertIn("Attachment A", Path(finders.find(licence)).read_text(encoding="utf-8"))
+        self.assertIn('href="/cut/voice/"', self.page("/terms/"))
+        self.assertIn("AI 목소리로 읽은 글", self.page("/privacy/"))
 
     def test_home_card_opens_the_intro_or_the_editor(self):
         def card():

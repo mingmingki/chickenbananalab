@@ -13,6 +13,18 @@
     films.forEach(function (v) { eye.observe(v); });
   }
 
+  // 목소리 들어 보기: 한 번에 하나만 난다.
+  var sound = null, on = null;
+  var hush = function () { if (sound) sound.pause(); if (on) on.setAttribute('aria-pressed', 'false'); on = null; };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-voice]');
+    if (!b) return;
+    var same = b === on; hush(); if (same) return;
+    if (!sound) { sound = new Audio(); sound.addEventListener('ended', hush); sound.addEventListener('error', hush); }
+    on = b; b.setAttribute('aria-pressed', 'true'); sound.src = b.getAttribute('data-voice');
+    var p = sound.play(); if (p && p.catch) p.catch(function (x) { if (x.name !== 'AbortError') hush(); });
+  });
+
   // 로그인 단추를 누르면 로그인 칸으로 가서 잠깐 표시한다.
   var card = document.getElementById('login');
   document.addEventListener('click', function (e) {

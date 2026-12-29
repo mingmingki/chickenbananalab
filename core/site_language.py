@@ -1023,6 +1023,17 @@ EN_TEXT.update({
     "말이 없는 두 곳을 찾아 빨갛게 표시한 창": "A window with two silent parts marked in red",
     "조용한 부분 자르기": "Cut the silence",
     "말이 없는 틈을 찾아 한꺼번에 잘라 냅니다. 자르기 전에 어디가 잘리는지 보여 줍니다.": "Finds the gaps without speech and cuts them all at once. You see what will be cut first.",
+    "글을 쓰면 목소리로 읽어 줍니다": "Type it and hear it read aloud",
+    "목소리 들어 보기": "Listen to the voices",
+    "밝고 발랄한": "Bright and lively",
+    "아나운서": "News anchor",
+    "활기찬": "Energetic",
+    "낮고 묵직한": "Low and deep",
+    "여자": "Female",
+    "남자": "Male",
+    "AI 목소리는 어떻게 쓰나요?": "How do the AI voices work?",
+    "처음 한 번 목소리 파일을 약 120 MB 내려받고, 그다음부터는 내 기기 안에서 만듭니다. 한국어, 영어, 일본어 등 11개 언어를 읽습니다. 수익을 내는 영상에도 쓸 수 있지만, AI가 만든 목소리라고 알려야 합니다.": "The first time, about 120 MB of voice files are downloaded. After that the voice is made on your device. It reads 11 languages, including Korean, English and Japanese. You can use it in monetized videos too, but you must say that the voice is made by AI.",
+    "AI 목소리 이용 조건": "AI voice terms of use",
     "글자와 스티커를 골라 얹습니다": "Pick titles and stickers",
     "말하는 낱말이 커지거나 색이 차오르는 자막": "Subtitles that grow or fill with color as you speak",
     "자막 파일(SRT) 불러오기와 저장": "Import and export subtitle files (SRT)",
@@ -1066,4 +1077,5 @@ EN_PATTERNS.append((r"^제목 (\d+)가지, 자막 모양 (\d+)가지, 스티커 
 EN_PATTERNS.append((r"^한글 글꼴 (\d+)가지$", "$1 Korean fonts"))
 EN_PATTERNS.append((r"^필터 (\d+)가지, 효과 (\d+)가지, 전환 (\d+)가지를 내 영상에 입힌 모습으로 미리 보고 고릅니다\.$", "$1 filters, $2 effects and $3 transitions, all previewed on your own clip."))
 EN_PATTERNS.append((r"^제목, 순위, 퀴즈, 유튜브 끝 화면처럼 자주 쓰는 장면 (\d+)개를 넣고 글자만 바꾸면 됩니다\.$", "Drop in one of $1 ready scenes, such as titles, rankings, quizzes and YouTube end screens, and just change the text."))
+EN_PATTERNS.append((r"^녹음하지 않아도 됩니다\. 글을 쓰고 목소리를 고르면 소리와 자막이 함께 영상에 들어갑니다\. 목소리는 (\d+)가지이고, 모두 AI가 만듭니다\.$", "No recording needed. Write your text, pick a voice, and the sound and subtitles go into your film together. There are $1 voices, all made by AI."))
 EN_PATTERNS.append((r"^효과음 (\d+)개, 박자에 맞춰 자르기$", "$1 sound effects, cuts on the beat"))
