@@ -1933,7 +1933,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
   </section>
   <section class="cbl-svc-group" aria-labelledby="cblSvcOffice">
     <h2 class="cbl-svc-head" id="cblSvcOffice">오피스 생활 프로그램</h2>
-    <div class="cbl-svc cbl-svc--three">
+    <div class="cbl-svc cbl-svc--four">
     {# CUT은 아직 비공개라 링크 없이 '출시 준비 중'만 보인다. 공개할 때 span을 a로 바꾼다. #}
     <article class="cbl-svc-card cbl-svc-card--cut">
       <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
@@ -1956,6 +1956,28 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
           <rect x="84" y="198" width="92" height="18" rx="6" fill="#f3d79b"/><rect x="184" y="198" width="70" height="18" rx="6" fill="#f3d79b"/><rect x="290" y="198" width="68" height="18" rx="6" fill="#f3d79b"/>
           <rect x="84" y="226" width="120" height="24" rx="6" fill="#12a594"/><rect x="210" y="226" width="66" height="24" rx="6" fill="#5cc7ba"/><rect x="282" y="226" width="76" height="24" rx="6" fill="#12a594"/>
           <path d="M196 190V262" stroke="#17324a" stroke-width="3.5"/><circle cx="196" cy="191" r="6" fill="#17324a"/>
+        </svg></span>
+    </article>
+
+    <article class="cbl-svc-card cbl-svc-card--drawing">
+      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <path d="M14 50c5 1 10-.6 11-5.6.7-3.4-1.7-6-4.9-6-4.3 0-4.7 4-5 6.7C14.8 47.7 14 50 14 50z" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M23.5 38.5 43.5 15.6a4.2 4.2 0 0 1 6.2 5.6L27.5 42.5" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M36 51h15" stroke="#009c97" stroke-width="3.2" stroke-linecap="round"/>
+        </svg></span>
+      <h2 class="cbl-svc-title">ABCHICKEND DRAWING</h2>
+      <p class="cbl-svc-text">설치 없이 브라우저에서 그림과 만화를 그리는 무료 그림판입니다.</p>
+      <a class="cbl-svc-btn" href="{% if user.is_authenticated %}{% url 'drawing_app' %}{% else %}{% url 'drawing_intro' %}{% endif %}">그리기 시작 <span aria-hidden="true">→</span></a>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(0 -26)"><rect x="70" y="40" width="292" height="220" rx="18" fill="#ffffff" stroke="#ecd3ca" stroke-width="3"/>
+          <rect x="88" y="58" width="256" height="184" rx="8" fill="#fdf0d9"/>
+          <circle cx="276" cy="112" r="26" fill="#f6b26b"/>
+          <path d="M88 186c34-34 62-46 94-22s54 6 84-14 52-8 78 10v74q0 8-8 8H96q-8 0-8-8z" fill="#8fcfc4"/>
+          <path d="M88 212c44-24 82-14 124-2s88 8 132-12v36q0 8-8 8H96q-8 0-8-8z" fill="#12a594"/>
+          <path d="M118 96c10-9 17-9 24 0 7-9 15-9 25 0" fill="none" stroke="#17324a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M172 78c6-5 10-5 14 0 4-5 9-5 15 0" fill="none" stroke="#17324a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <g transform="rotate(38 312 196)"><rect x="300" y="92" width="24" height="112" rx="8" fill="#17324a"/><rect x="300" y="196" width="24" height="18" fill="#cbd9e2"/><path d="M300 214h24c2 20-6 32-12 40-6-8-14-20-12-40z" fill="#e4572e"/></g>
+          <circle cx="104" cy="276" r="10" fill="#e4572e"/><circle cx="134" cy="276" r="10" fill="#f6b26b"/><circle cx="164" cy="276" r="10" fill="#12a594"/><circle cx="194" cy="276" r="10" fill="#17324a"/></g>
         </svg></span>
     </article>
 
@@ -2034,7 +2056,7 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     </article>
     </div>
   </section>
-  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261229-two-groups">
+  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261229-drawing">
 
   <script>
     function cblOpenHomeServiceModal(modalId) {

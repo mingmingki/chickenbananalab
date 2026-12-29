@@ -1,0 +1,117 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}무료 온라인 그림판 ABCHICKEND DRAWING | ABCHICKEND{% endblock %}
+{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 브러시 42종, 레이어, 대칭, 말풍선과 만화 칸, PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
+{% block og_title %}ABCHICKEND DRAWING - 브라우저에서 그리는 그림판{% endblock %}
+{% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 브러시 42종, 레이어, 만화 도구, PSD 저장.{% endblock %}
+{% block og_image %}<meta property="og:image" content="{{ site_origin }}{% static 'core/drawing/intro/og.jpg' %}">{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'core/css/quantity_intro.css' %}">
+<link rel="stylesheet" href="{% static 'core/css/drawing_intro.css' %}?v={{ drawing_version }}">
+
+<div class="qi dw" id="qi"
+     data-qi-authenticated="{{ user.is_authenticated|yesno:'true,false' }}"
+     data-qi-can-start="{{ user.is_authenticated|yesno:'true,false' }}"
+     data-qi-start-url="{{ start_url }}">
+
+  <section class="dw-hero">
+    <div class="qi-wrap">
+      <div class="dw-hero-copy">
+        <p class="dw-name">ABCHICKEND DRAWING</p>
+        <h1>설치 없이, 브라우저에서 <br>바로 그리세요</h1>
+        <p>스케치부터 채색, 만화까지 한 화면에서 그립니다. 컴퓨터의 마우스와 펜 태블릿, 태블릿의 펜, 휴대폰의 손가락으로 모두 그릴 수 있습니다.</p>
+        <div class="qi-hero-actions">
+          <button type="button" class="qi-btn qi-btn-dark" data-qi-start>그리기 시작</button>
+          <a class="qi-btn qi-btn-line" href="#dw-arts">그림 먼저 보기</a>
+        </div>
+        <p class="dw-free">지금은 로그인만 하면 무료로 쓸 수 있습니다.</p>
+      </div>
+      <div class="dw-screens">
+        <div class="dw-pc"><img src="{% static 'core/drawing/intro/pc-scene.webp' %}?v={{ drawing_version }}" width="1760" height="1100" alt="컴퓨터에서 노을 지는 산을 그리는 화면. 왼쪽에 도구, 오른쪽에 브러시와 레이어가 있다"></div>
+        <div class="dw-phone"><img src="{% static 'core/drawing/intro/phone-comic.webp' %}?v={{ drawing_version }}" width="560" height="1149" alt="휴대폰에서 네 칸 만화를 그리는 화면"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part" id="dw-arts">
+    <div class="qi-wrap">
+      <h2>이 그림판으로 그린 그림</h2>
+      <p>모두 DRAWING에 들어 있는 브러시와 도구만으로 그렸습니다.</p>
+      <div class="dw-arts">
+        <figure><img src="{% static 'core/drawing/intro/art-scene.webp' %}?v={{ drawing_version }}" width="900" height="675" loading="lazy" alt="노을 지는 산과 호수, 나무 그림"><figcaption>에어브러시와 과슈로 그린 풍경</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/art-wheel.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="열두 조각 대칭으로 그린 만다라"><figcaption>둥근 대칭으로 그린 만다라</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/art-pattern.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="끝없이 이어지는 꽃무늬"><figcaption>끝이 이어지는 꽃무늬</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part dw-part--soft">
+    <div class="qi-wrap dw-two">
+      <div class="dw-copy">
+        <h2>연필부터 유화까지, <br>브러시 42종</h2>
+        <ul class="dw-list">
+          <li><b>펜 힘과 기울기를 느낍니다</b><span>필압을 지원하는 펜이면 굵기와 진하기가 손을 따라갑니다. 마우스와 손가락은 긋는 빠르기로 굵기가 달라집니다.</span></li>
+          <li><b>내 브러시를 만듭니다</b><span>붓 끝, 종이 결, 흩뿌림을 바꾸거나, 직접 그린 모양을 도장으로 씁니다.</span></li>
+          <li><b>선을 다듬어 줍니다</b><span>손떨림을 줄이고, 선 끝에서 잠깐 멈추면 반듯한 원과 네모로 바꿉니다.</span></li>
+        </ul>
+      </div>
+      <div class="dw-shot"><img src="{% static 'core/drawing/intro/brushes.webp' %}?v={{ drawing_version }}" width="1500" height="938" loading="lazy" alt="브러시 42종으로 하나씩 그은 선"></div>
+    </div>
+  </section>
+
+  <section class="dw-part">
+    <div class="qi-wrap dw-two dw-two--turn">
+      <div class="dw-copy">
+        <h2>만화와 채색에 <br>필요한 도구</h2>
+        <ul class="dw-list">
+          <li><b>말풍선, 만화 칸, 집중선</b><span>넣은 뒤에도 크기와 꼬리를 다시 고칠 수 있습니다. 한글 손글씨 글꼴도 있습니다.</span></li>
+          <li><b>레이어와 겹치기 16가지</b><span>아래 그림에 맞춰 칠하기, 투명한 곳 잠그기, 순서 바꾸기를 합니다.</span></li>
+          <li><b>틈을 막아 주는 채우기</b><span>선이 조금 떨어져 있어도 색이 새지 않게 칠합니다.</span></li>
+          <li><b>효과 14가지</b><span>빛 번짐, 그림자, 만화 인쇄, 사진을 선으로 바꾸기 등을 넣습니다.</span></li>
+        </ul>
+      </div>
+      <div class="dw-shot dw-shot--dark"><img src="{% static 'core/drawing/intro/pc-comic.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 네 칸 만화를 그리는 화면"></div>
+    </div>
+  </section>
+
+  <section class="dw-part dw-part--soft">
+    <div class="qi-wrap dw-two">
+      <div class="dw-copy">
+        <h2>휴대폰에서도 <br>같은 도구로</h2>
+        <ul class="dw-list">
+          <li><b>손가락 두 개로 옮기고 키웁니다</b><span>두 손가락으로 톡 누르면 되돌리기, 세 손가락은 다시 하기입니다.</span></li>
+          <li><b>그리는 대로 저장됩니다</b><span>창을 닫았다가 다시 열어도 마지막 그림부터 이어집니다.</span></li>
+          <li><b>PNG, JPG, PSD로 내보냅니다</b><span>PSD는 레이어를 그대로 담아 포토샵 같은 프로그램에서 이어 그릴 수 있습니다.</span></li>
+        </ul>
+      </div>
+      <div class="dw-phones"><img src="{% static 'core/drawing/intro/phone-scene.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 풍경을 그리는 화면"><img src="{% static 'core/drawing/intro/phone-brush.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 브러시를 고르는 화면"></div>
+    </div>
+  </section>
+
+  <section class="dw-part">
+    <div class="qi-wrap">
+      <h2>자주 묻는 것</h2>
+      <div class="dw-ask">
+        <details><summary>그림은 어디에 저장되나요?</summary><p>지금 쓰는 브라우저 안에 저장되고 서버로 보내지 않습니다. 그래서 다른 기기에서는 보이지 않고, 브라우저 기록을 지우면 그림도 사라집니다. 아끼는 그림은 '저장'에서 작업 파일(.abdraw)로 따로 보관해 두세요. 다른 컴퓨터에서 그 파일을 열면 레이어까지 그대로 이어 그릴 수 있습니다.</p></details>
+        <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬, 엣지, 사파리의 새 버전에서 씁니다. 그래픽 기능(WebGL2)이 꺼져 있는 아주 오래된 기기에서는 열리지 않을 수 있습니다.</p></details>
+        <details><summary>포토샵 파일을 열 수 있나요?</summary><p>8비트 RGB로 저장한 PSD를 레이어 그대로 엽니다. 조정 레이어나 글자 레이어처럼 포토샵에만 있는 기능은 그림으로만 보이거나 빠질 수 있습니다.</p></details>
+        <details><summary>그린 그림을 팔거나 올려도 되나요?</summary><p>직접 그린 그림의 권리는 그린 사람에게 있습니다. 자유롭게 쓰세요.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part dw-part--soft dw-last">
+    <div class="qi-wrap">
+      <h2>첫 그림을 그려 볼까요?</h2>
+      <p>종이 크기를 고르면 바로 시작합니다.</p>
+      <button type="button" class="qi-btn qi-btn-dark" data-qi-start>그리기 시작</button>
+    </div>
+  </section>
+
+  {% include "core/qi_login_modal.html" with kicker="브러시 42종 · 레이어 · PSD 저장까지" %}
+</div>
+
+<script src="{% static 'core/js/quantity_intro.js' %}" defer></script>
+{% endblock %}

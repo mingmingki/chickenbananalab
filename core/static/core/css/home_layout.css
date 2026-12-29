@@ -58,6 +58,7 @@ body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body
 .cbl-svc-card:hover { transform: translateY(-3px); box-shadow: 0 16px 36px rgba(15, 23, 42, .1); }
 .cbl-svc-card--quantity { border-color: transparent; background: linear-gradient(135deg, #0b8a7e 0%, #05665d 100%); color: #fff; }
 .cbl-svc-card--cut { border-color: #d3e6f1; background: linear-gradient(135deg, #f7fbfe 0%, #dcedf8 100%); }
+.cbl-svc-card--drawing { border-color: #f3dad1; background: linear-gradient(135deg, #fffaf8 0%, #fde6df 100%); }
 .cbl-svc-card--mobile { border-color: #f1e2ae; background: linear-gradient(135deg, #fffaf0 0%, #fdeeba 100%); }
 .cbl-svc-card--cad { border-color: #e1e6f8; background: linear-gradient(135deg, #f8f9ff 0%, #eceffe 100%); }
 .cbl-svc-card--tools { border-color: #cdebe5; background: linear-gradient(135deg, #f4fcfa 0%, #d9f3ed 100%); }
@@ -140,7 +141,7 @@ body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body
 .cbl-svc-card .cbl-svc-btn span { font-size: 16px; line-height: 1; transform: none; }
 .cbl-svc-card .cbl-svc-btn:hover { background: #fff; border-color: rgba(15, 23, 42, .32); }
 .cbl-svc-card .cbl-svc-btn:focus-visible { outline: 3px solid rgba(9, 129, 119, .45); outline-offset: 2px; }
-.cbl-svc-card--cut .cbl-svc-text { max-width: 57%; }
+.cbl-svc-card--cut .cbl-svc-text, .cbl-svc-card--drawing .cbl-svc-text { max-width: 57%; }
 .cbl-svc-card .cbl-svc-btn.is-soon { border-style: dashed; background: rgba(255, 255, 255, .5); color: #4d6470; cursor: default; }
 .cbl-svc-card--quantity .cbl-svc-btn { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .12); color: #fff; }
 .cbl-svc-card--quantity .cbl-svc-btn:hover { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .8); }
@@ -220,7 +221,6 @@ body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body
 
 @media (max-width: 1180px) {
   .cbl-svc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .cbl-svc--three > :first-child { grid-column: 1 / -1; }
   .cbl-svc-card .cbl-svc-title { font-size: 19px; }
 }
 @media (max-width: 640px) {

@@ -70,24 +70,24 @@ class QuantityIntroTests(TestCase):
 class HomeLayoutTests(TestCase):
     def test_service_cards_share_one_structure_and_keep_their_actions(self):
         html = self.client.get("/").content.decode()
-        # 2026-12-29: 두 묶음(건설 4개, 오피스 생활 3개). AI 구인구직은 홈에서 뺐다.
+        # 2026-12-29: 두 묶음(건설 4개, 오피스 생활 4개). AI 구인구직은 홈에서 뺐다.
         groups = [part.split("</section>")[0] for part in html.split('<section class="cbl-svc-group"')[1:]]
         cards = [[c.split('"')[0].removeprefix("cbl-svc-card--") for c in group.split('class="cbl-svc-card ')[1:]] for group in groups]
-        self.assertEqual(cards, [["quantity", "cad", "bim", "tools"], ["cut", "pc", "mobile"]])
+        self.assertEqual(cards, [["quantity", "cad", "bim", "tools"], ["cut", "drawing", "pc", "mobile"]])
         self.assertIn(">건설 / 건설IT</h2>", groups[0])
         self.assertIn(">오피스 생활 프로그램</h2>", groups[1])
         section = "".join(groups)
         for part in ('class="cbl-svc-icon', 'class="cbl-svc-title"', 'class="cbl-svc-btn'):
-            self.assertEqual(section.count(part), 7, part)
+            self.assertEqual(section.count(part), 8, part)
         # 건설 실무도구 카드는 설명 문장 대신 계산기 · 양식 바로가기 두 줄을 쓴다.
-        self.assertEqual(section.count('class="cbl-svc-text"'), 6)
+        self.assertEqual(section.count('class="cbl-svc-text"'), 7)
         self.assertEqual(section.count('class="cbl-tools-row"'), 2)
         self.assertIn('class="cbl-svc-btn" href="/tools/"', section)
         self.assertIn('class="cbl-svc-btn" href="/bim-pro/"', section)
         self.assertIn('class="cbl-svc-btn" href="/program/download/"', section)
         self.assertIn('class="cbl-svc-btn" href="/program/download/#pd-mobile"', section)
         # CUT은 비공개라 누를 곳이 없다.
-        cut = section[section.index("cbl-svc-card--cut"):section.index("cbl-svc-card--pc")]
+        cut = section[section.index("cbl-svc-card--cut"):section.index("cbl-svc-card--drawing")]
         self.assertIn('<span class="cbl-svc-btn is-soon">출시 준비 중</span>', cut)
         self.assertNotIn("href=", cut)
         self.assertNotIn("href=\"/job/", html)

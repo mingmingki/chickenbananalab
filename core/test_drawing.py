@@ -1,0 +1,90 @@
+"""ABCHICKEND DRAWING: the public page, the login gate, and the files the drawing page asks for."""
+import re
+from pathlib import Path
+
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
+from django.test import TestCase
+
+from .drawing_views import FONTS, SCRIPTS, VERSION
+from .site_language import EN_TEXT, has_hangul
+
+FOLDER = Path(__file__).resolve().parent / "static/core/drawing"
+
+
+def static_name(url):
+    return url.split("?")[0].split("/static/", 1)[1]
+
+
+class DrawingPageTests(TestCase):
+    def setUp(self):
+        self.member = get_user_model().objects.create_user("painter", password="painter-pass-1")
+
+    def test_intro_is_public_and_login_returns_to_the_drawing_page(self):
+        response = self.client.get("/drawing/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('data-qi-authenticated="false"', html)
+        self.assertIn('data-qi-start-url="/drawing/app/"', html)
+        self.assertIn('name="next" value="/drawing/app/"', html)
+        self.assertIn("/accounts/google/login/?next=%2Fdrawing%2Fapp%2F", html)
+
+    def test_every_picture_of_the_intro_exists(self):
+        html = self.client.get("/drawing/").content.decode()
+        pictures = set(re.findall(r'(/static/core/drawing/[^"?]+)', html))
+        self.assertGreaterEqual(len(pictures), 9)
+        for url in pictures:
+            self.assertIsNotNone(finders.find(static_name(url)), url)
+
+    def test_drawing_page_needs_login(self):
+        response = self.client.get("/drawing/app/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/accounts/login/?next=/drawing/app/")
+
+    def test_member_gets_the_page_with_every_file(self):
+        self.client.force_login(self.member)
+        response = self.client.get("/drawing/app/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        html = response.content.decode()
+        self.assertIn("noindex", html)
+        order = re.findall(r'<script defer src="/static/core/drawing/(\w+)\.js\?v=' + VERSION, html)
+        self.assertEqual(order, list(SCRIPTS))
+        for url in set(re.findall(r'(/static/core/[^"\'?\s]+)', html)):
+            self.assertIsNotNone(finders.find(static_name(url)), url)
+        for name in FONTS:
+            self.assertIn(f"fonts/{name}.woff2", html)
+
+    def test_pictures_never_go_to_the_server(self):
+        for path in FOLDER.glob("*.js"):
+            code = path.read_text(encoding="utf-8")
+            for word in ("XMLHttpRequest", "sendBeacon", "WebSocket", "method: 'POST'", 'method: "POST"', "FormData"):
+                self.assertNotIn(word, code, path.name)
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.post("/drawing/app/").status_code, 405)
+
+    def test_home_card_opens_the_intro_or_the_drawing_page(self):
+        def card():
+            html = self.client.get("/").content.decode()
+            return html[html.index("cbl-svc-card--drawing"):html.index("cbl-svc-card--pc")]
+        self.assertIn('class="cbl-svc-btn" href="/drawing/"', card())
+        self.client.force_login(self.member)
+        self.assertIn('class="cbl-svc-btn" href="/drawing/app/"', card())
+
+    def test_sitemap_has_the_intro_only(self):
+        xml = "".join(self.client.get(u).content.decode() for u in self.sitemaps())
+        self.assertIn("/drawing/</loc>", xml)
+        self.assertNotIn("/drawing/app/", xml)
+
+    def sitemaps(self):
+        first = self.client.get("/sitemap.xml").content.decode()
+        return ["/sitemap.xml"] + [re.sub(r"^https?://[^/]+", "", u) for u in re.findall(r"<loc>([^<]+\.xml[^<]*)</loc>", first)]
+
+    def test_every_korean_text_of_the_intro_has_english(self):
+        html = self.client.get("/drawing/").content.decode()
+        part = html[html.index('<div class="qi dw"'):html.index("core/js/quantity_intro.js")]
+        part = re.sub(r"<!--.*?-->|<svg.*?</svg>", "", part, flags=re.S)
+        texts = [" ".join(t.split()) for t in re.findall(r">([^<>]+)<", part)]
+        texts += re.findall(r'(?:alt|aria-label)="([^"]+)"', part)
+        missing = sorted({t for t in texts if has_hangul(t) and t.replace("&#x27;", "'") not in EN_TEXT})
+        self.assertEqual(missing, [])

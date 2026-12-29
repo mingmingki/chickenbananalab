@@ -5,9 +5,12 @@
                서버로 오지 않는다. 그래서 여기에는 저장이나 올리기 주소가 없다.
 """
 
+from urllib.parse import urlencode
+
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -28,7 +31,12 @@ def file_url(name):
 
 @require_safe
 def drawing_intro(request):
-    return render(request, "core/drawing_intro.html", {"drawing_version": VERSION})
+    start_url = reverse("drawing_app")
+    return render(request, "core/drawing_intro.html", {
+        "drawing_version": VERSION,
+        "start_url": start_url,
+        "google_login_url": reverse("google_login") + "?" + urlencode({"next": start_url}),
+    })
 
 
 @login_required

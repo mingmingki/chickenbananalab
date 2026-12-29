@@ -1,0 +1,55 @@
+/* ABCHICKEND DRAWING 소개 화면(/drawing/). 단추와 로그인 창은 quantity_intro.css를 함께 쓴다. */
+.dw { --dw-ink: #111827; --dw-sub: #4b5563; --dw-mint: #0d9488; --dw-line: #e4eaea; --dw-soft: #f4f7f7; color: var(--dw-ink); word-break: keep-all; overflow-x: clip; }
+.dw img { display: block; max-width: 100%; height: auto; }
+.dw-hero { background: linear-gradient(180deg, #eef5f4 0%, #fff 100%); padding: 64px 0 40px; }
+.dw-hero-copy { text-align: center; }
+.dw-name { font-size: 16px; font-weight: 800; color: var(--dw-mint); letter-spacing: .01em; }
+.dw-hero h1 { margin-top: 14px; font-size: clamp(32px, 4.6vw, 52px); line-height: 1.24; font-weight: 900; letter-spacing: -.035em; }
+.dw-hero-copy > p:not(.dw-name) { margin: 18px auto 0; max-width: 620px; color: var(--dw-sub); font-size: clamp(16px, 1.5vw, 18px); line-height: 1.7; }
+.dw-hero .qi-hero-actions { justify-content: center; margin-top: 30px; }
+.dw-free { margin-top: 14px !important; font-size: 14px !important; }
+.dw-screens { position: relative; width: min(1060px, 100%); margin: 48px auto 0; padding-bottom: 34px; }
+.dw-pc { border-radius: 14px; overflow: hidden; border: 1px solid #14161a; box-shadow: 0 30px 70px rgba(15, 40, 44, .24); }
+.dw-phone { position: absolute; right: -14px; bottom: 0; width: 21%; border-radius: 22px; overflow: hidden; border: 5px solid #14161a; box-shadow: 0 22px 50px rgba(15, 40, 44, .34); background: #14161a; }
+.dw-part { padding: 84px 0; }
+.dw-part--soft { background: var(--dw-soft); }
+.dw-part h2 { font-size: clamp(25px, 2.9vw, 34px); line-height: 1.35; font-weight: 900; letter-spacing: -.03em; }
+.dw-part h2 + p { margin-top: 12px; color: var(--dw-sub); font-size: 16px; line-height: 1.7; max-width: 640px; }
+.dw-arts { display: grid; grid-template-columns: 1.333fr 1fr 1fr; gap: 16px; margin-top: 34px; }
+.dw-arts figure { margin: 0; }
+.dw-arts img { width: 100%; height: 300px; object-fit: cover; border-radius: 14px; }
+.dw-arts figcaption { margin-top: 9px; font-size: 14.5px; color: var(--dw-sub); }
+.dw-two { display: grid; grid-template-columns: .85fr 1.15fr; gap: 54px; align-items: center; }
+.dw-two--turn { grid-template-columns: 1.15fr .85fr; }
+.dw-two--turn .dw-copy { order: 2; }
+.dw-shot { border-radius: 14px; overflow: hidden; border: 1px solid var(--dw-line); background: #fff; }
+.dw-shot--dark { border-color: #14161a; box-shadow: 0 18px 44px rgba(15, 40, 44, .18); }
+.dw-list { margin-top: 24px; display: grid; gap: 14px; }
+.dw-list li { padding-left: 16px; border-left: 3px solid #b9e3de; }
+.dw-list b { display: block; font-size: 16.5px; }
+.dw-list span { display: block; margin-top: 3px; color: var(--dw-sub); font-size: 15px; line-height: 1.6; }
+.dw-phones { display: flex; justify-content: center; gap: 20px; }
+.dw-phones img { width: min(230px, 46%); border-radius: 24px; border: 5px solid #14161a; box-shadow: 0 18px 40px rgba(15, 40, 44, .22); }
+.dw-ask { margin-top: 28px; border-top: 1px solid var(--dw-line); max-width: 860px; }
+.dw-ask details { border-bottom: 1px solid var(--dw-line); }
+.dw-ask summary { padding: 18px 34px 18px 2px; font-size: 16.5px; font-weight: 700; cursor: pointer; list-style: none; position: relative; }
+.dw-ask summary::-webkit-details-marker { display: none; }
+.dw-ask summary::after { content: ""; position: absolute; right: 8px; top: 24px; width: 9px; height: 9px; border: solid #6b7280; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dw-ask details[open] summary::after { transform: rotate(-135deg); top: 28px; }
+.dw-ask p { padding: 0 2px 20px; color: var(--dw-sub); font-size: 15.5px; line-height: 1.75; max-width: 720px; }
+.dw-last { text-align: center; }
+.dw-last .qi-btn { margin-top: 28px; }
+.dw-last h2 + p { margin-left: auto; margin-right: auto; }
+@media (max-width: 860px) {
+  .dw-hero { padding: 40px 0 20px; }
+  .dw-screens { margin-top: 32px; }
+  .dw-phone { right: 2px; width: 25%; border-width: 3px; border-radius: 13px; }
+  .dw-part { padding: 56px 0; }
+  .dw-two, .dw-two--turn { grid-template-columns: 1fr; gap: 28px; }
+  .dw-two--turn .dw-copy { order: 0; }
+  .dw-arts { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .dw-arts figure:first-child { grid-column: 1 / -1; }
+  .dw-arts img { height: auto; aspect-ratio: 1; }
+  .dw-arts figure:first-child img { aspect-ratio: 4 / 3; }
+  .dw-hero .qi-hero-actions .qi-btn { flex: 1 1 140px; width: auto; }
+}
