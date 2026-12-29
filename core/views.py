@@ -531,6 +531,10 @@ def tech_hub_has_posts():
     return bool(cbl_posts_by_effective_categories(regular, TECH_HUB_CATEGORIES, 1))
 
 
+# 홈 최신 콘텐츠: 탭마다 보이는 글 수. PC는 6칸 2줄, 휴대폰은 앞의 8개만 보인다(home_layout.css).
+HOME_LATEST_LIMIT = 12
+
+
 def home(request):
     published = Post.objects.filter(is_published=True).order_by("-created_at")
     regular_published = published.exclude(cbl_video_post_q())
@@ -551,34 +555,29 @@ def home(request):
         "tool_recommend",
     ]
     latest_all = cbl_posts_by_effective_categories(
-        regular_published, current_categories, 4
+        regular_published, current_categories, HOME_LATEST_LIMIT
     )
     latest_architecture = cbl_posts_by_effective_categories(regular_published, [
         "construction_work",
         "construction_tech",
         "construction_real",
-    ], 4)
+    ], HOME_LATEST_LIMIT)
     latest_bim = cbl_posts_by_effective_categories(regular_published, [
         "bim",
         "dynamo_automation",
         "four_d_five_d",
-    ], 4)
+    ], HOME_LATEST_LIMIT)
     latest_tech = cbl_posts_by_effective_categories(
         regular_published, [
             "tech_ai_development",
             "tech_data_security",
             "tech_server_software",
-        ], 4
+        ], HOME_LATEST_LIMIT
     )
     latest_program = cbl_posts_by_effective_categories(regular_published, [
         "program",
         "tool_recommend",
-    ], 4)
-
-    popular_programs = (
-        published.exclude(program_file="")
-        .order_by("-views", "-created_at")[:5]
-    )
+    ], HOME_LATEST_LIMIT)
 
     resource_posts = (
         published.filter(
@@ -587,12 +586,6 @@ def home(request):
             | Q(title__icontains="템플릿")
             | Q(tags__icontains="자료")
         )[:6]
-    )
-
-    recent_comments = (
-        Comment.objects.select_related("post", "author")
-        .filter(post__is_published=True)
-        .order_by("-created_at")[:5]
     )
 
     # 홈 동영상 칸: 영상은 글과 따로 관리한다(core.models.Video). 세로 쇼츠는 유튜브처럼 세로 카드 줄로,
@@ -615,9 +608,7 @@ def home(request):
         "latest_bim": latest_bim,
         "latest_tech": latest_tech,
         "latest_program": latest_program,
-        "popular_programs": popular_programs,
         "resource_posts": resource_posts,
-        "recent_comments": recent_comments,
         "home_video_posts": home_video_posts,
         "home_shorts_posts": [video for video in home_video_posts if video.kind == "shorts"],
         "home_long_videos": [video for video in home_video_posts if video.kind != "shorts"],

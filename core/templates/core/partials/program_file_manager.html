@@ -1,0 +1,539 @@
+{% comment %}프로그램 파일 관리 창(올리기 · 숨김 · 삭제). 2026-12-29 홈의 '인기 프로그램' 칸을 없애면서 프로그램 페이지로 옮겼다.
+  운영자에게만 넣는다. 여는 버튼: data-cbl-home-program-open{% endcomment %}
+<style id="cbl-home-program-rebuild-final-style">
+.cbl-home-program-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: rgba(15, 23, 42, .58);
+  backdrop-filter: blur(8px);
+}
+
+.cbl-home-program-modal.is-open {
+  display: flex;
+}
+
+.cbl-home-program-dialog {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(760px, calc(100dvh - 24px));
+  height: min(760px, calc(100dvh - 24px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(15, 23, 42, .22);
+  border: 1px solid rgba(15, 23, 42, .08);
+}
+
+.cbl-home-program-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px 26px 18px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid rgba(15, 23, 42, .08);
+}
+
+.cbl-home-program-head h2 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 900;
+  color: #111827;
+}
+
+.cbl-home-program-head p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  color: #7b8794;
+}
+
+.cbl-home-program-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #111827;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+.cbl-home-program-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 22px 26px 26px;
+}
+
+.cbl-home-program-upload {
+  display: none;
+  grid-template-columns: 1.1fr .7fr 1.6fr 1.3fr auto;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex: 0 0 auto;
+  padding: 14px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, .08);
+}
+
+.cbl-home-program-upload.is-staff {
+  display: grid;
+}
+
+.cbl-home-program-upload input {
+  min-width: 0;
+  border: 1px solid #d9e2ec;
+  border-radius: 12px;
+  padding: 10px 11px;
+  font-size: 13px;
+}
+
+.cbl-home-program-upload button,
+.cbl-home-program-btn {
+  border: 1px solid #0f9f91;
+  background: #0f9f91;
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cbl-home-program-btn.is-muted {
+  border-color: #d9e2ec;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.cbl-home-program-btn.is-danger {
+  border-color: #ef4444;
+  background: #ef4444;
+}
+
+.cbl-home-program-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+  padding: 0 4px 28px 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.cbl-home-program-empty {
+  padding: 28px 14px;
+  text-align: center;
+  color: #8a99a8;
+  font-size: 14px;
+}
+
+.cbl-home-program-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 13px;
+  border-radius: 18px;
+  border: 1px solid rgba(15, 23, 42, .08);
+  background: #fff;
+}
+
+.cbl-home-program-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: #e9fbf7;
+  color: #008b7a;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.cbl-home-program-info {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.cbl-home-program-info strong {
+  font-size: 15px;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cbl-home-program-info span {
+  font-size: 13px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cbl-home-program-file {
+  color: #9aa7b4;
+  font-size: 12px;
+}
+
+.cbl-home-program-download-count {
+  color: #b7c0c9;
+  font-size: 11px;
+}
+
+.cbl-home-program-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+
+@media (max-width: 720px) {
+  .cbl-home-program-dialog {
+    height: calc(100dvh - 24px);
+    border-radius: 22px;
+  }
+
+  .cbl-home-program-upload {
+    grid-template-columns: 1fr;
+  }
+
+  .cbl-home-program-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .cbl-home-program-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+</style>
+
+<div class="cbl-home-program-modal" id="cblHomeProgramModal" aria-hidden="true">
+  <div class="cbl-home-program-dialog" role="dialog" aria-modal="true" aria-labelledby="cblHomeProgramTitle">
+    <div class="cbl-home-program-head">
+      <div>
+        <h2 id="cblHomeProgramTitle">프로그램 파일 관리</h2>
+        <p>AB치킨D에서 따로 올리는 프로그램 다운로드 목록입니다.</p>
+      </div>
+      <button type="button" class="cbl-home-program-close" data-cbl-home-program-close aria-label="닫기">×</button>
+    </div>
+
+    <div class="cbl-home-program-body">
+      <form class="cbl-home-program-upload" id="cblHomeProgramUploadForm" enctype="multipart/form-data">
+        <input type="text" name="title" placeholder="프로그램명" required>
+        <input type="text" name="badge" placeholder="라벨 APP/PDF/ZIP" maxlength="20">
+        <input type="text" name="description" placeholder="설명">
+        <input type="file" name="file" required>
+        <button type="submit">업로드</button>
+      </form>
+
+      <div class="cbl-home-program-list" id="cblHomeProgramList">
+        <div class="cbl-home-program-empty">목록을 불러오는 중입니다.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="cbl-home-program-rebuild-final-script">
+(function () {
+  function onReady(fn) {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fn);
+    } else {
+      fn();
+    }
+  }
+
+  onReady(function () {
+    const modal = document.getElementById("cblHomeProgramModal");
+    const list = document.getElementById("cblHomeProgramList");
+    const uploadForm = document.getElementById("cblHomeProgramUploadForm");
+
+    let changed = false;  // 바꾼 것이 있으면 닫을 때 뒤의 목록도 새로 읽는다
+    let state = {
+      isStaff: false,
+      programs: []
+    };
+
+    function csrfToken() {
+      const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    function esc(value) {
+      return String(value || "").replace(/[&<>"]/g, function (ch) {
+        return {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;"
+        }[ch];
+      });
+    }
+
+    function visiblePrograms() {
+      if (state.isStaff) return state.programs;
+      return state.programs.filter(function (p) {
+        return p.downloadable;
+      });
+    }
+
+    function renderListError() {
+      if (!list) return;
+      list.innerHTML =
+        '<div class="cbl-home-program-empty">' +
+        '프로그램 API 연결이 필요합니다. /api/home-programs/status/ 주소와 마이그레이션을 확인해 주세요.' +
+        '</div>';
+    }
+
+    function renderList() {
+      if (!list) return;
+
+      if (uploadForm) {
+        uploadForm.classList.toggle("is-staff", !!state.isStaff);
+      }
+
+      const items = visiblePrograms();
+
+      if (!items.length) {
+        list.innerHTML =
+          '<div class="cbl-home-program-empty">' +
+          (state.isStaff
+            ? '업로드한 프로그램이 없습니다. 위에서 파일을 업로드해 주세요.'
+            : '공개된 프로그램이 없습니다.') +
+          '</div>';
+        return;
+      }
+
+      list.innerHTML = items.map(function (p) {
+        const file = p.file || {};
+        const fileReady = !!file.ready;
+        const downloadCount = Number(p.download_count || 0);
+
+        const downloadBtn = p.downloadable
+          ? '<a class="cbl-home-program-btn" href="' + esc(file.download_url || file.url) + '" download>다운로드</a>'
+          : '<button type="button" class="cbl-home-program-btn is-muted" disabled>비공개</button>';
+
+        const publicBtn = state.isStaff
+          ? '<button type="button" class="cbl-home-program-btn is-muted" data-cbl-home-program-toggle="' + esc(p.id) + '">' +
+            (p.is_public ? "숨김" : "공개") +
+            '</button>'
+          : '';
+
+        const deleteBtn = state.isStaff
+          ? '<button type="button" class="cbl-home-program-btn is-danger" data-cbl-home-program-delete="' + esc(p.id) + '">삭제</button>'
+          : '';
+
+        return (
+          '<div class="cbl-home-program-row">' +
+          '<div class="cbl-home-program-badge">' + esc(p.badge || "APP") + '</div>' +
+          '<div class="cbl-home-program-info">' +
+          '<strong>' + esc(p.title || "프로그램") + '</strong>' +
+          '<span>' + esc(p.description || "") + '</span>' +
+          '<small class="cbl-home-program-file">' +
+          esc(fileReady ? file.filename : "파일 없음") +
+          (state.isStaff ? " · " + (p.is_public ? "공개" : "비공개") : "") +
+          '</small>' +
+          '<small class="cbl-home-program-download-count">' +
+          esc(downloadCount.toLocaleString("ko-KR") + "회 다운로드") +
+          '</small>' +
+          '</div>' +
+          '<div class="cbl-home-program-actions">' + downloadBtn + publicBtn + deleteBtn + '</div>' +
+          '</div>'
+        );
+      }).join("");
+    }
+
+    async function loadPrograms() {
+      try {
+        const response = await fetch("/api/home-programs/status/", {
+          credentials: "same-origin",
+          headers: {
+            "Accept": "application/json"
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        if (!data.ok) {
+          throw new Error(data.message || "API ok=false");
+        }
+
+        state.isStaff = !!data.is_staff;
+        state.programs = Array.isArray(data.programs) ? data.programs : [];
+
+        renderList();
+      } catch (error) {
+        console.error("[CBL 프로그램 관리] 목록 불러오기 실패:", error);
+        state.isStaff = false;
+        state.programs = [];
+        renderListError();
+      }
+    }
+
+    function openModal() {
+      if (!modal) return;
+      if (!modal.classList.contains("is-open")) {
+        modal.dataset.cblPreviousBodyOverflow = document.body.style.overflow || "";
+        document.body.style.overflow = "hidden";
+      }
+      modal.classList.add("is-open");
+      modal.setAttribute("aria-hidden", "false");
+      if (list) list.scrollTop = 0;
+      loadPrograms();
+    }
+
+    function closeModal() {
+      if (!modal) return;
+      modal.classList.remove("is-open");
+      modal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = modal.dataset.cblPreviousBodyOverflow || "";
+      delete modal.dataset.cblPreviousBodyOverflow;
+      if (changed) window.location.reload();
+    }
+
+    if (modal && !modal.dataset.cblWheelBound) {
+      modal.dataset.cblWheelBound = "1";
+      modal.addEventListener("wheel", function (event) {
+        if (event.target.closest("#cblHomeProgramList")) {
+          // Keep document-level wheel handlers (including CAD zoom handlers)
+          // away from the program list without cancelling the browser scroll.
+          event.stopPropagation();
+        }
+      }, {capture: true, passive: true});
+    }
+
+    document.addEventListener("click", function (event) {
+      const openBtn = event.target.closest("[data-cbl-home-program-open]");
+      if (openBtn) {
+        event.preventDefault();
+        openModal();
+        return;
+      }
+
+      if (modal && (event.target.closest("[data-cbl-home-program-close]") || event.target === modal)) {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+
+      const toggleBtn = event.target.closest("[data-cbl-home-program-toggle]");
+      if (toggleBtn) {
+        event.preventDefault();
+
+        fetch("/api/home-programs/" + toggleBtn.dataset.cblHomeProgramToggle + "/toggle/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-CSRFToken": csrfToken(),
+            "Accept": "application/json"
+          }
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data.ok) alert(data.message || "처리하지 못했습니다.");
+            else changed = true;
+            loadPrograms();
+          })
+          .catch(function () {
+            alert("공개/숨김 처리 중 오류가 발생했습니다.");
+          });
+
+        return;
+      }
+
+      const deleteBtn = event.target.closest("[data-cbl-home-program-delete]");
+      if (deleteBtn) {
+        event.preventDefault();
+
+        if (!confirm("이 프로그램을 삭제할까요?")) return;
+
+        fetch("/api/home-programs/" + deleteBtn.dataset.cblHomeProgramDelete + "/delete/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-CSRFToken": csrfToken(),
+            "Accept": "application/json"
+          }
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data.ok) alert(data.message || "삭제하지 못했습니다.");
+            else changed = true;
+            loadPrograms();
+          })
+          .catch(function () {
+            alert("삭제 중 오류가 발생했습니다.");
+          });
+
+        return;
+      }
+    });
+
+    if (uploadForm) {
+      uploadForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const formData = new FormData(uploadForm);
+
+        fetch("/api/home-programs/upload/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "X-CSRFToken": csrfToken(),
+            "Accept": "application/json"
+          },
+          body: formData
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data.ok) {
+              alert(data.message || "업로드하지 못했습니다.");
+              return;
+            }
+
+            changed = true;
+            uploadForm.reset();
+            loadPrograms();
+          })
+          .catch(function () {
+            alert("업로드 중 오류가 발생했습니다.");
+          });
+      });
+    }
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeModal();
+      }
+    });
+
+    loadPrograms();
+    window.cblLoadHomePrograms = loadPrograms;
+    window.cblOpenHomePrograms = openModal;
+  });
+})();
+</script>

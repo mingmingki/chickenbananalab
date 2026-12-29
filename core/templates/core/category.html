@@ -108,6 +108,8 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
   .ct-block-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
   .ct-block-head h2 { font-size: 24px; font-weight: 900; letter-spacing: -.03em; }
   .ct-more { flex: none; padding: 8px 0; color: var(--ct-teal); font-size: 15px; font-weight: 800; }
+  .ct-block-links { flex: none; display: flex; gap: 18px; }
+  button.ct-more { border: 0; background: none; font-family: inherit; cursor: pointer; }
   .ct-more:hover { text-decoration: underline; text-underline-offset: 4px; }
   .ct-play { position: absolute; bottom: 10px; left: 10px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(13, 30, 32, .78); color: #fff; }
   .ct-play svg { width: 16px; height: 16px; margin-left: 2px; }
@@ -300,11 +302,11 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
   </section>
   {% endif %}
 
-  {% if slug == "program" and programs and page_obj.number == 1 %}
+  {% if slug == "program" and page_obj.number == 1 %}{% if programs or user.is_staff %}
   <section class="ct-wrap ct-block" id="programs" aria-labelledby="ctProgramTitle">
     <div class="ct-block-head">
       <h2 id="ctProgramTitle">프로그램 다운로드</h2>
-      <a class="ct-more" href="{% url 'program_download_page' %}">기능 설명 보기</a>
+      <div class="ct-block-links">{% if user.is_staff %}<button type="button" class="ct-more" data-cbl-home-program-open>파일 관리</button>{% endif %}<a class="ct-more" href="{% url 'program_download_page' %}">기능 설명 보기</a></div>
     </div>
     <ul class="ct-programs">
       {% for item in programs %}
@@ -318,7 +320,8 @@ style.css가 휴대폰에서 nav의 overflow를 막으므로 좌우로 넘기는
       {% endfor %}
     </ul>
   </section>
-  {% endif %}
+  {% if user.is_staff %}{% include "core/partials/program_file_manager.html" %}{% endif %}
+  {% endif %}{% endif %}
 
   {% if show_subscription and slug != "realestate" and page_obj.number == 1 %}{% include "core/partials/category_subscription.html" %}{% endif %}
 </div>

@@ -6,6 +6,26 @@
   body[data-cbl-url-name="home"] main.cblx-home > .cblx-main-row,
   body[data-cbl-url-name="home"] main.cblx-home > .cbl-second-row-same { width: 100% !important; }
 }
+/* 2026-12-29 오른쪽의 인기 프로그램 · 커뮤니티 최신글 칸을 없앴다 → 최신 콘텐츠가 한 줄을 다 쓴다. */
+body[data-cbl-url-name="home"] main.cblx-home > .cblx-main-row { grid-template-columns: minmax(0, 1fr) !important; height: auto !important; min-height: 0 !important; max-height: none !important; }
+body[data-cbl-url-name="home"] main.cblx-home > .cblx-main-row > .cblx-latest { grid-column: 1 / -1 !important; height: auto !important; max-height: none !important; }
+body[data-cbl-url-name="home"] main.cblx-home > .cblx-main-row .cblx-latest-panel { flex: 0 0 auto !important; height: auto !important; max-height: none !important; }
+/* 최신 콘텐츠 카드: 작게, 더 많이(요약 글 없이 그림 · 제목 · 날짜). */
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 14px !important; height: auto !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-card { height: auto !important; min-height: 0 !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-thumb { height: 116px !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-thumb img { height: 100% !important; object-fit: cover !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body { flex: 1 1 auto !important; padding: 11px 12px 12px !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body h3 { font-size: 14.5px !important; line-height: 1.42 !important; margin-bottom: 8px !important; }
+body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-body small { margin-top: auto !important; }
+@media (max-width: 1100px) {
+  body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 640px) {
+  body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-post-card:nth-child(n + 9) { display: none !important; }
+  body[data-cbl-url-name="home"] main.cblx-home .cblx-latest-panel .cblx-thumb { height: 104px !important; }
+}
 
 .cbl-svc {
   display: grid;
