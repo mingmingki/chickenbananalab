@@ -179,3 +179,18 @@ class CountryCoverageTests(TestCase):
             self.assertTrue(c.scan_country_coverage()["paused"])
             fetch.assert_not_called()
         self.assertFalse(BusinessWorkItem.objects.filter(key=c.COVERAGE_KEY).exists())
+
+class EnglishBrandValidationTests(SimpleTestCase):
+    def test_renamed_english_app_still_requires_identity(self):
+        import json
+        from core import business_outreach_coverage as c
+        record={"trackId":6852311258,"trackName":"ABCD English: ABC & Phonics","sellerName":"MINKI PARK",
+                "trackViewUrl":"https://apps.apple.com/kr/app/abcd-english-abc-phonics/id6852311258?uo=4",
+                "bundleId":"com.abchickend.english"}
+        data=json.dumps({"resultCount":1,"results":[record]}).encode()
+        self.assertEqual(c.parse_lookup("KR",data)["6852311258"]["state"],"listed")
+        self.assertEqual(o.education_metadata(o.ENGLISH,data)["name"],"ABCD English: ABC & Phonics")
+        bad=data.replace(b"com.abchickend.english",b"com.other.english")
+        self.assertEqual(c.parse_lookup("KR",bad)["6852311258"]["state"],"unverified")
+        self.assertIsNone(o.education_metadata(o.ENGLISH,bad))
+        self.assertEqual(c.parse_lookup("PH",data)["6852311258"]["state"],"unverified")

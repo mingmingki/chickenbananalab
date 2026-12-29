@@ -139,7 +139,8 @@ def education_metadata(url, data):
     result = json.loads(data)
     for app in result.get("results", [])[:2]:
         name = str(app.get("trackName", ""))
-        if (str(app.get("trackId")) == expected and name.casefold().startswith("abchickend")
+        if (str(app.get("trackId")) == expected and (name.casefold().startswith("abchickend")
+                or (expected=="6852311258" and app.get("bundleId")=="com.abchickend.english"))
                 and str(app.get("sellerName", "")).casefold() == "minki park"):
             return {"name": name[:100], "url": "https://apps.apple.com/kr/app/id" + expected}
     return None
