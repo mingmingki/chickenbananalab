@@ -56,8 +56,8 @@ APP_PRIVACY_POLICIES = {
     },
     "invoice": {
         "brand": "ABCHICKEND INVOICE PRO",
-        "effective_en": "December 23, 2026",
-        "effective_ko": "2026년 12월 23일",
+        "effective_en": "December 29, 2026",
+        "effective_ko": "2026년 12월 29일",
         "facts": [
             (
                 "Your business, clients, documents and bank details",
@@ -70,6 +70,24 @@ APP_PRIVACY_POLICIES = {
                 "Stored on your device and placed on your documents.",
                 "로고와 서명",
                 "기기 안에 저장하고 문서에 넣습니다.",
+            ),
+            (
+                "Photos and scanned paper attached to a document",
+                "You pick photos in the system picker, so the app receives only those pictures and cannot see your library. The camera is used only while you scan paper. The pictures are stored on your device and go into the document's PDF and your backups.",
+                "문서에 첨부한 사진과 스캔한 종이",
+                "사진은 시스템 사진 선택 화면에서 고르므로 앱은 고른 사진만 받고 사진 보관함은 볼 수 없습니다. 카메라는 종이를 스캔하는 동안에만 씁니다. 사진은 기기 안에 저장되며 문서 PDF와 백업에 들어갑니다.",
+            ),
+            (
+                "Hours you track",
+                "Stored on your device. They leave it only as items of a document you send yourself.",
+                "기록한 작업 시간",
+                "기기 안에 저장하며, 이용자가 직접 보내는 문서의 항목으로만 밖으로 나갑니다.",
+            ),
+            (
+                "Notifications",
+                "Reminders about overdue and recurring invoices are created on your device by iOS, without a server. The app asks for permission when you first turn one on.",
+                "알림",
+                "기한이 지난 청구서와 정기 청구서 알림은 서버 없이 기기 안에서 iOS 알림으로 만듭니다. 처음 켤 때 허용을 묻습니다.",
             ),
             (
                 "Face ID or passcode lock",
