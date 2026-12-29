@@ -213,10 +213,12 @@ def scan_outreach(now=None):
     now = now or timezone.now()
     if halted() or not BusinessJob.objects.filter(key="agent_distribution",state="active").exists():
         return {"paused":True}
+    from .business_outreach_coverage import scan_country_coverage
+    coverage = scan_country_coverage(now)
     day = timezone.localdate(now).isoformat()
     scan_key = "community-outreach:scan:v2:"+day
     if BusinessWorkItem.objects.filter(key=scan_key).exists():
-        return {"already_scanned":True}
+        return {"already_scanned":True,"country_coverage":coverage}
     seeded = 0
     for key,label,region,source,state,detail in HISTORY:
         seeded += _record(key, label+" · "+region+" · 후속 확인", source, detail, state, {"region":region})
@@ -305,5 +307,5 @@ def scan_outreach(now=None):
             "role":"agent_distribution","kind":"outreach_scan","title":"글로벌 홍보 일일 점검 "+day,
             "detail":"확인 후보 "+str(len(checked))+"곳, 공식 안내 확인 "+str(sum(v=="invitation_confirmed" for v in checked.values()))+"곳, 신규 검토 "+str(made)+"건. 이번 실행 외부 게시/판매 없음.",
             "status":"done","priority":8,"payload":{"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,
-                "spend_krw":0,"daily_cap":MAX_NEW,"pending_cap":MAX_PENDING,"states":states,"regional_desks":desk_totals,"previous_new":previous_new,"external_writes":0}})
-    return {"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,"spend_krw":0,"states":states,"external_writes":0,"catalog_size":len(CHANNELS),"regional_desks":desk_totals}
+                "spend_krw":0,"daily_cap":MAX_NEW,"pending_cap":MAX_PENDING,"states":states,"regional_desks":desk_totals,"country_coverage":coverage,"previous_new":previous_new,"external_writes":0}})
+    return {"checked":checked,"pc_verified":pc_ok,"new":made,"history":seeded,"spend_krw":0,"states":states,"external_writes":0,"catalog_size":len(CHANNELS),"regional_desks":desk_totals,"country_coverage":coverage}
