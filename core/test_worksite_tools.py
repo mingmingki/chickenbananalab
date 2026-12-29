@@ -104,7 +104,7 @@ class WorksitePageTests(TestCase):
         self.assertIn('href="/tools/"', html)
         # 2026-12-19: 위 카테고리 칸이 아니라 아래 서비스 카드(건설 실무도구)에 있다.
         self.assertNotIn("<strong>실무도구</strong>", html)
-        section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
+        section = html[html.index('<section class="cbl-svc-group"'):html.index("</section>", html.index('<section class="cbl-svc-group"'))]
         card = section[section.index("cbl-svc-card--tools"):]
         self.assertIn('<h2 class="cbl-svc-title">건설 실무도구<span class="cbl-tools-badge">무료</span></h2>', card)
         self.assertIn('class="cbl-svc-btn" href="/tools/"', card)

@@ -49,7 +49,7 @@ class QuantityIntroTests(TestCase):
 
     def test_home_card_links_to_intro_and_stage_loads_before_the_workflow(self):
         html = self.client.get("/").content.decode()
-        card = html[html.index('cbl-svc-card--quantity'):html.index('cbl-svc-card--job')]
+        card = html[html.index('cbl-svc-card--quantity'):html.index('cbl-svc-card--cad')]
         self.assertIn('class="cbl-svc-btn" href="/quantity/"', card)
         self.assertNotIn("cblOpenBetaGate('quantity')", card)
         # 작업 창은 관리자만 열 수 있으므로 방문자 첫 화면에는 싣지 않는다(2026-12-23).
@@ -70,22 +70,29 @@ class QuantityIntroTests(TestCase):
 class HomeLayoutTests(TestCase):
     def test_service_cards_share_one_structure_and_keep_their_actions(self):
         html = self.client.get("/").content.decode()
-        section = html[html.index('<section class="cbl-svc"'):html.index("</section>", html.index('<section class="cbl-svc"'))]
-        # 4개 서비스 카드 + AI수량산출 카드 바로 아래 BIM PRO 카드(2026-12-18) + 건설 실무도구(2026-12-19)
-        self.assertEqual(section.count('class="cbl-svc-card '), 6)
+        # 2026-12-29: 두 묶음(건설 4개, 오피스 생활 3개). AI 구인구직은 홈에서 뺐다.
+        groups = [part.split("</section>")[0] for part in html.split('<section class="cbl-svc-group"')[1:]]
+        cards = [[c.split('"')[0].removeprefix("cbl-svc-card--") for c in group.split('class="cbl-svc-card ')[1:]] for group in groups]
+        self.assertEqual(cards, [["quantity", "cad", "bim", "tools"], ["cut", "pc", "mobile"]])
+        self.assertIn(">건설 / 건설IT</h2>", groups[0])
+        self.assertIn(">오피스 생활 프로그램</h2>", groups[1])
+        section = "".join(groups)
         for part in ('class="cbl-svc-icon', 'class="cbl-svc-title"', 'class="cbl-svc-btn'):
-            self.assertEqual(section.count(part), 6, part)
+            self.assertEqual(section.count(part), 7, part)
         # 건설 실무도구 카드는 설명 문장 대신 계산기 · 양식 바로가기 두 줄을 쓴다.
-        self.assertEqual(section.count('class="cbl-svc-text"'), 5)
+        self.assertEqual(section.count('class="cbl-svc-text"'), 6)
         self.assertEqual(section.count('class="cbl-tools-row"'), 2)
-        cards = [c.split('"')[0] for c in section.split('class="cbl-svc-card ')[1:]]
-        self.assertEqual(cards[:2], ["cbl-svc-card--quantity", "cbl-svc-card--bim"])
-        self.assertEqual(cards[-1], "cbl-svc-card--tools")
         self.assertIn('class="cbl-svc-btn" href="/tools/"', section)
         self.assertIn('class="cbl-svc-btn" href="/bim-pro/"', section)
-        self.assertIn('class="cbl-svc-btn" href="/job/"', section)
-        self.assertNotIn("cblOpenBetaGate('job')", section)
         self.assertIn('class="cbl-svc-btn" href="/program/download/"', section)
+        self.assertIn('class="cbl-svc-btn" href="/program/download/#pd-mobile"', section)
+        # CUT은 비공개라 누를 곳이 없다.
+        cut = section[section.index("cbl-svc-card--cut"):section.index("cbl-svc-card--pc")]
+        self.assertIn('<span class="cbl-svc-btn is-soon">출시 준비 중</span>', cut)
+        self.assertNotIn("href=", cut)
+        self.assertNotIn("href=\"/job/", html)
+        self.assertNotIn("AI건설 구인구직으로", html)  # 배너의 구인구직 장면
+        self.assertNotIn("비공개라 링크 없이", html)
         self.assertNotIn("cblProgramDownloadModal", section)
         self.assertIn('class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();"', section)
         self.assertIn("core/css/home_layout.css", html)

@@ -1255,36 +1255,11 @@ body[data-cbl-url-name="home"] .cbl-second-calendar-event-mini {
 
       <div class="cblx-dots" aria-label="메인 히어로 탭">
         <button type="button" class="is-active" data-cbl-hero-dot="0" aria-label="건설 실무"></button>
-        <button type="button" data-cbl-hero-dot="1" aria-label="AI건설 구인구직"></button>
-        <button type="button" data-cbl-hero-dot="2" aria-label="테크와 프로그램"></button>
+        <button type="button" data-cbl-hero-dot="1" aria-label="테크와 프로그램"></button>
       </div>
     </div>
 
     <div class="cblx-hero-image" data-cbl-hero-image>
-      <div class="cbl-hero-art cbl-hero-art-ai" aria-hidden="true">
-        <div class="cbl-ai-search-icon"></div>
-        <div class="cbl-ai-main-card">
-          <div class="cbl-ai-profile">
-            <span></span>
-          </div>
-          <div class="cbl-ai-lines">
-            <strong></strong>
-            <i></i>
-            <i></i>
-            <i></i>
-          </div>
-          <div class="cbl-ai-tags">
-            <em>경력 5년</em>
-            <em>프로젝트 경험</em>
-            <em>문제 해결력</em>
-            <b>→</b>
-          </div>
-        </div>
-        <div class="cbl-ai-check-card">
-          <span></span><span></span><span></span>
-        </div>
-      </div>
-
       <div class="cbl-hero-art cbl-hero-art-program" aria-hidden="true">
         <div class="cbl-program-laptop">
           <div class="cbl-program-sidebar">
@@ -1764,7 +1739,10 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
     }
   </style>
 
-  <section class="cbl-svc" aria-label="주요 서비스">
+  {# 2026-12-29 서비스 카드를 두 묶음으로 나눴다: 건설 4개 / 오피스 생활 3개. AI 구인구직은 홈에서 뺐다(/job/ 주소는 남아 있다). #}
+  <section class="cbl-svc-group" aria-labelledby="cblSvcBuild">
+    <h2 class="cbl-svc-head" id="cblSvcBuild">건설 / 건설IT</h2>
+    <div class="cbl-svc cbl-svc--four">
     <article class="cbl-svc-card cbl-svc-card--quantity">
       <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <!-- 문서 모양 -->
@@ -1833,7 +1811,25 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
         </svg></span>
     </article>
 
-    <!-- ABCHICKEND BIM PRO: AI수량산출 카드 바로 아래(같은 열, 다음 줄) — 위치는 home_layout.css에서 고정 -->
+    <article class="cbl-svc-card cbl-svc-card--cad">
+      <span class="cbl-svc-icon cbl-svc-icon--cad" aria-hidden="true">CAD</span>
+      <h2 class="cbl-svc-title">ABCHICKEND CAD</h2>
+      <p class="cbl-svc-text">웹에서 바로 도면을 열고, 레이어·치수·저장까지 작업합니다.</p>
+      <button type="button" class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();">시작하기 <span aria-hidden="true">→</span></button>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <rect x="150" y="40" width="230" height="180" rx="18" fill="#ffffff" stroke="#d6def5" stroke-width="3"/>
+          <path d="M150 80H380" stroke="#d6def5" stroke-width="3"/>
+          <circle cx="174" cy="60" r="6" fill="#f87171"/><circle cx="194" cy="60" r="6" fill="#fbbf24"/><circle cx="214" cy="60" r="6" fill="#34d399"/>
+          <g stroke="#6d7ff2" stroke-width="4" fill="none" stroke-linejoin="round">
+            <rect x="190" y="104" width="150" height="92" rx="4"/>
+            <path d="M265 104v92M190 150h150"/>
+          </g>
+          <g fill="#6d7ff2"><rect x="184" y="98" width="12" height="12" rx="2"/><rect x="259" y="98" width="12" height="12" rx="2"/><rect x="334" y="98" width="12" height="12" rx="2"/><rect x="184" y="190" width="12" height="12" rx="2"/><rect x="334" y="190" width="12" height="12" rx="2"/></g>
+          <rect x="70" y="150" width="130" height="110" rx="16" fill="#ffffff" stroke="#d6def5" stroke-width="3"/>
+          <path d="M92 182H176M92 204H160M92 226H150" stroke="#c7d0f0" stroke-width="7" stroke-linecap="round"/>
+        </svg></span>
+    </article>
+
     <article class="cbl-svc-card cbl-svc-card--bim">
       <span class="cbl-svc-icon cbl-svc-icon--bim" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
           <path d="M32 9 52 20.5v23L32 55 12 43.5v-23z" fill="none" stroke="#19c2b3" stroke-width="3.2" stroke-linejoin="round"/>
@@ -1852,104 +1848,6 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
             <path d="M118 128l26-15v20l-26 15z" fill="rgba(241,181,74,.22)" stroke="rgba(241,181,74,.8)" stroke-width="1.3"/>
           </g>
           <g fill="#19c2b3"><circle cx="100" cy="40" r="2"/><circle cx="160" cy="74" r="2"/><circle cx="40" cy="74" r="2"/><circle cx="100" cy="108" r="2"/></g>
-        </svg></span>
-    </article>
-
-    <article class="cbl-svc-card cbl-svc-card--job">
-      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="31" cy="22" r="10" fill="none" stroke="#009c97" stroke-width="3.2"/>
-          <path d="M15 50c4-9 10-14 16-14s12 5 16 14" fill="none" stroke="#009c97" stroke-width="3.2" stroke-linecap="round"/>
-          <path d="M43 18l5 5 8-9" fill="none" stroke="#009c97" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg></span>
-      <h2 class="cbl-svc-title">AI건설 구인구직</h2>
-      <p class="cbl-svc-text">집에서 편하게 면접보고, 직무에 맞는 사람을 빠르게 찾으세요.</p>
-      <a class="cbl-svc-btn" href="{% url 'job_main' %}">자세히 보기 <span aria-hidden="true">→</span></a>
-      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
-          <rect x="98" y="72" width="250" height="150" rx="28" fill="rgba(255,255,255,.54)" stroke="rgba(15,23,42,.10)"/>
-          <rect x="128" y="104" width="88" height="88" rx="18" fill="#fff" stroke="rgba(15,23,42,.10)"/>
-          <circle cx="172" cy="134" r="14" fill="none" stroke="#009c97" stroke-width="4"/>
-          <path d="M148 174c5-11 13-16 24-16s19 5 24 16" fill="none" stroke="#009c97" stroke-width="4" stroke-linecap="round"/>
-          <path d="M182 122l6 6 11-13" fill="none" stroke="#009c97" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <rect x="242" y="112" width="72" height="13" rx="6.5" fill="#111827"/>
-          <rect x="242" y="140" width="84" height="9" rx="4.5" fill="rgba(15,23,42,.22)"/>
-          <rect x="242" y="160" width="68" height="9" rx="4.5" fill="rgba(15,23,42,.22)"/>
-          <rect x="242" y="183" width="86" height="30" rx="15" fill="#009c97"/>
-          <path d="M266 198h34" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-          <path d="M294 188l11 10-11 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg></span>
-    </article>
-
-    <article class="cbl-svc-card cbl-svc-card--program">
-      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-          <path d="M32 14 L48 24 L48 40 L32 50 L16 40 L16 24 Z" fill="none" stroke="#009c97" stroke-width="3.5" stroke-linejoin="round"/>
-          <path d="M32 14 L32 32 M16 24 L32 32 M48 24 L32 32 M32 32 L32 50" fill="none" stroke="#009c97" stroke-width="3.5" stroke-linecap="round"/>
-        </svg></span>
-      <h2 class="cbl-svc-title">ABCHICKEND PROGRAM</h2>
-      <p class="cbl-svc-text">PC 프로그램과 iPhone·iPad 앱 7개를 직접 만들어 무료로 제공합니다.</p>
-      <a class="cbl-svc-btn" href="{% url 'program_download_page' %}">프로그램 보기 <span aria-hidden="true">→</span></a>
-      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <filter id="cbl-program-soft-shadow-final" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.08"/>
-            </filter>
-          </defs>
-
-          <g opacity="0.92">
-            <!-- 뒤쪽 앱 윈도우 -->
-            <g transform="translate(168 34)">
-              <rect x="0" y="0" width="218" height="204" rx="18" fill="#f8fafc" stroke="#d9e3ea" stroke-width="3"/>
-              <path d="M0 42H218" stroke="#d9e3ea" stroke-width="3"/>
-              <circle cx="24" cy="21" r="5" fill="#fbbf24"/>
-              <circle cx="44" cy="21" r="5" fill="#34d399"/>
-              <circle cx="64" cy="21" r="5" fill="#f87171"/>
-
-              <rect x="28" y="70" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
-              <rect x="118" y="70" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
-              <rect x="28" y="134" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
-              <rect x="118" y="134" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
-
-              <path d="M43 84H76M43 98H68M133 84H166M133 98H158M43 148H74M43 162H66M133 148H164M133 162H156"
-                    stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
-            </g>
-
-            <!-- 앞쪽 리스트/폴더 윈도우 -->
-            <g transform="translate(62 132)" filter="url(#cbl-program-soft-shadow-final)">
-              <rect x="0" y="0" width="186" height="152" rx="18" fill="#ffffff" stroke="#d9e3ea" stroke-width="3"/>
-              <path d="M0 40H186" stroke="#d9e3ea" stroke-width="3"/>
-              <circle cx="24" cy="20" r="5" fill="#f87171"/>
-              <circle cx="44" cy="20" r="5" fill="#fbbf24"/>
-              <circle cx="64" cy="20" r="5" fill="#34d399"/>
-
-              <path d="M72 40L82 22H132L142 40" fill="#f1f5f9" stroke="#d9e3ea" stroke-width="3"/>
-              <path d="M94 31H122" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
-
-              <circle cx="34" cy="70" r="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
-              <path d="M58 66H112M58 78H96" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
-
-              <circle cx="34" cy="106" r="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
-              <path d="M58 102H104M58 114H90" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
-              <path d="M140 104L149 113L164 96" fill="none" stroke="#009c97" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-            </g>
-          </g>
-        </svg></span>
-    </article>
-
-    <article class="cbl-svc-card cbl-svc-card--cad">
-      <span class="cbl-svc-icon cbl-svc-icon--cad" aria-hidden="true">CAD</span>
-      <h2 class="cbl-svc-title">ABCHICKEND CAD</h2>
-      <p class="cbl-svc-text">웹에서 바로 도면을 열고, 레이어·치수·저장까지 작업합니다.</p>
-      <button type="button" class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();">시작하기 <span aria-hidden="true">→</span></button>
-      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
-          <rect x="150" y="40" width="230" height="180" rx="18" fill="#ffffff" stroke="#d6def5" stroke-width="3"/>
-          <path d="M150 80H380" stroke="#d6def5" stroke-width="3"/>
-          <circle cx="174" cy="60" r="6" fill="#f87171"/><circle cx="194" cy="60" r="6" fill="#fbbf24"/><circle cx="214" cy="60" r="6" fill="#34d399"/>
-          <g stroke="#6d7ff2" stroke-width="4" fill="none" stroke-linejoin="round">
-            <rect x="190" y="104" width="150" height="92" rx="4"/>
-            <path d="M265 104v92M190 150h150"/>
-          </g>
-          <g fill="#6d7ff2"><rect x="184" y="98" width="12" height="12" rx="2"/><rect x="259" y="98" width="12" height="12" rx="2"/><rect x="334" y="98" width="12" height="12" rx="2"/><rect x="184" y="190" width="12" height="12" rx="2"/><rect x="334" y="190" width="12" height="12" rx="2"/></g>
-          <rect x="70" y="150" width="130" height="110" rx="16" fill="#ffffff" stroke="#d6def5" stroke-width="3"/>
-          <path d="M92 182H176M92 204H160M92 226H150" stroke="#c7d0f0" stroke-width="7" stroke-linecap="round"/>
         </svg></span>
     </article>
 
@@ -2031,8 +1929,112 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
       })();
       </script>
     </article>
+    </div>
   </section>
-  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261229-latest-wide">
+  <section class="cbl-svc-group" aria-labelledby="cblSvcOffice">
+    <h2 class="cbl-svc-head" id="cblSvcOffice">오피스 생활 프로그램</h2>
+    <div class="cbl-svc cbl-svc--three">
+    {# CUT은 아직 비공개라 링크 없이 '출시 준비 중'만 보인다. 공개할 때 span을 a로 바꾼다. #}
+    <article class="cbl-svc-card cbl-svc-card--cut">
+      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect x="11" y="15" width="42" height="28" rx="5" fill="none" stroke="#009c97" stroke-width="3.2"/>
+          <path d="M28 23l11 6-11 6z" fill="#009c97"/>
+          <path d="M11 51h42" stroke="#009c97" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="25" cy="51" r="4" fill="#fff" stroke="#009c97" stroke-width="3"/>
+        </svg></span>
+      <h2 class="cbl-svc-title">ABCHICKEND CUT</h2>
+      <p class="cbl-svc-text">영상을 자르고 자막을 넣어 쇼츠까지 만드는 영상 편집 프로그램입니다.</p>
+      <span class="cbl-svc-btn is-soon">출시 준비 중</span>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <rect x="62" y="44" width="318" height="232" rx="18" fill="#ffffff" stroke="#cfe0ea" stroke-width="3"/>
+          <path d="M62 82H380" stroke="#cfe0ea" stroke-width="3"/>
+          <circle cx="86" cy="63" r="6" fill="#f87171"/><circle cx="106" cy="63" r="6" fill="#fbbf24"/><circle cx="126" cy="63" r="6" fill="#34d399"/>
+          <rect x="84" y="98" width="196" height="84" rx="10" fill="#e2f4f1"/>
+          <path d="M84 168l48-34 38 27 32-21 78 34q0 8-10 8H94q-10 0-10-8z" fill="#bfe6df"/>
+          <circle cx="182" cy="138" r="18" fill="#ffffff"/><path d="M176 128l15 10-15 10z" fill="#009c97"/>
+          <path d="M300 110H358M300 130H342M300 150H358M300 170H334" stroke="#cbd9e2" stroke-width="7" stroke-linecap="round"/>
+          <rect x="84" y="198" width="92" height="18" rx="6" fill="#f3d79b"/><rect x="184" y="198" width="70" height="18" rx="6" fill="#f3d79b"/><rect x="290" y="198" width="68" height="18" rx="6" fill="#f3d79b"/>
+          <rect x="84" y="226" width="120" height="24" rx="6" fill="#12a594"/><rect x="210" y="226" width="66" height="24" rx="6" fill="#5cc7ba"/><rect x="282" y="226" width="76" height="24" rx="6" fill="#12a594"/>
+          <path d="M196 190V262" stroke="#17324a" stroke-width="3.5"/><circle cx="196" cy="191" r="6" fill="#17324a"/>
+        </svg></span>
+    </article>
+
+    <article class="cbl-svc-card cbl-svc-card--pc">
+      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32 14 L48 24 L48 40 L32 50 L16 40 L16 24 Z" fill="none" stroke="#009c97" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M32 14 L32 32 M16 24 L32 32 M48 24 L32 32 M32 32 L32 50" fill="none" stroke="#009c97" stroke-width="3.5" stroke-linecap="round"/>
+        </svg></span>
+      <h2 class="cbl-svc-title">ABCHICKEND PC 프로그램</h2>
+      <p class="cbl-svc-text">PDF, 화면 녹화·캡처, ZIP 압축 프로그램을 Mac·Windows용으로 무료 제공합니다.</p>
+      <a class="cbl-svc-btn" href="{% url 'program_download_page' %}">프로그램 보기 <span aria-hidden="true">→</span></a>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="cbl-program-soft-shadow-final" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.08"/>
+            </filter>
+          </defs>
+
+          <g opacity="0.92">
+            <!-- 뒤쪽 앱 윈도우 -->
+            <g transform="translate(168 34)">
+              <rect x="0" y="0" width="218" height="204" rx="18" fill="#f8fafc" stroke="#d9e3ea" stroke-width="3"/>
+              <path d="M0 42H218" stroke="#d9e3ea" stroke-width="3"/>
+              <circle cx="24" cy="21" r="5" fill="#fbbf24"/>
+              <circle cx="44" cy="21" r="5" fill="#34d399"/>
+              <circle cx="64" cy="21" r="5" fill="#f87171"/>
+
+              <rect x="28" y="70" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
+              <rect x="118" y="70" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
+              <rect x="28" y="134" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
+              <rect x="118" y="134" width="64" height="42" rx="8" fill="#f1f5f9" stroke="#dfe7ee"/>
+
+              <path d="M43 84H76M43 98H68M133 84H166M133 98H158M43 148H74M43 162H66M133 148H164M133 162H156"
+                    stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+            </g>
+
+            <!-- 앞쪽 리스트/폴더 윈도우 -->
+            <g transform="translate(62 132)" filter="url(#cbl-program-soft-shadow-final)">
+              <rect x="0" y="0" width="186" height="152" rx="18" fill="#ffffff" stroke="#d9e3ea" stroke-width="3"/>
+              <path d="M0 40H186" stroke="#d9e3ea" stroke-width="3"/>
+              <circle cx="24" cy="20" r="5" fill="#f87171"/>
+              <circle cx="44" cy="20" r="5" fill="#fbbf24"/>
+              <circle cx="64" cy="20" r="5" fill="#34d399"/>
+
+              <path d="M72 40L82 22H132L142 40" fill="#f1f5f9" stroke="#d9e3ea" stroke-width="3"/>
+              <path d="M94 31H122" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+
+              <circle cx="34" cy="70" r="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+              <path d="M58 66H112M58 78H96" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+
+              <circle cx="34" cy="106" r="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3"/>
+              <path d="M58 102H104M58 114H90" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+              <path d="M140 104L149 113L164 96" fill="none" stroke="#009c97" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </svg></span>
+    </article>
+
+    <article class="cbl-svc-card cbl-svc-card--mobile">
+      <span class="cbl-svc-icon" aria-hidden="true"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="10" width="24" height="44" rx="6" fill="none" stroke="#009c97" stroke-width="3.2"/>
+          <path d="M28 47h8" stroke="#009c97" stroke-width="3" stroke-linecap="round"/>
+        </svg></span>
+      <h2 class="cbl-svc-title">ABCHICKEND 모바일 프로그램</h2>
+      <p class="cbl-svc-text">계산기, 카메라, 사진 정리, 한글·영어 놀이 등 iPhone·iPad 앱을 제공합니다.</p>
+      <a class="cbl-svc-btn" href="{% url 'program_download_page' %}#pd-mobile">앱 보기 <span aria-hidden="true">→</span></a>
+      <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
+          <rect x="248" y="34" width="134" height="262" rx="24" fill="#ffffff" stroke="#ead9a4" stroke-width="3"/>
+          <path d="M298 52H332" stroke="#ead9a4" stroke-width="6" stroke-linecap="round"/>
+          <g><rect x="268" y="74" width="40" height="40" rx="11" fill="#12a594"/><rect x="322" y="74" width="40" height="40" rx="11" fill="#f6c95c"/><rect x="268" y="128" width="40" height="40" rx="11" fill="#8fa4f3"/><rect x="322" y="128" width="40" height="40" rx="11" fill="#5cc7ba"/><rect x="268" y="182" width="40" height="40" rx="11" fill="#f4a08c"/><rect x="322" y="182" width="40" height="40" rx="11" fill="#e8ecef"/></g>
+          <path d="M280 88h16M280 96h16M288 82v24" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/><circle cx="342" cy="94" r="9" fill="none" stroke="#ffffff" stroke-width="4"/>
+          <rect x="138" y="112" width="132" height="184" rx="20" fill="#ffffff" stroke="#ead9a4" stroke-width="3"/>
+          <rect x="156" y="136" width="96" height="58" rx="10" fill="#fdf0c8"/><circle cx="184" cy="160" r="9" fill="#f6c95c"/><path d="M160 190l26-18 18 12 16-10 28 16z" fill="#e6c878"/>
+          <path d="M158 214H246M158 234H226M158 254H238" stroke="#e7dfc8" stroke-width="7" stroke-linecap="round"/>
+        </svg></span>
+    </article>
+    </div>
+  </section>
+  <link rel="stylesheet" href="{% static 'core/css/home_layout.css' %}?v=20261229-two-groups">
 
   <script>
     function cblOpenHomeServiceModal(modalId) {
@@ -13633,14 +13635,6 @@ body[data-cbl-url-name="home"] .cbl-ai-clean-art {
       actions: `
         <a href="{% url 'architecture' %}" class="cblx-primary">건설 실무 보기 <span>→</span></a>
         <a href="{% url 'bim' %}" class="cblx-outline">BIM 자동화 보기 <span>→</span></a>
-      `
-    },
-    {
-      cls: 'is-slide-2',
-      title: 'AI건설 구인구직으로<br>딱 맞는 기회를 연결합니다',
-      desc: '집에서 편하게 면접보고,<br>직무에 맞는 인재와 일자리를 빠르게 찾아보세요.',
-      actions: `
-        <a href="{% url 'job_main' %}" class="cblx-primary">AI건설 구인구직 보기 <span>→</span></a>
       `
     },
     {

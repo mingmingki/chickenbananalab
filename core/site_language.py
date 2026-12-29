@@ -98,7 +98,7 @@ EN_TEXT = {
     "문의": "Contact",
     "상호 에이비치킨디(ABCHICKEND)": "Business name: ABCHICKEND",
 
-    # Home: main banner (three slides)
+    # Home: main banner (two slides)
     "경험과 기술로": "Experience & tech",
     "더 나은": "for a better",
     "미래": "future",
@@ -144,6 +144,15 @@ EN_TEXT = {
 
     # Home: service cards
     "주요 서비스": "Main services",
+    "건설 / 건설IT": "Construction / Construction IT",
+    "오피스 생활 프로그램": "Office & everyday programs",
+    "ABCHICKEND PC 프로그램": "ABCHICKEND PC Programs",
+    "ABCHICKEND 모바일 프로그램": "ABCHICKEND Mobile Apps",
+    "영상을 자르고 자막을 넣어 쇼츠까지 만드는 영상 편집 프로그램입니다.": "A video editor for cutting films, adding subtitles and making Shorts.",
+    "출시 준비 중": "Coming soon",
+    "PDF, 화면 녹화·캡처, ZIP 압축 프로그램을 Mac·Windows용으로 무료 제공합니다.": "Free PDF, screen recording and capture, and ZIP programs for Mac and Windows.",
+    "계산기, 카메라, 사진 정리, 한글·영어 놀이 등 iPhone·iPad 앱을 제공합니다.": "iPhone and iPad apps: calculator, camera, photo cleaner, Korean and English play and more.",
+    "앱 보기": "View apps",
     "AI수량산출 자동화": "AI Quantity Takeoff",
     "도면에서 수량을 AI가 자동으로 추출하고 검증하여 업무 효율을 높입니다.": "AI reads quantities from your drawings and checks them, so takeoffs go faster.",
     "자세히 보기": "Learn more",
