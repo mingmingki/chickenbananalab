@@ -1,5 +1,7 @@
 """ABCHICKEND DRAWING: the public page, the login gate, and the files the drawing page asks for."""
+import json
 import re
+import zlib
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -51,9 +53,28 @@ class DrawingPageTests(TestCase):
         order = re.findall(r'<script defer src="/static/core/drawing/(\w+)\.js\?v=' + VERSION, html)
         self.assertEqual(order, list(SCRIPTS))
         for url in set(re.findall(r'(/static/core/[^"\'?\s]+)', html)):
-            self.assertIsNotNone(finders.find(static_name(url)), url)
+            if "*" not in url:
+                self.assertIsNotNone(finders.find(static_name(url)), url)
         for name in FONTS:
             self.assertIn(f"fonts/{name}.woff2", html)
+
+    def test_every_place_has_names_a_picture_and_its_shape(self):
+        code = (FOLDER / "places.js").read_text(encoding="utf-8")
+        ids = re.findall(r'"id":\s*"([a-z0-9_]+)"', code, flags=re.I)
+        self.assertEqual(len(ids), 92)
+        self.assertEqual(len(set(ids)), 92)
+        self.assertEqual({p.stem for p in (FOLDER / "places").glob("*.webp")}, set(ids))
+        # 장소의 모양은 raw deflate로 줄인 WebAssembly다(place-worker.js가 푼다).
+        shape = zlib.decompress((FOLDER / "places/places.bin").read_bytes(), -15)
+        self.assertEqual(shape[:8], b"\0asm\x01\0\0\0")
+        signs = json.loads((FOLDER / "places/signs.json").read_text(encoding="utf-8"))
+        self.assertGreater(len(signs["en"]), 100)
+        for words in signs.values():
+            self.assertEqual(len(words), len(signs["en"]))
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        for name in ("place-worker.js", "places/places.bin", "places/signs.json", "places/*.webp"):
+            self.assertIn(f"/static/core/drawing/{name}?v={VERSION}", html)
 
     def test_pictures_never_go_to_the_server(self):
         for path in FOLDER.glob("*.js"):

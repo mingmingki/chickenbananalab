@@ -21,7 +21,7 @@
 <script>
 (function () {
   var f = JSON.parse(document.getElementById('drawing-files').textContent), AB = window.AB = {};
-  AB.pourUrl = f.pour; AB.fontFiles = f.fonts;
+  AB.pourUrl = f.pour; AB.fontFiles = f.fonts; AB.placeFiles = f.scenes;
   AB.links = {home: "{% url 'home' %}", logo: "{% static 'core/images/apple-touch-icon-v20261211.png' %}"};
 })();
 </script>

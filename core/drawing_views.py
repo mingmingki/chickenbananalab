@@ -15,12 +15,13 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 # 정적 파일을 고치면 올린다(브라우저가 새 파일을 받게 하는 번호).
-VERSION = "20261229-1"
+VERSION = "20261229-2"
 
 # 그림판이 읽는 스크립트. 순서가 중요하다(뒤 파일이 앞 파일을 쓴다).
 SCRIPTS = (
     "words", "ui", "shaders", "engine", "brush", "pour", "forms", "psd",
-    "store", "easel", "view", "panels", "app",
+    "store", "easel", "view", "panels", "places", "stager", "place",
+    "placeview", "app",
 )
 FONTS = ("jua", "dohyeon", "blackhan", "gaegu", "pen", "brush")
 
@@ -49,5 +50,12 @@ def drawing_app(request):
         "drawing_files": {
             "pour": file_url("pour.js"),
             "fonts": {name: file_url(f"fonts/{name}.woff2") for name in FONTS},
+            # 입체 배경: 장소를 짓는 일꾼, 장소의 모양, 간판 글자, 작은 그림(*은 장소 이름)
+            "scenes": {
+                "worker": file_url("place-worker.js"),
+                "places": file_url("places/places.bin"),
+                "signs": file_url("places/signs.json"),
+                "thumbs": file_url("places/*.webp"),
+            },
         },
     })
