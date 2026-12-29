@@ -170,11 +170,19 @@ def verified_store_metadata(project):
         return None
     try:
         result=json.loads(_fixed_get("https://itunes.apple.com/lookup?id="+number+"&country=us",200_000))
+        from .mobile_apps import MOBILE_APPS
+        known=next((a for a in MOBILE_APPS if a["store_id"]==number),None)
         for app in result.get("results", [])[:2]:
             name=str(app.get("trackName",""))
             expected="ABCHICKEND "+project.name
-            if (str(app.get("trackId"))==number and str(app.get("sellerName","")).casefold()=="minki park"
-                    and name.casefold()==expected.casefold()):
+            verified=(str(app.get("trackId"))==number and str(app.get("sellerName","")).casefold()=="minki park"
+                      and name.casefold()==expected.casefold())
+            if known:
+                from .business_catalog_autonomy import PROJECT_NAMES
+                from .business_outreach_coverage import parse_lookup
+                verified=(project.name.casefold() in {x.casefold() for x in PROJECT_NAMES[known["key"]]}
+                          and parse_lookup("US",json.dumps({"resultCount":1,"results":[app]}))[number]["state"]=="listed")
+            if verified:
                 # This is our own verified App Store product description; use a
                 # bounded excerpt, never unverified claims or AI-generated reviews.
                 lead=re.split(r"\n\s*\n", str(app.get("description","")).strip())[0][:500]
@@ -201,7 +209,11 @@ def discover_promotions(max_new=2):
     policy_ok={}
     created=0
     for project in projects:
+        from .mobile_apps import MOBILE_APPS
+        known=next((a for a in MOBILE_APPS if a["store_id"]==app_store_id(project.store_url)),None)
         slug=re.sub(r"[^a-z0-9]+","-",project.name.casefold()).strip("-")
+        if not slug and known:
+            slug=known["key"]
         if not slug:
             continue
         base="global-growth:"+("calculator" if project.name=="CALCULATOR PRO" else slug)+":"

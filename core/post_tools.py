@@ -61,6 +61,21 @@ CLEANER_WORDS = ("현장 사진", "공사 사진", "사진대지", "사진 대�
 COMPRESSOR_WORDS = ("용량 줄이", "용량줄이", "사진 압축", "사진압축", "동영상 압축", "동영상압축", "영상 압축", "사진 용량", "동영상 용량",
                     "이미지 용량", "첨부 용량", "용량 제한", "용량 초과")
 
+# Only precise product intent; no generic "영어", "사진" or "PDF" matches.
+APP_PROMOTION_WORDS = {
+    "camera": ("필름 카메라", "필름카메라", "카메라 필터", "레트로 카메라", "film camera"),
+    "chess": ("체스 게임", "체스 퍼즐", "체스 배우", "체스 규칙", "체스 대국", "chess puzzle"),
+    "hangul": ("유아 한글", "한글 놀이", "한글 따라 쓰기", "한글 따라쓰기", "한글 학습", "한글떼기"),
+    "english": ("유아 영어", "알파벳 따라 쓰기", "파닉스 놀이", "영어 놀이", "ABC phonics", "alphabet tracing"),
+    "pc-pdf": ("PDF 뷰어", "PDF 페이지 추출", "PDF 인쇄", "PDF 이미지 저장", "pdf viewer"),
+    "pc-ss": ("화면 녹화", "화면 캡처", "스크린 녹화", "screen recording", "screen capture"),
+    "pc-zip": ("ZIP 압축", "압축 파일 풀기", "압축파일 풀기", "압축 해제 프로그램", "zip extractor"),
+}
+PC_ITEMS = {
+    "pc-pdf": ("ABCHICKEND PDF", "PDF 열기·검색·인쇄·페이지 추출", "pdf", "▤"),
+    "pc-ss": ("ABCHICKEND SS", "PC 화면 캡처·녹화", "ss", "◉"),
+    "pc-zip": ("ABCHICKEND ZIP", "압축 파일 만들기·풀기", "zip", "▧"),
+}
 # 양식 모음은 건설 현장 글에만 (전세 계약 '체크리스트' 같은 부동산 글에는 내지 않는다)
 SITE_WORK_CATEGORIES = {"architecture", "construction_work", "construction_tech", "bim", "four_d_five_d", "dynamo_automation"}
 
@@ -106,6 +121,10 @@ def _fixed_item(key):
     if key == "cad":
         return {"title": "ABCHICKEND CAD", "text": "설치 없이 웹에서 DWG 도면을 열어 보는 CAD.",
                 "cta": "열기", "icon": "◫", "url": reverse("webcad_tool")}
+    if key in PC_ITEMS:
+        name,description,anchor,icon=PC_ITEMS[key]
+        return {"title":name,"text":description+" · 무료 PC 프로그램 안내","cta":"프로그램 보기","icon":icon,
+                "url":reverse("program_download_page")+"#pd-"+anchor}
     if key in APP_BY_KEY:
         app = APP_BY_KEY[key]
         return {"title": app["name"], "text": app["box_text"], "cta": "App Store", "icon": app["box_icon"], "url": store_url(key)}
@@ -167,6 +186,9 @@ def keys_for(post):
         add("compressor")
     if _has(text, CLEANER_WORDS):
         add("cleaner")
+    for key, words in APP_PROMOTION_WORDS.items():
+        if _has(text, words):
+            add(key)
     # 3) 카테고리 기본
     for key in CATEGORY_DEFAULTS.get(str(getattr(post, "category", "") or ""), ()):
         add(key)
