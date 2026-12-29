@@ -688,7 +688,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                 members = ft.column_members(links, row["columns_from"])
             else:
                 members = ft._link_members(links, name, level.get("sheet"), key)
-            column_used = Counter()
+            column_used, barred = Counter(), []
             for column in (members or {}).get("columns") or []:
                 values = (_row_for_level(_rows_of(links, "columns", column["mark"]), key) or {}).get("values") or {}
                 if values.get("main_bar"):
@@ -698,6 +698,7 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                     picked = (values.get("main_bar"), values.get("hoop_end"), values.get("hoop_mid") or values.get("hoop"),
                               bool(TRANSFER_MARK.match(column["mark"] or "")))
                     column_used[picked] += column["count"]
+                    barred.append((column["count"], column, values))
                 else:
                     unbarred["columns"][column["mark"]] += column["count"]
             drawn = sum(float(g.get("area") or 0) for g in row.get("gaps") or [] if g.get("kind") == "columns_unlabelled")
@@ -709,6 +710,14 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                 column_used[(values.get("main_bar"), values.get("hoop_end"), values.get("hoop_mid") or values.get("hoop"), False)] += 1
                 tally.note(f"부호 없이 그려진 기둥 단면 {drawn:.1f}㎡는 " +
                            (f"이 현장에 가장 많은 기둥 {mark}의 배근으로 봤어요" if mark else "기본 배근(8-D19, D10@200)으로 봤어요"))
+            more = sum(float(g.get("area") or 0) for g in row.get("gaps") or [] if g.get("kind") == "columns_partly_unlabelled")
+            if more > 0 and barred:
+                # the drawn columns that carry no mark beside those that do: the storey's most used column
+                _count, column, values = max(barred, key=lambda item: item[0])
+                tally.transfer = bool(TRANSFER_MARK.match(column["mark"] or ""))
+                _column(tally, values, column["b"], column["h"], more / max(column["b"] * column["h"], 0.01), height)
+                tally.transfer = False
+                tally.note(f"부호 없이 그려진 기둥 단면 {more:.1f}㎡는 이 층에 가장 많은 기둥 {column['mark']}의 배근으로 봤어요")
             if column_used:
                 main, end, mid, transfer = _most_used(column_used, None)
                 draw["column"] = {"main": main, "hoop_end": end, "hoop_mid": mid, "transfer": transfer}

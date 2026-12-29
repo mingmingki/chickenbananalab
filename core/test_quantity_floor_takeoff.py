@@ -477,6 +477,117 @@ class PodiumBeamTests(SimpleTestCase):
         self.assertFalse(ft.podium_owners(links, ["101동", "102동"]))
 
 
+class TowerBoundaryTests(SimpleTestCase):
+    """A tower goes from its foundation to its top with the members that meet it; the rest is the deck's."""
+
+    def site(self, col_area=0.0):
+        region = {"hull_area": 700.0, "area": 20.0, "faces": 100.0, "col_area": col_area, "col_perimeter": 0, "slab_area": 650.0}
+        parted = lambda: plan(3000, 80, faces=500, outside=100) | {"measure": dict(plan(3000, 80, faces=500, outside=100)["measure"], col_area=col_area, regions=[dict(region)])}
+        deck = {"name": "주차장", "levels": [level("B2", 0, 3.5, "P-1"), level("B1", 1, 3.5, "P-2"), level("R", 2, 3.0, "P-3")],
+                "plans": [parted(), parted(), plan(2000, 10)]}
+        tower = {"name": "101동", "levels": [level("B2", 0, 3.5, "T-1"), level("B1", 1, 5.0, "T-2"), level("1", 2, sheet="T-3"), level("2", 2, sheet="T-3")],
+                 "plans": [plan(2800, 60, approximate=True), plan(2800, 60, approximate=True), plan(600, 30) | {"hull_area": 690.0}]}
+        return {"buildings": [tower, deck]}
+
+    def links(self, copies=True):
+        beam = lambda mark, on, copy, metres, rows: {
+            "category": "beams", "mark": mark, "definitions": [{"plan": 2}], "specs": [{"plan": 2, "rows": rows}],
+            "occurrences": [{"plan": on, "count": 3, "measured": {"widths": {"500": metres * 1000}}}],
+            "reference_copies": [{"plan": copy, "count": 1, "measured": {"widths": {"500": 10000}}}] if copies else []}
+        return {"plans": [{"drawing_number": "T-2", "kind": "floor_plan", "section": "101동", "levels": ["B1"],
+                           "geometry": {"beams": {"unlabelled": {"widths": {"400": 5000}}}}},
+                          {"drawing_number": "P-2", "kind": "floor_plan", "section": "주차장", "levels": ["B1"]},
+                          {"drawing_number": "S-1", "kind": "schedule", "section": None}],
+                "schedule_rows": [[{"values": {"size": "500 X 900"}}], [{"values": {"size": "500 X 600"}}]],
+                "marks": [beam("AG1", 0, 1, 40, 0), beam("G1", 1, 0, 120, 1)]}
+
+    def rows_(self, links, **kwargs):
+        return {b["name"]: {r["key"]: r for r in b["rows"]} for b in ft.build_takeoff(self.site(**kwargs), links)["buildings"]}
+
+    def test_the_towers_beams_are_counted_on_its_plan_and_the_decks_on_the_decks(self):
+        links = self.links()
+        self.assertTrue(ft.plans_share_marks(links, ("101동", "T-2", "B1"), ("주차장", "P-2", "B1")))
+        take = self.rows_(links)
+        tower, deck = take["101동"]["B2"], take["주차장"]["B2"]
+        self.assertEqual(set(tower["beam_draw"]["marks"]), {"AG1"})
+        self.assertEqual(set(deck["beam_draw"]["marks"]), {"G1"})
+        t = deck["beam_draw"]["t"]
+        self.assertAlmostEqual(deck["concrete"]["beam"], 120 * 0.5 * (0.6 - t), delta=0.1)  # all of them, not the deck's share of the slab
+        marked = 40 * 0.5 * (0.9 - t)
+        self.assertGreater(tower["concrete"]["beam"], marked - 0.1)
+        self.assertLess(tower["concrete"]["beam"], marked + 5 * 0.4 * (0.6 - t))  # the unmarked lines by the marks' share (40 of 50 m)
+        self.assertTrue(any("이 동 지하 평면에 부호가 있는 보" in n for n in tower["notes"]))
+        self.assertTrue(any("동 보는 각 동 행에서" in n for n in deck["notes"]))
+
+    def test_plans_that_do_not_refer_to_each_other_part_the_beams_by_the_slab(self):
+        links = self.links(copies=False)
+        self.assertFalse(ft.plans_share_marks(links, ("101동", "T-2", "B1"), ("주차장", "P-2", "B1")))
+        take = self.rows_(links)
+        self.assertEqual(set(take["101동"]["B2"]["beam_draw"]["marks"]), {"G1"})
+        self.assertTrue(any("슬래브 면적 비율" in n for n in take["주차장"]["B2"]["notes"]))
+
+    def test_a_column_at_the_outline_is_the_towers(self):
+        square = lambda x, y: [(x, y), (x + 0.5, y), (x + 0.5, y + 1), (x, y + 1)]
+        outline = [(0, 0), (20, 0), (20, 10), (0, 10)]
+        parts = ft.measure_regions([[(1, 1), (19, 1)]], [square(5, 5), square(20.4, 5), square(23, 5)], [[0, 0, 40, 10]], [outline])
+        self.assertAlmostEqual(parts[0]["col_area"], 1.0, places=3)  # inside and 0.65 m off; not the one 3 m off
+        self.assertEqual(parts[0]["near"], {"col_area": 0.5, "col_perimeter": 3.0})
+        self.assertEqual(ft.region_at([outline, [(21, 0), (40, 0), (40, 10), (21, 10)]], 20.8, 5), 1)  # the nearer of two towers
+        self.assertIsNone(ft.region_at([outline], 23, 5))
+
+    def test_the_deck_between_the_wings_of_a_tower_is_the_decks(self):
+        # an L of two wings 10 m wide and 30 m long, with cross walls; the deck runs between them
+        wing = box(0, 0, 30, 10) + box(0, 0, 10, 30) + [(0, 5, 30, 5), (5, 0, 5, 30)]
+        above = [[(a, b), (c, d)] for a, b, c, d in wing]
+        ground = ft.TowerGround(wing)
+        self.assertEqual(ground.meets([5, 25, 7, 25, 10.8, 20, -5], [2, 7, 25, 10.8, 25, 20, 5], 1.0).tolist(), [True, True, True, True, True, False, False])
+        square = lambda x, y: [(x - 0.5, y - 0.5), (x + 0.5, y - 0.5), (x + 0.5, y + 0.5), (x - 0.5, y + 0.5)]
+        walls = [[(a, b), (c, d)] for a, b, c, d in box(2, 2, 8, 2.2) + box(15, 14, 19, 14.2)]
+        measured = ft.measure_plan(walls, [square(5, 7), square(14, 18), square(40, 40)], [], [], above=above, slab_rects=[[0, 0, 50, 50]])
+        region, = measured["regions"]
+        self.assertAlmostEqual(region["col_area"], 1.0, places=3)
+        self.assertAlmostEqual(region["area"], 1.2, delta=0.1)  # the 6 m wall under the tower, not the 4 m between its wings
+        self.assertAlmostEqual(measured["area"], 2.0, delta=0.15)
+        self.assertEqual(ft.TowerGround([]).meets([1], [1], 0.3).tolist(), [True])  # nothing to tell by
+        hall = ft.TowerGround(box(0, 0, 20, 20))
+        self.assertTrue(hall.meets([10], [10], 0.3)[0])  # its walls close all round
+
+    def test_a_column_beside_a_tower_with_its_own_basement_plan_stays_with_the_deck(self):
+        site = self.site(col_area=5.0)
+        for plan_ in site["buildings"][1]["plans"][:2]:
+            plan_["measure"]["regions"][0]["near"] = {"col_area": 2.0, "col_perimeter": 8.0}
+            plan_["measure"]["col_area"] = 9.0
+        drawn = lambda: {b["name"]: {r["key"]: r["concrete"]["column"] / (r["height"] - 0.25) for r in b["rows"] if r["key"] == "B2"} for b in ft.build_takeoff(site)["buildings"]}
+        area = {name: rows["B2"] for name, rows in drawn().items()}
+        self.assertAlmostEqual(area["101동"] + area["주차장"], 9.0, delta=0.2)
+        self.assertAlmostEqual(area["주차장"], 4.0, delta=0.1)       # 9 less the tower's 5
+        site["buildings"][0]["plans"][0] = plan(640, 60) | {"hull_area": 700.0}  # the tower's own plan of B2
+        self.assertAlmostEqual(drawn()["주차장"]["B2"], 6.0, delta=0.1)  # 9 less the 3 inside
+
+    def test_a_column_drawn_over_another_is_one_column(self):
+        big, small_ = [(0, 0), (1, 0), (1, 1), (0, 1)], [(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)]
+        beside = [(1, 0), (2, 0), (2, 1), (1, 1)]
+        self.assertEqual(ft.drawn_twice([small_, big, beside, big]), {0, 3})
+        self.assertEqual(ft.drawn_twice([[(0, 0), (1, 1)]]), set())
+
+    def test_drawn_columns_without_a_mark_beside_marked_ones_count_too(self):
+        links = self.links()
+        links["schedule_rows"].append([{"values": {"size": "500 X 1000", "main_bar": "12-SHD22", "hoop_mid": "HD10@300"}}])
+        links["plans"].append({"drawing_number": "T-1", "kind": "floor_plan", "section": "101동", "levels": ["B2"]})
+        links["marks"].append({"category": "columns", "mark": "TC1", "definitions": [{"plan": 2}], "specs": [{"plan": 2, "rows": 2}],
+                               "occurrences": [{"plan": 3, "count": 4}]})
+        site = self.site(col_area=5.0)
+        takeoff = ft.build_takeoff(site, links)
+        row = {r["key"]: r for r in takeoff["buildings"][0]["rows"]}["B2"]
+        t = row["beam_draw"]["t"]
+        self.assertAlmostEqual(row["concrete"]["column"], 5.0 * (3.5 - t), delta=0.05)  # 2 ㎡ carry a mark, 5 ㎡ are drawn
+        self.assertAlmostEqual(row["concrete"]["wall"], 20.0 * (3.5 - t), delta=0.05)
+        self.assertIn({"kind": "columns_partly_unlabelled", "area": 3.0}, row["gaps"])
+        from core import quantity_floor_rebar as fr
+        bars = {r["key"]: r for r in fr.build_rebar(site, links, takeoff)["buildings"][0]["rows"]}["B2"]
+        self.assertTrue(any("단면 3.0㎡는 이 층에 가장 많은 기둥 TC1" in n for n in bars["notes"]))
+
+
 class SlabThicknessTests(SimpleTestCase):
     def texts(self):
         t = lambda text, x, y: {"text": text, "x": x, "y": y, "h": 120.0}

@@ -334,6 +334,109 @@ def _inside_convex(polygon, x, y):
     return True
 
 
+# A tower goes from its own foundation up to its top and takes the members around it that meet it, for
+# those hold it up: a column standing this near its outline is the tower's. (The walls there stay parted
+# at the outline: along it run the deck's retaining walls.)
+REGION_REACH = 1.0
+WALL_REACH = 0.3
+
+
+def _centre(points):
+    return sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points)
+
+
+def region_at(polygons, x, y, reach=REGION_REACH):
+    """Index of the tower outline a point stands in, else of the nearest one within ``reach``, else None."""
+    best = None
+    for index, polygon in enumerate(polygons):
+        if len(polygon) < 3:
+            continue
+        if _inside_convex(polygon, x, y):
+            return index
+        gap = min(_segment_distance(x, y, (*polygon[i - 1][:2], *polygon[i][:2])) for i in range(len(polygon)))
+        if gap <= reach and (best is None or gap < best[0]):
+            best = (gap, index)
+    return best[1] if best else None
+
+
+ROOM_HALF = 4.0      # m: ground between walls less than twice this apart is inside a tower (a piloti hall)
+GROUND_CELL = 0.25   # m
+
+
+class TowerGround:
+    """The ground the towers over a deck stand on, from the lines of their walls: a tower with wings
+    leaves the deck between them, inside its convex outline but not under it."""
+
+    def __init__(self, segments):
+        lines = np.array([s[:4] for s in segments], dtype=float).reshape(-1, 4)
+        self.masks = {}
+        if not len(lines):
+            return
+        edge = 2 * ROOM_HALF + REGION_REACH
+        self.x, self.y = min(lines[:, 0].min(), lines[:, 2].min()) - edge, min(lines[:, 1].min(), lines[:, 3].min()) - edge
+        wide, high = max(lines[:, 0].max(), lines[:, 2].max()) + edge - self.x, max(lines[:, 1].max(), lines[:, 3].max()) + edge - self.y
+        self.cell = max(GROUND_CELL, math.sqrt(wide * high / 4e6))
+        drawn = np.zeros((int(high / self.cell) + 1, int(wide / self.cell) + 1), dtype=bool)
+        for ax, ay, bx, by in lines:
+            t = np.linspace(0.0, 1.0, int(math.hypot(bx - ax, by - ay) / self.cell * 2) + 2)
+            drawn[((ay + (by - ay) * t - self.y) / self.cell).astype(int), ((ax + (bx - ax) * t - self.x) / self.cell).astype(int)] = True
+        around = self._grown(drawn, ROOM_HALF)
+        under = drawn | ~self._grown(~around, ROOM_HALF)
+        border = np.zeros_like(under)
+        border[0], border[-1], border[:, 0], border[:, -1] = True, True, True, True
+        self.under = ~_fill(border & ~under, ~under)  # and a hall its walls close all round
+
+    def _grown(self, mask, reach):
+        """The cells within ``reach`` metres of a marked one."""
+        steps, out = int(reach / self.cell + 0.5), np.zeros_like(mask)
+        rows, columns = mask.shape
+        for down in range(-steps, steps + 1):
+            side = int(math.sqrt(steps * steps - down * down))
+            total = np.concatenate((np.zeros((rows, 1), np.int32), np.cumsum(mask, axis=1, dtype=np.int32)), axis=1)
+            at = np.arange(columns)
+            row = total[:, np.minimum(at + side + 1, columns)] > total[:, np.maximum(at - side, 0)]
+            out[max(down, 0):rows + min(down, 0)] |= row[max(-down, 0):rows - max(down, 0)]
+        return out
+
+    def meets(self, x, y, reach):
+        """bool array: the points under a tower or within ``reach`` of one."""
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        if not hasattr(self, "under"):
+            return np.ones(x.shape, dtype=bool)  # nothing to tell by
+        if reach not in self.masks:
+            self.masks[reach] = self._grown(self.under, reach)
+        mask = self.masks[reach]
+        row, column = np.floor((y - self.y) / self.cell).astype(int), np.floor((x - self.x) / self.cell).astype(int)
+        inside = (row >= 0) & (row < mask.shape[0]) & (column >= 0) & (column < mask.shape[1])
+        return inside & mask[np.where(inside, row, 0), np.where(inside, column, 0)]
+
+
+def drawn_twice(outlines):
+    """Indexes of the column outlines drawn over another one (the same column on two layers, or a
+    smaller outline inside a larger): each column is one section."""
+    shapes = []
+    for index, outline in enumerate(outlines):
+        if len(outline) < 3:
+            continue
+        hull = _hull([tuple(p[:2]) for p in outline])
+        shapes.append((-_polygon_area(outline), index, _centre(outline), hull, _box_of(outline)))
+    shapes.sort(key=lambda s: (round(s[0], 4), s[1]))
+    kept, extra = [], []
+    for shape in shapes:
+        x, y = shape[2]
+        if any(b[0] <= x <= b[2] and b[1] <= y <= b[3] and len(hull) >= 3 and _inside_convex(hull, x, y)
+               for _a, _i, _c, hull, b in kept):
+            extra.append(shape[1])
+        else:
+            kept.append(shape)
+    return set(extra)
+
+
+def _box_of(points):
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 def _hole_mask(polygons, minx, miny, cell, shape):
     """bool grid: cell centres inside any of the (convex) polygons."""
     mask = np.zeros(shape, dtype=bool)
@@ -523,7 +626,7 @@ def lone_slants(segments):
     return out
 
 
-def measure_walls(segments, is_outside=None, probe=0.5, regions=None, holes=None):
+def measure_walls(segments, is_outside=None, probe=0.5, regions=None, holes=None, ground=None):
     """Plan area of the cut concrete walls and the length of their faces (all / outside).
 
     ``holes``: polygons left out of the wall area (columns drawn with the wall lines: their sides
@@ -572,6 +675,10 @@ def measure_walls(segments, is_outside=None, probe=0.5, regions=None, holes=None
     centre = _and(drawn, _dil8(band), _not(band))
     area = (int(band.sum()) + 0.5 * int(centre.sum())) * cell * cell
     labels = _region_grid(regions, minx, miny, cell, shape) if regions else None
+    if regions and ground is not None:
+        across = minx + (np.arange(shape[1]) + 0.5) * cell
+        for row in np.flatnonzero(labels.any(axis=1)):
+            labels[row] *= ground.meets(across, np.full(shape[1], miny + (row + 0.5) * cell), WALL_REACH)
     by_region = [{"area": 0.0, "faces": 0.0, "outside_faces": 0.0} for _ in (regions or [])]
     for index, part in enumerate(by_region):
         inside = np.equal(labels, index + 1)
@@ -707,9 +814,10 @@ def measure_plan(walls, cols, opens, stairs, is_outside=None, above=(), slab_rec
     ``above`` are the walls of the floor above drawn on a podium plan; their outlines split the
     plan into tower parts (``regions``: wall section, faces, columns and slab inside each)."""
     regions = outline_regions(_segments_of(above)) if above else []
-    measured = measure_walls(_segments_of(walls), is_outside, regions=regions or None, holes=list(holes) or None)
+    ground = TowerGround(_segments_of(above)) if regions else None
+    measured = measure_walls(_segments_of(walls), is_outside, regions=regions or None, holes=list(holes) or None, ground=ground)
     if regions:
-        _finish_regions(regions, measured["regions"], cols, slab_rects)
+        _finish_regions(regions, measured["regions"], cols, slab_rects, ground)
     col_area = sum(_polygon_area(c) for c in cols if len(c) >= 3)
     col_perimeter = sum(math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]) for c in cols for i in range(len(c)))
     measured.update(
@@ -720,26 +828,37 @@ def measure_plan(walls, cols, opens, stairs, is_outside=None, above=(), slab_rec
     return measured
 
 
-def _finish_regions(polygons, parts, cols, slab_rects):
-    """Columns and slab inside each region polygon, added to the wall measures of that region."""
-    for polygon, part in zip(polygons, parts):
-        inside = [c for c in cols if len(c) >= 3 and _inside_convex(polygon, sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c))]
+def _around(points):
+    return sum(math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) for i in range(len(points)))
+
+
+def _finish_regions(polygons, parts, cols, slab_rects, ground=None):
+    """Columns and slab of each region polygon, added to the wall measures of that region. A column
+    standing at the outline holds the tower up: it is the tower's (REGION_REACH), told apart as
+    ``near`` for a tower that has a basement plan of its own."""
+    owner = [region_at(polygons, *_centre(c)) if len(c) >= 3 and (ground is None or ground.meets(*_centre(c), REGION_REACH)) else None for c in cols]
+    for index, (polygon, part) in enumerate(zip(polygons, parts)):
+        inside = [c for c, region in zip(cols, owner) if region == index]
+        near = [c for c in inside if not _inside_convex(polygon, *_centre(c))]
         part.update(polygon=[[round(x, 2), round(y, 2)] for x, y in polygon], hull_area=round(_polygon_area(polygon), 1),
-                    col_area=round(sum(_polygon_area(c) for c in inside), 3),
-                    col_perimeter=round(sum(math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]) for c in inside for i in range(len(c))), 2),
+                    col_area=round(sum(_polygon_area(c) for c in inside), 3), col_perimeter=round(sum(map(_around, inside)), 2),
                     slab_area=round(area_within(slab_rects, polygon), 1))
+        if near:
+            part["near"] = {"col_area": round(sum(_polygon_area(c) for c in near), 3), "col_perimeter": round(sum(map(_around, near)), 2)}
     return parts
 
 
-def measure_regions(walls, cols, slab_rects, polygons, holes=()):
+def measure_regions(walls, cols, slab_rects, polygons, holes=(), above=()):
     """Region measures of a podium plan for outlines found another way (where the 3D layout set
     each tower on the deck) when the plan draws no walls of the floor above. Same fields as the
-    ``regions`` of measure_plan, one per polygon, in the given order."""
+    ``regions`` of measure_plan, one per polygon, in the given order. ``above``: the lines of the
+    towers' walls over them (TowerGround)."""
     polygons = [list(p) for p in polygons if len(p) >= 3]
     if not polygons:
         return []
-    measured = measure_walls(_segments_of(walls), None, regions=polygons, holes=list(holes) or None)
-    return _finish_regions(polygons, measured.get("regions") or [], cols, slab_rects)
+    ground = TowerGround(above) if len(above) else None
+    measured = measure_walls(_segments_of(walls), None, regions=polygons, holes=list(holes) or None, ground=ground)
+    return _finish_regions(polygons, measured.get("regions") or [], cols, slab_rects, ground)
 
 
 # ── rows by the floor rule ─────────────────────────────────────────────────
@@ -890,6 +1009,25 @@ def podium_owners(links, towers):
                                 for item in (links or {}).get("marks") or [])
 
 
+def plans_share_marks(links, own, deck):
+    """True when a tower's plan and the deck's plan of one level leave each other's members out: the
+    drawings refer to each other ("아파트 영역은 아파트 구조 평면도 참조"), so a beam mark counted on
+    one is a copy on the other (quantity_member_links ``reference_copies``) and the tower's plan
+    counts beams of its own. ``own`` and ``deck``: (building, sheet, level)."""
+    mine, theirs = sheet_plans(links, *own), sheet_plans(links, *deck)
+    if not mine or not theirs or mine & theirs:
+        return False
+    counted = crossed = False
+    for item in (links or {}).get("marks") or []:
+        if item.get("category") != "beams":
+            continue
+        on = {o.get("plan") for o in item.get("occurrences") or [] if (o.get("measured") or {}).get("widths")}
+        copies = {c.get("plan") for c in item.get("reference_copies") or []}
+        counted = counted or bool(on & mine)
+        crossed = crossed or bool(on & mine and copies & theirs) or bool(on & theirs and copies & mine)
+    return counted and crossed
+
+
 def _keep_for(links, owner, towers):
     if owner == PODIUM:
         return lambda item: beam_owner(links, item, towers) is None
@@ -969,16 +1107,18 @@ def beam_members(links, source):
     if not links or not source or not source.get("sheet"):
         return None
     keep = _keep_for(links, source.get("owner"), source.get("towers") or [])
-    members = _link_members(links, source.get("building"), source["sheet"], source.get("level"), keep=keep)
+    members = _link_members(links, source.get("building"), source["sheet"], source.get("level"), keep=keep,
+                            copies=bool(source.get("split")))
     share = float(source.get("share", 1.0))
     if members and share < 1.0:
         members = dict(members, beams=[dict(b, length=b["length"] * share) for b in members["beams"]])
     return members
 
 
-def _link_members(links, building, sheet, level=None, keep=None):
+def _link_members(links, building, sheet, level=None, keep=None, copies=False):
     """Beams and columns placed on one plan sheet of one building, from member_links. With
-    ``keep`` only the beam marks it accepts count, and the unmarked lines by the same share."""
+    ``keep`` only the beam marks it accepts count, and the unmarked lines by the same share; with
+    ``copies`` the plan also draws beams another plan counts, and the unmarked lines are shared so."""
     plans = (links or {}).get("plans") or []
     wanted = sheet_plans(links, building, sheet, level)
     if not wanted:
@@ -1001,6 +1141,9 @@ def _link_members(links, building, sheet, level=None, keep=None):
     for item in links.get("marks") or []:
         category, mark = item.get("category"), item.get("mark")
         accepted = keep is None or category not in ("beams", "columns") or keep(item)
+        if copies and category == "beams":
+            dropped_mm += sum(sum(((c.get("measured") or {}).get("widths") or {}).values())
+                              for c in item.get("reference_copies") or [] if c.get("plan") in wanted)
         for occurrence in item.get("occurrences") or []:
             if occurrence.get("plan") not in wanted:
                 continue
@@ -1023,7 +1166,7 @@ def _link_members(links, building, sheet, level=None, keep=None):
                 b, h = sizes.get((category, mark), (None, None))
                 if b and h:
                     columns.append({"mark": mark, "count": occurrence.get("count") or 0, "b": b, "h": h})
-    share = 1.0 if keep is None or not (kept_mm + dropped_mm) else kept_mm / (kept_mm + dropped_mm)
+    share = 1.0 if (keep is None and not copies) or not (kept_mm + dropped_mm) else kept_mm / (kept_mm + dropped_mm)
     for index in wanted:
         unlabelled = ((plans[index].get("geometry") or {}).get("beams") or {}).get("unlabelled") or {}
         if index in wall_type:
@@ -1152,6 +1295,26 @@ def own_basement(building, level, host_level=None):
     ground_plan = _plan_at(building, ground)
     own, footprint = float(plan.get("hull_area") or 0), float((ground_plan or {}).get("hull_area") or 0)
     return bool(own and footprint) and own <= OWN_BASEMENT_RATIO * footprint
+
+
+def _takes_deck_part(building, key, host_level):
+    """True when a tower's basement row is the part of the deck's plan inside its outline."""
+    level = next((l for l in (building or {}).get("levels") or [] if l.get("key") == key), None)
+    return bool(level) and not own_basement(building, level, host_level)
+
+
+def _taken(regions):
+    """(walls and columns ㎡, faces m, columns ㎡) the towers' parts take out of a deck plan's measures.
+    ``regions``: (region, whether the tower's row counts that part). Columns beside the outline of a
+    tower that keeps its own plan stay with the deck, where they are drawn."""
+    area = faces = columns = 0.0
+    for region, counted in regions:
+        near = {} if counted else region.get("near") or {}
+        cols = float(region.get("col_area") or 0) - float(near.get("col_area") or 0)
+        area += float(region.get("area") or 0) + cols
+        faces += float(region.get("faces") or 0) + float(region.get("col_perimeter") or 0) - float(near.get("col_perimeter") or 0)
+        columns += cols
+    return area, faces, columns
 
 
 def tower_regions(buildings):
@@ -1760,6 +1923,19 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
     matched = sorted(match.items(), key=lambda item: item[1])
     towers = [tower for tower, _i in matched]
     owned = bool(links) and podium_owners(links, towers)  # beams split by whose schedule defines them
+    splits = {}
+
+    def split_at(key):
+        """The towers whose own basement plan of this level and the deck's leave each other's beams out."""
+        if key not in splits:
+            splits[key] = set()
+            deck_level = host_levels.get(key)
+            for tower in towers if links and deck_level and not owned else []:
+                own = next((b for b in all_buildings if b.get("name") == tower), {})
+                sheet = next((l.get("sheet") for l in own.get("levels") or [] if l.get("key") == key), None)
+                if sheet and plans_share_marks(links, (tower, sheet, key), (host_name, deck_level.get("sheet"), key)):
+                    splits[key].add(tower)
+        return splits[key]
     for building in all_buildings:
         plans, levels = building.get("plans") or [], building.get("levels") or []
         name = building.get("name")
@@ -1825,32 +2001,28 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     drawn_cols = float(region.get("col_area") or 0)
                     outside = 0.0
                     approximate = False
-                    notes.append(f"지하는 {host_name} 평면에서 이 동 영역을 잘라 계산했어요")
+                    notes.append(f"지하는 {host_name} 평면에서 이 동 영역을 잘라 계산했어요" + (" (동에 맞닿은 기둥 포함)" if region.get("near") else ""))
                     low = _deck_height_walls(vplan, region, height, t)
                     if low:
                         low_area, low_faces, low_h, up_area = low
                         notes.append(f"이 동 영역 벽 중 1층 바닥까지 올라가는 벽 {up_area:.1f}㎡만 층 높이로, 나머지 "
                                      f"{low_area:.1f}㎡는 {host_name} 지붕 높이({low_h + t:.2f}m)까지로 셌어요")
             elif podium_split:
-                taken = [_region(vplan, i) for _n, i in matched]
-                taken = [r for r in taken if r]
+                taken = [(_region(vplan, i), _takes_deck_part(next((b for b in all_buildings if b.get("name") == n), None), key, level)) for n, i in matched]
+                taken = [(r, counted) for r, counted in taken if r]
                 if taken:
-                    vertical_area -= sum(float(r.get("area") or 0) + float(r.get("col_area") or 0) for r in taken)
-                    faces -= sum(float(r.get("faces") or 0) + float(r.get("col_perimeter") or 0) for r in taken)
-                    drawn_cols -= sum(float(r.get("col_area") or 0) for r in taken)
-                    vertical_area, faces = max(vertical_area, 0.0), max(faces, 0.0)
+                    area_out, faces_out, cols_out = _taken(taken)
+                    vertical_area, faces, drawn_cols = max(vertical_area - area_out, 0.0), max(faces - faces_out, 0.0), drawn_cols - cols_out
                     outside = min(outside, faces)
                     approximate = False
                     notes.append(f"동 지하 영역({', '.join(n for n, _i in matched)})은 각 동 행에서 계산했어요")
             if (match and name == host_name and kind == "roof" and not podium_split
                     and isinstance(level.get("plan"), int) and (measure.get("regions") or [])):
                 # the podium roof sheet also draws the towers' ground-floor walls: theirs, not the deck's
-                taken = [r for r in (_region(vplan, i) for _n, i in matched) if r]
+                taken = [(r, False) for r in (_region(vplan, i) for _n, i in matched) if r]
                 if taken:
-                    vertical_area -= sum(float(r.get("area") or 0) + float(r.get("col_area") or 0) for r in taken)
-                    faces -= sum(float(r.get("faces") or 0) + float(r.get("col_perimeter") or 0) for r in taken)
-                    drawn_cols -= sum(float(r.get("col_area") or 0) for r in taken)
-                    vertical_area, faces = max(vertical_area, 0.0), max(faces, 0.0)
+                    area_out, faces_out, cols_out = _taken(taken)
+                    vertical_area, faces, drawn_cols = max(vertical_area - area_out, 0.0), max(faces - faces_out, 0.0), drawn_cols - cols_out
                     outside = min(outside, faces)
                     if not measure.get("towers_out"):
                         notes.append(f"주차장 지붕 도면의 동 영역 벽({', '.join(n for n, _i in matched)})은 각 동 1층에서 계산했어요")
@@ -1889,6 +2061,11 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                         notes.append(f"이 층 평면에 기둥 표기가 없어 {lower.get('label') or lower.get('key')} 기둥이 이어진다고 봤어요")
                         break
             column_area = sum(c["count"] * c["b"] * c["h"] for c in (members or {}).get("columns") or [])
+            if podium_split and column_area > 0 and drawn_cols > 1.05 * column_area:
+                # some of the columns drawn here carry no mark: the drawn sections are the columns
+                notes.append(f"기둥 부호가 있는 것은 {column_area:.1f}㎡뿐이라 평면에 그려진 기둥 단면 {drawn_cols:.1f}㎡로 셌어요")
+                storey_gaps.append({"kind": "columns_partly_unlabelled", "area": round(drawn_cols - column_area, 2)})
+                column_area = drawn_cols
             if column_area <= 0 and drawn_cols >= 0.1:
                 # no column marks for this storey anywhere: the column outlines drawn on its plan
                 column_area = drawn_cols
@@ -1956,6 +2133,7 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
             slab_area = 0.0
             beam_source, beam_share = (name, above.get("sheet"), above.get("key")) if above else (None, None, None), 1.0
             beam_owner_of = None
+            beam_split = False  # the tower's and the deck's plans leave each other's beams out
             if owned and kind == "basement" and name in match:
                 beam_owner_of = name  # its plans are enlarged podium plans: the podium's beams are drawn on them too
             elif owned and podium_split and name == host_name:
@@ -1979,6 +2157,8 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                         if found and found.get("beams"):
                             beam_source, beam_share = (building_name, sheet, above["key"]), 1.0
                             break
+                elif name in split_at(above["key"]):
+                    beam_source, beam_share, beam_split = (name, above.get("sheet"), above["key"]), 1.0, True
                 hplan = None  # handled here
             elif podium_split and name == host_name and hplan is not None and (hmeasure.get("regions") or []):
                 upper, cut = _net_slab(hplan), hplan
@@ -1987,13 +2167,16 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     upper, cut = _net_slab(vplan), vplan
                     notes.append("주차장 지붕 외곽이 열려 있어 아래층 평면 크기에서 동 영역을 뺐어요")
                 upper = upper or 0.0
-                taken = 0.0
+                taken = left_in = 0.0
+                split = split_at(above["key"])
                 for tower, i in matched:
                     part = float((_region(cut, i) or {}).get("slab_area") or 0)
                     cap = _ground_slab(next((b for b in all_buildings if b.get("name") == tower), {}))
                     taken += min(part, cap) if cap else part
+                    left_in += 0.0 if tower in split else (min(part, cap) if cap else part)
                 slab_area = max(upper - taken, 0.0)
-                beam_share = 1.0 if owned else (slab_area / upper if upper else 0.0)
+                beam_split = bool(split) and not owned
+                beam_share = 1.0 if owned else (max(upper - left_in, 0.0) / upper if upper else 0.0)
                 hplan = None
             elif podium_split and name == host_name and hplan is not None and (measure.get("regions") or []):
                 # the podium roof: its sheet often leaves the outline open; the storey below less the
@@ -2065,6 +2248,8 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                               "share": round(beam_share, 4)}
                 if beam_owner_of:
                     beams_from.update(owner=beam_owner_of, towers=towers)
+                if beam_split:
+                    beams_from.update(split=True)
                 above_members = beam_members(links, dict(beams_from, share=1.0)) if links else None
                 if above_members and above_members.get("left_out_unlabelled_m"):
                     storey_gaps.append({"kind": "beam_lines", "m": above_members["left_out_unlabelled_m"]})
@@ -2074,6 +2259,9 @@ def build_takeoff(model, links=None, slab_thickness=SLAB_THICKNESS, edits=None, 
                     above_members = {"beams": [dict(b, length=b["length"] * beam_share) for b in above_members["beams"]],
                                      "columns": above_members["columns"]}
                     notes.append(f"보는 주차장 평면의 보를 슬래브 면적 비율({beam_share:.0%})로 나눴어요")
+                elif above_members and beam_split:
+                    notes.append("보는 이 동 지하 평면에 부호가 있는 보를 셌어요 (주차장 보는 주차장 행에서)" if name in match else
+                                 "보는 주차장 평면에 부호가 있는 보를 셌어요 (동 보는 각 동 행에서)")
                 elif above_members and beam_owner_of == PODIUM:
                     notes.append("보는 동 보 일람표에 있는 보를 빼고 셌어요")
                 elif above_members and beam_owner_of:

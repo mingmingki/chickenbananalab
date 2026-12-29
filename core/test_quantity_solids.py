@@ -144,6 +144,42 @@ class MemberListTests(SimpleTestCase):
         self.assertAlmostEqual(sum(map(area, count(tower, "foundation"))), 90, delta=1)
         self.assertAlmostEqual(sum(map(area, count(park, "foundation"))), 810, delta=5)
 
+    def test_beams_and_columns_round_a_tower_go_by_their_marks_and_its_outline(self):
+        line = lambda x0, x1, y: [[x0, y, x1, y], [x0, y + 0.5, x1, y + 0.5]]
+        post = lambda x, y: [[x, y], [x + 0.6, y], [x + 0.6, y + 0.6], [x, y + 0.6]]
+        site = deck(0)
+        tower, park = site["buildings"]
+        tower["plans"][1]["walls"] = box(10, 9, 20, 18)  # its outline
+        over = {"id": "d1", "walls": [], "cols": [], "slab": rows(0, 0, 30, 30), "slab_area": 900,
+                "beams": line(11, 19, 12) + line(11, 19, 15) + line(21, 28, 12) + line(1, 8, 12) + line(11, 19, 17) + line(1, 8, 20),
+                "marks": [[15, 12.6, "AG1"], [15, 15.6, "G1"], [24, 12.6, "AG1"], [4, 12.6, "G1"]]}
+        park["plans"].append(over)
+        park["plans"][0]["cols"] = [post(20.3, 12), post(23, 12)]
+        park["levels"].append({"key": "R", "label": "지붕", "elev": 4.0, "height": 1.0, "plan": 1})
+        sizes = lambda mark, h: {"B1": {"t": 0.2, "beams": {"marks": {mark: [0.5, h]}, "sizes": [], "default": 0.6, "t": 0.2}}}
+        said = {"storeys": {"101동": sizes("AG1", 0.9), "지하주차장": sizes("G1", 0.7)}, "foundations": {}}
+        def beams(b):
+            return sorted((m["mark"], round(m["loops"][0][0][0]), round(min(p[1] for p in m["loops"][0])), round(m["h"], 1))
+                          for m in b["storeys"][0]["members"] if m["part"] == "beam")
+        own, rest = members(site, said)
+        # by the mark wherever it is drawn; without one by the outline
+        self.assertEqual(beams(own), [("", 11, 17, 0.6), ("AG1", 11, 12, 0.9), ("AG1", 21, 12, 0.9)])
+        self.assertEqual(beams(rest), [("", 1, 20, 0.6), ("G1", 1, 12, 0.7), ("G1", 11, 15, 0.7)])
+        columns = lambda b: [round(m["loops"][0][0][0], 1) for m in b["storeys"][0]["members"] if m["part"] == "column"]
+        self.assertEqual((columns(own), columns(rest)), ([20.3], [23.0]))  # 0.3 m off the outline and 3 m off
+        # a tower with two wings: the deck between them lies in its outline but not under it
+        tower["plans"][1].update(slab=rows(10, 9, 12.5, 18) + rows(12.5, 9, 20, 10.5), walls=[[10, 9, 20, 9], [10, 9, 10, 18], [10, 18, 12.5, 18], [20, 9, 20, 10.5]])
+        park["plans"][0]["cols"] = [post(11, 12), post(13, 13), post(15, 12.5)]
+        own, rest = members(site, said)
+        self.assertEqual((columns(own), columns(rest)), ([11.0, 13.0], [15.0]))  # under it, 0.8 m from a wing, between the wings
+        tower["plans"][1].update(slab=rows(10, 9, 20, 18), walls=box(10, 9, 20, 18))
+        # the tower's own plan of the floor draws its beam as well: that one stays, once, and the deck's drawn there stays the deck's
+        tower["plans"][1].update(beams=line(11, 19, 12) + line(11, 19, 15), marks=[[15, 12.6, "AG1"], [15, 15.6, "G1"]])
+        own, rest = members(site, said)
+        self.assertEqual([q for q in beams(own) if q[1:3] == (11, 12)], [("AG1", 11, 12, 0.9)])
+        self.assertEqual([q[0] for q in beams(own)].count("G1"), 0)
+        self.assertEqual(beams(rest), [("", 1, 20, 0.6), ("G1", 1, 12, 0.7), ("G1", 11, 15, 0.7)])
+
     def test_a_pier_whose_faces_pair_both_ways_is_one_wall(self):
         m = small()
         m["buildings"][0]["plans"][0]["walls"] = box(1, 1, 1.6, 1.6) + box(3, 3, 3.5, 4)
