@@ -238,6 +238,29 @@ def review_data(model, takeoff, rebar=None, arch=None, views=None, title="", fee
     }
 
 
+def solids_data(model, takeoff, title="", edits=None):
+    """What the CAD needs to open a takeoff as solids: the model itself and, storey by storey, what the
+    takeoff worked out beside it (slab thickness, window height, parapet, beam sizes by mark). The members
+    are made from it in the browser by quantity_mass3d.js, as in the 3D of the takeoff."""
+    storeys, foundations = {}, {}
+    for building in (takeoff or {}).get("buildings") or []:
+        rows = storeys.setdefault(building.get("name") or "", {})
+        for row in building.get("rows") or []:
+            if row.get("key") == "FT":
+                foundations[building.get("name") or ""] = _num(row.get("height"), 3)
+                continue
+            measures, concrete = row.get("measures") or {}, row.get("concrete") or {}
+            area, beams = float(measures.get("slab_area") or 0), row.get("beam_draw")
+            thickness = _num((beams or {}).get("t"), 3) or (round(float(concrete.get("slab") or 0) / area, 3) if area > 1 else None)
+            known = {
+                "t": thickness if thickness and 0.05 <= thickness <= 3.0 else None,
+                "opening": _num(measures.get("opening_height"), 3), "parapet": _num((measures.get("roof_parapet") or {}).get("h"), 3),
+                "beams": beams if isinstance(beams, dict) else None,
+            }
+            rows[row.get("key") or ""] = {k: v for k, v in known.items() if v}
+    return {"title": title, "model": model or {}, "storeys": storeys, "foundations": foundations, "edits": edits or []}
+
+
 def _wall_area(walls, kind):
     value = walls.get(kind)
     if isinstance(value, dict):

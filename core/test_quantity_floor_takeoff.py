@@ -590,7 +590,7 @@ class TakeoffPageTests(SimpleTestCase):
         self.assertLess(body.index("takeoffStep(aiFlow)"), body.index("lastAnalysisResults = data.results || {};"))
         self.assertIn("if (takeoff) results.floor_takeoff = takeoff; else delete results.floor_takeoff;", html)
         self.assertIn('fetch("/api/quantity/floor-takeoff/"', html)
-        self.assertIn("quantity_mass3d.js' %}?v=20261229-b1pit", html)
+        self.assertIn("quantity_mass3d.js' %}?v=20261229-cad3d", html)
         self.assertIn("quantity_deck.css' %}?v=20261229-b1pit", html)
 
     def test_the_3d_view_puts_the_slab_of_plan_n_plus_1_on_top_of_storey_n(self):

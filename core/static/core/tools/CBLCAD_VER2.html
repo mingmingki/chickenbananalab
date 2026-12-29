@@ -42815,6 +42815,20 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 #cblTakeoffV1 tfoot td{position:sticky;bottom:0;background:#121a2b;font-weight:700;border-top:1px solid #33425c;border-bottom:0}
 #cblTakeoffV1 .f{max-width:640px;line-height:1.5;padding:7px 12px 9px;color:#a7b6cb;font-size:13px}
 #cblTakeoffV1 :is(button,input,tr):focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+#cblFromQuantityV1{position:fixed;left:50%;top:22vh;transform:translateX(-50%);z-index:75;width:min(400px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #3b82f6;border-radius:10px;background:#0d1321;box-shadow:0 14px 40px rgba(0,0,0,.6);color:#e2e8f0;font-size:14px}
+#cblFromQuantityV1 .h{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid #26334d}
+#cblFromQuantityV1 .h b{font-size:14px;color:#93c5fd;margin-right:auto}
+#cblFromQuantityV1 .r{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 14px 0}
+#cblFromQuantityV1 .r.e{justify-content:flex-end;margin-bottom:14px}
+#cblFromQuantityV1 label{display:flex;align-items:center;gap:8px}
+#cblFromQuantityV1 :is(p.t,p.n){margin:12px 14px;line-height:1.55;overflow-wrap:anywhere}
+#cblFromQuantityV1 p.n{margin-bottom:0;color:#a7b6cb;font-size:14px}
+#cblFromQuantityV1 select{font:inherit;padding:5px 8px;border-radius:6px;border:1px solid #33425c;background:#17213a;color:#e2e8f0;max-width:230px}
+#cblFromQuantityV1 button{font:inherit;font-size:14px;padding:6px 12px;border-radius:6px;border:1px solid #33425c;background:#17213a;color:#dbeafe;cursor:pointer}
+#cblFromQuantityV1 button:hover{background:#1e3a8a;border-color:#3b82f6}
+#cblFromQuantityV1 button.go{background:#1d4ed8;border-color:#3b82f6;font-weight:700}
+#cblFromQuantityV1 button:disabled{opacity:.45;cursor:default}
+#cblFromQuantityV1 :is(button,select,input):focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
 </style>
 <script id="CBL_SOLID_V1_SCRIPT">
 // CBL_SOLID_V1: solids made, joined and cut in the browser.
@@ -45345,7 +45359,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       l.forEach(function(q){known(q[0]);});return l.length?l:null;
     }catch(e){return null;}
   }
-  function sign(s){return JSON.stringify(of(s));}
+  // (What was there when a drawing was opened is kept as {0: name, 1: value}.)
+  function sign(s){return JSON.stringify(of(s).map(function(q){return[q[0],q[1]];}));}
 
   // ---- the table of quantities ----
   var box=null,byName=false,byFloor=false,clear=true,timer=0,shown=null,rows=[];
@@ -45391,6 +45406,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     l.forEach(function(f,i){f.i=i;f.roof=i>0&&i===l.length-1&&!f.rest;f.name=f.roof?'지붕':i<first?'지하 '+(first-i)+'층':(i-first+1)+'층';});
     // The names that the drawings give them.
     var H=window.cblSheetsV1,told=H?H.levels():[],own=new Set();l.forEach(function(f){var q=told.filter(function(o){return o.n!=='GL'&&Math.abs(o.z-f.z)<300*k;})[0];if(q&&!own.has(q.n)){own.add(q.n);f.name=q.n.replace(/^지하(?=\d)/,'지하 ');}});
+    // Or what is written on the walls and columns that stand there.
+    var says=new Map();all.forEach(function(q){var t=(q.p==='벽'||q.p==='기둥')&&get(q.s,'이름')!=='난간벽'&&get(q.s,'층');if(t){var f=l.filter(function(f){return Math.abs(f.z-q.lo)<300*k;})[0];if(f){var by=says.get(f);if(!by)says.set(f,by=new Map());by.set(t,(by.get(t)||0)+q.a);}}});
+    l.forEach(function(f){var by=says.get(f),best='';if(own.has(f.name)||!by)return;by.forEach(function(a,t){if(!best||a>by.get(best))best=t;});if(!own.has(best)){own.add(best);f.name=best.replace(/^지하(?=\d)/,'지하 ');}});
+    var used=new Set();l.forEach(function(f){if(used.has(f.name))f.name='높이 '+Math.round(f.z/k/10)/100+'m';used.add(f.name);});
     tiers={m:m,a:shapes,n:shapes.length,l:l};return l;
   }
 
@@ -48821,6 +48840,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       ready3();var set=new Set(cblExpandBlockSelectionV1(list.filter(function(s){return shapes.indexOf(s)>=0&&layerOk(s);}))),n=countOf(Array.from(set));if(!n)return tell('잠긴 레이어라 지울 수 없습니다',true);
       edit([],function(){shapes=shapes.filter(function(s){return!set.has(s);});});setSel([]);tell(n+'개를 지웠습니다');
     },
+    // Many solids: the pieces of one on a layer with what is written on it, and then all of them in one step.
+    pieces:function(B,look,info){var l=O3.make(B,fresh(look));(info||[]).forEach(function(q){if(q[1])window.cblInfoV1.put(l[0],q[0],q[1]);});return l;},
+    add:function(made,text){ready3();edit([],function(){made.forEach(addShapes);});setSel([]);tell(text);},
     whole:function(list){return cblExpandBlockSelectionV1(list);},volume:volume3,surface:surface3,select:setSel,count:countOf,movable:function(list){return cblExpandBlockSelectionV1(list.filter(function(s){return shapes.indexOf(s)>=0&&layerOk(s);}));}
   };
   // Solids that were drawn in the 3D view: o = {info: [[name, value]], color, text}.
@@ -53613,6 +53635,122 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     data:function(){return data;},canvas:function(){return cv;},box:function(){return box;},pen:function(){return pen;}};
   window.cblView3dV1={open:open,close:close,toggle:function(){if(box)close();else open();},isOpen:function(){return!!box;},tuck:function(away){if(box&&away!==hidden)tuck(away);},started:started,look:look,fit:fit,refresh:refresh,at:at,screen:screen,hide:hide,showAll:showAll,keep:keep,section:cutTo,info:function(){return data&&{away:data.away,cut:cut,solids:data.solids.length,triangles:data.tri.length/30,lines:data.wire.length/14,lost:data.lost,cam:cam,c:data.c,hidden:hidden,ms:Math.round(lineTime)};}};
   if(document.readyState==='complete')started();else window.addEventListener('load',started);
+})();
+// CBL_FROM_QUANTITY_V1: the walls, columns, beams and slabs that the takeoff read from the drawings,
+// opened here as solids: /tools/cad/?mode=free-dwg&takeoff=<the takeoff's floor job>.  What the members
+// are is worked out by the takeoff's own 3D (quantity_mass3d.js, members), so both show the same.
+(function(){
+  'use strict';
+  var K=window.cblSolidV1,G=window.cblGeomV2,P=window.cblPullV1,DATA='/api/quantity/floor-solids/',MANY=6000,MOST=12000;
+  var KIND={wall:['벽','벽','#cbd5e1'],column:['기둥','기둥','#fbbf24'],beam:['보','보','#fb923c'],slab:['슬래브','슬래브','#94a3b8'],foundation:['기초','기초','#a78bfa'],window:['문·창','창·문','#38bdf8'],parapet:['벽','난간벽','#86efac']};
+  var NOTE={'one-line':'도면에 선이 하나뿐이라 두께를 정해 넣음',added:'수량산출 화면에서 더한 부재',over:'창 위 벽',sill:'창 아래 벽'};
+  var box=null,S=null,work=0;
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  // What is chosen: [[building, its storeys]].  The first entry of a site with several buildings is all of them.
+  function chosen(){var q=S.list[S.b];return q.all?q.all.map(function(b){return[b,b.storeys];}):[[q,q.storeys.slice(S.from,S.to+1)]];}
+  function count(){return chosen().reduce(function(n,q){return q[1].reduce(function(k,s){return k+wanted(s).length;},n);},0);}
+  function wanted(s){return s.members.concat(!S.list[S.b].all&&s.guests||[]).filter(function(m){return m.part!=='window'||S.windows;});}
+  function num(v){return Math.round(v*1000);}
+
+  // ---- the question which part of it ----
+  function show(html){
+    if(!box){
+      box=document.createElement('div');box.id='cblFromQuantityV1';box.setAttribute('role','dialog');box.setAttribute('aria-label','수량산출 결과를 3D로 열기');document.body.appendChild(box);
+      ['mousedown','pointerdown','wheel','dblclick','contextmenu'].forEach(function(t){box.addEventListener(t,function(e){e.stopPropagation();});});
+      box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')close();});
+      box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.a==='close')close();else if(b.dataset.a==='go')raise();else if(b.dataset.a==='again')load();});
+      box.addEventListener('change',function(e){
+        var k=e.target.dataset.k,v=e.target.value;if(!k)return;
+        if(k==='windows')S.windows=e.target.checked;else if(k==='b')choose(+v);else{S[k]=+v;if(S.from>S.to){if(k==='from')S.to=S.from;else S.from=S.to;}}ask(k);
+      });
+    }
+    box.innerHTML=html;
+  }
+  function close(){work++;if(box)box.remove();box=null;}
+  function head(){return'<div class="h"><b>수량산출 결과를 3D로 열기</b><button type="button" data-a="close" aria-label="닫기">닫기</button></div>';}
+  function say(text,more){show(head()+'<p class="t">'+esc(text)+'</p>'+(more||''));}
+  function choose(i){S.b=i;S.from=0;S.to=S.list[i].all?0:S.list[i].storeys.length-1;while(S.to>0&&count()>MOST)S.to--;}
+  function ask(focus){
+    var b=S.list[S.b],n=count(),opt=function(l,at){return l.map(function(t,i){return'<option value="'+i+'"'+(i===at?' selected':'')+'>'+esc(t)+'</option>';}).join('');},labels=b.all?[]:b.storeys.map(function(s){return s.label;});
+    show(head()+(S.title?'<p class="n">'+esc(S.title)+'</p>':'')
+      +'<div class="r"><label>건물 <select data-k="b">'+opt(S.list.map(function(q){return q.name;}),S.b)+'</select></label></div>'
+      +(b.all?'':'<div class="r"><label>층 <select data-k="from">'+opt(labels,S.from)+'</select></label><label>부터 <select data-k="to">'+opt(labels,S.to)+'</select></label><span>까지</span></div>')
+      +'<div class="r"><label><input type="checkbox" data-k="windows"'+(S.windows?' checked':'')+'> 창·문 자리도 넣기</label></div>'
+      +'<p class="t">'+(n?'부재 '+n.toLocaleString('ko-KR')+'개를 층마다 세웁니다.'+(n>MOST?' 한 번에 열기에는 너무 많습니다. '+(b.all?'건물을 하나씩 골라 주세요.':'층을 줄여 주세요.'):n>MANY?' 많아서 저장할 때 1~2분 걸릴 수 있습니다.':''):'이 층에는 세울 부재가 없습니다.')+'</p>'
+      +(!b.all&&chosen()[0][1].some(function(s){return s.members.some(function(m){return m.of;});})?'<p class="t">지하는 지하주차장 도면에서 이 건물 아래 부분만 가져옵니다.</p>':'')
+      +'<div class="r e"><button type="button" class="go" data-a="go"'+(n&&n<=MOST?'':' disabled')+'>3D로 세우기</button></div>');
+    var f=box.querySelector(focus?'[data-k='+focus+']':'[data-a=go]');if(f)f.focus();
+  }
+
+  // ---- the members as solids ----
+  function layerFor(kind){
+    var q=KIND[kind],l=layers.filter(function(x){return x.name===q[1];})[0];
+    if(!l){l=Object.assign({},layers[0],{id:layers.reduce(function(a,x){return Math.max(a,Number(x.id)||0);},0)+1,name:q[1],color:q[2],visible:true,locked:false,frozen:false});delete l.originalName;delete l.dwgName;layers.push(l);try{layCtr=Math.max(layCtr,l.id+1);}catch(e){}}
+    return l;
+  }
+  // Corners in millimetres from o, without those that say nothing.
+  function outline(l,o){
+    var p=l.map(function(q){return{x:num(q[0])-o[0],y:num(q[1])-o[1]};}).filter(function(q,i,a){var b=a[(i+a.length-1)%a.length];return q.x!==b.x||q.y!==b.y;});
+    for(var i=0;p.length>3&&i<p.length;){var a=p[(i+p.length-1)%p.length],b=p[i],c=p[(i+1)%p.length],w=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);if(Math.abs(w)<1e-6*(Math.hypot(b.x-a.x,b.y-a.y)*Math.hypot(c.x-b.x,c.y-b.y)+1))p.splice(i,1);else i++;}
+    return p;
+  }
+  function areaOf(p){return p.reduce(function(a,q,i){var r=p[(i+1)%p.length];return a+q.x*r.y-r.x*q.y;},0)/2;}
+  function bodyOf(m,zero){
+    var o=[num(m.loops[0][0][0]),num(m.loops[0][0][1])],k=1/S.unit,l=m.loops.map(function(c){return outline(c,o);}).filter(function(p,i){return p.length>=3&&Math.abs(areaOf(p))>(i?1e4:100);});
+    if(!l.length||m.loops.length>1&&Math.abs(areaOf(l[0]))<100)return null;
+    var z=num(m.y0-zero),h=num(m.y1-zero)-z;if(!(h>0))return null;
+    var w={o:[o[0]*k,o[1]*k,z*k],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:P.loops(l.map(function(p){return p.map(function(q,i){var r=p[(i+1)%p.length];return G.lineSeg({x:q.x*k,y:q.y*k},{x:r.x*k,y:r.y*k});});}))};
+    var B=K.prism(w,h*k);return K.check(B)?null:B;
+  }
+  function infoOf(m,s,b){
+    var t=function(v){return Math.round(v*1000/5)*5;},size='';
+    if(m.part==='beam')size=t(m.w)+'×'+t(m.h);else if(m.part==='wall'||m.part==='parapet')size='두께 '+t(m.w);else if(m.part==='slab'||m.part==='foundation')size='두께 '+t(m.h);else if(m.part==='window')size=t(m.w)+'×'+t(m.h);
+    else if(m.part==='column'){var l=m.loops[0];if(l.length===4){var d=function(i){return t(Math.hypot(l[i+1][0]-l[i][0],l[i+1][1]-l[i][1]));};size=d(0)+'×'+d(1);}}
+    return[['부재',KIND[m.part][0]],['이름',m.mark||(m.part==='parapet'?'난간벽':m.note==='over'?'창 위 벽':m.note==='sill'?'창 아래 벽':'')],['재료',m.part==='window'?'유리':'철근콘크리트'],['크기',size],['층',s.label],['건물',S.list.length>1?m.home||b.name:''],['메모',m.note==='one-line'||m.note==='added'?NOTE[m.note]:'']];
+  }
+  // The height that counts as 0: the ground floor.
+  function zeroOf(b){
+    if(b.all)return zeroOf(b.all.slice().sort(function(p,q){return q.storeys.length-p.storeys.length;})[0]);
+    var l=b.floors,q=l.filter(function(s){return s.key==='1';})[0]||l.filter(function(s){return/^\d+$/.test(s.key);})[0];
+    if(!q&&S.list[0].all&&l.some(function(s){return s.guests;}))return zeroOf(S.list[0]);return q?q.elev:l[l.length-1].elev+l[l.length-1].height;
+  }
+  function raise(){
+    var b=S.list[S.b],zero=zeroOf(b),jobs=[],made=[],bad=0,me=++work,i=0,t0=performance.now();
+    chosen().forEach(function(q){q[1].forEach(function(s){wanted(s).forEach(function(m){jobs.push([m,s,q[0]]);});});});if(!jobs.length||jobs.length>MOST)return;
+    var lay={};jobs.forEach(function(j){lay[j[0].part]=1;});Object.keys(KIND).forEach(function(k){if(lay[k])lay[k]=layerFor(k);});try{updLayers();}catch(e){}
+    (function go(){
+      if(me!==work)return;var t=performance.now();
+      while(i<jobs.length&&performance.now()-t<60){
+        var m=jobs[i][0],l=null;try{var B=bodyOf(m,zero);if(B)l=P.pieces(B,{layId:lay[m.part].id,stroke:lay[m.part].color},infoOf(m,jobs[i][1],jobs[i][2]));}catch(e){if(!e.cblRefusal)throw e;}
+        if(l)made.push(l);else bad++;i++;
+      }
+      if(i<jobs.length){say('부재를 세우고 있습니다… '+Math.floor(i/jobs.length*100)+'%');setTimeout(go,0);return;}
+      say('화면에 그리고 있습니다…');setTimeout(function(){
+        if(me!==work)return;
+        P.add(made,b.name+(b.all?'의':' '+b.storeys[S.from].label+(S.to>S.from?'부터 '+b.storeys[S.to].label+'까지':'')+'의')+' 부재 '+made.length.toLocaleString('ko-KR')+'개를 세웠습니다'+(bad?'. 모양을 만들지 못한 것 '+bad+'개는 빠졌습니다':''));
+        close();try{zoomFit();}catch(e){}
+        var V=window.cblView3dV1;if(V){if(!V.isOpen())V.open();setTimeout(function(){if(V.isOpen()){V.refresh(true);V.look('등각');}},60);}
+        api.last={made:made.length,bad:bad,ms:Math.round(performance.now()-t0)};
+      },30);
+    })();
+  }
+
+  // ---- bringing it here ----
+  function script(src){return new Promise(function(done,fail){if(window.cblQuantityMass3D&&window.cblQuantityMass3D.members)return done();var s=document.createElement('script');s.src=src;s.onload=done;s.onerror=function(){fail(new Error('script'));};document.head.appendChild(s);});}
+  function load(){
+    say('수량산출 결과를 불러오고 있습니다…');var me=++work,again='<div class="r e"><button type="button" data-a="again">다시 시도</button></div>';
+    fetch(DATA+encodeURIComponent(api.job)+'/',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){return r.json().catch(function(){return{};}).then(function(d){if(!r.ok||!d.ok){var e=new Error('answer');e.said=d.error||'';throw e;}return d;});}).then(function(d){return script(d.script).then(function(){return d;});}).then(function(d){
+      if(me!==work)return;var l=window.cblQuantityMass3D.members(d.model,{edits:d.edits,storeys:d.storeys,foundations:d.foundations}).map(function(b){b.floors=b.storeys;return b;});
+      // The basements of the towers that are drawn on a parking deck's plans belong to the towers; the deck by itself is shown with them.
+      l.forEach(function(b){b.floors.forEach(function(s){s.members.forEach(function(m){if(!m.of)return;m.home=b.name;var d=l.filter(function(x){return x.name===m.of;})[0],f=d&&d.floors.filter(function(x){return x.key===s.key;})[0];if(f)(f.guests=f.guests||[]).push(m);});});});
+      l=l.map(function(b){b.storeys=b.storeys.filter(function(s){return s.members.length;});return b;}).filter(function(b){return b.storeys.length;});
+      if(!l.length)return say('세울 부재가 없습니다. 수량산출에서 층별 도면을 먼저 확인해 주세요.');
+      var u='mm';try{u=String(UNITS||'mm');}catch(e){}S={title:d.title||'',list:l.length>1?[{name:'단지 전체 (건물 '+l.length+'개)',all:l}].concat(l):l,b:0,from:0,to:0,windows:true,unit:{mm:1,cm:10,m:1000}[u]||1};choose(0);if(count()>MANY&&l.length>1)choose(1);ask();
+    }).catch(function(e){if(me!==work)return;if(!e.said)console.error('[cblFromQuantityV1]',e);say(e.said||'수량산출 결과를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',again);});
+  }
+  var api=window.cblFromQuantityV1={job:'',open:function(job){api.job=String(job||'').slice(0,200);if(api.job)load();},close:close,state:function(){return{open:!!box,b:S&&S.b,from:S&&S.from,to:S&&S.to,n:S&&count()};}};
+  var job='';try{job=new URLSearchParams(location.search).get('takeoff')||'';}catch(e){}
+  if(job){var start=function(){setTimeout(function(){api.open(job);},300);};if(document.readyState==='complete')start();else window.addEventListener('load',start);}
 })();
 </script>
 <script id="CBL_PROPS_V1_SCRIPT">

@@ -165,3 +165,5 @@ body.rv-body { margin: 0; background: var(--rv-bg, #0b1020); background: #0b1020
 .rv-ck-jump { padding: 6px 12px; border: 1px solid rgba(250, 178, 25, .7); border-radius: 999px; background: rgba(250, 178, 25, .12);
   color: #fde68a; font-weight: 800; white-space: nowrap; }
 .rv-ck-jump:hover { background: rgba(250, 178, 25, .22); }
+.rv-cad { border-color: rgba(45, 212, 191, .7); background: rgba(45, 212, 191, .12); color: #99f6e4; text-decoration: none; }
+.rv-cad:hover { background: rgba(45, 212, 191, .24); }
