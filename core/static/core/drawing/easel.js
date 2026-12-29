@@ -12,7 +12,7 @@
   AB.tidyArt = function (a) {
     var g = AB.newGuide(); if (a.guide) for (var k in g) if (typeof a.guide[k] === typeof g[k]) g[k] = a.guide[k];
     var o = {id: String(a.id || AB.uid()), name: String(a.name || '').slice(0, 80), created: num(a.created, 0, 1e15, Date.now()), changed: num(a.changed, 0, 1e15, Date.now()), width: num(a.width, 16, 8192, 2048) | 0, height: num(a.height, 16, 8192, 2048) | 0, paper: num(a.paper, 0, 0xFFFFFF, 0xFFFFFF) | 0, paperShown: a.paperShown !== false, guide: g, strokes: num(a.strokes, 0, 1e9, 0), sheets: []};
-    (a.sheets || []).slice(0, 80).forEach(function (s) { var x = AB.newSheet(String(s.name || '').slice(0, 60)); x.id = String(s.id || x.id).replace(/[^\w-]/g, ''); x.shown = s.shown !== false; x.opacity = num(s.opacity, 0, 1, 1); x.blend = num(s.blend, 0, 15, 0) | 0; x.lock = !!s.lock; x.clip = !!s.clip; if (s.words && typeof s.words.text === 'string') x.words = Object.assign(AB.newWords(0), s.words); if (s.form && AB.forms[s.form.kind]) x.form = Object.assign(AB.newForm(s.form.kind), s.form); o.sheets.push(x); });
+    (a.sheets || []).slice(0, 80).forEach(function (s) { var x = AB.newSheet(String(s.name || '').slice(0, 60)); x.id = String(s.id || x.id).replace(/[^\w-]/g, ''); x.shown = s.shown !== false; x.opacity = num(s.opacity, 0, 1, 1); x.blend = num(s.blend, 0, 15, 0) | 0; x.lock = !!s.lock; x.clip = !!s.clip; if (s.words && typeof s.words.text === 'string') x.words = Object.assign(AB.newWords(0), s.words); if (s.form && AB.forms[s.form.kind]) x.form = Object.assign(AB.newForm(s.form.kind), s.form); if (s.place) { var p = AB.tidyShot(s.place); if (p && p.pair) { x.place = Object.assign({}, p); x.over = !!s.over; } } o.sheets.push(x); });
     if (!o.sheets.length) o.sheets.push(AB.newSheet(AB.T('레이어') + ' 1')); if (a.thumb) o.thumb = a.thumb; return o;
   };
 
@@ -42,7 +42,7 @@
     setColor: function (c, done) { this.color = c; AB.keep.set('color', c); if (done) this.used(c); this.tell('color'); },
     swapColor: function () { var c = this.color; this.color = this.other; this.other = c; AB.keep.set('color', this.color); AB.keep.set('color2', this.other); this.tell('color'); },
     used: function (c) { if (this.recent[0] === c) return; this.recent = [c].concat(this.recent.filter(function (x) { return x !== c; })).slice(0, 16); AB.keep.set('colors', this.recent); this.tell('recent'); },
-    see: function () { this.tell('see'); }, compose: function () { return this.engine.compose(this.art, this.live); },
+    see: function () { this.tell('see'); }, compose: function () { var t = this.trip; if (t) { t.render(); return this.engine.compose(t.art(), null); } return this.engine.compose(this.art, this.live); },
 
     // ---- 열기와 저장
     load: function () {
@@ -60,8 +60,8 @@
       var was = new Map(e.changed); e.changed.clear(); this.art.changed = Date.now(); this.art.thumb = this.thumb(); var art = AB.clone(this.art);
       this.saving = Promise.all(jobs).then(function () { return AB.store.save(art, tiles, gone); }).then(function () { self.saving = null; self.failed = false; self.tell('save'); }, function (x) { was.forEach(function (r, id) { if (e.sheets.has(id)) e.changed.set(id, R.join(e.changed.get(id), r)); }); self.gone = gone.concat(self.gone); self.saving = null; self.unsaved = true; self.failed = true; self.tell('save', x); }); this.tell('save'); return this.saving;
     },
-    thumb: function () { var l = this.live; if (!l) this.compose(); var c = this.engine.small(this.engine.whole, 420), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return o.toDataURL('image/jpeg', 0.82); },
-    close: function () { clearTimeout(this.timer); this.closed = true; this.past.concat(this.future).forEach(this.forget, this); this.past = []; this.future = []; this.dropPart(); this.engine.close(); },
+    thumb: function () { var l = this.live; if (this.trip) return this.art.thumb; if (!l) this.compose(); var c = this.engine.small(this.engine.whole, 420), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; var g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0); return o.toDataURL('image/jpeg', 0.82); },
+    close: function () { clearTimeout(this.timer); if (this.trip) this.trip.close(); this.closed = true; this.past.concat(this.future).forEach(this.forget, this); this.past = []; this.future = []; this.dropPart(); this.engine.close(); },
 
     // ---- 되돌리기
     step: function (patches, more) { return Object.assign({art: AB.clone(this.art), layer: this.layer, patches: (patches || []).filter(Boolean)}, more || {}); },
@@ -102,7 +102,7 @@
     snap: function () { if (!this.live || this.snapped || this.rail || (this.tool !== 'brush' && this.tool !== 'eraser')) return false; var w = this.walkers[0], f = AB.figure(w.track); if (!f) return false; this.engine.clear(); var force = 0; w.track.forEach(function (c) { force += c.force / w.track.length; }); var n = AB.along(f.points, w.brush, w.size, Math.floor(w.seed * 1000) + 1, force, this.live.color); this.walkers = [n.walker]; this.print(n.dabs); this.snapped = true; this.say(AB.T('도형을 반듯하게 다듬었습니다.')); return true; },
     end: function (tail) { var l = this.live; if (!l) return; if (!this.snapped) this.print(this.walkers[0].end(this.soft && this.tipNow.sizeBy > 0.4 ? tail : null)); this.live = null; var p = this.tool === 'smudge' ? this.engine.endSmudge(l.sheet, true) : this.engine.finish(l); this.done(p, l.sheet); },
     cancel: function () { var l = this.live; if (!l) return; this.live = null; if (this.tool === 'smudge') this.engine.endSmudge(l.sheet, false); else this.engine.clear(); this.see(); },
-    done: function (p, id) { this.see(); if (!p) return; var s = this.step([p]), x = this.art.sheets[this.index(id)]; this.push(s); this.art.strokes++; if (x && (x.words || x.form)) { this.say(AB.T(x.words ? '글자 레이어가 그림으로 바뀌었습니다. 되돌리면 다시 글자로 고칠 수 있습니다.' : '도형 레이어가 그림으로 바뀌었습니다. 되돌리면 다시 도형으로 고칠 수 있습니다.')); delete x.words; delete x.form; this.tell('layers'); } this.tell('small', id); },
+    done: function (p, id) { this.see(); if (!p) return; var s = this.step([p]), x = this.art.sheets[this.index(id)]; this.push(s); this.art.strokes++; if (x && x.place) x.over = true; if (x && (x.words || x.form)) { this.say(AB.T(x.words ? '글자 레이어가 그림으로 바뀌었습니다. 되돌리면 다시 글자로 고칠 수 있습니다.' : '도형 레이어가 그림으로 바뀌었습니다. 되돌리면 다시 도형으로 고칠 수 있습니다.')); delete x.words; delete x.form; this.tell('layers'); } this.tell('small', id); },
 
     // ---- 채우기
     fill: function (x, y) {
@@ -125,6 +125,11 @@
     erasePart: function () { if (!this.paintable()) return; this.wipeSheet(); },
     split: function (cut) { var e = this.engine, id = this.layer, i = this.index(id); if (!e.mask || !this.room()) return; this.settle(true); var p = e.lift(id); if (!p) { this.say(AB.T('고른 곳에 칠한 것이 없습니다.')); return; } var s = this.step(cut ? [e.keep(id)] : []), n = AB.newSheet(this.sheet.name + ' ' + AB.T('조각')); e.make(n.id); this.gear.copy(p.pic, e.sheets.get(n.id)); e.mark(n.id, e.box()); if (cut) { this.gear.copy(p.rest, e.sheets.get(id)); e.mark(id, e.box()); } this.gear.drop(p.pic); this.gear.drop(p.rest); this.art.sheets.splice(i + 1, 0, n); this.layer = n.id; this.push(s); this.engine.setMask(null); this.tell('mask'); this.tell('layers'); this.tell('small'); this.see(); },
 
+    // ---- 입체 배경: 둘러보는 동안에는 다른 일을 하지 않는다
+    travel: function () { if (this.trip) return this.trip; if (this.live) this.end(); this.settle(true); this.trip = new AB.Scout(this, this.standing()); this.see(); return this.trip; },
+    // 고른 곳이 있으면 새 배경, 없으면 이 레이어의 배경이나 하나뿐인 배경을 고친다
+    standing: function () { if (this.engine.mask && AB.placeWindow(this)) return null; if (this.sheet.place) return this.sheet.place; var l = this.art.sheets.filter(function (s) { return s.place; }); return l.length && l.every(function (s) { return s.place.pair === l[0].place.pair; }) ? l[0].place : null; },
+
     // ---- 옮기기 · 크기 · 돌리기
     lift: function () { if (this.part) return true; if (!this.paintable()) return false; this.settle(true); var p = this.engine.lift(this.layer); if (!p) { this.say(AB.T('이 레이어에는 아직 그린 것이 없습니다.')); return false; } this.part = p; this.shift = M.one(); this.engine.move(p, this.layer, this.shift); this.tell('part'); this.see(); return true; },
     move: function (m) { if (!this.part) return; this.shift = m; this.engine.move(this.part, this.layer, m); this.tell('shift'); this.see(); },
@@ -135,9 +140,9 @@
     // 해 보던 것을 굳히거나 버린다
     settle: function (keep) {
       var e = this.engine; if (this.part) {
-        var m = this.shift, still = m[0] === 1 && !m[1] && !m[2] && m[3] === 1 && !m[4] && !m[5], id = this.layer, x = this.sheet; if (still) keep = false; this.dropPart(); var p = e.settle(keep); this.shift = M.one(); if (p) { this.push(this.step([p])); var t = x.words || x.form; if (t && !e.mask) { t.place = M.mul(t.place, m); this.redraw(x); } else if (t) { delete x.words; delete x.form; } if (e.mask) this.shiftMask(m); this.tell('small', id); this.tell('layers'); } this.tell('part'); this.see(); return;
+        var m = this.shift, still = m[0] === 1 && !m[1] && !m[2] && m[3] === 1 && !m[4] && !m[5], id = this.layer, x = this.sheet; if (still) keep = false; this.dropPart(); var p = e.settle(keep); this.shift = M.one(); if (p) { this.push(this.step([p])); var t = x.words || x.form; if (t && !e.mask) { t.place = M.mul(t.place, m); this.redraw(x); } else if (t) { delete x.words; delete x.form; } if (x.place) AB.unplace(this.art, x); if (e.mask) this.shiftMask(m); this.tell('small', id); this.tell('layers'); } this.tell('part'); this.see(); return;
       }
-      if (e.stage) { var q = this.layer, y = this.sheet, s = e.stage.id === q ? e.settle(keep) : e.settle(false); this.trying = null; if (s) { this.push(this.step([s])); if (y.words || y.form) { delete y.words; delete y.form; } this.tell('small', q); } this.tell('settled'); this.see(); }
+      if (e.stage) { var q = this.layer, y = this.sheet, s = e.stage.id === q ? e.settle(keep) : e.settle(false); this.trying = null; if (s) { this.push(this.step([s])); if (y.place) y.over = true; if (y.words || y.form) { delete y.words; delete y.form; } this.tell('small', q); } this.tell('settled'); this.see(); }
     },
     shiftMask: function (m) { var e = this.engine, g = this.gear, a = g.picture(e.w, e.h); g.wipe(a); g.paste(e.mask, a, m, 0); var d = g.read(a, e.box()), o = new Uint8Array(e.w * e.h); g.drop(a); for (var i = 0, k = 0; i < o.length; i++, k += 4) o[i] = d[k]; e.setMask(o); this.tell('mask'); },
 
@@ -154,13 +159,13 @@
     freeName: function () { var n = 1, l = this.art.sheets, w = AB.T('레이어') + ' '; while (l.some(function (s) { return s.name === w + n; })) n++; return w + n; },
     add: function () { if (!this.room()) return; this.settle(true); var s = this.step(), n = AB.newSheet(this.freeName()); this.engine.make(n.id); this.art.sheets.splice(this.index(this.layer) + 1, 0, n); this.layer = n.id; this.push(s); this.tell('layers'); this.see(); },
     remove: function (id) { id = id || this.layer; this.settle(true); if (this.art.sheets.length < 2) { this.wipeSheet(); return; } var i = this.index(id), s = this.step([this.engine.keep(id)]); this.art.sheets.splice(i, 1); this.engine.remove(id); this.engine.changed.delete(id); this.gone.push(id); if (this.layer === id) this.layer = this.art.sheets[Math.max(0, i - 1)].id; this.push(s); this.tell('layers'); this.see(); },
-    duplicate: function () { if (!this.room()) return; this.settle(true); var s = this.step(), o = this.sheet, n = JSON.parse(JSON.stringify(o)); n.id = AB.uid(); n.name = o.name + ' ' + AB.T('사본'); this.engine.duplicate(o.id, n.id); this.art.sheets.splice(this.index(o.id) + 1, 0, n); this.layer = n.id; this.push(s); this.tell('layers'); this.tell('small', n.id); this.see(); },
+    duplicate: function () { if (!this.room()) return; this.settle(true); var s = this.step(), o = this.sheet, n = JSON.parse(JSON.stringify(o)); n.id = AB.uid(); delete n.place; n.name = o.name + ' ' + AB.T('사본'); this.engine.duplicate(o.id, n.id); this.art.sheets.splice(this.index(o.id) + 1, 0, n); this.layer = n.id; this.push(s); this.tell('layers'); this.tell('small', n.id); this.see(); },
     order: function (id, to) { var i = this.index(id), l = this.art.sheets; to = Math.max(0, Math.min(l.length - 1, to)); if (i === to || i < 0) return; this.settle(true); this.push(this.step()); var x = l.splice(i, 1)[0]; l.splice(to, 0, x); this.engine.touch(this.engine.box()); this.tell('layers'); this.see(); },
     // 이름 · 보이기 · 불투명도처럼 점을 바꾸지 않는 것
     change: function (id, f, first) { if (first !== false) this.push(this.step()); f(this.art.sheets[this.index(id)]); this.engine.touch(this.engine.box()); this.later(); this.tell('layers'); this.see(); },
     changeArt: function (f, first) { if (first !== false) this.push(this.step()); f(this.art); this.engine.touch(this.engine.box()); this.later(); this.tell('layers'); this.see(); },
     merged: function (list) { var e = this.engine; e.touch(e.box()); e.compose({paperShown: false, sheets: list}, null); var x = this.gear.picture(e.w, e.h); this.gear.copy(e.whole, x); e.touch(e.box()); return x; },
-    mergeDown: function () { this.settle(true); var i = this.index(this.layer); if (i < 1) return; var a = this.art.sheets[i - 1], b = this.art.sheets[i], e = this.engine, s = this.step([e.keep(a.id), e.keep(b.id)]), x = this.merged([Object.assign({}, a, {opacity: 1, blend: 0, clip: false, shown: true}), Object.assign({}, b, {clip: b.clip && !a.clip, shown: true})]); this.gear.copy(x, e.sheets.get(a.id)); this.gear.drop(x); e.mark(a.id, e.box()); delete a.words; delete a.form; this.art.sheets.splice(i, 1); e.remove(b.id); e.changed.delete(b.id); this.gone.push(b.id); this.layer = a.id; this.push(s); this.tell('layers'); this.tell('small', a.id); this.see(); },
+    mergeDown: function () { this.settle(true); var i = this.index(this.layer); if (i < 1) return; var a = this.art.sheets[i - 1], b = this.art.sheets[i], e = this.engine, s = this.step([e.keep(a.id), e.keep(b.id)]), x = this.merged([Object.assign({}, a, {opacity: 1, blend: 0, clip: false, shown: true}), Object.assign({}, b, {clip: b.clip && !a.clip, shown: true})]); this.gear.copy(x, e.sheets.get(a.id)); this.gear.drop(x); e.mark(a.id, e.box()); delete a.words; delete a.form; AB.unplace(this.art, a); AB.unplace(this.art, b); this.art.sheets.splice(i, 1); e.remove(b.id); e.changed.delete(b.id); this.gone.push(b.id); this.layer = a.id; this.push(s); this.tell('layers'); this.tell('small', a.id); this.see(); },
     flatten: function () { this.settle(true); if (this.art.sheets.length < 2) return; var e = this.engine, self = this, s = this.step(this.art.sheets.map(function (x) { return e.keep(x.id); })), x = this.merged(this.art.sheets), n = AB.newSheet(AB.T('합친 그림')); this.art.sheets.forEach(function (o) { e.remove(o.id); e.changed.delete(o.id); self.gone.push(o.id); }); e.make(n.id); this.gear.copy(x, e.sheets.get(n.id)); this.gear.drop(x); e.mark(n.id, e.box()); this.art.sheets = [n]; this.layer = n.id; this.push(s); this.tell('layers'); this.tell('small', n.id); this.see(); },
 
     // ---- 색 고치기 · 효과 · 밀기
@@ -172,7 +177,7 @@
     // how: {w, h, m: 옛 점 → 새 점}. 글자와 도형은 새 크기로 다시 그린다.
     remake: function (w, h, m) {
       this.settle(true); this.unselectQuiet(); var s = this.whole(), old = this.engine, self = this, u = this.unit, n = new AB.Engine(this.gear, w, h); this.art.sheets.forEach(function (x) { n.make(x.id); self.gear.paste(old.sheets.get(x.id), n.sheets.get(x.id), m); }); this.art.width = w; this.art.height = h; this.engine = n; old.close();
-      var k = u / this.unit; this.art.sheets.forEach(function (x) { var t = x.words || x.form; if (t) { t.place = M.mul(M.mul(M.size(k), t.place), m); self.redraw(x); } }); this.rewrite(); this.push(s); this.tell('paper'); this.tell('layers'); this.tell('small'); this.see();
+      var k = u / this.unit; this.art.sheets.forEach(function (x) { var t = x.words || x.form; if (t) { t.place = M.mul(M.mul(M.size(k), t.place), m); self.redraw(x); } if (x.place) AB.carryPlace(x.place, m); }); this.rewrite(); this.push(s); this.tell('paper'); this.tell('layers'); this.tell('small'); this.see();
     },
     unselectQuiet: function () { this.engine.setMask(null); this.tell('mask'); },
     resize: function (w, h) { this.remake(w, h, M.size(w / this.art.width, h / this.art.height)); }, crop: function (x, y, w, h) { this.remake(w, h, M.move(-x, -y)); },

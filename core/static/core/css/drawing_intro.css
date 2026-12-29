@@ -24,6 +24,10 @@
 .dw-two--turn .dw-copy { order: 2; }
 .dw-shot { border-radius: 14px; overflow: hidden; border: 1px solid var(--dw-line); background: #fff; }
 .dw-shot--dark { border-color: #14161a; box-shadow: 0 18px 44px rgba(15, 40, 44, .18); }
+.dw-times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 40px; }
+.dw-times figure { margin: 0; }
+.dw-times img { width: 100%; border-radius: 12px; }
+.dw-times figcaption { margin-top: 8px; font-size: 14.5px; color: var(--dw-sub); }
 .dw-list { margin-top: 24px; display: grid; gap: 14px; }
 .dw-list li { padding-left: 16px; border-left: 3px solid #b9e3de; }
 .dw-list b { display: block; font-size: 16.5px; }
@@ -47,6 +51,7 @@
   .dw-part { padding: 56px 0; }
   .dw-two, .dw-two--turn { grid-template-columns: 1fr; gap: 28px; }
   .dw-two--turn .dw-copy { order: 0; }
+  .dw-times { grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 28px; }
   .dw-arts { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
   .dw-arts figure:first-child { grid-column: 1 / -1; }
   .dw-arts img { height: auto; aspect-ratio: 1; }
