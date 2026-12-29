@@ -1235,6 +1235,10 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
         raw["holes"] = polys  # their sides still close the walls framing into them (measure)
         walls[:] = [[r(ax), r(ay), r(bx), r(by)] for line in left_lines for (ax, ay), (bx, by) in zip(line, line[1:])
                     if abs(ax - bx) + abs(ay - by) >= 0.05]
+    twice = takeoff.drawn_twice(raw["col"])
+    if twice:  # a column drawn over another one: one section, counted and shown once
+        cols[:] = [c for i, c in enumerate(cols) if i not in twice]
+        raw["col"][:] = [c for i, c in enumerate(raw["col"]) if i not in twice]
     outline = [[a[0], a[1], b[0], b[1]] for a, b in edges]
     edge_lines = walls + outline + [[c[i][0], c[i][1], c[(i + 1) % len(c)][0], c[(i + 1) % len(c)][1]]
                                     for c in cols for i in range(len(c))]
@@ -1952,7 +1956,7 @@ def site_regions(buildings, site, raw):
     plans = host.get("plans") or []
     if any((plan.get("measure") or {}).get("regions") for plan in plans):
         return []  # the deck plans draw the floors above: their own outlines stay
-    towers = []
+    towers, lines = [], []
     for building in buildings:
         levels = building.get("levels") or []
         if building is host or not (building.get("site") or {}).get("placed"):
@@ -1968,6 +1972,7 @@ def site_regions(buildings, site, raw):
         hull = takeoff._hull([(w[0], w[1]) for w in walls] + [(w[2], w[3]) for w in walls])
         if len(hull) >= 3 and takeoff._polygon_area(hull) >= LAYOUT_REGION_MIN_M2:
             towers.append((building.get("name"), hull))
+            lines += [w[:4] for w in walls]
     towers.sort(key=lambda item: item[0] or "")
     if not towers:
         return []
@@ -1978,8 +1983,9 @@ def site_regions(buildings, site, raw):
         if not kept or not isinstance(measure, dict) or measure.get("error"):
             continue
         polygons = [[_sheet_point(x, y, plan.get("moved")) for x, y in hull] for _name, hull in towers]
+        above = [(*_sheet_point(a, b, plan.get("moved")), *_sheet_point(c, d, plan.get("moved"))) for a, b, c, d in lines]
         parts = takeoff.measure_regions(kept.get("wall") or [], kept.get("col") or [], kept.get("slab") or [], polygons,
-                                        holes=kept.get("holes") or ())
+                                        holes=kept.get("holes") or (), above=above)
         for (name, _hull), part in zip(towers, parts):
             part.update(name=name, source="layout")
         if parts:

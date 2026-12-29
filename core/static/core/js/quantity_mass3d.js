@@ -66,26 +66,29 @@
     });
     return best ? best.h : null;
   }
-  // the depth of every beam of a plan for one storey's sizes: the mark beside it; a girder keeps
-  // its mark through the columns, so a span without one takes the nearest marked span's on the same
-  // line and width; else by width
-  function planDepths(info, plan) {
-    var beams = solidsOf(plan).beams, depth = beams.map(function (bm) { return markDepth(info, plan, bm); });
+  // what is written beside some beams of a plan (a mark, a depth; null: nothing): a girder keeps it
+  // through the columns, so a span without one takes the nearest span's on the same line and width
+  function alongLines(beams, said) {
     var centre = beams.map(function (bm) { return [bm.a[0] + bm.n[0] * bm.t / 2, bm.a[1] + bm.n[1] * bm.t / 2]; });
     return beams.map(function (bm, i) {
-      if (depth[i] != null) return depth[i];
+      if (said[i] != null) return said[i];
       var best = null;
       for (var j = 0; j < beams.length; j++) {
         var o = beams[j];
-        if (depth[j] == null || Math.abs(o.t - bm.t) > 0.05 || Math.abs(o.u[0] * bm.u[1] - o.u[1] * bm.u[0]) > 0.035) continue;
+        if (said[j] == null || Math.abs(o.t - bm.t) > 0.05 || Math.abs(o.u[0] * bm.u[1] - o.u[1] * bm.u[0]) > 0.035) continue;
         var dx = centre[j][0] - centre[i][0], dy = centre[j][1] - centre[i][1];
         if (Math.abs(-dx * bm.u[1] + dy * bm.u[0]) > 0.1) continue;  // not on the same line
         var s0 = dx * bm.u[0] + dy * bm.u[1], s1 = s0 + o.len * (o.u[0] * bm.u[0] + o.u[1] * bm.u[1]);
         var gap = Math.max(0, Math.min(s0, s1) - bm.len, -Math.max(s0, s1));
-        if (gap <= 15 && (!best || gap < best.gap)) best = { gap: gap, h: depth[j] };
+        if (gap <= 15 && (!best || gap < best.gap)) best = { gap: gap, said: said[j] };
       }
-      return best ? best.h : widthDepth(info, bm.t);
+      return best ? best.said : null;
     });
+  }
+  // the depth of every beam of a plan for one storey's sizes: the mark beside it, or on its line; else by width
+  function planDepths(info, plan) {
+    var beams = solidsOf(plan).beams;
+    return alongLines(beams, beams.map(function (bm) { return markDepth(info, plan, bm); })).map(function (h, i) { return h != null ? h : widthDepth(info, beams[i].t); });
   }
   function beamDrop(sizes, name, key, plan, bm, t) {
     var info = ((sizes || {})[name] || {})[key];
@@ -2618,6 +2621,7 @@
   // {part, mark, w, h, y0, y1, loops: [outer, holes…], note, of: the deck on whose plan a tower's
   // member is drawn} in metres, plan x right and y up
   // on the site, heights on the drawings' own zero.
+  var MEETS = 1;  // a member this near a tower's outline holds the tower up (as the takeoff's REGION_REACH)
   function markOf(marks, bm, sizes) {
     var best = null, reach = Math.max(1.2, 3 * bm.t);
     marks.forEach(function (m) {
@@ -2715,17 +2719,62 @@
     options = options || {};
     model = applyEdits(model, options.edits);
     var all = model.buildings || [], aside = null, out = [], moved = [];
-    function standsIn(m, poly) {
-      var l = m.loops[0], x = 0, y = 0;
+    function middle(l) {
+      var x = 0, y = 0;
       l.forEach(function (q) { x += q[0] / l.length; y += q[1] / l.length; });
-      return nearQuad(poly, x, y, 0.3);
+      return [x, y];
+    }
+    // the tower a point stands under, else the nearest within `reach`, else -1. The deck between the
+    // wings of a tower lies in its outline and not under it.
+    function towerAt(regions, p, reach) {
+      var best = -1, least = Infinity;
+      regions.forEach(function (r, i) {
+        if (!r) return;
+        var gap = inQuad(r.poly, p[0], p[1]) ? 0 : Infinity;
+        for (var k = 0; k < r.poly.length && gap; k++) { var z = r.poly[(k + 1) % r.poly.length]; gap = Math.min(gap, segDistance(p[0], p[1], [r.poly[k][0], r.poly[k][1], z[0], z[1]])); }
+        if (gap <= reach && gap < least && (reach === Infinity || underIt(r.tower, p, reach))) { best = i; least = gap; }
+      });
+      return best;
+    }
+    // under the tower's ground floor or within `reach` of it; what has that floor or its walls close by
+    // all round (a stair, a lift, a room whose slab was not read) is under it as well
+    function underIt(o, p, reach) {
+      var foot = o._foot = o._foot || footOf(o), x = p[0] * foot.c + p[1] * foot.s, y = p[1] * foot.c - p[0] * foot.s, round = [0, 0, 0, 0];
+      if (!foot.rects.length) return true;
+      function side(way, far, most) { if (far > 0 && far < most) round[way] = 1; }
+      return foot.rects.some(function (q) {
+        var left = x - q[2], right = q[0] - x, down = y - q[3], up = q[1] - y;
+        if (Math.hypot(Math.max(left, right, 0), Math.max(down, up, 0)) <= reach) return true;
+        if (down <= 0 && up <= 0) { side(0, left, 5); side(1, right, 5); }
+        if (left <= 0 && right <= 0) { side(2, down, 5); side(3, up, 5); }
+        return false;
+      }) || (foot.walls.forEach(function (w) {
+        var at;
+        if (w[1] !== w[3] && (w[1] - y) * (w[3] - y) <= 0) { at = w[0] + (w[2] - w[0]) * (y - w[1]) / (w[3] - w[1]); side(0, x - at, 8); side(1, at - x, 8); }
+        if (w[0] !== w[2] && (w[0] - x) * (w[2] - x) <= 0) { at = w[1] + (w[3] - w[1]) * (x - w[0]) / (w[2] - w[0]); side(2, y - at, 8); side(3, at - y, 8); }
+      }), round[0] + round[1] + round[2] + round[3] === 4);
+    }
+    function marksOf(name, key) { return ((((options.storeys || {})[name] || {})[key] || {}).beams || {}).marks || {}; }
+    // whose each beam of a plan is where towers meet the deck, as the takeoff parts them: a mark of a
+    // tower's beams is the tower's and one of the deck's the deck's, wherever they are drawn; a beam
+    // without a mark (or with one both have) goes with the tower it holds up.
+    // → [{to: index into `towers` or -1: the deck, mark}]
+    function beamOwners(plan, deck, towers, at) {
+      var beams = solidsOf(plan).beams, sizes = Object.assign({}, deck);
+      towers.forEach(function (q) { Object.assign(sizes, q.marks); });
+      return alongLines(beams, beams.map(function (bm) { return markOf(plan.marks || [], bm, sizes).toUpperCase() || null; })).map(function (mark, i) {
+        var have = towers.map(function (q) { return !!(mark && q.marks[mark]); }), some = have.some(Boolean), p = at(quadCentre(beams[i].quad));
+        if (mark && deck[mark] && !some) return { to: -1, mark: mark };
+        if (some && !deck[mark]) return { to: towerAt(towers.map(function (q, k) { return have[k] ? q.region : null; }), p, Infinity), mark: mark };
+        return { to: towerAt(towers.map(function (q) { return q.region; }), p, MEETS), mark: mark };
+      });
     }
     function placed(b) { return !!(b.site && b.site.placed); }
     function spinOf(b) { return placed(b) ? Number(b.site.spin || 0) * Math.PI / 180 : 0; }
     function towersOn(b) { return all.filter(function (o) { return o !== b && placed(o) && o.site.on === b.name && o.kind !== "parking"; }); }
     function footOf(o) {  // where a tower stands: its ground-floor slab, in its own frame
       var ground = o.levels.filter(function (l) { return l.key === "1"; })[0] || o.levels.filter(function (l) { return /^\d+$/.test(l.key || ""); })[0];
-      return { rects: (ground && o.plans[ground.plan].slab) || [], c: Math.cos(spinOf(o)), s: Math.sin(spinOf(o)) };
+      return { rects: (ground && o.plans[ground.plan].slab) || [], walls: (ground && o.plans[ground.plan].walls) || [], c: Math.cos(spinOf(o)), s: Math.sin(spinOf(o)) };
     }
     // the tower's part of the deck's basements, as the takeoff parts them (site_regions): the outline
     // round the walls of its ground floor
@@ -2749,7 +2798,7 @@
         return out.slice(0, -1);
       }
       var poly = half(pts).concat(half(pts.slice().reverse()));
-      return (o._region = poly.length >= 3 ? { poly: poly } : null);
+      return (o._region = poly.length >= 3 ? { poly: poly, tower: o } : null);
     }
     // what a tower has of its own on the deck's storey: {walls, over (its slab over the storey), base}
     function ownOn(o, host, level) {
@@ -2760,6 +2809,12 @@
       function area(plan) { return plan && (plan.slab || []).length ? { rects: plan.slab, c: foot.c, s: foot.s } : null; }
       return { tower: o, index: at, walls: !!(mine.walls || []).length, base: area(mine), over: area(over),
                level: Math.abs(o.levels[at].elev + o.levels[at].height + gap - level.elev - level.height) < 0.3 };
+    }
+    // the parking deck a tower's basement storey stands in
+    function deckAt(b, level) {
+      return all.filter(function (o) {
+        return o.name === b.site.on && o.kind === "parking" && placed(o) && !spinOf(o) && o.levels.some(function (l) { return l.key === level.key && Math.abs(l.elev + (Number(o.site.lift) || 0) - level.elev - (Number(b.site.lift) || 0)) < 0.3; });
+      })[0] || null;
     }
     // the parking deck on whose lowest plan a tower's mat is drawn, or null: the tower has none of its own
     function matHost(b) {
@@ -2833,6 +2888,7 @@
         }
         // the slab over a basement of the towers is the towers', drawn on their plans or on the deck's
         var towers = b.kind === "parking" && placed(b) && !spin ? towersOn(b).map(function (o) { return ownOn(o, b, level); }).filter(Boolean) : [];
+        var covered = slabPlan;  // with the towers' part of it: their beams hang there
         var parted = towers.map(function (q) { return !q.level ? null : q.over || (footOf(q.tower).rects.length ? footOf(q.tower) : null); });
         if (slabPlan && (slabPlan.slab || []).length && parted.some(Boolean)) {
           var whole = slabPlan.slab;
@@ -2853,10 +2909,25 @@
           if ((plan.slab_area || 0) < 0.6 * ((below && below.slab_area) || 0)) slab("slab", plan, under, top);
         }
         if (above) {
-          var marks = above.beams.marks || [], pairs = solidsOf(above.beams).beams, kept = beamsUnder(pairs, slabPlan);
+          var marks = above.beams.marks || [], pairs = solidsOf(above.beams).beams, kept = beamsUnder(pairs, covered);
           var bare = alone(pairs.filter(function (q) { return q.loose; }), pairs.filter(function (q) { return !q.loose; })).map(function (q) { return q.id; });
+          var held = towers.map(function (q) { return { marks: marksOf(q.tower.name, level.key), region: regionOf(q.tower) }; }), deckMarks = marksOf(b.name, level.key), whose = [];
+          var deck = !towers.length && basement && placed(b) && b.kind !== "parking" ? deckAt(b, level) : null;
+          if (deck) { held = [{ marks: deckMarks, region: regionOf(b) }]; deckMarks = marksOf(deck.name, level.key); }
+          if (held.length) whose = beamOwners(above.beams, deckMarks, held, at);
+          // a tower's basement plan that draws the deck's beams beside its own
+          if (deck && !kept.some(function (bm) { return whose[bm.id].to < 0 && whose[bm.id].mark; })) whose = [];
           kept.forEach(function (bm) {
             if (bm.loose && bare.indexOf(bm.id) < 0) return;
+            var q = whose[bm.id], to = towers.length && q && q.to >= 0 ? towers[q.to] : null;
+            if (deck && q && q.to < 0) return;  // the deck's, drawn on its own plan
+            if (to) {
+              var its = q.mark && (((options.storeys || {})[to.tower.name] || {})[level.key] || {}).beams, from = its ? to.tower.name : b.name;
+              if (its) (sizes[from] = {})[level.key] = its; else its = info;  // without a mark: as deep as the deck's of its width
+              var hang = beamDrop(sizes, from, level.key, above.beams, bm, t);
+              moved.push({ to: to, unless: true, m: { part: "beam", loops: [bm.quad.map(at)], y0: under - hang + lift, y1: under + lift, w: bm.t, h: hang + t, mark: markOf(marks, bm, its && its.marks), note: bm.loose ? "one-line" : "", of: b.name } });
+              return;
+            }
             var drop = beamDrop(sizes, b.name, level.key, above.beams, bm, t);
             add("beam", [bm.quad], under - drop, under, { w: bm.t, h: drop + t, mark: markOf(marks, bm, info && info.marks), note: bm.loose ? "one-line" : "" });
           });
@@ -2883,22 +2954,29 @@
           (q.slab ? slabPieces({ slab: q.slab }) : []).forEach(function (p) {
             moved.push({ to: q, m: { part: "slab", loops: [p.outer].concat(p.holes), y0: under + lift, y1: top + lift, h: t, of: b.name } });
           });
-          // the deck's plans show the towers' walls too: a tower that has its own plan of this storey
-          // keeps those, one that has none takes what stands in its part of the deck
-          var region = regionOf(q.tower);
-          if (region) done.members = done.members.filter(function (m) {
-            if (m.part === "slab" || m.part === "foundation" || !standsIn(m, region.poly)) return true;
-            if (!q.walls) moved.push({ to: q, m: Object.assign(m, { of: b.name }) });
-            return false;
-          });
+        });
+        // the deck's plans show the towers' walls and columns too: a tower that has its own plan of this
+        // storey keeps those, one that has none takes what stands in its part of the deck. A column
+        // standing at the outline holds the tower up and is the tower's, unless the tower has a plan
+        // of its own: then it stays with the deck, where it is drawn.
+        var regions = towers.map(function (q) { return regionOf(q.tower); });
+        if (regions.some(Boolean)) done.members = done.members.filter(function (m) {
+          if (m.part === "slab" || m.part === "foundation" || m.part === "beam") return true;
+          var i = towerAt(regions, middle(m.loops[0]), m.part === "column" ? MEETS : 0.3);
+          if (i < 0 || (towers[i].walls && towerAt(regions, middle(m.loops[0]), 0.3) !== i)) return true;
+          if (!towers[i].walls || m.part === "column") moved.push({ to: towers[i], unless: towers[i].walls, m: Object.assign(m, { of: b.name }) });
+          return false;
         });
         return done;
       });
       out.push({ name: b.name, kind: b.kind || "", storeys: storeys });
     });
     moved.forEach(function (q) {
-      var there = out.filter(function (b) { return b.name === q.to.tower.name; })[0];
-      if (there) there.storeys[q.to.index].members.push(q.m);
+      var there = out.filter(function (b) { return b.name === q.to.tower.name; })[0], list = there && there.storeys[q.to.index].members;
+      if (!list) return;
+      var p = middle(q.m.loops[0]);  // drawn on the tower's own plan as well: that one stays
+      if (q.unless && list.some(function (m) { return !m.of && (m.part === q.m.part || (q.m.part === "column" && m.part === "wall")) && nearQuad(m.loops[0], p[0], p[1], 0.1); })) return;
+      list.push(q.m);
     });
     return out;
   }
