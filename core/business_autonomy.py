@@ -151,7 +151,7 @@ def recovery_tasks(now=None):
     made = []
     for run in stuck_runs(now):
         made.append(_assign("agent_ceo", f"stuck:{run.job.key}", f"복구 필요: {run.job.name} 실행이 1시간 넘게 멈춤",
-                            "worker가 종료됐는지 확인한 뒤 AI 본부 운영 화면에서 '멈춘 실행 정리'를 누르세요.", "blocked", 1, dict(job=run.job.key)))
+                            "worker가 종료됐는지 확인한 뒤 자율 운영 화면에서 '멈춘 실행 정리'를 누르세요.", "blocked", 1, dict(job=run.job.key)))
     for job, run in failed_jobs(now):
         made.append(_assign("agent_ceo", f"failed:{job.key}", f"실패 확인: {job.name} ({run.error_code or '오류'})",
                             "재시도는 자동으로 최대 3회까지 합니다. 계속 실패하면 해당 직원을 중지하고 원인을 확인하세요.", "blocked", 2, dict(job=job.key)))

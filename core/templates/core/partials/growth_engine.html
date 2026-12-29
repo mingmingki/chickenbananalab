@@ -1,10 +1,10 @@
 {% load admin_ui %}{% comment %}
-성장 엔진 카드(2026-12-22 초고도화 + 수익 엔진, core/growth_loop.py). 홍보 화면(어두운 화면)과 AI 본부 마케팅(밝은 화면)에서 같이 쓴다.
+성장 엔진 카드(2026-12-22 초고도화 + 수익 엔진, core/growth_loop.py). 홍보 화면(어두운 화면)과 AI 비즈니스센터 마케팅(밝은 화면)에서 같이 쓴다.
 색은 currentColor와 반투명 테두리만 써서 두 화면에 다 맞는다.
 {% endcomment %}
 <section class="{{ wrap|default:'panel box' }} growth-engine" id="growth" aria-labelledby="growth-h">
   <div class="ge-head"><h2 id="growth-h">성장 엔진 · 스스로 도는 홍보</h2><span class="ge-sub">측정 → 판단 → 행동 → 알림을 매일 자동으로 해요. 밖에 글을 올리는 일만 사장님이 해요.</span></div>
-  {% if growth.halted %}<p class="ge-halt">⏸ 전체 긴급 중지 중이라 <b>측정만</b> 2시간마다 계속해요{% if growth.measured_at %} (마지막 측정 {{ growth.measured_at|date:"H:i" }}){% endif %}. 후속 글감과 아침 텔레그램 알림은 AI 본부에서 '재개'를 누르면 다시 돌아요.</p>{% endif %}
+  {% if growth.halted %}<p class="ge-halt">⏸ 전체 긴급 중지 중이라 <b>측정만</b> 2시간마다 계속해요{% if growth.measured_at %} (마지막 측정 {{ growth.measured_at|date:"H:i" }}){% endif %}. 후속 글감과 아침 텔레그램 알림은 자율 운영에서 '재개'를 누르면 다시 돌아요.</p>{% endif %}
   <ol class="ge-steps">{% for step in growth.steps %}<li class="{% if step.done %}is-done{% endif %}"><b>{{ forloop.counter }}. {{ step.label }}</b><span>{{ step.text }}</span></li>{% endfor %}</ol>
   {% if growth.trend %}<div class="ge-trend">{% for row in growth.trend %}<div class="{% if row.key == 'all' %}is-all{% endif %}"><small>{{ row.label }}</small><strong>{{ row.this|comma }}명</strong><em>지난주 {{ row.last|comma }}명 · {% if row.change is None %}새로 생김{% elif row.change > 0 %}+{{ row.change }}%{% elif row.change < 0 %}{{ row.change }}%{% else %}그대로{% endif %}</em></div>{% endfor %}</div>
   <p class="ge-note">최근 7일과 그 전 7일, 밖(검색·SNS·다른 사이트)에서 온 사람. 주소 직접·사이트 안 이동은 빼요. 블로그는 12월 22일부터 세요.</p>{% endif %}

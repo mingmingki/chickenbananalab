@@ -1,7 +1,7 @@
 """2026-12-19 "프로필 누르면 abchickendblog처럼": 주메인 프로필 메뉴를 블로그와 같은 흰 카드로.
 
 운영자에게는 이름 옆 '운영자' 표시와 블로그와 같은 관리 메뉴 6개(새 글 쓰기 … 영상 관리)를 보이고,
-원래 있던 홈페이지 관리·AI 비즈니스 센터는 그대로 남긴다. 일반 회원은 이름과 내 정보·로그아웃만 본다.
+원래 있던 홈페이지 관리·AI 비즈니스센터는 그대로 남긴다. 일반 회원은 이름과 내 정보·로그아웃만 본다.
 """
 import re
 
@@ -19,7 +19,7 @@ STAFF_LINKS = [
     ("/dashboard/", "글 목록 관리"),
     ("/dashboard/videos/", "영상 관리"),
     ("/dashboard/home/", "홈페이지 관리"),
-    ("/dashboard/business-center/", "AI 비즈니스 센터"),
+    ("/dashboard/business-center/", "AI 비즈니스센터"),
 ]
 
 
@@ -43,7 +43,7 @@ class ProfileMenuTests(TestCase):
         self.assertEqual(order, sorted(order))
         for href, label in STAFF_LINKS:
             self.assertRegex(menu, rf'href="{re.escape(href)}"[^>]*>{label}</a>')
-        self.assertLess(menu.index("AI 비즈니스 센터"), menu.index("내 정보"))
+        self.assertLess(menu.index("AI 비즈니스센터"), menu.index("내 정보"))
         self.assertLess(menu.index("내 정보"), menu.index("로그아웃"))
         self.assertIn('onclick="openAccountModal()">내 정보</button>', menu)
         self.assertIn(f'action="{reverse("logout")}"', menu)
