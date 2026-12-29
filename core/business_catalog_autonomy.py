@@ -20,6 +20,8 @@ from .models import BusinessJob
 # Match only known first-party identities, not fuzzy brand / title similarity.
 PROJECT_NAMES = {
     "app": ("CALCULATOR PRO",),
+    "pdf": ("PDF PRO",),
+    "notes": ("NOTES PRO", "NOTES"),
     "compressor": ("COMPRESSOR PRO",),
     "cleaner": ("CLEANER PRO", "PHOTO CLEANER PRO"),
     "camera": ("CAMERA PRO",),
@@ -83,7 +85,7 @@ def record(app, *, state, detail, evidence, project=None, linked=False, changed=
  
 @transaction.atomic
 def sync_catalog(now=None):
-    """Idempotently reconcile seven curated products; one worker, no paid AI calls."""
+    """Idempotently reconcile the curated products; one worker, no paid AI calls."""
     now=now or timezone.now()
     policy=BusinessPolicy.objects.filter(pk=1).first()
     if not policy or policy.halted or not BusinessJob.objects.filter(key="agent_app",state="active").exists():

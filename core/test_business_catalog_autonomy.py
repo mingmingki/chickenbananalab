@@ -30,14 +30,19 @@ class CatalogTests(TestCase):
         BusinessAppSource.objects.create(provider="apple",external_id="owned-product-sku",apple_id="6846139109",observed_at=self.now,catalog_at=self.now,versions=[{"state":"READY_FOR_DISTRIBUTION"}])
         ad=BusinessAppSource.objects.create(provider="admob",external_id="6846139109",apple_id="6846139109",observed_at=self.now)
         result=sync_catalog(self.now)
-        self.assertEqual(result["linked"],7)
+        self.assertEqual(result["linked"],len(MOBILE_APPS))
         self.assertEqual(result["apple_reports"],1)
         p.refresh_from_db();ad.refresh_from_db()
         self.assertEqual(p.summary,"owner summary");self.assertEqual(p.facts,"owner facts")
         self.assertIsNone(ad.project_id)
-        self.assertEqual(BusinessProject.objects.filter(stage="released").count(),7)
+        self.assertEqual(BusinessProject.objects.filter(stage="released").count(),len(MOBILE_APPS))
         self.assertEqual(sync_catalog(self.now)["changed"],0)
-        self.assertEqual(BusinessWorkItem.objects.filter(kind="app_catalog",status="done").count(),7)
+        self.assertEqual(BusinessWorkItem.objects.filter(kind="app_catalog",status="done").count(),len(MOBILE_APPS))
+    def test_every_app_is_known_to_the_catalog_and_the_store_lookup(self):
+        from .business_catalog_autonomy import PROJECT_NAMES
+        from .business_outreach_coverage import APPS
+        self.assertEqual(set(PROJECT_NAMES),{a["key"] for a in MOBILE_APPS})
+        self.assertEqual(set(APPS),{a["store_id"] for a in MOBILE_APPS})
     def test_conflicts_and_stale_records_fail_closed(self):
         BusinessProject.objects.create(name="CAMERA PRO",stage="qa")
         BusinessProject.objects.create(name="CALCULATOR PRO",stage="released",store_url="https://apps.apple.com/app/id1234567")

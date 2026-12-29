@@ -63,6 +63,8 @@ COMPRESSOR_WORDS = ("용량 줄이", "용량줄이", "사진 압축", "사진압
 
 # Only precise product intent; no generic "영어", "사진" or "PDF" matches.
 APP_PROMOTION_WORDS = {
+    "pdf": ("아이패드 PDF", "아이폰 PDF", "iPad PDF", "PDF 필기", "PDF 서명"),
+    "notes": ("아이패드 필기", "필기 앱", "필기앱", "노트 앱", "디지털 노트 필기", "note taking app"),
     "camera": ("필름 카메라", "필름카메라", "카메라 필터", "레트로 카메라", "film camera"),
     "chess": ("체스 게임", "체스 퍼즐", "체스 배우", "체스 규칙", "체스 대국", "chess puzzle"),
     "hangul": ("유아 한글", "한글 놀이", "한글 따라 쓰기", "한글 따라쓰기", "한글 학습", "한글떼기"),

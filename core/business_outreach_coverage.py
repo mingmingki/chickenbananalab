@@ -190,6 +190,7 @@ COUNTRIES = {
 APPS = {
     "6846139109":"calculator", "6850429385":"compressor", "6847222019":"cleaner",
     "6849810116":"camera", "6852311258":"english", "6851550390":"hangul", "6840839326":"chess",
+    "6852885685":"pdf", "6852309766":"notes",
 }
 REFERENCE = "https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store"
 CODE_INDEX = "https://storeswitcher.com/app-store-storefront-ids"

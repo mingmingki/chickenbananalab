@@ -142,9 +142,15 @@ class CompressorAppTests(TestCase):
         self.assertNotIn("compressor", post_tools.keys_for(fake("콘크리트 압축강도 시험 결과 읽는 법", tags="압축강도, 레미콘")))
 
     def test_every_app_has_a_box(self):
-        for key in ("app", "compressor", "cleaner", "camera", "chess", "hangul"):
+        for key in ("app", "pdf", "notes", "compressor", "cleaner", "camera", "chess", "hangul"):
             item = post_tools.item_for(key)
             self.assertTrue(item["title"].startswith("ABCHICKEND "), key)
             self.assertRegex(item["url"], r"^https://apps\.apple\.com/app/id\d{10}$")
         self.assertEqual(post_tools.item_for("english")["title"], "ABCD English")
         self.assertEqual(post_tools.item_for("english")["url"], "https://apps.apple.com/app/id6852311258")
+
+    def test_pdf_and_notes_apps_only_with_their_own_words(self):
+        self.assertIn("pdf", post_tools.keys_for(fake("아이패드 PDF 서명하는 법", category="realestate")))
+        self.assertIn("notes", post_tools.keys_for(fake("필기 앱 고르는 법", category="realestate")))
+        self.assertEqual(post_tools.keys_for(fake("PDF 뷰어 추천", category="realestate")), ["pc-pdf"])
+        self.assertNotIn("notes", post_tools.keys_for(fake("노트북 고르는 법", category="realestate")))

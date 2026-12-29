@@ -25,6 +25,38 @@ MOBILE_APPS = [
         "box_icon": "⌗",
     },
     {
+        "key": "pdf",
+        "icon": "pdf-pro",  # 화면 위치 이름(#pd-pdf-pro)도 된다. #pd-pdf 는 PC 프로그램이 쓴다.
+        "store_id": "6852885685",
+        "name": "ABCHICKEND PDF PRO",
+        "tagline": "PDF 읽기 · 필기 · 문서 정리",
+        "features": [
+            "여러 PDF를 탭으로 열어 두고 파일 이름과 글자 검색",
+            "펜·형광펜·밑줄로 표시하기, 사진과 스캔으로 PDF 만들기",
+            "PRO: 고친 내용 저장, 합치기·나누기, 서명, 글자 인식(OCR), 광고 없음",
+        ],
+        "requires": "iOS 17 이상",
+        "note": "무료 다운로드 · PRO는 선택 구매(앱 내 구입, 한 번 결제)",
+        "box_text": "iPhone·iPad PDF 앱 · 읽기와 필기, 글자 검색, 사진과 스캔으로 PDF 만들기 · 무료(PRO 한 번 구매)",
+        "box_icon": "▥",
+    },
+    {
+        "key": "notes",
+        "icon": "notes",
+        "store_id": "6852309766",
+        "name": "ABCHICKEND NOTES PRO",
+        "tagline": "필기 노트 · PDF 필기와 녹음",
+        "features": [
+            "Apple Pencil이나 손가락으로 쓰는 노트, 개수 제한 없음",
+            "PDF 위에 필기, 식 뒤에 =를 쓰면 답, 쓰면서 녹음하고 다시 듣기",
+            "PRO: 녹음 시간 제한 없음, 손글씨 검색, 용지 73가지, 광고 없음",
+        ],
+        "requires": "iOS 18 이상",
+        "note": "무료 다운로드 · PRO는 선택 구매(앱 내 구입, 한 번 결제)",
+        "box_text": "iPhone·iPad 필기 노트 · PDF 필기, = 뒤에 답, 녹음 다시 듣기 · 무료(PRO 한 번 구매)",
+        "box_icon": "✎",
+    },
+    {
         "key": "compressor",
         "icon": "compressor",
         "store_id": "6850429385",

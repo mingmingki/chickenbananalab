@@ -74,7 +74,7 @@ class ProgramDownloadPageTests(TestCase):
         for app in MOBILE_APPS:
             self.assertIn(app["name"], mobile)
             self.assertIn(f'href="/go/tool/{app["key"]}/"', mobile)
-            self.assertIn(f'data-store-url="https://apps.apple.com/kr/app/id{app["store_id"]}"', mobile)
+            self.assertIn(f'data-store-url="https://apps.apple.com/app/id{app["store_id"]}"', mobile)
             self.assertIn(f'core/images/apps/{app["icon"]}.webp', mobile)
             self.assertIsNotNone(finders.find(f'core/images/apps/{app["icon"]}.webp'), app["icon"])
         for text in ("iPhone", "iPad", "무료 다운로드", "선택", "앱 내 구입", "공학용", "PRO: 손글씨"):
@@ -82,6 +82,11 @@ class ProgramDownloadPageTests(TestCase):
         self.assertNotIn("data-pd-", mobile)
         self.assertNotIn(" download", mobile)
         self.assertIn(f"모바일 앱 <b>{len(MOBILE_APPS)}개</b>", html)
+
+    def test_the_pdf_app_and_the_pc_program_have_their_own_place(self):
+        html = self.page()
+        for place in ("pd-pdf", "pd-pdf-pro", "pd-notes"):
+            self.assertEqual(html.count(f'id="{place}"'), 1, place)
 
     def test_every_app_text_has_an_english_version(self):
         for app in MOBILE_APPS:
@@ -92,7 +97,7 @@ class ProgramDownloadPageTests(TestCase):
         for app in MOBILE_APPS:
             response = self.client.get(f'/go/tool/{app["key"]}/', HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1")
             self.assertEqual(response.status_code, 302)
-            self.assertEqual(response["Location"], f'https://apps.apple.com/kr/app/id{app["store_id"]}')
+            self.assertEqual(response["Location"], f'https://apps.apple.com/app/id{app["store_id"]}')
         self.assertEqual(PostToolClick.objects.filter(post_id=None).count(), len(MOBILE_APPS))
 
     @override_settings(COUPANG_ADS_ENABLED=False)

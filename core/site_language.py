@@ -890,6 +890,16 @@ EN_TEXT.update({
     "그림책 읽기, 노래, 색칠, 낱말 놀이 (화면과 음성은 모두 영어)": "Picture stories, songs, coloring and word games (screens and voices are all in English)",
     "전체 이용권: 단어 카드 435개, 그림책 30편, 놀이 10가지, 광고 없음": "Full Access: 435 word cards, 30 stories, 10 games, no ads",
     "iPhone·iPad 유아 영어 · 알파벳 따라 쓰기, 글자 소리, 그림책, 노래 · 무료(전체 이용권 한 번 구매)": "English for young children on iPhone & iPad · letter tracing, letter sounds, stories, songs · free (one-time Full Access)",
+    "PDF 읽기 · 필기 · 문서 정리": "Read, mark up and organize PDFs",
+    "여러 PDF를 탭으로 열어 두고 파일 이름과 글자 검색": "Keep several PDFs open in tabs, search file names and text",
+    "펜·형광펜·밑줄로 표시하기, 사진과 스캔으로 PDF 만들기": "Mark up with pen, highlighter and underline, make PDFs from photos and scans",
+    "PRO: 고친 내용 저장, 합치기·나누기, 서명, 글자 인식(OCR), 광고 없음": "PRO: save your edits, merge and split, signatures, text recognition (OCR), no ads",
+    "iPhone·iPad PDF 앱 · 읽기와 필기, 글자 검색, 사진과 스캔으로 PDF 만들기 · 무료(PRO 한 번 구매)": "PDF app for iPhone & iPad · reading and markup, text search, PDFs from photos and scans · free (one-time PRO)",
+    "필기 노트 · PDF 필기와 녹음": "Handwritten notes · writing on PDFs and recording",
+    "Apple Pencil이나 손가락으로 쓰는 노트, 개수 제한 없음": "Write with Apple Pencil or a finger, as many notes as you like",
+    "PDF 위에 필기, 식 뒤에 =를 쓰면 답, 쓰면서 녹음하고 다시 듣기": "Write on PDFs, write = after a sum for the answer, record while you write and listen again",
+    "PRO: 녹음 시간 제한 없음, 손글씨 검색, 용지 73가지, 광고 없음": "PRO: no recording time limit, handwriting search, 73 papers, no ads",
+    "iPhone·iPad 필기 노트 · PDF 필기, = 뒤에 답, 녹음 다시 듣기 · 무료(PRO 한 번 구매)": "Handwritten notes for iPhone & iPad · writing on PDFs, answers after =, recordings · free (one-time PRO)",
     "앱 바로가기": "App shortcuts",
 })
 EN_PATTERNS.append((r"^iOS (\d+) 이상$", "iOS $1 or later"))
