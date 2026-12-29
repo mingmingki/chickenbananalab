@@ -18,7 +18,7 @@ const buffer = (L, R) => { const b = new AudioBuffer({ numberOfChannels: 2, leng
 
 /** Music, sounds and stickers of the program: what did not arrive before is asked for once more. Gives the ones that are still missing. */
 export async function bring(p, lib) { const used = usedMedia(p), l = p.media.filter(m => isOwn(m) && used.has(m.id)); await Promise.all(l.map(m => lib.ensure(m))); return l.filter(m => lib.lost.has(m.id)); }
-export const FAR = "음악이나 스티커를 받지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.";
+export const FAR = "음악이나 스티커, 배경 그림을 받지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.";
 
 /** o: {short, fps, much, writable, from, to, extra, tables, on(progress 0…1), signal}. Gives a Blob, or nothing when `writable` was given. */
 export async function makeFilm(p, lib, o) {

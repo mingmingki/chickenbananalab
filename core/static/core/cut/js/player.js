@@ -6,10 +6,13 @@ import { ring } from "@cut/ui";
 import { places, filmSeconds, filmSize, sourceAt, clipSeconds, layerEnd, mediaOf, frameTime, clamp } from "@cut/model";
 import { onFont, loadFonts } from "@cut/letters";
 
+const MANY = Math.min(screen.width, screen.height) < 600 ? 10 : 40;
 /** The pictures of all clips for one painter. The player and the export each have their own. */
 export class Pictures {
   constructor(painter, lib) { this.p = painter; this.lib = lib; this.readers = new Map(); this.photos = new Map(); this.extra = null; }
-  photo(id) { const a = this.lib.get(id), x = this.photos.get(id); if (x && x.of === a) return x; if (!a?.image) return null; if (x) this.p.drop(x); const t = this.p.upload(a.image, a.image.width, a.image.height, null, true); t.of = a; this.photos.set(id, t); return t; }
+  photo(id) { const a = this.lib.get(id), x = this.photos.get(id); const now = performance.now(); if (x && x.of === a) { x.seen = now; return x; } if (!a?.image) return null; if (x) this.p.drop(x); const t = this.p.upload(a.image, a.image.width, a.image.height, null, true); t.of = a; t.seen = now; this.photos.set(id, t); if (this.photos.size > MANY) this.fewer(now); return t; }
+  /** A film of many photos: those that were not seen for a while leave the memory of the graphics card. */
+  fewer(now) { for (const [k, x] of [...this.photos].sort((a, b) => a[1].seen - b[1].seen).slice(0, this.photos.size - MANY)) if (now - x.seen > 1500) { this.p.drop(x); this.photos.delete(k); } }
   reader(c) { const a = this.lib.get(c.media); let r = this.readers.get(c.id); if (r && r.a !== a) { r.close(); this.readers.delete(c.id); r = null; } if (!r && a?.video) { r = new Reader(a, this.p); this.readers.set(c.id, r); } if (r) this.extra?.attach?.(r, c); return r; }
   at(c, t) { return clamp(sourceAt(c, t), 0, Math.max(0, c.to - 0.0008)); }
   /** What is ready now. With `run` the queue goes on. */

@@ -1,12 +1,19 @@
 // What the buttons under "AI" do: they ask, let the machine think, and put the result into the film as one step.
 import { refit } from "@cut/music";
 import { h, btn, icon, seg, check, pick, slider, dialog, toast, work, confirm } from "@cut/ui";
-import { find, clipSeconds, copy, filmSeconds, mediaOf, places, takeOut, lines, addCues, linesOf, remove, ratio, SHAPES, trimEnd, layerEnd, LEAST, natural, filmSize, poseAt, underRow, titleEnd, allLines } from "@cut/model";
+import { find, clipSeconds, copy, filmSeconds, mediaOf, places, takeOut, lines, addCues, linesOf, remove, ratio, SHAPES, trimEnd, layerEnd, LEAST, natural, filmSize, poseAt, underRow, titleEnd, allLines, tied } from "@cut/model";
 
 export const screen = async app => (await import("@cut/record")).screen(app);
 export const camera = async app => (await import("@cut/record")).camera(app);
 export const voice = async app => (await import("@cut/record")).voice(app);
 export const speak = async (app, q) => (await import("@cut/voice")).speak(app, q);
+export const story = async (app, q) => (await import("@cut/story")).story(app, q);
+/** A drawn background as a clip, or another one in the place of the chosen one. */
+export async function place(app) {
+  const P = await import("@cut/place"), M = await import("@cut/model"); P.setPlaces(app.conf.places); app.player.pause(); const f = app.do.some().find(x => (x.kind === "clip" || x.kind === "layer") && x.x.kind === "photo" && M.mediaOf(app.doc.p, x.x.media)?.path.startsWith("cut:place/")), was = f && P.specOf(M.mediaOf(app.doc.p, f.x.media).path), s = await P.choosePlace(app, was, ratio(app.doc.p), was ? "이 배경으로 바꾸기" : "이 배경 넣기"); if (!s) return;
+  const m = await P.placeMedia(s, ratio(app.doc.p), app.phone ? 1080 : 1240); if (!(await work("배경 그림 그리는 중", async on => { on(0.4, "그리는 중"); if (!(await app.lib.ensure(m))) throw new Error("배경 그림을 그리지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요."); return true; }))) return;
+  const id = app.doc.change(p => { const x = M.own(p, () => m); if (f) { const c = find(p, f.x.id).x; M.swapMedia(p, c.id, x); c.fill = true; return c.id; } const c = M.clipOf(x); c.fill = true; c.drift = "closer"; M.insertClips(p, [c], p.clips.length ? M.gapAt(p, app.player.t) : 0); return c.id; }); app.player.changed(true); if (app.phone) app.sheet(null); app.select(id); app.showInside(id);
+}
 export const translate = async app => (await import("@cut/tongue")).translate(app);
 const no = t => { toast(t); return null; };
 const videos = app => { const s = app.do.some().filter(f => f.x.kind === "video"); return s.length ? s : null; };
@@ -119,7 +126,7 @@ export async function beats(app) {
   const p = app.doc.p, some = app.do.some().find(f => f.kind === "sound"), songs = p.sounds.filter(s => !s.voice), s = some?.x || songs.slice().sort((a, b) => b.to - b.from - (a.to - a.from))[0]; if (!s) { return no("먼저 ‘소리’에서 음악을 넣어 주세요."); } let m = mediaOf(p, s.media);
   if (!m.beats?.length) { const a = app.lib.get(m.id) || (await app.lib.ensure(m)); if (!a) { app.missing(); return; } const { beatsOf } = await import("@cut/hear"), l = await work("박자 찾는 중", (on, signal) => beatsOf(a, on, signal)); if (!l) return; if (l.length < 4) return no("뚜렷한 박자를 찾지 못했습니다."); app.doc.change(q => { mediaOf(q, m.id).beats = l.map(v => Math.round(v * 1000) / 1000); }, { follow: false }); if (app.doc.p.clips.length < 2) { toast(`박자 ${l.length}개를 찾았습니다. 이제 클립 끝이 노란 점에 붙습니다.`); return; } }
   if (app.doc.p.clips.length < 2) return no("클립이 두 개 이상 있어야 컷을 박자에 맞출 수 있습니다."); let every = 0; const box = h("div"), draw = () => box.replaceChildren(seg([[0, "가까운 박자에"], [1, "한 박자마다"], [2, "두 박자마다"], [4, "네 박자마다"], [8, "여덟 박자마다"]], every, v => { every = v; draw(); }, { wrap: true })); draw(); if (!(await ask("컷을 박자에 맞추기", [h("p.dlg-p", `‘${s.name || m.name}’의 박자에 클립이 바뀌는 순간을 맞춥니다.`), box, h("p.note", "‘가까운 박자에’는 지금 길이를 조금씩만 바꿉니다. 나머지는 클립마다 길이를 새로 정합니다.")], "맞추기"))) return;
-  const n = app.doc.change(q => { const old = q.sounds.filter(x => !x.voice).map(x => [x, x.start]), r = toBeats(q, every); old.forEach(([x, a]) => { x.start = a; }); return r; }); app.player.seek(0); app.timeline.fit(); toast(n ? `컷 ${n}개를 박자에 맞췄습니다.` : "맞출 수 있는 컷이 없습니다. 음악이 영상과 겹쳐 있는지 확인하세요.");
+  const n = app.doc.change(q => { const old = q.sounds.filter(x => !tied(x)).map(x => [x, x.start]), r = toBeats(q, every); old.forEach(([x, a]) => { x.start = a; }); return r; }); app.player.seek(0); app.timeline.fit(); toast(n ? `컷 ${n}개를 박자에 맞췄습니다.` : "맞출 수 있는 컷이 없습니다. 음악이 영상과 겹쳐 있는지 확인하세요.");
 }
 const beatsIn = p => p.sounds.flatMap(s => (mediaOf(p, s.media)?.beats || []).filter(b => b >= s.from && b <= s.to).map(b => s.start + (b - s.from) / s.speed)).sort((a, b) => a - b);
 /** Moves the end of every clip to a beat it can reach. A film never gets longer than its file. */
