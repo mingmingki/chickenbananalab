@@ -53,7 +53,7 @@
   function openArt(id) { return AB.store.art(id).then(function (a) { if (!a) throw new Error(T('그림 하나를 찾을 수 없습니다.')); var e = new AB.Easel(AB.gear(), AB.tidyArt(a)); return e.load().then(function () { return e.fonts; }).then(function () { return e; }, function (x) { e.close(); throw x; }); }); }
   AB.picture = function (id, colour) { return queue(function () { return openArt(id).then(function (e) { try { return flat(e, colour); } finally { e.close(); } }); }); };
   function flat(e, colour) { var a = e.art, c = e.canvas(!a.paperShown, 1); if (!a.paperShown) { var g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = css(colour); g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; } return c; }
-  AB.flatArt = flat;
+  AB.flatArt = flat; AB.openArt = openArt;
   function scaled(c, w, h, own) { if (!own && c.width === w && c.height === h) return c; var s = c; while (s.width > w * 2.2) { var n = canvas(s.width / 2, s.height / 2), q = n.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(s, 0, 0, n.width, n.height); s = n; } var o = canvas(w, h), g = o.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, o.width, o.height); return o; }
   AB.scaled = scaled;
   function rowColor(g, y, w) { var d = g.getImageData(0, y, w, 1).data, s = [0, 0, 0], n = w; for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } return Math.round(s[0] / n) << 16 | Math.round(s[1] / n) << 8 | Math.round(s[2] / n); }

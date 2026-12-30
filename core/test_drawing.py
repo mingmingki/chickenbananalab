@@ -149,6 +149,28 @@ class DrawingPageTests(TestCase):
         self.assertEqual(len(sounds), 62)
         self.assertEqual([s for s in sounds if not has_hangul(s[0]) or has_hangul(s[1]) or s[2] not in dict(names["wordLooks"])], [])
 
+    def test_examples_are_there_and_the_guide_has_every_text_in_english(self):
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        code = (FOLDER / "samples.js").read_text(encoding="utf-8")
+        rows = re.findall(r"\{id: '(\w+)', file: '([\w.]+)', size: (\d+), ko: '([^']+)', note: '([^']+)', name: '([^']+)'", code)
+        self.assertEqual([r[0] for r in rows], ["toon", "four", "move", "stand", "paint"])
+        for key, name, size, *_ in rows:
+            self.assertEqual((FOLDER / "samples" / name).stat().st_size, int(size), name)
+            self.assertTrue((FOLDER / f"samples/{key}.webp").is_file(), key)
+        guide = (FOLDER / "lesson.js").read_text(encoding="utf-8")
+        steps = re.findall(r"\btext: '([^']+)'", guide) + [t for pair in re.findall(r"\btext: \['([^']+)', '([^']+)'\]", guide) for t in pair]
+        self.assertGreater(len(steps), 35)
+        names = re.findall(r"\{id: '\w+', icon: '\w+', ko: '([^']+)', note: '([^']+)'", guide)
+        self.assertEqual(len(names), 6)
+        used = set(steps) | {t for n in names for t in n} | {t for r in rows for t in r[3:5]}
+        used |= {t for t in re.findall(r"T\('([^']+)'\)", code + guide) if has_hangul(t)}
+        self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
+        self.assertEqual([r[5] for r in rows if has_hangul(r[5])], [])
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        for name in ("samples/*", "samples/*.webp", "samples.js", "lesson.js"):
+            self.assertIn(f"/static/core/drawing/{name}?v={VERSION}", html)
+
     def test_no_desk_data_hides_a_method_of_the_same_name(self):
         # 물건(this.home)과 할 일(home: function)이 같은 이름이면 그 할 일을 부를 때 멈춘다.
         code = (FOLDER / "app.js").read_text(encoding="utf-8")
