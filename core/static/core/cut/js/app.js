@@ -136,7 +136,7 @@ export class App {
   later() { this.unsaved = true; this.saved.textContent = "저장 중…"; clearTimeout(this.s1); this.s1 = setTimeout(() => this.flush(true), 700); }
   /** Writes the last change down: on this device at once, in the account a little later, or right away without "wait". Whoever waits for it can close the window. */
   async flush(wait) {
-    clearTimeout(this.s1); if (this.film && this.unsaved) { this.unsaved = false; const p = this.doc.p, f = { id: this.film.id, name: p.name, json: write(p), seconds: this.player.seconds, changed: Date.now() }, last = this.line; this.line = (async () => { await last; await this.put1(f, p); })(); }
+    clearTimeout(this.s1); if (this.film && this.unsaved) { this.unsaved = false; const p = this.doc.p, f = { id: this.film.id, name: p.name, json: write(p), seconds: this.player.seconds, changed: (this.stamp = Math.max(Date.now(), (this.stamp || 0) + 1)) /* never the same twice: equal times mean "already sent" */ }, last = this.line; this.line = (async () => { await last; await this.put1(f, p); })(); }
     await this.line; clearTimeout(this.s2); if (wait) this.s2 = setTimeout(() => this.send(), 2500); else await this.send();
   }
   async put1(f, p) {
