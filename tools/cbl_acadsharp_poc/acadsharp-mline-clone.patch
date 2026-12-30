@@ -1,0 +1,24 @@
+--- a/src/ACadSharp/Entities/MLine.Vertex.cs
++++ b/src/ACadSharp/Entities/MLine.Vertex.cs
+@@ -50,7 +50,8 @@ namespace ACadSharp.Entities
+ 			{
+ 				Vertex clone = (Vertex)this.MemberwiseClone();
+ 
+-				clone.Segments.Clear();
++				// a list of its own: the copied field is the list of the original
++				clone.Segments = new List<Segment>();
+ 				foreach (var item in this.Segments)
+ 				{
+ 					var seg = new Segment();
+--- a/src/ACadSharp/Entities/MLine.cs
++++ b/src/ACadSharp/Entities/MLine.cs
+@@ -113,7 +113,8 @@ namespace ACadSharp.Entities
+ 
+ 			clone.Style = (MLineStyle)(this.Style?.Clone());
+ 
+-			clone.Vertices.Clear();
++			// a list of its own: the copied field is the list of the original
++			clone.Vertices = new List<Vertex>();
+ 			foreach (var item in this.Vertices)
+ 			{
+ 				clone.Vertices.Add(item.Clone());

@@ -1430,6 +1430,11 @@ internal static partial class Program
             case PolygonMesh mesh:
                 foreach (var vertex in mesh.Vertices) vertex.Location += delta;
                 break;
+            // Its corners are world points; the way on and across at each stay.
+            case MLine lines:
+                lines.StartPoint += delta;
+                foreach (var vertex in lines.Vertices) vertex.Position += delta;
+                break;
             case Viewport viewport: viewport.Center += delta; if (viewport.Boundary != null) MoveEntity(viewport.Boundary, delta); break;
             default: throw new NotSupportedException($"Move is not supported for {entity.GetType().Name}");
         }
@@ -1630,8 +1635,33 @@ internal static partial class Program
             case PolygonMesh mesh:
                 foreach (var vertex in mesh.Vertices) vertex.Location = m.Point(vertex.Location);
                 break;
+            case MLine lines: TransformMLine(lines, m); break;
             case Viewport viewport: TransformViewport(viewport, m); break;
             default: throw new NotSupportedException($"Transform is not supported for {entity.GetType().Name}");
+        }
+    }
+
+    // A corner of an MLINE keeps the way on (Direction), the way across (Miter)
+    // and, for each of its lines, how far across it runs (the first parameter)
+    // and where it starts and stops (the others).  The way across is kept on the
+    // left of the way on: mirrored, a line is as far on the other side of it,
+    // which is what a negative scale of the whole object means.
+    private static void TransformMLine(MLine lines, Similarity m)
+    {
+        double s = m.Scale, side = m.Mirror ? -1 : 1;
+        XYZ Turn(XYZ v) { var t = m.Vector(v); return t.GetLength() > 1e-12 ? t.Normalize() * v.GetLength() : v; }
+        lines.StartPoint = m.Point(lines.StartPoint);
+        lines.ScaleFactor *= s * side;
+        foreach (var vertex in lines.Vertices)
+        {
+            vertex.Position = m.Point(vertex.Position);
+            vertex.Direction = Turn(vertex.Direction);
+            vertex.Miter = Turn(vertex.Miter) * side;
+            foreach (var segment in vertex.Segments)
+            {
+                for (int i = 0; i < segment.Parameters.Count; i++) segment.Parameters[i] *= i == 0 ? s * side : s;
+                for (int i = 0; i < segment.AreaFillParameters.Count; i++) segment.AreaFillParameters[i] *= s;
+            }
         }
     }
 
