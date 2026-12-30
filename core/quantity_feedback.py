@@ -31,6 +31,7 @@ SHARE_MIN = 0.01         # a default resting on less than this share of its tota
 OTHER_SHARE_MIN = 0.05   # ... and the defaults that are not about a member kind need this much
 WAITING_SHARE = 0.5      # an assumed value whose quantity is mostly kept out of the totals waits for a person
 BAR_TEXT = re.compile(r"^\d+-[A-Z]*D\d+|@")  # a bar text read where a mark should be
+XREF_FILE = re.compile(r"^x[-_ ]?ref", re.I)  # "XREF-지하주차장평면도.dwg"
 
 # what kind of member a schedule sheet holds, by the words of its title (any office's words)
 CATEGORY_WORDS = (
@@ -200,6 +201,7 @@ def sheet_items(links):
                         impact="개정 전 도면이 섞였다면 같은 부재를 두 번 읽었을 수 있어요",
                         action="옛 도면이 섞였으면 최신 도면만 남겨 다시 올려 주세요", examples=twice))
     unnamed = [_name(i.get("file")) for i in issues if i.get("reason") in ("cad_sheet_unidentified", "cad_sheet_title_only", "cad_sheet_conflict")]
+    unnamed = [name for name in unnamed if not XREF_FILE.match(name)]  # drawn into the sheets: has no title block of its own
     if unnamed:
         out.append(item("sheet:unnamed", "check", READING, f"도면 번호를 읽지 못한 도면이 {_count(unnamed, '장')} 있어요",
                         impact="이 도면의 부재·일람표가 다른 도면과 연결되지 않았을 수 있어요",
@@ -322,7 +324,9 @@ def member_items(links, takeoff=None, rebar=None):
                         unit="kg" if bars else "㎥" if size else "", share=max(bars_share, size_share) or None, edit=edit))
     listed_only = []
     for mark in (links or {}).get("marks") or []:
-        if ("defined_not_on_plans" in (mark.get("flags") or []) and mark.get("category") in ("walls", "columns", "beams", "slabs")
+        flags = mark.get("flags") or []  # a mark the plans use without writing it ("그 외 슬래브는 S1") is not missing
+        if ("defined_not_on_plans" in flags and "unlabelled_default_on_plans" not in flags
+                and mark.get("category") in ("walls", "columns", "beams", "slabs")
                 and not BAR_TEXT.search(str(mark.get("mark") or ""))):
             listed_only.append(f"{CATEGORY_LABELS[mark['category']]} {mark.get('mark')}")
     if listed_only:

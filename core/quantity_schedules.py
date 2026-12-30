@@ -16,6 +16,7 @@ member values are compared, never replaced, and no quantity is verified here.
 """
 from __future__ import annotations
 
+import math
 import re
 import statistics
 import unicodedata
@@ -502,6 +503,10 @@ def _label_column_tables(texts, claimed, foundation=False, dimensions=None):
         h = anchor["h"]
         mark_row = sorted((t for t in free if t is not anchor and abs(t["y"] - anchor["y"]) <= 0.6 * max(h, t["h"])
                            and t["x"] > anchor["x"] + h and schedule_mark(t["text"])), key=lambda t: t["x"])
+        # another table beside this one ("기둥일람표 | 보일람표") starts at its own 부호: its marks are its own
+        beside = min((a["x"] for a in anchors if a is not anchor and mark_row and abs(a["y"] - anchor["y"]) <= 0.6 * h
+                      and a["x"] > mark_row[0]["x"]), default=math.inf)
+        mark_row = [t for t in mark_row if t["x"] < beside]
         if not mark_row:
             continue
         mark_xs = [_center(t) for t in mark_row]
@@ -520,7 +525,7 @@ def _label_column_tables(texts, claimed, foundation=False, dimensions=None):
         if not labels:
             continue
         # values only: the labels repeated down the right edge of a table are no values
-        right_texts = [t for t in free if bottom + 0.6 * h < t["y"] < anchor["y"] - 0.6 * h and _center(t) >= label_limit
+        right_texts = [t for t in free if bottom + 0.6 * h < t["y"] < anchor["y"] - 0.6 * h and label_limit <= _center(t) and t["x"] < beside
                        and _label(row_labels, t["text"]) is None]
         first_label_y = labels[0]["y"]
         columns = [{"mark": t["text"], "position": None, "x": x} for t, x in zip(mark_row, mark_xs)]
@@ -869,6 +874,43 @@ def _wall_detail_tables(texts, claimed):
     return tables
 
 
+BAR_DETAIL_HEAD = re.compile(r"^(?P<mark>[A-Z]{0,3}W\d{1,2}[A-Z]?)(?:벽체|벽)?배근(?:도|상세도?)?$")
+BAR_DETAIL_BAR = re.compile(r"^(?P<bar>[A-Z]{0,3}D\d{2}@[\d,]+)\((?P<way>수직|수평|VER|HOR)\.?근?\)$")
+BAR_DETAIL_THK = re.compile(r"^\(?(?:THK|T)\.?[:=]?(\d{2,4})(?:MM)?\)?$")
+BAR_DETAIL_REACH = 25  # text heights around the head its bars are written in
+
+
+def _wall_bar_details(texts, claimed):
+    """One wall type drawn as a detail with its bars written out: "W1 벽체 배근도", "(Thk=200mm)",
+    "HD13@200(수직근)", "HD10@200(수평근)". Each bar goes to the nearest head over it."""
+    free = [(t, _key(t["text"])) for t in texts if id(t) not in claimed]
+    heads = [(t, m) for t, key in free if (m := BAR_DETAIL_HEAD.match(key)) and schedule_mark(m.group("mark"))]
+    values, used = {}, {}
+    for text, key in free if heads else ():
+        bar, thick = BAR_DETAIL_BAR.match(key), BAR_DETAIL_THK.match(key)
+        if not (bar or thick):
+            continue
+        near = [(abs(_center(text) - _center(head)) + head["y"] - text["y"], i) for i, (head, _m) in enumerate(heads)
+                if 0 < head["y"] - text["y"] <= BAR_DETAIL_REACH * head["h"]
+                and abs(_center(text) - _center(head)) <= BAR_DETAIL_REACH * head["h"]]
+        if not near:
+            continue
+        index = min(near)[1]
+        name = "thickness" if thick else "vertical_bar" if bar.group("way") in ("수직", "VER") else "horizontal_bar"
+        if name not in values.setdefault(index, {}):
+            values[index][name] = thick.group(1) if thick else bar.group("bar")
+            used.setdefault(index, []).append(text)
+    tables = []
+    for index, found in values.items():
+        if not (found.get("vertical_bar") and found.get("horizontal_bar")):
+            continue
+        claimed.update(id(t) for t in used[index] + [heads[index][0]])
+        tables.append({"mark": schedule_mark(heads[index][1].group("mark")), "category": "walls", "layout": "wall_bar_detail",
+                       "labels": {"vertical_bar": "수직근", "horizontal_bar": "수평근", "thickness": "THK"},
+                       "rows": [{"position": None, "levels_text": None, "levels": None, "values": found, "ditto": []}]})
+    return tables
+
+
 def read_tables(texts, foundation=False, dimensions=None):
     """Schedule tables of one frame. ``foundation``: the sheet is titled as foundations, so bar,
     direction and width columns of mat and wall footing tables are read too. ``dimensions``: the
@@ -877,6 +919,7 @@ def read_tables(texts, foundation=False, dimensions=None):
     tables = _header_tables(texts, claimed, foundation) + _label_column_tables(texts, claimed, foundation, dimensions)
     tables += _box_tables(texts, claimed)
     if not foundation:
+        tables += _wall_bar_details(texts, claimed)
         tables += _wall_detail_tables(texts, claimed)
         tables += _wall_section_tables(texts, claimed)
         tables += _unlabelled_beam_tables(texts, claimed)
@@ -887,7 +930,8 @@ def read_tables(texts, foundation=False, dimensions=None):
 
 NOTE_START = re.compile(r"^\s*(?:\d{1,2}\s*[.)]|[*※]|\(\d{1,2}\))")
 REFERENCE = re.compile(r"참\s*고|참\s*조|REFER|SEE\s", re.I)
-UNLABELLED = re.compile(r"미\s*표\s*기\s*(?P<word>[^:：]{1,12}?)\s*[:：]\s*(?P<mark>[A-Za-z][A-Za-z0-9\-]{0,10})")
+UNLABELLED = re.compile(r"(?:미\s*표\s*기|표\s*기\s*(?:하지|되지|가)?\s*(?:않은|없는))\s*(?P<word>[^:：]{1,12}?)\s*[:：]\s*"
+                        r"(?P<mark>(?:-?\d{1,2}(?=[A-Za-z]{1,4}\d))?[A-Za-z][A-Za-z0-9\-]{0,10})")  # "BS1", "1S1"
 
 
 def _next_line(texts, line, direction):
@@ -1067,7 +1111,7 @@ def read_sheet_content(texts, title, dimensions=None):
     grades = read_rebar_grades(texts)
     if grades:
         content["rebar_grades"] = grades
-    if SLAB_TITLE.search(_key(title)):
+    if SLAB_TITLE.search(_key(title)) or any(SLAB_CAPTION.match(_key(t.get("text"))) for t in texts):
         thickness = read_slab_thickness(texts)
         if thickness:
             content["slab_thickness"] = thickness
@@ -1075,6 +1119,7 @@ def read_sheet_content(texts, title, dimensions=None):
 
 
 SLAB_TITLE = re.compile(r"슬[래라]브|SLAB|데크|DECK")
+SLAB_CAPTION = re.compile(r"^슬[래라]브(일람표|리스트)|^SLAB(DATA)?(LIST|SCHEDULE)")
 SLAB_MARK = re.compile(r"^-?\d{0,2}[A-Z]{0,3}S\d{1,2}[A-Z]?$")
 THK_HEADER = re.compile(r"^(THK\.?|두께|THICKNESS)(\(MM\))?$")
 MARK_HEADER = re.compile(r"^(MARK|SLABNO\.?|부호|기호)$")

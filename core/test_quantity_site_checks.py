@@ -247,6 +247,12 @@ class SectionLevelTests(SimpleTestCase):
         self.assertEqual(elevations["3"], 18.5)
         self.assertEqual(round(elevations["14"] - elevations["13"], 2), 2.8)
 
+    def test_a_dimensioned_storey_beats_the_default_height(self):
+        heights = {"1": {"height_m": 2.85}, "3": {"height_m": 2.95}, "R": {"height_m": 0.9}}  # 0.9: a parapet
+        table = {"sections": {"101동": {"elevations": {"B1": 49.0}, "heights": heights}, "공통": {"elevations": {"GL": 54.0}}}}
+        elevations = fv._elevations(["B1", "1", "2", "3", "R", "PH"], table, "101동")
+        self.assertEqual([elevations[k] for k in ("B1", "1", "2", "3", "R", "PH")], [49.0, 54.0, 56.85, 59.7, 62.65, 65.5])
+
     def test_a_deck_under_sloping_ground_keeps_a_basement_height(self):
         table = {"sections": {"공통": {"elevations": {"B2": 1.1, "B1": 4.7, "1": 10.9}}}}
         elevations = fv._elevations(["B2", "B1", "R"], table, "지하주차장")

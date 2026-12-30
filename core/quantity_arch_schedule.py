@@ -36,6 +36,7 @@ MAX_TEXTS = 60000
 LETTERS = re.compile(r"^\s*([A-Z]{1,4}[WD])\s*$")
 SMALL = r"(\d{1,2}(?:\.\d{1,2})?)"
 SMALL_SIZE = re.compile(r"^\s*" + SMALL + r"\s*[xX×*]\s*" + SMALL + r"\s*$")
+METRE_SIZE = re.compile(r"^\s*(\d{1,2}\.\d{1,3})\s*[xX×*]\s*(\d{1,2}\.\d{1,3})\s*$")  # "3.83X3.5" in the circle of a numbered type
 METRES = re.compile(r"^\s*(\d\.\d{1,2})\s*$")
 LETTER_SIZE_KEY = re.compile(r"^([A-Z]{1,4})(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)$")
 BLOCK_SIZE = re.compile(r"(?<![A-Z])([A-Z]{1,4})[\s\-_]*W?(\d{3,4})(?!\d)")
@@ -220,13 +221,23 @@ def read_opening_schedule(texts, name=None):
     heights = sorted(h for *_rest, h in codes)
     unit = heights[len(heights) // 2]
     reach = lambda h: 60 * max(h, unit)
-    sizes, widths, heights_only, counts = [], [], [], []
+    sizes, widths, heights_only, counts, circled = [], [], [], [], []
     for text, x, y, _h in texts:
         size = SIZE.search(text)
         if size:
             w, h = _mm(size.group(1)), _mm(size.group(2))
             if 300 <= w <= 12000 and 300 <= h <= 6000:
                 sizes.append(((w, h), x, y))
+                continue
+        size = METRE_SIZE.match(text)
+        if size:
+            w, h = (int(round(float(v) * 1000)) for v in size.groups())
+            if 300 <= w <= 15000 and 300 <= h <= 6000:
+                near = min(range(len(codes)), key=lambda i: math.hypot(codes[i][1] - x, codes[i][2] - y))
+                if math.hypot(codes[near][1] - x, codes[near][2] - y) <= 4 * codes[near][3]:
+                    circled.append((near, (w, h)))  # written with the code, in one circle
+                else:
+                    sizes.append(((w, h), x, y))
                 continue
         only = WIDTH_ONLY.match(text)
         if only:
@@ -255,8 +266,11 @@ def read_opening_schedule(texts, name=None):
     def note(index, field, value):
         found.setdefault(codes[index][0], {}).setdefault(field, []).append(value)
 
+    for ci, size in circled:
+        note(ci, "size", size)
     for ci, ii in _pair(codes, sizes, reach).items():
-        note(ci, "size", sizes[ii][0])
+        if ci not in {i for i, _size in circled}:
+            note(ci, "size", sizes[ii][0])
     for ci, ii in _pair(codes, widths, reach).items():
         note(ci, "w", widths[ii][0])
     for ci, ii in _pair(codes, heights_only, reach).items():
@@ -278,12 +292,40 @@ def read_opening_schedule(texts, name=None):
                       "width": round(width / 1000.0, 3) if width else None,
                       "height": round(height / 1000.0, 3) if height else None,
                       "count": count[0][0] if count else None, "sheet": name}
+        listed = sorted(set(got.get("size") or []))
+        if len(listed) > 1:  # two buildings' schedules in one file, each with its own SSD-1
+            types[key]["sizes"] = [[round(w / 1000.0, 3), round(h / 1000.0, 3)] for w, h in listed]
     return {"types": types}
 
 
 def merge(schedules):
     """One schedule from several sheets: a type keeps the first sheet's size; counts add up only
-    when the sheets are different (a type listed on two sheets is not counted twice)."""
+    when the sheets are different (a type listed on two sheets is not counted twice). The sheets of
+    a small building of its own ("203동 관리사무소") are kept apart too, under "facilities": its AW-1 is
+    not the towers' AW-1, and theirs comes first in the site's."""
+    from .quantity_facilities import facility_of
+    schedules = [s for s in schedules if s.get("types")]
+    sheet_of = lambda schedule: next((t["sheet"] for t in schedule["types"].values() if t.get("sheet")), None)
+    apart = [s for s in schedules if facility_of(sheet_of(s))]
+    out = _merged([s for s in schedules if not any(s is a for a in apart)] + apart)
+    own = {}
+    for schedule in apart:
+        own.setdefault(sheet_of(schedule), []).append(schedule)
+    return dict({"types": out}, **({"facilities": {sheet: _merged(found) for sheet, found in own.items()}} if own else {}))
+
+
+def types_for(schedule, building, facility=None):
+    """The schedule's types as one building reads them: a facility's own sheets first, else the
+    site's. ``facility``: what a building named by its number alone is, when its drawings say so."""
+    from .quantity_facilities import own_files, split_name
+    types, apart = (schedule or {}).get("types") or {}, (schedule or {}).get("facilities") or {}
+    number, named = split_name(building)
+    facility = named or facility
+    own = own_files(apart, number, facility) if facility and apart else []
+    return _merged([{"types": apart[sheet]} for sheet in own]) if own else types
+
+
+def _merged(schedules):
     out = {}
     for schedule in schedules:
         for key, item in (schedule.get("types") or {}).items():
@@ -294,7 +336,7 @@ def merge(schedules):
             for field in ("width", "height", "count"):
                 if have.get(field) is None and item.get(field) is not None:
                     have[field] = item[field]
-    return {"types": out}
+    return out
 
 
 def is_schedule_title(text):

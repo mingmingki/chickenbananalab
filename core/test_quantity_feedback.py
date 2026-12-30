@@ -87,6 +87,7 @@ class ScheduleSheetTests(SimpleTestCase):
     def test_sheet_issues(self):
         links = links_with([], [], issues=[{"reason": "cad_duplicate_number", "drawing_number": "S-111", "count": 2},
                                            {"reason": "cad_sheet_unidentified", "file": "x/S-101~112 평면도.dwg"},
+                                           {"reason": "cad_sheet_unidentified", "file": "x/XREF-평면도.dwg"},  # an xref has no title block
                                            {"reason": "cad_sheet_not_in_index", "drawing_number": "S-999", "file": "a.dwg"},
                                            {"reason": "drawing_index_unread", "prefix": "S"}])
         by_id = {i["id"]: i for i in qf.sheet_items(links)}
@@ -121,9 +122,10 @@ class MemberTests(SimpleTestCase):
         self.assertEqual(item["level"], "missing")
         self.assertIn("기둥 8개", item["impact"])
 
-    def test_bar_texts_read_as_marks_are_not_marks(self):
+    def test_bar_texts_and_marks_a_note_names_for_the_rest_are_not_missing(self):
         links = links_with([plan("S-201", "기둥 일람표", "schedule")],
                            [dict(mark("columns", "4-UHD22"), flags=["defined_not_on_plans"], occurrences=[]),
+                            dict(mark("slabs", "1S1"), flags=["defined_not_on_plans", "unlabelled_default_on_plans"], occurrences=[]),
                             dict(mark("beams", "G9"), flags=["defined_not_on_plans"], occurrences=[])])
         item = {i["id"]: i for i in qf.member_items(links, {}, None)}["marks:listed_only"]
         self.assertEqual(item["examples"], ["보 G9"])

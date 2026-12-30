@@ -440,9 +440,16 @@ OPENING_LAYERS = 2
 OPENING_MIN_M, OPENING_MAX_M = 0.5, 5.0
 
 
-def wall_pieces(walls):
+def _on_column(x, y, cols, reach=0.15):
+    return any(min(p[0] for p in c) - reach <= x <= max(p[0] for p in c) + reach
+               and min(p[1] for p in c) - reach <= y <= max(p[1] for p in c) + reach for c in cols or () if len(c) >= 3)
+
+
+def wall_pieces(walls, cols=(), gaps=(), ends=None):
     """(pieces [(length m, thickness m)], openings [width m]) of a plan's wall face lines: faces
-    paired into straight pieces; a gap of 0.5–5 m between two pieces on one line is an opening."""
+    paired into straight pieces; a gap of 0.5–5 m between two pieces on one line is an opening,
+    unless a column stands in it or it is one of the measured openings of the outer walls
+    (``gaps``). ``ends`` collects the free ends of each piece (0–2): not those at a column."""
     from . import quantity_geometry as geometry
     segments = [(w[0] * 1000, w[1] * 1000, w[2] * 1000, w[3] * 1000) for w in walls or []]
     if not segments:
@@ -452,29 +459,41 @@ def wall_pieces(walls):
     for p in found:
         lines[(round(p["angle"]) % 180, round(p["offset"] / 60), round(p["width"] / 40))].append(p)
     openings = []
+
+    def point(p, t):  # m, on the middle line of the piece
+        c, s = math.cos(math.radians(p["angle"])), math.sin(math.radians(p["angle"]))
+        return (t * c - p["offset"] * s) / 1000.0, (t * s + p["offset"] * c) / 1000.0
     for row in lines.values():
         row.sort(key=lambda p: p["t1"])
         for a, b in zip(row, row[1:]):
             gap = (b["t1"] - a["t2"]) / 1000.0
             if OPENING_MIN_M <= gap <= OPENING_MAX_M:
+                x, y = point(a, (a["t2"] + b["t1"]) / 2)
+                if _on_column(x, y, cols, 0.0) or any(
+                        math.hypot((g[0] + g[2]) / 2 - x, (g[1] + g[3]) / 2 - y) <= 0.4 for g in gaps or ()):
+                    continue
                 openings.append(gap)
+    if ends is not None:
+        ends.extend(sum(1 for t in (p["t1"], p["t2"]) if not _on_column(*point(p, t), cols)) for p in found)
     return [((p["t2"] - p["t1"]) / 1000.0, p["width"] / 1000.0) for p in found], openings
 
 
-def _wall_details(tally, walls, height, vertical, horizontal, measure=None):
-    """Standard end and opening bars of one storey's walls; returns (pieces, openings) counted."""
-    pieces, openings = wall_pieces(walls)
+def _wall_details(tally, walls, height, vertical, horizontal, measure=None, cols=(), gaps=()):
+    """Standard end and opening bars of one storey's walls; returns (pieces, openings) counted. A
+    wall running into a column has no end there: its bars are anchored in the column."""
+    ends = []
+    pieces, openings = wall_pieces(walls, cols, gaps if measure else (), ends)
     windows = int((measure or {}).get("window_gap_count") or 0)
     if windows:
         width = float((measure or {}).get("window_gaps") or 0) / windows
         openings = openings + [width] * windows
     h, v = _spaced(horizontal), _spaced(vertical)
     if h:
-        ends = 2 * tally.anchor(h[0], "전단벽", hook=False)
+        legs = 2 * tally.anchor(h[0], "전단벽", hook=False)
         rows = qc._spacing_bar_count(height, h[1])
-        tally.add("opening", horizontal, h[0], sum(rows * (2 * t + 2 * ends) for _length, t in pieces))
+        tally.add("opening", horizontal, h[0], sum(rows * (t + legs) * free for (_length, t), free in zip(pieces, ends)))
     if v:
-        tally.add("opening", vertical, v[0], len(pieces) * END_VERTICAL_BARS * (height + tally.lap(v[0], "전단벽")))
+        tally.add("opening", vertical, v[0], sum(ends) / 2 * END_VERTICAL_BARS * (height + tally.lap(v[0], "전단벽")))
     if openings:
         dia = int(OPENING_BAR[1:])
         bars = OPENING_BARS * 2 * OPENING_LAYERS  # two sides (or above and below) at both faces
@@ -557,11 +576,15 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
     takeoff = takeoff or ft.build_takeoff(model, links, edits=edits, overrides=overrides, learned=learned)
     beam_depth = float((takeoff.get("assumptions") or {}).get("beam_depth_default") or ft.BEAM_DEPTH_DEFAULT)
     rows_by = {(b.get("name"), r.get("key")): r for b in takeoff.get("buildings") or [] for r in b.get("rows") or []}
-    project_walls = _project_wall_rows(links)
-    typical_column = _typical_column(links)
-    noted_mark, noted_rows = _noted_wall_rows(links)
+    from .quantity_member_links import own_links
+    project_links, read_for = links, None
     out_buildings, overall = [], defaultdict(float)
     for building in (model or {}).get("buildings") or []:
+        links = own_links(project_links, building) if project_links else project_links
+        if read_for is None or links is not read_for[0]:
+            project_walls, typical_column, (noted_mark, noted_rows) = (_project_wall_rows(links), _typical_column(links),
+                                                                       _noted_wall_rows(links))
+            read_for = (links,)
         name, plans, levels = building.get("name"), building.get("plans") or [], building.get("levels") or []
         rows = []
         ft_row = rows_by.get((name, "FT"))
@@ -667,9 +690,10 @@ def build_rebar(model, links=None, takeoff=None, general_spec=None, edits=None, 
                           else "다른 현장에서 정한 미표기 벽 배근" if wall_from == "learned" else "미표기 벽 기본 배근")
                 tally.note(f"부호 없는 벽 {rest_length:.0f}m는 {source}({vertical}·{horizontal})으로 봤어요")
             pieces = opened = 0
-            if extras["opening"]:
+            if extras["opening"] and not level.get("open_roof"):  # parapets have no openings and no such ends
                 pieces, opened = _wall_details(tally, vplan.get("walls"), height, vertical, horizontal,
-                                               vplan.get("measure") if ft._storey_kind(key) != "basement" else None)
+                                               vplan.get("measure") if ft._storey_kind(key) != "basement" else None,
+                                               vplan.get("cols"), vplan.get("gaps"))
                 if not pieces:
                     opened = _openings(tally, vplan.get("measure"), height, horizontal, thickness) if ft._storey_kind(key) != "basement" else 0
             if pieces or opened:
@@ -942,6 +966,24 @@ def _wall_footing_bars(tally, strip, used=None):
                      "기초 일람표의 줄기초 행에 배근이 있으면 그 값을 써요", None, False))
 
 
+def _frame_bars(tally, frame, links, name, used):
+    """The beams and the slab of the ground floor beside the mat (quantity_floor_takeoff._floor_off_mat)."""
+    from . import quantity_floor_takeoff as ft
+    for beam in (ft.beam_members(links, frame["beams_from"]) or {}).get("beams") or []:
+        rows = _rows_of(links, "beams", beam["mark"], beam.get("rows")) if beam.get("mark") else []
+        before = tally.total()
+        _beam(tally, rows or [{"values": DEFAULTS["beam"]}], beam["length"], beam["b"], beam["h"] or ft.BEAM_DEPTH_DEFAULT)
+        if not rows:
+            used.append(("beam_bars", "부호 없는 보 배근", "3-D19 상·하부, D10@200 늑근", tally.total() - before,
+                         "보 부호와 일람표가 연결되면 그 배근을 써요", None, False))
+    mix = _slab_mix(links, name, frame) or [(1.0, [DEFAULTS["slab"][0]] * 4)]
+    for share, texts, *_mark in mix:
+        for text in texts:
+            bar = _spaced(text)
+            if bar:
+                tally.add("slab", text, bar[0], frame["area"] * share / bar[1])
+
+
 def _foundation_rebar(row, links, name, general_spec, overall, chairs_on=True, assumed=None, overrides=None, learned=None):
     """Mat bars (the foundation schedule's rows when its mats are linked, else the foundation plan
     text, else the default; layers × ways at the spacing over the area, laps every stock length),
@@ -996,6 +1038,8 @@ def _foundation_rebar(row, links, name, general_spec, overall, chairs_on=True, a
         tally.note(f"고임철근(우마) D16 {chairs}개를 1.5m 간격으로 넣었어요")
     for strip in info.get("wall_footings") or []:
         _wall_footing_bars(tally, strip, used)
+    if info.get("frame"):
+        _frame_bars(tally, info["frame"], links, name, used)
     guessed = []
     for foot in info.get("footings") or []:
         bars = foot.get("bars") or {}
@@ -1056,25 +1100,58 @@ def _slab_texts(values):
     return tuple(texts)
 
 
+def _slab_row(links, mark, levels):
+    """The schedule values of a slab mark: of its entries the one listed for the storey ("RS1" for
+    the roof, "1S1" for the ground floor), and a mark a plan writes with its prefix ("표기하지 않은
+    슬래브 : RS1") finds the entry the list files under the bare one."""
+    own, prefixed = [], []
+    for item in (links or {}).get("marks") or []:
+        if item.get("category") == "slabs":
+            for spec in item.get("specs") or []:
+                if item.get("mark") == mark:
+                    own.append(spec)
+                elif spec.get("schedule_mark") == mark:
+                    prefixed.append(spec)
+    pool = (links or {}).get("schedule_rows") or []
+    order = list(reversed(levels))  # a deck's roof is the ground floor of its schedules ("1S1") before a roof
+
+    def rank(spec):
+        named = spec.get("levels") or []
+        return min([order.index(level) for level in named if level in order] or [len(order) if not named else len(order) + 1])
+    for spec in sorted(own or prefixed, key=rank):
+        index = spec.get("rows")
+        rows = pool[index] if isinstance(index, int) and 0 <= index < len(pool) else index
+        if isinstance(rows, list) and rows:
+            return (_row_for_level(rows, levels[0] if levels else "") or {}).get("values") or {}
+    return {}
+
+
 def _slab_mix(links, building, above):
     """[(share, bar texts, mark)] of the slab marks labelled on the plan above that have schedule
     rows, by their label count, most used first."""
-    found, marks = Counter(), {}
+    found, marks, defaults = Counter(), {}, []
     wanted = _plans_of(links, building, above.get("sheet"), above.get("key"))
     if not wanted:
         return []
+    from .quantity_floor_takeoff import level_aliases
+    levels = level_aliases(links, building, above.get("key") or "")
     for item in (links or {}).get("marks") or []:
         if item.get("category") != "slabs":
             continue
         count = sum(o.get("count") or 1 for o in (item.get("typical_plans") or []) + (item.get("occurrences") or [])
                     if o.get("plan") in wanted)
+        if not count and any(d.get("plan") in wanted for d in item.get("unlabelled_default_plans") or []):
+            defaults.append(item.get("mark"))  # "표기하지 않은 슬래브 : RS1"
         if not count:
             continue
-        row = _row_for_level(_rows_of(links, "slabs", item.get("mark")), above.get("key") or "")
-        texts = _slab_texts((row or {}).get("values") or {})
+        texts = _slab_texts(_slab_row(links, item.get("mark"), levels))
         if texts:
             found[texts] += count
             marks.setdefault(texts, item.get("mark"))
+    for mark in defaults if not found else ():  # no panel carries a mark: the plan's own default
+        texts = _slab_texts(_slab_row(links, mark, levels))
+        if texts:
+            return [(1.0, texts, mark)]
     total = sum(found.values())
     return [(count / total, texts, marks[texts]) for texts, count in found.most_common()] if total else []
 

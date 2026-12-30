@@ -121,7 +121,7 @@ def _subcolumns(texts, head_y, head_h, order, left, right):
     and a group column (층별 / 구분 beside a 실명 column: None) left of the finishes. [] for a table
     with one header line (each finish column is then read whole)."""
     low, high = head_y - 4.5 * head_h, head_y - 0.5 * head_h
-    subs = [(t, x) for t, x, y, _h in texts if low < y < high and left <= x < right and (SUBHEAD.match(t) or header_kind(t) == "height")]
+    subs = [(t, x) for t, x, y, _h in texts if low < y < high and left <= x < right and (SUBHEAD.match(t) or header_kind(t) in ("height", "base"))]
     if not any(SUB_FINISH.match(t) for t, _x in subs):
         return []
     spans = sorted(order, key=lambda item: item[1])  # the first header line's columns, left to right
@@ -133,8 +133,8 @@ def _subcolumns(texts, head_y, head_h, order, left, right):
     for text, x in subs:
         kind = spans[parent(x)][0]
         covered.add(parent(x))
-        if header_kind(text) == "height":
-            out.append((x, "height"))
+        if header_kind(text) in ("height", "base"):  # 천장고, or 걸레받이 beside the walls' 바탕 and 마감
+            out.append((x, header_kind(text)))
         elif SUB_FINISH.match(text) and kind in FINISH_COLUMNS:
             out.append((x, kind))
         elif SUB_BASE.match(text) and kind in FINISH_COLUMNS:
@@ -216,12 +216,19 @@ def merge(schedules):
 
 
 def match(schedule, names):
-    """The schedule row for a plan room named ``names`` (the first name the schedule knows), else None."""
+    """The schedule row for a plan room named ``names``: the first name the schedule knows, else the
+    row a name ends with ("장애인화장실" is finished like 화장실); None without one."""
     rooms = (schedule or {}).get("rooms") or {}
-    for name in names or ():
-        for key in room_keys(name):
-            if key in rooms:
-                return rooms[key]
+    keys = [key for name in names or () for key in room_keys(name)]
+    for key in keys:
+        if key in rooms:
+            return rooms[key]
+    for key in keys:
+        if key + "실" in rooms:  # "MDF" on the plan, MDF실 in the schedule
+            return rooms[key + "실"]
+        ends = [row for row in rooms if len(row) >= 2 and key.endswith(row)]
+        if ends:
+            return rooms[max(ends, key=len)]
     return None
 
 

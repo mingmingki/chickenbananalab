@@ -65,10 +65,21 @@ def _block_items(doc, name, cache, depth=0):
     return rows
 
 
+def multiline_lines(entity):
+    """The straight lines an MLINE (다중선) draws: some offices draw every beam and wall as one, its
+    two edges a single object. [] when it cannot be opened."""
+    try:
+        return [line for line in entity.virtual_entities() if line.dxftype() == "LINE"]
+    except Exception:
+        return []
+
+
 def _entity_items(entity):
-    """[(layer, [(x, y), ...])] polylines of a LINE or LWPOLYLINE in its own coordinates."""
+    """[(layer, [(x, y), ...])] polylines of a LINE, LWPOLYLINE or MLINE in its own coordinates."""
     kind = entity.dxftype()
     layer = entity.dxf.get("layer", "")
+    if kind == "MLINE":
+        return [(layer, points) for line in multiline_lines(entity) for _l, points in _entity_items(line)]
     if kind == "LINE":
         a, b = entity.dxf.start, entity.dxf.end
         return [(layer, [(float(a.x), float(a.y)), (float(b.x), float(b.y))])]
@@ -332,7 +343,9 @@ def _label_points(labels, paths):
     rows = []
     for label in labels:
         h = float(label.get("h") or 300.0)
-        anchor = (label["x"] + 0.4 * h * len(label["text"]), label["y"] + 0.5 * h)
+        turn = math.radians(float(label.get("turn") or 0.0))  # a label written along its beam, up the sheet
+        along, up = 0.4 * h * len(label["text"]), 0.5 * h
+        anchor = (label["x"] + along * math.cos(turn) - up * math.sin(turn), label["y"] + along * math.sin(turn) + up * math.cos(turn))
         reach = max(4 * h, 800.0)
         targets, extents = [], []
         for points in paths:
@@ -341,7 +354,11 @@ def _label_points(labels, paths):
                     targets.append(other)
                     if len(points) == 2 and math.hypot(other[0] - end[0], other[1] - end[1]) >= 1500:
                         extents.append((points[0], points[1]))
-        rows.append({"mark": label["mark"], "anchor": anchor, "targets": targets, "extents": extents})
+        rows.append({"mark": label["mark"], "anchor": anchor, "targets": targets, "extents": extents,
+                     "angle": float(label.get("turn") or 0.0) % 180.0})
+    if not any(row["angle"] for row in rows):
+        for row in rows:
+            row["angle"] = None  # every label is written level here, whatever its member's direction
     return rows
 
 
@@ -367,7 +384,10 @@ def _claims(run, points, reach):
         along = ax * ux + ay * uy
         distance = abs(ax * nx + ay * ny - run["offset"])
         if run["t1"] - 300 <= along <= run["t2"] + 300 and distance <= reach:
-            found.append((2 + distance / reach, along, point["mark"]))
+            # where labels are written along their members, one written across a run is the crossing
+            # member's: it names this run only when nothing else does
+            across = point.get("angle") is not None and _angle_diff(point["angle"], run["angle"]) > 30.0
+            found.append((2 + distance / reach + (1.0 if across else 0.0), along, point["mark"]))
     return found
 
 

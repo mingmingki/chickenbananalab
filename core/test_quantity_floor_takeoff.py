@@ -124,7 +124,7 @@ class PlanModelTests(SimpleTestCase):
     def test_plans_drawn_apart_in_one_frame_are_measured_one_by_one(self):
         lines = [list(s) for s in box(0, 0, 10, 8) + box(30, 0, 34, 4)]
         lines += [[0, 4, 10, 4]] * 10 + [[30, 2, 34, 2]] * 10  # enough lines to count as plans
-        self.assertEqual([round(a) for a in fv._separate_slabs(lines)], [84, 18])
+        self.assertEqual([round(a) for a in fv._separate_slabs(lines)], [80, 16])
 
 
 def plan(slab_area, area, faces=100.0, outside=40.0, outline=20.0, approximate=False, openings=(), stairs=(), sub=None):

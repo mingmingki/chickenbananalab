@@ -44,6 +44,8 @@ _LAYER_RULES = (
 _PLAN_EXCLUDE = re.compile(r"배근|일람|상세|단면|입면|창호|방화|동선|장애인|배치|구적|위치|결정|단열|방수|결로|코아|코어|"
                            r"확대|면적|성능|마감|안내|계획도|조경")
 _SHEET_FILE = re.compile(r"^[A-Z]{1,2}[-_ ]?\d", re.I)
+_SHEET_NUMBER = re.compile(r"^\s*[A-Z]{1,3}[-_]\d{2,4}(?:[~\-]\d+)?[\s_.]+(?=\S)", re.I)
+_FOUNDATION_PLAN = re.compile(r"기초(바닥|및주심|및지중보)?평면")  # not a "기초바닥 영구배수 평면도", which is of the drains
 MAX_SUBPATHS_PER_VIEW = 60000
 MAX_OTHER_SUBPATHS = 5000  # unclassified lines shown faintly on structural plans, to trace a missed member
 MIN_OTHER_MM = 150.0      # shorter unclassified lines (hatching, symbols) are left out
@@ -85,6 +87,24 @@ def _layer_rule(layer):
     return None
 
 
+# names an office gives the walls and windows of its architectural drawings; read there only: on a
+# structural sheet the same letters are a detail's outline or a member's bars
+_ARCH_LAYERS = (
+    ("frame", re.compile(r"^con([-_ ]|$)", re.I)),       # "CON", "CON-지하주차장"
+    ("masonry", re.compile(r"^bw\d{0,2}$", re.I)),        # brick wall
+    ("opening", re.compile(r"^(wd|wid|dor)([-_ ]|$)|^w-(fr|gl)$", re.I)),
+)
+
+
+def arch_layer_category(layer):
+    """layer_category of an architectural drawing's layer: also by its office's short names."""
+    rule = _layer_rule(layer)
+    if rule:
+        return None if rule == "skip" else rule
+    base = re.split(r"\$\d+\$", _nfc(layer).split("|")[-1])[-1].strip()
+    return next((name for name, short in _ARCH_LAYERS if short.search(base)), None)
+
+
 def plan_key(name, row):
     """Stable id of one plan frame of one file: links its picture, its 3D storey and people's fixes."""
     import hashlib
@@ -102,6 +122,9 @@ FACILITY_NAME = re.compile(r"관리사무소|관리동|경로당|커뮤니티|�
                            r"피트니스|휘트니스|독서실|경비실|상가|복리")
 
 
+_WHOLE_PLAN = re.compile(r"^(?:\d{3,4}동)?(?:(?:및|,|·)?(?:" + FACILITY_NAME.pattern + r")(?:시설)?)+(?:건축)?평면도$")
+
+
 def _facility_name(raw):
     """'관리사무소 및 경로당 1층 구조평면도' → '관리사무소 및 경로당' (the floor and sheet words left out)."""
     name = re.sub(r"\(.*?\)|(구조)?평면도|구조도|지하\s*\d+\s*층|지상\s*\d+\s*층|\d+\s*층|PIT\s*층|피트\s*층|"
@@ -113,9 +136,9 @@ def _facility_name(raw):
 def floor_of(title):
     """{building, floor, group, order, discipline} from a sheet title such as
     '101동 지하 2층 평면도', '지하2층 지하주차장 평면도' or '66A형 단위세대 평면도 (확장형)'."""
-    raw = _nfc(title)
+    raw = _SHEET_NUMBER.sub("", _nfc(title))  # "S-102 101동 …" is not of a building 2101동
     text = re.sub(r"\s+", "", raw)
-    discipline = "struct" if "구조" in text else "arch"
+    discipline = "struct" if "구조" in text or "주심도" in text or _FOUNDATION_PLAN.search(text) else "arch"
     building = None
     match = re.search(r"(\d{3,4})동", text)
     if match:
@@ -165,6 +188,8 @@ def floor_of(title):
     if "기준층" in text:
         return {"building": building or "기타", "floor": "기준층", "group": "ground", "order": 50,
                 "discipline": discipline}
+    if _WHOLE_PLAN.match(text):  # "301동 근린생활시설 평면도": the only floor of a one-storey building
+        return {"building": building, "floor": "1층", "group": "ground", "order": 1, "discipline": discipline, "whole": True}
     return {"building": building or "기타", "floor": raw.replace("평면도", "").strip() or "평면",
             "group": "other", "order": 950, "discipline": discipline}
 
@@ -186,6 +211,81 @@ def is_plan_file(name):
     """A sheet-set file worth converting for plans (by its name, before it is read)."""
     text = re.sub(r"\s+", "", _nfc(os.path.basename(name)))
     return bool(_SHEET_FILE.match(text)) and "평면도" in text and not _PLAN_EXCLUDE.search(text)
+
+
+# what a file name says when its drawings hold no plans of their own, or none that can be measured
+_NO_PLAN_FILE = re.compile(r"표지|목록|목차|개요|일반사항|조감|투시|사진|위치|지적|법규|교통|내역|계산서|계획서|시방|단위세대|"
+                           r"입면|창호|전개|부분도|잡상세|INDEX|LIST|COVER", re.I)
+_XREF_NAME = re.compile(r"^(xr(ef)?|x)[-_ ]", re.I)
+MAX_UNSURE_FILES = 12
+
+
+def may_hold_plans(name):
+    """A drawing set named only by what it is of ("301동 근생 구조도", "근린생활시설"): the plans of a
+    small building, its sections and schedules often share one file, and only the sheet titles
+    inside tell. Such a file is opened and asked (``holds_plans``)."""
+    base = _nfc(os.path.basename(name))
+    text = re.sub(r"\s+", "", base)
+    if is_plan_file(name) or _XREF_NAME.match(base) or is_form_key(_key(base)):
+        return False
+    return not _NO_PLAN_FILE.search(text) and not _PLAN_EXCLUDE.search(text)
+
+
+def plan_files(names):
+    """(files that are plans by their names, files to open and ask) of one upload. A structural set
+    is always asked, beside the site's framing plans only one named after a building. Architectural
+    sets are asked only when no architectural plan is there by its name (a site's facility sheets
+    repeat rooms its floor plans already draw) or for a small building whose structural set is there
+    too (its sections and windows are nowhere else), and files without a sheet number only when
+    nothing else is a plan (they are usually xrefs)."""
+    from .quantity_facilities import facility_of
+    names = list(names)
+    named = [n for n in names if is_plan_file(n)]
+    unsure = [n for n in names if may_hold_plans(n)]
+    if any(_is_structural_file(n) for n in named):
+        # beside a site's framing plans only the sets of its other buildings: a "지하주차장 주심도" labels
+        # the columns of floors they draw already, a gate or a fence ("문주 구조도") is no building
+        unsure = [n for n in unsure if not _is_structural_file(n) or "주심도" not in _nfc(n)
+                  and (facility_of(n) or re.search(r"\d{3,4}\s*동", _nfc(os.path.basename(n))))]
+    asked = [n for n in unsure if _is_structural_file(n) and _SHEET_FILE.match(_nfc(os.path.basename(n)))]
+    if not any(not _is_structural_file(n) for n in named):
+        asked += [n for n in unsure if n not in asked and _SHEET_FILE.match(_nfc(os.path.basename(n)))]
+    else:
+        framed = {found[0] for found in map(facility_of, asked) if found}
+        asked += [n for n in unsure if n not in asked and _SHEET_FILE.match(_nfc(os.path.basename(n))) and (facility_of(n) or ("",))[0] in framed]
+    if not named and not any(_is_structural_file(n) for n in asked):
+        asked += [n for n in unsure if n not in asked]
+    order = {name: i for i, name in enumerate(names)}
+    # structural sets first: the takeoff needs them
+    asked.sort(key=lambda n: (0 if _is_structural_file(n) else 1, order[n]))
+    return named, asked[:MAX_UNSURE_FILES]
+
+
+_DXF_TEXT = re.compile(r"\n[ \t]*1[ \t]*\r?\n([^\r\n]{2,120})")
+_LEVEL_TITLE = re.compile(r"(단면도|입면도)\s*[\d\-()A-Z']*\s*$")
+
+
+def sheet_kinds(dxf_text):
+    """{"plan", "level", "openings", "finish"} a drawing holds, by the titles written in it: floor
+    plans, sections or elevations of the building (not of a detail), the window and door schedule
+    and the finish schedule."""
+    found = set()
+    for match in _DXF_TEXT.finditer(dxf_text):
+        text = _nfc(match.group(1)).strip()
+        if len(text) > 60 or not ("도" in text or "표" in text):
+            continue
+        compact = re.sub(r"\s+", "", text)
+        if "창호일람" in compact or "창호표" in compact:
+            found.add("openings")
+        elif "마감표" in compact and not CAPTION_REFERENCE.search(text):
+            found.add("finish")
+        if is_plan_title(text) and not CAPTION_REFERENCE.search(text):
+            found.add("plan")
+        elif _LEVEL_TITLE.search(text) and not LEVEL_FILE_EXCLUDE.search(text) and "부분" not in text:
+            found.add("level")
+        if len(found) == 4:
+            break
+    return found
 
 
 def is_reference_file(name):
@@ -263,6 +363,7 @@ def _walk(doc, entities, matrix, inherit, xrefs, out, depth=0, classify=None, de
     flattened, which is most of a site-wide xref inserted once per sheet."""
     from ezdxf import path as ezpath
     from ezdxf.math import Matrix44
+    from .quantity_geometry import multiline_lines
     for entity in entities:
         kind = entity.dxftype()
         layer = entity.dxf.get("layer", "0")
@@ -294,6 +395,9 @@ def _walk(doc, entities, matrix, inherit, xrefs, out, depth=0, classify=None, de
             if clip:
                 polygon, inverted = clip
                 out.extend(item for item in target_out if _kept_by_clip(item, polygon, inverted))
+            continue
+        if kind == "MLINE":  # a beam or a wall drawn as one object: its edges are plain lines
+            _walk(doc, multiline_lines(entity), matrix, inherit, xrefs, out, depth, classify, describe, kinds, limit)
             continue
         if kind not in (kinds or ("LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "ELLIPSE", "SPLINE")):
             continue
@@ -508,27 +612,32 @@ class _Segments:
 
 
 class LeftOut:
-    """The member lines left out of one structural frame: why(segment) → "person", "table" or None."""
+    """The member lines left out of one structural frame: why(segment) → "person", "table",
+    "detail", "neighbour" or None."""
 
-    def __init__(self, stray=(), erase=(), keep=(), table=()):
+    def __init__(self, stray=(), erase=(), keep=(), table=(), detail=(), neighbour=()):
         self.stray, self.erase, self.keep = _Segments(stray), _Segments(erase), _Segments(keep)
-        self.table = _Segments(table)
+        self.drawn = {"table": _Segments(table), "detail": _Segments(detail), "neighbour": _Segments(neighbour)}
 
     @classmethod
-    def find(cls, paths, box, lines=None, frame_drawn=True):
+    def find(cls, paths, box, lines=None, frame_drawn=True, detail=(), neighbour=()):
+        """``detail``, ``neighbour``: segments of a part section in the frame and of the building next
+        door (quantity_plan_parts), frame-local like the rest."""
         lines = lines if isinstance(lines, dict) else {}
         return cls(_stray_segments(paths, box, outside=frame_drawn), _clean_segments(lines.get("erase")),
-                   _clean_segments(lines.get("keep")), _table_segments(paths, box))
+                   _clean_segments(lines.get("keep")), _table_segments(paths, box), detail, neighbour)
 
     def why(self, x0, y0, x1, y1):
-        """Why a segment is left out ("person", "table": the rows of a table drawn on a member
-        layer), or None: suspects stay in."""
+        """Why a segment is left out ("person", "table": the rows of a table drawn on a member layer,
+        "detail": a part section beside the plan, "neighbour": the building next door), or None:
+        suspects stay in."""
         if self.keep.has(x0, y0, x1, y1):
             return None
         if self.erase.has(x0, y0, x1, y1):
             return "person"
-        if self.table.has(x0, y0, x1, y1):
-            return "table"
+        for why, segments in self.drawn.items():
+            if segments.has(x0, y0, x1, y1):
+                return why
         return None
 
     def suspect(self, x0, y0, x1, y1):
@@ -852,22 +961,33 @@ VIEW_OF_ROLE = {"wall": "frame", "column": "frame", "beam": "beam"}
 OPENING_BLOCK_NAME = re.compile(r"DOOR|WINDOW|WIN[-_ ]|창호|^창|^문", re.I)
 
 
-def _is_opening_insert(layer, name):
+def _is_opening_insert(layer, name, category=layer_category):
     """A window or door insert: on a window/door layer, or named like one."""
-    return layer_category(layer) == "opening" or bool(OPENING_BLOCK_NAME.search(_nfc(name)))
+    return category(layer) == "opening" or bool(OPENING_BLOCK_NAME.search(_nfc(name)))
 
 
-def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out=None):
+def _split_whole(row, captions, paths):
+    """The plans of a one-storey building's architectural sheet, each under its own caption (the
+    floor plan over the roof plan): split_frame on the lines of its walls, windows and doors."""
+    if not any(floor_of(caption["text"]).get("whole") for caption in captions):
+        return [row]
+    drawn = [p for p in paths if (p[0][0] if isinstance(p[0], tuple) else p[0]) not in ("other", "beam")]
+    return split_frame(row, captions, drawn)
+
+
+def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out=None, captions_for=None):
     """Views of one drawing's plan frames; `xrefs` maps reference keys to loaded documents.
     ``roles`` (layer → member role, read from the drawing) colours the structural members of an
     office whose layer names the name rules do not know. ``left_out_for(row)``: the LeftOut of a
-    structural frame (stray and erased lines, drawn dashed apart from the members)."""
+    structural frame (stray and erased lines, drawn dashed apart from the members).
+    ``captions_for(row)``: the plan captions inside an architectural frame (frame_captions)."""
     from ezdxf.math import Matrix44
     plans = [row for row in rows if row.get("frame_bbox") and is_plan_title(row.get("drawing_title"))]
     if not plans:
         return []
     from . import quantity_layer_roles as layer_roles
     with_other = any(floor_of(row.get("drawing_title"))["discipline"] == "struct" for row in plans)
+    category_of = layer_category if with_other else arch_layer_category
 
     known = {}
 
@@ -879,7 +999,7 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out
     def _classify(layer):
         base = _nfc(layer).split("|")[-1]
         role = (roles or {}).get(base)
-        category = VIEW_OF_ROLE.get(role) if role else layer_category(layer)
+        category = VIEW_OF_ROLE.get(role) if role else category_of(layer)
         if category is None:
             # not a member as read: shown faintly on structural plans (a missed beam can be traced),
             # measured on architectural ones (a wall layer no rule knows is asked about), except
@@ -908,18 +1028,29 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out
         for row in whole:
             row["frame_bbox"] = [round(v, 3) for v in box]
             row["frame_estimated"] = True  # the drawn extent, not a drawn frame: lines may run past it
+    if captions_for:
+        split = []
+        for row in plans:
+            try:
+                split.extend([row] if floor_of(row["drawing_title"])["discipline"] == "struct" else _split_whole(row, captions_for(row), paths))
+            except Exception:  # the sheet is then one plan, as titled
+                logger.warning("arch_split_failed file=%s", name, exc_info=True)
+                split.append(row)
+        plans = split
     # architectural frames also get their measures: walls by material, windows and doors
     arch_rows = [row for row in plans if floor_of(row["drawing_title"])["discipline"] != "struct"]
-    inserts, tags, names = [], [], []
+    inserts, tags, names, printed = [], [], [], {}
     if arch_rows:
         try:
             from . import quantity_arch
             tags, names = [], []  # the type tags (AW1, SD-2 ...) beside the windows and doors; the room names
-            inserts = quantity_arch.opening_inserts(doc, xrefs, _frames_limit(arch_rows), _is_opening_insert,
+            printed = {"sizes": [], "ceilings": []}  # the sizes written with the tags, the rooms' ceiling heights
+            inserts = quantity_arch.opening_inserts(doc, xrefs, _frames_limit(arch_rows),
+                                                    lambda layer, block: _is_opening_insert(layer, block, category_of),
                                                     lambda path: _key(re.split(r"[\\/]", path)[-1]), tags=tags,
-                                                    layer_kind=layer_category, names=names)
+                                                    layer_kind=category_of, names=names, printed=printed)
         except Exception:
-            inserts, tags, names = [], [], []
+            inserts, tags, names, printed = [], [], [], {}
     views = []
     for row in plans:
         structural = floor_of(row["drawing_title"])["discipline"] == "struct"
@@ -936,7 +1067,7 @@ def _plan_views(name, doc, rows, xrefs, roles=None, left_out_for=None, texts_out
         if not structural:
             try:
                 from . import quantity_arch
-                view["arch"] = quantity_arch.measure(paths, row["frame_bbox"], inserts, tags, names)
+                view["arch"] = quantity_arch.measure(paths, row["frame_bbox"], inserts, tags, names, printed, alone=bool(view.get("whole")))
             except Exception as exc:  # the pictures never depend on the measures
                 view["arch"] = {"error": str(exc)[:200]}
             asked = set((view["arch"] or {}).get("unread_layers") or {})
@@ -1073,12 +1204,33 @@ def _hull(points):
     return lower[:-1] + upper[:-1]
 
 
+def _line_reach(segments, minx, miny, cell, shape):
+    """Per grid cell the lowest and highest x and y the lines inside it reach (inf and -inf without
+    one): [low x, low y, high x, high y]."""
+    import numpy as np
+    xs, ys = [], []
+    for ax, ay, bx, by in (seg[:4] for seg in segments):
+        t = np.linspace(0.0, 1.0, int(max(abs(bx - ax), abs(by - ay)) / (cell * 0.5)) + 2)
+        xs.append(ax + (bx - ax) * t)
+        ys.append(ay + (by - ay) * t)
+    x, y = np.concatenate(xs), np.concatenate(ys)
+    at = (np.clip(((y - miny) / cell).astype(int), 0, shape[0] - 1), np.clip(((x - minx) / cell).astype(int), 0, shape[1] - 1))
+    low_x, low_y = np.full(shape, np.inf), np.full(shape, np.inf)
+    high_x, high_y = np.full(shape, -np.inf), np.full(shape, -np.inf)
+    np.minimum.at(low_x, at, x)
+    np.minimum.at(low_y, at, y)
+    np.maximum.at(high_x, at, x)
+    np.maximum.at(high_y, at, y)
+    return low_x, low_y, high_x, high_y
+
+
 def _footprint(segments, cell=0.15, close_cells=2):
     """Floor area enclosed by member lines, as rectangles [x0, y0, x1, y1] in metres.
 
     Slab edges are drawn as loose lines broken at every wall, so the enclosed area is found on
     a grid instead: lines are drawn, small gaps (window and door gaps up to about 2*close_cells
-    cells) are closed, the outside is flood-filled and what is left is the floor.
+    cells) are closed, the outside is flood-filled and what is left is the floor. Its outer edges
+    lie on the lines themselves, not on the cells they cross.
     """
     import numpy as np
     from .quantity_floor_takeoff import _and, _dil4, _erode4, _fill, _not, _raster
@@ -1137,8 +1289,23 @@ def _footprint(segments, cell=0.15, close_cells=2):
     is_outside.grown = is_outside_grown
     is_outside.reach = close_cells * cell
 
-    return ([[r(minx + a * cell), r(miny + y0 * cell), r(minx + b * cell), r(miny + y1 * cell)]
-             for a, y0, b, y1 in rects if (b - a) * (y1 - y0) * cell * cell >= 0.1], is_outside)
+    low_x, low_y, high_x, high_y = _line_reach(segments, minx, miny, cell, (ny, nx))
+
+    def edge(reach, pick, fallback):
+        value = float(pick(reach)) if reach.size else math.inf
+        return value if math.isfinite(value) else fallback
+    out = []
+    for a, y0, b, y1 in rects:
+        if (b - a) * (y1 - y0) * cell * cell < 0.1:
+            continue
+        # a run ends where the floor ends; its first and last rows may go on into the next rectangle
+        left = edge(low_x[y0:y1, a], np.min, minx + a * cell)
+        right = edge(high_x[y0:y1, b - 1], np.max, minx + b * cell)
+        below = miny + y0 * cell if y0 > 0 and floor[y0 - 1, a:b].any() else edge(low_y[y0, a:b], np.min, miny + y0 * cell)
+        above = miny + y1 * cell if y1 < ny and floor[y1, a:b].any() else edge(high_y[y1 - 1, a:b], np.max, miny + y1 * cell)
+        if right > left and above > below:
+            out.append([r(left), r(below), r(right), r(above)])
+    return out, is_outside
 
 
 MEMBER_MARK = re.compile(r"^\(?((?:[0-9]{1,2}|B[0-9])?[A-Z]{1,5}[0-9]{1,3}[A-Z]?)(?:[)(\s].*)?$")
@@ -1168,12 +1335,32 @@ def _member_marks(texts, box):
     return out
 
 
-def _plan_model(paths, box, left_out=None, raw_out=None):
+def small_set(name, titles, plans=()):
+    """True when a drawing set is of one small building by the floors its sheets name: three storeys at
+    most, nothing below the ground, its roof among them. How such a sheet is drawn (the slab ending
+    at its beams, the building next door drawn along, a part section beside the plan) is read only
+    there: on a tower's or a deck's plans the same lines mean something else. ``titles``: of the
+    set's structural plans; ``plans``: the names of the upload's other plan files (one file a floor)."""
+    from .quantity_facilities import facility_of
+    from .quantity_floor_takeoff import SMALL_BUILDING
+    floors = [floor_of(title) for title in titles]
+    buildings = {floor.get("building") for floor in floors}
+    floors += [floor for floor in (floor_of(other) for other in plans if other != name and is_plan_file(other))
+               if floor["discipline"] == "struct" and floor.get("building") in buildings]
+    keys = {key for floor in floors for key in _storey_keys(floor)}
+    storeys = [int(key) for key in keys if key.isdigit()]
+    if "지하주차장" in buildings or not storeys or max(storeys) > SMALL_BUILDING[0] or any(key.startswith("B") for key in keys):
+        return False
+    return bool(facility_of(name)) or bool(keys & {"R", "PH", "PHR"})
+
+
+def _plan_model(paths, box, left_out=None, raw_out=None, framed=False):
     """Members of one structural frame in metres, frame-local (x right, y up), plus the takeoff
     measures (wall section area, faces, openings) taken on the unrounded lines. ``left_out``
     (LeftOut): stray and erased segments, not members (a column loses its outline whole).
     ``raw_out`` (a dict) receives the unrounded walls, columns, stairs and slab the measures were
-    taken on, so a podium plan can be measured again once the 3D layout has placed the towers."""
+    taken on, so a podium plan can be measured again once the 3D layout has placed the towers.
+    ``framed``: a small building's sheet (small_set), whose slab may end at its beams."""
     from . import quantity_floor_takeoff as takeoff
     x0, y0, x1, y1 = box
     r = lambda v: round(v, 2)
@@ -1193,7 +1380,7 @@ def _plan_model(paths, box, left_out=None, raw_out=None):
                 left[why] += len(local) - 1
                 continue
             _plan_model_path(category, local, closed and len(runs) == 1, walls, beams, edges, cols, opens, raw, r)
-    return _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, dict(left), raw_out)
+    return _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, dict(left), raw_out, framed)
 
 
 def _plan_model_path(category, local, closed, walls, beams, edges, cols, opens, raw, r):
@@ -1218,12 +1405,20 @@ def _plan_model_path(category, local, closed, walls, beams, edges, cols, opens, 
         target.append(((ax_, ay_), (bx_, by_)) if category == "outline" else [r(ax_), r(ay_), r(bx_), r(by_)])
 
 
-def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, raw_out=None):
+def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, raw_out=None, may_frame=False):
     flights = _wall_layer_stairs(raw["wall"])
     if flights:  # stairs drawn on the wall layer: counted as stairs, not as walls
         raw["wall"], treads = flights
         raw["stair"].extend(treads)
         walls[:] = [[r(ax), r(ay), r(bx), r(by)] for line in raw["wall"] for (ax, ay), (bx, by) in zip(line, line[1:])
+                    if abs(ax - bx) + abs(ay - by) >= 0.05]
+    from .quantity_plan_parts import crossed_openings
+    solid, crossed = crossed_openings(raw["wall"])
+    closing = []  # openings drawn as a crossed box: no wall there, but they still close the floor's edge
+    if crossed:
+        raw["wall"] = solid
+        closing = [[*o["ends"]] for o in crossed]
+        walls[:] = [[r(ax), r(ay), r(bx), r(by)] for line in solid for (ax, ay), (bx, by) in zip(line, line[1:])
                     if abs(ax - bx) + abs(ay - by) >= 0.05]
     found = _line_columns(raw["wall"])
     raw["holes"] = []
@@ -1240,15 +1435,25 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
         cols[:] = [c for i, c in enumerate(cols) if i not in twice]
         raw["col"][:] = [c for i, c in enumerate(raw["col"]) if i not in twice]
     outline = [[a[0], a[1], b[0], b[1]] for a, b in edges]
-    edge_lines = walls + outline + [[c[i][0], c[i][1], c[(i + 1) % len(c)][0], c[(i + 1) % len(c)][1]]
-                                    for c in cols for i in range(len(c))]
+    edge_lines = walls + outline + closing + [[c[i][0], c[i][1], c[(i + 1) % len(c)][0], c[(i + 1) % len(c)][1]]
+                                              for c in cols for i in range(len(c))]
     slab, is_outside = _footprint(edge_lines)
+    framed_slab = False
+    if may_frame and beams and not outline:
+        # a framed floor whose sheet draws no slab edge: the slab ends at the beams around it
+        framed, framed_outside = _footprint(edge_lines + [b[:4] for b in beams])
+        size = lambda rects: sum((x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in rects)
+        if size(framed) > FRAMED_SLAB_GROWS * size(slab):
+            slab, is_outside, edge_lines = framed, framed_outside, edge_lines + [b[:4] for b in beams]
+            framed_slab = True
     _flag_outer_faces(walls, is_outside, append=True)
     area = sum((x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in slab)
     hull = _hull([(w[0], w[1]) for w in edge_lines] + [(w[2], w[3]) for w in edge_lines])
     hull_area = abs(_area(hull)) if len(hull) >= 3 else 0.0
     model = {"walls": walls, "beams": beams, "cols": cols, "slab": slab, "opens": opens,
              "slab_area": round(area, 1), "slab_approximate": False}
+    if framed_slab:
+        model["slab_framed"] = True
     if left:
         model["left_out"] = left  # segments left out: {"stray": n, "person": n}
     sub_slabs = []
@@ -1278,6 +1483,7 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
                                                 None if model["slab_approximate"] else is_outside,
                                                 above=raw["above"], slab_rects=slab, holes=raw.get("holes") or ())
         model["gaps"] = model["measure"].pop("window_gap_lines", None) or []
+        _count_crossed(model, crossed, is_outside)
         model["hull_area"] = round(hull_area, 1)
         model["measure"]["outline"] = round(sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges), 1)
         if raw_out is not None:
@@ -1287,6 +1493,61 @@ def _plan_model_finish(walls, beams, edges, cols, opens, raw, r, takeoff, left, 
     except Exception as exc:  # the colored plans and the 3D model must not depend on the takeoff
         model["measure"] = {"error": str(exc)[:200]}
     return model
+
+
+FRAMED_SLAB_GROWS = 1.05  # the floor within the beams stands in for the one within the walls when this much larger
+
+
+PENTHOUSE_MIN_M2 = 6.0  # walls on a roof closing less than this are parapets and hatches, not a penthouse
+
+
+def _open_roof(model):
+    """True when the walls a roof sheet draws close no room of their own (no stair hall, no
+    machine room): what stands on that roof are parapets and the curbs of its openings."""
+    if not model.get("slab_framed") and not model.get("slab_approximate"):
+        return False
+    rects, _outside = _footprint([w[:4] for w in model.get("walls") or []])
+    return all(area < PENTHOUSE_MIN_M2 for area in _patches(rects))
+
+
+def _patches(rects):
+    """Areas of the pieces a set of rectangles falls into."""
+    left, areas = list(rects), []
+    while left:
+        stack, area = [left.pop()], 0.0
+        while stack:
+            r = stack.pop()
+            area += (r[2] - r[0]) * (r[3] - r[1])
+            near = [q for q in left if q[0] <= r[2] + 0.02 and q[2] >= r[0] - 0.02 and q[1] <= r[3] + 0.02 and q[3] >= r[1] - 0.02]
+            for q in near:
+                left.remove(q)
+            stack.extend(near)
+        areas.append(area)
+    return areas
+
+
+def _count_crossed(model, crossed, is_outside):
+    """Openings of the outer walls drawn as a crossed box, beside those found as gaps between wall
+    ends (_window_gaps): the shop front between two columns has no wall end to be found by."""
+    measure, gaps = model["measure"], model["gaps"]
+    if model["slab_approximate"]:
+        return
+    for o in crossed:
+        x0, y0, x1, y1 = o["ends"]
+        mx, my, half = (x0 + x1) / 2, (y0 + y1) / 2, o["t"] / 2
+        if any(math.hypot((g[0] + g[2]) / 2 - mx, (g[1] + g[3]) / 2 - my) <= max(half + 0.3, 0.25 * o["length"]) for g in gaps):
+            continue
+        nx, ny = -(y1 - y0) / o["length"], (x1 - x0) / o["length"]
+        out_a, out_b = (is_outside(mx + s * nx * (half + 0.5), my + s * ny * (half + 0.5)) for s in (1, -1))
+        if out_a == out_b:
+            continue  # inside the building
+        if out_a:
+            nx, ny = -nx, -ny  # the way into the wall
+        gaps.append([round(v, 2) for v in (x0 - nx * half, y0 - ny * half, x1 - nx * half, y1 - ny * half, o["t"])]
+                    + [round(nx, 3), round(ny, 3)])
+        measure["window_gaps"] = round(measure.get("window_gaps", 0) + o["length"], 2)
+        measure["window_gap_count"] = measure.get("window_gap_count", 0) + 1
+        measure["window_gap_area"] = round(measure.get("window_gap_area", 0) + o["length"] * o["t"], 3)
 
 
 WALL_OUTLINE_MAX_T = 0.35  # m: a closed outline this thin ...
@@ -1674,12 +1935,21 @@ def _level_order(key):
 
 
 TYPICAL_STOREY_RANGE_M = (2.4, 4.5)
+STOREY_RANGE_M = (2.2, 8.0)  # a storey height a section gives, beside a parapet's or a whole building's
 
 
 def _elevations(keys, table, section):
-    """Floor elevation (m) of each level key; read from the level table, gaps filled with defaults."""
+    """Floor elevation (m) of each level key; read from the level table, gaps filled with the storey
+    heights its own sections are dimensioned with, else with defaults."""
     sections = (table or {}).get("sections") or {}
+    drawn = (sections.get(section) or {}).get("heights") or {}
     known = {}
+
+    def storey(key):
+        height = (drawn.get(key) or {}).get("height_m") or 0
+        if STOREY_RANGE_M[0] <= height <= STOREY_RANGE_M[1]:
+            return height
+        return DEFAULT_STOREY_M["basement" if key.startswith("B") else "1" if key == "1" else "ground"]
     for name in (section, "주동", "공통"):
         info = sections.get(name) or {}
         for level, value in (info.get("elevations") or {}).items():
@@ -1707,12 +1977,11 @@ def _elevations(keys, table, section):
     first = next((i for i, key in enumerate(ordered) if key in known), None)
     result = {}
     if first is not None:
-        # below the first known level: each storey's default height downward from it
+        # below the first known level: each storey's height downward from it
         result[ordered[first]] = known[ordered[first]]
         for i in range(first - 1, -1, -1):
             key = ordered[i]
-            group = "basement" if key.startswith("B") else ("1" if key == "1" else "ground")
-            result[key] = round(result[ordered[i + 1]] - DEFAULT_STOREY_M[group], 3)
+            result[key] = round(result[ordered[i + 1]] - storey(key), 3)
     last = None
     for i, key in enumerate(ordered):
         if key in result and (first is None or i <= first):
@@ -1722,8 +1991,7 @@ def _elevations(keys, table, section):
             result[key] = known[key]
         elif last is not None:
             prev_key, prev_elev = last
-            group = "basement" if prev_key.startswith("B") else ("1" if prev_key == "1" else "ground")
-            result[key] = round(prev_elev + DEFAULT_STOREY_M[group], 3)
+            result[key] = round(prev_elev + storey(prev_key), 3)
         else:
             result[key] = 0.0
         last = (key, result[key])
@@ -1760,6 +2028,62 @@ def _ground_elev(table, section, keys, elevations=None):
     return None
 
 
+def _level_marks(texts, box):
+    """Floor level marks written on a plan ("SL:52.00", "FL +10.30") as [x, y, m] in its metres."""
+    from .quantity_levels import parse_elevation
+    x0, y0, x1, y1 = box
+    found = []
+    for text, x, y, size, *_rest in texts or ():
+        if x0 <= x <= x1 and y0 <= y <= y1 and len(text) <= 16 and re.search(r"S\.?L", text, re.I):
+            value = parse_elevation(text)
+            if value is not None:
+                found.append([round((x - x0) / 1000.0, 2), round((y - y0) / 1000.0, 2), round(value, 3)])
+    return found[:200]
+
+
+LOW_STOREYS = 5
+
+
+def _drawn_heights(table, section, keys, rows, storeys):
+    """Storey heights of a small building whose sections name no floors, from the height chains
+    beside them ("600 / 4,610"): {key: {"height", "note"}} with "R" for the roof's parapet. The
+    floor may step from bay to bay under one roof: the level marks of its plan then give the mean."""
+    from . import quantity_levels as levels
+    floors = [k for k in keys if k.isdigit()]
+    info = ((table or {}).get("sections") or {}).get(section) or {}
+    named = [k for k in floors + ["R"] if k in (info.get("elevations") or {})]
+    if (not floors or floors != [str(n) for n in range(1, len(floors) + 1)] or len(named) > 1  # one level alone gives no height
+            or len(floors) > LOW_STOREYS or "PH" in keys or "PHR" in keys):  # a tower's chain has its penthouse on top
+        return {}
+    said = levels.chain_storeys(info.get("chains"), len(floors))
+    if not said:
+        return {}
+    out = {}
+    for key, values in zip(reversed(floors), said["heights"]):
+        height, note = sum(values) / len(values), f"층고 {values[0]:g}m는 단면도·입면도의 높이 치수예요"
+        if values[-1] - values[0] > 0.05:
+            model = rows[storeys[key]]["model"]
+            roof = levels.stepped_heights(values, [m[2] for m in model.get("level_marks") or []]) if key == floors[0] else None
+            if roof is not None:
+                height = roof - _mean_floor(model)
+            note = f"바닥이 자리마다 높이가 달라(층고 {values[0]:g}~{values[-1]:g}m) 평균 {height:.2f}m로 봤어요"
+        out[key] = {"height": round(height, 3), "note": note}
+    out["R"] = {"height": said["parapet"], "note": None}
+    return out
+
+
+def _mean_floor(model):
+    """The floor level under a plan's walls and columns: each takes the level mark nearest to it."""
+    marks = model["level_marks"]
+    total = weight = 0.0
+    points = [((w[0] + w[2]) / 2, (w[1] + w[3]) / 2, 0.1 * math.hypot(w[2] - w[0], w[3] - w[1])) for w in model.get("walls") or []]
+    points += [(sum(p[0] for p in c) / len(c), sum(p[1] for p in c) / len(c), abs(_area([tuple(p) for p in c]))) for c in model.get("cols") or []]
+    for x, y, w in points:
+        total += w * min(marks, key=lambda m: math.hypot(m[0] - x, m[1] - y))[2]
+        weight += w
+    return total / weight if weight else sum(m[2] for m in marks) / len(marks)
+
+
 FOUNDATION_STOREY_WALL_SHARE = 0.25  # of the storey above's wall section: less is a mat's edge, not a storey
 
 
@@ -1786,7 +2110,8 @@ def build_model(plans, table, site=True, raw=None):
         storeys, foundation = {}, None
         for index, plan in enumerate(rows):
             if plan["floor"]["floor"] == "기초":
-                foundation = index
+                if foundation is None or plan["floor"].get("storey") or not rows[foundation]["floor"].get("storey"):
+                    foundation = index  # of several, the one that says which storey stands on it
                 continue
             for key in _storey_keys(plan["floor"]):
                 storeys.setdefault(key, index)
@@ -1807,7 +2132,7 @@ def build_model(plans, table, site=True, raw=None):
             storeys[mat] = foundation
             keys = sorted(storeys, key=_level_order)
         elevations = _elevations(sorted(keys + ([upper] if upper else []) + ([mat] if mat else []), key=_level_order), table, name)
-        levels = []
+        levels, drawn, raised = [], _drawn_heights(table, name, keys, rows, storeys), 0.0
         for position, key in enumerate(keys):
             nxt = keys[position + 1] if position + 1 < len(keys) else upper
             base = elevations.get(key, 0.0)
@@ -1817,18 +2142,43 @@ def build_model(plans, table, site=True, raw=None):
             elif not 1.5 <= height <= 12:
                 height = DEFAULT_STOREY_M["basement" if key.startswith("B") else "ground"]
             label = ("지하" + key[1:] + "층") if key.startswith("B") else ROOF_FLOORS[key][0] if key in ROOF_FLOORS else key + "층"
-            if key == "R" and ("PH" in keys or "PHR" in keys):
-                label = "지붕층"  # the penthouse has storeys of its own
-            levels.append({"key": key, "label": label, "elev": base, "height": height,
-                           "plan": storeys[key], "sheet": rows[storeys[key]].get("sheet")})
+            bare = key == "R" and nxt == upper and any(k.isdigit() for k in keys) and _open_roof(rows[storeys[key]]["model"])
+            if key == "R" and (bare or "PH" in keys or "PHR" in keys):
+                label = "지붕층"  # no penthouse on it, or one with storeys of its own
+            level = {"key": key, "label": label, "elev": round(base + raised, 3), "height": height,
+                     "plan": storeys[key], "sheet": rows[storeys[key]].get("sheet")}
+            if key in drawn and key != "R":
+                level.update(height=drawn[key]["height"], height_note=drawn[key]["note"])
+                raised += level["height"] - height
+            elif bare:
+                # a building without a penthouse: what stands on its roof are the parapets
+                said = (drawn.get("R") or {}).get("height")
+                level.update(height=said or PARAPET_M, open_roof=True, **({"parapet": said} if said else {}),
+                             height_note=f"옥탑이 없어 지붕 위 벽은 난간벽으로 보고 높이 {said or PARAPET_M:g}m"
+                                         + ("(단면도 치수)로 봤어요" if said else "로 봤어요"))
+            levels.append(level)
         building = {"name": name, "levels": levels, "foundation": foundation,
                     "ground_elev": _ground_elev(table, name, keys, elevations), "plans": [plan["model"] for plan in rows]}
+        facility = {row["floor"].get("facility") for row in rows}
+        if len(facility) == 1 and None not in facility:
+            building["facility"] = facility.pop()
         sections = (table or {}).get("sections") or {}
         if mat and any(mat in ((sections.get(sec) or {}).get("elevations") or {}) for sec in (name, "주동", "공통")):
             building["mat_elev"] = elevations[mat]  # only a level the sections give, never a default storey down
+        if foundation is not None:
+            try:
+                from .quantity_plan_parts import mat_outline
+                drawn_mat = mat_outline(rows[foundation]["model"])
+            except Exception:  # a refinement: the mat is then as large as the lowest floor
+                logger.warning("mat_outline_failed", exc_info=True)
+                drawn_mat = None
+            if drawn_mat:
+                building["mat"] = drawn_mat
         buildings.append(building)
     model = {"version": 1, "buildings": buildings, "heights_from_drawings": bool((table or {}).get("sections"))}
     if site:
+        for plan in plans:
+            plan["model"].pop("level_marks", None)  # read above, in the sheet's own place: the layout turns the plans
         from . import quantity_site
         try:
             model["site"] = quantity_site.assemble(buildings)
@@ -1847,7 +2197,72 @@ def build_model(plans, table, site=True, raw=None):
                     model["site"]["regions_from_layout"] = placed
             except Exception as exc:  # nor the tower parts of the podium
                 model["site"]["regions_error"] = str(exc)[:200]
+        _note_beams_on_walls(buildings)
     return model
+
+
+def _note_walls_from_below(roof, roof_plan, plan, clear=False):
+    """A roof sheet often draws the walls of the storey below again, under its beams: ``from_below``
+    is their share of the roof's wall lines (they are no parapets) and ``edge_free`` the metres of
+    roof edge without a wall of its own. ``clear``: the plan is this roof's alone, so what is not
+    counted on it (those walls, the columns ending under it) leaves the model too."""
+    from .quantity_floor_takeoff import _sides, roof_edge_free
+    walls, below = [w[:4] for w in roof_plan.get("walls") or []], [w[:4] for w in plan.get("walls") or []]
+    below += [side for c in plan.get("cols") or [] for side in _sides(c)]
+    total = again = 0.0
+    own = []
+    for wall in walls:
+        length = math.hypot(wall[2] - wall[0], wall[3] - wall[1])
+        if length <= 0:
+            continue
+        ux, uy = (wall[2] - wall[0]) / length, (wall[3] - wall[1]) / length
+        on = 0.0
+        for x0, y0, x1, y1 in below:
+            if max(abs(ux * (y0 - wall[1]) - uy * (x0 - wall[0])), abs(ux * (y1 - wall[1]) - uy * (x1 - wall[0]))) > 0.05:
+                continue
+            a, b = sorted((ux * (x0 - wall[0]) + uy * (y0 - wall[1]), ux * (x1 - wall[0]) + uy * (y1 - wall[1])))
+            on += max(min(b, length) - max(a, 0.0), 0.0)
+        total += length
+        if on >= 0.7 * length:
+            again += length
+        else:
+            own.append(wall)
+    if again:
+        roof["from_below"] = round(again / total, 3)
+    if roof.get("parapet"):
+        roof["edge_free"] = round(roof_edge_free(roof_plan if roof_plan.get("slab") else plan, {"walls": own}), 2)
+    if clear:
+        roof_plan.update(walls=own, cols=[])
+
+
+def _note_beams_on_walls(buildings):
+    """``under_beams`` of each storey: the wall section with a beam of the plan above lying on it
+    (``gaps_under_beams``: m and m² of the openings in its outer walls under one). After the layout,
+    which sets a building's plans in one place."""
+    from .quantity_floor_takeoff import gaps_under_beams, walls_under_beams
+    for building in buildings:
+        plans, levels, known = building["plans"], building["levels"], {}
+        for level, above in zip(levels, levels[1:]):
+            pair = (level["plan"], above["plan"])
+            if pair not in known:
+                try:
+                    known[pair] = (walls_under_beams(plans[pair[0]].get("walls"), plans[pair[1]].get("beams"), plans[pair[0]].get("cols"),
+                                                     (plans[pair[0]].get("measure") or {}).get("area")),
+                                   gaps_under_beams(plans[pair[0]].get("gaps"), plans[pair[1]].get("beams")))
+                except Exception:  # a refinement: the walls then keep their whole height
+                    logger.warning("walls_under_beams_failed", exc_info=True)
+                    known[pair] = (0.0, (0.0, 0.0))
+            if above.get("open_roof"):
+                try:
+                    _note_walls_from_below(above, plans[above["plan"]], plans[level["plan"]],
+                                           sum(1 for one in levels if one.get("plan") == above["plan"]) == 1)
+                except Exception:  # a refinement: they are then counted as parapets
+                    logger.warning("walls_from_below_failed", exc_info=True)
+            section, over = known[pair]
+            if section:
+                level["under_beams"] = section
+            if over[0]:
+                level["gaps_under_beams"] = list(over)
 
 
 LAYOUT_REGION_MIN_M2 = 50.0  # a tower outline smaller than this is a stray piece, not a footprint
@@ -2010,15 +2425,32 @@ def level_table(evidence_by_name):
     """quantity_levels table from the sheet evidence of section / elevation drawings (+ forms)."""
     from . import quantity_levels as levels
     from . import quantity_sheet_identity as identity
+    from .quantity_facilities import facility_of
     cad = {}
     for name, rows in identity.resolve_cad_sheets(evidence_by_name).items():
         sheets = []
         for row in rows:
             found = levels.read_sheet_levels(identity.frame_texts(row, evidence_by_name[name]))
+            if levels.SECTION_TITLE.search(re.sub(r"\s+", "", _nfc(row.get("drawing_title")))):
+                chains = levels.height_chains(identity.frame_dimensions(row, evidence_by_name[name]))
+                if chains:
+                    found = dict(found or {}, chains=chains)
             if found:
                 sheets.append(dict(row, levels=found))
         cad[name] = {"sheets": sheets}
-    return levels.build_level_table(cad)
+    table = levels.build_level_table(cad)
+    apart = {name for name in cad if facility_of(name)}
+    if apart:
+        # a facility's sections say "301동" like the tower's: where both are drawn, the 동 (and what
+        # goes for the whole site) is read from the other files, the facility's stay its own
+        others = levels.build_level_table({name: data for name, data in cad.items() if name not in apart})
+        if others["sections"]:
+            table["sections"].pop("공통", None)
+            table["sections"].update(others["sections"])
+            table["conflicts"] = others["conflicts"]
+        table["facilities"] = {name: found for name in sorted(apart)
+                               for found in [levels.build_level_table({name: cad[name]})["sections"]] if found}
+    return table
 
 
 ROLE_CATEGORY = {"wall": "wall", "column": "col", "beam": "beam", "outline": "outline", "opening": "open",
@@ -2036,8 +2468,8 @@ def _describe(entity, doc, layer):
 def structural_members(doc, xrefs, frames, knowledge=None, corrections=None):
     """Member lines of a drawing's structural frames by layer role (geometry first, names as a hint).
 
-    Returns (members for _plan_model, role report). Falls back to the layer-name rules when no
-    layer reads as a cut wall. ``corrections``: this job's own answers (they win); ``knowledge``:
+    Returns (members for _plan_model, role report, {layer: role}, the layer of each member). Falls
+    back to the layer-name rules when no layer reads as a cut wall. ``corrections``: this job's own answers (they win); ``knowledge``:
     what every other job's answers taught (quantity_brain), used where the geometry allows."""
     from ezdxf.math import Matrix44
     from . import quantity_layer_roles as roles
@@ -2057,16 +2489,22 @@ def structural_members(doc, xrefs, frames, knowledge=None, corrections=None):
     known = {name: role for name, role in (corrections or {}).items() if name in names} or None
     learned = brain.trusted_names(knowledge, names - set(known or {})) or None
     hints = {layer: hint for layer in layers if (hint := brain.word_hint(knowledge, roles.base_name(layer)))} or None
-    judged = roles.judge(inside, known=known, learned=learned, hints=hints)
+    from .quantity_plan_parts import without_crosses
+    judged = roles.judge(without_crosses(inside), known=known, learned=learned, hints=hints)
     del inside
     category_of = {layer: ROLE_CATEGORY[info["role"]] for layer, info in judged.items() if info["role"] in ROLE_CATEGORY}
     method = "geometry"
     if "wall" not in category_of.values():
         category_of, method = None, "layer_names"
-    members = []  # second look: the member layers only, arcs included
-    _walk(doc, doc.modelspace(), Matrix44(), None, xrefs, members,
-          classify=(lambda layer: category_of.get(_nfc(layer).split("|")[-1])) if category_of is not None else model_category,
-          limit=limit)
+
+    def member(layer):
+        name = _nfc(layer).split("|")[-1]
+        category = category_of.get(name) if category_of is not None else model_category(layer)
+        return (category, name) if category else None
+    drawn = []  # second look: the member layers only, arcs included
+    _walk(doc, doc.modelspace(), Matrix44(), None, xrefs, drawn, classify=member, limit=limit)
+    members, layers_of = [(item[0][0],) + item[1:] for item in drawn], [item[0][1] for item in drawn]
+    del drawn
     report = [{"layer": layer, "role": info["role"], "reason": info["reason"], "by": info["by"], "m": info["m"],
                "linetype": info["linetype"], "pair": info["pair"], "width": info["width"]}
               for layer, info in sorted(judged.items(), key=lambda kv: -kv[1]["m"])
@@ -2074,7 +2512,7 @@ def structural_members(doc, xrefs, frames, knowledge=None, corrections=None):
     used = {"person": len(known or {}), "shared": sum(1 for info in judged.values() if info["by"] == "learned"),
             "words": len(hints or {})} if (known or learned or hints) else None
     member_roles = {layer: info["role"] for layer, info in judged.items() if info["role"]} if category_of is not None else {}
-    return members, {"method": method, "layers": report, "learned": used}, member_roles
+    return members, {"method": method, "layers": report, "learned": used}, member_roles, layers_of
 
 
 def _xref_names(doc):
@@ -2103,6 +2541,7 @@ def main(manifest_path, out_path):
     largest single plan (about 300-500 MB) instead of the whole upload.
     """
     import gc
+    from . import quantity_plan_parts as parts
     from . import quantity_sheet_identity as identity
     with open(manifest_path, encoding="utf-8") as handle:
         manifest = json.load(handle)
@@ -2150,7 +2589,8 @@ def main(manifest_path, out_path):
             continue
         evidence = dict(forms)
         evidence[name] = identity.extract_sheet_evidence(doc)
-        rows = identity.resolve_cad_sheets(evidence).get(name, [])
+        rows = [dict(row, drawing_title=row["plans_title"]) if row.get("plans_title") else row  # a one-storey building's sheet
+                for row in identity.resolve_cad_sheets(evidence).get(name, [])]
         wanted = {ref for ref in _xref_names(doc) if ref in others and not is_form_key(ref)}
         for ref in [ref for ref in xref_cache if ref not in wanted]:
             del xref_cache[ref]  # only the xrefs of this drawing stay loaded
@@ -2166,41 +2606,70 @@ def main(manifest_path, out_path):
             warnings.append({"file": name, "missing_xrefs": missing})
         structural = [row for row in rows if row.get("frame_bbox") and is_plan_title(row.get("drawing_title"))
                       and floor_of(row["drawing_title"])["discipline"] == "struct"]
-        members, member_roles = [], {}
+        members, member_roles, member_layers, details, small = [], {}, [], [], False
         if structural:
-            members, role_report, member_roles = structural_members(
+            members, role_report, member_roles, member_layers = structural_members(
                 doc, xrefs, [row["frame_bbox"] for row in structural], manifest.get("knowledge"), manifest.get("corrections"))
             layer_roles[name] = role_report
+            try:
+                small = small_set(name, [title for row in structural for title in [row["drawing_title"]] + [
+                    caption["text"] for caption in frame_captions(row, evidence[name])]], plans)
+            except Exception:  # read like any other set then
+                logger.warning("small_set_failed file=%s", name, exc_info=True)
+            try:  # a part section drawn beside a small building's plan is no part of it
+                found = set().union(*(parts.detail_drawings(members, row["frame_bbox"], evidence[name].get("texts"), is_plan_title)
+                                      for row in structural if small))
+                details = [members[i][5] for i in sorted(found)]
+                if found:
+                    kept = [i for i in range(len(members)) if i not in found]
+                    split_members = [members[i] for i in kept]
+                else:
+                    split_members = members
+            except Exception as exc:
+                warnings.append({"file": name, "details_failed": str(exc)[:200]})
+                split_members = members
             try:  # a frame drawing two towers (or a roof and its penthouse) under their own captions
-                rows = split_frames(rows, evidence[name], members)
+                rows = split_frames(rows, evidence[name], split_members)
                 structural = [row for row in rows if row.get("frame_bbox") and is_plan_title(row.get("drawing_title"))
                               and floor_of(row["drawing_title"])["discipline"] == "struct"]
             except Exception as exc:  # never cost the plans their pictures
                 warnings.append({"file": name, "split_failed": str(exc)[:200]})
-        left_out = {}
+        left_out, file_texts = {}, []
 
-        def left_out_for(row, members=members, name=name):
+        def left_out_for(row, members=members, name=name, texts=evidence[name].get("texts"), layers=member_layers,
+                         details=details, file_texts=file_texts, small=small):
             key = plan_key(name, row)
             if key not in left_out:
-                left_out[key] = LeftOut.find(members, row["frame_bbox"], (manifest.get("lines") or {}).get(key),
-                                             frame_drawn=not row.get("frame_estimated"))
+                box, next_door = row["frame_bbox"], []
+                try:
+                    if small:  # (on a deck's plan the note sends to the towers standing on it)
+                        next_door = parts.other_building(members, layers, box, texts, _member_marks(file_texts, box),
+                                                         floor_of(row["drawing_title"]).get("building"))
+                except Exception:  # only a help: the plan is read either way
+                    logger.warning("neighbour_lines_failed file=%s", name, exc_info=True)
+                left_out[key] = LeftOut.find(members, box, (manifest.get("lines") or {}).get(key),
+                                             frame_drawn=not row.get("frame_estimated"),
+                                             detail=parts.local_segments(details, box), neighbour=next_door)
             return left_out[key]
-        file_texts = []
-        views.extend(_plan_views(name, doc, rows, xrefs, member_roles, left_out_for, file_texts))  # also settles one-sheet frames
+        views.extend(_plan_views(name, doc, rows, xrefs, member_roles, left_out_for, file_texts,  # also settles one-sheet frames
+                                 lambda row, evidence=evidence[name]: frame_captions(row, evidence)))
         for row in structural:
             floor = floor_of(row["drawing_title"])
             # podium candidates (basements, roofs, a site's ground floor: the deck's roof, _as_deck)
             # keep their lines until the 3D layout is known
             deck_roof = floor.get("building") == "기타" and floor.get("floor") == "1층"
             kept = {} if floor.get("group") in ("basement", "roof") or deck_roof else None
-            model = _plan_model(members, row["frame_bbox"], left_out_for(row), kept)
+            model = _plan_model(members, row["frame_bbox"], left_out_for(row), kept, framed=small)
             marks = _member_marks(file_texts, row["frame_bbox"])
             if marks:
                 model["marks"] = marks
+            stands = _level_marks(file_texts, row["frame_bbox"])
+            if stands:
+                model["level_marks"] = stands
             model["id"] = plan_key(name, row)
             if kept:
                 raw_plans[model["id"]] = kept
-            model_plans.append({"floor": floor, "sheet": row.get("drawing_number"), "model": model})
+            model_plans.append({"floor": floor, "sheet": row.get("drawing_number"), "model": model, "file": name})
         del members
         del doc, xrefs, evidence
         gc.collect()
@@ -2286,19 +2755,19 @@ def _caption_on_side(box, captions, below):
                + max(box[0] - c["x"], 0.0, c["x"] - box[2]))
 
 
-def caption_groups(groups, captions):
+def caption_groups(groups, captions, strict=False):
     """[(box, caption)]: each line group with the caption of its drawing. Plan titles sit under
     their drawings (on some sheets over them), so with plans stacked on a sheet the caption under a
     group is its own even where the caption of the drawing below lies nearer (a deep plan reaching
     past it). The side giving more captions a drawing is the sheet's; a group with no caption on
-    that side takes its nearest one."""
+    that side takes its nearest one (``strict``: None, on a sheet that also holds schedules)."""
     best = None
     for below in (True, False):
         picks = [(box, _caption_on_side(box, captions, below)) for box in groups]
         score = len({id(c) for _b, c in picks if c is not None})
         if best is None or score > best[0]:
             best = (score, picks)
-    return [(box, c if c is not None else min(captions, key=lambda c: _box_distance(box, c["x"], c["y"])))
+    return [(box, c if c is not None or strict else min(captions, key=lambda c: _box_distance(box, c["x"], c["y"])))
             for box, c in best[1]]
 
 
@@ -2360,8 +2829,9 @@ def split_frame(row, captions, members):
             counted.append((box, lines))
     by_index = defaultdict(list)  # caption index → [(box, lines)]
     index = {id(c): i for i, c in enumerate(captions)}
-    for (box, caption), (_box, lines) in zip(caption_groups([b for b, _n in counted], captions), counted):
-        by_index[index[id(caption)]].append((box, lines))
+    for (box, caption), (_box, lines) in zip(caption_groups([b for b, _n in counted], captions, bool(row.get("with_tables"))), counted):
+        if caption is not None:
+            by_index[index[id(caption)]].append((box, lines))
     dropped = twin_captions(by_index, captions, row.get("drawing_title"))
     by_caption = defaultdict(list)
     for i, items in by_index.items():
@@ -2423,7 +2893,55 @@ def _as_deck(floor):
     return floor
 
 
+def _name_facilities(model_plans, views):
+    """A site numbers its shops and offices like the tower they stand by: "301동 근린생활시설" is not a
+    storey of 301동. When the structural sets of one 동 are of another building too, those of a
+    facility get its name; ``facility`` says it of a building that keeps the bare number."""
+    from .quantity_facilities import set_of
+    sets, seen = defaultdict(set), defaultdict(set)
+    for plan in model_plans:
+        sets[plan["floor"].get("building")].add(set_of(plan.get("file"), plan["floor"].get("building")))
+    for view in views:  # a building without structural plans: by its other sheets
+        seen[view.get("building")].add(set_of(view.get("file"), view.get("building")))
+    sets = {**seen, **sets}
+
+    def renamed(floor, file):
+        building = floor.get("building")
+        facility = set_of(file, building)
+        if not facility or building not in sets:
+            return floor
+        return dict(floor, building=f"{building} {facility}") if sets[building] - {facility} else dict(floor, facility=facility)
+    return ([dict(p, floor=renamed(p["floor"], p.get("file"))) for p in model_plans], [renamed(v, v.get("file")) for v in views])
+
+
+def _facility_heights(table, model_plans):
+    """The level table with each facility's own sections under the name its building goes by."""
+    from .quantity_facilities import own_files, set_of, split_name
+    apart = (table or {}).get("facilities") or {}
+    own = {}
+    for plan in model_plans if apart else ():
+        name = plan["floor"].get("building")
+        number, facility = split_name(name)
+        facility = facility or set_of(plan.get("file"), number)
+        if name in own or not facility or (name in (table.get("sections") or {}) and name == number):
+            continue
+        merged = {"elevations": {}, "heights": {}, "uncertain": [], "chains": []}
+        for file in own_files(apart, number, facility):
+            sections = apart[file]
+            info = sections.get(number) or (next(iter(sections.values())) if len(sections) == 1 else {})
+            for field in ("elevations", "heights"):
+                for level, value in (info.get(field) or {}).items():
+                    merged[field].setdefault(level, value)
+            merged["uncertain"] += [level for level in info.get("uncertain") or [] if level not in merged["uncertain"]]
+            merged["chains"] += [chain for chain in info.get("chains") or [] if chain not in merged["chains"]]
+        if any(merged.values()):
+            own[name] = merged
+    return dict(table, sections={**(table.get("sections") or {}), **own}) if own else table
+
+
 def _assemble(views, warnings, model_plans, table, failed, layer_roles, partial=False, raw=None):
+    model_plans, views = _name_facilities(model_plans, views)
+    table = _facility_heights(table, model_plans)
     if site_deck_titles([p["floor"] for p in model_plans] + [v for v in views]):
         model_plans = [dict(p, floor=_as_deck(p["floor"])) if p["floor"].get("building") == "기타" else p for p in model_plans]
         views = [_as_deck(v) if v.get("building") == "기타" and v.get("group") != "unit" else v for v in views]
