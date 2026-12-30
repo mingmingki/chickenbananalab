@@ -18,6 +18,9 @@
 .dw-arts { display: grid; grid-template-columns: 1.333fr 1fr 1fr; gap: 16px; margin-top: 34px; }
 .dw-arts figure { margin: 0; }
 .dw-arts img { width: 100%; height: 300px; object-fit: cover; border-radius: 14px; }
+.dw-moves video { display: block; width: 100%; height: 300px; object-fit: cover; border-radius: 14px; background: #e4eaea; }
+.dw-below { margin-top: 52px; }
+.dw-below .dw-list { margin-top: 0; }
 .dw-arts figcaption { margin-top: 9px; font-size: 14.5px; color: var(--dw-sub); }
 .dw-two { display: grid; grid-template-columns: .85fr 1.15fr; gap: 54px; align-items: center; }
 .dw-two--turn { grid-template-columns: 1.15fr .85fr; }
@@ -56,5 +59,8 @@
   .dw-arts figure:first-child { grid-column: 1 / -1; }
   .dw-arts img { height: auto; aspect-ratio: 1; }
   .dw-arts figure:first-child img { aspect-ratio: 4 / 3; }
+  .dw-moves video { height: auto; aspect-ratio: 1; }
+  .dw-moves figure:first-child video { aspect-ratio: 4 / 3; }
+  .dw-below { margin-top: 32px; }
   .dw-hero .qi-hero-actions .qi-btn { flex: 1 1 140px; width: auto; }
 }

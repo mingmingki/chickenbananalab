@@ -76,6 +76,32 @@ class DrawingPageTests(TestCase):
         for name in ("place-worker.js", "places/places.bin", "places/signs.json", "places/*.webp"):
             self.assertIn(f"/static/core/drawing/{name}?v={VERSION}", html)
 
+    def test_movement_has_its_files_and_every_text_in_english(self):
+        # 인물을 그리고 관절을 움직이는 계산은 raw deflate로 줄인 WebAssembly다(figure-worker.js가 푼다).
+        code = zlib.decompress((FOLDER / "figures/figures.bin").read_bytes(), -15)
+        self.assertEqual(code[:8], b"\0asm\x01\0\0\0")
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        for name in ("drawing/figure-worker.js", "drawing/figures/figures.bin", "drawing/film-worker.js", "cut/vendor/mediabunny.js"):
+            self.assertIn(f"/static/core/{name}?v={VERSION}", html)
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        names = (FOLDER / "figures.js").read_text(encoding="utf-8")
+        lists = re.findall(r"AB\.(?:folk|routines|moves|falls|lenses) = (\[\[.*?\]\]);", names)
+        self.assertEqual(len(lists), 5)
+        korean = re.findall(r"\['\w+', '([^']+)'", "".join(lists))
+        self.assertGreater(len(korean), 50)
+        for text in korean + ["움직임", "캐릭터 넣기", "이 레이어 움직이기", "GIF · 영상으로 저장"]:
+            self.assertIn(f"'{text}': '", words, text)
+
+    def test_no_two_shaders_share_a_name(self):
+        # 같은 이름을 다시 쓰면 앞의 도구가 조용히 망가진다.
+        base = (FOLDER / "shaders.js").read_text(encoding="utf-8")
+        used = re.findall(r"^    (\w+): \[", base, flags=re.M)
+        added = re.findall(r"(?:Object\.assign\(AB\.shaders, \{|^    |, )(\w+): \[\w+_VS", (FOLDER / "show.js").read_text(encoding="utf-8"), flags=re.M)
+        self.assertIn("bent", used)
+        self.assertEqual(added, ["jointed", "punch", "flake"])
+        self.assertEqual(set(used) & set(added), set())
+
     def test_pictures_never_go_to_the_server(self):
         for path in FOLDER.glob("*.js"):
             code = path.read_text(encoding="utf-8")

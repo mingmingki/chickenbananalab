@@ -415,7 +415,9 @@ input.hue::-webkit-slider-thumb { margin-top: -3px; width: 18px; height: 18px; }
   input[type="range"] { height: 30px; }
   input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
   input.hue::-webkit-slider-thumb { margin-top: -5px; }
-  .pop[data-n="act"], .pop[data-n="life"] { max-height: 52%; }
+  .pop[data-n="act"], .pop[data-n="life"] { height: 47%; max-height: none; }
+  .living .dials { display: none; }
+  .mside .mtabs { margin: 0; padding: 10px 14px 9px; }
   .bar .motions { width: 38px; height: 38px; padding: 0; margin: 0; justify-content: center; background: none; border: 0; }
   .bar .motions span:not(.ico) { display: none; }
   .chips .chip { height: 38px; padding: 0 12px 0 10px; }

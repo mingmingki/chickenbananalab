@@ -43,7 +43,8 @@
     ' else { d=max(abs(p.x)-.62,abs(p.y)-.92); c=mix(vec3(1.),hue(floor(t*7.)/7.),.72); }',
     ' float e=fwidth(d)+.001; if(k>1&&k!=6&&k!=7){ a=1.-smoothstep(-e*.5,e*.5,d); if(line>0.) c=mix(c,rim,smoothstep(-line-e,-line*.5,d)*.85); } a*=seen; o=vec4(c*a,a); }'
   ].join('\n');
-  Object.assign(AB.shaders, {bent: [BENT_VS, HEAD + WORN + '\nvoid main(){ o=worn()*seen; }'],
+  // 이름은 shaders.js와 겹치면 안 된다(겹치면 다른 도구가 망가진다)
+  Object.assign(AB.shaders, {jointed: [BENT_VS, HEAD + WORN + '\nvoid main(){ o=worn()*seen; }'],
     // 앞에 온 부분 뒤에 있는 것을 치운다. 자기 칠이 어차피 덮을 만큼은 두 번 치우지 않는다.
     punch: [BENT_VS, HEAD + WORN + '\nvoid main(){ float g=smoothstep(.35,.65,texture(part,map).g),a=worn().a*seen; o=vec4(0.,0.,0.,g>a?(g-a)/max(1.-a,.001):0.); }'], flake: [FLAKE_VS, FLAKE_FS]});
 
@@ -70,7 +71,7 @@
     if (body) { gl.bindBuffer(gl.ARRAY_BUFFER, n.now); gl.bufferData(gl.ARRAY_BUFFER, o.corners, gl.DYNAMIC_DRAW); v.from = body.from; v.size = body.size; v.flags = 1; v.under = body.under; v.upper = body.upper; }
     function run(name, how, first, count) { gear.aim(onto); gear.how(how); gear.use(name, v); gl.bindVertexArray(n.vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4); }
     // 한쪽으로 흘러 나간 것은 반대쪽에서 다시 들어온다
-    (x ? [-1, 0, 1] : [0]).forEach(function (i) { (y ? [-1, 0, 1] : [0]).forEach(function (j) { var q = M.mul(t, M.move(x + i * W, y + j * H)); v.turn = [q[0], q[1], 0, q[2], q[3], 0, q[4], q[5], 1]; if (!body) { run('bent', 1, 0, 9600); return; } body.groups.forEach(function (g, k) { v.limb = g[0]; v.part = body.parts[g[0]]; if (k) run('punch', 4, g[1], g[2]); run('bent', 1, g[1], g[2]); }); }); }); gl.bindVertexArray(null);
+    (x ? [-1, 0, 1] : [0]).forEach(function (i) { (y ? [-1, 0, 1] : [0]).forEach(function (j) { var q = M.mul(t, M.move(x + i * W, y + j * H)); v.turn = [q[0], q[1], 0, q[2], q[3], 0, q[4], q[5], 1]; if (!body) { run('jointed', 1, 0, 9600); return; } body.groups.forEach(function (g, k) { v.limb = g[0]; v.part = body.parts[g[0]]; if (k) run('punch', 4, g[1], g[2]); run('jointed', 1, g[1], g[2]); }); }); }); gl.bindVertexArray(null);
   };
 
   // ---------------------------------------------------------------- 얼굴: 눈과 입의 작은 그림들이 번갈아 나온다
