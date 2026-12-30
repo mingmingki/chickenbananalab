@@ -259,6 +259,46 @@ input.hue::-webkit-slider-thumb { margin-top: -3px; width: 18px; height: 18px; }
 .book h4 { font-size: 13px; color: var(--soft); margin: 16px 0 8px; }
 .book .places { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px 10px; }
 
+/* ---- 자세 인형과 3D 사물 */
+.cell { display: block; width: 100%; border-radius: 9px; background: #eef1f3 no-repeat; box-shadow: 0 0 0 1px var(--line); }
+.posture .cell, .posture img { aspect-ratio: 168 / 200; object-fit: contain; background-color: #eef1f3; }
+.thing .cell { aspect-ratio: 1; }
+.place:hover .cell { box-shadow: 0 0 0 2px var(--soft); }
+.place.on .cell { box-shadow: 0 0 0 2.5px var(--mint); }
+.placerow.postures { grid-template-columns: repeat(4, 1fr); max-height: 300px; margin-top: 2px; }
+.postures .place span { font-size: 11.5px; text-align: center; padding: 0; }
+.book .thing span { text-align: center; white-space: normal; }
+.book .thing { gap: 5px; }
+.shelfrow.jump { padding-top: 10px; margin-bottom: -4px; }
+.dollform .chips .chip { height: 32px; font-size: 13px; }
+.dollform .people .chip { min-width: 44px; justify-content: center; font-variant-numeric: tabular-nums; }
+.dollform .sides .chip { flex: 1 1 30%; justify-content: center; padding: 0 6px; }
+.dollform [data-part="who"] { margin-top: 2px; }
+.dollform [data-part="stand"] > .note:first-child { margin-top: 12px; }
+.dollform .seg button { font-size: 12.5px; }
+.dollform [data-part="poses"] .seg, .dollform [data-part="look"] .seg { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
+.dollform [data-part="poses"] { margin-top: 9px; }
+.itembox { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 12px; border-radius: 12px; background: var(--card); }
+.itembox .chip { background: var(--bar); }
+.itembox .chip.on { background: var(--mint-soft); }
+.handrow { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.dollform .mcolours button, .anycolour { width: 28px; height: 28px; }
+.anycolour { position: relative; border-radius: 50%; overflow: hidden; background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e); cursor: pointer; }
+.anycolour input { position: absolute; inset: -6px; width: 200%; height: 200%; opacity: 0; cursor: pointer; }
+.posekeys, .posetools, .posehint { position: absolute; bottom: 14px; z-index: 5; }
+.posekeys { left: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.posekeys[hidden], .posehint[hidden] { display: none; }
+.posekeys b { padding: 5px 10px; border-radius: 9px; font-size: 12.5px; background: var(--bar); border: 1px solid var(--line); box-shadow: var(--shade); }
+.turnpad { display: grid; grid-template-columns: repeat(2, 42px); gap: 3px; padding: 3px; }
+.turnpad, .posetools { border-radius: 13px; background: var(--bar); border: 1px solid var(--line); box-shadow: var(--shade); }
+.turnpad .ib { width: 42px; min-width: 0; height: 40px; touch-action: none; -webkit-user-select: none; user-select: none; }
+.turnpad .ib:active { background: var(--mint); color: var(--mint-ink); }
+.posetools { right: 12px; display: flex; flex-direction: column; gap: 3px; padding: 3px; }
+.posetools:empty { display: none; }
+.posetools .ib { width: 42px; min-width: 0; height: 40px; }
+.posehint { left: 50%; bottom: auto; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 16px; background: var(--bar); border: 1px solid var(--line); box-shadow: var(--shade); font-size: 12.5px; line-height: 1.45; text-align: center; pointer-events: none; }
+.lmore .moveit.first { margin: 0 0 7px; }
+
 /* ---- 움직임 */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips .chip { height: 34px; padding: 0 10px 0 8px; }
@@ -433,6 +473,10 @@ input.hue::-webkit-slider-thumb { margin-top: -3px; width: 18px; height: 18px; }
   .placerow { display: flex; max-height: none; overflow-x: auto; overflow-y: hidden; margin: 8px -16px 0; padding: 3px 16px; gap: 9px; scrollbar-width: none; }
   .placerow::-webkit-scrollbar, .shelfrow::-webkit-scrollbar { display: none; }
   .placerow .place { width: 104px; flex: none; }
+  .placerow.postures { max-height: none; } .postures .place, .postures .owned { width: 84px; flex: none; } .postures .owned .place { width: 100%; }
+  .dollform .chips .chip { height: 36px; } .dollform .sides .chip { flex: 1 1 30%; }
+  .dollform .mcolours button, .anycolour { width: 34px; height: 34px; }
+  .posekeys, .posetools { bottom: 8px; } .posekeys { left: 8px; } .posetools { right: 8px; } .posehint { top: 8px; font-size: 12px; padding: 6px 12px; }
   .nums .chip { width: 38px; height: 36px; }
   .cancel { padding: 0 10px; font-size: 15px; }
   .tripbar .gap { display: block; }

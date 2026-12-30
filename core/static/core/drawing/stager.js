@@ -9,7 +9,7 @@
   var STAGE = [
     'uniform mat4 see,sun,top; uniform vec4 eye,right,up,front,beam,orb,light,shade,zenith,horizon,haze,ink; uniform vec2 full,from;',
     'uniform float line,wobble,hour,clouds,grain,dots,season,weather; uniform int fine,bulbs,flags,style;',
-    'const int kPlain=0,kSign=1,kPane=2,kLamp=3,kLeaf=4,kBrick=5,kTile=6,kBoard=7,kGround=8,kShine=9,kScreen=10,kGrass=11,kWater=12,kWire=13,kCloth=14,kPaint=15,kRibs=16,kBooks=17,kGoods=18,kStone=19,kFar=20,kGlaze=21,kBlade=22,kNeedle=23,kBloom=24,kSand=25,kRock=26,kSea=27,kFall=28,kBark=29,kTurf=30,kMoor=31;',
+    'const int kPlain=0,kSign=1,kPane=2,kLamp=3,kLeaf=4,kBrick=5,kTile=6,kBoard=7,kGround=8,kShine=9,kScreen=10,kGrass=11,kWater=12,kWire=13,kCloth=14,kPaint=15,kRibs=16,kBooks=17,kGoods=18,kStone=19,kFar=20,kGlaze=21,kBlade=22,kNeedle=23,kBloom=24,kSand=25,kRock=26,kSea=27,kFall=28,kBark=29,kTurf=30,kMoor=31,kShade=32;',
     'const int sNoSky=1,sNoShadow=2,sInside=4,sOut=8,sWhite=16,sBare=32,sSpace=64,sFromAbove=128;',
     'bool soft(int k){ return k==kLeaf||k==kBlade||k==kNeedle||k==kBloom; }',
     'bool on(int f){ return (flags&f)!=0; }',
@@ -100,14 +100,14 @@
 
   // 그림자와 하늘에서 내려다본 지붕
   var CAST_VS = CORNER + 'out vec2 vUv; flat out int vKind; flat out float vExtra; void main(){ int k=int(mark&255u); vec4 p=(on(sFromAbove)?top:sun)*vec4(at,1.); p.z=clamp(p.z,0.,1.)*2.-1.; if(on(sFromAbove)&&soft(k)) p=vec4(2.,2.,2.,1.); gl_Position=p; vUv=uvs; vKind=k; vExtra=tint.a; }';
-  var CAST_FS = 'in vec2 vUv; flat in int vKind; flat in float vExtra; void main(){ if(vKind==kShine||vKind==kWire||vKind==kSea||vKind==kWater) discard; if(vKind==kLeaf&&twig(vUv,vExtra)>0.) discard; if(vKind==kNeedle&&needles(vUv,vExtra)>0.) discard; if(vKind==kBloom&&petals(vUv,vExtra)>0.) discard; }';
+  var CAST_FS = 'in vec2 vUv; flat in int vKind; flat in float vExtra; void main(){ if(vKind==kShine||vKind==kShade||vKind==kWire||vKind==kSea||vKind==kWater) discard; if(vKind==kLeaf&&twig(vUv,vExtra)>0.) discard; if(vKind==kNeedle&&needles(vUv,vExtra)>0.) discard; if(vKind==kBloom&&petals(vUv,vExtra)>0.) discard; }';
 
   var WHOLE_VS = 'void main(){ gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.); }';
   // 점마다: 오른쪽·아래 점과의 사이에 선이 있는지, 얼마나 굵고 진한지
   var EDGE_FS = [
     'uniform sampler2D way; uniform usampler2D far; out vec4 o;',
-    'void main(){ ivec2 q=ivec2(gl_FragCoord.xy),most=textureSize(way,0)-1; uvec2 fi=texelFetch(far,q,0).rg; int a=int(fi.g); float fa=uintBitsToFloat(fi.r); vec3 na=openWay(texelFetch(way,q,0)).xyz,ra=ray(vec2(q)+.5),pa=ra*fa; float wide=0.,strong=0.;',
-    ' for(int k=0;k<2;k++){ ivec2 z=min(q+(k==0?ivec2(1,0):ivec2(0,1)),most); uvec2 gi=texelFetch(far,z,0).rg; int b=int(gi.g); if((a==0&&b==0)||(a&255)==kShine||(b&255)==kShine) continue; float fb=uintBitsToFloat(gi.r),w=0.;',
+    'void main(){ ivec2 q=ivec2(gl_FragCoord.xy),most=textureSize(way,0)-1; uvec2 fi=texelFetch(far,q,0).rg; int a=int(fi.g); if((a&255)==kShade) a=0; float fa=uintBitsToFloat(fi.r); vec3 na=openWay(texelFetch(way,q,0)).xyz,ra=ray(vec2(q)+.5),pa=ra*fa; float wide=0.,strong=0.;',
+    ' for(int k=0;k<2;k++){ ivec2 z=min(q+(k==0?ivec2(1,0):ivec2(0,1)),most); uvec2 gi=texelFetch(far,z,0).rg; int b=int(gi.g); if((b&255)==kShade) b=0; if((a==0&&b==0)||(a&255)==kShine||(b&255)==kShine) continue; float fb=uintBitsToFloat(gi.r),w=0.;',
     '  if(a==0||b==0) w=1.25; else { vec3 nb=openWay(texelFetch(way,z,0)).xyz,pb=ray(vec2(z)+.5)*fb,d=pb-pa; float off=max(abs(dot(d,na)),abs(dot(d,nb))),near=min(fa,fb),slack=.012+near*.0025; bool leaf=soft(a&255)&&soft(b&255);',
     '   if((a>>10)!=(b>>10)){ if(((a|b)&256)!=0&&off<slack) w=0.; else w=off>.25+near*.02?1.25:.95; } else if(leaf) w=off>.9+near*.02?.6:0.; else if(dot(na,nb)<.8) w=.62; else if(off>slack*2.5) w=.85; }',
     '  float near=a==0?fb:b==0?fa:min(fa,fb);',
@@ -143,6 +143,8 @@
     ' if(who!=0&&!soft(who&255)&&(who&255)!=kLamp){ vec3 n=openWay(texelFetch(way,m,0)).xyz,p=ray(vec2(m)+.5)*fm; float reach=clamp(.42/(fm*eye.w),3.,22.*float(fine)),turn=.4*dice(vec2(px)); for(int i=0;i<28;i++){ float a=turn+float(i)*2.39996,k=sqrt((float(i)+.5)/28.)*reach; ivec2 z=clamp(m+ivec2(vec2(cos(a),sin(a))*k),ivec2(0),most); uvec2 g=texelFetch(far,z,0).rg; if(g.g==0u) continue; vec3 v=ray(vec2(z)+.5)*uintBitsToFloat(g.r)-p; float l=length(v); dark+=max(0.,dot(v,n)/max(l,.01)-.12)*(1.-smoothstep(.15,.75,l)); } dark=min(1.,dark/28.*1.7); }',
     ' for(int y=0;y<fine;y++) for(int x=0;x<fine;x++){',
     '  ivec2 p=clamp(base+ivec2(x,y),ivec2(0),most); uvec2 fi=texelFetch(far,p,0).rg; int i=int(fi.g); vec3 d=ray(vec2(p)+.5),c; float f=uintBitsToFloat(fi.r);',
+    // 바닥은 보이지 않고 그 위의 그림자만 보인다
+    '  if((i&255)==kShade){ vec3 at=eye.xyz+d*f; float sh=beam.w>0.&&(sun*vec4(at,1.)).z<.999?(1.-sunlit(at,vec3(0,1,0)))*min(1.,beam.w*1.6):0.,v=max(sh*.36,min(.5,dark*.62))*(1.-cloudy(f)); sum+=vec3(.13,.12,.24)*v; seen+=v; continue; }',
     '  if(i==0){ f=400.; if(on(sNoSky)) continue; c=heaven(d); } else {',
     '   vec4 a=texelFetch(color,p,0),g=openWay(texelFetch(way,p,0)); vec3 n=normalize(g.xyz),at=eye.xyz+d*f; int kind=i&255; float dir=dot(n,beam.xyz),lit=0.;',
     '   if(beam.w>0.){ float sh=on(sNoShadow)?1.:sunlit(at,n); if(soft(kind)){ float t=dir*.62+(dice(floor(a.rg*97.))-.5)*.4+.12; lit=(t>.34?1.:t>.02?.55:0.)*mix(.45,1.,sh); } else lit=sh*smoothstep(.02,.1,dir); lit*=beam.w; }',
@@ -193,11 +195,13 @@
       var gl = this.gl; this.spot = spot; this.count = b.count; this.lamps = b.lamps; this.mapFor = ''; this.covered = false; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, b.corners, gl.STATIC_DRAW);
       if (this.signs) gl.deleteTexture(this.signs); var t = this.signs = gl.createTexture(), a = b.atlas; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, a); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (this.sharp) gl.texParameterf(gl.TEXTURE_2D, this.sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(this.sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     },
+    // 같은 무대에서 모양만 바뀌었다(자세를 잡는 인형). 간판은 atlas를 줄 때만 바꾼다.
+    change: function (b, spot) { var gl = this.gl; if (b.atlas || !this.signs) { this.take(b, spot); return; } this.spot = spot; this.count = b.count; this.lamps = b.lamps; this.mapFor = ''; this.covered = false; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, b.corners, gl.DYNAMIC_DRAW); },
     cast: function (m, v, bias) { var gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, m.f); gl.viewport(0, 0, m.n, m.n); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); if (bias >= 0) { if (bias) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2.2, bias); } this.use('cast', v); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, this.count); gl.disable(gl.POLYGON_OFFSET_FILL); } gl.disable(gl.DEPTH_TEST); },
     shadow: function (s, v) {
       var l = s.light(), a = this.spot.body, f = unit(l.beam), r = unit(cross([0, 1, 0], f)), u = cross(f, r), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (var i = 0; i < 8; i++) { var p = [a[i & 1 ? 3 : 0], a[i & 2 ? 4 : 1], a[i & 4 ? 5 : 2]], q = [dot(p, r), dot(p, u), dot(p, f)]; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); } }
       var d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]]; v.sun = flat([row(times(r, 2 / d[0]), -(hi[0] + lo[0]) / d[0]), row(times(u, 2 / d[1]), -(hi[1] + lo[1]) / d[1]), row(times(f, -1 / d[2]), hi[2] / d[2]), [0, 0, 0, 1]]);
-      var key = [s.hour, s.lamps, s.weather, l.beam].join(); if (this.mapFor === key) return; if (!this.map) this.map = this.depth(AB.room.phone ? 2048 : Math.min(4096, this.gear.most)); this.cast(this.map, v, l.power > 0 ? 1.5 : -1); this.mapFor = key;
+      var key = [s.hour, s.lamps, s.weather, l.beam].join(); if (this.mapFor === key) return; if (!this.map) this.map = this.depth(Math.min(this.mapSize || 4096, AB.room.phone ? 2048 : 4096, this.gear.most)); this.cast(this.map, v, l.power > 0 ? 1.5 : -1); this.mapFor = key;
     },
     roof: function (s, v) { var a = this.spot.body, d = [a[3] - a[0], a[4] - a[1], a[5] - a[2]], high = d[1] + 4; v.top = flat([[2 / d[0], 0, 0, -(a[0] + a[3]) / d[0]], [0, 0, 2 / d[2], -(a[2] + a[5]) / d[2]], [0, -1 / high, 0, (a[4] + 2) / high], [0, 0, 0, 1]]); if (this.covered || !(s.white() || s.weather)) return; if (!this.above) this.above = this.depth(AB.room.phone ? 1024 : 2048); this.cast(this.above, Object.assign({}, v, {flags: v.flags | 128}), 0); this.covered = true; },
     stage: function (s, w, h, fine, scale) {
@@ -231,7 +235,7 @@
     draw: function (s, scale, fine, paint, lines) { this.parts_(s, scale, fine, paint, lines).forEach(function (f) { f(); }); },
     // 큰 그림: 조각 사이에 화면이 숨을 쉰다
     drawLater: function (s, scale, fine, paint, lines) { var gl = this.gl, self = this, me = this.job = (this.job || 0) + 1; return this.parts_(s, scale, fine, paint, lines).reduce(function (p, f) { return p.then(function () { if (self.job !== me) throw new Error('stopped'); f(); var w = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); var from = performance.now(); return new Promise(function (yes, no) { (function look() { if (gl.isContextLost()) { no(new Error('lost')); return; } if (gl.clientWaitSync(w, 0, 0) === gl.TIMEOUT_EXPIRED) { if (performance.now() - from < 4000) { setTimeout(look, 8); return; } gl.finish(); } gl.deleteSync(w); yes(); })(); }); }); }, Promise.resolve()); },
-    close: function () { var gl = this.gl, o = this.parts; this.job = (this.job || 0) + 1; if (o) { [o.color, o.way, o.far, o.edge].forEach(function (t) { gl.deleteTexture(t); }); gl.deleteRenderbuffer(o.depth); gl.deleteFramebuffer(o.f); gl.deleteFramebuffer(o.e); this.parts = null; } [this.map, this.above].forEach(function (m) { if (m) { gl.deleteTexture(m.t); gl.deleteFramebuffer(m.f); } }); this.map = this.above = null; this.mapFor = ''; this.covered = false; if (this.signs) gl.deleteTexture(this.signs); this.signs = null; gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, 4, gl.STATIC_DRAW); this.count = 0; void R; }
+    close: function () { var gl = this.gl, o = this.parts; this.job = (this.job || 0) + 1; if (o) { [o.color, o.way, o.far, o.edge].forEach(function (t) { gl.deleteTexture(t); }); gl.deleteRenderbuffer(o.depth); gl.deleteFramebuffer(o.f); gl.deleteFramebuffer(o.e); this.parts = null; } [this.map, this.above].forEach(function (m) { if (m) { gl.deleteTexture(m.t); gl.deleteFramebuffer(m.f); } }); this.map = this.above = null; this.mapSize = 0; this.mapFor = ''; this.covered = false; if (this.signs) gl.deleteTexture(this.signs); this.signs = null; gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer); gl.bufferData(gl.ARRAY_BUFFER, 4, gl.STATIC_DRAW); this.count = 0; void R; }
   };
   AB.Stager = Stager;
 })();

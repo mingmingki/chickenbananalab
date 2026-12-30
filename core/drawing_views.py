@@ -15,13 +15,14 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 # 정적 파일을 고치면 올린다(브라우저가 새 파일을 받게 하는 번호).
-VERSION = "20261230-1"
+VERSION = "20261230-2"
 
 # 그림판이 읽는 스크립트. 순서가 중요하다(뒤 파일이 앞 파일을 쓴다).
 SCRIPTS = (
     "words", "ui", "shaders", "engine", "brush", "pour", "forms", "psd",
     "store", "easel", "view", "panels", "places", "stager", "place",
-    "placeview", "figures", "show", "cast", "actview", "film", "app",
+    "placeview", "figures", "show", "cast", "actview", "film", "dolls",
+    "doll", "dollview", "app",
 )
 FONTS = ("jua", "dohyeon", "blackhan", "gaegu", "pen", "brush")
 
@@ -56,6 +57,11 @@ def drawing_app(request):
                 "places": file_url("places/places.bin"),
                 "signs": file_url("places/signs.json"),
                 "thumbs": file_url("places/*.webp"),
+            },
+            # 자세 인형과 3D 사물: 모양과 관절 계산, 자세와 사물의 작은 그림(*은 묶음 이름)
+            "dolls": {
+                "dolls": file_url("dolls/dolls.bin"),
+                "pictures": file_url("dolls/*.webp"),
             },
             # 움직임: 인물을 그리고 관절을 움직이는 일꾼, GIF를 쓰는 일꾼,
             # 영상 파일을 쓰는 것(CUT과 같이 쓴다)

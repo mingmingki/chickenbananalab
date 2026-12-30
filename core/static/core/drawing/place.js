@@ -150,7 +150,7 @@
       if (!this.dirty || !this.ready || this.busy || this.gone) return; var gl = this.gear.gl, self = this, now = performance.now(); if (this.fence) { var w = gl.clientWaitSync(this.fence, 0, 0); if (w === gl.TIMEOUT_EXPIRED && now - this.began < 3000) { this.easel.see(); return; } gl.deleteSync(this.fence); this.fence = null; if (this.moving && this.wasMoving) { var ms = now - this.began; if (ms > 45) this.most = Math.max(340, this.most * 0.84); else if (ms < 22) this.most = Math.min(AB.room.phone ? 900 : 1300, this.most * 1.05); } }
       this.dirty = false; var b = this.area(), W = R.w(b), H = R.h(b), z = (this.zoom ? this.zoom() : 1) * Math.min(3, window.devicePixelRatio || 1), k = Math.min(1, Math.max(0.05, z), (this.moving ? this.most : this.calm) / Math.max(W, H)), p = Math.max(8, Math.round(W * k)), q = Math.max(8, Math.round(H * k)), s = this.small; if (!s || s[0].w !== p || s[0].h !== q) { if (s) s.forEach(function (x) { self.gear.drop(x); }); s = this.small = [this.gear.picture(p, q), this.gear.picture(p, q)]; }
       // 선은 조금 세게 보여 준다: 작은 화면에서 가는 선은 사라진다
-      this.stager.draw(this.shot, Math.max(0.3, this.easel.unit * p / W), 2, s[0], s[1]); this.put_(s[0], s[1]); this.began = now; this.wasMoving = this.moving; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.drawn = (this.drawn || 0) + 1;
+      this.stager.draw(this.aim ? this.aim() : this.shot, Math.max(0.3, this.easel.unit * p / W), 2, s[0], s[1]); this.put_(s[0], s[1]); this.began = now; this.wasMoving = this.moving; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); this.drawn = (this.drawn || 0) + 1;
     },
 
     // ---- 넣기. 되돌리기 한 번이면 없던 일이 된다.
