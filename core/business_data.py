@@ -106,6 +106,20 @@ def request_json(method,url,*,token=None,params=None,data=None,body=None):
                               allow_redirects=False,timeout=(5,25),stream=True) as response:
             if response.status_code in (401,403): raise DataError("AUTH_OR_PERMISSION_REQUIRED")
             if response.status_code==429: raise DataError("RATE_LIMITED")
+            if (response.status_code == 400 and url == "https://oauth2.googleapis.com/token"
+                    and isinstance(data, dict) and data.get("grant_type") == "refresh_token"):
+                # Inspect only a bounded response and retain only a fixed error category.
+                # Never log provider response bodies, tokens or credentials.
+                try:
+                    raw = next(response.iter_content(4096), b"")
+                    error = json.loads(raw).get("error")
+                except (ValueError, TypeError, AttributeError, StopIteration):
+                    error = None
+                reason = {"invalid_grant": "OAUTH_REAUTH_REQUIRED",
+                          "invalid_client": "OAUTH_CLIENT_CONFIG_REQUIRED",
+                          "unauthorized_client": "OAUTH_CLIENT_CONFIG_REQUIRED",
+                          "invalid_scope": "OAUTH_SCOPE_REVIEW_REQUIRED"}.get(error if isinstance(error, str) else None, "OAUTH_REFRESH_HTTP_400")
+                raise DataError(reason)
             if response.status_code!=200: raise DataError("PROVIDER_HTTP_"+str(response.status_code))
             parts=[]; count=0
             for chunk in response.iter_content(65536):

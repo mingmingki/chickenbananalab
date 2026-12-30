@@ -438,6 +438,7 @@ ABCHICKEND 프로그램 다운로드 페이지. 2026-12-13까지 홈의 "프로�
           <p class="pd-section-desc">iPhone · iPad에서 쓰는 앱을 공식 App Store에서 내려받아요.</p>
         </div>
         <nav class="pd-jump" aria-label="앱 바로가기">
+          <a href="{% url 'global_catalog' 'en' %}" lang="en">Global apps · 8 languages</a>
           {% for app in mobile_apps %}<a href="#pd-{{ app.icon }}">{{ app.name|cut:"ABCHICKEND "|cut:" PRO"|cut:" Pro"|upper }}</a>{% endfor %}
         </nav>
       </div>
