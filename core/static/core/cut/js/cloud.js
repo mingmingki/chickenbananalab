@@ -18,12 +18,14 @@ export class Cloud {
   }
   local(id) { return store.get("films", id).catch(() => null); }
   async open(id, far) { const f = await this.local(id); if (f && !far) return f; const s = await this.ask("GET", id); const r = { id, name: s.name, json: s.film, changed: Date.parse(s.changed), synced: Date.parse(s.changed), seconds: s.seconds, rev: s.rev, owner: this.me, poster: f?.poster }; await store.put("films", id, r).catch(() => {}); return r; }
+  /** Reads a film, changes it and writes it, one after the other. Two at once would lose what the first one wrote. */
+  turn(id, f) { const go = async () => { const r = f(await this.local(id)); if (r) await store.put("films", id, r); return r; }; const mine = (this.last || Promise.resolve()).then(go, go); this.last = mine.catch(() => {}); return mine; }
   /** Writes into this browser. */
-  async keep(f) { const old = await this.local(f.id), r = { ...old, ...f, owner: this.me }; await store.put("films", f.id, r); return r; }
+  keep(f) { return this.turn(f.id, old => ({ ...old, ...f, owner: this.me })); }
   /** Sends the project to the server. Gives "both" when another device was faster. */
   async push(id, force) {
     const f = await this.local(id); if (!f || (f.synced === f.changed && !force)) return "same"; const at = f.changed;
-    try { const r = await this.ask("PUT", id, { name: f.name, seconds: f.seconds, rev: force ? -1 : f.rev || 0, film: f.json }), n = await this.local(id); if (n) await store.put("films", id, { ...n, rev: r.rev, synced: at }); return "sent"; } catch (e) { if (e.status === 409) return "both"; if (e.status === 413) return "big"; if (e.status === 429) return "full"; if (e.out) return "out"; return "off"; }
+    try { const r = await this.ask("PUT", id, { name: f.name, seconds: f.seconds, rev: force ? -1 : f.rev || 0, film: f.json }); await this.turn(id, now => now && { ...now, rev: r.rev, synced: at }); return "sent"; } catch (e) { if (e.status === 409) return "both"; if (e.status === 413) return "big"; if (e.status === 429) return "full"; if (e.out) return "out"; return "off"; }
   }
   async remove(id) { await store.del("films", id).catch(() => {}); try { await this.ask("DELETE", id); } catch (e) { if (e.status !== 404 && !(e instanceof Offline)) throw e; } }
   /** Files that no project of this browser uses any more. */

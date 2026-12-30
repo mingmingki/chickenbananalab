@@ -1,6 +1,6 @@
 // ABCHICKEND CUT in the browser: the first screen with the films, and the workshop.
 import { PACK } from "@cut/songs";
-import { h, icon, ib, btn, keys, isPhone, toast, dialog, confirm, prompt, menu, clock, files, save, seg, work } from "@cut/ui";
+import { h, icon, ib, btn, keys, isPhone, inside, toast, dialog, confirm, prompt, menu, clock, files, save, seg, work } from "@cut/ui";
 import { Doc, newProject, read, write, find, uid, SHAPES, readCues, addCues, filmSeconds, poseAt, natural, filmSize, usedMedia, isOwn, clamp } from "@cut/model";
 import { Library, store, kindOf } from "@cut/media";
 import { Player } from "@cut/player";
@@ -21,7 +21,7 @@ const ACCEPT = "video/*,image/*,audio/*,.mkv,.mov,.m4v,.webm,.heic,.mp3,.wav,.m4
 
 export class App {
   constructor(root, conf) {
-    this.root = root; this.conf = conf; this.base = conf.base; /* the number of the big files that seldom change */ this.pack = conf.pack || conf.ver; fontsFrom(conf.base + "fonts/", this.pack); this.lib = new Library(conf.base, this.pack, conf.music && conf.music + PACK + "/"); this.lib.places = conf.places; this.lib.photos = conf.photos; this.tables = new Map(); this.sel = new Set(); this.joint = null; this.cloud = new Cloud(conf); this.phone = isPhone(); this.panels = {}; this.tab = "media"; this.canScreen = !!navigator.mediaDevices?.getDisplayMedia && !this.phone; this.prefs = {}; try { this.prefs = JSON.parse(localStorage.getItem("cut.prefs") || "{}"); } catch {} this.fine = this.prefs.fine !== false;
+    this.root = root; this.conf = conf; inside.app = conf.app || ""; root.classList.toggle("in-app", !!conf.app); this.base = conf.base; /* the number of the big files that seldom change */ this.pack = conf.pack || conf.ver; fontsFrom(conf.base + "fonts/", this.pack); this.lib = new Library(conf.base, this.pack, conf.music && conf.music + PACK + "/"); this.lib.places = conf.places; this.lib.photos = conf.photos; this.tables = new Map(); this.sel = new Set(); this.owed = new Set(); this.joint = null; this.cloud = new Cloud(conf); this.phone = isPhone(); this.panels = {}; this.tab = "media"; this.canScreen = (!!navigator.mediaDevices?.getDisplayMedia || !!window.cutNative?.screen) && !this.phone; this.prefs = {}; try { this.prefs = JSON.parse(localStorage.getItem("cut.prefs") || "{}"); } catch {} this.fine = this.prefs.fine !== false;
     addEventListener("hashchange", () => this.route()); addEventListener("pagehide", () => this.flush()); document.addEventListener("visibilitychange", () => { if (document.hidden) { this.player?.pause(); this.flush(); } }); addEventListener("resize", () => this.sized()); visualViewport?.addEventListener("resize", () => this.sized()); this.sized(); loadFont(""); this.route(); document.addEventListener("gesturestart", e => e.preventDefault());
     addEventListener("beforeunload", e => { if (this.busy || (this.lib.saving && this.unsaved)) { e.preventDefault(); e.returnValue = ""; } });
   }
@@ -46,12 +46,12 @@ export class App {
 
   // ---- one film
   async openFilm(id) {
-    let f, p; const wait = h("div.wait", h("i")); this.root.append(wait); try {
+    if (this.film) { this.player?.pause(); await this.flush(true); } let f, p; const wait = h("div.wait", h("i")); this.root.append(wait); try {
       f = await this.cloud.local(id); const l = await this.cloud.list().catch(() => []), s = l.find(x => x.id === id); if (s?.both) { const mine = await confirm("다른 기기에서도 고쳤습니다", "이 영상은 다른 기기에서도 고쳐졌습니다. 이 기기에서 고친 내용을 쓸까요? 취소하면 다른 기기에서 고친 내용을 엽니다.", "이 기기 것 쓰기"); if (mine) this.cloud.push(id, true); else f = await this.cloud.open(id, true); } else if (!f || s?.newer) f = await this.cloud.open(id, !!s?.newer); p = read(JSON.parse(f.json));
     } catch (e) { wait.remove(); console.error(e); toast(e.message && /[가-힣]/.test(e.message) ? e.message : "이 영상을 열지 못했습니다.", { bad: true }); location.hash = ""; return; } p.id = id; if (!p.name && f.name) p.name = f.name;
     this.film = { id, name: p.name }; [...this.root.children].forEach(c => { if (c !== this.shop && c !== wait) c.remove(); }); const doc = new Doc(p); this.auto = this.fresh === id && !p.clips.length; if (!this.made) this.build(doc); else { this.shop.style.display = ""; this.doc = doc; this.listen(); this.sel = new Set(); this.joint = null; this.player.open(doc); } this.root.classList.add("work"); this.name.value = p.name; document.title = (p.name || "새 영상") + " · ABCHICKEND CUT"; this.tables.clear(); for (const m of p.media) if (m.kind === "table") store.get("files", m.id).then(async r => { if (r) { this.tables.set(m.id, readCube(await r.blob.text())); this.player.refresh(); } }).catch(() => {});
     if (this.wake) this.wake(); this.player.changed(true); this.tend(); this.stage.fit(); this.timeline.render(); this.timeline.fit(); if (this.phone) this.timeline.zoom(46); this.selected(); this.openTab(p.clips.length ? this.tab : "media", true); wait.remove(); if (this.born?.id === id) { const say = this.born.say; this.born = null; this.keep("seen", 1); this.begun(say); } setTimeout(() => { if (this.film?.id === id && p.media.some(m => this.lib.lost.has(m.id))) this.missing(); }, 900); if (!this.prefs.seen) { this.keep("seen", 1); this.firstHelp(); }
-    if (this.then) { const t = this.then; this.then = null; const [job, more] = Array.isArray(t) ? t : [t]; if (typeof job === "function") await job(this); else this.smart(job, { ...more, home: async () => { this.unsaved = false; clearTimeout(this.s1); await this.cloud.remove(id).catch(() => {}); location.hash = ""; } }); }
+    if (this.then) { const t = this.then; this.then = null; const [job, more] = Array.isArray(t) ? t : [t]; if (typeof job === "function") await job(this); else this.smart(job, { ...more, home: async () => { this.unsaved = false; clearTimeout(this.s1); await this.line; await this.cloud.remove(id).catch(() => {}); location.hash = ""; } }); }
   }
   listen() { const d = this.doc; d.addEventListener("change", () => this.changed()); d.addEventListener("live", () => this.moving()); }
   build(doc) {
@@ -134,10 +134,25 @@ export class App {
 
   // ---- saving
   later() { this.unsaved = true; this.saved.textContent = "저장 중…"; clearTimeout(this.s1); this.s1 = setTimeout(() => this.flush(true), 700); }
+  /** Writes the last change down: on this device at once, in the account a little later, or right away without "wait". Whoever waits for it can close the window. */
   async flush(wait) {
-    clearTimeout(this.s1); if (!this.film || !this.unsaved) return; this.unsaved = false; const p = this.doc.p, id = this.film.id, at = Date.now(), f = { id, name: p.name, json: write(p), seconds: this.player.seconds, changed: at }; if (!this.player.playing) { const b = await this.player.poster().catch(() => null); if (b && p.clips.length) f.poster = b; }
-    try { await this.cloud.keep(f); this.saved.textContent = "저장됨"; } catch { this.saved.textContent = "저장하지 못함"; toast("이 브라우저에 저장하지 못했습니다. ‘프로젝트 파일로 저장’을 써 주세요.", { bad: true }); return; } clearTimeout(this.s2); const push = async () => { const r = await this.cloud.push(id); if (r === "sent") this.saved.textContent = "저장됨"; else if (r === "off") this.saved.textContent = "이 기기에 저장됨"; else if (r === "out") { this.saved.textContent = "이 기기에 저장됨"; if (!this.outed) { this.outed = true; toast("로그인이 끊겼습니다. 편집한 내용은 이 기기에 저장됩니다.", { long: true, act: ["로그인", () => open(this.conf.login, "_blank")] }); } } else if (r === "both") { if (await confirm("다른 기기에서도 고쳤습니다", "이 영상이 다른 기기에서도 고쳐졌습니다. 지금 화면의 내용으로 덮어쓸까요? 취소하면 이 기기에만 저장합니다.", "덮어쓰기")) await this.cloud.push(id, true); } else if (r === "big" || r === "full") { this.saved.textContent = "이 기기에 저장됨"; if (!this.told) { this.told = true; toast(r === "big" ? "편집 내용이 너무 커서 이 기기에만 저장합니다." : "계정에 저장할 수 있는 영상 수를 넘었습니다. 이 기기에만 저장합니다.", { long: true }); } } }; if (wait) this.s2 = setTimeout(push, 2500); else await push();
+    clearTimeout(this.s1); if (this.film && this.unsaved) { this.unsaved = false; const p = this.doc.p, f = { id: this.film.id, name: p.name, json: write(p), seconds: this.player.seconds, changed: (this.stamp = Math.max(Date.now(), (this.stamp || 0) + 1)) /* never the same twice: equal times mean "already sent" */ }, last = this.line; this.line = (async () => { await last; await this.put1(f, p); })(); }
+    await this.line; clearTimeout(this.s2); if (wait) this.s2 = setTimeout(() => this.send(), 2500); else await this.send();
   }
+  async put1(f, p) {
+    if (!this.player.playing) { const b = await this.player.poster().catch(() => null); if (b && p.clips.length) f.poster = b; }
+    try { await this.cloud.keep(f).catch(e => { if (!f.poster) throw e; delete f.poster; return this.cloud.keep(f); /* a private window keeps no pictures */ }); this.owed.add(f.id); this.saved.textContent = "저장됨"; } catch { this.saved.textContent = "저장하지 못함"; toast("이 브라우저에 저장하지 못했습니다. ‘프로젝트 파일로 저장’을 써 주세요.", { bad: true }); }
+  }
+  /** Brings what was changed to the account. One at a time: two at once would look like two devices. */
+  send() { const go = () => this.send1(); return (this.sending = (this.sending || Promise.resolve()).then(go, go)); }
+  async send1() {
+    for (const id of [...this.owed]) {
+      this.owed.delete(id); const r = await this.cloud.push(id);
+      if (r === "sent") this.saved.textContent = "저장됨"; else if (r === "off") this.saved.textContent = "이 기기에 저장됨"; else if (r === "out") { this.saved.textContent = "이 기기에 저장됨"; if (!this.outed) { this.outed = true; toast("로그인이 끊겼습니다. 편집한 내용은 이 기기에 저장됩니다.", { long: true, act: ["로그인", () => this.enter()] }); } } else if (r === "both") { if (await confirm("다른 기기에서도 고쳤습니다", "이 영상이 다른 기기에서도 고쳐졌습니다. 지금 화면의 내용으로 덮어쓸까요? 취소하면 이 기기에만 저장합니다.", "덮어쓰기")) await this.cloud.push(id, true); } else if (r === "big" || r === "full") { this.saved.textContent = "이 기기에 저장됨"; if (!this.told) { this.told = true; toast(r === "big" ? "편집 내용이 너무 커서 이 기기에만 저장합니다." : "계정에 저장할 수 있는 영상 수를 넘었습니다. 이 기기에만 저장합니다.", { long: true }); } }
+    }
+  }
+  /** The login was lost. A program has its own first screen for that, a browser opens a second tab. */
+  async enter() { if (!inside.app) { open(this.conf.login, "_blank"); return; } await this.flush(); location.href = this.conf.login; }
   saveFile() { const p = this.doc.p; save(new Blob([write(p)], { type: "application/json" }), (p.name || "ABCHICKEND CUT").replace(/[\\/:*?"<>|]/g, " ") + ".abcut"); }
   async post(film) { this.doc.end(); const { post } = await import("@cut/post"); await post(this, film); }
   async export() { this.doc.end(); const { ship } = await import("@cut/ship"); await ship(this); }
