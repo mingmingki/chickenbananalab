@@ -52,7 +52,7 @@ WORKERS = {"words-worker", "voice-worker"}
 COUNTS = {
     "titles": 50, "lines": 21, "stickers": 152, "fonts": 18, "looks": 45,
     "effects": 44, "joins": 32, "voices": 10, "boards": 35, "sounds": 42,
-    "songs": 50, "templates": 21,
+    "songs": 152, "templates": 21,
     "places": 92, "themes": 6, "live": 62, "photos": 505,
 }
 

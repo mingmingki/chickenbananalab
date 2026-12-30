@@ -104,7 +104,7 @@ export function where(text) { const t = text.toLowerCase(), out = []; for (const
 const FIRST = (t, l) => { for (const [v, r] of l) if (r.test(t)) return v; return null; };
 /** What a text says about the time of day, the season and the weather. null: nothing. */
 export function when(text) {
-  const t = text.toLowerCase(), weather = FIRST(t, [[1, /(?<![가-힣])비가 (?:오|내|온|와|쏟|그)|(?<![가-힣])비 (?:오|내리|온)|빗소리|빗길|빗방울|장마|소나기|폭우|우산|태풍|\brain/], [2, /(?<![가-힣])눈이 (?:오|내|온|와|쌓)|(?<![가-힣])눈 (?:오|내리|온|덮)|첫눈|함박눈|폭설|눈사람|눈길|눈밭|눈썰매|\bsnow/], [3, /안개|미세먼지|황사|\bfog/], [0, /맑은 날|화창|햇살|햇볕|\bsunny/]]);
+  const t = text.toLowerCase(), weather = FIRST(t, [[1, /(?<![가-힣])비가 (?:오|옵|올|왔|내|온|와|쏟|그)|(?<![가-힣])비 (?:오|옵|올|왔|내리|온)|빗소리|빗길|빗방울|장마|소나기|폭우|우산|태풍|\brain/], [2, /(?<![가-힣])눈이 (?:오|옵|올|왔|내|온|와|쌓)|(?<![가-힣])눈 (?:오|옵|왔|내리|온|덮)|첫눈|함박눈|폭설|눈사람|눈길|눈밭|눈썰매|\bsnow/], [3, /안개|미세먼지|황사|\bfog/], [0, /맑은 날|화창|햇살|햇볕|\bsunny/]]);
   const hour = FIRST(t, [[2, /한밤|밤늦|(?<![가-힣])밤(?:하늘|거리|바다|길|비|공기|산책|바람|골목|눈)|야경|야간|심야|새벽|자정|야근|달빛|별이 (?:빛|쏟|보)|(?<![가-힣])밤(?:에|이|은|을|의|마다|까지|부터|새|새도록)?(?![가-힣])|\bnight/], [1, /저녁|노을|해질|해 질|해가 질|석양|황혼|퇴근|\bevening|\bsunset/], [0, /아침|점심|한낮|대낮|정오|출근|오전|오후|\bmorning|\bnoon/]]);
   const season = weather === 2 ? 3 : FIRST(t, [[3, /겨울|크리스마스|성탄|연말|한파|스키|영하|\bwinter|\bchristmas/], [0, /벚꽃|새 학기|입학|봄날|봄꽃|봄바람|(?<![가-힣])봄(?:에|이|은|의)?(?![가-힣])|\bspring/], [2, /가을|단풍|낙엽|추석|\bautumn/], [1, /여름|휴가|폭염|무더위|열대야|해수욕|\bsummer/]]); return { hour, season, weather };
 }
@@ -158,6 +158,25 @@ const MOVE = Object.fromEntries(Object.entries(MOVES).flatMap(([id, l]) => l.spl
 export function planLive(list, mood, sets) {
   const out = []; let k = 0, last = null; const count = {}, turn = {};
   list.forEach(t => { const w = when(t), hit = where(t).map(x => MOVE[x[0]]).find(Boolean); let id = w.weather === 1 ? "rain" : w.weather === 2 ? "snow" : hit, sure = !!id; if (!id && w.season === 2 && last !== "leaves") id = "leaves"; if (!id) { const l = MOOD[mood] || MOOD.clear; id = l[k++ % l.length]; if (id === last) id = l[k++ % l.length]; } if (hit === id && TURN[id]) { const l = [id, ...TURN[id]], n = (turn[id] = (turn[id] ?? -1) + 1); id = l[n % l.length]; } const n = sets(id), set = ((count[id] = (count[id] ?? -1) + 1)) % n; last = id; out.push({ id, set, sure }); }); return out;
+}
+
+// ---- a song that goes with the text
+/** What a group of songs is about. What a song is called and how it sounds counts as well. */
+const TUNES = {
+  event: /생일|축하|결혼|웨딩|돌잔치|환갑|칠순|개업|오픈 (?:행사|이벤트)|설날|추석|명절|새해|크리스마스|성탄|연말|시상식|운동회|졸업|입학/g, cafe: /카페|커피|라떼|디저트|베이커리|빵집|브런치|와인|재즈|식당|맛집|레스토랑/g, news: /뉴스|소식|속보|경제|금리|부동산|전세|월세|대출|주식|환율|물가|정책|과학|상식|법률|법원|법안|제도|세금|통계|안전/g,
+  trip: /여행|바다|제주|(?<!전)기차|비행기|캠핑|등산|벚꽃|단풍|휴가|해변|산책로|드라이브/g, rest: /명상|요가|호흡|스트레칭|수면|불면|잠이|잠을|숙면|마음을 비/g, calm: /편지|책을|독서|위로|조용|차분|가을비|창밖/g, lofi: /공부|코딩|새벽|야근|과제|집중/g, up: /운동|헬스|달리기|러닝|다이어트|축구|야구|농구|파티|신나|댄스|도전/g,
+  work: /회사|제품|서비스|면접|발표|현장|공사|시공|콘크리트|건축|공장|사무실|업무|고객|스타트업|직장/g, touch: /엄마|아빠|어머니|아버지|부모님|할머니|할아버지|추억|그리움|그리운|고마워|고맙|사랑해|이별|눈물/g, grand: /역사|전설|우주|영웅|우승|올림픽|월드컵|탐험|정복|신화/g, fun: /웃긴|웃음|실수|몰래|황당|엉뚱|장난|개그|꿀잼/g, dark: /범죄|사건|미스터리|귀신|공포|괴담|실종|범인|수상한|무서운 이야기/g,
+  old: /조선(?!소)|한복|국악|전통|궁궐|옛날|임금|왕이|고려 ?시대|신라(?!면)|한옥/g, kids: /아기|아이들|어린이|유아|동화|공룡|유치원|숫자 놀이|그림책/g, bright: /산책|주말|일상|강아지|고양이|쇼핑|봄날|봄꽃|봄바람|소풍|청소|요리|집밥|브이로그/g,
+};
+const FITS = { clear: ["bright", "work", "news"], fun: ["fun", "bright", "up"], news: ["news", "work"], calm: ["calm", "rest", "cafe"], comic: ["fun", "up"], big: ["grand", "up"] };
+/** Songs for one occasion: only when the text tells of it. */
+const ONLY = { m122: /생일|돌잔치/, m123: /결혼|웨딩/, m124: /설날|추석|명절|새해|한복/, m125: /크리스마스|성탄|연말/, m126: /새해|카운트/, m127: /시상식|수상자|상을 받|트로피/, m128: /운동회|체육대회/, m129: /개업|오픈/, m133: /부동산|전세|월세|아파트|집값|대출/, m132: /경제|금리|주식|환율|물가|대출/, m134: /과학|상식|우주|실험/, m135: /속보/, m136: /안전|현장|산재/, m109: /벚꽃|봄날|봄꽃|봄바람/, m110: /제주/, m111: /유럽|골목/, m113: /사막|별빛|별자리|밤하늘/, m114: /단풍|가을|(?<!전)기차/, m50: /첫눈|겨울|크리스마스/, m49: /한옥|전통/, m85: /공장|기계/, m84: /건축|설계|건물/, m29: /현장|공사|콘크리트|일하는/, m86: /약속|신뢰/, m37: /졸업/, m92: /엄마|어머니|부엌|집밥/, m93: /아기|걸음/, m148: /강아지/, m146: /공룡/, m147: /자장|잠든 아기/, m89: /우승/, m116: /(?<![가-힣])비가? (?:오|옵|온|올|왔|와|내)|빗소리|빗방울|장마|우산/, m119: /와인/, m118: /빵/ };
+/** Words in the names of songs that say nothing about a text. */
+const DULL = /^(?:오늘의|이야기|시작|하루|작은|좋은|우리|우리의|함께|마지막|끝까지|느린|오래된|만드는|보기|위로|다시|빛의|깊은|하는|제일|시간)$/;
+/** The song for a text: what it is about first, then the mood. Another text of the same kind gets another song. */
+export function planSong(text, mood, songs) {
+  const t = text.toLowerCase(), about = {}, l = FITS[mood] || FITS.clear; for (const g in TUNES) about[g] = Math.min(3, (t.match(TUNES[g]) || []).length) * 2 + (l.includes(g) ? 1.6 - l.indexOf(g) * 0.4 : 0); let turn = 0, top = null, n = -1; for (let i = 0; i < t.length; i++) turn = (turn * 31 + t.charCodeAt(i)) % 9973;
+  songs.forEach((s, i) => { let v = about[s.group] || 0; if (ONLY[s.id]) v += ONLY[s.id].test(t) ? 2.4 : -2.4; for (const w of s.name.split(/[\s,]+/)) if (w.length > 1 && !DULL.test(w) && t.includes(w)) v += 0.9; v += ((i * 7919 + turn) % 997) * 0.0007; if (v > n) { n = v; top = s; } }); return top?.id || null;
 }
 
 /** Texts to begin with. */

@@ -19,10 +19,17 @@ export class Listen {
   }
   song(s, add, what, o) { return this.row(s.name, s.length, async () => this.app.lib.music + s.id + ".m4a", add, what, { say: s.say, wave: s.wave, ...o }); }
 }
-/** All songs with their groups. `f(song)` makes a row. */
-export const songList = (head, f) => { const s = h("div.pn-s", head, MUSIC_GROUPS.map(([g, n]) => part(g, n, h("div.rows", SONGS.filter(x => x.group === g).map(f))))); return [heads(s, MUSIC_GROUPS), s]; };
+/** All songs with their groups, and a field to find one. `f(song)` makes a row; `side` stands beside the field. */
+export function songList(head, f, side = null) {
+  const rows = SONGS.map(x => [x, f(x)]), sets = MUSIC_GROUPS.map(([g, n]) => part(g, n, h("div.rows", rows.filter(r => r[0].group === g).map(r => r[1])))), none = h("p.none", { hidden: true }, "찾는 곡이 없습니다. 다른 말로 찾아보세요."), s = h("div.pn-s", head, sets, none), bar = heads(s, MUSIC_GROUPS);
+  const find = h("input.tx", { type: "search", placeholder: "곡 찾기 (결혼, 피아노, 뉴스 …)", "aria-label": "곡 찾기", onkeydown: e => e.stopPropagation(), oninput: () => {
+    const w = find.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let n = 0; for (const [x, e] of rows) { const q = `${x.name} ${x.say} ${MUSIC_GROUPS.find(g => g[0] === x.group)[1]}`.toLowerCase(), ok = w.every(k => q.includes(k)); e.hidden = !ok; if (ok) n++; }
+    sets.forEach(t => { t.hidden = !t.querySelector(".srow:not([hidden])"); }); bar.hidden = !!w.length; none.hidden = n > 0; if (head) head.hidden = !!w.length; s.scrollTop = 0;
+  } });
+  return [h("div.pn-f" + (side ? ".two" : ""), find, side), bar, s];
+}
 
-/** A window with all songs. Gives the name of the chosen one, or null. */
-export function chooseSong(app, was) {
-  return new Promise(ok => { let done = null; const L = new Listen(app), d = dialog("배경 음악 고르기", h("div.pn", songList(h("p.note", "목소리보다 작게 깔고, 영상이 끝날 때 함께 끝나게 맞춥니다."), s => L.song(s, () => { done = s.id; d.close(); }, null, { label: s.id === was ? "쓰는 중" : "쓰기" }))), { wide: true, foot: null, closed: () => { L.stop(); ok(done); } }); d.box.classList.add("bk-d"); });
+/** A window with all songs. Gives the name of the chosen one, or null. `own()` takes music of the user and says whether there is some. */
+export function chooseSong(app, was, own) {
+  return new Promise(ok => { let done = null; const L = new Listen(app), d = dialog("배경 음악 고르기", h("div.pn", songList(h("p.note", "목소리보다 작게 깔고, 영상이 끝날 때 함께 끝나게 맞춥니다."), s => L.song(s, () => { done = s.id; d.close(); }, null, { label: s.id === was ? "쓰는 중" : "쓰기" }), own && btn("내 음악 넣기", async () => { L.stop(); if (await own()) d.close(); }, { small: true }))), { wide: true, foot: null, closed: () => { L.stop(); ok(done); } }); d.box.classList.add("bk-d"); });
 }

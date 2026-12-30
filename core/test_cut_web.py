@@ -227,12 +227,24 @@ class CutPageTests(TestCase):
                 jump = values["jumps"][i:i + 6]
                 self.assertTrue(int(jump[:2], 36) <= beats and int(jump[2:4], 36) <= beats, name)
             self.assertTrue(30 < float(values["length"]) < 180, name)
+            self.assertGreaterEqual(int(re.search(r"first:(-?\d+)", rest).group(1)), 0, name)
             self.assertTrue(has_hangul(name + say), number)
+
+    def test_songs_for_an_occasion_are_songs_of_the_list(self):
+        code = (FOLDER / "js/scene.js").read_text(encoding="utf-8")
+        only = set(re.findall(r"\b(m\d+): /", re.search(r"const ONLY = \{(.*?)\};", code).group(1)))
+        self.assertTrue(only)
+        self.assertEqual(only - {s[0] for s in self.songs()}, set())
+        groups = {s[2] for s in self.songs()}
+        about = re.search(r"const TUNES = \{(.*?)\n\};", code, re.S).group(1)
+        self.assertEqual(set(re.findall(r"(\w+): /", about)), groups)
+        fits = re.search(r"const FITS = \{(.*?)\};", code).group(1)
+        self.assertEqual(set(re.findall(r'"(\w+)"', fits)) - groups, set())
 
     def test_songs_of_the_intro_are_songs_of_the_list(self):
         names = {number: name for number, name, *_ in self.songs()}
         shown = re.findall(r'data-voice="/media/cut-music/v\d+-\w+/(m\d+)\.m4a"><span><b>([^<]+)</b>', self.page())
-        self.assertEqual(len(shown), 4)
+        self.assertEqual(len(shown), 8)
         for number, name in shown:
             self.assertEqual(names[number], name)
 
@@ -263,7 +275,7 @@ class CutPageTests(TestCase):
         used = {}
         for name, part in self.templates().items():
             used[name] = re.search(r'group: "(\w+)"', part).group(1)
-            self.assertIn(re.search(r'song: "(m\d\d)"', part).group(1), songs, name)
+            self.assertIn(re.search(r'song: "(m\d+)"', part).group(1), songs, name)
             looks = set(re.findall(r'look: "([^"]+)"', part))
             noises = set(re.findall(r'R\.noise\((?:\w+ \? )?"([^"]+)"', part))
             effects = set(re.findall(r'R\.tint\("([^"]+)"', part))
