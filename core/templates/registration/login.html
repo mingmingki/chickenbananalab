@@ -15,16 +15,13 @@
         <div class="login-logo">
             <div class="login-logo-circle">CB</div>
             <h1>로그인</h1>
-            <p>Google 계정 또는 관리자 계정으로 로그인하세요.</p>
+            <p>{% if apple_login %}Google, Apple 또는 아이디로 로그인하세요.{% else %}Google 계정 또는 아이디로 로그인하세요.{% endif %}</p>
         </div>
 
-        <a href="{% if next %}{% provider_login_url 'google' next=next %}{% else %}{% provider_login_url 'google' %}{% endif %}" class="google-login-btn">
-            <span class="google-icon">G</span>
-            Google 계정으로 로그인
-        </a>
+        {% include "core/partials/social_login.html" with next=next %}
 
         <div class="login-divider">
-            <span>또는 관리자 계정</span>
+            <span>또는 아이디</span>
         </div>
 
         {% if form.errors %}

@@ -108,7 +108,6 @@ def cut_app_login(request):
         device=DEVICES[asked["device"]],
         ended=user.is_authenticated and not allowed,
         here=here,
-        google_login_url=reverse("google_login") + "?" + urlencode({"next": here}),
         login_url=reverse("login"),
         signup_url=reverse("signup") + "?" + urlencode({"next": here}),
         logout_url=reverse("logout"),

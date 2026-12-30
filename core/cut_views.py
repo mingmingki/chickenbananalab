@@ -39,6 +39,7 @@ from .cut_app_views import app_of
 from .drawing_views import file_url as drawing_file
 from .program_access import access
 from .program_models import CutFilm
+from .social_login import shown_name
 
 FOLDER = Path(__file__).resolve().parent / "static" / "core" / "cut"
 
@@ -145,7 +146,7 @@ def cut_studio(request):
             "pack": pack,
             "api": reverse("cut_films"),
             "user": request.user.pk,
-            "name": getattr(profile, "nickname", "") or request.user.get_username(),
+            "name": shown_name(request.user, getattr(profile, "nickname", "")),
             "home": reverse("cut_intro"),
             # 맥·윈도우·휴대폰 프로그램 안에서 열었으면 그 기기 이름("mac", "win", …), 브라우저면 빈 글자.
             "app": app_of(request),

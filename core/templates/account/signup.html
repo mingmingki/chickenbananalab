@@ -18,10 +18,7 @@
             <p>ABCHICKEND 계정을 만들고 다양한 기능을 이용해보세요.</p>
         </div>
 
-        <a href="{% provider_login_url 'google' %}" class="google-signup-btn">
-            <span>G</span>
-            Google 계정으로 시작하기
-        </a>
+        {% include "core/partials/social_login.html" with next=redirect_field_value %}
 
         <div class="signup-divider">
             <span>또는 직접 가입하기</span>
