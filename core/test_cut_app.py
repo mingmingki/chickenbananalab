@@ -46,7 +46,7 @@ class CutAppLoginTests(TestCase):
         self.assertIn(f'name="next" value="{here}"', html.replace("&amp;", "&"))
         response = self.client.post("/accounts/login/", {"username": "editor", "password": "editor-pass-1", "next": here})
         self.assertRedirects(response, here)
-        self.assertIn("프로그램에서 로그인할까요?", self.client.get(here).content.decode())
+        self.assertIn("ABCHICKEND CUT에 로그인할까요?", self.client.get(here).content.decode())
         self.assertFalse(AppTicket.objects.exists())  # 보기만 해서는 표가 나오지 않는다
 
     def test_guest_gets_no_ticket(self):
@@ -145,4 +145,4 @@ class CutAppLoginTests(TestCase):
         self.assertContains(self.client.get("/cut/app/?done=1"), "로그인했습니다")
         self.client.cookies["cbl_lang"] = "en"
         self.client.force_login(self.member)
-        self.assertContains(self.client.get(address()), "Log in to the app?")
+        self.assertContains(self.client.get(address()), "Log in to ABCHICKEND CUT?")
