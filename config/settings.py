@@ -3,6 +3,7 @@ import os
 import sys
 from dotenv import load_dotenv
 
+from config.apple_login import apple_app
 from config.secret_key import resolve_secret_key
 
 
@@ -125,6 +126,7 @@ INSTALLED_APPS = [
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
+    "allauth.socialaccount.providers.apple",
 
     "core.apps.CoreConfig",
 ]
@@ -182,6 +184,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.site_identity",
+                "core.social_login.buttons",
                 "core.context_processors.new_post_notices",
                 "core.context_processors.site_language",
             ],
@@ -326,6 +329,18 @@ SOCIALACCOUNT_PROVIDERS = {
         "VERIFIED_EMAIL": True,
     }
 }
+
+ACCOUNT_ADAPTER = "core.social_login.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "core.social_login.SocialAdapter"
+
+# Apple 로그인. 네 값이 모두 있을 때만 켜지고, 그때만 화면에 단추가 보인다.
+#   APPLE_LOGIN_CLIENT_ID  Services ID (예: com.example.web)
+#   APPLE_LOGIN_TEAM_ID    팀 ID
+#   APPLE_LOGIN_KEY_ID     Sign in with Apple 키의 ID
+#   APPLE_LOGIN_KEY_FILE   그 키 파일(.p8)의 자리. 저장소 밖에 둔다.
+APPLE_LOGIN = apple_app(os.environ)
+if APPLE_LOGIN:
+    SOCIALACCOUNT_PROVIDERS["apple"] = {"APPS": [APPLE_LOGIN]}
 
 
 # ================================

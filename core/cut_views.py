@@ -37,6 +37,7 @@ from django.views.decorators.http import require_safe
 from .drawing_views import file_url as drawing_file
 from .program_access import access
 from .program_models import CutFilm
+from .social_login import shown_name
 
 FOLDER = Path(__file__).resolve().parent / "static" / "core" / "cut"
 
@@ -143,7 +144,7 @@ def cut_studio(request):
             "pack": pack,
             "api": reverse("cut_films"),
             "user": request.user.pk,
-            "name": getattr(profile, "nickname", "") or request.user.get_username(),
+            "name": shown_name(request.user, getattr(profile, "nickname", "")),
             "home": reverse("cut_intro"),
             "login": reverse("login") + "?" + urlencode({"next": reverse("cut_studio")}),
             "logout": reverse("logout"),
