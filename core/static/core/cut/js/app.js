@@ -143,8 +143,9 @@ export class App {
     if (!this.player.playing) { const b = await this.player.poster().catch(() => null); if (b && p.clips.length) f.poster = b; }
     try { await this.cloud.keep(f).catch(e => { if (!f.poster) throw e; delete f.poster; return this.cloud.keep(f); /* a private window keeps no pictures */ }); this.owed.add(f.id); this.saved.textContent = "저장됨"; } catch { this.saved.textContent = "저장하지 못함"; toast("이 브라우저에 저장하지 못했습니다. ‘프로젝트 파일로 저장’을 써 주세요.", { bad: true }); }
   }
-  /** Brings what was changed to the account. */
-  async send() {
+  /** Brings what was changed to the account. One at a time: two at once would look like two devices. */
+  send() { const go = () => this.send1(); return (this.sending = (this.sending || Promise.resolve()).then(go, go)); }
+  async send1() {
     for (const id of [...this.owed]) {
       this.owed.delete(id); const r = await this.cloud.push(id);
       if (r === "sent") this.saved.textContent = "저장됨"; else if (r === "off") this.saved.textContent = "이 기기에 저장됨"; else if (r === "out") { this.saved.textContent = "이 기기에 저장됨"; if (!this.outed) { this.outed = true; toast("로그인이 끊겼습니다. 편집한 내용은 이 기기에 저장됩니다.", { long: true, act: ["로그인", () => this.enter()] }); } } else if (r === "both") { if (await confirm("다른 기기에서도 고쳤습니다", "이 영상이 다른 기기에서도 고쳐졌습니다. 지금 화면의 내용으로 덮어쓸까요? 취소하면 이 기기에만 저장합니다.", "덮어쓰기")) await this.cloud.push(id, true); } else if (r === "big" || r === "full") { this.saved.textContent = "이 기기에 저장됨"; if (!this.told) { this.told = true; toast(r === "big" ? "편집 내용이 너무 커서 이 기기에만 저장합니다." : "계정에 저장할 수 있는 영상 수를 넘었습니다. 이 기기에만 저장합니다.", { long: true }); } }
