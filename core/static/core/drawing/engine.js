@@ -115,13 +115,13 @@
   // ---------------------------------------------------------------- 그림 한 장
   function Engine(gear, w, h) {
     this.gear = gear; this.w = w; this.h = h; this.sheets = new Map(); this.whole = gear.picture(w, h); this.stroke = gear.picture(w, h, 'r16f'); this.inks = null; this.spare = null; this.mask = null; this.maskBytes = null; this.stage = null; this.field = null;
-    this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); gear.wipe(this.whole); gear.wipe(this.stroke);
+    this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); this.age = new Map(); gear.wipe(this.whole); gear.wipe(this.stroke);
   }
   Engine.prototype = {
     box: function () { return {x0: 0, y0: 0, x1: this.w, y1: this.h}; },
     area: function (r) { if (!r) return null; var a = {x0: Math.max(0, Math.floor(r.x0 - 2)), y0: Math.max(0, Math.floor(r.y0 - 2)), x1: Math.min(this.w, Math.ceil(r.x1 + 2)), y1: Math.min(this.h, Math.ceil(r.y1 + 2))}; return R.empty(a) ? null : a; },
     touch: function (r) { var a = this.area(r); if (a) this.dirty = R.join(this.dirty, a); },
-    mark: function (id, r) { var a = this.area(r); if (a) { this.changed.set(id, R.join(this.changed.get(id), a)); this.touch(a); } },
+    mark: function (id, r) { var a = this.area(r); if (a) { this.changed.set(id, R.join(this.changed.get(id), a)); this.age.set(id, (this.age.get(id) || 0) + 1); this.touch(a); } },
     scratch: function () { return this.spare || (this.spare = this.gear.picture(this.w, this.h)); },
     close: function () { var g = this.gear, self = this; this.sheets.forEach(function (x) { g.drop(x); }); this.sheets.clear();['whole', 'stroke', 'inks', 'spare', 'mask'].forEach(function (k) { if (self[k]) g.drop(self[k]); self[k] = null; }); this.leave(); },
 
