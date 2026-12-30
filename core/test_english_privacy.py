@@ -11,7 +11,7 @@ class EnglishPrivacyTests(SimpleTestCase):
         response = self.client.get(url, HTTP_HOST="www.abchickend.com")
         self.assertEqual(response.status_code, 200)
         for phrase in ("ABCD English Privacy Policy", "ABCD English 개인정보처리방침", "child-directed (COPPA)", "어린이 대상(COPPA)",
-                       "non-personalized ads only", "Erase all play records", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
+                       "non-personalized ads only", "Erase all play records", "iPhone, iPad and Android", "iPhone·iPad·안드로이드 앱", "Google (Google Play)", "app set ID", 'id="ko"', 'id="en"', "mailto:abchickend@gmail.com"):
             self.assertContains(response, phrase)
         # The policy page itself carries no ads and no scripts.
         self.assertNotContains(response, "adsbygoogle")
