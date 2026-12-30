@@ -50,7 +50,7 @@
   // ---------------------------------------------------------------- 저장된 그림을 다 그린 한 장으로
   var line = Promise.resolve();
   function queue(f) { var p = line.then(f); line = p.catch(function () { /* 다음 그림은 그대로 그린다 */ }); return p; }
-  function openArt(id) { return AB.store.art(id).then(function (a) { if (!a) throw new Error(T('그림 하나를 찾을 수 없습니다.')); var e = new AB.Easel(AB.gear(), AB.tidyArt(a)); return e.load().then(function () { return e; }, function (x) { e.close(); throw x; }); }); }
+  function openArt(id) { return AB.store.art(id).then(function (a) { if (!a) throw new Error(T('그림 하나를 찾을 수 없습니다.')); var e = new AB.Easel(AB.gear(), AB.tidyArt(a)); return e.load().then(function () { return e.fonts; }).then(function () { return e; }, function (x) { e.close(); throw x; }); }); }
   AB.picture = function (id, colour) { return queue(function () { return openArt(id).then(function (e) { try { return flat(e, colour); } finally { e.close(); } }); }); };
   function flat(e, colour) { var a = e.art, c = e.canvas(!a.paperShown, 1); if (!a.paperShown) { var g = c.getContext('2d'); g.globalCompositeOperation = 'destination-over'; g.fillStyle = css(colour); g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; } return c; }
   AB.flatArt = flat;
@@ -133,6 +133,15 @@
     var made = []; return queue(function () { return AB.store.art(art).then(function (a) { var l = [0].concat(ys, [a.height]); return each(l.slice(1), function (y, i) { return part(art, l[i], y - l[i]).then(function (n) { made.push(n); }); }); }); }).then(function () { return AB.toons.change(id, function (t) { var i = t.pieces.findIndex(function (p) { return p.id === art; }), old; if (i < 0) return false; old = t.pieces[i]; t.pieces.splice.apply(t.pieces, [i, 1].concat(made.map(function (n, k) { return {id: n, gap: k === made.length - 1 ? old.gap : 0, color: k === made.length - 1 ? old.color : null, fade: k === made.length - 1 && old.fade, note: k ? '' : old.note}; }))); }); }).then(function (t) { return {toon: t, made: made, gone: [art]}; }, function (x) { return each(made, function (n) { return AB.store.remove(n); }).then(function () { throw x; }); });
   };
   // 한 색으로 칠한 띠를 맨 아래에 깐다(종이 색이 서로 다를 때)
+  // 이은 그림에서는 말풍선이 아래 그림에 가리지 않게 맨 위로 모은다. n: 위쪽 그림의 레이어 수
+  function talkOnTop(e, n) {
+    var l = e.art.sheets, busy = {}; (e.art.acts || []).forEach(function (q) { q.sheets.forEach(function (s) { busy[s] = true; }); });
+    function top(from, to) { var r = []; for (var i = to - 1; i >= from; i--) { var s = l[i]; if (!s.form || s.form.kind !== 'comic' || !s.shown || s.clip || s.blend || s.opacity < 1 || busy[s.id] || (l[i + 1] && l[i + 1].clip)) break; r.unshift(s); } return r; }
+    function same(p, q) { var x = JSON.parse(JSON.stringify(p)), y = JSON.parse(JSON.stringify(q)), a = x.words || x.form, b = y.words || y.form; if (!a || !b || x.id !== y.id) return false; var near = a.place.every(function (v, i) { return Math.abs(v - b.place[i]) < (i > 3 ? 2 : 0.01); }); a.place = b.place = 0; return near && JSON.stringify(x) === JSON.stringify(y); }
+    var a = top(0, n), b = top(n, l.length), sum = a.concat(b).reduce(function (s, x) { return s + x.form.list.length; }, 0); if (!a.length) return; e.art.sheets = l = l.filter(function (s) { return a.indexOf(s) < 0; }).concat(a); if (!b.length || sum > 200) return;
+    var into = a[a.length - 1], ids = {}; into.form.list.forEach(function (x) { ids[x.id] = x; });
+    b.forEach(function (s) { s.form.list.forEach(function (x) { if (ids[x.id]) { if (same(ids[x.id], x)) return; x.id = AB.uid(); } ids[x.id] = x; into.form.list.push(x); }); l.splice(l.indexOf(s), 1); e.engine.remove(s.id); e.engine.changed.delete(s.id); }); e.redraw(into);
+  }
   function plate(e, a, b, y0, y1, name) { var n = AB.newSheet(name), tall = a === b ? 4 : Math.min(2048, y1 - y0), c = canvas(4, tall), g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, tall); l.addColorStop(0, css(a)); l.addColorStop(1, css(b)); g.fillStyle = l; g.fillRect(0, 0, 4, tall); e.engine.make(n.id); e.engine.place(c, n.id, [e.art.width / 4, 0, 0, (y1 - y0) / tall, 0, y0]); e.art.sheets.unshift(n); }
   AB.toons.join = function (id, art, colours) {
     var made = AB.uid(), t0, gone; return queue(function () { return AB.toons.get(id).then(function (t) {
@@ -141,7 +150,7 @@
         return AB.store.copy(x.id, made).then(function () { return openArt(made); }).then(function (e) { return openArt(y.id).then(function (o) {
           try {
             e.art.name = a.name; e.crop(0, 0, a.width, h); e.art.paperShown = true; e.art.paper = base; var u = o.unit / e.unit, m = M.mul(M.size(k), M.move(0, top)), names = {}; o.art.sheets.forEach(function (s, n) { var c = JSON.parse(JSON.stringify(s)); c.id = AB.uid(); names[s.id] = c.id; if (!n) c.clip = false; e.engine.make(c.id); e.gear.paste(o.engine.sheets.get(s.id), e.engine.sheets.get(c.id), m, 0); e.engine.mark(c.id, e.engine.box()); e.art.sheets.push(c); var w = c.words || c.form; if (w) { w.place = M.mul(M.mul(M.size(u), w.place), m); e.redraw(c); } if (c.place) AB.carryPlace(c.place, m); if (c.doll) c.doll.moved = M.mul(c.doll.moved, m); });
-            (o.art.acts || []).forEach(function (q) { q = JSON.parse(JSON.stringify(q)); q.id = AB.uid(); q.sheets = q.sheets.map(function (s) { return names[s]; }).filter(Boolean); AB.act.carry(q, m); e.art.acts = (e.art.acts || []).concat([q]); }); if (low !== base) plate(e, low, low, top, h, T('종이')); if (band) plate(e, back[0], back[1], a.height, top, T('여백')); e.unsaved = true;
+            (o.art.acts || []).forEach(function (q) { q = JSON.parse(JSON.stringify(q)); q.id = AB.uid(); q.sheets = q.sheets.map(function (s) { return names[s]; }).filter(Boolean); AB.act.carry(q, m); e.art.acts = (e.art.acts || []).concat([q]); }); talkOnTop(e, a.sheets.length); if (low !== base) plate(e, low, low, top, h, T('종이')); if (band) plate(e, back[0], back[1], a.height, top, T('여백')); e.unsaved = true;
           } finally { o.close(); } return e.save().then(function () { if (e.failed) throw new Error(T('저장하지 못했습니다')); });
         }).then(function () { e.close(); }, function (z) { e.close(); throw z; }); });
       });

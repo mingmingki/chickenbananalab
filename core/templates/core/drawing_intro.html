@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}무료 온라인 그림판 ABCHICKEND DRAWING | ABCHICKEND{% endblock %}
-{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, 웹툰 칸 나누기와 이어 붙이기, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
+{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, 웹툰 칸과 말풍선·효과음, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
 {% block og_title %}ABCHICKEND DRAWING - 브라우저에서 그리는 그림판{% endblock %}
 {% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site_origin }}{% static 'core/drawing/intro/og.jpg' %}">{% endblock %}
@@ -78,6 +78,25 @@
       <div class="dw-halves">
         <figure><img src="{% static 'core/drawing/intro/toon-page.webp' %}?v={{ drawing_version }}" width="1200" height="750" loading="lazy" alt="웹툰 한 화의 그림을 차례대로 놓고 옆에서 미리 보는 화면"><figcaption>순서와 여백 정하기</figcaption></figure>
         <figure><img src="{% static 'core/drawing/intro/toon-files.webp' %}?v={{ drawing_version }}" width="1200" height="750" loading="lazy" alt="웹툰을 올릴 크기로 자를 자리를 정하는 화면"><figcaption>칸 사이에서 잘라 파일로 만들기</figcaption></figure>
+      </div>
+      <div class="dw-two dw-two--turn dw-below" id="dw-talk">
+        <div class="dw-copy">
+          <h2>말풍선과 효과음은 <br>누르면 들어갑니다</h2>
+          <ul class="dw-list">
+            <li><b>말풍선 19가지</b><span>대사를 쓰면 풍선이 글에 맞춰 커지고, 줄도 알아서 나뉩니다. 주황색 점을 끌면 꼬리가 말하는 사람을 가리킵니다.</span></li>
+            <li><b>효과음 62개와 꾸미기 20가지</b><span>쾅, 두근두근, 야옹처럼 자주 쓰는 소리를 고르거나 직접 씁니다. 휘기, 물결, 들쭉날쭉, 입체와 색을 밀대로 바꿉니다.</span></li>
+            <li><b>만화 기호 33가지</b><span>땀, 화남, 하트, 음표, 전구, 먼지 구름처럼 감정과 움직임을 보여 주는 그림입니다.</span></li>
+            <li><b>넣은 뒤에도 다시 고칩니다</b><span>글자로 남아 있어서 저장한 다음 날에도 대사를 바꿀 수 있습니다.</span></li>
+          </ul>
+        </div>
+        <div class="dw-pair">
+          <div class="dw-shot dw-shot--dark"><img src="{% static 'core/drawing/intro/pc-talk.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 고양이 옆에 넣은 효과음 '야옹'의 모양을 고르는 화면"></div>
+          <div class="dw-phone"><img src="{% static 'core/drawing/intro/phone-talk.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 말풍선의 대사와 글자 크기를 고치는 화면"></div>
+        </div>
+      </div>
+      <div class="dw-halves">
+        <figure><img src="{% static 'core/drawing/intro/talk-words.webp' %}?v={{ drawing_version }}" width="1200" height="750" loading="lazy" alt="쾅, 쿵, 퍽, 두근두근, 찌릿 등 효과음 글자 꾸미기 20가지"><figcaption>효과음 꾸미기 20가지</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/talk-balloons.webp' %}?v={{ drawing_version }}" width="1200" height="750" loading="lazy" alt="둥근 풍선, 생각, 외침, 속삭임, 해설, 상태창 등 말풍선 19가지"><figcaption>말풍선 19가지</figcaption></figure>
       </div>
     </div>
   </section>
@@ -159,7 +178,7 @@
       <div class="dw-copy">
         <h2>만화와 채색에 <br>필요한 도구</h2>
         <ul class="dw-list">
-          <li><b>말풍선, 만화 칸, 집중선</b><span>넣은 뒤에도 크기와 꼬리를 다시 고칠 수 있습니다. 한글 손글씨 글꼴도 있습니다.</span></li>
+          <li><b>도형, 만화 칸, 집중선</b><span>넣은 뒤에도 크기와 굵기를 다시 고칠 수 있습니다. 한글 손글씨 글꼴도 있습니다.</span></li>
           <li><b>레이어와 겹치기 16가지</b><span>아래 그림에 맞춰 칠하기, 투명한 곳 잠그기, 순서 바꾸기를 합니다.</span></li>
           <li><b>틈을 막아 주는 채우기</b><span>선이 조금 떨어져 있어도 색이 새지 않게 칠합니다.</span></li>
           <li><b>효과 14가지</b><span>빛 번짐, 그림자, 만화 인쇄, 사진을 선으로 바꾸기 등을 넣습니다.</span></li>

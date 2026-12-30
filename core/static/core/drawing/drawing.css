@@ -300,6 +300,30 @@ input.hue::-webkit-slider-thumb { margin-top: -3px; width: 18px; height: 18px; }
 .posehint { left: 50%; bottom: auto; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 16px; background: var(--bar); border: 1px solid var(--line); box-shadow: var(--shade); font-size: 12.5px; line-height: 1.45; text-align: center; pointer-events: none; }
 .lmore .moveit.first { margin: 0 0 7px; }
 
+/* ---- 말풍선 · 효과음 */
+.comicform { padding-bottom: 18px; }
+.comicform > .chips { gap: 5px; }
+.comicform > .chips .chip { flex: 1 0 auto; min-width: 0; padding: 0 5px; height: 32px; font-size: 12.5px; }
+.comicgrid { display: grid; gap: 7px; }
+.comicgrid.talks { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+.comicgrid.sounds { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.comicgrid.marks { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); }
+.comicgrid.looks { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.comicgrid.small { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.comicgrid button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.25; }
+.comicgrid .shot { display: grid; place-items: center; width: 100%; padding: 6px 2px; border-radius: 10px; background: #cbd8d6; overflow: hidden; }
+.comicgrid.looks .shot, .comicgrid.small .shot { padding: 5px 0; }
+.comicgrid canvas { display: block; max-width: 100%; object-fit: contain; }
+.comicgrid button:hover .shot, .comicgrid button:focus-visible .shot { background: #dfe9e7; }
+.comicgrid button.on .shot { box-shadow: 0 0 0 2.5px var(--mint); }
+.comicacts { display: flex; align-items: center; }
+.comicacts .ib { min-width: 36px; height: 36px; }
+.comicacts .chip { padding: 0 11px 0 6px; gap: 2px; }
+.comicform textarea { font-size: 15px; }
+.comicform .two .colorpick { flex: 1; min-width: 0; }
+.comicform .linerow .seg { flex: none; display: inline-flex; }
+.comicform .linerow .seg button { min-width: 0; padding: 0 10px; min-height: 28px; }
+
 /* ---- 움직임 */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips .chip { height: 34px; padding: 0 10px 0 8px; }
@@ -584,6 +608,8 @@ button.tpart:hover img { opacity: .86; }
   input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
   input.hue::-webkit-slider-thumb { margin-top: -5px; }
   .pop[data-n="act"], .pop[data-n="life"] { height: 47%; max-height: none; }
+  .comicform textarea { font-size: 16px; }
+  .comicacts .ib { min-width: 42px; height: 40px; }
   .living .dials { display: none; }
   .mside .mtabs { margin: 0; padding: 10px 14px 9px; }
   .bar .motions { width: 38px; height: 38px; padding: 0; margin: 0; justify-content: center; background: none; border: 0; }

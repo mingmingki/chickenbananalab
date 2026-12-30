@@ -128,6 +128,27 @@ class DrawingPageTests(TestCase):
         self.assertEqual([len(names), len(set(names))], [20, 20])
         self.assertEqual([t for t in names if f"'{t}': " not in words], [])
 
+    def test_balloons_sounds_and_marks_have_every_text_in_english(self):
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        table = (FOLDER / "comic.js").read_text(encoding="utf-8")
+        used = {t for t in re.findall(r"T\('([^']+)'\)", table + (FOLDER / "comicview.js").read_text(encoding="utf-8")) if has_hangul(t)}
+        self.assertGreater(len(used), 20)
+        self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
+        names = {}
+        for name, count in (("balloons", 19), ("wordLooks", 20)):
+            part = re.search(rf"AB\.{name} = \[(.*?)\n  \];", table, flags=re.S).group(1)
+            names[name] = re.findall(r"\{id: '(\w+)', ko: '([^']+)'", part)
+            self.assertEqual([len(names[name]), len(dict(names[name]))], [count, count])
+        marks = re.findall(r"^    (\w+): \{ko: '([^']+)'", re.search(r"AB\.marks = \{(.*?)\n  \};", table, flags=re.S).group(1), flags=re.M)
+        self.assertEqual(len(marks), 33)
+        self.assertEqual([k for _, k in names["balloons"] + names["wordLooks"] + marks if f"'{k}': " not in words], [])
+        # 효과음은 말마다 제 영어를 갖고 있고, 준비된 꾸미기만 쓴다.
+        sounds = re.search(r"AB\.sounds = \[(.*?)\n  \];", table, flags=re.S).group(1)
+        self.assertEqual([k for k in re.findall(r"^    \['\w+', '([^']+)', \[", sounds, flags=re.M) if f"'{k}': " not in words], [])
+        sounds = re.findall(r"\['([^']+)', '([^']+)', '(\w+)'\]", sounds)
+        self.assertEqual(len(sounds), 62)
+        self.assertEqual([s for s in sounds if not has_hangul(s[0]) or has_hangul(s[1]) or s[2] not in dict(names["wordLooks"])], [])
+
     def test_no_desk_data_hides_a_method_of_the_same_name(self):
         # 물건(this.home)과 할 일(home: function)이 같은 이름이면 그 할 일을 부를 때 멈춘다.
         code = (FOLDER / "app.js").read_text(encoding="utf-8")
