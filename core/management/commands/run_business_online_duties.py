@@ -29,4 +29,9 @@ class Command(BaseCommand):
             self.stdout.write(json.dumps({"global_catalog_7d_clicks": conversion["7d_clicks"]}, ensure_ascii=False))
         except Exception:
             self.stderr.write("GLOBAL_CATALOG_METRICS_FAILED")
+        try:
+            from core.business_revenue_targets import persist_targets
+            self.stdout.write(json.dumps({"revenue_targets": persist_targets()}, ensure_ascii=False, default=str))
+        except Exception:
+            self.stderr.write("REVENUE_TARGETS_UPDATE_FAILED")
         self.stdout.write(json.dumps(online_duties(), ensure_ascii=False, sort_keys=True, default=str))
