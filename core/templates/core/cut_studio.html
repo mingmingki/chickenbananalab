@@ -32,16 +32,16 @@
   window.cutStop = function (title, text) {
     box.innerHTML = '';
     var b = document.createElement('b'), p = document.createElement('span'), a = document.createElement('a');
-    b.textContent = title; p.textContent = text; a.textContent = '소개 화면으로'; a.href = "{{ conf.home|escapejs }}";
+    b.textContent = title; p.textContent = text; {% if conf.app %}a.textContent = '다시 열기'; a.href = location.href;{% else %}a.textContent = '소개 화면으로'; a.href = "{{ conf.home|escapejs }}";{% endif %}
     box.appendChild(b); box.appendChild(p); box.appendChild(a); document.body.appendChild(box); window.cutStopped = true;
   };
 })();
 </script>
 <script type="module">
-const old = "이 브라우저에서는 쓸 수 없습니다", how = "크롬·엣지·사파리·삼성 인터넷의 새 버전에서 열어 주세요. 카카오톡이나 네이버 앱 안에서 열었다면 ‘다른 브라우저로 열기’를 눌러 주세요.";
+{% if conf.app %}const old = "이 기기에서는 아직 쓸 수 없습니다", how = "운영체제를 최신 버전으로 업데이트한 뒤 다시 열어 주세요.";{% else %}const old = "이 브라우저에서는 쓸 수 없습니다", how = "크롬·엣지·사파리·삼성 인터넷의 새 버전에서 열어 주세요. 카카오톡이나 네이버 앱 안에서 열었다면 ‘다른 브라우저로 열기’를 눌러 주세요.";{% endif %}
 const gl = document.createElement("canvas").getContext("webgl2");
 if (!window.VideoDecoder || !window.VideoEncoder || !window.indexedDB) cutStop(old, how);
-else if (!gl) cutStop("그래픽 기능이 꺼져 있습니다", "브라우저 설정에서 ‘하드웨어 가속’을 켠 뒤 다시 열어 주세요.");
+else if (!gl) cutStop("그래픽 기능이 꺼져 있습니다", {% if conf.app %}"컴퓨터를 다시 시작한 뒤 열어 주세요. 그래픽 드라이버가 오래됐을 때도 그렇습니다."{% else %}"브라우저 설정에서 ‘하드웨어 가속’을 켠 뒤 다시 열어 주세요."{% endif %});
 else {
   gl.getExtension("WEBGL_lose_context")?.loseContext();
   try {
@@ -56,7 +56,7 @@ else {
 </script>
 <script>
 // 모듈을 모르는 옛 브라우저는 위 스크립트를 건너뛴다.
-if (!('noModule' in HTMLScriptElement.prototype)) cutStop('이 브라우저에서는 쓸 수 없습니다', '크롬·엣지·사파리의 새 버전에서 열어 주세요.');
+if (!('noModule' in HTMLScriptElement.prototype)) cutStop({% if conf.app %}'이 기기에서는 아직 쓸 수 없습니다', '운영체제를 최신 버전으로 업데이트한 뒤 다시 열어 주세요.'{% else %}'이 브라우저에서는 쓸 수 없습니다', '크롬·엣지·사파리의 새 버전에서 열어 주세요.'{% endif %});
 </script>
 </body>
 </html>

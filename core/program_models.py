@@ -43,3 +43,25 @@ class CutFilm(models.Model):
 
     def __str__(self):
         return self.name or self.key
+
+
+class AppTicket(models.Model):
+    """맥·윈도우·휴대폰 프로그램이 로그인할 때 한 번만 쓰는 표(core/cut_app_views.py).
+
+    브라우저에서 로그인한 사람에게 주고, 프로그램이 몇 분 안에 로그인으로 바꾼다.
+    표 자체는 적지 않고 SHA-256 값만 적는다. 쓰거나 때가 지나면 지운다.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="app_tickets")
+    program = models.CharField("프로그램", max_length=20)
+    device = models.CharField("기기", max_length=20)
+    code = models.CharField("표의 SHA-256", max_length=64, unique=True)
+    challenge = models.CharField("프로그램이 낸 문제", max_length=43)
+    made = models.DateTimeField("만든 때")
+
+    class Meta:
+        verbose_name = "프로그램 로그인 표"
+        verbose_name_plural = "프로그램 로그인 표"
+
+    def __str__(self):
+        return f"{self.program}/{self.device}: {self.user}"
