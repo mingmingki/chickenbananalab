@@ -116,6 +116,25 @@ class DrawingPageTests(TestCase):
         self.assertGreater(len(used), 60)
         self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
 
+    def test_panels_and_webtoon_have_every_text_in_english(self):
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        used = set()
+        for name in ("cuts.js", "toon.js", "toonview.js"):
+            used |= {t for t in re.findall(r"T\('([^']+)'\)", (FOLDER / name).read_text(encoding="utf-8")) if has_hangul(t)}
+        self.assertGreater(len(used), 90)
+        self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
+        styles = re.search(r"AB\.cutStyles = \[(.*?)\n  \];", (FOLDER / "cuts.js").read_text(encoding="utf-8"), flags=re.S).group(1)
+        names = re.findall(r"\{ko: '([^']+)'", styles)
+        self.assertEqual([len(names), len(set(names))], [20, 20])
+        self.assertEqual([t for t in names if f"'{t}': " not in words], [])
+
+    def test_no_desk_data_hides_a_method_of_the_same_name(self):
+        # 물건(this.home)과 할 일(home: function)이 같은 이름이면 그 할 일을 부를 때 멈춘다.
+        code = (FOLDER / "app.js").read_text(encoding="utf-8")
+        methods = set(re.findall(r"^    (\w+): function", code, flags=re.M))
+        self.assertIn("home", methods)
+        self.assertEqual(methods & set(re.findall(r"\b(?:this|d)\.(\w+) = (?!=)", code)), set())
+
     def test_no_two_shaders_share_a_name(self):
         # 같은 이름을 다시 쓰면 앞의 도구가 조용히 망가진다.
         base = (FOLDER / "shaders.js").read_text(encoding="utf-8")

@@ -45,7 +45,7 @@
 
   // 모양만 담은 캔버스. 모양의 가운데가 캔버스 가운데다.
   AB.drawForm = function (f, unit) {
-    var w = Math.max(2, f.width * unit), h = Math.max(2, f.height * unit), lines = !!AB.forms[f.kind].lines, tail = AB.forms[f.kind].tail, l = paths(f, w, h, unit), all = l.concat(l.loose || []), t = f.line === null || lines ? 0 : f.edge * unit, far = tail ? Math.min(w, h) * (0.35 + f.reach) : 0, X = Math.ceil(w / 2 + far + t * 1.1 + 3), Y = Math.ceil(h / 2 + far + t * 1.1 + 3); if (f.kind === 'frames' || lines) { X = Math.ceil(w / 2); Y = Math.ceil(h / 2); }
+    if (f.kind === 'cuts') return AB.drawCuts(f, Math.max(2, f.width * unit), Math.max(2, f.height * unit), unit); var w = Math.max(2, f.width * unit), h = Math.max(2, f.height * unit), lines = !!AB.forms[f.kind].lines, tail = AB.forms[f.kind].tail, l = paths(f, w, h, unit), all = l.concat(l.loose || []), t = f.line === null || lines ? 0 : f.edge * unit, far = tail ? Math.min(w, h) * (0.35 + f.reach) : 0, X = Math.ceil(w / 2 + far + t * 1.1 + 3), Y = Math.ceil(h / 2 + far + t * 1.1 + 3); if (f.kind === 'frames' || lines) { X = Math.ceil(w / 2); Y = Math.ceil(h / 2); }
     function sheet() { var c = document.createElement('canvas'); c.width = X * 2; c.height = Y * 2; var g = c.getContext('2d'); g.translate(X, Y); return g; }
     var o = sheet(); if (lines) { o.fillStyle = css(f.line !== null ? f.line : f.fill || 0); o.fill(l[0]); return o.canvas; }
     if (f.kind === 'frames') { if (f.fill !== null) { var q = new Path2D(); q.rect(-w / 2, -h / 2, w, h); q.addPath(l[0]); o.fillStyle = css(f.fill); o.fill(q, 'evenodd'); } if (t) { o.strokeStyle = css(f.line); o.lineWidth = Math.max(0.5, t); o.stroke(l[0]); } return o.canvas; }
