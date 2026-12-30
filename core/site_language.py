@@ -1069,7 +1069,7 @@ EN_TEXT.update({
     "템플릿": "Templates",
     "글로 쇼츠": "Text to Shorts",
     "글만 쓰면 쇼츠 한 편이 나옵니다": "Write a text, get a finished Short",
-    "글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경 그림도 찾아 놓습니다.": "Paste a text and it is split into scenes, read aloud in the voice you pick and subtitled in time with the words. Every scene also gets a background picture that fits what is said.",
+    "글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경도 찾아 놓습니다.": "Paste a text and it is split into scenes, read aloud in the voice you pick and subtitled in time with the words. Every scene also gets a background that fits what is said.",
     "내 사진과 영상을 한꺼번에 넣기": "Drop in your own photos and clips all at once",
     "예시 세 편은 편집기에 있는 예시 글로 만들었습니다. 목소리는 AI가 만든 것입니다.": "These three films were made from the sample texts in the editor. The voices are made by AI.",
     "글로 만든 쇼츠 예시": "Shorts made from text",
@@ -1102,6 +1102,18 @@ EN_TEXT.update({
     "웅장한": "Epic",
     "음악 박자에 맞춰 자르기": "Cuts on the beat of the music",
     "배경 음악 이용 조건": "Music terms of use",
+    "배경 자료 이용 조건": "Background terms of use",
+    "배경은 사진, 움직이는 배경, 그림 가운데 고르기": "Photos, moving backgrounds or drawn places behind it",
+    "찍은 영상이 없어도 배경이 있습니다": "Backgrounds, even if you filmed nothing",
+    "움직이는 배경": "Moving backgrounds",
+    "배경 사진": "Background photos",
+    "날씨가 바뀌는 그림": "Places with changing weather",
+    "하늘, 바다, 도시, 카페, 일터처럼 자주 찾는 곳을 낱말로 찾습니다.": "Search by word for the places people use most: sky, sea, city, café or workplace.",
+    "색과 빠르기를 바꿀 수 있습니다. 눈, 비, 반짝이는 빛은 내 영상 위에 겹쳐도 됩니다.": "Change the colors and the speed. Snow, rain and sparkling light can also lie over your own film.",
+    "같은 곳을 낮, 노을, 밤으로 바꾸고 비나 눈을 내리게 합니다. 보는 자리도 옮깁니다.": "Turn the same place to day, sunset or night, let it rain or snow, and move the point of view.",
+    "바다, 카페, 도시, 숲, 공사 현장 같은 배경 사진 모음": "A collection of background photos: sea, café, city, forest and construction site",
+    "오로라, 비 오는 창, 눈, 불꽃놀이 같은 움직이는 배경 여러 개": "Several moving backgrounds such as northern lights, a rainy window, snow and fireworks",
+    "같은 거리 그림을 낮, 노을, 밤, 눈 오는 날로 바꾼 모습": "The same street drawn by day, at sunset, at night and in snow",
     "글자와 스티커를 골라 얹습니다": "Pick titles and stickers",
     "말하는 낱말이 커지거나 색이 차오르는 자막": "Subtitles that grow or fill with color as you speak",
     "자막 파일(SRT) 불러오기와 저장": "Import and export subtitle files (SRT)",
@@ -1136,7 +1148,7 @@ EN_TEXT.update({
     "처음 한 번 말소리를 알아듣는 파일을 내려받습니다. 크기는 약 170 MB부터이니 와이파이에서 받으세요. 그다음부터는 내 기기 안에서만 돌아갑니다.": "The first time, a speech recognition file is downloaded. It starts at about 170 MB, so use Wi-Fi. After that it runs only on your device.",
     "크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.": "Recent versions of Chrome, Edge, Samsung Internet and Safari. iPhone and iPad need iOS 16.4 or later. Long films are faster on a computer.",
     "만든 영상을 유튜브에 올려도 되나요?": "Can I post my videos on YouTube?",
-    "직접 찍은 영상과 여기에 들어 있는 글꼴, 배경 그림, 스티커, 배경 음악, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.": "Yes. Your own footage and the fonts, background pictures, stickers, music and sounds included here can be used in monetized videos too. For music and photos you add yourself, check their terms of use.",
+    "직접 찍은 영상과 여기에 들어 있는 글꼴, 배경, 스티커, 배경 음악, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요.": "Yes. Your own footage and the fonts, backgrounds, stickers, music and sounds included here can be used in monetized videos too. For music and photos you add yourself, check their terms of use.",
     "영상 하나 넣어 보세요": "Try it with one clip",
     "첫 영상은 몇 분이면 만들 수 있습니다.": "Your first film takes only a few minutes.",
     "무료로 시작하기": "Start for free",
@@ -1145,7 +1157,7 @@ EN_PATTERNS.append((r"^제목 (\d+)가지, 자막 모양 (\d+)가지, 스티커 
 EN_PATTERNS.append((r"^한글 글꼴 (\d+)가지$", "$1 Korean fonts"))
 EN_PATTERNS.append((r"^필터 (\d+)가지, 효과 (\d+)가지, 전환 (\d+)가지를 내 영상에 입힌 모습으로 미리 보고 고릅니다\.$", "$1 filters, $2 effects and $3 transitions, all previewed on your own clip."))
 EN_PATTERNS.append((r"^제목, 순위, 퀴즈, 유튜브 끝 화면처럼 자주 쓰는 장면 (\d+)개를 넣고 글자만 바꾸면 됩니다\.$", "Drop in one of $1 ready scenes, such as titles, rankings, quizzes and YouTube end screens, and just change the text."))
-EN_PATTERNS.append((r"^배경 그림 (\d+)곳, 시간과 날씨도 바꾸기$", "$1 background places, any time of day and weather"))
+EN_PATTERNS.append((r"^사진 (\d+)장, 움직이는 배경 (\d+)가지, 배경 그림 (\d+)곳이 들어 있습니다\. 광고가 붙는 영상에도 쓸 수 있습니다\.$", "$1 photos, $2 moving backgrounds and $3 drawn places are included. You can use them in monetized videos too."))
 EN_PATTERNS.append((r"^분위기 (\d+)가지, 만든 뒤에도 하나씩 고치기$", "$1 looks, and every part can still be changed"))
 EN_PATTERNS.append((r"^녹음하지 않아도 됩니다\. 글을 쓰고 목소리를 고르면 소리와 자막이 함께 영상에 들어갑니다\. 목소리는 (\d+)가지이고, 모두 AI가 만듭니다\.$", "No recording needed. Write your text, pick a voice, and the sound and subtitles go into your film together. There are $1 voices, all made by AI."))
 EN_PATTERNS.append((r"^사진과 영상을 고르고 글자만 바꾸세요\. 음악 박자에 맞춰 장면이 바뀌고, 음악이 끝날 때 영상도 끝납니다\. 완성형 템플릿은 (\d+)가지입니다\.$", "Choose your photos and clips and change the words. The scenes change on the beat, and the film ends when the music does. There are $1 finished templates."))

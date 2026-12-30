@@ -108,7 +108,8 @@ class CutPageTests(TestCase):
             "effects": len(value("EFFECTS")), "joins": len(value("JOIN_NAMES")) - 1,
             "boards": rows("BOARDS"), "sounds": len(value("SOUNDS")), "voices": len(self.voices()),
             "songs": len(self.songs()), "templates": len(self.templates()),
-            "places": len(self.places()), "themes": len(self.themes())})
+            "places": len(self.places()), "themes": len(self.themes()),
+            "live": len(self.moving()), "photos": len(self.photos())})
         self.assertEqual(len([p for p in (FOLDER / "stickers").iterdir()]), cut_views.COUNTS["stickers"])
 
     def voices(self):
@@ -119,6 +120,40 @@ class CutPageTests(TestCase):
         """DRAWING 웹판의 입체 배경 이름."""
         code = (FOLDER.parent / "drawing/places.js").read_text(encoding="utf-8")
         return re.findall(r"""[{,]\s*["']?id["']?\s*:\s*["']([a-z]+)["']""", code)
+
+    def moving(self):
+        code = (FOLDER / "js/live.js").read_text(encoding="utf-8")
+        return [x for x in re.findall(r'^add\("(\w+)", "([^"]+)", "(\w+)"', code, re.M) if x[0] != "grad"]
+
+    def photos(self):
+        code = (FOLDER / "js/photos.js").read_text(encoding="utf-8")
+        return json.loads(re.search(r"export const PHOTOS = (\[.*\]);", code, re.S).group(1))
+
+    def test_every_photo_can_be_shown_and_its_source_is_known(self):
+        code = (FOLDER / "js/photos.js").read_text(encoding="utf-8")
+        groups = json.loads(re.search(r"export const PHOTO_GROUPS = (\[.*?\]);", code).group(1))
+        photos = self.photos()
+        self.assertEqual({x["group"] for x in photos}, {g for g, _ in groups})
+        self.assertEqual(len({x["id"] for x in photos}), len(photos))
+        for x in photos:
+            self.assertTrue(has_hangul(x["name"]) and has_hangul(x["words"]), x["id"])
+            self.assertTrue(1000 <= max(x["w"], x["h"]) <= 2400, x["id"])
+            self.assertTrue(set(x["fits"].split()) <= set(self.places()) | {"night", "evening", "rain", "winter", "autumn", "any"}, x["id"])
+        sources = cut_views.photo_sources()
+        self.assertEqual([s["id"] for s in sources], [x["id"] for x in photos])
+        for s in sources:
+            # Unsplash의 사진은 2017년 6월 4일까지 올라온 것만 CC0이다.
+            self.assertRegex(s["proof"], r"^(Commons|Wayback|number) 201[3-7]-\d\d-\d\d$", s["id"])
+            self.assertLessEqual(s["proof"].split(" ")[1], "2017-06-04", s["id"])
+            self.assertTrue(s["page"].startswith("https://commons.wikimedia.org/wiki/File:") and s["by"], s["id"])
+        self.client.force_login(self.member)
+        html = self.client.get("/cut/studio/").content.decode()
+        self.assertIn("/media/cut-photos/", html)
+        self.assertIn("/cut/photos/", html)
+        html = self.page("/cut/photos/")
+        self.assertIn(f"사진 {len(photos)}장의 원본과 찍은 사람", html)
+        self.assertEqual(html.count("https://commons.wikimedia.org/wiki/File:"), len(photos))
+        self.assertIn('href="/cut/photos/"', self.page())
 
     def themes(self):
         code = (FOLDER / "js/story.js").read_text(encoding="utf-8")
@@ -171,7 +206,7 @@ class CutPageTests(TestCase):
 
     def songs(self):
         code = (FOLDER / "js/songs.js").read_text(encoding="utf-8")
-        found = re.findall(r'^\{id:"(m\d\d)",name:"([^"]+)",group:"(\w+)",say:"([^"]+)",(.*)\},?$', code, re.M)
+        found = re.findall(r'^\{id:"(m\d+)",name:"([^"]+)",group:"(\w+)",say:"([^"]+)",(.*)\},?$', code, re.M)
         self.assertEqual(len(found), code.count("{id:"))
         return found
 
@@ -196,7 +231,7 @@ class CutPageTests(TestCase):
 
     def test_songs_of_the_intro_are_songs_of_the_list(self):
         names = {number: name for number, name, *_ in self.songs()}
-        shown = re.findall(r'data-voice="/media/cut-music/v\d+-\w+/(m\d\d)\.m4a"><span><b>([^<]+)</b>', self.page())
+        shown = re.findall(r'data-voice="/media/cut-music/v\d+-\w+/(m\d+)\.m4a"><span><b>([^<]+)</b>', self.page())
         self.assertEqual(len(shown), 4)
         for number, name in shown:
             self.assertEqual(names[number], name)

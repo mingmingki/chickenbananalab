@@ -4,6 +4,7 @@
 /cut/studio/             영상 편집기(로그인한 회원)
 /cut/voice/              AI 목소리("글을 목소리로")를 쓰는 조건
 /cut/music/              AI로 만든 배경 음악을 쓰는 조건
+/cut/photos/             배경 사진이 온 곳과 쓰는 조건
 /cut/app.webmanifest     컴퓨터·휴대폰에 프로그램처럼 설치할 때 쓰는 정보
 /cut/api/films/          편집한 내용을 저장하는 곳
 
@@ -52,7 +53,7 @@ COUNTS = {
     "titles": 50, "lines": 21, "stickers": 152, "fonts": 18, "looks": 45,
     "effects": 44, "joins": 32, "voices": 10, "boards": 35, "sounds": 42,
     "songs": 50, "templates": 21,
-    "places": 92, "themes": 6,
+    "places": 92, "themes": 6, "live": 62, "photos": 505,
 }
 
 MAX_FILMS = 200
@@ -152,6 +153,9 @@ def cut_studio(request):
             "voiceTerms": reverse("cut_voice"),
             "music": f"{settings.MEDIA_URL}cut-music/",
             "musicTerms": reverse("cut_music"),
+            # 배경 사진. 저장소에 없고 서버의 media/cut-photos/ 에 있다(tools/cut_back/).
+            "photos": f"{settings.MEDIA_URL}cut-photos/",
+            "photoTerms": reverse("cut_photos"),
             # 템플릿을 보여 주는 짧은 영상. 저장소에 없고 서버의 media/cut-ready/ 에 있다(tools/cut_ready/).
             "ready": f"{settings.MEDIA_URL}cut-ready/",
             # 배경 그림은 DRAWING 웹판의 입체 배경을 그대로 쓴다. *는 파일 이름이 들어갈 자리.
@@ -170,6 +174,18 @@ def cut_voice(request):
 def cut_music(request):
     """AI로 만든 배경 음악을 쓰는 조건."""
     return render(request, "core/cut_music.html", {"songs": COUNTS["songs"]})
+
+
+@lru_cache(maxsize=1)
+def photo_sources():
+    """배경 사진마다 이름, 찍은 사람, 원본이 있는 자리(tools/cut_back/pack.py가 만든다)."""
+    return json.loads((Path(__file__).resolve().parent / "cut_photos.json").read_text(encoding="utf-8"))
+
+
+@require_safe
+def cut_photos(request):
+    """배경 사진이 온 곳과 쓰는 조건."""
+    return render(request, "core/cut_photos.html", {"photos": photo_sources(), "counts": COUNTS})
 
 
 @require_safe

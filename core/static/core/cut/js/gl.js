@@ -4,6 +4,7 @@ import { LOOKS } from "@cut/data";
 import { act, clamp, smooth, poseAt, natural, places, sourceAt, clipSeconds, layerEnd, titleEnd, isFilm } from "@cut/model";
 import { spriteLayer, shapeImage, shapeRoom, mouldMask, joinMask, chance } from "@cut/draw";
 import { Letters } from "@cut/letters";
+import { liveOf, liveCode } from "@cut/live";
 
 const M3 = (a, b, c, d, e, f) => new Float32Array([a, b, 0, c, d, 0, e, f, 1]); // x' = a x + c y + e, y' = b x + d y + f
 const mul = (p, q) => { const o = new Float32Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = p[r] * q[c * 3] + p[3 + r] * q[c * 3 + 1] + p[6 + r] * q[c * 3 + 2]; return o; };
@@ -46,9 +47,17 @@ export class Painter {
     this.tick++; for (const x of this.busy) { let l = this.pool.get(x.k); if (!l) this.pool.set(x.k, (l = [])); l.push(x); } this.busy = [];
     if (this.tick % 90 === 0) { for (const [k, l] of this.pool) { const keep = l.filter(x => this.tick - x.used < 120); l.filter(x => this.tick - x.used >= 120).forEach(x => this.drop(x)); if (keep.length) this.pool.set(k, keep); else this.pool.delete(k); } for (const [k, x] of this.pics) if (this.tick - x.used > 400) { this.drop(x); this.pics.delete(k); } }
   }
+  begin(fs) {
+    const gl = this.gl, sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const id = gl.createProgram(), a = sh(gl.VERTEX_SHADER, S.VS), b = sh(gl.FRAGMENT_SHADER, fs); gl.attachShader(id, a); gl.attachShader(id, b); gl.bindAttribLocation(id, 0, "p"); gl.linkProgram(id); return [id, b];
+  }
+  /** Begins to make a program without waiting for it. True as soon as it can be used. */
+  warm(name, fs) {
+    if (this.progs.has(name)) return true; const gl = this.gl; if (this.par === undefined) { this.par = gl.getExtension("KHR_parallel_shader_compile"); this.soon = new Map(); } const w = this.soon.get(name); if (!w) { this.soon.set(name, this.begin(fs)); return false; }
+    return !this.par || !!gl.getProgramParameter(w[0], this.par.COMPLETION_STATUS_KHR);
+  }
   prog(name, fs) {
-    let p = this.progs.get(name); if (p) return p; const gl = this.gl, sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-    const id = gl.createProgram(), a = sh(gl.VERTEX_SHADER, S.VS), b = sh(gl.FRAGMENT_SHADER, fs); gl.attachShader(id, a); gl.attachShader(id, b); gl.bindAttribLocation(id, 0, "p"); gl.linkProgram(id);
+    let p = this.progs.get(name); if (p) return p; const gl = this.gl, [id, b] = this.soon?.get(name) || this.begin(fs); this.soon?.delete(name);
     if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(`[${name}] ${gl.getShaderInfoLog(b) || gl.getProgramInfoLog(id)}`);
     p = { id, u: {} }; const n = gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); let unit = 0; for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(id, i), nm = q.name.replace("[0]", ""); p.u[nm] = { at: gl.getUniformLocation(id, q.name), type: q.type, size: q.size }; if (q.type === gl.SAMPLER_2D || q.type === gl.SAMPLER_3D) p.u[nm].unit = unit++; } this.progs.set(name, p); return p;
   }
@@ -81,6 +90,8 @@ export class Painter {
   }
   blocks(x, g) { if (g <= 1.5) return x; this.mip(x); const o = this.rt(x.w, x.h); return this.run("blocks", S.BLOCKS, o, { T: x, g, L: Math.log2(g) }); }
   mixed(a, b, u) { const o = this.rt(a.w, a.h); return this.run("mix", S.MIX, o, { T: a, B: b, a: u }); }
+  /** A background that moves (live.js) at a moment of its own time. */
+  live(q, t, w, h) { return this.run("live." + q.id, liveCode(q.id), this.rt(w, h), { A: hex(q.c[0]), B: hex(q.c[1]), C: hex(q.c[2]), t: (q.at || 0) + t * (q.pace ?? 1), K: q.seed || 0 }); }
   fill(c, w, h) { const o = this.rt(w, h); return this.run("fill", S.FILL, o, { C: [...hex(c), 1] }); }
 
   // ---- one film
@@ -100,7 +111,8 @@ export class Painter {
     const place = (iw, ih) => { const k = a.size, r = ((p.turn + a.turn) * Math.PI) / 180, co = Math.cos(r) * k, si = Math.sin(r) * k; return mul(M3(co, si, -si, co, (p.x + a.x) * W, (p.y + a.y) * H), M3(iw, 0, 0, ih, -iw / 2, -ih / 2)); };
     if (c.kind === "shape") { const kmax = Math.max(1, ...(c.keys.length ? c.keys.map(k => k.pose.size) : [c.pose.size])), sw = nw * kmax, sh = nh * kmax, name = `shape|${c.figure}|${c.paint}|${c.line}|${c.round}|${Math.round(sw * 2)}|${Math.round(sh * 2)}`, x = this.pic(name, () => shapeImage(c, sw, sh, Math.min(W, H))); if (!x) return; const rm = shapeRoom(c, Math.min(W, H)) * 2; let y = x; if (a.blur > 0) y = this.blur(this.copy(x, x.w, x.h), a.blur * this.short); this.lay(out, y, place(w + rm * p.size, h + rm * p.size), alpha, c.blend); return; }
     let x; const plainForm = !c.round && !c.mould && !c.feather && !c.rim;
-    if (c.kind === "color") { if (plainForm && !a.blur && !c.effect && !(c.look || c.table) && c.blend === "normal") { this.run("fill", S.FILL, out, { C: [...hex(c.paint), alpha], M: place(w, h) }, { blend: true }); return; } x = this.fill(c.paint, Math.min(1.5 * W, w), Math.min(1.5 * H, h)); }
+    if (c.kind === "color" && liveOf(c.live?.id)) x = this.live(c.live, t, Math.min(1.5 * W, w), Math.min(1.5 * H, h));
+    else if (c.kind === "color") { if (plainForm && !a.blur && !c.effect && !(c.look || c.table) && c.blend === "normal") { this.run("fill", S.FILL, out, { C: [...hex(c.paint), alpha], M: place(w, h) }, { blend: true }); return; } x = this.fill(c.paint, Math.min(1.5 * W, w), Math.min(1.5 * H, h)); }
     const vig = c.shade.vignette / 100, sharp = c.shade.sharp / 100, fx = c.effect && c.effectAmount > 0;
     const set = this.colours(c); if (!x) {
       if (!src || !src.tex) return; const [U, V0] = this.way(c, t, src); Object.assign(set, { T: src, U, V0 }); if (c.key != null) { const [r, g, b] = hex(c.key), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); let hh = 0; if (d > 1e-6) hh = 60 * (hi === r ? (g - b) / d + (g < b ? 6 : 0) : hi === g ? (b - r) / d + 2 : (r - g) / d + 4); set.useKey = 1; set.key = [hh, c.keyAmount, 0, 0]; }

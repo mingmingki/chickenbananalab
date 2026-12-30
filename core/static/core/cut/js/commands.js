@@ -1,11 +1,13 @@
 // What can be done with the things in the film. Every command is one step that can be taken back.
-import { find, split, remove, copy, parcel, paste, clipOf, soundOf, newClip, newTitle, titleFrom, lineTitle, lines, insertClips, gapAt, topRow, underRow, room, upper, lower, layerEnd, titleEnd, soundEnd, clipSeconds, soundSeconds, trimStart, trimEnd, tick, frameTime, lift, lowerDown, detach, swapMedia, mediaOf, own, stickerMedia, soundMedia, stickerClip, filmSize, filmSeconds, putBoard, places, isStill, isFilm, natural, repeatSound, locked, toggleKey, poseAt, halves, pose, clamp, uid, allLines, usual } from "@cut/model";
+import { find, split, remove, copy, parcel, paste, clipOf, soundOf, newClip, newTitle, titleFrom, lineTitle, lines, insertClips, gapAt, topRow, underRow, room, upper, lower, layerEnd, titleEnd, soundEnd, clipSeconds, soundSeconds, trimStart, trimEnd, tick, frameTime, lift, lowerDown, detach, swapMedia, mediaOf, own, stickerMedia, soundMedia, stickerClip, filmSize, filmSeconds, putBoard, LEAST, places, isStill, isFilm, natural, repeatSound, locked, toggleKey, poseAt, halves, pose, clamp, uid, allLines, usual } from "@cut/model";
 import { STICKERS, TITLES, BOARDS, EFFECTS, LOOKS, LINES_STILL } from "@cut/data";
 import { measure } from "@cut/letters";
 import { toast, files, work, dialog, h, btn } from "@cut/ui";
 import { kindOf, Trouble } from "@cut/media";
 import { CanvasSink } from "mediabunny";
 import { SONGS, songOf, layMusic } from "@cut/music";
+import { isBack, photoMedia, atRest, aim } from "@cut/back";
+import { OVER } from "@cut/live";
 
 const NONE = () => ({ kind: "none", seconds: 0.6 });
 /** Cuts one side of a thing off at a moment of the film. */
@@ -60,6 +62,21 @@ export function commands(app) {
     sticker(id, q) { const s = STICKERS.find(x => x.id === id), t = at(q?.t), made = app.doc.change(p => { const m = own(p, () => stickerMedia(s)), [W, H] = filmSize(p, 1080); return layer(p, stickerClip(s, m, W, H), t); }); app.player.changed(true); app.select(made); app.showInside(made); },
     shape(figure, q) { const c = newClip({ kind: "shape", figure, to: 3, enter: "fade", leave: "fade", paint: 0xFFD43B, line: figure === "line" || figure === "arrow" ? 0.014 : figure === "box" || figure === "oval" ? 0.01 : 0, wide: 0.3, tall: figure === "line" || figure === "arrow" ? 0.12 : 0.3 }); if (figure === "oval" || figure === "box") { const [W, H] = filmSize(P(), 1080); c.tall = (0.3 * W) / H; if (c.tall > 0.6) { c.wide *= 0.6 / c.tall; c.tall = 0.6; } } app.doc.change(p => layer(p, c, at(q?.t))); app.select(c.id); app.showInside(c.id); },
     mosaic(soft, q) { const [W, H] = filmSize(P(), 1080), k = Math.min(W, H) * 0.32, c = newClip({ kind: "mosaic", figure: "oval", round: 1, soft: !!soft, amount: 45, wide: k / W, tall: k / H, to: 3 }); app.doc.change(p => layer(p, c, at(q?.t), true)); app.select(c.id); return c.id; },
+    /** A background: {photo}, {live} or {color}. One that is chosen already is changed for the new one; `over`: it lies on the film as light. */
+    async back(x, q) {
+      const has = !q && some().find(f => (f.kind === "clip" || f.kind === "layer") && open(f) && isBack(P(), f.x) && !!f.x.live?.over === !!x.over); let m = null;
+      if (x.photo) { m = photoMedia(x.photo); const w = setTimeout(() => toast("사진을 불러오는 중…"), 600), a = await app.lib.ensure(P().media.find(y => y.path === m.path) || m); clearTimeout(w); if (!a) return no("사진을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.", { bad: true }); }
+      const live = x.live && { ...copy(x.live), ...(x.over && { over: true }) }, id = app.doc.change(p => {
+        const g = has && find(p, has.x.id);
+        if (g) { const c = g.x, rest = atRest(p, c); if (m) { swapMedia(p, c.id, own(p, () => m)); delete c.live; c.fill = true; if (c.drift === "none") c.drift = "closer"; } else { Object.assign(c, { kind: "color", media: "", width: 0, height: 0, length: 0, from: 0, to: clipSeconds(c), speed: 1, drift: "none", fill: false, quarter: 0, flip: false, over: false, crop: { left: 0, top: 0, right: 0, bottom: 0 } }); if (live) c.live = live; else { delete c.live; c.paint = x.color; } if (x.over) c.pose.opacity = OVER[live.id][2]; } if (rest) aim(p, c); return c.id; }
+        if (x.over) { const w = !q && here(), end = filmSeconds(p), a = q ? at(q.t) : w ? w.start : at(), long = Math.max(1, w ? w.end - w.start : Math.min(5, end - a || 5)), c = newClip({ kind: "color", live, blend: "screen", to: tick(long) }); c.pose.opacity = OVER[live.id][2]; return p.clips.length ? layer(p, c, a) : (insertClips(p, [c], 0), c.id); }
+        const c = m ? Object.assign(clipOf(own(p, () => m)), { fill: true, drift: "closer" }) : newClip({ kind: "color", ...(live ? { live } : { paint: x.color }), to: live ? 5 : 3 });
+        if (q?.up && p.clips.length) layer(p, c, q.t); else { const w = here(); insertClips(p, [c], q?.main ? q.index : !p.clips.length || T() >= app.player.seconds - 0.05 ? p.clips.length : w && T() - w.start < 0.1 && isBack(P(), F(w.id).x) ? w.index + 1 : gapAt(p, at())); } /* one after the other, when several are chosen in a row */ aim(p, c); return c.id;
+      });
+      app.player.changed(true); if (!has) { app.select(id); const f = F(id); if (f && !x.over) app.player.seek(f.start + (f.kind === "clip" && f.index ? app.player.where[f.index - 1]?.join || 0 : 0)); if (f) app.timeline.show(f.start); } app.showInside(id); app.panels.back?.update(); return id;
+    },
+    /** A layer over the whole film. */
+    whole(id) { app.doc.change(p => { const l = p.layers.find(y => y.clip.id === id); if (!l) return; l.start = 0; l.clip.from = 0; l.clip.to = Math.max(LEAST, filmSeconds(p)); l.row = topRow({ ...p, layers: p.layers.filter(y => y !== l) }, 0, l.clip.to); }); app.timeline.show(T()); app.selected?.(); },
     paper(paint, q) { const c = newClip({ kind: "color", paint, to: 3 }); app.doc.change(p => { if (q?.up && p.clips.length) layer(p, c, q.t); else insertClips(p, [c], q?.main ? q.index : !p.clips.length || T() >= app.player.seconds - 0.05 ? p.clips.length : gapAt(p, at())); }); app.select(c.id); const f = F(c.id); app.player.seek(f.start); },
     effect(id, q) { const old = !q && some().find(f => f.x.kind === "tint" && f.x.effect); if (old) { app.doc.change(p => { find(p, old.x.id).x.effect = id; }, { follow: false }); C.peek(old.x.id); return; } const c = newClip({ kind: "tint", effect: id, to: 3 }); app.doc.change(p => layer(p, c, at(q?.t), true)); app.select(c.id); C.peek(c.id); },
     look(id, q) { if (q) { const c = newClip({ kind: "tint", look: id, to: 3 }); app.doc.change(p => layer(p, c, q.t, true)); app.select(c.id); return; } const l = C.colours(); if (!l.length) return no("필터를 넣을 클립을 고르세요."); app.doc.change(p => l.forEach(f => { const c = find(p, f.x.id).x; delete c.table; if (id) { if (!c.look) c.amount = 100; c.look = id; } else delete c.look; }), { follow: false }); },

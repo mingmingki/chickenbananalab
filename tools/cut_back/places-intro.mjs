@@ -1,0 +1,6 @@
+// 소개 화면의 배경 그림 모음(intro/backs-place.webp): 같은 골목의 봄 낮, 여름 저녁, 비 오는 밤, 눈 오는 날. node places-intro.mjs <주소> <intro 폴더> [장소]
+import { open } from "./lab.mjs"; import fs from "fs"; import { execFileSync as run } from "child_process";
+const [url, out, id = "alley"] = process.argv.slice(2), b = await open({ viewport: { width: 1200, height: 800 }, wait: 120000 }), p = b.page; await p.goto(url); await p.waitForFunction(() => window.ready);
+const u = await p.evaluate(async id => { const P = await import("@cut/place"); P.setPlaces(cut.conf.places); const o = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 }), x = o.getContext("2d"); x.fillStyle = "#17171c"; x.fillRect(0, 0, 1600, 900);
+  const l = [[0, 0, 0], [1, 1, 0], [2, 2, 1], [0, 3, 2]]; for (let i = 0; i < 4; i++) { const [hour, season, weather] = l[i], c = await createImageBitmap(await P.draw({ id, eye: 0, hour, season, weather, style: 0 }, 1592, 896, 0.95)); x.drawImage(c, (i % 2) * 804, Math.floor(i / 2) * 452, 796, 448); } return o.toDataURL("image/png"); }, id);
+await b.close(); const f = `out/place-${id}.png`; fs.writeFileSync(f, Buffer.from(u.split(",")[1], "base64")); run("/opt/homebrew/bin/cwebp", ["-quiet", "-q", "82", "-resize", "800", "450", f, "-o", `${out}/backs-place.webp`]); process.exit(0);

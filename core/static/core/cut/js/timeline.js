@@ -2,10 +2,11 @@
 import { h, ib, icon } from "@cut/ui";
 import { places, clipSeconds, sourceAt, layerEnd, titleEnd, soundEnd, soundSeconds, edges, frameTime, find, upper, lower, room, free, openRow, isFilm, isStill, mediaOf, trimStart, trimEnd, gapAt, moveClips, lowerDown, follow, topRow, clamp, tick, locked, half, LEAST, copy } from "@cut/model";
 import { JOIN_NAMES, EFFECTS, LOOKS } from "@cut/data";
+import { liveOf } from "@cut/live";
 
 const MAIN = 62, UP = 34, FILM = 44, LOW = 38, GAP = 4, RULER = 24, NEAR = 8;
 const SHAPE = { box: "네모", oval: "동그라미", line: "선", arrow: "화살표" };
-const nameOf = (p, f) => { const c = f.x; if (f.kind === "title") return c.text.replace(/\s+/g, " ") || "글자"; if (f.kind === "sound") return c.name || mediaOf(p, c.media)?.name || "소리"; if (c.kind === "tint") return EFFECTS.find(e => e.id === c.effect)?.name || LOOKS.find(l => l.id === c.look)?.name || "색"; if (c.kind === "mosaic") return c.soft ? "흐림" : "모자이크"; if (c.kind === "shape") return SHAPE[c.figure]; if (c.kind === "color") return "색 배경"; return mediaOf(p, c.media)?.name || "클립"; };
+const nameOf = (p, f) => { const c = f.x; if (f.kind === "title") return c.text.replace(/\s+/g, " ") || "글자"; if (f.kind === "sound") return c.name || mediaOf(p, c.media)?.name || "소리"; if (c.kind === "tint") return EFFECTS.find(e => e.id === c.effect)?.name || LOOKS.find(l => l.id === c.look)?.name || "색"; if (c.kind === "mosaic") return c.soft ? "흐림" : "모자이크"; if (c.kind === "shape") return SHAPE[c.figure]; if (c.kind === "color") return liveOf(c.live?.id)?.name || "색 배경"; return mediaOf(p, c.media)?.name || "클립"; };
 export { nameOf };
 
 export class Timeline {
@@ -73,6 +74,7 @@ export class Timeline {
   paint(e, s, w) {
     const f = e._f, c = e.firstChild, x = f.x, k = x.kind; if (f.kind === "title" || k === "tint" || k === "mosaic" || k === "shape") { c.style.display = "none"; return; } const [a, , r] = this.span(f), left = this.x(a), lo = Math.max(0, Math.floor((s - left - 100) / 50) * 50), hi = Math.min(e._w, s + w - left + 150); if (hi <= lo) { c.style.display = "none"; return; }
     c.style.display = ""; const d = Math.min(2, devicePixelRatio || 1), W = Math.ceil(hi - lo), H = r.h; c.style.left = lo + "px"; c.style.width = W + "px"; c.style.height = H + "px"; if (c.width !== W * d || c.height !== H * d) { c.width = W * d; c.height = H * d; } const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); const p = this.p, m = mediaOf(p, x.media), lib = this.app.lib;
+    if (k === "color" && liveOf(x.live?.id)) { const pic = this.app.thumbs.piece(x.live), tw = (H * 16) / 9; if (pic) { for (let q = Math.floor(lo / tw) * tw; q < hi; q += tw) g.drawImage(pic, q - lo, 0, tw, H); return; } setTimeout(() => { if (e.isConnected) this.paint(e, this.body.scrollLeft, this.body.clientWidth); }, 160); }
     if (k === "color") { g.fillStyle = "#" + x.paint.toString(16).padStart(6, "0"); g.fillRect(0, 0, W, H); return; } if (!m) return; const s0 = f.kind === "clip" ? this.app.player.where[f.index].start : f.start, at = q => (f.kind === "sound" ? x.from + (a - s0 + q / this.z) * x.speed : sourceAt(x, a - s0 + q / this.z)), wave = f.kind === "sound" || (k === "video" && x.sound && m.sound && H > 40), wh = f.kind === "sound" ? H - 14 : wave ? 16 : 0;
     if (f.kind !== "sound") { const st = lib.strip(m), th = H - wh, tw = Math.max(18, (th * st.w) / st.h); for (let q = Math.floor(lo / tw) * tw; q < hi; q += tw) { let i = k === "photo" ? 0 : clamp(Math.floor(at(q + tw / 2) / st.step), 0, st.n - 1), pic = st.list[i]; for (let o = 1; !pic && o < 12; o++) pic = st.list[i - o] || st.list[i + o]; if (pic) g.drawImage(pic, q - lo, 0, tw, th); } }
     if (f.kind === "sound" && m.beats) { g.fillStyle = "#FFD43B"; for (const b of m.beats) if (b >= x.from && b <= x.to) { const q = ((b - x.from) / x.speed) * this.z - lo; if (q > -2 && q < W + 2) { g.beginPath(); g.arc(q, H - 3.5, 1.7, 0, 7); g.fill(); } } }

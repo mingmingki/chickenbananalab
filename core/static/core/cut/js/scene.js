@@ -133,6 +133,33 @@ export function plan(list, eyes, was = []) {
   }); return out;
 }
 
+// ---- photos and moving backgrounds instead of drawn places
+/** Words that only tell the time say little about what a photo should show. What a photo is named after counts most. */
+const WHENS = new Set("아침 점심 저녁 새벽 밤 봄 여름 가을 겨울 오늘 하루".split(" "));
+/** One photo for every scene, and a second one for a scene that takes long. photos: [{id, name, group, words, fits}] */
+export function planPhotos(list, photos) {
+  const all = where(list.join(" ").slice(0, 3000)).slice(0, 4), used = new Map(), P = photos.map(x => ({ x, fits: new Set((x.fits || "").split(" ").filter(Boolean)), words: (x.words || "").split(" ").filter(w => w.length > 1).map(q => [q, WHENS.has(q) ? 1 : 2.2 + q.length * 0.4 + (x.name.includes(q) ? 2.4 : 0)]) })); let last = null;
+  const best = (t, hits, w, skip) => {
+    let top = null, n = -1e9, turn = 0; for (let i = 0; i < t.length; i++) turn = (turn * 31 + t.charCodeAt(i)) % 9973; // among equals another text takes another photo
+    for (const [k, { x, fits, words }] of P.entries()) {
+      if (skip?.has(x.id)) continue; let s = 0; hits.forEach(([id, v], i) => { if (fits.has(id)) s = Math.max(s, Math.min(v, 3.2) * (i ? 0.7 : 1)); }); for (const [q, n] of words) if (t.includes(q)) s += n; const sure = s > 1; if (!sure) { all.forEach(([id, v], i) => { if (fits.has(id)) s = Math.max(s, 0.9 - i * 0.15); }); if (last && x.group === last.group) s += 0.12; if (fits.has("any")) s += 0.55; }
+      if (w.hour === 2 && fits.has("night")) s += 0.9; if (w.hour === 1 && fits.has("evening")) s += 0.9; if (w.weather === 1 && fits.has("rain")) s += 2.2; if (w.season === 3 && fits.has("winter")) s += 1.2; if (w.season === 2 && fits.has("autumn")) s += 1.2; if (w.season !== 3 && w.weather !== 2 && fits.has("winter")) s -= 1.5; if (w.hour === 0 && fits.has("night")) s -= 1.2;
+      s -= (used.get(x.id) || 0) * 4 + ((k * 7919 + turn) % 997) * 0.001; if (s > n) { n = s; top = { x, sure }; }
+    } return top;
+  };
+  return list.map(t => { const hits = where(t), w = when(t), a = best(t.toLowerCase(), hits, w); if (!a) return { id: null, more: null, sure: false }; used.set(a.x.id, (used.get(a.x.id) || 0) + 1); const b = best(t.toLowerCase(), hits, w, new Set(used.keys())), more = b && b.sure && b.x.group === a.x.group ? b.x.id : null; last = a.x; return { id: a.x.id, more, sure: a.sure }; });
+}
+/** Which moving background goes with which place, and which with a mood when no place is named. */
+const MOVES = { stars: "moonbase camp cave", clouds: "park hill skyisles plane airport roof rooftop playground kids", sea: "beach island lighthouse harbour hangang bridge", water: "undersea pool lake waterfall bathroom", field: "country meadow field", firefly: "forest magicwood bamboo wizard mountain", petals: "cherry", embers: "dungeon volcano ruins", code: "pcroom interrogation", circuit: "science", plexus: "office meeting spaceship", globe: "station subway platform", news: "newsroom court", chart: "boss apartments", plan: "construction parking", wood: "cafe restaurant tavern hanokroom", gingham: "kitchen market cafeteria", board: "classroom corridor schoolgate", note: "library lecture", curtain: "stage cinema hall", sound: "music karaoke", moon: "hanok palace temple bedroom castle village", brick: "bar alley", bulbs: "pojang fair busstop", bokeh: "crossing street bus", shade: "living studio", waves: "desert", stripes: "store", focus: "gym fitness", hearts: "cathedral", crumple: "ward hospital infirmary" };
+/** The same place again and again: something that is like it takes turns. */
+const TURN = { moon: ["stars", "silk"], clouds: ["sunray", "field"], sea: ["clouds", "water"], water: ["sea"], wood: ["bokeh", "sunray"], gingham: ["wood", "dots"], plexus: ["facets", "globe"], chart: ["plexus", "flow"], plan: ["facets", "honey"], news: ["globe", "plexus"], board: ["note", "shade"], note: ["shade", "board"], shade: ["sunray", "silk"], bokeh: ["beams", "bulbs"], field: ["clouds", "sunray"], firefly: ["sunray", "stars"], code: ["circuit", "grid"], circuit: ["honey", "plexus"], sound: ["beams", "neon"], curtain: ["beams", "bulbs"], brick: ["bulbs", "neon"], focus: ["sunburst", "halftone"], crumple: ["shade", "waves"], petals: ["clouds", "sunray"], stars: ["moon", "aurora"] };
+const MOVE = Object.fromEntries(Object.entries(MOVES).flatMap(([id, l]) => l.split(" ").map(p => [p, id]))), MOOD = { clear: ["flow", "facets", "plexus", "waves"], fun: ["sunburst", "shapes", "halftone", "stripes", "dots"], news: ["news", "globe", "chart", "plexus"], calm: ["sunray", "silk", "bokeh", "shade", "clouds"], comic: ["focus", "halftone", "dots", "zigzag"], big: ["smoke", "neon", "beams", "warp"] };
+/** One moving background for every scene: [{id, set}]. A background stays while the text stays at a place. */
+export function planLive(list, mood, sets) {
+  const out = []; let k = 0, last = null; const count = {}, turn = {};
+  list.forEach(t => { const w = when(t), hit = where(t).map(x => MOVE[x[0]]).find(Boolean); let id = w.weather === 1 ? "rain" : w.weather === 2 ? "snow" : hit, sure = !!id; if (!id && w.season === 2 && last !== "leaves") id = "leaves"; if (!id) { const l = MOOD[mood] || MOOD.clear; id = l[k++ % l.length]; if (id === last) id = l[k++ % l.length]; } if (hit === id && TURN[id]) { const l = [id, ...TURN[id]], n = (turn[id] = (turn[id] ?? -1) + 1); id = l[n % l.length]; } const n = sets(id), set = ((count[id] = (count[id] ?? -1) + 1)) % n; last = id; out.push({ id, set, sure }); }); return out;
+}
+
 /** Texts to begin with. */
 export const SAMPLES = [
   ["동네 카페", "비 오는 날 가기 좋은 카페", "비 오는 날이면 꼭 생각나는 카페가 있어요.\n골목 끝, 간판도 작은 집입니다.\n문을 열면 갓 볶은 원두 냄새가 먼저 반겨요.\n창가에 앉아 빗소리를 들으며 따뜻한 라떼를 마시면 한 주의 피로가 풀립니다.\n오늘 퇴근길에 한번 들러 보세요."],

@@ -89,8 +89,8 @@
     <div class="ci-wrap ci-short">
       <div>
         <h2>글만 쓰면 쇼츠 한 편이 나옵니다</h2>
-        <p class="ci-lead">글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경 그림도 찾아 놓습니다.</p>
-        <ul class="ci-ticks"><li>배경 그림 {{ counts.places }}곳, 시간과 날씨도 바꾸기</li><li>내 사진과 영상을 한꺼번에 넣기</li><li>분위기 {{ counts.themes }}가지, 만든 뒤에도 하나씩 고치기</li></ul>
+        <p class="ci-lead">글을 붙여 넣으면 장면을 나누고, 고른 목소리로 읽고, 말에 맞춰 자막을 넣습니다. 장면마다 글에 어울리는 배경도 찾아 놓습니다.</p>
+        <ul class="ci-ticks"><li>배경은 사진, 움직이는 배경, 그림 가운데 고르기</li><li>내 사진과 영상을 한꺼번에 넣기</li><li>분위기 {{ counts.themes }}가지, 만든 뒤에도 하나씩 고치기</li></ul>
         <p class="ci-tiny">예시 세 편은 편집기에 있는 예시 글로 만들었습니다. 목소리는 AI가 만든 것입니다.</p>
       </div>
       <ul class="ci-films" aria-label="글로 만든 쇼츠 예시">
@@ -151,6 +151,18 @@
     </div>
   </section>
 
+  <section class="ci-part ci-part--line" id="backs">
+    <div class="ci-wrap">
+      <h2>찍은 영상이 없어도 배경이 있습니다</h2>
+      <p class="ci-lead">사진 {{ counts.photos }}장, 움직이는 배경 {{ counts.live }}가지, 배경 그림 {{ counts.places }}곳이 들어 있습니다. 광고가 붙는 영상에도 쓸 수 있습니다.</p>
+      <div class="ci-six">
+        <article><img src="{% static 'core/cut/intro/backs-photo.webp' %}?v={{ ver }}" width="800" height="450" loading="lazy" alt="바다, 카페, 도시, 숲, 공사 현장 같은 배경 사진 모음"><h3>배경 사진</h3><p>하늘, 바다, 도시, 카페, 일터처럼 자주 찾는 곳을 낱말로 찾습니다.</p></article>
+        <article><video muted loop playsinline preload="none" poster="{% static 'core/cut/intro/backs-live.webp' %}?v={{ ver }}" src="{% static 'core/cut/intro/backs-live.mp4' %}?v={{ ver }}" width="800" height="450" aria-label="오로라, 비 오는 창, 눈, 불꽃놀이 같은 움직이는 배경 여러 개"></video><h3>움직이는 배경</h3><p>색과 빠르기를 바꿀 수 있습니다. 눈, 비, 반짝이는 빛은 내 영상 위에 겹쳐도 됩니다.</p></article>
+        <article><img src="{% static 'core/cut/intro/backs-place.webp' %}?v={{ ver }}" width="800" height="450" loading="lazy" alt="같은 거리 그림을 낮, 노을, 밤, 눈 오는 날로 바꾼 모습"><h3>날씨가 바뀌는 그림</h3><p>같은 곳을 낮, 노을, 밤으로 바꾸고 비나 눈을 내리게 합니다. 보는 자리도 옮깁니다.</p></article>
+      </div>
+    </div>
+  </section>
+
   <section class="ci-part ci-part--line" id="tools">
     <div class="ci-wrap ci-row">
       <div><h2>글자와 스티커를 골라 얹습니다</h2>
@@ -203,7 +215,7 @@
       <details><summary>어떤 브라우저에서 되나요?</summary><p>크롬, 엣지, 삼성 인터넷, 사파리의 새 버전에서 씁니다. 아이폰과 아이패드는 iOS 16.4부터입니다. 긴 영상은 컴퓨터에서 하는 편이 빠릅니다.</p></details>
       <details><summary>자막 번역은 어디에서 되나요?</summary><p>컴퓨터의 크롬 새 버전은 단추 하나로 기기 안에서 번역합니다. 다른 브라우저와 휴대폰에서는 자막을 복사해 파파고나 AI 채팅에 붙여 넣고, 번역된 글을 다시 붙여 넣으면 줄마다 맞춰 들어갑니다.</p></details>
       <details><summary>유튜브나 인스타그램에 바로 올라가나요?</summary><p>‘올리기 준비’에서 제목, 설명, 태그, 챕터, 표지를 맞춘 다음 유튜브, 틱톡, 인스타그램의 올리기 페이지를 엽니다. 휴대폰에서는 공유 단추로 앱에 보냅니다. 올리는 일은 내 계정에서 직접 합니다.</p></details>
-      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 배경 그림, 스티커, 배경 음악, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요. <a href="{% url 'cut_music' %}">배경 음악 이용 조건</a></p></details>
+      <details><summary>만든 영상을 유튜브에 올려도 되나요?</summary><p>직접 찍은 영상과 여기에 들어 있는 글꼴, 배경, 스티커, 배경 음악, 효과음은 광고가 붙는 영상에도 쓸 수 있습니다. 직접 넣은 음악과 사진은 그 자료의 이용 조건을 확인하세요. <a href="{% url 'cut_music' %}">배경 음악 이용 조건</a> <a href="{% url 'cut_photos' %}">배경 자료 이용 조건</a></p></details>
     </div>
   </section>
 

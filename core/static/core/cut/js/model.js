@@ -58,9 +58,11 @@ export const pace = c => (isStill(c) ? 1 : c.speed / (c.bend ? bendLength(c.bend
 export const clipSeconds = c => Math.max(0.05, (c.to - c.from) / pace(c));
 export const sourceAt = (c, t) => (c.bend && !isStill(c) ? c.from + (c.to - c.from) * bendFilm(c.bend, t / clipSeconds(c)) : c.from + t * (isStill(c) ? 1 : c.speed));
 export const timeOf = (c, f) => (c.bend && !isStill(c) ? bendTime(c.bend, (f - c.from) / Math.max(1e-6, c.to - c.from)) * clipSeconds(c) : (f - c.from) / (isStill(c) ? 1 : c.speed));
+/** A background that moves has a time of its own. It goes on without a jump when a clip begins later. */
+const later = (l, d) => Math.max(0, Math.round(((l.at || 0) + d * (l.pace ?? 1)) * 1000) / 1000);
 export function trimStart(c, d) {
   const old = clipSeconds(c);
-  if (isStill(c)) { c.from = 0; c.to = clamp(c.to - d, LEAST, 3600); } else c.from = Math.min(c.to - LEAST * pace(c), Math.max(0, c.from + d * pace(c)));
+  if (isStill(c)) { c.from = 0; c.to = clamp(c.to - d, LEAST, 3600); if (c.live) c.live.at = later(c.live, old - clipSeconds(c)); } else c.from = Math.min(c.to - LEAST * pace(c), Math.max(0, c.from + d * pace(c)));
   const moved = old - clipSeconds(c); if (moved) for (const k of c.keys) k.at = tick(k.at - moved);
 }
 export function trimEnd(c, d) { if (isStill(c)) c.to = clamp(c.to + d, LEAST, 3600); else c.to = Math.max(c.from + LEAST * pace(c), Math.min(c.length || c.to, c.to + d * pace(c))); }
@@ -187,7 +189,7 @@ const noJoin = () => ({ kind: "none", seconds: 0.6 });
 const lastJoin = p => { const n = p.clips.length; if (n) p.clips[n - 1].join = noJoin(); };
 export function halves(c, d) {
   const a = copy(c), b = copy(c); b.id = uid(); const whole = clipSeconds(c), cut = sourceAt(c, d);
-  if (isStill(c)) { a.from = 0; a.to = d; b.from = 0; b.to = whole - d; } else { a.to = cut; b.from = cut; }
+  if (isStill(c)) { a.from = 0; a.to = d; b.from = 0; b.to = whole - d; if (c.live) b.live.at = later(c.live, d); } else { a.to = cut; b.from = cut; }
   if (c.bend) { const u = c.bend.from + (c.bend.to - c.bend.from) * bendFilm(c.bend, d / whole); a.bend.to = u; b.bend.from = u; }
   [a.keys, b.keys] = copy(cutKeys(c, d)); a.leave = "none"; a.fadeOut = 0; b.enter = "none"; b.fadeIn = 0; a.join = noJoin(); return [a, b];
 }
