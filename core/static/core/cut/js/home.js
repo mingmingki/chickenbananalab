@@ -1,5 +1,5 @@
 // The first screen after signing in: write a text or bring films, go on with a film, or begin with a template.
-import { h, btn, icon, menu, files, touch } from "@cut/ui";
+import { h, btn, icon, menu, files, touch, goOut } from "@cut/ui";
 import { SHAPES } from "@cut/model";
 import { SAMPLES } from "@cut/scene";
 import { SONGS } from "@cut/music";
@@ -11,7 +11,7 @@ const ACCEPT = "video/*,image/*,audio/*,.mov,.mkv,.heic";
 /** Builds the screen. `list`: where the films go once they are known. */
 export function home(app) {
   const list = h("div.films"), name = app.conf.name || "", src = f => `${app.base}${f}?v=${app.pack}`;
-  const me = h("button.me", { type: "button", onclick: e => menu(e.currentTarget, [{ name: name || "내 계정", off: true, icon: "user", go() {} }, "-", { name: "사용법", icon: "help", go: () => app.help() }, { name: "CUT 소개 보기", icon: "star", go: () => { location.href = app.conf.home || "/cut/"; } }, { name: "ABCHICKEND 홈", icon: "back", go: () => { location.href = "/"; } }, { name: "로그아웃", icon: "logout", go: () => app.leave() }]) }, h("i.me-i", [...(name || "나")][0].toUpperCase()), h("span", name || "내 계정"));
+  const me = h("button.me", { type: "button", onclick: e => menu(e.currentTarget, [{ name: name || "내 계정", off: true, icon: "user", go() {} }, "-", { name: "사용법", icon: "help", go: () => app.help() }, { name: "CUT 소개 보기", icon: "star", go: () => goOut(app.conf.home || "/cut/") }, { name: "ABCHICKEND 홈", icon: "back", go: () => goOut("/") }, { name: "로그아웃", icon: "logout", go: () => app.leave() }, ...(app.conf.app && window.cutNative ? ["-", { name: "버전 " + cutNative.version, off: true, icon: "check", go() {} }] : [])]) }, h("i.me-i", [...(name || "나")][0].toUpperCase()), h("span", name || "내 계정"));
 
   // ---- a text becomes a short
   const area = h("textarea", { rows: 3, maxlength: 3000, placeholder: "예) 잠이 안 와서 새벽까지 뒤척이시나요?\n첫째, 자기 한 시간 전에는 휴대폰을 보지 마세요.", "aria-label": "쇼츠로 만들 글", onkeydown: e => e.stopPropagation(), oninput: () => fit() }), fit = () => { go.classList.toggle("off", !area.value.trim()); }, go = btn("쇼츠 만들기", () => { const text = area.value.trim(); app.create("tall", ["story", { text, title: SAMPLES.find(s => s[2] === text)?.[1] || "", go: !!text }]); }, { main: true, icon: "bolt" });
@@ -34,6 +34,6 @@ export function home(app) {
     h("button", { type: "button", onclick: () => app.create("tall", a => { a.openTab("back"); a.panels.back.go("live"); }) }, h("span.hm-p", { style: { backgroundImage: `url("${src("img/moves.webp")}")` } }), h("b", `움직이는 배경 ${backCount.live}개`), h("small", "오로라, 눈, 벚꽃, 뉴스, 종이")),
     h("button", { type: "button", onclick: () => app.create("tall", a => a.openTab("sound")) }, h("span.hm-p.hm-wave", wave), h("b", `배경 음악 ${SONGS.length}곡`), h("small", "영상 길이에 맞춰 끝납니다"))));
   const main = h("main", hero, ways, shapes, mine, shelf, stuff, h("p.home-n", "영상과 사진은 이 브라우저에만 저장됩니다. 서버에는 편집한 내용(자른 자리, 글자, 효과)만 저장해 다른 기기에서도 목록이 보입니다."));
-  const el = h("div.home", { ondragover: e => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); el.classList.add("over"); } }, ondragleave: e => { if (e.target === el || !el.contains(e.relatedTarget)) el.classList.remove("over"); }, ondrop: e => { el.classList.remove("over"); const l = [...(e.dataTransfer?.files || [])]; if (l.length) { e.preventDefault(); bring(l); } } }, h("header.home-h", h("a.brand", { href: app.conf.home || "/cut/" }, h("img", { src: src("img/icon.webp"), alt: "", width: 34, height: 34 }), h("b", "ABCHICKEND CUT"), h("i", "무료")), h("span.sp"), me), main);
+  const el = h("div.home", { ondragover: e => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); el.classList.add("over"); } }, ondragleave: e => { if (e.target === el || !el.contains(e.relatedTarget)) el.classList.remove("over"); }, ondrop: e => { el.classList.remove("over"); const l = [...(e.dataTransfer?.files || [])]; if (l.length) { e.preventDefault(); bring(l); } } }, h("header.home-h", h(app.conf.app ? "span.brand" : "a.brand", { href: app.conf.app ? null : app.conf.home || "/cut/" }, h("img", { src: src("img/icon.webp"), alt: "", width: 34, height: 34 }), h("b", "ABCHICKEND CUT"), h("i", "무료")), h("span.sp"), me), main);
   return { el, list, /** The films are known: people who have some see them first. */ known(l) { if (l.length) list.replaceChildren(...l.map(f => app.filmCard(f))); else { list.replaceChildren(h("button.none", { type: "button", onclick: begin }, h("i", icon("plus", 24)), h("b", "첫 영상을 만들어 보세요"), h("p", "휴대폰이나 컴퓨터에 있는 영상과 사진을 넣으면 시작됩니다."))); } } };
 }

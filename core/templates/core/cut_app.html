@@ -1,0 +1,74 @@
+{% load static %}<!DOCTYPE html>
+<html lang="{{ site_lang|default:'ko' }}">
+<head>
+<meta charset="UTF-8">
+<title>ABCHICKEND CUT</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f0f13">
+<meta name="referrer" content="same-origin">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'core/cut/img/app-32.png' %}?v={{ pack }}">
+<link rel="stylesheet" href="{% static 'core/cut/intro/page.css' %}?v={{ ver }}">
+{% include "core/partials/site_lang_head.html" %}
+</head>
+<body class="ca">
+<main class="ca-in">
+  <div class="ca-top">
+    <img src="{% static 'core/cut/img/icon.webp' %}?v={{ pack }}" width="64" height="64" alt="">
+    <b>ABCHICKEND CUT</b>
+  </div>
+  <div class="ci-card" id="login">
+    {% if done %}
+      <h1>로그인했습니다</h1>
+      <p>ABCHICKEND CUT에서 이어서 하세요. 이 창은 닫아도 됩니다.</p>
+    {% elif wrong %}
+      <h1>주소가 올바르지 않습니다</h1>
+      <p>ABCHICKEND CUT에서 로그인 버튼을 다시 눌러 주세요.</p>
+    {% elif ended %}
+      <h1>무료로 쓰는 기간이 끝났습니다</h1>
+      <p>구독은 준비하고 있습니다. 그동안 만든 영상의 편집 내용은 그대로 보관합니다.</p>
+    {% elif user.is_authenticated %}
+      <h1>ABCHICKEND CUT에 로그인할까요?</h1>
+      <p><b data-no-translate>{{ user.profile.nickname|default:user.username }}</b> 아이디로 로그인되어 있습니다.<br><span class="ca-dev">{{ device }}</span></p>
+      <form method="post" action="{{ here }}" id="caGo">
+        {% csrf_token %}
+        <button type="submit" class="ci-btn ci-btn--main ci-btn--wide">계속하기</button>
+      </form>
+      <form method="post" action="{{ logout_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ here }}">
+        <button type="submit" class="ca-other">다른 아이디로 로그인</button>
+      </form>
+      <p class="ca-note">방금 CUT에서 로그인을 누른 것이 아니라면 이 창을 닫으세요.</p>
+    {% else %}
+      <h1>로그인하고 바로 시작하세요</h1>
+      <p>로그인하면 CUT으로 돌아갑니다.</p>
+      {% include "core/partials/social_login.html" with next=here %}
+      <details class="ci-id">
+        <summary class="ci-btn ci-btn--line ci-btn--wide">아이디로 계속하기</summary>
+        <form method="post" action="{{ login_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ here }}">
+          <label><span>아이디</span><input type="text" name="username" autocomplete="username" autocapitalize="none" required></label>
+          <label><span>비밀번호</span><input type="password" name="password" autocomplete="current-password" required></label>
+          <button type="submit" class="ci-btn ci-btn--main ci-btn--wide">로그인</button>
+        </form>
+      </details>
+      <a class="ci-new" href="{{ signup_url }}">처음이라면 회원가입</a>
+      <small><a href="{% url 'terms' %}">이용약관</a> <a href="{% url 'privacy' %}">개인정보처리방침</a></small>
+    {% endif %}
+  </div>
+  {% if user.is_authenticated and here %}<div class="ci-card" id="caOk" role="status" hidden>
+    <h1>로그인했습니다</h1>
+    <p>ABCHICKEND CUT에서 이어서 하세요. 이 창은 닫아도 됩니다.</p>
+  </div>{% endif %}
+</main>
+<script>
+// 프로그램 주소(abchickendcut:)로 넘어가면 이 화면은 그대로 남는다. 무엇을 할지 알려 준다.
+(function () {
+  var f = document.getElementById('caGo');
+  if (f) f.addEventListener('submit', function () { setTimeout(function () { document.getElementById('login').hidden = true; document.getElementById('caOk').hidden = false; }, 1200); });
+})();
+</script>
+</body>
+</html>

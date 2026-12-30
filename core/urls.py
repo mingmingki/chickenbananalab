@@ -8,7 +8,7 @@ from . import business_flow_views
 from . import calc_views
 from . import post_share
 from . import worksite_views
-from . import cut_views
+from . import cut_app_views, cut_views
 from . import drawing_views
 from . import trade_revenue_views
 from . import ai_post_page
@@ -318,6 +318,8 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     # ABCHICKEND CUT 웹판(영상 편집기). 영상 파일은 받지 않고 편집 내용만 저장한다.
     path("cut/", cut_views.cut_intro, name="cut_intro"),
     path("cut/studio/", cut_views.cut_studio, name="cut_studio"),
+    path("cut/app/", cut_app_views.cut_app_login, name="cut_app_login"),
+    path("cut/app/enter/", cut_app_views.cut_app_enter, name="cut_app_enter"),
     path("cut/voice/", cut_views.cut_voice, name="cut_voice"),
     path("cut/music/", cut_views.cut_music, name="cut_music"),
     path("cut/photos/", cut_views.cut_photos, name="cut_photos"),

@@ -2,6 +2,7 @@
 
 /cut/                    누구나 보는 소개 화면과 로그인
 /cut/studio/             영상 편집기(로그인한 회원)
+/cut/app/                맥·윈도우·휴대폰 프로그램의 로그인(core/cut_app_views.py)
 /cut/voice/              AI 목소리("글을 목소리로")를 쓰는 조건
 /cut/music/              AI로 만든 배경 음악을 쓰는 조건
 /cut/photos/             배경 사진이 온 곳과 쓰는 조건
@@ -34,6 +35,7 @@ from django.utils import timezone
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_safe
 
+from .cut_app_views import app_of
 from .drawing_views import file_url as drawing_file
 from .program_access import access
 from .program_models import CutFilm
@@ -146,6 +148,8 @@ def cut_studio(request):
             "user": request.user.pk,
             "name": shown_name(request.user, getattr(profile, "nickname", "")),
             "home": reverse("cut_intro"),
+            # 맥·윈도우·휴대폰 프로그램 안에서 열었으면 그 기기 이름("mac", "win", …), 브라우저면 빈 글자.
+            "app": app_of(request),
             "login": reverse("login") + "?" + urlencode({"next": reverse("cut_studio")}),
             "logout": reverse("logout"),
             "csrf": get_token(request),

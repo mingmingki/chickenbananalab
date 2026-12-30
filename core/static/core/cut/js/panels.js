@@ -1,5 +1,5 @@
 // The lists on the left (on a phone: the sheets from below) with everything that can be put into a film.
-import { h, icon, ib, btn, seg, slider, toast, seen, files, menu, save, clock, prompt, confirm, colour } from "@cut/ui";
+import { h, icon, ib, btn, seg, slider, toast, seen, files, menu, save, clock, prompt, confirm, colour, words as said } from "@cut/ui";
 import { drag, card, sprite, heads, part, grid } from "@cut/tiles";
 import { backs, backCount } from "@cut/back";
 import { script } from "@cut/script";
@@ -17,7 +17,7 @@ function media(app) {
     const e = card(m.name, [c, m.kind === "video" && h("b.len", clock(m.length)), used && h("i.used", icon("check", 12)), lost && h("i.lost", "파일 없음"), h("span.dots", { role: "button", "aria-label": "더 보기", onclick: ev => { ev.stopPropagation(); more(ev, m); } }, icon("more", 16))], () => (lost ? app.missing() : app.do.place([m])), { what: "media", id: m.id }, { data: { m: m.id } }); e.addEventListener("contextmenu", ev => { ev.preventDefault(); more(ev, m); }); return e; };
   const more = (ev, m) => menu(ev, [{ name: "타임라인에 넣기", icon: "plus", go: () => app.do.place([m]) }, { name: "위에 겹치기", icon: "lift", off: !app.doc.p.clips.length, go: () => app.do.place([m], { up: true, t: app.player.t }) }, "-", { name: "이름 바꾸기", icon: "pencil", go: async () => { const n = await prompt("이름 바꾸기", m.name); if (n) app.doc.change(p => { mediaOf(p, m.id).name = n; }, { follow: false }); } }, { name: "목록에서 빼기", icon: "trash", danger: true, go: async () => { const n = [...app.doc.p.clips, ...app.doc.p.layers.map(l => l.clip)].filter(c => c.media === m.id).length; if (n && !(await confirm("파일 빼기", `타임라인에 있는 클립 ${n}개도 함께 지워집니다.`, "빼기", { danger: true }))) return; app.doc.change(p => { remove(p, new Set([...p.clips, ...p.layers.map(l => l.clip), ...p.sounds].filter(c => c.media === m.id).map(c => c.id))); p.media = p.media.filter(x => x.id !== m.id); }); } }]);
   let last = ""; const update = () => { const l = app.doc.p.media.filter(m => (m.kind === "video" || m.kind === "photo") && !isOwn(m)), k = l.map(m => m.id + m.name + usedMedia(app.doc.p).has(m.id) + app.lib.lost.has(m.id) + (app.lib.strip(m).list.find(Boolean) ? 1 : 0)).join(); if (k === last) return; last = k; list.replaceChildren(...l.map(tile)); list.classList.toggle("none", !l.length); };
-  app.lib.addEventListener("looks", () => update()); app.lib.room().then(r => { room.textContent = "파일은 이 브라우저에만 저장되고 서버로 올라가지 않습니다." + (r && r.all ? ` (남은 공간 약 ${Math.max(1, Math.round((r.all - r.used) / 1e9))} GB)` : ""); }); return { el, update };
+  app.lib.addEventListener("looks", () => update()); app.lib.room().then(r => { room.textContent = said("파일은 이 브라우저에만 저장되고 서버로 올라가지 않습니다.") + (r && r.all ? ` (남은 공간 약 ${Math.max(1, Math.round((r.all - r.used) / 1e9))} GB)` : ""); }); return { el, update };
 }
 
 function sound(app) {
