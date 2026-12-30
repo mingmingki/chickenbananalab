@@ -17,6 +17,7 @@ plain label is drawn on plans.
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from collections import Counter
@@ -29,7 +30,7 @@ LAYER_CATEGORIES = (("columns", r"COL"), ("walls", r"WALL"), ("beams", r"BEAM|GI
                     ("foundations", r"FDN|FOOT|FTG|FOUND|PILE"), ("slabs", r"SLAB"), ("stairs", r"STAIR"))
 NAME_LAYER = re.compile(r"NAME|MARK|TAG|TEX|TXT", re.I)  # "2TEX(BEAM)", "S-BEAM-TXT": member labels too
 TITLE_CATEGORIES = (("walls", ("벽체", "외벽", "옹벽", "wall")), ("columns", ("기둥", "column")),
-                    ("foundations", ("기초", "footing", "foundation")), ("slabs", ("슬래브", "slab")),
+                    ("foundations", ("기초", "footing", "foundation")), ("slabs", ("슬래브", "슬라브", "slab")),
                     ("stairs", ("계단", "stair")), ("beams", ("보일람", "보배근", "girder", "beam")))
 SCHEDULE_WORDS = ("일람표", "schedule")
 
@@ -185,12 +186,15 @@ def build_member_links(cad_data):
             scope["kind"] = "schedule"
         if scope["kind"] == "schedule":
             schedule_slots.append((plan_ref(slot, sheet, scope), sheet, slot, scope))
-        elif scope["kind"] in ("floor_plan", "unit_type_plan"):
+        if scope["kind"] in ("floor_plan", "unit_type_plan") or sheet.get("plans_title") and sheet.get("parts"):
             # a frame drawing several floors under their own captions: one plan per caption, so
             # each floor's marks stay its own (the basement's beams apart from the ground floor's)
             for part in sheet.get("parts") or [sheet]:
                 part_scope = parse_sheet_scope(part.get("drawing_title")) if part is not sheet else scope
                 plan_slots.append((plan_ref(slot, part, part_scope), part, slot, part_scope))
+            details = [t for t in sheet.get("tables") or [] if t.get("layout") == "wall_bar_detail"]
+            if details and scope["kind"] != "schedule":  # "W1 벽체 배근도" drawn beside the plan: a schedule row
+                schedule_slots.append((plan_slots[-1][0], dict(sheet, tables=details, marks=[]), slot, scope))
 
     # What the schedules define each mark as: a label on a plain layer ("0", inside a block of
     # marks) is read by that when its layer says nothing
@@ -262,6 +266,10 @@ def build_member_links(cad_data):
     for plan, sheet, slot, scope, mark, target_mark, levels, tables in defined:
         on_plans = placed.get(target_mark)
         table_category = next((t["category"] for t in tables if t.get("category")), None)
+        if table_category == "foundations" and (title_category(sheet.get("drawing_title")) == "slabs" or (
+                schedules.SLAB_MARK.match(target_mark) and not schedules.is_foundation_title(sheet.get("drawing_title"))
+                and (sheet.get("slab_thickness") or {}).get("marks", {}).get(mark))):
+            table_category = "slabs"  # bars and a thickness without stirrups: a slab list reads like a mat's
         if on_plans and len(on_plans) == 1:
             category = next(iter(on_plans))
         else:
@@ -319,12 +327,15 @@ def build_member_links(cad_data):
             flag(target, "placed_in_two_areas")
     ordered = sorted(rows.values(), key=lambda r: (CATEGORIES.index(r["category"]) if r["category"] in CATEGORIES else 99,
                                                     re.sub(r"\d+", lambda m: m.group().zfill(6), r["mark"])))
-    slab_marks, slab_defaults, slab_sources = {}, [], []
-    for sheets in sheets_by_file.values():
+    slab_marks, slab_defaults, slab_sources, slab_files = {}, [], [], {}
+    for file, sheets in sheets_by_file.items():
         for sheet in sheets:
             found = sheet.get("slab_thickness") or {}
             if found:
                 slab_sources.append(sheet.get("drawing_number"))
+                kept = slab_files.setdefault(file, {"marks": {}, "default": None})
+                kept["marks"].update({m: mm for m, mm in (found.get("marks") or {}).items() if m not in kept["marks"]})
+                kept["default"] = kept["default"] or found.get("default")
             for mark, mm in (found.get("marks") or {}).items():
                 slab_marks.setdefault(mark, mm)
             if found.get("default"):
@@ -333,12 +344,95 @@ def build_member_links(cad_data):
     if slab_marks or slab_defaults:
         slab_thickness = {"marks": slab_marks,
                           "default": max(set(slab_defaults), key=slab_defaults.count) if slab_defaults else None,
-                          "sources": sorted({s for s in slab_sources if s})}
+                          "sources": sorted({s for s in slab_sources if s}), "files": slab_files}
     grade_rules = [tuple(rule) for sheets in sheets_by_file.values() for sheet in sheets for rule in sheet.get("rebar_grades") or []]
     grades = schedules.rebar_grade_tables(grade_rules)
     return {"schema": "quantity_member_links_v2", "marks": ordered, "plans": plans, "schedule_rows": row_sets,
             "issues": registry["issues"], "quantity_verified": False, "slab_thickness": slab_thickness,
             "rebar_grade_table": grades["general"], "rebar_grade_transfer": grades["transfer"]}
+
+
+def own_sets(links):
+    """Files that hold the floor plans and the schedules of one building together ("301동 근생 구조도"):
+    what they define is theirs, whatever another building of the site calls by the same mark."""
+    kinds, sections = {}, {}
+    for plan in (links or {}).get("plans") or []:
+        if plan.get("file"):
+            kinds.setdefault(plan["file"], set()).add(plan.get("kind"))
+            if plan.get("kind") == "floor_plan":
+                sections.setdefault(plan["file"], set()).add(plan.get("section"))
+    return {file for file, found in kinds.items() if {"floor_plan", "schedule"} <= found and len(sections[file]) == 1}
+
+
+_DONGS = re.compile(r"(?<!\d)(\d{3,4}(?:\s*[,.·~∼\-]\s*\d{3,4})*)\s*동")
+
+
+def _file_rank(file, name):
+    """How near a drawing file stands to a building by its name: 0 it names the building, 1 it names
+    none (the site's common sheets), 2 it is another building's."""
+    text = unicodedata.normalize("NFC", os.path.basename(file or ""))
+    dongs = set()
+    for found in _DONGS.findall(text):
+        numbers = [int(n) for n in re.findall(r"\d+", found)]
+        dongs.update(numbers)
+        if re.search(r"[~∼\-]", found):
+            dongs.update(range(min(numbers), min(max(numbers), min(numbers) + 60) + 1))
+    parking, number = "주차장" in text, re.match(r"(\d{3,4})동", name or "")
+    if name == "지하주차장":
+        return 0 if parking else 2 if dongs else 1
+    if number:
+        return 0 if int(number.group(1)) in dongs else 2 if dongs or parking else 1
+    return 1
+
+
+def own_links(links, building):
+    """The links as one building reads them: a mark defined in several places by the schedules of its
+    own set when it has one, else without those of the other buildings' sets, the schedules in files
+    named after the building first ("1S1" is 250 mm in the parking deck's list and 150 mm in a
+    tower's); notes for unmarked members and slab thicknesses the same way. The links themselves
+    when nothing tells the files apart."""
+    if not building:
+        return links
+    sets, plans = own_sets(links), links.get("plans") or []
+    ranks = {file: _file_rank(file, building.get("name")) for file in {p.get("file") for p in plans}}
+    if not sets and len(set(ranks.values())) < 2:
+        return links
+    sheets = {level.get("sheet") for level in building.get("levels") or []}
+    mine = {p["file"] for p in plans if p.get("file") in sets and p.get("kind") == "floor_plan" and p.get("drawing_number") in sheets
+            and (p.get("section") or "") in (building.get("name") or "")}
+    if mine == {p.get("file") for p in plans}:
+        return links
+
+    def file_of(ref):
+        index = ref.get("plan")
+        return plans[index].get("file") if isinstance(index, int) and 0 <= index < len(plans) else None
+
+    def ours(ref):
+        return file_of(ref) in mine if mine else file_of(ref) not in sets
+    marks = []
+    for item in links.get("marks") or []:
+        specs, notes = item.get("specs") or [], item.get("unlabelled_default_plans") or []
+        kept = sorted([spec for spec in specs if ours(spec)] or specs, key=lambda spec: ranks.get(file_of(spec), 1))
+        noted = [note for note in notes if ours(note)]
+        placed = [o for o in item.get("occurrences") or [] if ours(o)] if mine else item.get("occurrences")
+        if kept != specs or len(noted) != len(notes) or placed is not None and len(placed) != len(item.get("occurrences") or []):
+            item = dict(item, specs=kept, unlabelled_default_plans=noted, occurrences=placed)
+            if mine:
+                item.pop("label_total", None)
+        marks.append(item)
+    slab = links.get("slab_thickness")
+    files = (slab or {}).get("files") or {}
+    theirs = {file: found for file, found in files.items() if (file in mine if mine else file not in sets)}
+    if theirs and (len(theirs) != len(files) or len({ranks.get(file, 1) for file in theirs}) > 1):
+        first, defaults = {}, [found["default"] for found in theirs.values() if found.get("default")]
+        for file in sorted(theirs, key=lambda file: ranks.get(file, 1)):
+            for mark, mm in theirs[file]["marks"].items():
+                first.setdefault(mark, mm)
+        slab = dict(slab, marks=first, default=max(set(defaults), key=defaults.count) if defaults else None, files=theirs)
+    # the notes of a foundation plan ("MAT THK : 1000") are of its own building
+    own = [plan if not plan.get("specs") or (plan.get("file") in mine if mine else plan.get("file") not in sets) else dict(plan, specs=[])
+           for plan in plans]
+    return dict(links, marks=marks, slab_thickness=slab, plans=own)
 
 
 def spec_rows(spec, matrix):

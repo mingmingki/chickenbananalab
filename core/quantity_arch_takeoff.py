@@ -21,9 +21,12 @@ storey heights) is listed and can be changed (quantity_assumed).
 """
 from __future__ import annotations
 
+import math
+
 from . import quantity_arch_finishes as finishes_of
 from . import quantity_floor_views as fv
-from .quantity_arch_schedule import listed_type
+from .quantity_arch_schedule import listed_type, types_for
+from .quantity_floor_takeoff import slabs_above
 from .quantity_assumed import ARCH_KEYS, Assumed, clean_overrides, pick, said
 
 ARCH_TAKEOFF_VERSION = 2
@@ -47,13 +50,15 @@ def _wall_length(view):
 
 
 def _sized(opening, types, door_h, window_h):
-    """The opening with the size it is counted at: the schedule's, else its block width and the
-    assumed height."""
+    """The opening with the size it is counted at: the one written in its circle on the plan, the
+    schedule's, else its block width and the assumed height."""
     listed = listed_type(types, opening["name"], opening["width"])
+    if opening.get("size") and listed.get("from") != "person":
+        listed = {"width": opening["size"][0], "height": opening["size"][1], "from": "plan"}
     door = opening["kind"] == "door"
     width = listed.get("width") or opening["width"]
     height = listed.get("height") or (door_h if door else window_h)
-    source = "person" if listed.get("from") == "person" else "schedule"  # a size given on the review page
+    source = listed["from"] if listed.get("from") in ("person", "plan") else "schedule"  # person: given on the review page
     return dict(opening, width=round(width, 3), height=round(height, 3), block_width=opening["width"],
                 width_from=source if listed.get("width") else "block",
                 height_from=source if listed.get("height") else "assumed",
@@ -70,27 +75,75 @@ def _chosen_views(views):
             continue
         for key in fv._storey_keys(view):
             spot = (view.get("building"), key)
-            if spot not in chosen or _wall_length(view) > _wall_length(chosen[spot]):
+            if spot in chosen and bool(view.get("whole")) != bool(chosen[spot].get("whole")):
+                better = not view.get("whole")  # a sheet naming the storey goes before one naming only the building
+            else:
+                better = spot not in chosen or _wall_length(view) > _wall_length(chosen[spot])
+            if better:
                 chosen[spot] = view
     return chosen
 
 
+GAP_OVER_SIZE_M = 0.06  # an opening in the wall is cut this much wider than its window at most
+GAPS_FOUND_SHARE = 0.5   # of a storey's openings (by width) that must find their type
+
+
+def drawn_opening_heights(model, schedule):
+    """{(building, storey key): metres} from the structural plans themselves: each opening of the
+    outer walls takes the height of the schedule's types as wide as it (4.15 m for a 4.13 m shop
+    front). For storeys no architectural plan with tagged windows was read for."""
+    out = {}
+    for building in (model or {}).get("buildings") or []:
+        sizes = {(w, h) for t in types_for(schedule, building.get("name"), building.get("facility")).values()
+                 for w, h in (t.get("sizes") or [(t.get("width"), t.get("height"))]) if w and h}
+        if not sizes:
+            continue
+        plans = building.get("plans") or []
+        for level in building.get("levels") or []:
+            index = level.get("plan")
+            if not (level.get("key") or "").isdigit() or not isinstance(index, int) or index >= len(plans):
+                continue
+            total = found = weighted = 0.0
+            for gap in plans[index].get("gaps") or []:
+                width = math.hypot(gap[2] - gap[0], gap[3] - gap[1])
+                total += width
+                over = {(w, h): abs(width - w - 0.02) for w, h in sizes if -0.02 <= width - w <= GAP_OVER_SIZE_M}
+                if over:
+                    near = [h for (_w, h), off in over.items() if off <= min(over.values()) + 0.005]
+                    found += width
+                    weighted += width * sum(near) / len(near)
+            if found and found >= GAPS_FOUND_SHARE * total:
+                out[(building.get("name"), level["key"])] = round(weighted / found, 3)
+    return out
+
+
+def opening_heights(views, model, schedule):
+    """The outer openings' heights for the structural takeoff: by the tags of the architectural plans,
+    and by the widths on the structural plans for the buildings without tagged windows."""
+    tagged = outer_opening_heights(views, schedule)
+    named = {name for name, _key in tagged}
+    return {**{spot: h for spot, h in drawn_opening_heights(model, schedule).items() if spot[0] not in named}, **tagged}
+
+
 def outer_opening_heights(views, schedule):
-    """{(building, storey key): metres}: the height of the windows set in the concrete walls of
-    each storey, from the window and door schedule (weighted by width), for the
+    """{(building, storey key): metres}: the height of the windows (and of a one-storey building's
+    outside doors) set in the concrete walls of each storey, from their circles on the plan or the
+    window and door schedule (weighted by width), for the
     structural takeoff's wall above and below the outer openings; (building, None) is the
     building's own, for its storeys without an architectural plan. Types the schedule does not
     give a height leave no value (the takeoff keeps its assumed one)."""
-    types = (schedule or {}).get("types") or {}
-    if not types:
-        return {}
     out, whole = {}, {}
     for (name, key), view in _chosen_views(views).items():
+        types = types_for(schedule, name, view.get("facility"))
         width_sum = weighted = 0.0
         for opening in (view.get("arch") or {}).get("openings") or []:
             listed = listed_type(types, opening.get("name"), opening.get("width"))
             count = (opening.get("on") or {}).get("frame") or 0
-            if listed.get("height") and count and opening.get("kind") == "window":  # the doors in concrete are mostly inside (core)
+            if opening.get("size"):  # written in its circle on the plan
+                listed = dict(listed, width=opening["size"][0], height=opening["size"][1])
+            if opening.get("kind") != "window":  # the doors in concrete are mostly inside (core)
+                count = opening.get("outside") or 0
+            if listed.get("height") and count:
                 width = (listed.get("width") or opening.get("width") or 0) * count
                 width_sum += width
                 weighted += width * listed["height"]
@@ -136,14 +189,17 @@ def answered_walls(arch, answers):
     return walls
 
 
-def build(views, model=None, overrides=None, learned=None, schedule=None, finish_schedule=None, answers=None):
+def build(views, model=None, overrides=None, learned=None, schedule=None, finish_schedule=None, answers=None, links=None):
     """{"buildings": [{"name", "rows": [per storey], "totals", "openings": [by type]}], "assumed",
     "schedule": the check against the window and door schedule, ...}. ``answers``: what people
     answered on the review page (quantity_review_questions.clean_answers): the layers that are walls,
-    what rooms are, the sizes of windows and doors the schedule does not give."""
+    what rooms are, the sizes of windows and doors the schedule does not give. ``links``: the member
+    links, which give the thickness of the structural slab over each storey."""
     from .quantity_review_questions import clean_answers
     answers = clean_answers(answers)
     types = with_answers((schedule or {}).get("types") or {}, answers)
+    facilities = {view.get("building"): view["facility"] for view in views or [] if view.get("facility")}
+    types_of = lambda building: with_answers(types_for(schedule, building, facilities.get(building)), answers)
     overrides = clean_overrides(overrides)
     slab_mm, slab_from = pick("slab_thickness", overrides, learned, SLAB_MM)
     door_h, door_from = pick("door_height", overrides, learned, DOOR_HEIGHT)
@@ -152,6 +208,7 @@ def build(views, model=None, overrides=None, learned=None, schedule=None, finish
     rise, rise_from = pick("waterproof_rise", overrides, learned, finishes_of.WATERPROOF_RISE)
     slab = slab_mm / 1000.0
     levels = {(b.get("name"), l.get("key")): l for b in (model or {}).get("buildings") or [] for l in b.get("levels") or []}
+    slabs = {(b.get("name"), key): t for b in (model or {}).get("buildings") or [] for key, t in slabs_above(b, links, slab_mm).items()}
     heights_drawn = bool((model or {}).get("heights_from_drawings"))
     chosen = _chosen_views(views)
     assumed = Assumed()
@@ -160,9 +217,11 @@ def build(views, model=None, overrides=None, learned=None, schedule=None, finish
         level = levels.get((name, key))
         group = "basement" if key.startswith("B") else ("roof" if key in ("R", "PH", "PHR") else "ground")
         height = float(level.get("height")) if level and level.get("height") else fv.DEFAULT_STOREY_M[group]
-        clear = max(height - slab, 0.0)
+        over = 0.0 if (level or {}).get("open_roof") else slabs.get((name, key), slab)  # nothing covers an open roof
+        clear = max(height - over, 0.0)
         arch = view["arch"]
-        openings = [_sized(o, types, door_h, window_h) for o in arch.get("openings") or []]
+        listed = types_of(name)
+        openings = [_sized(o, listed, door_h, window_h) for o in arch.get("openings") or []]
         walls, notes = {}, []
         guessed = {"door": 0.0, "window": 0.0}  # wall area resting on an assumed opening height
         drawn = answered_walls(arch, answers)
@@ -201,7 +260,7 @@ def build(views, model=None, overrides=None, learned=None, schedule=None, finish
                          f"일람표에 없는 종류는 문 {door_h:g}m · 창 {window_h:g}m로 봤어요") + ")")
         buildings.setdefault(name, []).append(row)
         wall_area = sum(w["area"] for w in walls.values())
-        if wall_area:
+        if wall_area and over and (name, key) not in slabs:
             assumed.add("slab_thickness", "벽 위 슬래브 두께 (벽 높이 = 층고 − 슬래브)", said(f"{slab_mm:.0f}mm", slab_from), name, storey,
                         sum(w["length"] for w in walls.values()) * slab, "㎡", "구조 슬래브 두께와 같은 값이에요",
                         raw=round(slab_mm), person=slab_from == "person")
@@ -248,13 +307,13 @@ def build(views, model=None, overrides=None, learned=None, schedule=None, finish
         totals.update(doors=sum(r["doors"] for r in rows), windows=sum(r["windows"] for r in rows),
                       door_area=round(sum(r["door_area"] for r in rows), 2), window_area=round(sum(r["window_area"] for r in rows), 2),
                       finishes=finishes_of.add_up(r.get("finishes") for r in rows))
-        by_type = {}
+        by_type, own_types = {}, types_of(name)
         for r in rows:
             for o in r["openings"]:
                 item = by_type.setdefault(o["name"], {
                     "name": o["name"], "kind": o["kind"], "count": 0, "width": o["width"], "height": o["height"], "area": 0.0,
                     "width_from": o["width_from"], "height_from": o["height_from"], "blocks": list(o.get("blocks") or []),
-                    "schedule_count": listed_type(types, o["name"]).get("count"), "floors": []})
+                    "schedule_count": listed_type(own_types, o["name"]).get("count"), "floors": []})
                 item["count"] += o["count"]
                 item["area"] = round(item["area"] + o["area"], 2)
                 item["floors"].append(r["label"])

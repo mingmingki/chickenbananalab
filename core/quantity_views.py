@@ -1734,7 +1734,7 @@ def _floor_view_inputs(uploaded_files):
     and finish schedules among the uploads (ZIPs unpacked)."""
     from . import quantity_floor_views
     from .quantity_arch_finish_schedule import is_finish_schedule_file
-    found, names = [], set()
+    found, names, maybe = [], set(), set()
 
     def keep(name, data):
         name = unicodedata.normalize("NFC", os.path.basename(name or ""))
@@ -1743,7 +1743,9 @@ def _floor_view_inputs(uploaded_files):
         if not (quantity_floor_views.is_plan_file(name) or quantity_floor_views.is_reference_file(name)
                 or quantity_floor_views.is_level_file(name) or quantity_floor_views._is_structural_file(name)
                 or quantity_floor_views.is_opening_schedule_file(name) or is_finish_schedule_file(name)):
-            return
+            if not quantity_floor_views.may_hold_plans(name):
+                return
+            maybe.add(name)
         base, ext, n = name[:-4], name[-4:], 2
         while name in names:
             name, n = f"{base} ({n}){ext}", n + 1
@@ -1769,6 +1771,9 @@ def _floor_view_inputs(uploaded_files):
                     keep(member, archive.read(info))
         else:
             keep(uploaded.name, data)
+    if maybe:  # sets named only by their building: kept when they are to be opened and asked
+        _named, asked = quantity_floor_views.plan_files([name for name, _data in found])
+        found = [(name, data) for name, data in found if name not in maybe or name in asked]
     return found
 
 
@@ -1779,7 +1784,8 @@ def _start_floor_views_job(request, job_id, uploaded_files):
     except Exception as exc:
         logger.warning("quantity_floor_views_inputs_failed error=%s", str(exc)[:200])
         return {"started": False, "reason": "평면도 파일을 읽지 못했어요."}
-    plans = [name for name, _data in inputs if quantity_floor_views.is_plan_file(name)]
+    named, asked = quantity_floor_views.plan_files([name for name, _data in inputs])
+    plans = named + asked
     if not plans:
         return {"started": False, "reason": "평면도 캐드 파일을 찾지 못했어요."}
     digest = hashlib.sha256("\n".join(sorted(
@@ -1929,6 +1935,16 @@ def _cad_member_links(job_id, files, manifest, reading=None):
             doc = None
     if not dwg_data:
         return None
+    # the title-block form tells where each sheet's number, title and edges are; without it a sheet
+    # set inserting the form at another size loses its frames, and the marks on its plans with them
+    for entry in manifest:
+        if entry["name"] in evidence or not fv.is_form_key(fv.reference_key(entry["name"])):
+            continue
+        try:
+            form = quantity_sheet_identity.extract_sheet_evidence(fv._read(entry), decode=_cad_text)
+            evidence[entry["name"]] = dict(form, inserts=[])  # only its title-block template is used
+        except Exception as exc:
+            logger.warning("quantity_cad_links_form_failed job=%s file=%s error=%s", job_id[:16], entry["name"][:60], str(exc)[:160])
     try:
         quantity_sheet_identity.attach_sheet_identity(dwg_data, evidence)
         return quantity_member_links.build_member_links(dwg_data)
@@ -1937,22 +1953,23 @@ def _cad_member_links(job_id, files, manifest, reading=None):
         return None
 
 
-def _cad_opening_schedule(job_id, files, manifest, reading=None):
+def _cad_opening_schedule(job_id, files, manifest, reading=None, inside=()):
     """The window and door schedule (창호일람표) read from the architectural CAD (no AI): each type's
-    size and count, for the architectural takeoff. Bounded in time like the structural schedules."""
+    size and count, for the architectural takeoff. Bounded in time like the structural schedules.
+    ``inside``: files whose sheets hold such a schedule though their names do not say so."""
     from . import quantity_arch_schedule
     from . import quantity_floor_views as fv
-    read = _read_arch_sheets(job_id, [f for f in files if fv.is_opening_schedule_file(f["name"])], manifest, "창호일람표",
+    read = _read_arch_sheets(job_id, [f for f in files if fv.is_opening_schedule_file(f["name"]) or f["name"] in inside], manifest, "창호일람표",
                              quantity_arch_schedule.read_opening_schedule, reading)
     merged = quantity_arch_schedule.merge(read)
     return merged if merged["types"] else None
 
 
-def _cad_finish_schedule(job_id, files, manifest, reading=None):
+def _cad_finish_schedule(job_id, files, manifest, reading=None, inside=()):
     """The finish schedule (실내재료마감표) read from the architectural CAD (no AI): each room's
     finishes and ceiling height, for the finishes of the architectural takeoff."""
     from . import quantity_arch_finish_schedule as fs
-    read = _read_arch_sheets(job_id, [f for f in files if fs.is_finish_schedule_file(f["name"])], manifest, "마감표",
+    read = _read_arch_sheets(job_id, [f for f in files if fs.is_finish_schedule_file(f["name"]) or f["name"] in inside], manifest, "마감표",
                              fs.read_finish_schedule, reading)
     merged = fs.merge(read)
     return merged if merged["rooms"] else None
@@ -2017,9 +2034,9 @@ def _opening_heights(floor_job, result):
     schedule = _floor_openings(floor_job)
     if not schedule:
         return {}
-    views = (((result or {}).get("results") or {}).get("floor_views") or {}).get("views") or []
+    floor_views = ((result or {}).get("results") or {}).get("floor_views") or {}
     try:
-        return quantity_arch_takeoff.outer_opening_heights(views, schedule)
+        return quantity_arch_takeoff.opening_heights(floor_views.get("views") or [], floor_views.get("model") or {}, schedule)
     except Exception:
         logger.exception("quantity_opening_heights_failed job=%s", floor_job[:16])
         return {}
@@ -2087,11 +2104,13 @@ def _run_floor_views_job(job_id, inputs):
                     handle.write(data)
                 files.append({"name": name, "path": path})
             inputs = None  # the bytes live on disk from here on
-            plans = [f for f in files if fv.is_plan_file(f["name"])]
+            named, asked = fv.plan_files([f["name"] for f in files])
+            plans = [f for f in files if f["name"] in named or f["name"] in asked]
             level_files = [f for f in files if fv.is_level_file(f["name"]) and f not in plans]
             refs = {fv.reference_key(f["name"]): f for f in files
                     if fv.is_reference_file(f["name"]) and f not in plans}
-            manifest, needed = [], set()
+            manifest, needed, level_names, not_plans = [], set(), [], set()
+            holding = {"openings": set(), "finish": set()}  # schedules kept inside a building's one drawing set
             reading = {"convert_failed": [], "links_failed": [], "links_skipped": [], "arch_failed": [], "arch_skipped": []}
 
             def to_dxf(item):
@@ -2114,8 +2133,20 @@ def _run_floor_views_job(job_id, inputs):
                     logger.warning("quantity_floor_views_convert_failed file=%s error=%s", item["name"], str(exc)[:200])
                     reading["convert_failed"].append({"name": item["name"], "kind": "plan"})
                     continue
+                if item["name"] in asked:  # named only by its building: its sheet titles say what it holds
+                    kinds = fv.sheet_kinds(text)
+                    for kind in kinds & set(holding):
+                        holding[kind].add(item["name"])
+                    if "plan" not in kinds and "level" not in kinds:
+                        not_plans.add(item["name"])
+                        continue
+                    if "level" in kinds:
+                        level_names.append(item["name"])
+                    if "plan" not in kinds:
+                        not_plans.add(item["name"])
                 manifest.append(entry)
                 needed |= fv.referenced_files(text)
+            plans = [f for f in plans if f["name"] not in not_plans]
             needed |= {key for key in refs if fv.is_form_key(key)}
             for key in sorted(needed):
                 if key not in refs:
@@ -2128,7 +2159,6 @@ def _run_floor_views_job(job_id, inputs):
                     reading["convert_failed"].append({"name": refs[key]["name"], "kind": "xref"})
                     continue
                 manifest.append(entry)
-            level_names = []
             for item in level_files:
                 _progress_set(job_id, "convert", len(plans), len(plans) + 1, "단면도에서 층고 읽는 중")
                 try:
@@ -2139,6 +2169,10 @@ def _run_floor_views_job(job_id, inputs):
                     continue
                 manifest.append(entry)
                 level_names.append(item["name"])
+            if not plans:  # every file opened to be asked, and none of them draws a floor plan
+                _result_set(job_id, {"ok": False, "error": "올린 도면에서 평면도를 찾지 못했어요. 도면 제목에 "
+                                                         "'평면도'가 적힌 도면을 함께 올려 주세요."})
+                return
             if not any(entry["name"] in {p["name"] for p in plans} for entry in manifest):
                 _result_set(job_id, {"ok": False, "error": "평면도 캐드 파일을 열지 못했어요. AutoCAD에서 DWG 2018 형식으로 "
                                                          "다시 저장(또는 DXF로 내보내기)해 올려 주세요."})
@@ -2155,13 +2189,13 @@ def _run_floor_views_job(job_id, inputs):
             except Exception as exc:  # the pictures and the 3D do not depend on the schedules
                 logger.warning("quantity_cad_links_failed job=%s error=%s", job_id[:16], str(exc)[:200])
             try:
-                openings = _cad_opening_schedule(job_id, files, manifest, reading)
+                openings = _cad_opening_schedule(job_id, files, manifest, reading, holding["openings"])
                 if openings:
                     _quantity_state().put("floor_openings", job_id, openings, ttl=_RESULT_TTL_SEC)
             except Exception as exc:  # the architectural takeoff goes on with the block widths
                 logger.warning("quantity_opening_schedule_failed job=%s error=%s", job_id[:16], str(exc)[:200])
             try:
-                finishes = _cad_finish_schedule(job_id, files, manifest, reading)
+                finishes = _cad_finish_schedule(job_id, files, manifest, reading, holding["finish"])
                 if finishes:
                     _quantity_state().put("floor_finishes", job_id, finishes, ttl=_RESULT_TTL_SEC)
             except Exception as exc:  # the finishes go on by the room names
@@ -2346,8 +2380,15 @@ def _floor_model(floor_job, result=None):
 def _learn_foundations(floor_job, foundations, owner):
     """Foundation thickness people entered, kept for every drawing (tower and parking deck apart)."""
     model = (((_result_get(floor_job) or {}).get("results") or {}).get("floor_views") or {}).get("model") or {}
+    from .quantity_floor_takeoff import small_building
+
+    def lowest_area(building):
+        index = ((building.get("levels") or [{}])[0] or {}).get("plan")
+        plans = building.get("plans") or []
+        return float((plans[index] if isinstance(index, int) and index < len(plans) else {}).get("hull_area") or 0)
     kinds = {b.get("name"): ("parking" if b.get("name") == "지하주차장" or not any((l.get("key") or "").isdigit() for l in b.get("levels") or [])
-                             else "tower") for b in model.get("buildings") or []}
+                             else "tower") for b in model.get("buildings") or []
+             if not (lowest_area(b) and small_building(b.get("levels"), lowest_area(b)))}  # a guard house says nothing of a tower's mat
     try:
         brain = _brain()
         for name, thickness in foundations.items():
@@ -2726,7 +2767,7 @@ def quantity_floor_review(request, floor_job):
         rebar = quantity_floor_rebar.build_rebar(model, links, takeoff, general_spec=None, edits=edits, extras=None,
                                                  overrides=overrides, learned=learned)
         arch = quantity_arch_takeoff.build(floor_views.get("views") or [], model, overrides=overrides, learned=learned,
-                                           schedule=_floor_openings(floor_job), finish_schedule=_floor_finishes(floor_job),
+                                           schedule=_floor_openings(floor_job), finish_schedule=_floor_finishes(floor_job), links=_floor_links(floor_job),
                                            answers=kept.get("answers"))
     except Exception:
         logger.exception("quantity_floor_review_failed job=%s", floor_job[:16])
@@ -2848,7 +2889,7 @@ def api_quantity_floor_arch(request):
     try:
         arch = quantity_arch_takeoff.build(floor_views.get("views") or [], _floor_model(floor_job, result),
                                            overrides=_floor_overrides(floor_job, body), learned=_learned_values(floor_job),
-                                           schedule=_floor_openings(floor_job), finish_schedule=_floor_finishes(floor_job),
+                                           schedule=_floor_openings(floor_job), finish_schedule=_floor_finishes(floor_job), links=_floor_links(floor_job),
                                            answers=(_quantity_state().get("floor_edits", floor_job) or {}).get("answers"))
     except Exception:
         logger.exception("quantity_floor_arch_failed job=%s", floor_job[:16])
@@ -9202,7 +9243,7 @@ def _write_floor_arch_sheets(wb, arch, navy_fill, header_font, body_font, center
     for letter, width in zip("ABCDEFGHIJKLMN", (12, 9, 10, 11, 11, 11, 13, 13, 13, 8, 8, 11, 11, 12)):
         ws.column_dimensions[letter].width = width
     wo = wb.create_sheet("창호 집계")
-    source = {"schedule": "창호일람표", "block": "블록 크기", "assumed": "가정값"}
+    source = {"schedule": "창호일람표", "plan": "평면 표기", "person": "입력값", "block": "블록 크기", "assumed": "가정값"}
     headers = ["동", "구분", "종류", "개수", "폭(m)", "높이(m)", "면적(㎡)", "폭 출처", "높이 출처", "블록", "있는 층"]
     for col, text in enumerate(headers, 1):
         cell = wo.cell(row=1, column=col, value=text)

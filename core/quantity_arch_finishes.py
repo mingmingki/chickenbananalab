@@ -16,6 +16,7 @@ room               floor        wall        ceiling       baseboard waterproofin
 현관               바닥타일      벽지         천장지         -         -
 계단실·홀·복도       바닥타일      수성페인트    수성페인트      yes       -
 기계·전기실·창고      에폭시        수성페인트    수성페인트      -         -
+매장·점포            비닐계타일     수성페인트    천장텍스        yes       -
 =================  ===========  ==========  ============  ========  ===========
 
 Wall finish = perimeter × the finish height (the ceiling height, at most the clear storey
@@ -32,9 +33,10 @@ RULES = {
     "entrance": {"floor": "바닥타일", "wall": "벽지", "ceiling": "천장지", "base": False, "waterproof": None},
     "common": {"floor": "바닥타일", "wall": "수성페인트", "ceiling": "수성페인트", "base": True, "waterproof": None},
     "service": {"floor": "에폭시", "wall": "수성페인트", "ceiling": "수성페인트", "base": False, "waterproof": None},
+    "shop": {"floor": "비닐계타일", "wall": "수성페인트", "ceiling": "천장텍스", "base": True, "waterproof": None},
 }
 CLASS_LABELS = {"room": "거실·침실·주방", "wet": "욕실·세탁실", "balcony": "발코니", "entrance": "현관",
-                "common": "계단실·홀·복도", "service": "기계·전기실·창고", "shaft": "샤프트", None: "이름 없는 실"}
+                "common": "계단실·홀·복도", "service": "기계·전기실·창고", "shop": "매장·점포", "shaft": "샤프트", None: "이름 없는 실"}
 CEILING_HEIGHT = 2.3       # the finish height of the walls (반자 높이)
 WATERPROOF_RISE = 1.2      # waterproofing up the walls of a wet room
 BALCONY_RISE = 0.3         # ... and of a balcony
@@ -47,7 +49,7 @@ def _add(bucket, key, value):
 
 
 # a name of each class, to find the finish schedule's row for a room a person classed
-CLASS_NAMES = {"room": "거실", "wet": "욕실", "balcony": "발코니", "entrance": "현관", "common": "계단실", "service": "기계실"}
+CLASS_NAMES = {"room": "거실", "wet": "욕실", "balcony": "발코니", "entrance": "현관", "common": "계단실", "service": "기계실", "shop": "매장"}
 ANSWER_CLASSES = tuple(CLASS_NAMES) + ("none",)   # "none": no finish (a shaft, a void)
 
 
@@ -80,6 +82,8 @@ def storey_finishes(rooms, clear, sizes, ceiling_h=CEILING_HEIGHT, rise=WATERPRO
                                  "answered": True, "skipped": True})
             continue
         entry = match(schedule, room.get("names")) if schedule else None
+        if schedule and not entry and kind == "shop":  # "근생 101" on the plan, 매장 in the schedule
+            entry = match(schedule, ("매장", "점포", "근린생활시설"))
         if answer in RULES:  # a person said what the room is: the schedule row of a name of that class
             kind = answer
             mine = [n for n in room.get("names") or [] if room_class([n]) == kind] or [CLASS_NAMES[kind]]
@@ -99,7 +103,7 @@ def storey_finishes(rooms, clear, sizes, ceiling_h=CEILING_HEIGHT, rise=WATERPRO
         def finish(column):
             return entry.get(column) if entry and column in cells else rule[column]
         floor_m, wall_m, ceiling_m = finish("floor"), finish("wall"), finish("ceiling")
-        listed_height = entry.get("ceiling_height") if entry else None
+        listed_height = room.get("ceiling_height") or (entry.get("ceiling_height") if entry else None)  # written in the room itself first
         height = min(listed_height, clear) if listed_height and clear else (listed_height or default_height)
         gross = perimeter * height
         openings = 0.0

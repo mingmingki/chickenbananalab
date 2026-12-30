@@ -29,6 +29,7 @@ ROOM_CHOICES = tuple((key, CLASS_LABELS.get(key, "마감 없음 (샤프트·빈 
                      for key in ANSWER_CLASSES)
 VALUE_KEYS = ("slab_bars", "plain_wall_bars", "foundation_bars", "beam_depth", "slab_thickness", "ceiling_height")
 MIN_ROOM_M2 = 1.5
+MIN_CLEAR_M = 1.5  # an open roof has only the height of its parapet: no walls to ask about there
 MAX_ROOMS_PER_PLAN = 30
 MAX_QUESTIONS = {"layer": 30, "room": 120, "opening": 60, "value": len(VALUE_KEYS)}
 OPENING_M = (0.2, 12.0)
@@ -103,6 +104,8 @@ def collect(arch, views, answers=None, assumed=None, overrides=None):
     layers = {}
     for plan_id, rows in rows_of.items():
         view = by_plan.get(plan_id) or {}
+        if max((float(row.get("clear") or 0) for _name, row in rows), default=0) < MIN_CLEAR_M:
+            continue
         for layer, measured in ((view.get("arch") or {}).get("unread_layers") or {}).items():
             item = layers.setdefault(layer, {"area": 0.0, "length": measured["length"], "thickness": measured["thickness"],
                                              "plan_id": plan_id, "points": measured.get("spots") or [], "where": []})

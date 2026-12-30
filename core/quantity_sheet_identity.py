@@ -40,7 +40,7 @@ MAX_BLOCK_DEPTH = 8
 INDEX_TITLE = re.compile(r"도면목록|DRAWINGINDEX|DRAWINGLIST|SHEETINDEX|SHEETLIST", re.I)
 SCALE_LIKE = re.compile(r"^(?:NONE|N\.?S\.?|\d+\s*/\s*\d+|1\s*:\s*\d+|A\d\s*[:=].*)$", re.I)
 MARK_RE = re.compile(r"^(?=.*[A-Z])(?=.*\d)[A-Z0-9][A-Z0-9\-]{0,11}$")
-NOT_A_MARK = re.compile(r"^\d+-?H?D\d+$|^H?D\d+$|\d+X\d+|@|^\d+MM$|^B?\d+F(?:-B?\d+F)?$")
+NOT_A_MARK = re.compile(r"^\d+-?U?H?D\d+$|^U?H?D\d+$|\d+X\d+|@|^\d+MM$|^B?\d+F(?:-B?\d+F)?$")
 MAX_SHEET_MARKS = 400
 LEARN_TOLERANCE = 4.0
 MAX_LEARN_TEXTS = 2000
@@ -117,6 +117,16 @@ def _height(entity):
         if value:
             return float(value)
     return 1.0
+
+
+def _turn(entity):
+    """{"turn": degrees} of a text written along another direction than the sheet's own, else {}."""
+    try:
+        angle = entity.get_rotation() if entity.dxftype() == "MTEXT" else entity.dxf.get("rotation", 0)
+        angle = round(float(angle or 0) % 360.0, 1)
+    except Exception:
+        return {}
+    return {"turn": angle} if 1.0 < angle < 359.0 else {}
 
 
 def _template(entities, decode, base):
@@ -350,7 +360,8 @@ def extract_sheet_evidence(doc, decode=None, source_member_sha=None):
             text = _entity_text(entity, decode)
             if text:
                 texts.append({"text": text, "x": float(entity.dxf.insert.x), "y": float(entity.dxf.insert.y),
-                              "h": _height(entity), "layer": entity.dxf.get("layer"), "handle": entity.dxf.get("handle")})
+                              "h": _height(entity), "layer": entity.dxf.get("layer"), "handle": entity.dxf.get("handle"),
+                              **_turn(entity)})
         elif kind == "DIMENSION" and len(dimensions) < MAX_DIMENSIONS:
             found = _dimension(entity)
             if found:
@@ -491,7 +502,11 @@ def _dimension(entity):
     axis = "x" if min(angle, 180.0 - angle) < 10 else "y" if abs(angle - 90.0) < 10 else None
     if axis is None:
         return None
-    return {"value": round(value, 1), "x": float(middle[0]), "y": float(middle[1]), "axis": axis}
+    line = entity.dxf.get("defpoint")
+    ends = sorted((a.y, b.y) if axis == "y" else (a.x, b.x))
+    return {"value": round(value, 1), "x": float(middle[0]), "y": float(middle[1]), "axis": axis,
+            "ends": [round(float(v), 1) for v in ends],  # from where to where it measures
+            "at": round(float((line.x if axis == "y" else line.y) if line is not None else (middle[0] if axis == "y" else middle[1])), 1)}
 
 
 FRAME_MARGIN = 0.02  # tables and notes drawn a little past the form's border still belong to its sheet
@@ -649,7 +664,7 @@ def plan_captions(sheet, evidence, texts):
     naming floors, in type at least CAPTION_TITLE_SHARE of the title block's, notes referring to
     another plan left out. [{"text", "x" (middle), "y", "h", "levels"}]."""
     from .quantity_member_links import parse_sheet_scope
-    if parse_sheet_scope(sheet.get("drawing_title"))["kind"] != "floor_plan":
+    if parse_sheet_scope(sheet.get("drawing_title"))["kind"] != "floor_plan" and not sheet.get("plans_title"):
         return []
     own = set(sheet.get("text_handles") or [])
     title_h = max((t.get("h") or 0 for t in evidence.get("texts", []) if t.get("handle") in own), default=0)
@@ -830,6 +845,7 @@ def resolve_cad_sheets(evidence_by_file):
         if not rows:
             rows = _fallback_rows(file, evidence, texts, groups)
         _prefer_floor_titles(rows, texts)
+        _name_one_storey(rows, texts)
         rows.sort(key=lambda row: (natural_key(row["drawing_number"]), row["frame_bbox"] or [0, 0]))
         result[file] = rows
     return result
@@ -880,6 +896,45 @@ def _prefer_floor_titles(rows, texts):
             best = max(captions, key=lambda t: (t.get("h") or 0, len(t["text"])))
             row["sheet_title"] = title
             row["drawing_title"] = re.sub(r"\s+", " ", best["text"]).strip()
+
+
+ONE_STOREY_COLUMNS = re.compile(r"주심도|기둥배치도|기둥위치도|벽체부호도")
+ONE_STOREY_FRAMING = re.compile(r"구조평면도|구조평면$|바닥구조평면도")
+
+
+def _name_one_storey(rows, texts):
+    """The sheet of a one-storey building names no floor: "203동 주심도" (its columns and walls) and
+    "203동 구조평면도" (the beams and slab over them) share a frame. The two captions get the floors
+    they stand for, 1층 and 지붕층, so the sheet reads like any other with two plans; ``said`` keeps
+    the words of the drawing and ``plans_title`` names the frame's plans."""
+    for row in rows:
+        title, box = row.get("drawing_title") or "", row.get("frame_bbox")
+        if not box or FLOOR_WORDS.search(title) or not ONE_STOREY_COLUMNS.search(re.sub(r"\s+", "", title)):
+            continue
+        own = set(row.get("text_handles") or [])
+        height = max((t.get("h") or 0 for t in texts if t.get("handle") in own), default=0)
+        columns, framing, other = [], [], False
+        for text in texts:
+            value = re.sub(r"\s+", "", _norm(text.get("said") or text.get("text")))  # the same answer when read again
+            if (not (box[0] <= text["x"] <= box[2] and box[1] <= text["y"] <= box[3]) or text.get("handle") in own
+                    or len(value) > 40 or CAPTION_REFERENCE.search(value) or (text.get("h") or 0) < CAPTION_TITLE_SHARE * height):
+                continue
+            if not (ONE_STOREY_COLUMNS.search(value) or "평면도" in value or ONE_STOREY_FRAMING.search(value)):
+                continue
+            if FLOOR_WORDS.search(value):
+                other = True
+            elif ONE_STOREY_COLUMNS.search(value) and not ONE_STOREY_FRAMING.search(value):
+                columns.append(text)
+            elif ONE_STOREY_FRAMING.search(value) and not ONE_STOREY_COLUMNS.search(value):
+                framing.append(text)
+        if other or len(columns) != 1 or len(framing) != 1:
+            continue
+        building = re.search(r"\d{2,4}\s*동", _norm(title))
+        name = re.sub(r"\s+", "", building.group(0)) + " " if building else ""
+        for text, floor in ((columns[0], "1층"), (framing[0], "지붕층")):
+            text.update(said=text.get("said") or text.get("text"), text=f"{name}{floor} 구조평면도")
+        row["plans_title"] = f"{name}1층 구조평면도, 지붕층 구조평면도"
+        row["with_tables"] = "일람" in title  # its schedules share the frame: not everything drawn is a plan
 
 
 TITLE_TEXT = re.compile(r"평면도|단면도|입면도|일람표|상세도|배근도|계획도|구조도|목록|리스트|"

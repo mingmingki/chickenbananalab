@@ -280,6 +280,20 @@ class FloorViewJobTests(TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("평면도", result["error"])
 
+    def test_a_set_named_by_its_building_is_opened_and_asked_for_its_plans(self):
+        name = "S-811 301동 근생 구조도.dwg"
+        sheet = lambda title: f"  0\nTEXT\n  1\n{title}\n  0\nEOF\n"
+        with patch.object(views, "_render_floor_views") as render, patch.object(views, "_keep_floor_inputs"), \
+                patch.object(views, "_cad_member_links", return_value=None):
+            with patch.object(views, "_cbl_free_dwg_to_dxf_text_v1", return_value=(sheet("301동 1층 구조평면도"), {})):
+                views._run_floor_views_job("fv-5", [(name, b"set")])
+            self.assertEqual(render.call_args.args[2]["plans"], [name])
+            render.reset_mock()
+            with patch.object(views, "_cbl_free_dwg_to_dxf_text_v1", return_value=(sheet("301동 보 일람표"), {})):
+                views._run_floor_views_job("fv-6", [(name, b"set")])
+            render.assert_not_called()
+        self.assertIn("평면도를 찾지 못했어요", views._result_get("fv-6")["error"])
+
 
 class DrawnColumnTests(SimpleTestCase):
     @staticmethod

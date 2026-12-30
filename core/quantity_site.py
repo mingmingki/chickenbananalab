@@ -41,6 +41,9 @@ SPIN_MIN_DEG = 0.5        # a smaller turn between a tower's sheet and the parki
 SPIN_AGREE_DEG = 1.0      # two levels agree on the spin within this
 ALIGN_MIN = 0.5           # floors of one building: a better fit than this moves a sheet
 ALIGN_GAIN = 0.15         # ... and only when it beats leaving it where it is by this much
+REFINE_REACH = 0.75       # m: how far the grid's place may be off the lines' own (a cell is 0.3 m or more)
+REFINE_STEP = 0.02
+REFINE_SHARE = 0.2        # of the smaller drawing's lines must agree on the finer place
 FACILITY_WORDS = re.compile(r"관리사무소|관리동|경로당|커뮤니티|주민공동|주민운동|근린생활|근생|어린이집|보육|도서관|"
                             r"피트니스|휘트니스|독서실|경비실|상가|복리|부대")
 
@@ -64,6 +67,12 @@ def _wall_lines(plan):
             a, b = poly[i], poly[(i + 1) % len(poly)]
             lines.append([a[0], a[1], b[0], b[1]])
     return lines
+
+
+def _frame_lines(plan):
+    """The lines a floor is set by on its neighbours: walls and columns, and the beams of a floor
+    they hold together (a roof sheet draws few walls or none)."""
+    return _wall_lines(plan) + ([list(b[:4]) for b in plan.get("beams") or []] if plan.get("slab_framed") else [])
 
 
 def _length(line):
@@ -138,6 +147,9 @@ def clean_plan(plan):
     owner = [("w", i) for i in range(len(walls))]
     for c, poly in enumerate(cols):
         owner.extend(("c", c) for _ in poly)
+    if plan.get("slab_framed"):  # the beams hold this floor together: a roof sheet draws few walls or none
+        lines = _frame_lines(plan)
+        owner.extend(("b", i) for i in range(len(plan.get("beams") or [])))
     groups = []
     for members in _groups(lines):
         part = [lines[i] for i in members]
@@ -158,7 +170,8 @@ def clean_plan(plan):
     for g in kept:
         for i in g["members"]:
             kind, index = owner[i]
-            (keep_walls if kind == "w" else keep_cols).add(index)
+            if kind != "b":
+                (keep_walls if kind == "w" else keep_cols).add(index)
     boxes = [(g["box"][0] - 1, g["box"][1] - 1, g["box"][2] + 1, g["box"][3] + 1) for g in kept]
 
     def inside(x, y):
@@ -345,6 +358,55 @@ def _share_at(moving, fixed, turn, dx, dy):
     return float(np.multiply(grid, _grow(fixed_grid)).sum()) / count if count else 0.0
 
 
+def _offset(moving, fixed, axis):
+    """How far the moving lines running along ``axis`` (0 = x, 1 = y) stand off the fixed ones beside
+    them: the distance most of their length agrees on, or 0 without one."""
+    across = 1 - axis
+
+    def runs(lines):
+        a = np.array([l[:4] for l in lines], float).reshape(-1, 2, 2)
+        keep = np.abs(a[:, 1, across] - a[:, 0, across]) <= 0.02 * np.abs(a[:, 1, axis] - a[:, 0, axis])
+        a = a[keep]
+        lo, hi = np.minimum(a[:, 0, axis], a[:, 1, axis]), np.maximum(a[:, 0, axis], a[:, 1, axis])
+        long = hi - lo >= 0.2
+        return a[long].mean(axis=1)[:, across], lo[long], hi[long]
+    at, lo, hi = runs(moving)
+    f_at, f_lo, f_hi = runs(fixed)
+    if not len(at) or not len(f_at):
+        return 0.0
+    bins = int(round(2 * REFINE_REACH / REFINE_STEP)) + 1
+    votes = np.zeros(bins)
+    for i in range(len(at)):
+        off = f_at - at[i]
+        shared = np.minimum(hi[i], f_hi) - np.maximum(lo[i], f_lo)
+        near = np.logical_and(np.abs(off) <= REFINE_REACH, shared > 0.1)
+        if near.any():
+            np.add.at(votes, np.rint((off[near] + REFINE_REACH) / REFINE_STEP).astype(np.int64), shared[near])
+    smooth = votes.copy()
+    smooth[1:] += votes[:-1]
+    smooth[:-1] += votes[1:]
+    best = int(np.argmax(smooth))
+    if smooth[best] < REFINE_SHARE * min((hi - lo).sum(), (f_hi - f_lo).sum()):
+        return 0.0
+    low, high = max(0, best - 1), min(bins, best + 2)
+    return float((votes[low:high] * np.arange(low, high)).sum() / smooth[best]) * REFINE_STEP - REFINE_REACH
+
+
+def refined(moving, fixed, dx, dy):
+    """The place (dx, dy) of ``fits`` made exact: the grid only knows it to a cell or two, the walls
+    and columns themselves lie on each other. Votes of parallel lines, along and across the drawing."""
+    if not moving or not fixed:
+        return dx, dy
+    angle = (_directions(fixed) or [0.0])[0]
+    angle = 0.0 if min(angle, 90.0 - angle) < 0.05 else angle
+    placed = _spin([[l[0] + dx, l[1] + dy, l[2] + dx, l[3] + dy] for l in moving], -angle)
+    still = _spin(fixed, -angle)
+    off_y = _offset(placed, still, 0)
+    off_x = _offset(placed, still, 1)
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    return round(dx + off_x * c - off_y * s, 3), round(dy + off_x * s + off_y * c, 3)
+
+
 # ── moving a plan's display lines ──
 
 def move_plan(plan, turn, dx, dy):
@@ -406,7 +468,7 @@ def align_floors(building):
     order = []
     for level in sorted(levels, key=lambda l: _level_rank(l.get("key") or "")):
         index = level.get("plan")
-        if isinstance(index, int) and index < len(plans) and index not in order and _wall_lines(plans[index]):
+        if isinstance(index, int) and index < len(plans) and index not in order and _frame_lines(plans[index]):
             order.append(index)
     if len(order) < 2:
         return []
@@ -417,12 +479,13 @@ def align_floors(building):
     sequence = [(order[i], order[i + 1]) for i in range(start - 1, -1, -1)] + \
                [(order[i], order[i - 1]) for i in range(start + 1, len(order))]
     for index, neighbour in sequence:
-        moving, fixed = _wall_lines(plans[index]), _wall_lines(plans[neighbour])
+        moving, fixed = _frame_lines(plans[index]), _frame_lines(plans[neighbour])
         here = _share_at(moving, fixed, 0, 0.0, 0.0)
         best = fits(moving, fixed, turns=(0,), peaks=1)
         if best and best[0][0] >= ALIGN_MIN and best[0][0] >= here + ALIGN_GAIN and math.hypot(best[0][2], best[0][3]) > 0.6:
-            move_plan(plans[index], 0, best[0][2], best[0][3])
-            moved.append((index, best[0][2], best[0][3]))
+            dx, dy = refined(moving, fixed, best[0][2], best[0][3])
+            move_plan(plans[index], 0, dx, dy)
+            moved.append((index, dx, dy))
         elif here < 0.05:
             # nothing in common where it is: at least bring it next to its neighbour
             a, b = _box(moving), _box(fixed)

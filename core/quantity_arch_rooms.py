@@ -36,16 +36,19 @@ ROOM_CLASSES = (
     ("balcony", re.compile(r"발코니|베란다|실외기|대피\s*공간|테라스|BALCONY", re.I)),
     ("entrance", re.compile(r"현관|ENTRANCE", re.I)),
     ("service", re.compile(r"기계실|전기실|발전기|펌프|창고|주차|저수조|물탱크|MDF|통신실|쓰레기|분리수거|방재실|보일러실|휀룸|팬룸|부속실", re.I)),
-    ("common", re.compile(r"계단실?|홀$|E/?V|엘리베이터|승강기|로비|LOBBY|공용|관리|경비|주민|커뮤니티|복도", re.I)),
-    ("room", re.compile(r"거실|침실|안방|^방\s*\d*$|주방|식당|드레스|알파룸|서재|팬트리|가족실|다목적|ROOM|KITCHEN|LIVING|DINING", re.I)),
+    ("common", re.compile(r"계단실?|홀$|E/?V|엘리베이터|승강기|로비|LOBBY|공용|관리|경비|주민|커뮤니티|복도|방풍실|"
+                          r"사무[실소]|회의실|휴게실|탈의실|열람실|독서실|문고$|보육실|유희실|강의실|집회실", re.I)),
+    ("room", re.compile(r"거실|침실|안방|^방\s*\d*$|주방|식당|드레스|알파룸|서재|팬트리|가족실|다목적|숙직실|ROOM|KITCHEN|LIVING|DINING", re.I)),
+    ("shop", re.compile(r"^(?:근생|근린생활시설|매장|점포|상가|판매시설|소매점|편의점)[-\s]*[A-Z]?\d{0,4}호?$", re.I)),
 )
 ROOM_NAME = re.compile("|".join(p.pattern for _c, p in ROOM_CLASSES), re.I)
-TIE_ORDER = ("room", "wet", "balcony", "entrance", "service", "common")  # a space several names share, on a tie
+SHOP = ROOM_CLASSES[-1][1]
+TIE_ORDER = ("room", "wet", "balcony", "entrance", "service", "common", "shop")  # a space several names share, on a tie
 
 
 def room_class(names):
     """The finish class of a room from its names: shaft, wet, balcony, entrance, service, common,
-    room; None when no name says. Each name has its class; a space several names share (rooms a
+    room, shop; None when no name says. Each name has its class; a space several names share (rooms a
     missing door left open into one: 거실/침실1/발코니/PS) takes the class most of its names have,
     the rooms (거실·침실) on a tie, and a shaft's label (PS, AD) never decides when another name is
     there (its shaft not walled off on the plan)."""
@@ -59,6 +62,8 @@ def room_class(names):
 
 def is_room_name(text):
     text = re.sub(r"\s+", "", str(text or ""))
+    if SHOP.match(text):  # "근생 101": numbered like a unit
+        return True
     return bool(text) and len(text) <= 16 and not re.search(r"\d{3,}|[=@]", text) and bool(ROOM_NAME.search(text))
 
 
@@ -181,16 +186,60 @@ def _label(mask):
     return labels, len(number)
 
 
-def find_rooms(segments, openings=(), names=()):
+LEADER_FROM_M = 1.0          # a leader starts this near the name standing outside its room
+LEADER_M = (1.0, 12.0)
+STALL_MAX_M2 = 8.0           # a space without a name entered only from a wet room is a part of it
+
+
+def _leaders(lines):
+    """{(x cell, y cell): [(from x, from y, to x, to y)]} of the lines long enough to lead from a name
+    to a room, by the metre cell each of their ends lies in."""
+    out = {}
+    for ax, ay, bx, by in lines:
+        if LEADER_M[0] <= math.hypot(bx - ax, by - ay) <= LEADER_M[1]:
+            for line in ((ax, ay, bx, by), (bx, by, ax, ay)):
+                out.setdefault((int(math.floor(line[0])), int(math.floor(line[1]))), []).append(line)
+    return out
+
+
+def _led_to(x, y, leaders, room_at):
+    """The room a leader line (_leaders) points to from a name written outside of it, else None."""
+    found = {}
+    for gx in range(int(math.floor(x - LEADER_FROM_M)), int(math.floor(x + LEADER_FROM_M)) + 1):
+        for gy in range(int(math.floor(y - LEADER_FROM_M)), int(math.floor(y + LEADER_FROM_M)) + 1):
+            for sx, sy, ex, ey in leaders.get((gx, gy), ()):
+                away = math.hypot(sx - x, sy - y)
+                hit = room_at(ex, ey) if away <= LEADER_FROM_M else None
+                if hit and (hit not in found or away < found[hit]):
+                    found[hit] = away
+    return min(found, key=found.get) if found else None
+
+
+def _boxes(labels, numbers, minx, miny, cell):
+    out = {}
+    for n in numbers:
+        ys, xs = np.nonzero(labels == n)
+        out[n] = (minx + float(xs.min()) * cell, miny + float(ys.min()) * cell,
+                  minx + float(xs.max() + 1) * cell, miny + float(ys.max() + 1) * cell)
+    return out
+
+
+def find_rooms(segments, openings=(), names=(), ceilings=(), gaps=(), leaders=(), own=None, outer=None):
     """[{"names", "class", "area", "perimeter", "faces": {kind: m}, "openings": [...], "x", "y", "labels"}]
     ("labels": where each of its names is written, for a person to see which rooms ran together).
 
     segments: {kind: [(ax, ay, bx, by)]} of the frame's wall face lines (kinds of ``KINDS``);
-    openings: [(type, "door"/"window", x, y, width)]; names: [(text, x, y)]."""
+    openings: [(type, "door"/"window", x, y, width[, whether (x, y) is the middle of its gap])];
+    names: [(text, x, y)]; ceilings: the ceiling heights written in the rooms [(height, x, y)], a
+    room's own under "ceiling_height"; gaps: lines across the openings known to stand in a gap of
+    the walls; leaders: other lines of the plan, one of which may lead from a name outside a room
+    into it; own: a list that gets the boxes of the named rooms and the ones their doors lead to,
+    when every name on the plan stands in (or leads to) a room; outer: a list that gets the types
+    of the doors with a room on one side only."""
     every = [seg for kind in KINDS for seg in segments.get(kind) or ()]
     if not every:
         return []
-    closing = _bridges(every, [(o[2], o[3], o[4]) for o in openings])
+    closing = _bridges(every, [(o[2], o[3], o[4]) for o in openings]) + list(gaps)
     lines = every + wall_caps(every) + closing
     xs = [v for s in lines for v in (s[0], s[2])]
     ys = [v for s in lines for v in (s[1], s[3])]
@@ -267,15 +316,53 @@ def find_rooms(segments, openings=(), names=()):
                 found[n] = d
         return sorted(found, key=found.get)
 
+    outside = []  # names standing in no room
     for text, x, y in names:
         hit = nearest(x, y, 0.8)
+        if not hit:
+            outside.append((text, x, y))
         if hit and text not in rooms[hit[0]]["names"]:
             rooms[hit[0]]["names"].append(text)
             rooms[hit[0]].setdefault("labels", []).append([round(x, 2), round(y, 2)])  # where each name is written
-    for name, kind, x, y, width in openings:
-        near = nearest(x, y, max(width, 0.6) + 0.6)
+    taken = {n for n in rooms if rooms[n]["names"]}
+    leaders = _leaders(leaders) if outside or ceilings else {}
+
+    def room_at(x, y):
+        hit = nearest(x, y, 0.1)
+        return hit[0] if hit and hit[0] not in taken else None
+    for text, x, y in list(outside):
+        hit = _led_to(x, y, leaders, room_at)
+        if hit:
+            outside.remove((text, x, y))
+            rooms[hit]["names"].append(text)
+            rooms[hit].setdefault("labels", []).append([round(x, 2), round(y, 2)])
+    for height, x, y in ceilings:
+        hit = nearest(x, y, 0.3)
+        hit = hit[0] if hit else _led_to(x, y, leaders, lambda ex, ey: next(iter(nearest(ex, ey, 0.1)), None))
+        if hit:
+            rooms[hit].setdefault("ceiling_height", round(height, 3))
+    entered = {}  # room → the rooms its doors lead to
+    for name, kind, x, y, width, *middle in openings:
+        near = nearest(x, y, 0.6 if middle and middle[0] else max(width, 0.6) + 0.6)
+        if kind == "door":
+            for n in near[:2]:
+                entered.setdefault(n, set()).update(m for m in near[:2] if m != n)
+            if len(near) == 1 and outer is not None:
+                outer.append(name)
         for n in near[:2 if kind == "door" else 1]:
             rooms[n]["openings"].append({"name": name, "kind": kind, "width": round(width, 3)})
+    named = {n for n in rooms if rooms[n]["names"]}
+    if own is not None and named and not outside:
+        named |= {m for n in named for m in entered.get(n) or ()}
+        own.extend(_boxes(labels, named, minx, miny, cell).values())
+    for n, room in rooms.items():
+        only = entered.get(n) or set()
+        if not room["names"] and room["area"] <= STALL_MAX_M2 and len(only) == 1:
+            other = rooms[next(iter(only))]
+            if room_class(other["names"]) == "wet":  # the stall of a toilet
+                room["names"], room["part"] = list(other["names"]), True
+                if other.get("ceiling_height"):
+                    room.setdefault("ceiling_height", other["ceiling_height"])
     out = []
     for n in sorted(rooms, key=lambda k: -rooms[k]["area"])[:MAX_ROOMS]:
         room = rooms[n]

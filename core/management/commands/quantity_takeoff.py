@@ -150,7 +150,7 @@ def read_drawings(files, workdir, log=None):
     with override_settings(QUANTITY_STATE_DB=os.path.join(workdir, "state.sqlite3")):
         job_id = f"cli-{int(time.time() * 1000)}"
         qv._quantity_state().begin_job(job_id, 0, "api_quantity_floor_views", "cli")
-        say(f"도면 {len(inputs)}개를 읽는 중이에요 (평면도 {sum(1 for n, _d in inputs if _is_plan(n))}개)")
+        say(f"도면 {len(inputs)}개를 읽는 중이에요 (평면도 {_plan_count([n for n, _d in inputs])}개)")
         qv._run_floor_views_job(job_id, inputs)
         result = qv._result_get(job_id) or {}
         if not result.get("ok"):
@@ -174,14 +174,14 @@ def compute(read, overrides=None, foundations=None, feedback=None):
     overrides = dict(feedback.get("overrides") or {}, **(overrides or {}))       # the command line wins
     foundations = dict(feedback.get("foundations") or {}, **(foundations or {}))
     edits = feedback.get("edits") or []
-    heights = quantity_arch_takeoff.outer_opening_heights(floor_views.get("views") or [], openings) if openings else {}
+    heights = quantity_arch_takeoff.opening_heights(floor_views.get("views") or [], floor_views.get("model") or {}, openings) if openings else {}
     floor = quantity_floor_takeoff.build_takeoff(model, links, edits=edits, foundations=foundations, learned={},
                                                  overrides=overrides, opening_heights=heights)
     rebar = quantity_floor_rebar.build_rebar(model, links, floor, general_spec=None, edits=edits, extras=None,
                                              overrides=overrides, learned={})
     answers = feedback.get("answers") or {}
     arch = quantity_arch_takeoff.build(floor_views.get("views") or [], model, overrides=overrides, learned={},
-                                       schedule=openings, finish_schedule=read.get("finishes"), answers=answers)
+                                       schedule=openings, finish_schedule=read.get("finishes"), answers=answers, links=links)
     from core.quantity_review_questions import collect
     assumed = [a for part in (floor, rebar, arch) for a in (part or {}).get("assumed") or []]
     questions = collect(arch, floor_views.get("views") or [], answers, assumed, overrides)
@@ -207,9 +207,10 @@ def review_html(result, title):
     return quantity_review.render_html(data)
 
 
-def _is_plan(name):
+def _plan_count(names):
     from core import quantity_floor_views as fv
-    return fv.is_plan_file(name)
+    named, asked = fv.plan_files(names)
+    return len(named) + len(asked)
 
 
 def excel_bytes(result):

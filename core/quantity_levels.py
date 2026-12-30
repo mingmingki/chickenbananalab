@@ -211,6 +211,59 @@ def read_sheet_levels(texts):
     return result or None
 
 
+SECTION_TITLE = re.compile(r"단면도|입면도")
+CHAIN_JOIN_MM = 30.0             # dimensions touching end to end on one line within this are one chain
+CHAIN_LINE_MM = 100.0
+PARAPET_M = (0.2, 1.8)           # the top link of a chain over the roof slab
+STOREY_M = (2.4, 8.0)
+
+
+def height_chains(dimensions):
+    """Chains of dimensions measuring up a section or an elevation, each as its values in metres
+    from the top down: small buildings are drawn with "600 / 4,610 / 1,000" beside them and no
+    floor names. Only chains of two links or more."""
+    links = [d for d in dimensions or () if d.get("axis") == "y" and len(d.get("ends") or ()) == 2 and d["ends"][1] > d["ends"][0]]
+    chains = []
+    for link in sorted(links, key=lambda d: -d["ends"][1]):
+        chain = next((c for c in chains if abs(c[-1]["ends"][0] - link["ends"][1]) <= CHAIN_JOIN_MM
+                      and abs(c[-1]["at"] - link["at"]) <= CHAIN_LINE_MM), None)
+        if chain:
+            chain.append(link)
+        else:
+            chains.append([link])
+    return [[round((d["ends"][1] - d["ends"][0]) / 1000.0, 3) for d in chain] for chain in chains if len(chain) >= 2]
+
+
+def chain_storeys(chains, storeys):
+    """What the height chains of a building with ``storeys`` floors above ground say: {"parapet": m,
+    "heights": [the values met for each storey, the top one first]}, or None. A chain counts when
+    a parapet tops it and every storey under it has a storey's height."""
+    parapets, heights = Counter(), [Counter() for _ in range(storeys)]
+    for chain in chains or ():
+        if len(chain) < storeys + 1 or not PARAPET_M[0] <= chain[0] <= PARAPET_M[1]:
+            continue
+        found = chain[1:storeys + 1]
+        if all(STOREY_M[0] <= h <= STOREY_M[1] for h in found):
+            parapets[chain[0]] += 1
+            for counter, h in zip(heights, found):
+                counter[h] += 1
+    if not parapets:
+        return None
+    return {"parapet": parapets.most_common(1)[0][0], "heights": [sorted(counter) for counter in heights]}
+
+
+def stepped_heights(values, marks, tolerance=0.06):
+    """The floor of a building on sloping ground steps from bay to bay under one level roof: its
+    chains give several heights and its plan a level mark in each bay ("SL:52.00"). When the lowest
+    height over the highest floor and the greatest over the lowest reach the same roof, that roof's
+    level; None otherwise."""
+    if not values or not marks:
+        return None
+    low, high = min(marks), max(marks)
+    roof = high + min(values)
+    return round(roof, 3) if abs(low + max(values) - roof) <= tolerance else None
+
+
 def _side(mark, name):
     """Where a level name sits from its elevation mark: "above", "below" or "line" (beside it)."""
     h = max(float(mark.get("h") or 1.0), 1.0)
@@ -250,7 +303,7 @@ def build_level_table(*cad_sets):
     from . import quantity_member_links as links
 
     by_section = defaultdict(lambda: {"elevations": defaultdict(Counter), "sheets": defaultdict(set), "mixed": set(),
-                                      "datum": Counter(), "roof_ground": [], "roofs": set()})
+                                      "datum": Counter(), "roof_ground": [], "roofs": set(), "chains": []})
     section_rows = defaultdict(list)
     pairs = Counter()
     for cad in cad_sets:
@@ -267,6 +320,7 @@ def build_level_table(*cad_sets):
                 for level, value in (levels.get("elevations") or {}).items():
                     by_section[section]["elevations"][level][value] += 1
                     by_section[section]["sheets"][level].add(sheet.get("drawing_number") or "?")
+                by_section[section]["chains"].extend(c for c in levels.get("chains") or [] if c not in by_section[section]["chains"])
                 by_section[section]["mixed"].update(levels.get("elevation_conflicts") or {})  # one drawing, several values
                 if levels.get("datum_gl") is not None:
                     by_section[section]["datum"][levels["datum_gl"]] += 1
@@ -306,7 +360,8 @@ def build_level_table(*cad_sets):
         conflicts.extend(dict(row, section=section) for row in rejected)
         heights = {level: {"height_m": h, "source": "elevation", "sheets": sorted(data["sheets"][level])}
                    for level, h in storeys.items()}
-        sections[section] = {"elevations": elevations, "heights": heights, "uncertain": sorted(uncertain)}
+        sections[section] = {"elevations": elevations, "heights": heights, "uncertain": sorted(uncertain),
+                             **({"chains": data["chains"]} if data["chains"] else {})}
     for area, rows in section_rows.items():
         target = sections.setdefault(area, {"elevations": {}, "heights": {}})
         values = defaultdict(Counter)
