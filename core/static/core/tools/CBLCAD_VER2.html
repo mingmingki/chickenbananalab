@@ -174,7 +174,7 @@
   window.CBL_NATIVE_FILE_STATUS_V1=window.CBL_NATIVE_FILE_STATUS_V1||{staleHandleRecoveryCount:0,staleHandleRecovered:false,createWritableErrorName:null};
   function free(){return !!(window.CBL_CAD_RUNTIME_CONFIG&&window.CBL_CAD_RUNTIME_CONFIG.freeDwgLocal===true);}
   function clean(v){var s=String(v||'').trim().replace(/[\\/:*?"<>|]/g,'_').replace(/\s+/g,' ').trim();while(/\.(dwg|wcd|dxf)$/i.test(s))s=s.replace(/\.(dwg|wcd|dxf)$/i,'').trim();if(!s||/^(untitled|drawing)$/i.test(s))return '';return s+'.dwg';}
-  function current(){return clean(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||window.CBLCAD_V29_ORIGINAL_FILE_NAME||'')||'ABCHICKEND_CAD.dwg';}
+  function current(){return clean(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||window.CBLCAD_V29_ORIGINAL_FILE_NAME||'')||'ABCHICKEND_BIMCAD.dwg';}
   function close(){var m=document.getElementById('cblFreeDwgSaveAsModalV1');if(m)m.remove();window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.dialogOpened=false;}
   function open(gestureEvent){
     if(!free()||window.CBL_FREE_DWG_SAVE_AS_STATUS_V1.saveStarted)return false;
@@ -245,7 +245,7 @@
   function cleanName(value){
     var s=String(value||'').trim().replace(/[\\/:*?"<>|]/g,'_').replace(/\s+/g,' ').trim();
     while(/\.(dwg|wcd|dxf)$/i.test(s))s=s.replace(/\.(dwg|wcd|dxf)$/i,'').trim();
-    if(!s||/^(untitled|untitled\.wcd|drawing)$/i.test(s))s='ABCHICKEND CAD';
+    if(!s||/^(untitled|untitled\.wcd|drawing)$/i.test(s))s='ABCHICKEND BIMCAD';
     return s+'.dwg';
   }
   function currentName(){return cleanName(window.CBL_FREE_DWG_CURRENT_FILENAME||window.CBLCAD_V29_LAST_DWG_FILE_NAME||window.CBLCAD_V29_ORIGINAL_FILE_NAME||window.curFile||'');}
@@ -488,7 +488,7 @@
 
 
 
-<meta charset="UTF-8"><title>ABCHICKEND CAD</title>
+<meta charset="UTF-8"><title>ABCHICKEND BIMCAD</title>
 <style>
 
 :root{--bg:#0b0d12;--sf:#12151f;--pn:#181c28;--br:#232b3e;--ac:#3b82f6;--a2:#06b6d4;
@@ -817,7 +817,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 <!-- CBL_CAD_WORKSPACE_BASE_V1_CSS_START -->
 <style id="cbl-cad-workspace-base-v1-css">
   /*
-    ABCHICKEND CAD 내부 화면 안정화 V1
+    ABCHICKEND BIMCAD 내부 화면 안정화 V1
     - CAD 화면 높이 안정화
     - 하단 로그/콘솔 과확장 방지
     - 모바일 깨짐 완화
@@ -1339,6 +1339,7 @@ canvas,
   <symbol id="cbl-icon-mass-roof" viewBox="0 0 24 24"><path d="M2.500 13 8 5l13 3.500-5.500 8.500z"/><path d="M4 13.500V19l11.500 3v-5M15.500 22l4-4v-7"/></symbol>
   <symbol id="cbl-icon-mass-paint" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M12 4 9.500 1.500M5 11h14"/><path d="M20.500 15c1 1.600 1.500 2.500 1.500 3.300a1.500 1.500 0 0 1-3 0c0-.8.500-1.700 1.500-3.300z"/></symbol>
   <symbol id="cbl-icon-sheets3d" viewBox="0 0 24 24"><path d="M3 15.500 12 20l9-4.500L12 11z"/><path d="M4 12.500V4l8-2v6.500"/><path d="M6.300 9.500V6.300L9.500 5.500v3.200z"/></symbol>
+  <symbol id="cbl-icon-mass-auto" viewBox="0 0 24 24"><path d="M4 21V9.500L11 6v15M4 21h7M6.500 12.500h2M6.500 16h2"/><path d="M11 10l6 2.500V21h-6"/><path d="M18 2.500l.9 2.100 2.100.9-2.100.9-.9 2.100-.9-2.100-2.100-.9 2.100-.9z"/></symbol>
   <symbol id="cbl-icon-view3d" viewBox="0 0 24 24"><path d="M12 7l5 2.500v5L12 17l-5-2.500v-5z"/><path d="M7 9.500l5 2.500 5-2.500M12 12v5"/><path d="M3 7c2-3 5-4.500 9-4.500M21 17c-2 3-5 4.500-9 4.500M10 1l2.500 1.500L11 5M14 23l-2.500-1.500L13 19"/></symbol>
   <symbol id="cbl-icon-offset-command" viewBox="0 0 24 24"><path d="M5 6h10v10H5zM9 10h10v10H9zM15 8h5M18 5v6"/></symbol>
   <symbol id="cbl-icon-copy-command" viewBox="0 0 24 24"><rect x="4" y="4" width="9" height="9"/><rect x="11" y="11" width="9" height="9"/><path d="M13 6h5v5"/></symbol>
@@ -1436,7 +1437,7 @@ canvas,
 </script>
 <!-- TITLEBAR -->
 <div class="tb">
- <div class="logo">ABCHICKEND CAD</div><div class="tbx"></div>
+ <div class="logo">ABCHICKEND BIMCAD</div><div class="tbx"></div>
  <button class="tbn" onclick="doUndo()" title="Ctrl+Z">&#8617; 취소</button>
  <button class="tbn" onclick="doRedo()" title="Ctrl+Y">&#8618; 재실행</button>
  <div class="tbx"></div>
@@ -1621,6 +1622,7 @@ canvas,
    <div class="rg"><div class="rgb"><button class="rl" type="button" data-tool="view3d" onclick="cblEditV2.start('3DO')" title="그린 솔리드를 돌려 가며 봅니다"><span class="ic"></span>3D 보기</button><button class="rl" type="button" data-tool="solidpull" onclick="cblEditV2.start('PP')" title="3D 화면에서 면이나 닫힌 도형을 끌어 올리고 밀어 넣습니다"><span class="ic"></span>밀고 당기기</button></div><div class="rgl">보기</div></div>
    <div class="rg"><div class="rgb"><button class="rl" type="button" data-tool="solidinfo" onclick="cblEditV2.start('INFO')" title="고른 솔리드에 부재·이름·재료 같은 정보를 적습니다"><span class="ic"></span>정보 입력</button><button class="rl" type="button" data-tool="solidtable" onclick="cblEditV2.start('QT')" title="솔리드의 개수·부피·넓이를 부재와 재료별로 더합니다"><span class="ic"></span>물량표</button></div><div class="rgl">정보</div></div>
    <div class="rg"><div class="rgb cbl-edit-grid">
+    <button class="rl" type="button" data-tool="mass-auto" onclick="cblEditV2.start('AM')" title="도면에서 평면도·입면도를 찾아 벽·기둥·슬래브·창호를 지붕까지 한 번에 세웁니다"><span class="ic"></span>자동 모델링<span class="kk">AM</span></button>
     <button class="rl" type="button" data-tool="sheets3d" onclick="cblEditV2.start('SHEETS')" title="평면도·입면도·단면도를 3D 화면의 제자리에 놓습니다"><span class="ic"></span>도면 놓기<span class="kk">SHEETS</span></button>
     <button class="rl" type="button" data-tool="solidextrude" onclick="cblEditV2.start('RISE')" title="도면의 벽·기둥 선을 레이어째로 한꺼번에 3D로 세웁니다"><span class="ic"></span>도면 세우기<span class="kk">RISE</span></button>
     <button class="rl" type="button" data-tool="mass-wall" onclick="cblEditV2.start('WALL')" title="3D 화면에서 이어서 누르면 두께와 높이가 있는 벽이 됩니다"><span class="ic"></span>벽<span class="kk">WALL</span></button>
@@ -2053,7 +2055,7 @@ function cblTextInkV1(color,g){
      <button class="fmfmtb" onclick="hideModal('openModal');fileOpen()">
       <span class="fi cbl-icon-only" data-cbl-command-key="file-new"></span>
       <span class="fn">WCD 파일</span>
-      <span class="fd">.wcd (ABCHICKEND CAD)</span>
+      <span class="fd">.wcd (ABCHICKEND BIMCAD)</span>
      </button>
      <button class="fmfmtb" onclick="hideModal('openModal');fileOpenDXF()">
       <span class="fi cbl-icon-only" data-cbl-command-key="file-open"></span>
@@ -7084,7 +7086,7 @@ function doPrint(){
   var u=cvs.toDataURL('image/png');
   var pw=window.open('','_blank');
   if(!pw){alert('팝업 허용 필요');return;}
-  pw.document.write('<html><head><title>ABCHICKEND CAD</title><style>@page{margin:0;size:'+paper.w+'px '+paper.h+'px}body{margin:0}img{width:100%;height:auto}</s'+'tyle></head><body><img src="'+u+'" onload="window.print()"/></bo'+'dy></html>');
+  pw.document.write('<html><head><title>ABCHICKEND BIMCAD</title><style>@page{margin:0;size:'+paper.w+'px '+paper.h+'px}body{margin:0}img{width:100%;height:auto}</s'+'tyle></head><body><img src="'+u+'" onload="window.print()"/></bo'+'dy></html>');
   pw.document.close();hideModal('printModal');return;
  }
  var mnX2,mnY2,mxX2,mxY2,cw,ch;
@@ -7126,11 +7128,11 @@ function doPrint(){
  });
  // 정보 스탬프
  ox.restore();ox.fillStyle='#666';ox.font='11px Arial';
- ox.fillText('ABCHICKEND CAD 1:'+(1/drawSc).toFixed(0)+' '+new Date().toLocaleDateString('ko-KR'),mg,ph2-mg/2);
+ ox.fillText('ABCHICKEND BIMCAD 1:'+(1/drawSc).toFixed(0)+' '+new Date().toLocaleDateString('ko-KR'),mg,ph2-mg/2);
  var pu=oc.toDataURL('image/png');
  var pwin=window.open('','_blank');
  if(!pwin){alert('팝업을 허용하세요');return;}
- pwin.document.write('<html><head><title>인쇄 - ABCHICKEND CAD</title><style>@page{margin:0;size:'+pw2+'px '+ph2+'px}body{margin:0}img{width:100%;height:auto;display:block}</s'+'tyle></head><body><img src="'+pu+'" onload="setTimeout(function(){window.print();},300)"/></bo'+'dy></html>');
+ pwin.document.write('<html><head><title>인쇄 - ABCHICKEND BIMCAD</title><style>@page{margin:0;size:'+pw2+'px '+ph2+'px}body{margin:0}img{width:100%;height:auto;display:block}</s'+'tyle></head><body><img src="'+pu+'" onload="setTimeout(function(){window.print();},300)"/></bo'+'dy></html>');
  pwin.document.close();hideModal('printModal');_prWinPt1=null;_prWinPt2=null;requestCadRenderV1();
 }
 
@@ -8700,7 +8702,7 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
 
  function serializeJSON(){
   var data = {
-   app: 'ABCHICKEND CAD',
+   app: 'ABCHICKEND BIMCAD',
    version: 'beta-v2_55-box-v1',
    savedAt: new Date().toISOString(),
    name: safeName(getBaseName(), 'wcd'),
@@ -9361,7 +9363,7 @@ setHint('V선택 L선 PL폴리 C원 REC사각 CO복사 MI미러 RO회전 E삭제
     var hh = String(d.getHours()).padStart(2, "0");
     var mi = String(d.getMinutes()).padStart(2, "0");
     var ss = String(d.getSeconds()).padStart(2, "0");
-    return "ABCHICKEND_CAD_" + yyyy + mm + dd + "_" + hh + mi + ss + ".dwg";
+    return "ABCHICKEND_BIMCAD_" + yyyy + mm + dd + "_" + hh + mi + ss + ".dwg";
   }
 
   function ensureDwgName(name) {
@@ -24255,7 +24257,7 @@ function drawText(ctx, affine, matrix, ent, insertLayer, blockLayer, dimensionEn
     }
 
     // A linear or aligned DIMENSION whose block is missing (older
-    // ABCHICKEND CAD saves wrote none) from its definition points: extension
+    // ABCHICKEND BIMCAD saves wrote none) from its definition points: extension
     // lines, dimension line, arrowheads and the measured value.
     function cblDimensionFromPointsV2(p){
       var f = function(c){ var v = Number(first(p, c, NaN)); return Number.isFinite(v) ? v : NaN; };
@@ -36409,7 +36411,7 @@ window.cblSnapResidueGateStatusV12 = function(){
       pg.font = Math.max(9,2.5*placement.pxPerMm) + 'px Arial,sans-serif';
       pg.textBaseline = 'bottom';
       pg.fillText(
-        'ABCHICKEND CAD · 1:' + Math.round(placement.actualRatio) + ' · ' +
+        'ABCHICKEND BIMCAD · 1:' + Math.round(placement.actualRatio) + ' · ' +
         new Date().toLocaleDateString('ko-KR'),
         placement.marginPx,
         heightPx-Math.max(2,placement.marginPx*0.18)
@@ -36610,7 +36612,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     var wmm = result.paper.w;
     var hmm = result.paper.h;
     var html = '<!doctype html><html><head><meta charset="utf-8">' +
-      '<title>인쇄 - ABCHICKEND CAD</title>' +
+      '<title>인쇄 - ABCHICKEND BIMCAD</title>' +
       '<style>' +
       '@page{size:' + wmm + 'mm ' + hmm + 'mm;margin:0}' +
       'html,body{margin:0;padding:0;width:' + wmm + 'mm;height:' + hmm + 'mm;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center}' +
@@ -38393,7 +38395,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   var M={
     'file-new':'file-new','file-open':'file-open','file-save':'file-save','file-save-as':'file-save-as','file-export':'file-export','file-print':'file-print','print-frames':'print-frames',
     'select':'command-select','draw-line':'draw-line','draw-polyline':'draw-polyline','draw-rectangle':'draw-rectangle','draw-circle':'draw-circle','draw-arc':'draw-arc','fillet':'fillet','draw-hatch':'draw-hatch','draw-text':'draw-text',
-    'solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','view3d':'view3d','dim-radius':'dim-radius','dim-diameter':'dim-diameter','dim-continue':'dim-continue','draw-polygon':'draw-polygon','draw-ellipse':'draw-ellipse','draw-hatch':'draw-hatch','draw-spline':'draw-spline','draw-leader':'draw-leader','draw-point':'draw-point','draw-revcloud':'draw-revcloud','draw-boundary':'draw-boundary','stretch':'stretch','array':'array','chamfer':'chamfer','break':'break','join':'join','match-properties':'match-properties',
+    'solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','mass-auto':'mass-auto','view3d':'view3d','dim-radius':'dim-radius','dim-diameter':'dim-diameter','dim-continue':'dim-continue','draw-polygon':'draw-polygon','draw-ellipse':'draw-ellipse','draw-hatch':'draw-hatch','draw-spline':'draw-spline','draw-leader':'draw-leader','draw-point':'draw-point','draw-revcloud':'draw-revcloud','draw-boundary':'draw-boundary','stretch':'stretch','array':'array','chamfer':'chamfer','break':'break','join':'join','match-properties':'match-properties',
     'select-similar':'select-similar','select-by':'select-by','find-text':'find-text','extend':'extend','trim':'trim','offset':'offset-command','move':'move-command','copy':'copy-command','rotate':'rotate-command','mirror':'mirror-command','scale':'scale-command','area':'area-command','distance':'distance-command','angle':'angle-command',
     'undo':'undo','redo':'redo','duplicate':'duplicate','delete':'trash','group-create':'group-create','group-ungroup':'group-ungroup','order-front':'order-front','order-back':'order-back',
     'align-left':'align-left','align-center-horizontal':'align-center-horizontal','align-right':'align-right','align-top':'align-top','align-center-vertical':'align-center-vertical','align-bottom':'align-bottom','distribute-horizontal':'distribute-horizontal','distribute-vertical':'distribute-vertical','distribute-grid':'distribute-grid',
@@ -38405,7 +38407,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     'font':'font','search':'search','refresh':'refresh','close':'close','confirm':'confirm','apply':'apply','apply-selected':'apply-selected','apply-all':'apply-all','reset':'reset','settings':'settings','calc':'calc'
   };
   window.CBL_CAD_ICON_MANIFEST_V2=M;
-  var toolMap={similar:'select-similar',pickby:'select-by',findtext:'find-text',select:'select',line:'draw-line',polyline:'draw-polyline',rect:'draw-rectangle',circle:'draw-circle',arc:'draw-arc',text:'draw-text',dimlinear:'dim-linear',dimaligned:'dim-aligned',dimangle2:'dim-angular','solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','view3d':'view3d',dimradius:'dim-radius',dimdiameter:'dim-diameter',dimcontinue:'dim-continue',dimbaseline:'dim-continue',polygon:'draw-polygon',ellipse:'draw-ellipse',hatch:'draw-hatch',hatchedit:'draw-hatch',textedit:'draw-text',spline:'draw-spline',leader:'draw-leader',point:'draw-point',revcloud:'draw-revcloud',boundary:'draw-boundary',move:'move',copy:'copy',mirror:'mirror',rotate:'rotate',scale:'scale',offset:'offset',trim:'trim',extend:'extend',fillet:'fillet',chamfer:'chamfer',stretch:'stretch',array:'array','break':'break',join:'join',matchprop:'match-properties',explode:'block-explode',distance:'distance',cblarea:'area',cadgrid:'view-grid',del:'delete',zoomfit:'view-fit',snap:'view-snap'};
+  var toolMap={similar:'select-similar',pickby:'select-by',findtext:'find-text',select:'select',line:'draw-line',polyline:'draw-polyline',rect:'draw-rectangle',circle:'draw-circle',arc:'draw-arc',text:'draw-text',dimlinear:'dim-linear',dimaligned:'dim-aligned',dimangle2:'dim-angular','solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','mass-auto':'mass-auto','view3d':'view3d',dimradius:'dim-radius',dimdiameter:'dim-diameter',dimcontinue:'dim-continue',dimbaseline:'dim-continue',polygon:'draw-polygon',ellipse:'draw-ellipse',hatch:'draw-hatch',hatchedit:'draw-hatch',textedit:'draw-text',spline:'draw-spline',leader:'draw-leader',point:'draw-point',revcloud:'draw-revcloud',boundary:'draw-boundary',move:'move',copy:'copy',mirror:'mirror',rotate:'rotate',scale:'scale',offset:'offset',trim:'trim',extend:'extend',fillet:'fillet',chamfer:'chamfer',stretch:'stretch',array:'array','break':'break',join:'join',matchprop:'match-properties',explode:'block-explode',distance:'distance',cblarea:'area',cadgrid:'view-grid',del:'delete',zoomfit:'view-fit',snap:'view-snap'};
   var exact={
     'fileNew()':'file-new','showOpenModal()':'file-open','showPrintModal()':'file-print','cblPrintFramesV1()':'print-frames','showSaveAsModal()':'file-save-as','doUndo()':'undo','doRedo()':'redo','dupSel()':'duplicate','delSel()':'delete','startCopy()':'copy','startMirror()':'mirror','rotateDialog()':'rotate','scaleDialog()':'scale','offsetDialog()':'offset','groupSel()':'group-create','ungroupSel()':'group-ungroup','orderSel(\'front\')':'order-front','orderSel(\'back\')':'order-back','toggleSnap()':'view-snap','toggleOrtho()':'view-ortho','toggleGrid()':'view-grid','zoomFit()':'view-fit','resetView()':'view-home','layon()':'layer-all-on','layoff()':'layer-off','layiso()':'layer-isolate','layuniso()':'layer-unisolate','laylck()':'layer-lock','layulk()':'layer-unlock','laymch()':'layer-match','addLayer()':'layer-add','deleteLayer()':'layer-delete','makeBlock()':'block-create','showBlockBrowser()':'search','startInsert()':'block-insert','cblEditV2.start(\'X\')':'block-explode','xAttach()':'xref-attach','xOverlay()':'xref-overlay','xReload()':'xref-reload','xDetach()':'xref-detach','xBind()':'xref-bind','xToggleAll()':'xref-visibility','applyDimStyleToSel()':'apply-selected','applyDimStyleToAll()':'apply-all','resetDimStyle()':'reset','saveDimStylePreset()':'dim-style','cblAreaMeasureV1Start()':'area'
   };
@@ -40129,7 +40131,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   // Save As of a new file.  options.unsaved marks them as not saved yet.
   window.cblFreeDwgDetachSourceV1=function(name,options){
     try { if (window.cblSheetViewV1) window.cblSheetViewV1.close(); } catch(e) {}
-    var dwgName=String(name||'ABCHICKEND CAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
+    var dwgName=String(name||'ABCHICKEND BIMCAD').replace(/^.*[\\\/]/,'').replace(/\.[^.]*$/,'')+'.dwg';
     window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;
     window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=[];window.CBL_FREE_DWG_SAVE_BLOCKED_V1=null;
     window.CBL_FREE_DWG_SAVE_BASELINE_METADATA_V1=null;window.CBL_FREE_DWG_CURRENT_BUFFER_V1=null;window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
@@ -41350,11 +41352,11 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(requested)return requested;
     var persisted=safeName(window.CBL_FREE_DWG_CURRENT_FILENAME||'');
     if(persisted)return persisted;
-    return 'ABCHICKEND_CAD.dwg';
+    return 'ABCHICKEND_BIMCAD.dwg';
   }
   function prepareHttpDwgDownloadV1(downloadUrl,filename,size){
     if(!/^\/api\/cblcad\/free-dwg-download\//.test(String(downloadUrl||'')))throw new Error('유효하지 않은 DWG 다운로드 주소입니다.');
-    var finalName=safeName(filename||'ABCHICKEND_CAD.dwg');
+    var finalName=safeName(filename||'ABCHICKEND_BIMCAD.dwg');
     var oldFrame=document.getElementById('cblDwgDownloadFrameV1');if(oldFrame)oldFrame.remove();
     var frame=document.createElement('iframe');frame.id='cblDwgDownloadFrameV1';frame.name='cblDwgDownloadFrameV1';frame.title='DWG 다운로드';frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;opacity:0;pointer-events:none';
     document.body.appendChild(frame);
@@ -41492,9 +41494,9 @@ window.cblSnapResidueGateStatusV12 = function(){
     var bytes=result.bytes instanceof Uint8Array?result.bytes:(result.bytes?new Uint8Array(result.bytes):null);
     if(bytes&&bytes.length&&String.fromCharCode.apply(null,Array.prototype.slice.call(bytes,0,6))!=='AC1018')throw new Error('저장 확정 대상이 AC1018이 아닙니다.');
     var handle=result.handle||window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1||window.CBL_FREE_DWG_NATIVE_FILE_HANDLE||null;
-    var filename=safeName(result.filename||((handle&&handle.name)||window.CBL_FREE_DWG_CURRENT_FILENAME||'ABCHICKEND_CAD.dwg'));
+    var filename=safeName(result.filename||((handle&&handle.name)||window.CBL_FREE_DWG_CURRENT_FILENAME||'ABCHICKEND_BIMCAD.dwg'));
     if(handle&&handle.name)filename=safeName(handle.name)||filename;
-    if(!filename)filename='ABCHICKEND_CAD.dwg';
+    if(!filename)filename='ABCHICKEND_BIMCAD.dwg';
     var modelShapes=spaceListV1()[0].shapes,committedShapes=Array.isArray(result.shapes)?result.shapes:(Array.isArray(modelShapes)?modelShapes:null);
     if(!committedShapes)throw new Error('저장 기준 모델이 없어 저장 상태를 확정할 수 없습니다.');
     if(window.CBL_ACADSHARP_FULL_DXF_ACTIVE===true&&!committedShapes.length&&result.allowEmpty!==true)throw new Error('저장 기준 모델이 없어 저장 상태를 확정할 수 없습니다.');
@@ -41810,7 +41812,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     if(window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1){notifySaveFailureV1('파일 저장은 완료됐지만 편집 상태 동기화 실패—파일을 다시 여십시오');return false;}
     if(window.CBL_FREE_DWG_SAVE_BLOCKED_V1){notifySaveFailureV1(String(window.CBL_FREE_DWG_SAVE_BLOCKED_V1));return false;}
     if(freeDwgSaveInFlightV1)return false;
-    var base=safeName(String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_CAD.dwg')).replace(/\.[^.]*$/,'')||'ABCHICKEND CAD';
+    var base=safeName(String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_BIMCAD.dwg')).replace(/\.[^.]*$/,'')||'ABCHICKEND BIMCAD';
     freeDwgSaveInFlightV1=true;
     try{
       var pack=buildOps();
@@ -41930,7 +41932,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     closeDialog();
     if(!document.getElementById('cblFreeBrowserLifecycleStyleV1')){var st=document.createElement('style');st.id='cblFreeBrowserLifecycleStyleV1';st.textContent='.cbl-life-backdrop{position:fixed;inset:0;z-index:2147483001;background:rgba(2,8,20,.58);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#e5edf8}.cbl-life-card{width:min(500px,100%);background:#111827;border:1px solid #334155;border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.45)}.cbl-life-head{display:flex;gap:12px;align-items:flex-start}.cbl-life-icon{width:34px;height:34px;flex:0 0 34px;color:#7da8ef}.cbl-life-title{margin:0;font-size:19px;line-height:1.25}.cbl-life-copy{margin:8px 0 4px;color:#b7c5d8}.cbl-life-file{margin:0 0 20px;color:#aabbd2;overflow-wrap:anywhere}.cbl-life-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.cbl-life-actions button{min-height:40px;padding:0 14px;border:1px solid #475569;border-radius:9px;background:#24344d;color:#e5edf8;cursor:pointer}.cbl-life-actions button[data-cbl-life="save"]{background:#315f9e;border-color:#4d83cd}.cbl-life-actions button:hover{background:#38516f}.cbl-life-actions button[data-cbl-life="discard"]:hover{background:#74414a}.cbl-life-actions button:focus-visible{outline:2px solid #8ebcff;outline-offset:2px}@media(max-width:560px){.cbl-life-card{padding:20px}.cbl-life-actions{display:grid;grid-template-columns:1fr}.cbl-life-actions button{width:100%}}';document.head.appendChild(st);}
     var d=document.createElement('div');d.id='cblFreeBrowserLifecycleDialogV1';d.className='cbl-life-backdrop';
-    d.innerHTML='<div class="cbl-life-card" role="dialog" aria-modal="true" aria-labelledby="cblLifeTitleV1"><div class="cbl-life-head"><svg class="cbl-life-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.8 7.5 12 12l8.2-4.5L12 3Z"/><path d="m5.8 12.2 6.2 3.4 6.2-3.4M5.8 16.3l6.2 3.4 6.2-3.4"/></svg><div><h3 id="cblLifeTitleV1" class="cbl-life-title">변경된 도면</h3><p class="cbl-life-copy">현재 도면에 저장되지 않은 변경 사항이 있습니다.</p><p class="cbl-life-file">현재 파일: '+String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_CAD.dwg').replace(/[&<>"']/g,'')+'</p></div></div><div class="cbl-life-actions"><button type="button" data-cbl-life="cancel">취소</button><button type="button" data-cbl-life="discard">저장하지 않고 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button><button type="button" data-cbl-life="save">저장 후 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button></div></div>';
+    d.innerHTML='<div class="cbl-life-card" role="dialog" aria-modal="true" aria-labelledby="cblLifeTitleV1"><div class="cbl-life-head"><svg class="cbl-life-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.8 7.5 12 12l8.2-4.5L12 3Z"/><path d="m5.8 12.2 6.2 3.4 6.2-3.4M5.8 16.3l6.2 3.4 6.2-3.4"/></svg><div><h3 id="cblLifeTitleV1" class="cbl-life-title">변경된 도면</h3><p class="cbl-life-copy">현재 도면에 저장되지 않은 변경 사항이 있습니다.</p><p class="cbl-life-file">현재 파일: '+String(window.CBL_FREE_DWG_CURRENT_FILENAME||window.curFile||'ABCHICKEND_BIMCAD.dwg').replace(/[&<>"']/g,'')+'</p></div></div><div class="cbl-life-actions"><button type="button" data-cbl-life="cancel">취소</button><button type="button" data-cbl-life="discard">저장하지 않고 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button><button type="button" data-cbl-life="save">저장 후 '+(kind==='new'?'새 파일':kind==='close'?'닫기':'열기')+'</button></div></div>';
     document.body.appendChild(d);
     var buttons=d.querySelectorAll('button');if(buttons.length)buttons[0].focus();
     d.addEventListener('click',async function(ev){
@@ -41960,8 +41962,8 @@ window.cblSnapResidueGateStatusV12 = function(){
     try{window.layers=[{id:1,name:'0',color:'#ffffff',visible:true,locked:false,lineType:'Continuous',lineWidth:0.25}];layers=window.layers;window.actLay=1;actLay=1;}catch(e){}
     try{window.blocks={};blocks=window.blocks;}catch(e){}
     window.CBL_FREE_DWG_OPENED_FILE_V1=null;window.CBL_FREE_DWG_OPENED_SHAPES_V1=null;
-    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_CAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
-    try{curFile='ABCHICKEND_CAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
+    window.CBL_CAD_TEXT_STYLES_V1={};window.CBL_FREE_DWG_ORIGINAL_SHAPES=[];window.CBL_FREE_DWG_ORIGINAL_LAYER_PROPS_V1={};window.CBL_FREE_DWG_LINETYPES_V1=null;window.CBL_FREE_DWG_BLOCK_NAMES_V1=null;window.CBL_FREE_DWG_SIDE_V1=null;window.cblOwnBlocksV1={};window.CBL_FREE_DWG_BLOCK_SHAPES_V1=null;window.CBL_FREE_DWG_SHEETS_V1=window.cblNewSheetsV1?window.cblNewSheetsV1():null;window.CBL_FREE_DWG_XREFS_V1=null;window.CBL_FREE_DWG_DELETED_LAYERS_V1=null;window.CBL_DIM_TEXT_HEIGHT_V1=null;window.CBL_FREE_DWG_SAVE_STATE_SYNC_FAILED_V1=false;window.CBL_FREE_DWG_ORIGINAL_SOURCE_HANDLES={};window.CBL_FREE_DWG_ORIGINAL_LAYER_NAMES=['0'];window.CBL_FREE_DWG_SAVED_REVISION_V1=typeof window.cblComputeDocumentRevisionV1==='function'?window.cblComputeDocumentRevisionV1():null;window.CBL_FREE_DWG_DIRTY=false;window.CBLCAD_V29_LAST_DWG_FILE=null;window.CBLCAD_V29_LAST_DWG_FILE_NAME='ABCHICKEND_BIMCAD.dwg';window.CBL_FREE_DWG_CURRENT_FILENAME='ABCHICKEND_BIMCAD.dwg';window.CBL_FREE_DWG_NATIVE_FILE_HANDLE=null;window.CBL_NATIVE_DWG_CURRENT_HANDLE_V1=null;window.CBL_FREE_DWG_LOCAL_FILE_TOKEN=null;window.CBLCAD_V29_SESSION_ID=null;window.CBLCAD_V29_BASE_SHAPE_COUNT=0;window.CBLCAD_FREE_DWG_LOCAL_DOCUMENT={loaded:true,mode:'blank',baseline_count:0,primitive_count:0,shapes:0};
+    try{curFile='ABCHICKEND_BIMCAD.dwg';}catch(e){}try{if(typeof saveH==='function')saveH();if(typeof updUI==='function')updUI();if(typeof updLayers==='function')updLayers();if(typeof updBlkList==='function')updBlkList();if(typeof requestCadRenderV1==='function')requestCadRenderV1();}catch(e){status.lastError=String(e&&e.message||e);}
     status.lastCommand='new';return true;
   }
   function newNow(ev){return resetNew();}
@@ -42070,7 +42072,7 @@ window.cblSnapResidueGateStatusV12 = function(){
 <div id="cblMobilePcNoticeV1" role="dialog" aria-modal="true" aria-labelledby="cblMobilePcNoticeTitleV1">
   <div class="cbl-mobile-pc-notice-box">
     <h2 id="cblMobilePcNoticeTitleV1">PC에서 이용해 주세요</h2>
-    <p>ABCHICKEND CAD는 마우스와 키보드를 쓰는 PC 화면에 맞춰 만들어졌어요. 휴대폰에서는 화면이 작아 도면 작업이 어렵습니다.</p>
+    <p>ABCHICKEND BIMCAD는 마우스와 키보드를 쓰는 PC 화면에 맞춰 만들어졌어요. 휴대폰에서는 화면이 작아 도면 작업이 어렵습니다.</p>
     <button type="button" id="cblMobilePcNoticeContinueV1">그래도 계속하기</button>
   </div>
 </div>
@@ -42833,6 +42835,22 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 #cblFromQuantityV1 button.go{background:#1d4ed8;border-color:#3b82f6;font-weight:700}
 #cblFromQuantityV1 button:disabled{opacity:.45;cursor:default}
 #cblFromQuantityV1 :is(button,select,input):focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+#cblView3dV1 .R .c2{color:#ffd27a}
+#cblView3dV1 .R .e+.e{margin-left:2px}
+#cblView3dV1 .u .sw.pic{flex-direction:column;gap:2px;padding:3px 4px;font-size:12.5px;line-height:1.15}
+#cblView3dV1 .u .sw.pic u{width:44px;height:26px;border-radius:4px}
+#cblView3dV1 .v button.go,#cblView3dV1 .u button.go,#cblAutoCardV1 button.go{background:#1d4ed8;color:#fff;font-weight:700}
+#cblView3dV1 .v button.go{padding-left:9px;padding-right:9px;margin-left:4px}
+#cblView3dV1 button.go:hover,#cblAutoCardV1 button.go:hover{background:#2563eb}
+#cblView3dV1 .u .A{flex-direction:column;align-items:flex-start;border-color:#3b82f6}
+#cblView3dV1 .u .A span,#cblAutoCardV1 span{line-height:1.45}
+#cblView3dV1 .u .A{max-width:min(440px,100%)}
+#cblView3dV1 .A .q,#cblAutoCardV1 .q{color:#fcd9a0;overflow-wrap:anywhere}
+#cblView3dV1 .A label,#cblAutoCardV1 label{color:#a9b8d0;cursor:pointer}
+#cblAutoCardV1{position:absolute;right:14px;bottom:70px;z-index:40;max-width:min(340px,calc(100% - 28px));display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;background:#0f172a;border:1px solid #3b82f6;box-shadow:0 12px 34px rgba(0,0,0,.5);color:#e2e8f0;font-size:14px}
+#cblAutoCardV1 b{color:#ffd27a}
+#cblAutoCardV1 .e{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#cblAutoCardV1 button{font:inherit;padding:5px 10px;border:0;border-radius:7px;background:#1a2438;color:#dbe4f3;cursor:pointer}
 </style>
 <script id="CBL_SOLID_V1_SCRIPT">
 // CBL_SOLID_V1: solids made, joined and cut in the browser.
@@ -45427,8 +45445,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function skin(B,o){
     var m=K.mesh(B,48),at=B.at||[0,0,0],P=m.pos,out=[],i,d=[at[0]-o[0],at[1]-o[1],at[2]-o[2]];
     for(i=0;i<P.length;i+=9){
-      var t=[P[i]+d[0],P[i+1]+d[1],P[i+2]+d[2],P[i+3]+d[0],P[i+4]+d[1],P[i+5]+d[2],P[i+6]+d[0],P[i+7]+d[1],P[i+8]+d[2]],u=[t[3]-t[0],t[4]-t[1],t[5]-t[2]],v=[t[6]-t[0],t[7]-t[1],t[8]-t[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(n[0],n[1],n[2]);
-      if(l>0)out.push({t:t,n:[n[0]/l,n[1]/l,n[2]/l],a:l/2});
+      var f=m.face?m.face[i/9]:-1,t=[P[i]+d[0],P[i+1]+d[1],P[i+2]+d[2],P[i+3]+d[0],P[i+4]+d[1],P[i+5]+d[2],P[i+6]+d[0],P[i+7]+d[1],P[i+8]+d[2]],u=[t[3]-t[0],t[4]-t[1],t[5]-t[2]],v=[t[6]-t[0],t[7]-t[1],t[8]-t[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(n[0],n[1],n[2]);
+      if(l>0)out.push({t:t,n:[n[0]/l,n[1]/l,n[2]/l],a:l/2,f:f});
     }
     return out;
   }
@@ -45480,7 +45498,17 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       }
       out.get(q.s).f=f;yield 0.8+(i+1)/l.length*0.2;
     }
-    return{by:out,rough:rough,cut:cut};
+    // Finishes: the faces that one was laid on, but not where another solid lies against them.
+    var fin=new Map(),T=window.cblStuffV1;
+    for(i=0;i<l.length;i++){
+      q=l[i];if(!/\S/.test(get(q.s,'마감')))continue;var F=T.of(q.s);if(F.all&&!T.read(get(q.s,'마감')).some(function(x){return!x.at;}))F.all=null;var own=skin(q.B,o);
+      for(j=0;j<own.length;j++){
+        x=own[j];var m=T.onFace(F,x.f,x.n[2]);if(!m)continue;var left=x.a;q.at.forEach(function(w){(w.S||(w.S=skin(w.B,o))).forEach(function(y){if(y.n[0]*x.n[0]+y.n[1]*x.n[1]+y.n[2]*x.n[2]<-0.999)left-=shared(x,y,0.5*k);});});
+        var key2=m.name+'\u0001'+q.p,r2=fin.get(key2);if(!r2)fin.set(key2,r2={k:[m.name,q.p],a:0,list:[]});r2.a+=Math.max(0,left);if(r2.list[r2.list.length-1]!==q.s)r2.list.push(q.s);if(j%200===199)yield 0.99;
+      }
+      yield 0.99;
+    }
+    return{by:out,rough:rough,cut:cut,fin:Array.from(fin.values()).sort(function(a,b){return a.k[0].localeCompare(b.k[0],'ko')||b.a-a.a;})};
   }
   function stop(){if(work){clearTimeout(work.t);work=null;}}
   // done(result) when the drawing did not change meanwhile; tick(part) now and then.
@@ -45520,11 +45548,15 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     box.querySelector('.m').innerHTML=rows.length?'<table'+(wait&&part>=0?' class="w"':'')+'><thead><tr>'+h.map(function(x,i){return'<th'+(i<words?' class="l"':'')+'>'+esc(x)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r,i){
       return'<tr data-i="'+i+'" tabindex="0" title="누르면 이 솔리드들을 고릅니다">'+(byFloor?'<td class="l">'+(i&&rows[i-1].at===r.at?'':esc(r.floor))+'</td>':'')+'<td class="l">'+(esc(r.k[0])||'<i>안 적음</i>')+'</td>'+(byName?'<td class="l">'+(esc(r.k[1])||'<i>안 적음</i>')+'</td>':'')+'<td class="l">'+(esc(r.k[2])||'<i>안 적음</i>')+'</td>'+cells(r)+'</tr>';}).join('')+'</tbody><tfoot><tr><td class="l" colspan="'+words+'">합계</td>'+cells(t)+'</tr></tfoot></table>'
       :'<p>솔리드가 없습니다. 3D 화면에서 도형을 끌어 올리면 여기에 부피와 넓이가 나옵니다.</p>';
+    if(real&&real.fin.length&&rows.length){
+      var sum={};real.fin.forEach(function(r){sum[r.k[0]]=(sum[r.k[0]]||0)+r.a;});
+      box.querySelector('.m').insertAdjacentHTML('beforeend','<table class="fin"><thead><tr><th class="l">마감</th><th class="l">붙는 부재</th><th>넓이 '+(unit()?'m':esc(UNITS||''))+'²</th></tr></thead><tbody>'+real.fin.map(function(r,i){var first=!i||real.fin[i-1].k[0]!==r.k[0];return'<tr data-w="'+i+'" tabindex="0" title="누르면 이 마감이 있는 솔리드들을 고릅니다"><td class="l">'+(first?esc(r.k[0])+(real.fin.filter(function(o){return o.k[0]===r.k[0];}).length>1?' (모두 '+text(sum[r.k[0]],2)+')':''):'')+'</td><td class="l">'+(esc(r.k[1])||'<i>안 적음</i>')+'</td><td>'+text(r.a,2)+'</td></tr>';}).join('')+'</tbody></table>');
+    }
     foot();box.querySelector('[data-a=csv]').disabled=!rows.length||wait&&part>=0;
   }
   function foot(){
     var t='';if(!box)return;
-    if(rows.length)t=!clear?'솔리드끼리 겹친 곳은 빼지 않은 값입니다.':real?'겹친 곳은 기초, 슬래브, 기둥, 보, 벽 차례로 앞의 것에만 넣었습니다'+(real.cut?' (솔리드 '+real.cut+'개에서 뺌)':'')+'. 거푸집은 콘크리트 부재의 옆면과 밑면에서 서로 맞닿은 곳과 땅에 닿는 밑면을 뺀 넓이입니다.'+(real.rough?' 솔리드 '+real.rough+'개는 겹친 곳을 다 빼지 못했습니다.':''):part===-1?'겹친 곳을 계산하지 못했습니다. 빼지 않은 값입니다.':'겹친 곳과 거푸집을 계산하고 있습니다… '+Math.round((part||0)*100)+'%';
+    if(rows.length)t=!clear?'솔리드끼리 겹친 곳은 빼지 않은 값입니다.':real?'겹친 곳은 기초, 슬래브, 기둥, 보, 벽 차례로 앞의 것에만 넣었습니다'+(real.cut?' (솔리드 '+real.cut+'개에서 뺌)':'')+'. 거푸집은 콘크리트 부재의 옆면과 밑면에서 서로 맞닿은 곳과 땅에 닿는 밑면을 뺀 넓이입니다.'+(real.fin.length?' 마감 넓이는 다른 솔리드와 맞닿은 곳을 뺀 값입니다.':'')+(real.rough?' 솔리드 '+real.rough+'개는 겹친 곳을 다 빼지 못했습니다.':''):part===-1?'겹친 곳을 계산하지 못했습니다. 빼지 않은 값입니다.':'겹친 곳과 거푸집을 계산하고 있습니다… '+Math.round((part||0)*100)+'%';
     box.querySelector('.f').textContent=t+(rows.lost?' 모양을 읽지 못한 솔리드 '+rows.lost+'개는 빠졌습니다.':'');
   }
   function now(){var l='';try{l=layers.map(function(x){return x.visible===false?'-':'+';}).join('');}catch(e){}return[shapes,shapes.length,hist[hIdx],l];}
@@ -45532,7 +45564,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var cell=function(v){v=String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':/^[=+\-@]/.test(v)&&isNaN(v)?"'"+v:v;},n=function(v,p){return v===null?'':Math.round(amount(v,p)*1e6)/1e6;};
     function line(r){return[r.n,n(r.v,3)].concat(clear?[n(r.f,2)]:[],[n(r.s,2),n(r.u,2)]);}
     var out=[heads()].concat(rows.map(function(r){return(byFloor?[r.floor]:[]).concat([r.k[0]],byName?[r.k[1]]:[],[r.k[2]],line(r));}));
-    out.push((byFloor?['합계','']:['합계']).concat(byName?['']:[],[''],line(total(rows))));return'﻿'+out.map(function(r){return r.map(cell).join(',');}).join('\r\n')+'\r\n';
+    out.push((byFloor?['합계','']:['합계']).concat(byName?['']:[],[''],line(total(rows))));if(real&&real.fin.length){out.push([],['마감','붙는 부재','넓이 '+(unit()?'m':String(UNITS||''))+'²']);real.fin.forEach(function(r){out.push([r.k[0],r.k[1],n(r.a,2)]);});}return'﻿'+out.map(function(r){return r.map(cell).join(',');}).join('\r\n')+'\r\n';
   }
   function save(){
     var u=URL.createObjectURL(new Blob([csv()],{type:'text/csv;charset=utf-8'})),a=document.createElement('a'),f='도면';try{f=String(curFile||'').replace(/\.[^.]+$/,'')||f;}catch(e){}
@@ -45544,9 +45576,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     box.innerHTML='<div class="h"><b>물량표</b><label><input type="checkbox" data-k="floor"'+(byFloor?' checked':'')+'>층별로</label><label><input type="checkbox" data-k="name"'+(byName?' checked':'')+'>이름별로</label><label title="겹친 곳은 한 번만 세고 거푸집 넓이도 냅니다"><input type="checkbox" data-k="clear"'+(clear?' checked':'')+'>겹친 곳 빼기</label><button type="button" data-a="csv">엑셀용 파일로 저장</button>'+(window.cblCheckV1&&window.cblCheckV1.ready()?'<button type="button" data-a="check" title="수량산출이 센 값과 나란히 봅니다">수량산출과 비교</button>':'')+'<button type="button" data-a="close" aria-label="물량표 닫기">✕</button></div><div class="m"></div><div class="f"></div>';
     document.body.appendChild(box);
     ['mousedown','pointerdown','wheel','dblclick','contextmenu'].forEach(function(t){box.addEventListener(t,function(e){e.stopPropagation();});});
-    box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')close();else if(e.key==='Enter'&&e.target.dataset.i)pick(e.target);});
+    box.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape')close();else if(e.key==='Enter'&&(e.target.dataset.i||e.target.dataset.w))pick(e.target);});
     box.querySelector('.h').addEventListener('change',function(e){var k=e.target.dataset.k,v=e.target.checked;if(k==='name')byName=v;else if(k==='floor')byFloor=v;else clear=v;draw(k!=='clear'&&!!real);});
-    box.addEventListener('click',function(e){var b=e.target.closest('button'),r=e.target.closest('tr[data-i]');if(b&&b.dataset.a==='close')close();else if(b&&b.dataset.a==='csv')save();else if(b&&b.dataset.a==='check'){close();window.cblCheckV1.open();}else if(r)pick(r);});
+    box.addEventListener('click',function(e){var b=e.target.closest('button'),r=e.target.closest('tr[data-i],tr[data-w]');if(b&&b.dataset.a==='close')close();else if(b&&b.dataset.a==='csv')save();else if(b&&b.dataset.a==='check'){close();window.cblCheckV1.open();}else if(r)pick(r);});
     // Dragged by its head.
     var h=box.querySelector('.h'),from=null;
     h.addEventListener('pointerdown',function(e){if(e.target.closest('button,label'))return;var r=box.getBoundingClientRect();from=[e.clientX-r.left,e.clientY-r.top];h.setPointerCapture(e.pointerId);});
@@ -45555,12 +45587,180 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     draw();timer=setInterval(function(){if(document.hidden)return;var n=now();if(!shown||n.some(function(x,i){return x!==shown[i];}))draw();},500);
   }
   function pick(r){
-    var g=rows[+r.dataset.i];if(!g)return;var list=g.list.filter(function(s){return shapes.indexOf(s)>=0;});
+    var g=r.dataset.w?real&&real.fin[+r.dataset.w]:rows[+r.dataset.i];if(!g)return;var list=g.list.filter(function(s){return shapes.indexOf(s)>=0;});
     [].forEach.call(box.querySelectorAll('tr.on'),function(x){x.classList.remove('on');});r.classList.add('on');
     window.cblPropsV1.choose(list,(title(list[0])||'솔리드')+(list.length>1?' 등 '+list.length+'개':'')+'를 골랐습니다');
   }
   function close(){if(!box)return;stop();clearInterval(timer);box.remove();box=null;}
   window.cblInfoV1={PARTS:PARTS,STUFF:STUFF,of:of,get:get,put:put,title:title,names:names,more:more,read:read,sign:sign,clean:clean,count:count,csv:csv,table:open,closeTable:close,size:sizeOf,storeys:storeys,really:really};
+})();
+// CBL_STUFF_V1: how the materials of a building look.  Each has a small picture that is worked out here
+// (no file is loaded) and repeats without a seam, with the real size it stands for; and what is
+// written on a solid says which of them lies on which of its faces ([마감, '옆면 붉은벽돌, 윗면 잔디']).
+(function(){
+  'use strict';
+  var I=window.cblInfoV1,L=[],by={},FB=[];
+  // ---- noise that repeats ----
+  function rnd(i,j,s){var h=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(s||0,1274126177))|0;h=Math.imul(h^(h>>>13),1103515245);h=Math.imul(h^(h>>>16),1274126177);return((h^(h>>>15))>>>0)/4294967296;}
+  // Clouds from the size 1/from of the picture down to 1/to, each finer one fade times as strong.
+  function field(seed,NN,from,to,fade){
+    var a=new Float32Array(NN*NN),amp=1,lo=Infinity,hi=-Infinity,i;
+    for(var o=from;o<=to;o*=2,amp*=fade)for(var y=0;y<NN;y++){
+      var v=y/NN*o,j=v|0,fy=v-j;fy=fy*fy*(3-2*fy);
+      for(var x=0;x<NN;x++){var u=x/NN*o,k=u|0,fx=u-k;fx=fx*fx*(3-2*fx);var a0=rnd(k,j,seed+o),a1=rnd((k+1)%o,j,seed+o),b0=rnd(k,(j+1)%o,seed+o),b1=rnd((k+1)%o,(j+1)%o,seed+o);a[y*NN+x]+=amp*((a0+(a1-a0)*fx)*(1-fy)+(b0+(b1-b0)*fx)*fy);}
+    }
+    for(i=0;i<a.length;i++){if(a[i]<lo)lo=a[i];if(a[i]>hi)hi=a[i];}for(i=0;i<a.length;i++)a[i]=(a[i]-lo)/(hi-lo);return a;
+  }
+  // The noise k at a place; whole numbers of times across the picture keep it without a seam.
+  // 0, 1: clouds; 2, 3: grain; 4, 5: long soft waves.
+  function n(k,u,v){
+    var N=k===2||k===3?512:256,a=FB[k]||(FB[k]=k<2?field(k*977+13,N,4,128,0.58):k<4?field(k*977+13,N,32,256,0.9):field(k*977+13,N,3,12,0.45)),M=N-1,x=(u-Math.floor(u))*N,y=(v-Math.floor(v))*N,i=x|0,j=y|0,p=x-i,q=y-j,i1=(i+1)&M,j1=(j+1)&M;i&=M;j&=M;
+    return(a[j*N+i]*(1-p)+a[j*N+i1]*p)*(1-q)+(a[j1*N+i]*(1-p)+a[j1*N+i1]*p)*q;
+  }
+  function step(a,b,x){x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x);}
+  function put(o,c,k){o.r=c[0]*k;o.g=c[1]*k;o.b=c[2]*k;}
+  function over(o,c,t){o.r+=(c[0]-o.r)*t;o.g+=(c[1]-o.g)*t;o.b+=(c[2]-o.b)*t;}
+  // How far a place is from the joint of its stone, in mm, with the number of the stone.
+  function laid(u,v,size,cols,rows,shift,at){
+    var y=v*rows,r=Math.floor(y),x=u*cols+(r%2?shift:0),c=Math.floor(x);at.c=((c%cols)+cols)%cols;at.r=r;at.x=x-c;at.y=y-r;
+    var w=size[0]/cols,h=size[1]/rows;at.d=Math.min(at.x*w,(1-at.x)*w,at.y*h,(1-at.y)*h);return at;
+  }
+  function add(name,group,size,color,gloss,f,more){var m=Object.assign({name:name,group:group,size:size,color:color,gloss:gloss,f:f,i:L.length},more);L.push(m);by[name]=m;}
+  var P={};
+  function bricks(size,cols,rows,joint,tones,mortar,rough){
+    return function(u,v,o){
+      var b=laid(u,v,size,cols,rows,0.5,P),q=rnd(b.c,b.r,5),t=tones[Math.floor(q*tones.length)],g=n(0,u*3,v*3),f=n(3,u,v),e=step(joint/2-1,joint/2+2.5,b.d+(f-0.5)*2);
+      put(o,mortar,0.86+0.24*f);over(o,t.map(function(c){return c*(0.8+0.16*rnd(b.c,b.r,9)+0.28*(g*0.4+f*0.6));}),e);o.h=0.25+e*0.55+(f-0.5)*rough;
+    };
+  }
+  function concrete(panel){
+    return function(u,v,o){
+      var a=n(0,u,v),b=n(1,u*2,v*2),c=n(2,u,v),t=0.9+0.09*a+0.07*(b-0.5);put(o,[172,170,165],t);o.h=0.6+(b-0.5)*0.12;
+      var pore=step(0.86,0.95,c);over(o,[118,116,112],pore*0.55);o.h-=pore*0.18;
+      if(!panel)return;
+      // Two boards of 600 beside each other, 1200 high, with the holes of the ties.
+      var x=(u*2)%1*600,y=v*1200,d=Math.min(x,600-x,y,1200-y),g=1-step(1.5,5,d);over(o,[120,118,113],g*0.6);o.h-=g*0.35;
+      var r=Math.hypot(Math.min(Math.abs(x-150),Math.abs(x-450)),Math.min(Math.abs(y-300),Math.abs(y-900))),k=1-step(12,15,r);over(o,[74,72,70],k*0.85);o.h-=k*0.5;
+    };
+  }
+  function planks(size,rows,tones,gap){
+    return function(u,v,o){
+      var y=v*rows,r=Math.floor(y),s=Math.floor(rnd(r,3,7)*3)/3+0.17*(r%2),x=u+s,c=Math.floor(x),e=x-c,h=size[1]/rows,d=Math.min((y-r)*h,(1-y+r)*h,e*size[0],(1-e)*size[0]),t=tones[Math.floor(rnd(c%1,r,3)*tones.length)];
+      var g=n(0,u*1+rnd(r,1,1),v*rows*0.5*2/rows*rows/2+r*0.13),f=n(1,u*3,v*24),z=0.78+0.22*g+0.2*(f-0.4);put(o,t,z);var j=1-step(gap*0.4,gap,d);over(o,[52,38,26],j*0.75);o.h=0.7-j*0.5+(f-0.5)*0.1;
+    };
+  }
+  function flat(c,k,m){return function(u,v,o){var a=n(0,u,v),b=n(3,u,v);put(o,c,1-k+k*2*(a*0.3+b*0.7));o.h=0.5+(b-0.5)*k*4;};}
+  function slabs(size,cols,rows,joint,tones,line,grain,shift){
+    return function(u,v,o){var b=laid(u,v,size,cols,rows,shift||0,P),f=n(3,u,v),g=n(0,u*3+rnd(b.c,b.r,2),v*3+rnd(b.c,b.r,4)),t=tones[Math.floor(rnd(b.c,b.r,8)*tones.length)],e=step(joint/2-0.6,joint/2+1.4,b.d);put(o,line,0.95+0.1*f);over(o,t.map(function(c){return c*(1-grain/2+grain*(0.5*f+0.5*g));}),e);o.h=0.35+e*0.4+(f-0.5)*grain*0.2;};
+  }
+
+  // ---- the materials ----
+  // What a building is made of (these names are those of the field 재료).
+  add('철근콘크리트','콘크리트·블록',[1200,1200],'#b4bcc8',0.12,concrete(true));
+  add('무근콘크리트','콘크리트·블록',[1500,1500],'#949eab',0.06,concrete(false));
+  add('시멘트벽돌','콘크리트·블록',[800,804],'#b08968',0.03,bricks([800,804],4,12,10,[[150,147,141],[140,138,132],[160,156,149],[132,130,126]],[176,173,166],0.25));
+  add('콘크리트블록','콘크리트·블록',[800,800],'#8a94a3',0.03,bricks([800,800],2,4,10,[[152,151,148],[143,142,139],[161,160,156]],[128,126,122],0.45));
+  add('ALC블록','콘크리트·블록',[1200,1200],'#dcdcc8',0.04,bricks([1200,1200],2,4,4,[[224,222,210],[218,216,204],[229,227,216]],[190,188,178],0.2));
+  add('철골','금속·유리',[1000,1000],'#5b86b8',0.45,flat([104,120,138],0.06,7));
+  add('목재','나무',[2400,1200],'#cf9b56',0.18,planks([2400,1200],8,[[205,160,104],[193,146,90],[214,172,118],[184,138,86]],4));
+  add('단열재','콘크리트·블록',[1000,1000],'#f0b6c8',0.02,flat([240,184,200],0.08,17));
+  add('석고보드','칠·벽지',[1800,1800],'#e8e0cc',0.03,flat([232,226,212],0.03,9));
+  add('유리','금속·유리',[1000,1000],'#72c6ea',0.95,flat([150,196,206],0.01,2),{glass:true});
+  add('석재','돌·타일',[1800,1200],'#a59a86',0.35,slabs([1800,1200],2,2,5,[[178,172,162],[170,165,156],[186,180,170]],[96,92,86],0.34));
+  // What is put on it.
+  add('붉은벽돌','벽돌',[1600,1608],'#a4543c',0.04,bricks([1600,1608],8,24,10,[[160,77,54],[153,71,50],[167,84,59],[146,67,49],[162,80,57],[156,74,55],[151,73,51]],[186,180,168],0.35));
+  add('흰벽돌','벽돌',[1600,1608],'#e3dfd5',0.05,bricks([1600,1608],8,24,10,[[228,224,214],[220,215,204],[235,232,224]],[196,192,183],0.3));
+  add('검은벽돌','벽돌',[1600,1608],'#4b4a4c',0.06,bricks([1600,1608],8,24,10,[[76,75,77],[69,68,71],[82,80,82],[64,64,67]],[112,110,108],0.3));
+  add('고벽돌','벽돌',[1600,1608],'#b58a6c',0.02,bricks([1600,1608],8,24,14,[[184,132,100],[164,108,82],[198,156,124],[140,92,74],[206,176,150]],[204,196,182],0.6));
+  add('흰색페인트','칠·벽지',[2000,2000],'#f2f1ec',0.08,flat([240,239,234],0.015,13));
+  add('회색페인트','칠·벽지',[2000,2000],'#b9bcbf',0.08,flat([182,186,189],0.02,13));
+  add('베이지스타코','칠·벽지',[1200,1200],'#d9c9ad',0.02,function(u,v,o){var a=n(3,u,v),b=n(2,u,v);put(o,[220,204,176],0.9+0.14*a+0.05*b);o.h=0.3+0.7*(a*0.5+b*0.5);});
+  add('벽지','칠·벽지',[1060,1060],'#e9e4da',0.03,function(u,v,o){var a=n(1,u,v*4),b=Math.sin(u*Math.PI*2*40)*0.5+0.5;put(o,[234,229,218],0.955+0.05*a+0.012*b);o.h=0.5+0.12*a+0.1*b;});
+  add('흰타일','돌·타일',[1200,1200],'#eceeee',0.7,slabs([1200,1200],2,4,3,[[238,240,240],[234,236,236]],[176,178,178],0.02));
+  add('회색타일','돌·타일',[1200,1200],'#a7a9a8',0.4,slabs([1200,1200],2,2,3,[[170,171,169],[164,165,163],[175,176,174]],[122,122,120],0.16));
+  add('대리석','돌·타일',[2400,2400],'#e8e4dd',0.75,function(u,v,o){
+    var q=n(0,u,v),a=n(4,u+0.09*q,v+0.05*q),b=n(5,u*2+0.12*q,v*2),k=step(0.93,1,1-Math.abs(a*2-1))*0.6+step(0.965,1,1-Math.abs(b*2-1))*0.35;put(o,[236,232,225],0.95+0.06*n(0,u*3,v*3));over(o,[142,136,130],k);o.h=0.6;var x=(u*3)%1*800,y=(v*3)%1*800,d=Math.min(x,800-x,y,800-y),j=1-step(0.8,2,d);over(o,[170,166,160],j);o.h-=j*0.3;});
+  add('나무마루','나무',[2400,1140],'#b98a57',0.35,planks([2400,1140],12,[[188,140,90],[176,128,80],[198,152,102],[168,120,74]],2));
+  add('짙은나무','나무',[2400,1200],'#6f4a30',0.2,planks([2400,1200],8,[[118,80,52],[106,70,45],[128,88,58]],5));
+  add('징크','지붕',[900,900],'#5d6468',0.5,function(u,v,o){var x=(u*2)%1*450,d=Math.min(x,450-x),r=1-step(9,14,d),a=n(0,u*2,v*1),b=n(1,u*3,v*9);put(o,[98,106,111],0.9+0.12*a+0.05*b);over(o,[150,158,162],(1-step(5,9,d))*0.5);over(o,[54,58,62],step(12,16,d)*(1-step(18,30,d))*0.5);o.h=0.25+0.7*r;});
+  add('기와','지붕',[1200,1200],'#4a5058',0.2,function(u,v,o){
+    var c=u*6,k=Math.floor(c),x=c-k,q=v*4,r=Math.floor(q),y=q-r,w=Math.sin(x*Math.PI),f=n(3,u,v),z=0.62+0.5*w;put(o,[88,95,104],(z*0.75+0.18*rnd(k,r,2))*(0.86+0.28*f));over(o,[24,26,30],(1-step(0,0.09,y))*0.7);o.h=0.15+0.65*w+0.2*(1-y);});
+  add('아스팔트싱글','지붕',[1000,1120],'#5a5552',0.02,function(u,v,o){var b=laid(u,v,[1000,1120],3,8,0.5,P),f=n(3,u,v),g=rnd(b.c,b.r,6);put(o,[[96,90,86],[82,78,76],[108,100,92]][Math.floor(g*3)],0.72+0.56*f);over(o,[34,32,31],(1-step(0,0.08,b.y))*0.7+(1-step(1,5,Math.min(b.x,1-b.x)*333))*0.4);o.h=0.3+0.5*(1-b.y)+0.2*f;});
+  add('알루미늄','금속·유리',[1000,1000],'#c3c9ce',0.65,function(u,v,o){var a=n(1,u*2,v*47);put(o,[196,202,207],0.94+0.1*a);o.h=0.5+0.05*a;});
+  add('창틀','금속·유리',[1000,1000],'#3d4247',0.4,flat([66,71,76],0.03,5),{own:true});
+  add('잔디','바깥',[2000,2000],'#6f9450',0.0,function(u,v,o){var a=n(4,u,v),b=n(3,u,v),c=n(2,u,v);put(o,[98,118,68],0.66+0.16*a+0.34*b+0.26*c);over(o,[134,138,86],step(0.6,0.95,n(5,u*2,v*2))*0.25);o.h=b*0.5+c*0.5;});
+  add('아스팔트','바깥',[1500,1500],'#55575a',0.03,function(u,v,o){var a=n(0,u*3,v*3),c=n(3,u,v);put(o,[92,93,96],0.72+0.2*a+0.45*(c-0.3));o.h=c;});
+  add('보도블록','바깥',[1200,1200],'#a8a097',0.03,slabs([1200,1200],6,12,4,[[172,164,154],[160,152,143],[182,172,160],[150,140,132]],[104,99,92],0.3,0.5));
+  add('흙','바깥',[2000,2000],'#8f7455',0.0,function(u,v,o){var a=n(0,u*3,v*3),b=n(3,u,v);put(o,[152,124,90],0.68+0.3*a+0.35*b);o.h=b;});
+  var DOOR='목재';
+
+  // The picture: {a: colour with the gloss, n: how its surface leans}, each side long.
+  var kept=new Map();
+  function picture(name,side){
+    var m=by[name],key=name+side,q=kept.get(key);if(q||!m)return q;
+    var a=new Uint8Array(side*side*4),h=new Float32Array(side*side),z=new Uint8Array(side*side*4),o={r:0,g:0,b:0,h:0},x,y,i=0,deep=side/64;
+    // The first row is the foot of the picture.
+    for(y=0;y<side;y++)for(x=0;x<side;x++,i++){o.h=0.5;m.f((x+0.5)/side,(y+0.5)/side,o);a[i*4]=Math.max(0,Math.min(255,o.r));a[i*4+1]=Math.max(0,Math.min(255,o.g));a[i*4+2]=Math.max(0,Math.min(255,o.b));a[i*4+3]=Math.round(m.gloss*255);h[i]=o.h;}
+    for(y=0,i=0;y<side;y++)for(x=0;x<side;x++,i++){
+      var dx=(h[y*side+(x+1)%side]-h[y*side+(x+side-1)%side])*deep,dy=(h[((y+1)%side)*side+x]-h[((y+side-1)%side)*side+x])*deep,l=1/Math.sqrt(dx*dx+dy*dy+1);
+      z[i*4]=Math.round((0.5-0.5*dx*l)*255);z[i*4+1]=Math.round((0.5-0.5*dy*l)*255);z[i*4+2]=Math.round((0.5+0.5*l)*255);z[i*4+3]=255;
+    }
+    q={a:a,n:z,side:side};kept.set(key,q);return q;
+  }
+  // A small sample for the buttons, as an address for CSS.
+  var chips={};
+  function chip(name){
+    if(chips[name])return chips[name];var q=picture(name,48),c=document.createElement('canvas');c.width=c.height=48;var x=c.getContext('2d'),d=x.createImageData(48,48),i,r;
+    for(r=0;r<48;r++)for(i=0;i<48;i++){var f=((47-r)*48+i)*4,t=(r*48+i)*4;d.data[t]=q.a[f];d.data[t+1]=q.a[f+1];d.data[t+2]=q.a[f+2];d.data[t+3]=255;}
+    x.putImageData(d,0,0);return chips[name]='url('+c.toDataURL('image/png')+') 0 0/cover';
+  }
+
+  // ---- what lies on which face ----
+  // '붉은벽돌', '옆면 붉은벽돌 ×1.5 90°, 윗면 잔디, 면3 유리'  <->  [{at, name, size, turn}]
+  var SIDES=['윗면','아랫면','옆면'];
+  function read(t){
+    return String(t||'').split(/\s*,\s*/).map(function(p){
+      var w=p.trim().split(/\s+/),q={at:'',name:'',size:1,turn:0};
+      w.forEach(function(x){var m;if(SIDES.indexOf(x)>=0||/^면\d+$/.test(x))q.at=x;else if((m=/^[×xX]([\d.]+)$/.exec(x)))q.size=Math.max(0.05,Math.min(20,+m[1]||1));else if((m=/^(-?[\d.]+)[°도]$/.exec(x)))q.turn=+m[1]||0;else if(by[x]&&!by[x].own)q.name=x;});return q;
+    }).filter(function(q){return q.name;});
+  }
+  function write(l){return l.map(function(q){return[q.at,q.name,q.size!==1?'×'+Math.round(q.size*1000)/1000:'',q.turn?Math.round(q.turn*10)/10+'°':''].filter(Boolean).join(' ');}).join(', ');}
+  // The list with one more thing on it: all of the solid, one side, or one face.
+  function laidOn(l,q){
+    if(!q.at)return[q];l=l.filter(function(o){return o.at!==q.at&&!(q.at==='옆면'&&/^면/.test(o.at)&&q.sides&&q.sides.indexOf(+o.at.slice(1))>=0);});
+    var i=['','옆면','윗면','아랫면'].indexOf(q.at);l.push({at:q.at,name:q.name,size:q.size,turn:q.turn});return l.sort(function(a,b){function r(o){var k=['','옆면','윗면','아랫면'].indexOf(o.at);return k<0?9:k;}return r(a)-r(b);});
+  }
+  // What a solid looks like when nothing is said about it: by what it is made of, and by its part.
+  function usual(s){
+    var m=I.get(s,'재료'),p=I.get(s,'부재'),nm=I.get(s,'이름');
+    if(by[m]&&!by[m].own)return m;
+    if(/벽돌/.test(m))return'시멘트벽돌';if(/블록/.test(m))return'콘크리트블록';if(/유리/.test(m))return'유리';if(/철골|강재|스틸|금속/.test(m))return'철골';if(/목|나무|합판/.test(m))return'목재';if(/석고/.test(m))return'석고보드';if(/단열/.test(m))return'단열재';if(/석|대리/.test(m))return'석재';if(/콘크리트|RC/i.test(m))return'철근콘크리트';
+    if(p==='문·창')return/^문/.test(nm)?DOOR:'유리';if(p==='지붕')return'아스팔트싱글';if(p&&p!=='기타')return'철근콘크리트';return'';
+  }
+  // {all, top, bottom, side: {name, size, turn} or null, faces: {number: …}, plain: nothing is known about it}
+  function of(s){
+    var l=read(I.get(s,'마감')),u=usual(s),r={all:u?{name:u,size:1,turn:0}:null,faces:{},plain:!u&&!l.length};
+    l.forEach(function(q){if(!q.at)r.all=q;else if(q.at==='윗면')r.top=q;else if(q.at==='아랫면')r.bottom=q;else if(q.at==='옆면')r.side=q;else r.faces[+q.at.slice(1)-1]=q;});return r;
+  }
+  // The one on a face: up is how far it looks up (-1 … 1).
+  function onFace(r,i,up){return r.faces[i]||(up>0.7?r.top:up<-0.7?r.bottom:Math.abs(up)<0.3?r.side:null)||r.all;}
+  // The faces of a new body get what lay on those of the old one: the same plane, else the one beside it.
+  function carry(old,B0,B1){
+    var l=read(old);if(!l.some(function(q){return/^면/.test(q.at);}))return old;
+    function planes(B){var at=B.at||[0,0,0];return B.F.map(function(f){var s=B.S[f.s];if(s.t!=='p')return{t:s.t};var k=f.o<0?-1:1,m=s.n.map(function(v){return v*k;});return{t:'p',n:m,d:m[0]*(s.o[0]+at[0])+m[1]*(s.o[1]+at[1])+m[2]*(s.o[2]+at[2])};});}
+    var a=planes(B0),b=planes(B1),big=1e-4*(1+b.reduce(function(m,p){return p.t==='p'?Math.max(m,Math.abs(p.d)):m;},0)*1e-2),out=l.filter(function(q){return!/^면/.test(q.at);}),taken={};
+    l.forEach(function(q){
+      if(!/^면/.test(q.at))return;var p=a[+q.at.slice(1)-1],best=[],far=null;if(!p)return;
+      b.forEach(function(r,i){
+        if(r.t!==p.t||taken[i])return;if(p.t!=='p'){if(!best.length)best=[i];return;}
+        if(r.n[0]*p.n[0]+r.n[1]*p.n[1]+r.n[2]*p.n[2]<1-1e-7)return;var e=Math.abs(r.d-p.d);if(e<=big)best.push(i);else if(!a.some(function(o){return o!==p&&o.t==='p'&&Math.abs(o.d-r.d)<=big&&o.n[0]*r.n[0]+o.n[1]*r.n[1]+o.n[2]*r.n[2]>1-1e-7;})&&(!far||e<far.e))far={e:e,i:i};
+      });
+      if(!best.length&&far)best=[far.i];best.forEach(function(i){taken[i]=1;out.push({at:'면'+(i+1),name:q.name,size:q.size,turn:q.turn});});
+    });
+    return write(out);
+  }
+  window.cblStuffV1={list:L,by:by,picture:picture,chip:chip,read:read,write:write,laidOn:laidOn,of:of,onFace:onFace,carry:carry,usual:usual,
+    groups:function(){var g=[];L.forEach(function(m){if(!m.own&&g.indexOf(m.group)<0)g.push(m.group);});return g;}};
 })();
 </script>
 <script id="CBL_EDIT_GEOMETRY_V2_SCRIPT">
@@ -48622,10 +48822,16 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // New solids in the place of old ones, with the look of the first.
   var LOOK3=['layId','layerId','layer','layerName','stroke','color','lineWidth','dash','lineType','linetype','lineweight','lineWeight','lineWidthMm','opacity','rawAci','rawTrueColor','cblEffectiveColor','effectiveColor','colorSource'];
   // The look of an object, and what is written on it when it is a solid.
-  function lookOf(s){var o=fresh({}),k=cblBlockKeyV1(s),note=O3.isSolid(s)?s.cblInfoV1||(shapes.filter(function(q){return q.cblInfoV1&&cblBlockKeyV1(q)===k;})[0]||{}).cblInfoV1:null;if(note)o.cblInfoV1=cloneJ(note);LOOK3.forEach(function(k){if(s[k]!==undefined)o[k]=s[k];});return o;}
+  // B: the body it gets now, for the finishes that lie on single faces.
+  function lookOf(s,B){var o=fresh({}),k=cblBlockKeyV1(s),note=O3.isSolid(s)?s.cblInfoV1||(shapes.filter(function(q){return q.cblInfoV1&&cblBlockKeyV1(q)===k;})[0]||{}).cblInfoV1:null;if(note)o.cblInfoV1=B?laid3(cloneJ(note),s,B):cloneJ(note);LOOK3.forEach(function(k){if(s[k]!==undefined)o[k]=s[k];});return o;}
+  function laid3(note,s,B){
+    var q=note.filter(function(q){return q[0]==='마감'&&/면\d/.test(q[1]);})[0];if(!q)return note;
+    try{q[1]=window.cblStuffV1.carry(q[1],O3.bodyOf(s.cblSolidV1?s:shapes.filter(function(p){return p.cblSolidV1&&cblBlockKeyV1(p)===cblBlockKeyV1(s);})[0]),K3.centered(B));}catch(e){if(!e.cblRefusal)throw e;}
+    return note.filter(function(q){return q[1];});
+  }
   function swap3(old,made){
     var gone=new Set();old.forEach(function(g){g.pieces.forEach(function(s){gone.add(s);});});
-    edit([],function(){shapes=shapes.filter(function(s){return!gone.has(s);});made.forEach(function(m){addShapes(O3.make(m.B,lookOf(m.like)));});});
+    edit([],function(){shapes=shapes.filter(function(s){return!gone.has(s);});made.forEach(function(m){addShapes(O3.make(m.B,lookOf(m.like,m.B)));});});
   }
   // Told after a result whose round faces had to become small flat ones.
   function flatNote(B){return[].concat(B).some(function(b){return b&&b.flat;})?'. 곡면 그대로 이을 수 없는 곳이 있어 그 면은 잘게 나눈 평면으로 만들었습니다':'';}
@@ -48825,12 +49031,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       return put3(own,[B],function(){return a.own?lookOf(a.own):fresh({});},fmt(Math.abs(d))+'만큼'+moved3(d,a.w.n)+' · 부피 '+volume3(K3.measure(B).v));
     },
     // Another body for a solid that is there; null when nothing is left of it.
-    change:function(first,B,d,n,text){return put3(group3(first),B?[B]:[],function(){return lookOf(first);},text||B?text||fmt(Math.abs(d))+'만큼'+moved3(d,n)+' · 부피 '+volume3(K3.measure(B).v)+flatNote(B):'남는 것이 없어 솔리드가 없어졌습니다');},
+    change:function(first,B,d,n,text){return put3(group3(first),B?[B]:[],function(){return lookOf(first,B);},text||B?text||fmt(Math.abs(d))+'만큼'+moved3(d,n)+' · 부피 '+volume3(K3.measure(B).v)+flatNote(B):'남는 것이 없어 솔리드가 없어졌습니다');},
     // Other bodies for several solids at once: [{s: a solid, B: a body, bodies, or null}].
-    changeAll:function(list,text){
+    // more: solids that come with it, [{B, info, color}].
+    changeAll:function(list,text,more){
       list.forEach(function(q){[].concat(q.B||[]).forEach(function(B){if(K3.check(B))throw new K3.Refusal('이 모양은 솔리드로 만들지 못했습니다');});});
-      ready3();var out=new Set(),made=[];list.forEach(function(q){group3(q.s).forEach(function(s){out.add(s);});[].concat(q.B||[]).forEach(function(B){made.push(O3.make(B,lookOf(q.s)));});});
-      edit([],function(){shapes=shapes.filter(function(s){return!out.has(s);});made.forEach(addShapes);});
+      ready3();var out=new Set(),made=[];list.forEach(function(q){group3(q.s).forEach(function(s){out.add(s);});[].concat(q.B||[]).forEach(function(B){made.push(O3.make(B,lookOf(q.s,B)));});});
+      var extra=(more||[]).map(function(q){var l=O3.make(q.B,fresh({}));(q.info||[]).forEach(function(i){if(i[1])window.cblInfoV1.put(l[0],i[0],i[1]);});if(q.color)cblSetObjectColorV1(l,q.color);return l;});
+      edit([],function(){shapes=shapes.filter(function(s){return!out.has(s);});made.concat(extra).forEach(addShapes);});
       setSel([].concat.apply([],made));tell(text+flatNote([].concat.apply([],list.map(function(q){return q.B||[];}))));return made.map(function(l){return l[0];});
     },
     draw:function(g){ready3();var s=fresh(g);edit([],function(){addShapes([s]);});return s;},
@@ -48901,14 +49109,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // Colour and notes for solids: o = {color, info: [[name, value]]}.
   function dress3(list,o){
     ready3();var set=cblExpandBlockSelectionV1(list.filter(function(s){return shapes.indexOf(s)>=0&&layerOk(s);})),gs=O3.groups(set),n=gs.length;if(!n)throw new K3.Refusal('솔리드를 골라 주세요');
-    edit(set,function(){if(o.color)cblSetObjectColorV1(set,o.color);gs.forEach(function(g){if(g.first)(o.info||[]).forEach(function(q){window.cblInfoV1.put(g.first,q[0],q[1]);});});});
+    edit(set,function(){if(o.color)cblSetObjectColorV1(set,o.color);gs.forEach(function(g){if(g.first)[].concat.apply(o.info||[],((o.notes||[]).filter(function(q){return g.pieces.indexOf(q.s)>=0;}).map(function(q){return q.info;}))).forEach(function(q){window.cblInfoV1.put(g.first,q[0],q[1]);});});});
     setSel(o.keep?sel.filter(function(s){return shapes.indexOf(s)>=0;}):set);return n;
   }
-  var RUN3={BOX:box3,CYL:cylinder3,CONE:cone3,SPHERE:sphere3,WE:wedge3,TOR:torus3,PYR:pyramid3,EXT:extrude3,REV:revolve3,UNI:union3,SU:subtract3,IN:intersect3,SL:slice3,'3M':lift3,'3R':turn3,MASSPROP:mass3,'3DO':open3d,PP:pull3d,INFO:info3,QT:table3,WALL:part3d('wall'),COLUMN:part3d('column'),BEAM:part3d('beam'),SLAB:part3d('slab'),DOOR:part3d('hole'),STAIR:part3d('stair'),ROOF:part3d('roof'),RISE:part3d('rise'),SHEETS:part3d('sheets')};
-  Object.assign(NAMES,{BOX:'상자',CYL:'원통',CONE:'원뿔',SPHERE:'구',WE:'쐐기',TOR:'도넛',PYR:'각뿔',EXT:'돌출',REV:'회전체',UNI:'합치기',SU:'빼기',IN:'겹친 곳',SL:'솔리드 자르기','3M':'높이 바꾸기','3R':'세우기·눕히기',MASSPROP:'부피','3DO':'3D 보기',PP:'밀고 당기기',INFO:'정보 입력',QT:'물량표',WALL:'벽',COLUMN:'기둥',BEAM:'보',SLAB:'슬래브',DOOR:'오픈구',STAIR:'계단',ROOF:'지붕',RISE:'도면 세우기',SHEETS:'도면 놓기'});
+  var RUN3={BOX:box3,CYL:cylinder3,CONE:cone3,SPHERE:sphere3,WE:wedge3,TOR:torus3,PYR:pyramid3,EXT:extrude3,REV:revolve3,UNI:union3,SU:subtract3,IN:intersect3,SL:slice3,'3M':lift3,'3R':turn3,MASSPROP:mass3,'3DO':open3d,PP:pull3d,INFO:info3,QT:table3,WALL:part3d('wall'),COLUMN:part3d('column'),BEAM:part3d('beam'),SLAB:part3d('slab'),DOOR:part3d('hole'),STAIR:part3d('stair'),ROOF:part3d('roof'),RISE:part3d('rise'),AM:function*(){var no=flatOnly();if(no)return no;setTimeout(function(){window.cblAuto3dV1.run();},0);return null;},SHEETS:part3d('sheets')};
+  Object.assign(NAMES,{BOX:'상자',CYL:'원통',CONE:'원뿔',SPHERE:'구',WE:'쐐기',TOR:'도넛',PYR:'각뿔',EXT:'돌출',REV:'회전체',UNI:'합치기',SU:'빼기',IN:'겹친 곳',SL:'솔리드 자르기','3M':'높이 바꾸기','3R':'세우기·눕히기',MASSPROP:'부피','3DO':'3D 보기',PP:'밀고 당기기',INFO:'정보 입력',QT:'물량표',WALL:'벽',COLUMN:'기둥',BEAM:'보',SLAB:'슬래브',DOOR:'오픈구',STAIR:'계단',ROOF:'지붕',RISE:'도면 세우기',AM:'자동 모델링',SHEETS:'도면 놓기'});
   Object.assign(ALIAS,{BOX:'BOX',CYL:'CYL',CYLINDER:'CYL',CONE:'CONE',SPHERE:'SPHERE',WE:'WE',WEDGE:'WE',TOR:'TOR',TORUS:'TOR',PYR:'PYR',PYRAMID:'PYR',EXT:'EXT',EXTRUDE:'EXT',REV:'REV',REVOLVE:'REV',UNI:'UNI',UNION:'UNI',SU:'SU',SUBTRACT:'SU',IN:'IN',INTERSECT:'IN',SL:'SL',SLICE:'SL',
-    '3M':'3M','3DMOVE':'3M','3R':'3R','3DROTATE':'3R',ROTATE3D:'3R',MASSPROP:'MASSPROP','3DO':'3DO','3DORBIT':'3DO','3D':'3DO',VOL:'MASSPROP',PP:'PP',PRESSPULL:'PP',PUSHPULL:'PP',INFO:'INFO',QT:'QT',QTO:'QT',WALL:'WALL',COLUMN:'COLUMN',BEAM:'BEAM',SLAB:'SLAB',DOOR:'DOOR',OPENING:'DOOR',WINDOW:'DOOR',STAIR:'STAIR',ROOF:'ROOF',RISE:'RISE',SHEETS:'SHEETS'});
-  var TOOL3={BOX:'solidbox',CYL:'solidcylinder',CONE:'solidcone',SPHERE:'solidsphere',WE:'solidwedge',TOR:'solidtorus',PYR:'solidpyramid',EXT:'solidextrude',REV:'solidrevolve',UNI:'solidunion',SU:'solidsubtract',IN:'solidintersect',SL:'solidslice','3M':'solidlift','3R':'solidturn',MASSPROP:'solidvolume','3DO':'view3d',PP:'solidpull',INFO:'solidinfo',QT:'solidtable',WALL:'mass-wall',COLUMN:'mass-column',RISE:'solidextrude',SHEETS:'sheets3d',BEAM:'mass-beam',SLAB:'mass-slab',DOOR:'mass-door',STAIR:'mass-stair',ROOF:'mass-roof'};
+    '3M':'3M','3DMOVE':'3M','3R':'3R','3DROTATE':'3R',ROTATE3D:'3R',MASSPROP:'MASSPROP','3DO':'3DO','3DORBIT':'3DO','3D':'3DO',VOL:'MASSPROP',PP:'PP',PRESSPULL:'PP',PUSHPULL:'PP',INFO:'INFO',QT:'QT',QTO:'QT',WALL:'WALL',COLUMN:'COLUMN',BEAM:'BEAM',SLAB:'SLAB',DOOR:'DOOR',OPENING:'DOOR',WINDOW:'DOOR',STAIR:'STAIR',ROOF:'ROOF',RISE:'RISE',AM:'AM',AUTOMODEL:'AM',SHEETS:'SHEETS'});
+  var TOOL3={BOX:'solidbox',CYL:'solidcylinder',CONE:'solidcone',SPHERE:'solidsphere',WE:'solidwedge',TOR:'solidtorus',PYR:'solidpyramid',EXT:'solidextrude',REV:'solidrevolve',UNI:'solidunion',SU:'solidsubtract',IN:'solidintersect',SL:'solidslice','3M':'solidlift','3R':'solidturn',MASSPROP:'solidvolume','3DO':'view3d',PP:'solidpull',INFO:'solidinfo',QT:'solidtable',WALL:'mass-wall',COLUMN:'mass-column',RISE:'solidextrude',AM:'mass-auto',SHEETS:'sheets3d',BEAM:'mass-beam',SLAB:'mass-slab',DOOR:'mass-door',STAIR:'mass-stair',ROOF:'mass-roof'};
   Object.assign(TOOL,TOOL3);
 
   var RUN={M:move,CO:copy,RO:rotate,SC:scale,MI:mirror,S:stretch,AR:array,O:offset,TR:function(){return trimExtend('trim');},EX:function(){return trimExtend('extend');},
@@ -50286,7 +50494,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function finishUp(){if(!S.up.d)return;var T=S;clear();X.clearTyped();d.end(T,false);}
     var pressed=null,lastDown=null,pend=null;
     function snatched(w,p){
-      pend=null;clear();S.p=p;S.h=w.h;S.pts=w.pts;S.at=w.pts[w.pts.length-1];S.loops=w.loops;S.t=w.t;if(d.high){finish(false);return;}
+      pend=null;clear();S.p=p;S.h=w.h;S.pts=w.pts;S.at=w.pts[w.pts.length-1];S.loops=w.loops;S.t=w.t;S.kind=w.kind;if(d.high){finish(false);return;}
       var T=S;clear();X.clearTyped();d.end(T,true);
     }
     var t={
@@ -50315,6 +50523,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       },
       up:function(p){if(pend){snatched(pend.w,p);return;}if(!pressed)return;var far=Math.hypot(p.x-pressed.x,p.y-pressed.y)>(p.touch?18:12);pressed=null;if(far&&S.pts.length){if(!X.typed())set(p);place();}},
       escape:function(){if(S.up){S.up=null;if(d.most)S.pts=S.pts.slice(0,-1);return true;}if(!S.pts.length)return false;if(!d.most&&S.pts.length>1&&!d.solidOnly){finish(false);return true;}clear();return true;},
+      // The space bar ends a chain and the tool stays in hand; a lone first place is taken back.
+      cut:function(){if(d.most||S.up||!S.pts.length)return false;if(S.pts.length>1)finish(false);else clear();X.clearTyped();X.hint();V().soon();return true;},
+      flip:d.flip&&function(){if(!d.flip(S))return false;X.hint();V().soon();return true;},
       back:function(){if(S.up){S.up=null;S.pts.pop();return true;}if(!S.pts.length)return false;S.pts.pop();if(!S.pts.length)clear();X.hint();return true;},
       lock:function(k){if(!S.pts.length)return;var x={ArrowRight:[1,0,0],ArrowLeft:[0,1,0],ArrowUp:[0,0,1]}[k];if(!x||S.h&&Math.abs(dot(x,S.h.n))>1e-9)x=null;S.lock=x&&S.lock&&dot(x,S.lock)?null:x;if(S.p)set(S.p);},
       ask:function(){
@@ -50400,24 +50611,55 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function bandOf(S,o,wide,closed){
     var pts=S.pts.concat(!closed&&S.at&&!S.done&&dist(S.pts[S.pts.length-1],S.at)>1e-6?[S.at]:[]).map(function(p){return{x:p[0],y:p[1]};});
     if(!closed&&pts.length>3&&G.dist(pts[0],pts[pts.length-1])<1e-6){pts.pop();closed=true;}
-    var l=o.side==='l'?wide:o.side==='r'?0:wide/2;return pts.length<2?null:G.band(pts,l,wide-l,closed);
+    if(pts.length<2)return null;var l=o.side==='m'?wide/2:(o.side==='o')===leftIn(S,pts,closed,o)?wide:0;return o.each==='each'?pieces(pts,l,wide-l,closed)||G.band(pts,l,wide-l,closed):G.band(pts,l,wide-l,closed);
+  }
+  // Whether the building lies on the left of the line: a line that turns left goes round what is on its left.
+  function leftIn(S,pts,closed,o){
+    if(S.fix)return S.fix==='l';var a=0,L=0,i;for(i=1;i<pts.length;i++){L+=G.dist(pts[i-1],pts[i]);if(i>1)a+=(pts[i-1].x-pts[0].x)*(pts[i].y-pts[0].y)-(pts[i].x-pts[0].x)*(pts[i-1].y-pts[0].y);}
+    return Math.abs(a)>1e-4*L*L?a>0:o.hand!=='r';
+  }
+  // The other side of the line from now on.
+  function turnOver(o,S){
+    if(o.side==='m')return false;var l=S.pts.length&&S.at?S.pts.concat([S.at]).map(function(p){return{x:p[0],y:p[1]};}):[],now=l.length>1?leftIn(S,l,false,o):o.hand!=='r';o.hand=now?'r':'l';if(S.pts.length)S.fix=o.hand;X.save();return true;
+  }
+  // One piece for each straight run, mitred where they meet; null when a corner is too sharp for that.
+  function pieces(pts,left,right,closed){
+    var n=pts.length,m=closed?n:n-1,d=[],i,out=[];if(m<1)return null;
+    for(i=0;i<m;i++){var a=pts[i],b=pts[(i+1)%n],w=G.dist(a,b);if(!(w>1e-9))return null;d.push([-(b.y-a.y)/w,(b.x-a.x)/w]);}
+    function side(k,s){
+      var q=pts[k%n],e=closed?d[(k+m-1)%m]:d[k-1],f=closed?d[k%m]:d[k],c=e&&f?1+e[0]*f[0]+e[1]*f[1]:1,x=e&&f?[(e[0]+f[0])/c,(e[1]+f[1])/c]:e||f;return c<0.12?null:{x:q.x+x[0]*s,y:q.y+x[1]*s};
+    }
+    for(i=0;i<m;i++){var l=[side(i,-right),side(i+1,-right),side(i+1,left),side(i,left)];if(l.some(function(p){return!p;}))return null;var g=G.segsOfPoints(l,true);if(!(G.areaOf(g)>0))return null;out.push([g]);}
+    out.pieces=true;return out;
   }
   function bandBody(S,loops,z0,z1){
-    if(!loops)return null;var w={o:[0,0,z0],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:X.P.loops(loops)},f=loops[0][0],p=G.startOf(f);
+    if(!loops)return null;if(loops.pieces)return loops.map(function(l){return bandBody(S,l,z0,z1);});var w={o:[0,0,z0],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:X.P.loops(loops)},f=loops[0][0],p=G.startOf(f);
     // Counted from its own corner: far numbers lose their last digits.
     w.loops=w.loops.map(function(l){return l.map(function(q){var m=function(a){return[a[0]-p.x,a[1]-p.y];};return q.c?{a:m(q.a),b:m(q.b),c:Object.assign({},q.c,{o:m(q.c.o)})}:{a:m(q.a),b:m(q.b)};});});w.o=[p.x,p.y,z0];
     return K.prism(w,z1-z0);
   }
   function run(make,o,done){X.work(function(){var B=[].concat(make());if(!B[0])throw new K.Refusal('이 모양으로는 만들 수 없습니다. 길이나 두께를 확인해 주세요');return X.P.put(B,o);},function(r){if(done)done(r);});}
   function info(part,o){return[['부재',part],['재료',o.stuff]];}
-  var SIDE=[['m','선 가운데'],['l','선 왼쪽'],['r','선 오른쪽']];
-  var wall=function(){return X.need('wall',{thick:200,high:2800},{side:'m',stuff:'철근콘크리트'});},beam=function(){return X.need('beam',{wide:300,deep:600},{side:'m',stuff:'철근콘크리트'});},
-      col=function(){return X.need('column',{w:500,d:500,high:2800},{form:'네모',turn:0,at:'m',stuff:'철근콘크리트'});},slab=function(){return X.need('slab',{thick:150,out:0,gap:3000},{how:'안',way:'up',seat:'on',over:'own',join:'auto',stuff:'철근콘크리트'});};
+  // The line that is drawn: the middle, the outer or the inner side of a wall.
+  var SIDE=[['m','중심선'],['o','바깥선'],['i','안쪽선']];
+  function sided(o){if(o.side==='l'||o.side==='r'){o.hand=o.side;o.side='o';}return o;}
+  function sideFields(o,T){return[{label:'기준선',k:'side',in:o,list:SIDE}].concat(o.side==='m'?[]:[{does:function(){if(T.flip)T.flip();},label:'⇄ 반대쪽 (Tab)'}]);}
+  var wall=function(){return sided(X.need('wall',{thick:200,high:2800},{side:'m',hand:'l',each:'one',stuff:'철근콘크리트'}));},beam=function(){return sided(X.need('beam',{wide:300,deep:600},{side:'m',hand:'l',stuff:'철근콘크리트'}));},
+      col=function(){return X.need('column',{w:500,d:500,high:2800},{form:'네모',turn:0,at:'m',stuff:'철근콘크리트'});},slab=function(){return X.need('slab',{thick:150,out:0,gap:3000},{how:'안',to:'auto',drop:0,seat:'on',over:'own',join:'auto',stuff:'철근콘크리트'});};
+  // Whether a slab goes up (1) or down (-1) from the height that was pressed.  When nothing is said it
+  // lies on what ends there, like the walls of a storey, and goes down from a floor line.
+  function goes(h,pts){
+    var o=slab(),z=h.o[2],e=2*X.mm();if(o.to!=='auto')return o.to==='up'?1:-1;if(Math.abs(h.n[2])<0.999)return-1;
+    var l=pts.map(function(a){return X.spot(h,a);}),x1=Math.min.apply(null,l.map(function(p){return p[0];}))-e,x2=Math.max.apply(null,l.map(function(p){return p[0];}))+e,y1=Math.min.apply(null,l.map(function(p){return p[1];}))-e,y2=Math.max.apply(null,l.map(function(p){return p[1];}))+e,c=V().data().c;
+    return V().data().solids.some(function(q){return Math.abs(q.hi[2]+c[2]-z)<e&&q.hi[0]+c[0]>x1&&q.lo[0]+c[0]<x2&&q.hi[1]+c[1]>y1&&q.lo[1]+c[1]<y2;})?1:-1;
+  }
+  // A place of a slab, as much lower as its step says; not for one that lies on walls.
+  function sunk(S,a){var o=X.spot(S.h,a),k=S.kind==='wall'?0:Number(slab().drop)||0;return[neat(o[0]-S.h.n[0]*k),neat(o[1]-S.h.n[1]*k),neat(o[2]-S.h.n[2]*k)];}
   function chain(S){return ring(null,S.pts.concat(S.at?[S.at]:[]),false);}
   function pathTool(d,part,opt,z){
     function body(S,closed){var o=opt(),b=z(o,S.h.o[2]);return bandBody(S,bandOf(S,o,d.wide(o),closed),b[0],b[1]);}
     return tool(Object.assign({level:true,solid:true,solidOnly:true,most:0,body:true,ask:wayAsk,typed:wayTyped,notes:wayNote,segs:chain,make:function(S){return body(S,false);},
-      ok:function(S,closed){if(S.pts.length<2&&!closed){return false;}return true;},
+      ok:function(S,closed){if(S.pts.length<2&&!closed){return false;}return true;},flip:function(S){return turnOver(opt(),S);},
       end:function(S,closed){S.done=true;run(function(){return body(S,closed);},{info:info(part,opt()),text:part+'을 만들었습니다'.replace(/^을/,part==='보'?'를':'을')});}},d));
   }
 
@@ -50439,7 +50681,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     hint:function(){return'기둥을 세울 곳을 누르세요. 끝점이나 선이 만나는 점에 딱 맞춰집니다';}};
 
   X.kit={tool:tool,run:run,note:note,ring:ring,dist:dist,boxOf:boxOf,rectSegs:rectSegs,rectAsk:rectAsk,sizeTyped:sizeTyped,sides:sides,square:square,chain:chain,stuffField:stuffField,levelField:levelField};
-  var DRAW=1,MASS=2,PART=3;
+  var DRAW=1,MASS=2,PART=3,wallTool,beamTool,WAY={m:'중심선',o:'바깥선',i:'안쪽선'};
+  function over(o){return o.side==='m'?'':'. Tab은 선의 반대쪽';}
   return[
     tool({id:'line',name:'선',key:'KeyL',icon:'draw-line',group:DRAW,tip:'이어서 누르면 선이 됩니다. 면에 그으면 면이 나뉩니다',most:0,ask:wayAsk,typed:wayTyped,notes:wayNote,segs:chain,fields:function(){return[levelField()];},
       cuts:function(S){return S.now&&/^(end|mid|edge|int|per)$/.test(S.now.kind)&&S.rim&&S.pts.length>1;},
@@ -50450,7 +50693,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         X.drawn(S.h,l,S.pts.length===2?{type:'line',x1:S.pts[0][0],y1:S.pts[0][1],x2:S.pts[1][0],y2:S.pts[1][1]}:asPlan(S.pts,false),null);
         if(S.h.s||!S.h.floor){X.setTool('pull');X.hint('나뉜 면을 누른 채 끌어 올리거나 밀어 넣으세요');}
       },
-      hint:function(S){return!S.pts.length?'바닥이나 면에서 선의 첫 점을 누르세요':S.pts.length>2?'처음 점을 누르면 닫힙니다. Enter는 끝내기, 화살표 키는 방향 고정, Backspace는 한 점 되돌리기':'다음 점을 누르거나 길이를 입력하세요. Shift를 누르고 있으면 방향이 고정됩니다';}}),
+      hint:function(S){return!S.pts.length?'바닥이나 면에서 선의 첫 점을 누르세요':S.pts.length>2?'처음 점을 누르면 닫힙니다. 스페이스는 끊기, 화살표 키는 방향 고정, Backspace는 한 점 되돌리기':'다음 점을 누르거나 길이를 입력하세요. Shift를 누르고 있으면 방향이 고정됩니다';}}),
     tool({id:'arc',name:'호',key:'KeyA',icon:'draw-arc',group:DRAW,tip:'두 끝을 누르고 휘어진 정도를 정합니다',most:3,fields:function(){return[levelField()];},
       bend:function(S,q){if(S.pts.length!==2||!q)return null;var a=S.pts[0],b=S.pts[1],w=bow(a,b,q),l=dist(a,b);if(!w)return null;
         if(S.now.kind==='plane'&&Math.abs(Math.abs(w.s)-l/2)*V().cam.k<7){S.now.text='반원';var x=(b[0]-a[0])/l,y=(b[1]-a[1])/l,s=w.s>0?l/2:-l/2;return[(a[0]+b[0])/2-y*s,(a[1]+b[1])/2+x*s];}return q;},
@@ -50485,24 +50728,24 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       end:function(S){var d=S.up.d,t=this;window.cblEditV2.memory.height=d;run(function(){return t.make(S,d);},{text:'원기둥을 만들었습니다'});},
       hint:function(S){return S.pts.length?'반지름을 누르거나 입력하세요':'바닥의 중심을 누르세요';}}),
 
-    pathTool({id:'wall',name:'벽',key:'KeyW',icon:'mass-wall',group:PART,tip:'지나는 곳을 이어서 누르면 두께와 높이가 있는 벽이 됩니다',wide:function(o){return o.thick;},
-      fields:function(){var o=wall();return[{label:'두께',k:'thick',in:o,test:plus,need:NEED},{label:'높이',k:'high',in:o,test:plus,need:NEED},{label:'벽이 서는 쪽',k:'side',in:o,list:SIDE},stuffField(o),levelField()];},
-      hint:function(S){return!S.pts.length?'벽이 시작되는 곳을 누르세요':S.pts.length<2?'벽이 꺾이는 곳을 누르거나 길이를 입력하세요':'이어서 누르고, 다 됐으면 Enter를 누르세요. 처음 점을 누르면 방처럼 닫힙니다';}},'벽',wall,function(o,z){return[z,z+o.high];}),
+    wallTool=pathTool({id:'wall',name:'벽',key:'KeyW',icon:'mass-wall',group:PART,tip:'지나는 곳을 이어서 누르면 두께와 높이가 있는 벽이 됩니다',wide:function(o){return o.thick;},
+      fields:function(){var o=wall();return[{label:'두께',k:'thick',in:o,test:plus,need:NEED},{label:'높이',k:'high',in:o,test:plus,need:NEED}].concat(sideFields(o,wallTool),[{label:'모퉁이',k:'each',in:o,list:[['one','한 덩어리'],['each','벽마다 따로']]},stuffField(o),levelField()]);},
+      hint:function(S){return!S.pts.length?'벽이 시작되는 곳을 누르세요. 지금 누르는 선은 벽의 '+WAY[wall().side]+'입니다':S.pts.length<2?'벽이 꺾이는 곳을 누르거나 길이를 입력하세요'+over(wall()):'이어서 누르세요. 스페이스를 누르면 여기서 끊깁니다. 처음 점을 누르면 방처럼 닫힙니다'+over(wall());}},'벽',wall,function(o,z){return[z,z+o.high];}),
     column,
-    pathTool({id:'beam',name:'보',key:'KeyJ',icon:'mass-beam',group:PART,tip:'기둥 위를 이어서 누르면 그 높이 아래로 보가 걸립니다',wide:function(o){return o.wide;},
-      fields:function(){var o=beam();return[{label:'폭',k:'wide',in:o,test:plus,need:NEED},{label:'춤',k:'deep',in:o,test:plus,need:NEED},{label:'보가 걸리는 쪽',k:'side',in:o,list:SIDE},stuffField(o),levelField()];},
-      hint:function(S){return!S.pts.length?'보의 윗면 높이에서 한쪽 끝을 누르세요 (예: 기둥 윗면의 한가운데)':'다른 쪽 끝을 누르세요. 다 됐으면 Enter를 누르세요';}},'보',beam,function(o,z){return[z-o.deep,z];}),
+    beamTool=pathTool({id:'beam',name:'보',key:'KeyJ',icon:'mass-beam',group:PART,tip:'기둥 위를 이어서 누르면 그 높이 아래로 보가 걸립니다',wide:function(o){return o.wide;},
+      fields:function(){var o=beam();return[{label:'폭',k:'wide',in:o,test:plus,need:NEED},{label:'춤',k:'deep',in:o,test:plus,need:NEED}].concat(sideFields(o,beamTool),[stuffField(o),levelField()]);},
+      hint:function(S){return!S.pts.length?'보의 윗면 높이에서 한쪽 끝을 누르세요 (예: 기둥 윗면의 한가운데)':'다른 쪽 끝을 누르세요. 스페이스를 누르면 여기서 끊깁니다'+over(beam());}},'보',beam,function(o,z){return[z-o.deep,z];}),
     tool({id:'slab',name:'슬래브',key:'KeyD',icon:'mass-slab',group:PART,tip:'방이나 닫힌 선 안, 벽을 누르면 그 영역에 슬래브가 놓입니다. 두 모서리나 테두리로도 그립니다',level:true,solid:true,solidOnly:true,get most(){return slab().how==='이어'?0:2;},body:true,
       bend:function(S,q){return slab().how!=='이어'?square(S,q):q;},ask:function(S){return slab().how!=='이어'?rectAsk(S):wayAsk(S);},typed:function(S,n){return slab().how!=='이어'?sizeTyped(S,n):wayTyped(S,n);},notes:function(c,f,S){(slab().how!=='이어'?sides:wayNote)(c,f,S);},
       fields:function(){
-        var o=slab(),l=[{k:'how',in:o,list:[['안','영역 누르기'],['네모','두 모서리'],['이어','테두리 따라']]},{label:'두께',k:'thick',in:o,test:plus,need:NEED}];
+        var o=slab(),l=[{k:'how',in:o,list:[['안','영역 누르기'],['네모','두 모서리'],['이어','테두리 따라']]},{label:'두께',k:'thick',in:o,test:plus,need:NEED},{label:'두께가 가는 쪽',k:'to',in:o,list:[['auto','알아서'],['down','↓ 아래로'],['up','↑ 위로']]},{label:'단차 (내림)',k:'drop',in:o}];
         if(o.how==='안')l=l.concat([{label:'벽을 누르면',k:'seat',in:o,list:[['on','위에 얹기'],['in','사이에 끼우기'],['low','밑에 깔기']]},{k:'over',in:o,list:[['own','이어진 벽'],['all','건물 전체']]}],
           o.over==='all'?[{label:'끊긴 곳 잇기',k:'join',in:o,list:[['auto','알아서'],['set','폭 정하기']]}].concat(o.join==='set'?[{k:'gap',in:o,test:plus,need:NEED}]:[]):[],o.seat==='in'?[]:[{label:'내밀기',k:'out',in:o,test:function(n){return n>=0;},need:'0 이상의 수를 입력하세요'}]);
-        return l.concat([{label:o.how==='안'?'바닥을 누르면':'누른 높이에서',k:'way',in:o,list:[['up','위로'],['down','아래로']]},stuffField(o),levelField()]);
+        return l.concat([stuffField(o),levelField()]);
       },
       // The area under the pointer: a room, closed lines, a floor, or what goes over or under the walls.
       snatch:{drag:true,on:function(){return slab().how==='안';},at:function(p){
-        var o=slab(),q=X.spaceAt(p),t=o.way==='up'?o.thick:-o.thick,l,area;if(q.free||q.no)return q;
+        var o=slab(),q=X.spaceAt(p),t,l,area;if(q.free||q.no)return q;
         if(q.wall){
           var gap=o.join==='set'?o.gap:'auto',low=o.seat==='low',w=X.crown(q.wall,o.over==='all'?gap:0,low);t=o.seat==='on'?o.thick:-o.thick;
           // Walls that do not close: the whole building is meant.
@@ -50510,22 +50753,22 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
           if(o.seat==='in'){if(!w.holes.length)return{no:'벽 사이에 빈 곳이 없습니다'};l=w.holes;}
           else{if(!w.wide||w.wide.out!==o.out)w.wide={out:o.out,l:o.out>0?[G.offsetLoop(w.segs,G.areaOf(w.segs)>0?-o.out:o.out)]:[w.segs]};l=w.wide.l;if(!l[0])return{no:'그만큼 내밀 수 없습니다'};}
           q={h:w.h,kind:'wall'};
-        }else l=q.loops;
+        }else{l=q.loops;var b=G.boundsOfSegs(l[0]);t=goes(q.h,[[b.x1,b.y1],[b.x2,b.y2]])*o.thick;}
         area=l.reduce(function(n,g){return n+Math.abs(G.areaOf(g))-(g.holes||[]).reduce(function(n,m){return n+Math.abs(G.areaOf(m));},0);},0);var k=Math.pow(1000*X.mm(),2);
         return{h:q.h,pts:[[0,0]],loops:l,t:t,kind:q.kind,area:area,text:'영역 '+X.fmt(Math.round(area/k*100)/100)+' m² · 두께 '+X.fmt(o.thick)};
       }},
       segs:function(S){return slab().how!=='이어'?rectSegs(S.pts[0],S.pts[1]||S.at):chain(S);},
       ok:function(S){if(slab().how==='이어'){if(S.pts.length>2)return true;X.P.say('점을 세 개 이상 누르세요',true);return false;}if(rectSegs(S.pts[0],S.pts[1]).length)return true;S.pts.pop();return false;},
       make:function(S){
-        if(S.loops)return S.loops.map(function(g){var q=G.startOf(g[0]),a=[q.x,q.y],d={o:X.spot(S.h,a),x:S.h.x,y:S.h.y};return K.prism({o:d.o,x:d.x,y:d.y,n:S.h.n,loops:X.P.loops([g].concat(g.holes||[]).map(function(l){return X.across(l,S.h,d);}))},S.t);});
-        var o=slab(),l=S.pts.concat(S.at&&!S.done?[S.at]:[]),t=o.way==='up'?o.thick:-o.thick,a=l[0],segs;
+        if(S.loops)return S.loops.map(function(g){var q=G.startOf(g[0]),a=[q.x,q.y],d={o:sunk(S,a),x:S.h.x,y:S.h.y};return K.prism({o:d.o,x:d.x,y:d.y,n:S.h.n,loops:X.P.loops([g].concat(g.holes||[]).map(function(l){return X.across(l,S.h,d);}))},S.t);});
+        var o=slab(),l=S.pts.concat(S.at&&!S.done?[S.at]:[]),t=goes(S.h,l)*o.thick,a=l[0],segs;
         if(o.how!=='이어'){segs=rectSegs(l[0],l[1]||l[0]);if(!segs.length)return null;var z=boxOf(l[0],l[1]);a=[z.x,z.y];segs=rectSegs([0,0],[z.w,z.h]);}
         else{l=l.filter(function(p,i){return!i||dist(p,l[i-1])>1e-6;});if(l.length>1&&dist(l[0],l[l.length-1])<1e-6)l.pop();if(l.length<3)return null;segs=ring(null,l.map(function(p){return[p[0]-a[0],p[1]-a[1]];}),true);if(!(Math.abs(G.areaOf(segs))>1e-6))return null;}
-        return K.prism({o:X.spot(S.h,a),x:S.h.x,y:S.h.y,n:S.h.n,loops:X.P.loops([segs])},t);
+        return K.prism({o:sunk(S,a),x:S.h.x,y:S.h.y,n:S.h.n,loops:X.P.loops([segs])},t);
       },
       end:function(S){var t=this;S.done=true;run(function(){return t.make(S);},{info:info('슬래브',slab()),text:'슬래브를 만들었습니다'});},
       hint:function(S){
-        var o=slab();if(S.pts.length)return o.how!=='이어'?'반대쪽 모서리를 누르거나 가로, 세로를 입력하세요':'테두리를 따라 누르세요. 처음 점을 누르거나 Enter를 누르면 닫힙니다';
+        var o=slab();if(S.pts.length)return o.how!=='이어'?'반대쪽 모서리를 누르거나 가로, 세로를 입력하세요':'테두리를 따라 누르세요. 처음 점이나 스페이스를 누르면 닫힙니다';
         return o.how==='안'?'방 안이나 닫힌 선 안, 벽을 가리키면 슬래브가 놓일 영역이 색으로 보입니다. 그대로 누르면 만들어지고, 끌면 네모로 그려집니다':'슬래브의 한 모서리를 누르세요. 벽이나 기둥 윗면의 끝점을 누르면 그 높이에 놓입니다';
       }})
   ];
@@ -50543,7 +50786,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   var WALL={문:['door',{w:900,h:2100,sill:0}],창:['window',{w:1500,h:1200,sill:900}],네모:['gap',{w:1000,h:1000,sill:500}],원:['sleeve',{d:200,sill:1500}]},
       FLAT={네모:['slabgap',{w:1500,h:1500}],원:['slabsleeve',{d:200}]},CALLED={문:'문',창:'창문',네모:'벽 오픈구',원:'벽 슬리브'};
   var flat=false,H=null,old=null,start=null,wait=null,over=null,at=null,gaps=new Map();
-  function set(){return X.need('hole',{},{kind:'문',flat:'네모',deep:'one'});}
+  function set(){return X.need('hole',{},{kind:'문',flat:'네모',deep:'one',leaf:'1'});}
   function size(){var o=set(),q=flat?FLAT[o.flat]||FLAT.네모:WALL[o.kind]||WALL.문;return X.need(q[0],q[1]);}
   function round(){var o=set();return(flat?o.flat:o.kind)==='원';}
   function called(){return flat?round()?'슬리브':'오픈구':CALLED[set().kind]||'오픈구';}
@@ -50670,16 +50913,35 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     }
     return{far:neat(far),list:list};
   }
+  // ---- doors and windows in their openings ----
+  // The solids that stand in an opening that is there: a door or a window, no larger than it.
+  function leavesIn(g){
+    var d=deepOf(g),e=5*X.mm(),I=window.cblInfoV1;if(!(d>0))return[];
+    return V().data().solids.filter(function(q){
+      if(I.get(q.s,'부재')!=='문·창'||!O.isSolid(q.s)||X.fixed(q.s))return false;
+      for(var i=0;i<8;i++){
+        var p=add(X.real([i&1?q.hi[0]:q.lo[0],i&2?q.hi[1]:q.lo[1],i&4?q.hi[2]:q.lo[2]]),g.f.o,-1),u=dot(p,g.f.x),t=dot(p,g.f.y),n=dot(p,g.f.n);if(Math.abs(g.f.x[0]*g.f.x[1])>1e-6&&i)break;
+        if(u<g.box[0]-e||u>g.box[2]+e||t<g.box[1]-e||t>g.box[3]+e||n>e||n<-d-e)return false;
+      }
+      return true;
+    }).map(function(q){return q.s;});
+  }
+  function filled(q){return!flat&&!q.round&&!q.own&&set().leaf==='1'&&/^[문창]$/.test(set().kind);}
+  // The door or window itself: a thin leaf in the middle of the wall.
+  function leafFor(q,far){
+    var t=Math.min(40*X.mm(),far*0.5),k=set().kind,m=function(v){return Math.round(v/X.mm());};
+    return{B:K.prism({o:add(corner(q),q.f.n,-(far-t)/2),x:q.f.x,y:q.f.y,n:q.f.n,loops:X.P.loops([shape(q)])},-t),color:k==='문'?'#cf9b56':'#72c6ea',info:[['부재','문·창'],['이름',k+' '+m(q.w[0])+'×'+m(q.w[1])],['재료',k==='문'?'':'유리']]};
+  }
   // q: where the new one goes, or null; old: the one that is filled.
   function apply(q){
-    var o=old,d=null,no='',name=called(),text;H=null;start=null;wait=null;X.clearTyped();
+    var o=old,d=null,no='',name=called(),text,leaves=o?leavesIn(o):[],put=!!q&&(o?leaves.length>0&&!flat&&!q.round&&!q.own:filled(q));H=null;start=null;wait=null;X.clearTyped();
     if(q){d=deepAt(q);if(!d)no='이곳은 뚫을 수 없습니다';}
-    text=!q?'오픈구를 메웠습니다':(o?'오픈구를 옮겼습니다':name+(flat||q.round||set().kind==='네모'?'를':' 자리를')+' 뚫었습니다')+' · '+(q.round?'지름 '+X.fmt(q.w[0]):X.fmt(q.w[0])+' × '+X.fmt(q.w[1]))+(d&&d.list.length>1?' · 솔리드 '+d.list.length+'개':'');
+    text=!q?'오픈구를 메웠습니다':(o?'오픈구를 옮겼습니다':name+(flat||q.round||set().kind==='네모'?'를 뚫었습니다':put?'을 달았습니다':' 자리를 뚫었습니다'))+' · '+(q.round?'지름 '+X.fmt(q.w[0]):X.fmt(q.w[0])+' × '+X.fmt(q.w[1]))+(d&&d.list.length>1?' · 솔리드 '+d.list.length+'개':'');
     X.work(function(){
       if(no)throw new K.Refusal(no);var now=new Map(),out=[];function body(s){return now.get(s)||O.bodyOf(s);}
       if(o)now.set(o.s,K.boolean(body(o.s),fillOf(o),'union'));
       if(q){var P=K.prism({o:corner(q),x:q.f.x,y:q.f.y,n:q.f.n,loops:X.P.loops([shape(q)])},-d.far);d.list.forEach(function(s){var B=K.boolean(body(s),P,'subtract');if(!B)throw new K.Refusal('남는 것이 없습니다. 크기를 줄여 주세요');now.set(s,B);});}
-      now.forEach(function(B,s){out.push({s:s,B:B});});return X.P.changeAll(out,text);
+      now.forEach(function(B,s){out.push({s:s,B:B});});leaves.forEach(function(s){out.push({s:s,B:null});});return X.P.changeAll(out,text,put?[leafFor(q,d.far)]:null);
     },function(r){if(r)old=null;gaps.clear();H=over=null;X.strip();if(at)look(at);});
   }
   function sizeOnly(){
@@ -50716,7 +50978,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       l.push(flat?{label:'슬래브·지붕',k:'flat',in:o,list:[['네모','네모'],['원','둥근']]}:{label:'벽',k:'kind',in:o,list:[['문','문'],['창','창문'],['네모','네모'],['원','둥근']]});
       if(round())l.push({label:'지름',k:'d',in:z,test:plus,need:NEED});else l.push({label:flat?'가로':'폭',k:'w',in:z,test:plus,need:NEED},{label:flat?'세로':'높이',k:'h',in:z,test:plus,need:NEED});
       if(!flat)l.push({label:round()?'바닥에서 중심까지':'바닥에서',k:'sill',in:z,test:zero,need:'0 이상의 수를 입력하세요'});
-      if(!old)l.push({k:'deep',in:o,list:[['one','이것만'],['all','맞붙은 것까지']]});return l;
+      if(!old&&!flat&&/^[문창]$/.test(o.kind))l.push({k:'leaf',in:o,list:[['1',o.kind==='문'?'문짝까지':'창까지'],['0','구멍만']]});if(!old)l.push({k:'deep',in:o,list:[['one','이것만'],['all','맞붙은 것까지']]});return l;
     },
     start:function(){H=old=start=wait=over=null;gaps.clear();},stop:function(){H=old=start=wait=over=null;gaps.clear();},leave:function(){at=null;if(!start){H=null;over=null;}},lose:function(){start=null;H=null;},changed:function(){
       // Written down a little later than it was made, the drawing says once more that it changed.
@@ -50876,7 +51138,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     // What stands in the middle of the roof is no parapet.
     if(S.roof&&out.length<400){var edges=X.slabsTo(level.h);if(edges.length)out.forEach(function(q){q.on=along(q.r,edges);});}
     // The drawings know how high it goes; what was typed since stays.
-    S.list=out;var up=S.roof?tellRoof(level.h):tellHigh(level.h+S.up);S.list=null;if(S.roof&&!up){S.no='파라펫이 없습니다';return;}S.told=up;if(up&&S.high!==up.d){S.high=up.d;set().high=up.d;}
+    S.list=out;var up=S.roof?tellRoof(level.h):tellHigh(level.h+S.up);S.list=null;if(S.roof&&!up){S.no='파라펫이 없습니다';return;}S.told=up;var o=set();
+    // A height that the drawing told is for that storey only: where nothing is told the usual one comes back.
+    if(up&&S.high!==up.d){if(!o.was)o.was=o.high;S.high=up.d;o.high=up.d;}else if(!up&&o.was){o.high=o.was;o.was=0;}
     if(out.length>3000){S.no='모양이 너무 많습니다 ('+out.length+'개). 벽이나 기둥 레이어만 골라 주세요';return;}
     S.list=out;if(!S.roof)asPosts(out);if(out.length&&!S.roof)holes(f);if(S.plan&&S.plan.same&&!roomy()){S.list=[];S.gaps=[];}if(!out.length)S.no='닫힌 벽이나 기둥 모양을 찾지 못했습니다. 끝이 막힌 두 줄 벽이나 닫힌 기둥 선이 있어야 합니다';
   }
@@ -51435,7 +51699,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 // found by their titles, laid over each other by their lines, stood up round the plan.
 (window.cblTools3dV1=window.cblTools3dV1||[]).push(function(X){
   'use strict';
-  var H=window.cblSheetsV1,A=X.A,D=X.kit,v=A.v,add=v.add,dot=v.dot,cross=v.cross,neat=v.neat,GOLD=[1,0.75,0.2],BLUE=[0.45,0.7,1],DIM=[0.5,0.56,0.66],PART=3;
+  var H=window.cblSheetsV1,O=window.cblSolidsV1,A=X.A,D=X.kit,v=A.v,add=v.add,dot=v.dot,cross=v.cross,neat=v.neat,GOLD=[1,0.75,0.2],BLUE=[0.45,0.7,1],DIM=[0.5,0.56,0.66],PART=3;
   var LONG={평면:'평면도',정면:'정면도',배면:'배면도',좌측:'좌측면도',우측:'우측면도',단면:'단면도'};
   function V(){return X.V;}
   // list: drawings that were found and are not placed yet; at: the placed one in hand; own: a part that the user framed.
@@ -51618,6 +51882,15 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     up:function(){var u=S.up;S.up=null;if(!u)return;if(u.on&&u.g.d){var q=H.places()[u.i],n=off(q);shift(u.i,n.map(function(c){return c*u.g.d;}));}else V().soon();},
     lose:function(){S.up=null;},
     escape:function(){if(S.own){S.own=null;S.of='';redo();return true;}if(S.at!==null){S.at=null;redo();return true;}return false;},erase:function(){if(S.at===null)return false;drop(S.at);return true;},
+    // For the model that is made by itself: 'wait', 'placed', 'laying' or 'none'.  A drawing without titles is one plan.
+    prepare:function(){
+      if(S.busy)return'wait';if(H.places().length)return'placed';S.own=null;if(!S.list)look();if(S.busy)return'wait';
+      if(!chosen().some(function(q){return q.k==='평면';})){
+        var b=box(shapes.filter(function(s){return!s.cblSolidV1&&!O.isSolid(s);}));if(!b||!(b[2]>b[0])||!(b[3]>b[1]))return'none';var e=0.002*(b[2]-b[0]+b[3]-b[1]);
+        S.list=[{n:'평면도',k:'평면',lv:'',b:[b[0]-e,b[1]-e,b[2]+e,b[3]+e],at:[b[0],b[1]],on:true}];
+      }
+      lay();return'laying';
+    },
     ready:function(){return S.at===null&&!S.own&&!S.busy&&(S.list?chosen().length>0:H.places().length>0);},
     ask:function(){if(S.at===null)return null;var q=H.places()[S.at];if(!q)return null;return{label:q.up?'앞으로':'위로',now:S.up?X.fmt(S.up.g.d):'0',box:X.footBox()};},
     typed:function(){},enter:function(n){
@@ -51709,7 +51982,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     hint:function(S){return roof().on==='벽'?'지붕을 얹을 벽이나 건물을 누르세요. 테두리를 찾아 그 위에 지붕이 섭니다':S.pts.length?'반대쪽 모서리를 누르거나 가로, 세로, 높이를 입력하세요':'지붕을 얹을 한 모서리를 누르세요. 벽이나 건물 윗면의 끝점을 누르면 그 높이에 놓입니다';}});
   return[stairs,roofs];
 });
-// CBL_EDIT_3D_V1: moving, copying, turning, stretching, offsetting, measuring and painting in the
+// CBL_EDIT_3D_V1: moving, copying, turning, stretching, offsetting, and measuring in the
 // 3D view.
 (window.cblTools3dV1=window.cblTools3dV1||[]).push(function(X){
   'use strict';
@@ -51996,20 +52269,109 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     hint:function(){return T.a&&!T.b?'다른 점을 누르세요':'잴 곳의 첫 점을 누르세요. 모서리나 면에 대면 길이와 넓이가 나옵니다';}
   };
 
-  // ---- paint: what it is made of, and the colour of it ----
+  return[move,turn,size,offset,mirror,tape];
+});
+// CBL_SKIN_3D_V1: what the solids are made of and what lies on their faces: the material of the
+// part, and a finish on one face, on a side, or on all outer walls of the building at once.
+(window.cblTools3dV1=window.cblTools3dV1||[]).push(function(X){
+  'use strict';
+  var T=window.cblStuffV1,I=window.cblInfoV1,MEASURE=5,NONE='지우개';
+  function V(){return X.V;}
   var STUFF=[['철근콘크리트','#b4bcc8'],['무근콘크리트','#949eab'],['시멘트벽돌','#b08968'],['콘크리트블록','#8a94a3'],['ALC블록','#dcdcc8'],['철골','#5b86b8'],['목재','#cf9b56'],['단열재','#f0b6c8'],['석고보드','#e8e0cc'],['유리','#72c6ea'],['석재','#a59a86']];
-  function mat(){return X.need('paint',{},{stuff:'철근콘크리트',what:'both'});}
-  function dress(list){
-    var o=mat(),c=STUFF.filter(function(q){return q[0]===o.stuff;})[0];
-    X.work(function(){return X.P.dress(list,{color:o.what==='note'?null:c[1],info:o.what==='color'?[]:[['재료',o.stuff]]});},function(n){if(n)X.P.say('솔리드 '+n+'개를 '+o.stuff+(o.what==='color'?' 색으로 칠했습니다':'(으)로 정했습니다'));});
+  function mat(){var o=X.need('paint',{},{stuff:'철근콘크리트',what:'both',mode:'skin',group:'벽돌',skin:'붉은벽돌',on:'face',size:100,turn:0});if(T.groups().indexOf(o.group)<0)o.group='벽돌';if(o.skin!==NONE&&(!T.by[o.skin]||T.by[o.skin].own))o.skin='붉은벽돌';return o;}
+  function made(o){
+    return function(list){
+      var c=STUFF.filter(function(q){return q[0]===o.stuff;})[0];
+      X.work(function(){return X.P.dress(list,{color:o.what==='note'?null:c[1],info:o.what==='color'?[]:[['재료',o.stuff]]});},function(n){if(n)X.P.say('솔리드 '+n+'개를 '+o.stuff+(o.what==='color'?' 색으로 칠했습니다':'(으)로 정했습니다'));});
+    };
   }
-  var paint={id:'paint',name:'재료',key:'KeyX',icon:'mass-paint',group:MEASURE,tip:'재료를 고르고 솔리드를 누르면 색과 재료 정보가 함께 들어갑니다',targets:true,solids:true,cursor:'pointer',
-    fields:function(){var o=mat();return[{k:'stuff',in:o,swatch:STUFF},{k:'what',in:o,list:[['both','재료와 색'],['note','재료만'],['color','색만']]}];},
+  // The solid of the picture that a piece belongs to.
+  function shown(s){var k=X.P.group(s);return V().data().solids.filter(function(q){return k.indexOf(q.s)>=0;})[0]||null;}
+  // Its faces: {i: number, n: outward, a: area, p: places on it, side}.
+  function faces(q){
+    var D=V().data().tri,by=[],i,j;
+    for(i=q.from;i<q.to;i+=3){
+      var o=i*10,f=q.face[(i-q.from)/3],e=by[f]||(by[f]={i:f,n:[0,0,0],a:0,t:[],side:true}),u=[D[o+10]-D[o],D[o+11]-D[o+1],D[o+12]-D[o+2]],v=[D[o+20]-D[o],D[o+21]-D[o+1],D[o+22]-D[o+2]],a=0.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);
+      for(j=0;j<3;j++)e.n[j]+=D[o+3+j]*a;e.a+=a;if(Math.abs(D[o+5])>0.3)e.side=false;
+      e.t.push({a:a,p:[0,1,2].map(function(j){return(D[o+j]+D[o+10+j]+D[o+20+j])/3;})});
+    }
+    return by.filter(Boolean).map(function(e){var l=Math.hypot(e.n[0],e.n[1],e.n[2])||1;e.n=e.n.map(function(v){return v/l;});e.t.sort(function(a,b){return b.a-a.a;});e.p=e.t.slice(0,3).map(function(t){return t.p;});delete e.t;return e;});
+  }
+  // How far a ray goes before it meets a solid, up to far; less than nothing when it begins inside of one.
+  function reach(p,d,far){
+    var D=V().data(),A=D.tri,best=far,out=false;
+    D.solids.forEach(function(q){
+      var t0=0,t1=best,j;for(j=0;j<3;j++){if(Math.abs(d[j])<1e-12){if(p[j]<q.lo[j]||p[j]>q.hi[j])return;continue;}var a=(q.lo[j]-p[j])/d[j],b=(q.hi[j]-p[j])/d[j];if(a>b){var c=a;a=b;b=c;}if(a>t0)t0=a;if(b<t1)t1=b;if(t0>t1)return;}
+      for(var i=q.from*10;i<q.to*10;i+=30){
+        var ux=A[i+10]-A[i],uy=A[i+11]-A[i+1],uz=A[i+12]-A[i+2],vx=A[i+20]-A[i],vy=A[i+21]-A[i+1],vz=A[i+22]-A[i+2],hx=d[1]*vz-d[2]*vy,hy=d[2]*vx-d[0]*vz,hz=d[0]*vy-d[1]*vx,g=ux*hx+uy*hy+uz*hz;
+        if(Math.abs(g)<1e-14)continue;var sx=p[0]-A[i],sy=p[1]-A[i+1],sz=p[2]-A[i+2],m=(sx*hx+sy*hy+sz*hz)/g;if(m<0||m>1)continue;
+        var qx=sy*uz-sz*uy,qy=sz*ux-sx*uz,qz=sx*uy-sy*ux,n=(d[0]*qx+d[1]*qy+d[2]*qz)/g;if(n<0||m+n>1)continue;var t=(vx*qx+vy*qy+vz*qz)/g;if(t>1e-9&&t<best){best=t;out=d[0]*A[i+3]+d[1]*A[i+4]+d[2]*A[i+5]>0;}
+      }
+    });
+    return out?-1:best;
+  }
+  // The upright faces of the building as they are seen: 'out' from outside, 'in' from a room, 'shut' against another part.
+  function seen(e,k){
+    var far=1e7*k,free=0,all=0,shut=0;
+    e.p.slice(0,2).forEach(function(p){
+      var o=[p[0]+e.n[0]*3*k,p[1]+e.n[1]*3*k,p[2]+e.n[2]*3*k],a=Math.atan2(e.n[1],e.n[0]);if(reach(o,e.n,far)<60*k){shut++;return;}
+      for(var i=-5;i<=5;i++)[0,0.07].forEach(function(up){var w=a+i*0.25,c=Math.cos(up);all++;if(reach(o,[Math.cos(w)*c,Math.sin(w)*c,Math.sin(up)],far)>=far)free++;});
+    });
+    return!all||shut>=e.p.slice(0,2).length?'shut':free>=0.2*all?'out':'in';
+  }
+  function cover(way){
+    var k=1/({mm:1,cm:10,m:1000}[X.unit()]||1),out=[],D=V().data();
+    D.solids.forEach(function(q){
+      if(X.fixed(q.s))return;var part=I.get(q.s,'부재');if(part==='문·창'||part==='계단'||way==='in'&&(part!=='벽'&&part!=='기둥'||/파라펫|난간/.test(I.get(q.s,'이름'))))return;
+      var l=faces(q).filter(function(e){return e.side&&e.a>0.02*1e6*k*k&&seen(e,k)===way;});if(l.length)out.push({s:q.s,at:l.map(function(e){return'면'+(e.i+1);})});
+    });
+    return out;
+  }
+  function lay(jobs,o,text){
+    var n=0,m=o.skin===NONE?null:{name:o.skin,size:o.size/100,turn:o.turn};
+    var notes=jobs.map(function(j){
+      var old=I.get(j.s,'마감'),l=T.read(old);
+      j.at.forEach(function(at){if(m)l=T.laidOn(l,{at:at,name:m.name,size:m.size,turn:m.turn,sides:j.sides});else l=at?l.filter(function(q){return q.at!==at&&!(at==='옆면'&&/^면/.test(q.at)&&j.sides.indexOf(+q.at.slice(1))>=0);}):[];});n+=j.at.length;
+      return{s:j.s,info:[['마감',T.write(l)]]};
+    });
+    X.P.dress(jobs.map(function(j){return j.s;}),{notes:notes});return text(n,jobs.length);
+  }
+  var AT={side:'옆면',top:'윗면',bottom:'아랫면',all:''};
+  function skin(o,h){
+    var name=o.skin===NONE?'마감을 지웠습니다':o.skin+' 마감을 입혔습니다';
+    if(V().mode()!=='real'&&V().light())V().mode('real');
+    if(o.on==='out'||o.on==='in'){
+      X.work(function(){var l=cover(o.on);if(!l.length)return'-';return lay(l,o,function(n){return(o.on==='out'?'바깥':'안쪽')+' 벽면 '+n+'곳에 '+name;});},function(t){if(t)X.P.say(t==='-'?'그런 벽면을 찾지 못했습니다':t.replace('에 마감을 지','의 마감을 지'),t==='-');});return;
+    }
+    var many=o.on!=='face'&&sel.indexOf(h.s)>=0?X.P.group(h.s).concat(sel):X.P.group(h.s),l=V().data().solids.filter(function(q){return many.indexOf(q.s)>=0&&!X.fixed(q.s);});
+    X.work(function(){
+      return lay(l.map(function(q){var f=faces(q);return{s:q.s,at:[o.on==='face'?'면'+(h.face+1):AT[o.on]],sides:f.filter(function(e){return e.side;}).map(function(e){return e.i+1;})};}),o,function(n,c){return(o.on==='face'?'누른 면에 ':'솔리드 '+c+'개의 '+(AT[o.on]||'모든 면')+'에 ')+name;});
+    },function(t){if(t)X.P.say(t.replace('에 마감을 지','의 마감을 지'));});
+  }
+  // What lies where one presses is taken up.
+  function take(o,h){
+    var q=shown(h.s),e=q&&faces(q).filter(function(e){return e.i===h.face;})[0],m=e&&T.onFace(T.of(h.s),h.face,e.n[2]);if(!m||T.by[m.name].own){X.hint('이 면에는 가져올 마감이 없습니다');return;}
+    o.mode='skin';o.skin=m.name;o.group=T.by[m.name].group;o.size=Math.round(m.size*100);o.turn=m.turn;X.save();X.strip();X.hint();X.P.say(m.name+'을(를) 집었습니다. 입힐 곳을 누르세요');
+  }
+  return[{id:'paint',name:'재료',key:'KeyX',icon:'mass-paint',group:MEASURE,tip:'벽돌·타일·나무 같은 마감재를 면에 입히고, 무엇으로 만드는지(재료)를 정합니다',targets:true,solids:true,cursor:'pointer',
+    start:function(){if(mat().mode==='skin'&&V().mode()==='shade'&&V().light())V().mode('real');},
+    fields:function(){
+      var o=mat(),f=[{k:'mode',in:o,list:[['skin','마감재(맵핑)'],['stuff','구조 재료']]}];if(o.mode==='stuff')return f.concat([{k:'stuff',in:o,swatch:STUFF},{k:'what',in:o,list:[['both','재료와 색'],['note','재료만'],['color','색만']]}]);
+      return f.concat([{k:'on',in:o,label:'어디에',drop:true,list:[['face','누른 면만'],['side','옆면 모두'],['top','윗면'],['bottom','아랫면'],['all','솔리드 전체'],['out','건물 바깥벽 모두'],['in','방 안쪽 벽 모두']]},
+        {k:'group',in:o,label:'종류',list:T.groups().map(function(g){return[g,g];}),then:function(g){if(o.skin===NONE||T.by[o.skin].group!==g)o.skin=T.list.filter(function(m){return m.group===g&&!m.own;})[0].name;}},
+        {k:'skin',in:o,big:true,swatch:T.list.filter(function(m){return m.group===o.group&&!m.own;}).map(function(m){return[m.name,T.chip(m.name)];}).concat([[NONE,'linear-gradient(135deg,#fff 45%,#e11d48 46%,#e11d48 54%,#fff 55%)']])},
+        {k:'size',in:o,label:'무늬 크기 %',test:function(v){return v>=5&&v<=2000;},need:'무늬 크기는 5에서 2000 사이로 넣어 주세요'},{k:'turn',in:o,label:'돌림 °',test:function(v){return Math.abs(v)<=360;}}]);
+    },
     move:function(p,held,t){return t&&t.kind==='face'?t:null;},
-    down:function(p){var h=X.hitNear(p);if(!h)return false;if(X.refused(X.fixed(h.s)))return true;dress(sel.indexOf(h.s)>=0?sel.slice():X.P.group(h.s));return true;},
-    hint:function(){return'재료를 고르고 솔리드를 누르세요. 여러 개를 골라 두었으면 그중 하나만 눌러도 모두 바뀝니다. 물량표가 재료별로 나뉩니다';}
-  };
-  return[move,turn,size,offset,mirror,tape,paint];
+    down:function(p){
+      var o=mat(),h=X.hitNear(p);if(!h)return false;if(p.add){take(o,h);return true;}if(X.refused(X.fixed(h.s)))return true;
+      if(o.mode==='stuff')made(o)(sel.indexOf(h.s)>=0?sel.slice():X.P.group(h.s));else skin(o,h);return true;
+    },
+    hint:function(){
+      var o=mat();if(o.mode==='stuff')return'재료를 고르고 솔리드를 누르세요. 여러 개를 골라 두었으면 그중 하나만 눌러도 모두 바뀝니다. 물량표가 재료별로 나뉩니다';
+      return(o.on==='out'?'건물을 한 번 누르면 밖에서 보이는 벽면에 모두 입힙니다':o.on==='in'?'건물을 한 번 누르면 방 안쪽 벽면에 모두 입힙니다':o.on==='face'?o.skin+(o.skin===NONE?'로 지울 면을 누르세요':' — 입힐 면을 누르세요'):o.skin+' — 솔리드를 누르세요')+'. '+(/Mac|iPhone|iPad/.test(navigator.platform)?'Command':'Ctrl')+'를 누른 채 누르면 그 면의 재료를 집습니다';
+    }
+  }];
 });
 // CBL_FLOOR_3D_V1: the floors of a building: one of them alone, more of them on top, solids that
 // are brought to one height, cut in two, or laid over the walls below.
@@ -52617,7 +52979,12 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     i.addEventListener('input',function(){typed=!!i.value.trim();preview();});
     i.addEventListener('keydown',function(e){
       e.stopPropagation();if(e.isComposing||e.keyCode===229)return;
-      if(e.key==='Enter'){e.preventDefault();enter();}else if(e.key==='Escape'){e.preventDefault();i.blur();escape();}
+      var T=tools[tool],chain=T&&T.cut&&T.busy&&T.busy();
+      if(e.key==='Enter'){e.preventDefault();enter();}
+      // For what is drawn in a row the space bar is Enter: a length that is written, or the end of the row.
+      else if(e.key===' '&&chain&&!/[,xX×]\s*$/.test(i.value)){e.preventDefault();if(typed)enter();else{i.blur();T.cut();}}
+      else if(e.key==='Tab'&&T&&T.flip&&T.flip())e.preventDefault();
+      else if(e.key==='Escape'){e.preventDefault();i.blur();escape();}
       else if((e.metaKey||e.ctrlKey)&&/^z$/i.test(e.key)&&!i.value){e.preventDefault();i.blur();if(e.shiftKey)doRedo();else doUndo();}
       else if((e.key==='Delete'||e.key==='Backspace')&&!i.value&&!drag&&!asks()){e.preventDefault();i.blur();window.cblEditV2.start('E');}
     });
@@ -52865,6 +53232,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if((tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||t.isContentEditable)&&!(t.id==='cminp'&&!t.value))return false;
     if(document.querySelector('.modal.on,.mo.on,.ov.on,#tbm.on,dialog[open]'))return false;
     function mineNow(){e.preventDefault();e.stopImmediatePropagation();return true;}
+    if(V.key(e))return mineNow();
     if(e.key==='Escape')return escape()?mineNow():false;
     if(T&&T.mod&&(e.key==='Control'||e.key==='Alt'&&MAC)){if(!e.repeat){T.mod(e.key);modBy=T;V.soon();}return mineNow();}
     // With another key it was not for the tool: Ctrl+Z is not to change what the tool does.
@@ -52885,6 +53253,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     }
     // A tool with something found waits for Enter only.
     if(e.key==='Enter'&&T&&T.ready&&!(tag==='BUTTON'&&t.closest('.w'))&&T.ready()){enter();return mineNow();}
+    // The space bar ends what is being drawn in a row, and with nothing begun it takes the arrow.
+    if((e.code==='Space'||e.key===' ')&&T&&T.cut&&!e.shiftKey&&(e.repeat&&T.busy()||T.cut())){clearTyped();return mineNow();}
+    if(e.key==='Tab'&&T&&T.flip&&T.flip())return mineNow();
     if(T&&T.erase&&(e.key==='Delete'||e.key==='Backspace')&&T.erase()){V.soon();return mineNow();}
     if(T&&e.key==='Backspace'&&T.back&&T.back()){V.soon();return mineNow();}
     if(T&&T.lock&&/^Arrow/.test(e.key)){T.lock(e.key);V.soon();return mineNow();}
@@ -52908,10 +53279,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       V.data()&&!V.data().some?'위에서 상자나 사각형을 고르고 바닥에 그려 보세요':'누르거나 네모로 묶어 고릅니다. 휠을 누른 채 끌면 돌아가고, 오른쪽 단추로 끌면 옮겨집니다'));
   }
   function setTool(t){
-    if(!tools[t]&&t!=='pull')t='pick';var was=tools[tool];if(was&&was.stop)was.stop();
+    if(!tools[t]&&t!=='pull')t='pick';var was=tools[tool];if(was&&was.stop)was.stop();if(V&&V.leave&&t!=='pick')V.leave();
     tool=t;drag=null;box=null;hover=null;pierce=0;if(t!=='pick')active=null;clearTyped();A3.clear();
     if(!V)return;[].forEach.call(V.box().querySelectorAll('[data-t]'),function(b){b.classList.toggle('on',b.dataset.t===tool);b.setAttribute('aria-pressed',b.dataset.t===tool);});var rest=V.box().querySelector('[data-p="2"]');if(rest)rest.classList.toggle('on',!!(tools[tool]&&tools[tool].tucked&&tools[tool].group<6));
-    var T=tools[tool];V.canvas().style.cursor=T?T.cursor||'crosshair':'';if(T&&T.start)T.start();strip();bar();hint();V.soon();
+    var T=tools[tool];V.canvas().style.cursor=T?T.cursor||'crosshair':'';if(T&&T.start)T.start();strip();bar();hint();V.soon();if(window.cblAuto3dV1)window.cblAuto3dV1.tool(tool);
   }
 
   // ---- what the tools share ----
@@ -52921,7 +53292,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     lines:function(){return draftArray();},typed:function(){return typed;},clearTyped:clearTyped,tool:function(){return tool;},setTool:setTool,
     // The drawing lines that were put out when a building stood come back.
     light:function(){if(X.dark){X.dark=false;V.plan(true);}},
-    hold:hold,markOf:markOf,menu:openMenu,bar:function(){bar();},strip:function(){strip();},
+    unit:unit,get:function(id){return tools[id];},busy:function(){return busy;},hold:hold,markOf:markOf,menu:openMenu,bar:function(){bar();},strip:function(){strip();},
     hover:function(){return hover;},active:function(){return active;},grab:function(t){active=t;},unhover:function(){hover=null;},hitAt:hitAt,hitNear:hitNear,mark:mark,
     // Runs a calculation after its message is on the screen, and shows a refusal.
     work:function(run,done){
@@ -52952,7 +53323,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     w.innerHTML='<b>'+esc(T.name)+'</b>'+(put?[]:l).map(function(q,i){
       var v=q.in&&q.in[q.k];
       if(q.list)return'<span class="e">'+(q.label?'<em>'+esc(q.label)+'</em>':'')+(q.list.length>4||q.drop?'<select data-i="'+i+'" aria-label="'+esc(q.label||q.k)+'">'+q.list.map(function(o){return'<option value="'+esc(o[0])+'"'+(String(o[0])===String(v)?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>':q.list.map(function(o){return'<button type="button" data-i="'+i+'" data-o="'+esc(o[0])+'"'+(String(o[0])===String(v)?' class="on"':'')+'>'+esc(o[1])+'</button>';}).join(''))+'</span>';
-      if(q.swatch)return q.swatch.map(function(o,j){return'<button type="button" class="sw'+(o[0]===v?' on':'')+'" data-i="'+i+'" data-o="'+esc(o[0])+'"><u style="background:'+esc(o[1])+'"></u>'+esc(o[0])+'</button>';}).join('');
+      if(q.swatch)return q.swatch.map(function(o,j){return'<button type="button" class="sw'+(q.big?' pic':'')+(o[0]===v?' on':'')+'" data-i="'+i+'" data-o="'+esc(o[0])+'"><u style="background:'+esc(o[1])+'"></u>'+esc(o[0])+'</button>';}).join('');
       if(q.does)return'<button type="button" data-i="'+i+'">'+esc(q.label)+'</button>';
       return'<label class="e"><em>'+esc(q.label)+'</em><input type="text" inputmode="decimal" autocomplete="off" data-i="'+i+'" value="'+esc(fmt(v).replace(/,/g,''))+'">'+(q.more?'<button type="button" data-i="'+i+'" data-l="1" aria-label="'+esc(q.label)+' 고르기" title="층에서 고르기">▾</button>':'')+'</label>';
     }).join('')+(long?'<button type="button" data-z="1" aria-expanded="'+!put+'">'+(put?'설정 펴기 ▾':'접기 ▴')+'</button>':'');
@@ -53016,15 +53387,402 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       V.box().querySelector('.k').onclick=function(e){var b=e.target.closest('button');if(!b)return;near3d=true;if(b.dataset.p==='2'){var r2=b.getBoundingClientRect(),c2=V.canvas().getBoundingClientRect();openMenu(r2.left-c2.left-40,4,all.filter(function(d){return d.tucked&&d.group<6;}).map(function(d){return{t:d.name,k:name(d.key),on:tool===d.id,f:function(){setTool(d.id);}};}));return;}if(b.dataset.p){var r=b.getBoundingClientRect(),c=V.canvas().getBoundingClientRect();if(menuBox)closeMenu();else X.pickMenu(r.left-c.left-60,4);return;}setTool(b.dataset.t);};
       V.box().querySelector('.w').addEventListener('keydown',stripKeys);
       setTimeout(function(){if(V&&V.box()&&tool==='pick')setTool('pick');},0);
-      return{scene:scene,paint:paint,down:down,move:move,up:up,click:click,lose:lose,over:function(on){inside=on;},way:function(){var T=tools[tool];return T&&T.way||'';},lines:function(){var T=tools[tool];return!!(T&&T.lines);},menu:function(p){near3d=true;if(!busy&&!command().active&&X.rightMenu)X.rightMenu(p);},
+      return{scene:scene,paint:paint,down:down,move:move,up:up,click:click,lose:lose,over:function(on){inside=on;},way:function(){var T=tools[tool];return T&&T.way||'';},lines:function(){var T=tools[tool];return!!(T&&T.lines);},menu:function(p){near3d=true;var T=tools[tool];if(!busy&&T&&T.cut&&T.cut())return;if(!busy&&!command().active&&X.rightMenu)X.rightMenu(p);},
         // The lists under the buttons over the picture, and the box of the number as it lies now.
         menus:function(k,x,y){near3d=true;if(!busy&&X.menus&&X.menus[k])openMenu(x,y,X.menus[k]());},split:function(o,n){near3d=true;if(!busy&&!command().active)X.splitBy(o,n);},
         pill:function(){return pill&&pill.style.display!=='none'?[pill.offsetLeft-4,pill.offsetTop-2,pill.offsetLeft+pill.offsetWidth+4,pill.offsetTop+pill.offsetHeight+2]:null;},
-        leave:function(){var T=tools[tool];if(T&&T.leave)T.leave();if(hover){hover=null;}V.soon();},changed:changed,leaveAll:function(){closeMenu();var T=tools[tool];if(T&&T.stop)T.stop();tool='pick';V=null;X.V=null;}};
+        leave:function(){var T=tools[tool];if(T&&T.leave)T.leave();if(hover){hover=null;}V.soon();},changed:changed,rest:function(){if(tool!=='pick')setTool('pick');else if(active){active=null;clearTyped();hint();}},leaveAll:function(){closeMenu();var T=tools[tool];if(T&&T.stop)T.stop();tool='pick';V=null;X.V=null;}};
     },
     tool:function(t){near3d=true;if(V){tool='pick';setTool(t);}},key:key,options:opts,
     state:function(){var T=tools[tool];return{tool:tool,hover:hover&&hover.kind,active:active&&{kind:active.kind,face:active.face,p:active.p},drag:drag&&{d:drag.d,free:drag.free,stuck:drag.stuck},sketch:!!(T&&T.busy&&T.busy()),busy:busy,arrow:V&&V.data()?arrowOf():null,last:last,drafts:drafts.map(function(d){return d.segs.length;}),near:T&&T.state?T.state():null};}
   };
+})();
+// CBL_AUTO_3D_V1: a drawing becomes a model by itself.  The plans, elevations and sections are found
+// by their titles and laid in their places, then every storey is raised up to the roof.
+(function(){
+  'use strict';
+  var watch=0,picking=false,H=window.cblSheetsV1,I=window.cblInfoV1,X=window.cblPull3dV1.X,J=null,card=null,asked=null,KEY='cblcad_auto_model';
+  function V(){return X.V;}
+  function say(t,bad){window.cblPullV1.say(t,bad);}
+  function kept(v){try{if(v===undefined)return localStorage.getItem(KEY)||'';if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}return'';}
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  // The files this drawing draws on that are not here; frames and title blocks say nothing of walls.
+  function lack(){
+    var R=window.cblXrefV1,l=[];try{l=R&&R.missing?R.missing():[];}catch(e){}
+    return l.map(function(q){return q.file;}).filter(function(f){return!/도곽|도각|양식|표제|로고|방위|sheet|title|form|frame|logo|border|north|key ?(map|plan)/i.test(f);});
+  }
+  function lackText(l){return'<span class="q">이 도면이 끌어다 쓰는 파일이 빠져 있습니다: '+l.slice(0,3).map(esc).join(', ')+(l.length>3?' 외 '+(l.length-3)+'개':'')+'. 벽과 창호가 그 안에 있으면 모자라게 세워집니다</span>';}
+  function n3(){return window.cblSolidsV1.groups(shapes).length;}
+  function drawn(){return shapes.some(function(s){return s&&!s.cblSolidV1&&!window.cblSolidsV1.isSolid(s)&&!s.cblHiddenV1&&s.type!=='text'&&s.type!=='mtext';});}
+  // ---- the steps ----
+  function run(){
+    if(J||!V())return;shut();
+    if(!drawn()){offer('empty');return;}
+    if(H.places().length&&n3()){say('이미 세운 건물이 있습니다. 더 세우려면 [세우기]를 누르세요',true);X.setTool('rise');return;}
+    J={t0:performance.now(),had:n3(),mark:X.mark(),step:'find',at:performance.now(),n:0};X.setTool('sheets');tick();
+  }
+  function tick(){setTimeout(function(){if(!J)return;try{step();}catch(e){console.error('[cblAuto3dV1]',e);stop('자동 모델링을 끝내지 못했습니다. [도면 놓기]와 [세우기]로 한 단계씩 해 보세요');}if(J)tick();},60);}
+  function to(s){J.step=s;J.at=performance.now();}
+  function step(){
+    if(!V()){J=null;return;}if(X.busy())return;var T=X.tool(),long=performance.now()-J.at;
+    if(J.step==='find'){
+      if(T!=='sheets')return stop('');var s=X.get('sheets'),r=s.prepare();if(r==='wait')return;
+      if(r==='none')return stop('도면에서 평면을 찾지 못했습니다');to(r==='placed'?'rise':'lay');return;
+    }
+    if(J.step==='lay'){
+      if(H.places().length){to('rise');return;}if(T!=='sheets'||long>90000)return stop(T!=='sheets'?'':'도면을 놓지 못했습니다');return;
+    }
+    if(J.step==='rise'){X.riseAll=true;X.setTool('rise');to('up');return;}
+    if(J.step==='up'){
+      if(T!=='rise')return done();
+      var q=X.get('rise').state(),m=n3();if(m!==J.n){J.n=m;J.at=performance.now();return;}
+      // It found nothing to go on with: the user shows it a line.
+      if(long>1500&&q.no&&!q.on){J=null;if(m)say(q.no,true);else say('벽 레이어를 알아서 찾지 못했습니다. 벽 선을 하나 누르면 그 레이어로 세웁니다',true);return;}
+      // One storey stands ready and waits.
+      if(long>1500&&q.on&&!q.next&&X.get('rise').ready!==undefined){X.get('rise').enter(null);J.at=performance.now();}
+      if(long>240000)stop('너무 오래 걸려 멈췄습니다');
+    }
+  }
+  function stop(t){J=null;if(t)say(t,true);if(V())V().say('');}
+  function done(){
+    var j=J,m=n3()-j.had;J=null;if(m<=0){say('세워진 것이 없습니다. [세우기]에서 벽 선을 직접 눌러 보세요',true);return;}
+    var by={},order=['기초','기둥','보','벽','슬래브','계단','지붕','문·창'];window.cblSolidsV1.groups(shapes).forEach(function(g){var p=g.first&&I.get(g.first,'부재')||'기타';by[p]=(by[p]||0)+1;});
+    X.setTool('pick');V().choose([]);if(V().light()&&V().mode()==='shade')V().mode('real');V().fit();
+    var t=order.concat('기타').filter(function(k){return by[k];}).map(function(k){return k+' '+by[k];}).join(' · ');
+var took=((performance.now()-j.t0)/1000).toFixed(1),first=lack();
+    show(function(){
+      var l=lack(),come=l.length<first.length;
+      return'<b>자동 모델링을 마쳤습니다</b><span>'+t+' ('+took+'초)</span>'+(come?'<span class="q">빠졌던 파일이 들어왔습니다. 다시 세우면 벽과 창호가 더 나옵니다'+(l.length?' (아직 '+l.length+'개가 빠져 있습니다)':'')+'</span>':l.length?lackText(l):'')+
+        '<span class="e">'+(come?'<button type="button" class="go" data-j="again">다시 세우기</button>':l.length?'<button type="button" class="go" data-j="refs">빠진 파일 고르기</button>':'')+
+        '<button type="button" data-j="render">렌더링</button><button type="button" data-j="paint">마감재 입히기</button><button type="button" data-j="table">물량표</button><button type="button" data-j="undo">모두 되돌리기</button><button type="button" data-j="no" aria-label="닫기">✕</button></span>';
+    },j.mark);
+  }
+  // Back to the drawing as it was before.
+  function undo(mark){
+    var n=0;if(hist.indexOf(mark)<0||hist.indexOf(mark)>hIdx){say('Ctrl+Z로 하나씩 되돌려 주세요',true);return;}
+    while(hist[hIdx]!==mark&&n++<200){var was=hIdx;doUndo();if(hIdx===was)break;}
+    if(V()){V().plan(true);V().refresh(true);V().fit();}X.dark=false;say('자동으로 세운 것을 모두 되돌렸습니다');
+  }
+  // ---- the card ----
+  function shut(){clearInterval(watch);if(card)card.remove();card=null;}
+  // make: what the card says; said again when files come in.
+  function show(make,mark){
+    shut();card=document.createElement('div');card.className='A';card.setAttribute('role','status');var sign=lack().join('|'),me=card,mine=shapes;card.innerHTML=make();
+    watch=setInterval(function(){if(card!==me||picking)return;if(shapes!==mine&&!shapes.length)return shut();var now=lack().join('|');if(now!==sign){sign=now;card.innerHTML=make();}},700);
+    var u=V()&&V().box()&&V().box().querySelector('.u');if(u)u.insertBefore(card,u.firstChild);else{card.id='cblAutoCardV1';(document.getElementById('carea')||document.body).appendChild(card);}
+    ['pointerdown','mousedown','wheel'].forEach(function(t){card.addEventListener(t,function(e){e.stopPropagation();});});
+    card.addEventListener('click',function(e){
+      var b=e.target.closest('[data-j]');if(!b)return;e.stopPropagation();var j=b.dataset.j;
+      if(j==='always'){kept(b.checked?'1':'');return;}if(j==='refs'){refs(mark);return;}shut();
+      if(j==='go')begin(true);else if(j==='again'){undo(mark);begin(true);}else if(j==='never'){kept('0');say('이제 묻지 않습니다. 3D 화면의 [자동 모델링]을 누르면 언제든 됩니다');}
+      else if(j==='file')file();else if(j==='undo')undo(mark);else if(!V())return;else if(j==='render')V().mode('render');else if(j==='paint')X.setTool('paint');else if(j==='table')window.cblEditV2.start('QT');
+    });
+  }
+  function offer(what,l){
+    if(what==='empty'){show(function(){return'<b>자동 모델링</b><span>평면도가 있는 CAD 파일을 열면 벽·기둥·슬래브·창호를 알아서 세웁니다. 입면도가 함께 있으면 층 높이와 창 높이도 읽습니다</span><span class="e"><button type="button" class="go" data-j="file">CAD 파일 열기</button><button type="button" data-j="no">닫기</button></span>';});return;}
+    var n={평면:0,입면:0,단면:0};l.forEach(function(q){n[n[q.k]===undefined?'입면':q.k]++;});
+    var head=what==='lack'?'자동 모델링':Object.keys(n).filter(function(k){return n[k];}).map(function(k){return k+'도 '+n[k]+'장';}).join(', ')+'을 찾았습니다';
+    show(function(){
+      var m=lack();return'<b>'+head+'</b>'+(m.length?lackText(m):'<span>벽·기둥·슬래브·창호를 3D로 세울까요?</span>')+'<span class="e">'+(m.length?'<button type="button" class="go" data-j="refs">빠진 파일 고르기</button><button type="button" data-j="go">그냥 자동 모델링</button>':'<button type="button" class="go" data-j="go">자동 모델링</button>')+
+        '<button type="button" data-j="no">닫기</button>'+(what==='lack'?'':'<button type="button" data-j="never">묻지 않기</button>')+'</span>'+(what==='lack'?'':'<label class="e"><input type="checkbox" data-j="always"'+(kept()==='1'?' checked':'')+'> 도면을 열 때마다 바로 하기</label>');
+    });
+  }
+  // sure: go on although files are missing.
+  function begin(sure){if(!window.cblView3dV1.open())return;setTimeout(function(){if(sure!==true&&!J&&drawn()&&!n3()&&lack().length){offer('lack',[]);return;}run();},120);}
+  // The missing files are picked, all at once; what was raised without them goes, and it starts again.
+  function refs(mark){
+    var had=lack().length,mine=shapes;if(picking)return;picking=true;Promise.resolve(window.cblXrefV1.find()).then(function(){picking=false;if(lack().length>=had||shapes!==mine)return;if(mark!==undefined)undo(mark);begin(true);}).catch(function(e){picking=false;console.error('[cblAuto3dV1]',e);});
+  }
+  // A file for an empty drawing is opened the usual way; the model follows.
+  var next=false;
+  function file(){next=true;setTimeout(function(){next=false;},600000);if(typeof fileOpenDXF==='function')fileOpenDXF();else showOpenModal();}
+  // A drawing was opened: when there are plans in it and nothing has been raised, it is offered.
+  function opened(){
+    if(asked===shapes)return;asked=shapes;shut();J=null;var way=kept(),mine=shapes,go=next||way==='1';if(way==='0'&&!next)return;
+    setTimeout(function(){
+      if(shapes!==mine&&asked!==shapes||J||card||V()&&X.tool()!=='pick')return;if(shapes.length<20||!go&&shapes.length>60000||n3()||H.places().length)return;
+      var l=[];try{l=H.scan();}catch(e){return;}if(!l.some(function(q){return q.k==='평면';})&&!next)return;next=false;if(go)begin(true);else offer('found',l);
+    },900);
+  }
+  // A tool taken in hand puts the card away.
+  function tool(t){if(!J&&card&&t!=='pick')shut();}
+  window.cblAuto3dV1={run:begin,opened:opened,tool:tool,state:function(){return{on:!!J,step:J&&J.step,card:card&&card.textContent};}};
+})();
+// CBL_RENDER_3D_V1: the solids with their materials on them, and pictures of them in the light of the
+// sun and the sky.  A picture gets better while nobody moves it: each time the light comes from
+// another part of the sky, and all of it together gives soft shadows.
+(function(){
+  'use strict';
+  var T=window.cblStuffV1,I=window.cblInfoV1,PI=Math.PI,MOST=160;
+  function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+  function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+  function unit(a){var l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];}
+  function mix(a,b,t){return a.map(function(v,i){return v+(b[i]-v)*t;});}
+  function soft(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);}
+
+  var VS='#version 300 es\nlayout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec4 c;layout(location=3) in vec3 k;uniform vec3 X,Y,N,O;uniform vec4 S,C,V;uniform vec2 J;uniform float pass;out vec3 vp,vn;out vec2 vt;flat out float vl;out vec4 vc;out float vd;'+
+    'void main(){vec3 q=p-O;vp=p;vn=n;vt=k.xy;vl=k.z;vc=c;vd=dot(q,C.xyz)-C.w;float a=dot(q,X),b=dot(q,Y),d=dot(q,N);'+
+    'if(V.x>0.0){float z=V.x-d;gl_Position=vec4(a*S.x*V.x+J.x*z,b*S.y*V.x+J.y*z,(z*(V.z+V.y)-2.0*V.z*V.y)/(V.z-V.y),z);}else gl_Position=vec4(a*S.x+J.x,b*S.y+J.y,-d*S.z-S.w,1.0);'+
+    'if((k.z>=100.0)!=(pass>0.5))gl_Position=vec4(2.0,2.0,2.0,1.0);}';
+  var HEAD='#version 300 es\nprecision highp float;precision highp sampler2DArray;precision highp sampler2DShadow;';
+  var NOISE='float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}'+
+    'float fb(vec2 p){float s=0.0,a=0.5;for(int i=0;i<5;i++){s+=a*vn2(p);p=p*2.03+17.0;a*=0.5;}return s;}';
+  // What lies at a place: its colour (as light) with the gloss, and which way it looks.
+  var LOOK='uniform sampler2DArray tA,tN;uniform vec3 X,Y,N;in vec3 vp,vn;in vec2 vt;flat in float vl;in vec4 vc;in float vd;uniform float sect,bump;out vec4 o;'+
+    'vec4 look(out vec3 nn){vec3 g=normalize(vn);nn=g;if(vl<0.0)return vec4(pow(vc.rgb,vec3(2.2)),0.1);float l=vl>=100.0?vl-100.0:vl;vec4 a=texture(tA,vec3(vt,l));vec3 b=texture(tN,vec3(vt,l)).xyz*2.0-1.0;'+
+    'vec3 d1=dFdx(vp),d2=dFdy(vp);vec2 e1=dFdx(vt),e2=dFdy(vt);vec3 p2=cross(d2,g),p1=cross(g,d1),t=p2*e1.x+p1*e2.x,s=p2*e1.y+p1*e2.y;float m=max(dot(t,t),dot(s,s));if(m>0.0){m=inversesqrt(m);nn=normalize(t*m*b.x*bump+s*m*b.y*bump+g*b.z);}return a;}';
+  var REAL=HEAD+LOOK+'uniform float pass;void main(){if(sect>0.5&&vd>0.0)discard;if(sect>0.5&&dot(vn,N)<0.0){o=vec4(0.80,0.36,0.24,1.0);return;}vec3 w;vec4 a=look(w);vec3 m=vec3(dot(w,X),dot(w,Y),dot(w,N));if(m.z<0.0)m=-m;'+
+    'vec3 L=normalize(vec3(-0.45,0.65,0.62)),h=normalize(L+vec3(0.0,0.0,1.0));float e=0.26+0.66*max(dot(m,L),0.0)+0.24*m.z,sp=a.a*a.a*pow(max(dot(m,h),0.0),40.0)*0.5;vec3 k=a.rgb*e*1.12+sp;if(vc.a>0.5)k=mix(k,vec3(1.0,0.42,0.03),0.45);'+
+    'if(pass>0.5){float f=pow(1.0-abs(m.z),3.0);o=vec4(pow(mix(vec3(0.24,0.42,0.48),vec3(0.75,0.88,0.95),f)*(0.55+0.6*e)+sp+(vc.a>0.5?vec3(0.5,0.2,0.0):vec3(0.0)),vec3(0.4545)),0.42+0.35*f);return;}o=vec4(pow(min(k,1.0),vec3(0.4545)),1.0);}';
+  // The sky as it looks in a direction.
+  var SKY='uniform vec3 zen,hor,sunD,sunC;uniform float white;vec3 sky(vec3 d){if(white>0.5)return vec3(1.05);float t=max(d.z,0.0);vec3 c=mix(hor,zen,pow(t,0.52));float s=max(dot(d,sunD),0.0);return c+sunC*(0.10*pow(s,9.0)+0.18*pow(s,90.0));}'+
+    'vec3 pale(vec3 d){vec3 c=sky(d);return mix(c,vec3(dot(c,vec3(0.3,0.5,0.2))),0.62);}'+
+    'vec3 film(vec3 x){x=max(x,0.0);return pow(clamp(x*(2.51*x+0.03)/(x*(2.43*x+0.59)+0.14),0.0,1.0),vec3(0.4545));}';
+  var LIT=HEAD+LOOK+SKY+NOISE+'uniform vec3 skyD,gnd,eye;uniform vec4 A[3],K[3],V;uniform sampler2DShadow mA,mK;uniform float quick,fill,expo,tone,pass,floorR,texel,wild,wide;uniform vec3 mid;'+
+    'float lit(sampler2DShadow m,vec4 r[3],vec3 q){vec4 w=vec4(q,1.0);vec3 t=vec3(dot(r[0],w),dot(r[1],w),dot(r[2],w));if(t.x<0.0||t.y<0.0||t.x>1.0||t.y>1.0)return 1.0;return texture(m,vec3(t.xy,clamp(t.z,0.0,1.0)));}'+
+    'float soft(vec3 q){vec4 w=vec4(q,1.0);vec3 t=vec3(dot(A[0],w),dot(A[1],w),dot(A[2],w));if(t.x<0.0||t.y<0.0||t.x>1.0||t.y>1.0)return 1.0;t.z=clamp(t.z,0.0,1.0);float s=0.0,e=1.1/float(textureSize(mA,0).x);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)s+=texture(mA,vec3(t.xy+vec2(float(i),float(j))*e,t.z));return s/9.0;}'+
+    'void main(){if(sect>0.5&&vd>0.0)discard;vec3 v=V.x>0.0?normalize(eye-vp):N;if(sect>0.5&&dot(vn,v)<0.0){o=vec4(0.42,0.10,0.05,1.0);if(tone>0.5)o.rgb=film(o.rgb*2.0*expo);else o.rgb*=2.0;return;}'+
+    'vec3 w;vec4 a=look(w);vec3 g=normalize(vn);if(dot(g,v)<0.0){g=-g;w=-w;}float far=length(vp.xy-mid.xy);if(floorR>0.0&&vl>=0.0){vec3 a0=max(textureLod(tA,vec3(0.5,0.5,vl),9.0).rgb,vec3(0.02));if(wild>0.5){vec2 u2=mat2(0.8,0.6,-0.6,0.8)*vt*0.43+0.37;a.rgb=mix(a.rgb,texture(tA,vec3(u2,vl)).rgb,clamp(vn2(vt*0.31)*1.6-0.3,0.0,1.0));a.rgb=mix(a.rgb,a0,smoothstep(0.0,1.0,fwidth(vt.x)*6.0));}a.rgb*=0.82+0.36*fb(vt*0.09);}else if(vl>=0.0&&pass<0.5)a.rgb*=0.94+0.12*fb(vp.xy*wide+vp.z*wide*1.3);'+
+    'vec3 q=vp+g*texel;float sun=max(dot(w,sunD),0.0)*step(0.0,dot(g,sunD)),vis=sun>0.0?(quick>0.5?soft(q):lit(mA,A,q)):0.0;vec3 E=sunC*sun*vis;float open=1.0;'+
+    'if(quick>0.5)E+=mix(gnd,pale(vec3(0.0,0.0,1.0))*0.62+hor*0.33,0.5+0.5*w.z)*0.82;else{float up=dot(g,skyD);open=up>0.0?lit(mK,K,q):0.0;E+=2.0*pale(skyD)*max(dot(w,skyD),0.0)*open;E+=gnd*(0.5-0.5*w.z)*0.62;}E+=fill;'+
+    'vec3 k=a.rgb*E,r=reflect(-v,w),h=normalize(v+sunD);float f=pow(1.0-clamp(dot(w,v),0.0,1.0),5.0),gl=a.a,p=mix(8.0,260.0,gl*gl);k+=sunC*vis*pow(max(dot(w,h),0.0),p)*gl*gl*(0.25+f)*step(0.0,dot(g,sunD));'+
+    'vec3 env=r.z>0.0?sky(r):mix(hor,gnd,min(1.0,-r.z*5.0));k+=env*gl*gl*(0.05+0.75*f)*(quick>0.5?0.7:0.25+open);float al=1.0;'+
+    'if(pass>0.5){float fr=0.06+0.94*f;k=env*fr*1.05+vec3(0.10,0.16,0.17)*(0.3+E*0.25)+sunC*vis*pow(max(dot(w,h),0.0),600.0)*2.0;al=clamp(0.30+0.7*fr,0.0,1.0);}'+
+    'if(floorR>0.0){float t=smoothstep(floorR*0.12,floorR*0.92,far);k=mix(k,white>0.5?vec3(4.0):hor,white>0.5?smoothstep(floorR*0.03,floorR*0.22,far):t);}'+
+    'if(tone>0.5)k=film(k*expo);o=vec4(k,al);}';
+  var QUAD='#version 300 es\nlayout(location=0) in vec2 p;out vec2 t;void main(){t=p;gl_Position=vec4(p,1.0,1.0);}';
+  var BACK=HEAD+SKY+'in vec2 t;out vec4 o;uniform vec3 X,Y,N,gnd;uniform vec4 V,S;uniform float expo,tone;uniform vec2 J;'+
+    NOISE+
+    'void main(){vec3 k;if(white>0.5)k=vec3(4.0);else{vec2 u=t-J;vec3 d;if(V.x>0.0)d=normalize(X*(u.x/S.x)+Y*(u.y/S.y)-N*V.x);else d=normalize(vec3(-N.xy*0.8-Y.xy*0.001,0.02+0.5*(t.y*0.5+0.5)));k=sky(d);'+
+    'if(d.z>0.0){float s=max(dot(d,sunD),0.0);k+=sunC*smoothstep(0.99985,0.99997,s)*6.0;float c=smoothstep(0.52,0.86,fb(d.xy/(d.z+0.12)*1.35+3.1))*smoothstep(0.03,0.3,d.z);k=mix(k,mix(hor,vec3(1.0),0.55)*(0.55+0.5*min(1.0,sunC.r/2.5)),c*0.72);}else k=mix(hor,hor*0.92,min(1.0,-d.z*4.0));}'+
+    'if(tone>0.5)k=film(k*expo);o=vec4(k,1.0);}';
+  var ADD=HEAD+'in vec2 t;out vec4 o;uniform sampler2D a,b;uniform float w;void main(){ivec2 i=ivec2(gl_FragCoord.xy);o=mix(texelFetch(a,i,0),min(texelFetch(b,i,0),vec4(60.0)),w);}';
+  var SHOW=HEAD+'in vec2 t;out vec4 o;uniform sampler2D a;uniform float expo;vec3 film(vec3 x){x=max(x,0.0);return pow(clamp(x*(2.51*x+0.03)/(x*(2.43*x+0.59)+0.14),0.0,1.0),vec3(0.4545));}void main(){o=vec4(film(texelFetch(a,ivec2(gl_FragCoord.xy),0).rgb*expo),1.0);}';
+  var VSH='#version 300 es\nlayout(location=0) in vec3 p;layout(location=3) in vec3 k;uniform vec4 A[3];uniform vec4 C;uniform vec3 O;out float vd;void main(){vd=dot(p-O,C.xyz)-C.w;vec4 w=vec4(p,1.0);gl_Position=vec4(dot(A[0],w)*2.0-1.0,dot(A[1],w)*2.0-1.0,dot(A[2],w)*2.0-1.0,1.0);if(k.z>=100.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
+    FSH='#version 300 es\nprecision highp float;in float vd;uniform float sect;void main(){if(sect>0.5&&vd>0.0)discard;}';
+
+  // The sun over Seoul: {alt, az (from the north, to the east), d: the way to it}; season -1 winter, 0, 1 summer.
+  function sunAt(hour,season,north){
+    var la=37.5*PI/180,de=23.44*PI/180*season,h=(hour-12.53)*15*PI/180,sa=Math.sin(la)*Math.sin(de)+Math.cos(la)*Math.cos(de)*Math.cos(h),alt=Math.asin(sa),az=Math.atan2(-Math.cos(de)*Math.sin(h),Math.sin(de)*Math.cos(la)-Math.cos(de)*Math.sin(la)*Math.cos(h))-(north||0)*PI/180;
+    return{alt:alt,az:az,d:[Math.cos(alt)*Math.sin(az),Math.cos(alt)*Math.cos(az),sa]};
+  }
+
+  function join(core){
+    var gl=core.gl;if(!gl.texStorage3D)return null;
+    var progs={},cap=0,texA=null,texN=null,slots=[],up=0,skin=null,trimT=null,trimS=null,trimN=0,bufs={},of=null,cache=new Map(),quad=null,floorB=null,float=!!gl.getExtension('EXT_color_buffer_float'),aniso=gl.getExtension('EXT_texture_filter_anisotropic'),maps={},live=null,timer=0,ver=0,per=1,job=null,lastT=0;
+    var o={hour:14,season:0,north:0,back:'하늘',floor:'잔디',far:true},SIDE=512;
+    try{var was=JSON.parse(localStorage.getItem('cblcad_render_v1')||'{}');Object.keys(o).forEach(function(k){if(typeof was[k]===typeof o[k])o[k]=was[k];});}catch(e){}
+    function save(){try{localStorage.setItem('cblcad_render_v1',JSON.stringify(o));}catch(e){}}
+    function program(name,v,f){
+      if(progs[name])return progs[name];function one(t,x){var s=gl.createShader(t);gl.shaderSource(s,x);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(name+': '+gl.getShaderInfoLog(s));return s;}
+      var p=gl.createProgram(),u={},i,n;gl.attachShader(p,one(gl.VERTEX_SHADER,v));gl.attachShader(p,one(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(name+': '+gl.getProgramInfoLog(p));
+      n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(i=0;i<n;i++){var a=gl.getActiveUniform(p,i),k=a.name.replace(/\[0\]$/,'');u[k]=gl.getUniformLocation(p,a.name);}
+      return progs[name]={p:p,u:u};
+    }
+    function f1(P,k,v){if(P.u[k]!==undefined)gl.uniform1f(P.u[k],v);}
+    function f3(P,k,v){if(P.u[k]!==undefined)gl.uniform3f(P.u[k],v[0],v[1],v[2]);}
+    function f4(P,k,v){if(P.u[k]!==undefined)gl.uniform4f(P.u[k],v[0],v[1],v[2],v[3]);}
+    function i1(P,k,v){if(P.u[k]!==undefined)gl.uniform1i(P.u[k],v);}
+    function mm(){return core.mm();}
+
+    // ---- the materials that are in use ----
+    function slot(name){var i=slots.indexOf(name);if(i<0){i=slots.length;slots.push(name);}return T.by[name].glass?i+100:i;}
+    function textures(){
+      if(slots.length>cap){[texA,texN].forEach(function(t){if(t)gl.deleteTexture(t);});cap=Math.max(12,Math.ceil(slots.length/8)*8);up=0;var lv=Math.log2(SIDE)+1;
+        [texA,texN]=[gl.SRGB8_ALPHA8,gl.RGBA8].map(function(k,i){var t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,lv,k,SIDE,SIDE,cap);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);if(aniso)gl.texParameterf(gl.TEXTURE_2D_ARRAY,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));return t;});}
+      var had=up;[texA,texN].forEach(function(t,k){gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);for(var i=had;i<slots.length;i++){var q=T.picture(slots[i],SIDE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,SIDE,SIDE,1,gl.RGBA,gl.UNSIGNED_BYTE,k?q.n:q.a);}if(had<slots.length)gl.generateMipmap(gl.TEXTURE_2D_ARRAY);});up=slots.length;
+    }
+    // ---- where the pictures lie on the solids ----
+    // Three numbers for every corner: along, up (in pictures), and which picture; -1 is the colour of the solid.
+    function skinOf(q,D){
+      var s=q.s,w=q.w,key=[w.m,w.k,w.z,I.get(s,'마감'),I.get(s,'재료'),I.get(s,'부재'),I.get(s,'이름'),mm()].join('|'),id=cblBlockKeyV1(s)||s,h=cache.get(id);if(h&&h.key===key&&h.item===q.item)return h;
+      var n=q.to-q.from,out=new Float32Array(n*3),tri=D.tri,c=D.c,F=T.of(s),B=q.item.B,sides=[],area=[],main=[1,0,0],best=0,i,j,a,k=mm();
+      // Along its longest side: floors are laid that way.
+      for(i=q.from;i<q.to;i+=3){a=i*10;if(Math.abs(tri[a+5])>0.1)continue;var x1=tri[a+10]-tri[a],y1=tri[a+11]-tri[a+1],z1=tri[a+12]-tri[a+2],x2=tri[a+20]-tri[a],y2=tri[a+21]-tri[a+1],z2=tri[a+22]-tri[a+2],r=Math.hypot(y1*z2-z1*y2,z1*x2-x1*z2,x1*y2-y1*x2),g=q.face[(i-q.from)/3];area[g]=(area[g]||0)+r;if(area[g]>best){best=area[g];main=unit([-tri[a+4],tri[a+3],0]);}}
+      if(Math.abs(main[0])>Math.abs(main[1])?main[0]<0:main[1]<0)main=main.map(function(v){return-v;});
+      function turned(d){return unit([w.m[0]*d[0]+w.m[2]*d[1],w.m[1]*d[0]+w.m[3]*d[1],d[2]*w.k]);}
+      for(i=q.from;i<q.to;i+=3){
+        a=i*10;var f=q.face[(i-q.from)/3],e=sides[f],sf=B.S[B.F[f].s];
+        if(!e){
+          e=sides[f]={};var N=[tri[a+3],tri[a+4],tri[a+5]],L=T.onFace(F,f,sf.t==='p'?N[2]:sf.t==='c'&&Math.abs(turned(sf.n)[2])>0.99?0:N[2]);
+          if(L){var m=T.by[L.name];e.l=slot(L.name);e.su=1/(m.size[0]*k*L.size);e.sv=1/(m.size[1]*k*L.size);e.cs=Math.cos(L.turn*PI/180);e.sn=Math.sin(L.turn*PI/180);}else e.l=-1;
+          if(sf.t==='p'){e.t=Math.abs(N[2])>0.9?unit(main.map(function(v,j){return v-N[j]*dot(main,N);})):unit(cross([0,0,1],N));e.b=cross(N,e.t);}
+          else{
+            // Round: along is round about its axis.
+            var ax=sf.t==='s'?[0,0,1]:sf.n?turned(sf.n):[0,0,1],o3=sf.o||[0,0,0],at=B.at,p=[o3[0]+at[0],o3[1]+at[1],o3[2]+at[2]];if(ax[2]<0)ax=ax.map(function(v){return-v;});
+            e.o=[w.m[0]*p[0]+w.m[2]*p[1]+w.m[4],w.m[1]*p[0]+w.m[3]*p[1]+w.m[5],p[2]*w.k+w.z];e.ax=ax;e.x=unit(Math.abs(ax[2])>0.9?[1,0,0].map(function(v,j){return v-ax[j]*ax[0];}):cross([0,0,1],ax));e.y=cross(ax,e.x);
+            e.r=(sf.t==='c'?Math.hypot(sf.m[0],sf.m[1],sf.m[2]):sf.t==='t'?sf.R+sf.r:sf.r||1000*k)*w.k;
+          }
+        }
+        var u0=null;
+        for(j=0;j<3;j++){
+          var v=(i+j)*10,P=[tri[v]+c[0],tri[v+1]+c[1],tri[v+2]+c[2]],u,t,z=(i-q.from+j)*3;out[z+2]=e.l;if(e.l===-1)continue;
+          if(e.t){u=dot(P,e.t);t=dot(P,e.b);}
+          else{var d=[P[0]-e.o[0],P[1]-e.o[1],P[2]-e.o[2]],an=Math.atan2(dot(d,e.y),dot(d,e.x));if(u0===null)u0=an;while(an-u0>PI)an-=2*PI;while(an-u0<-PI)an+=2*PI;u=an*e.r;t=dot(d,e.ax)+dot(e.o,e.ax);}
+          var uu=(u*e.cs+t*e.sn)*e.su,vv=(t*e.cs-u*e.sn)*e.sv;if(e.u===undefined){e.u=Math.floor(uu);e.v=Math.floor(vv);}out[z]=uu-e.u;out[z+1]=vv-e.v;
+        }
+      }
+      h={key:key,item:q.item,a:out,trim:trimOf(q,D)};cache.set(id,h);return h;
+    }
+    // The frame of a window or door and its handle: {t: 10 numbers a corner, s: 3}, or null.
+    function trimOf(q,D){
+      if(I.get(q.s,'부재')!=='문·창')return null;var tri=D.tri,c=D.c,k=mm(),best=0,N=null,i,a,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+      for(i=q.from;i<q.to;i+=3){a=i*10;if(Math.abs(tri[a+5])>0.1)continue;var u=[tri[a+10]-tri[a],tri[a+11]-tri[a+1],tri[a+12]-tri[a+2]],v=[tri[a+20]-tri[a],tri[a+21]-tri[a+1],tri[a+22]-tri[a+2]],r=cross(u,v);r=Math.hypot(r[0],r[1],r[2]);if(r>best){best=r;N=unit([tri[a+3],tri[a+4],0]);}}
+      if(!N)return null;var X=[-N[1],N[0],0],Z=[0,0,1];
+      for(i=q.from;i<q.to;i++){a=i*10;var p=[tri[a],tri[a+1],tri[a+2]],e=[dot(p,X),dot(p,N),p[2]];for(var j=0;j<3;j++){lo[j]=Math.min(lo[j],e[j]);hi[j]=Math.max(hi[j],e[j]);}}
+      var W=hi[0]-lo[0],H=hi[2]-lo[2],door=/^문/.test(I.get(q.s,'이름'))||I.get(q.s,'재료')==='목재',B=Math.min(50*k,W/8,H/8),out=[],sk=[],E=[0,0,0].map(function(){return c;});
+      if(!(W>100*k&&H>100*k))return null;
+      function box(x0,x1,y0,y1,z0,z1,name){
+        var l=slot(name),m=T.by[name].size,F=[[N,1,X,Z],[N,-1,X,Z],[X,1,N,Z],[X,-1,N,Z],[Z,1,X,N],[Z,-1,X,N]],b=[[x0,x1],[y0,y1],[z0,z1]];
+        F.forEach(function(f,i){
+          var ax=i<2?1:i<4?0:2,s=f[1],o=[0,1,2].filter(function(j){return j!==ax;}),n=f[0].map(function(v){return v*s;}),P=[[0,0],[1,0],[1,1],[0,1]].map(function(t){var e=[];e[ax]=b[ax][s>0?1:0];e[o[0]]=b[o[0]][t[0]];e[o[1]]=b[o[1]][t[1]];return e;});
+          var w=P.map(function(e){return[0,1,2].map(function(j){return X[j]*e[0]+N[j]*e[1]+Z[j]*e[2];});}),c0=cross([w[1][0]-w[0][0],w[1][1]-w[0][1],w[1][2]-w[0][2]],[w[2][0]-w[0][0],w[2][1]-w[0][1],w[2][2]-w[0][2]]),turn=dot(c0,n)<0;
+          (turn?[0,2,1,0,3,2]:[0,1,2,0,2,3]).forEach(function(j){out.push(w[j][0],w[j][1],w[j][2],n[0],n[1],n[2],0.7,0.7,0.7,0);sk.push(P[j][o[0]]/(m[0]*k),P[j][o[1]]/(m[1]*k),l);});
+        });
+      }
+      var y0=lo[1]-25*k,y1=hi[1]+25*k,x0=lo[0],x1=hi[0],z0=lo[2],z1=hi[2],fr=door?'짙은나무':'창틀',n;
+      box(x0,x0+B,y0,y1,z0,z1,fr);box(x1-B,x1,y0,y1,z0,z1,fr);box(x0+B,x1-B,y0,y1,z1-B,z1,fr);if(!door)box(x0+B,x1-B,y0,y1,z0,z0+B,fr);
+      if(!door){n=W<700*k?1:Math.max(2,Math.round(W/1200/k));for(i=1;i<n;i++)box(x0+W*i/n-B*0.45,x0+W*i/n+B*0.45,y0+8*k,y1-8*k,z0+B,z1-B,fr);if(H>2300*k)box(x0+B,x1-B,y0+8*k,y1-8*k,z0+900*k,z0+900*k+B*0.8,fr);}
+      else if(H>1500*k){var z=z0+1000*k,two=W>1500*k;if(two)box((x0+x1)/2-4*k,(x0+x1)/2+4*k,lo[1]-3*k,hi[1]+3*k,z0,z1-B,'창틀');(two?[(x0+x1)/2-90*k,(x0+x1)/2+60*k]:[x1-B-90*k]).forEach(function(x){box(x,x+30*k,lo[1]-45*k,hi[1]+45*k,z-70*k,z+70*k,'알루미늄');});}
+      return{t:out,s:sk};
+    }
+    function fresh(){
+      var D=core.data();if(!D)return false;if(of===D&&bufs.of===D.tri)return true;
+      var n=D.tri.length/10,a=new Float32Array(n*3),tt=[],ts=[],used=new Set();D.solids.forEach(function(q){var h=skinOf(q,D);a.set(h.a,q.from*3);used.add(cblBlockKeyV1(q.s)||q.s);if(h.trim){tt.push(h.trim.t);ts.push(h.trim.s);}});
+      if(cache.size>2*used.size+200)cache.forEach(function(v,k){if(!used.has(k))cache.delete(k);});
+      function all(l){var m=0,r;l.forEach(function(x){m+=x.length;});r=new Float32Array(m);m=0;l.forEach(function(x){r.set(x,m);m+=x.length;});return r;}
+      ['skin','trimT','trimS'].forEach(function(k){bufs[k]=bufs[k]||gl.createBuffer();});tt=all(tt);trimN=tt.length/10;
+      [['skin',a],['trimT',tt],['trimS',all(ts)]].forEach(function(q){gl.bindBuffer(gl.ARRAY_BUFFER,bufs[q[0]]);gl.bufferData(gl.ARRAY_BUFFER,q[1],gl.STATIC_DRAW);});
+      of=D;bufs.of=D.tri;ver++;return true;
+    }
+    function skinOn(b){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);}
+    function trimOn(){gl.bindBuffer(gl.ARRAY_BUFFER,bufs.trimT);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);skinOn(bufs.trimS);}
+    // All solids, with their frames; parts: draws all but some of them.
+    function solids(parts){var n=core.use('tri',10,6);skinOn(bufs.skin);if(parts)parts(n);else gl.drawArrays(gl.TRIANGLES,0,n);if(trimN){trimOn();gl.drawArrays(gl.TRIANGLES,0,trimN);}}
+    function plane(P,p,O){f1(P,'sect',p?1:0);if(p)f4(P,'C',[p.n[0],p.n[1],p.n[2],p.d-dot(O,p.n)]);else f4(P,'C',[0,0,0,0]);}
+    function view(P,f,O,S,V,J){f3(P,'X',f.x);f3(P,'Y',f.y);f3(P,'N',f.n);f3(P,'O',O);f4(P,'S',S);f4(P,'V',V||[0,0,0,0]);if(P.u.J!==undefined)gl.uniform2f(P.u.J,J?J[0]:0,J?J[1]:0);}
+    function pictures(P){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texA);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texN);i1(P,'tA',0);i1(P,'tN',1);}
+    function end(){gl.disableVertexAttribArray(3);gl.activeTexture(gl.TEXTURE0);}
+
+    // ---- the materials in the picture that is worked in ----
+    // glass: only what one can look through, after everything else.
+    function real(f,S,p,parts,glass){
+      if(!fresh())return;textures();var P=program('real',VS,REAL);gl.useProgram(P.p);view(P,f,core.cam.c,S);plane(P,p,core.cam.c);pictures(P);f1(P,'bump',1);f1(P,'pass',glass?1:0);solids(parts);end();
+    }
+
+    // ---- the light ----
+    function light(){
+      var s=sunAt(o.hour,o.season,o.north),d=s.alt*180/PI,day=soft(-6,16,d),k=soft(-1,14,d);
+      return{d:unit(s.d[2]<0.02?[s.d[0],s.d[1],0.02]:s.d),alt:d,sun:mix([1,0.50,0.22],[1,0.94,0.85],soft(1,30,d)).map(function(v){return v*3.1*k;}),zen:mix([0.05,0.08,0.20],[0.16,0.34,0.78],day),hor:mix(mix([0.20,0.16,0.22],[0.95,0.52,0.30],soft(-8,1,d)),[0.68,0.82,0.98],soft(2,22,d)).map(function(v){return v*(0.35+0.65*day);}),expo:0.66/(0.42+0.58*soft(-4,22,d))};
+    }
+    // The places of the drawing as a light from d sees them: three rows, 0 … 1 each.
+    function rows(D,d){
+      var x=unit(Math.abs(d[2])>0.99?[1,0,0]:cross([0,0,1],d)),y=cross(d,x),m=[d.map(function(v){return-v;})],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],A=[x,y,m[0]],i,j;
+      for(i=0;i<8;i++){var p=[i&1?D.sbox.hi[0]:D.sbox.lo[0],i&2?D.sbox.hi[1]:D.sbox.lo[1],i&4?D.sbox.hi[2]:D.sbox.lo[2]];for(j=0;j<3;j++){var v=dot(A[j],p);lo[j]=Math.min(lo[j],v);hi[j]=Math.max(hi[j],v);}}
+      var e=0.004*Math.max(hi[0]-lo[0],hi[1]-lo[1])+100*mm();return{r:A.map(function(a,j){var w=hi[j]-lo[j]+2*e;return[a[0]/w,a[1]/w,a[2]/w,(e-lo[j])/w];}),w:Math.max(hi[0]-lo[0],hi[1]-lo[1])+2*e};
+    }
+    function shadow(name,side,D,d,p){
+      var m=maps[name];if(!m||m.side!==side){if(m){gl.deleteTexture(m.t);gl.deleteFramebuffer(m.f);}m=maps[name]={side:side,t:gl.createTexture(),f:gl.createFramebuffer()};gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,m.t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,side,side);[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]].forEach(function(q){gl.texParameteri(gl.TEXTURE_2D,q[0],q[1]);});
+        gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,m.t,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);}
+      var q=rows(D,d),P=program('shade',VSH,FSH);m.r=q.r;m.w=q.w;gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,side,side);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(P.p);gl.uniform4fv(P.u.A,[].concat.apply([],q.r));f3(P,'O',core.cam.c);plane(P,p,core.cam.c);
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,3);solids();gl.disable(gl.POLYGON_OFFSET_FILL);end();return m;
+    }
+    function shadowOn(P,name,m,unitNo,rowsName){gl.activeTexture(gl.TEXTURE0+unitNo);gl.bindTexture(gl.TEXTURE_2D,m.t);i1(P,name,unitNo);if(P.u[rowsName]!==undefined)gl.uniform4fv(P.u[rowsName],[].concat.apply([],m.r));}
+    // The camera: {f, S, V, eye}.
+    function camera(w,h,D){
+      var f=core.frame(),c=core.cam,z=w/core.canvas().clientWidth,k=c.k*z,sx=2*k/w,sy=2*k/h,R=0.5*Math.hypot(D.sbox.hi[0]-D.sbox.lo[0],D.sbox.hi[1]-D.sbox.lo[1],D.sbox.hi[2]-D.sbox.lo[2])||1000*mm(),mid=[0,1,2].map(function(i){return(D.sbox.lo[i]+D.sbox.hi[i])/2;}),fr=Math.max(R*14,120000*mm()),far=Math.hypot(c.c[0]-mid[0],c.c[1]-mid[1],c.c[2]-mid[2]),walk=core.walk();
+      if(!o.far&&!walk){var size=fr*1.2+far;return{f:f,S:[sx,sy,0.98/size,0],V:[0,0,0,0],eye:c.c.map(function(v,i){return v+f.n[i]*size;}),fr:fr,mid:mid,R:R};}
+      var d=lens(h/z);return{f:f,S:[sx,sy,0,0],V:[d,walk?80*mm():Math.max(d*0.01,d-far-R*1.4),d+far+fr*1.3,0],eye:c.c.map(function(v,i){return v+f.n[i]*d;}),fr:fr,mid:mid,R:R};
+    }
+    // How far the eye is from the place that is looked at.
+    function lens(h){return h/(2*core.cam.k*Math.tan((core.walk()?62:30)*PI/360));}
+    function floorZ(D){var z0=-D.c[2],lo=D.sbox.lo[2];return lo>z0-900*mm()?lo-8*mm():z0-60*mm();}
+    function floorOn(D,cam){
+      var name={잔디:'잔디',아스팔트:'아스팔트',보도블록:'보도블록',흙:'흙'}[o.floor],l=name?slot(name):-1,m=name?T.by[name].size:[1000,1000],z=floorZ(D),r=cam.fr*1.6,k=mm(),x=cam.mid[0],y=cam.mid[1],a=[],s=[],g=o.back==='흰 바탕'||!name?0.93:0.8;
+      [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].forEach(function(q){var X=x+q[0]*r,Y=y+q[1]*r;a.push(X,Y,z,0,0,1,g,g,g,0);s.push(q[0]*r/(m[0]*k),q[1]*r/(m[1]*k),l);});
+      if(!floorB)floorB=[gl.createBuffer(),gl.createBuffer()];gl.bindBuffer(gl.ARRAY_BUFFER,floorB[0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW);[0,1,2].forEach(function(i){gl.enableVertexAttribArray(i);});gl.vertexAttribPointer(0,3,gl.FLOAT,false,40,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);gl.vertexAttribPointer(2,4,gl.FLOAT,false,40,24);
+      gl.bindBuffer(gl.ARRAY_BUFFER,floorB[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(s),gl.DYNAMIC_DRAW);skinOn(floorB[1]);
+    }
+    function full(P){
+      if(!quad){quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);}
+      gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.disableVertexAttribArray(3);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+    }
+    function heaven(P,L){f3(P,'zen',L.zen);f3(P,'hor',L.hor);f3(P,'sunD',L.d);f3(P,'sunC',L.sun);f1(P,'white',o.back==='흰 바탕'?1:0);f1(P,'expo',L.expo);}
+    // Once all of it into the frame in hand; s: the sample, null for the quick picture of a moving view.
+    function once(w,h,D,target,s,L){
+      var cam=camera(w,h,D),p=core.plane(),J=s?[(s.x-0.5)*2/w,(s.y-0.5)*2/h]:null,P,mA,mK=null,sun=L.d,ground=o.floor!=='없음'&&!(D.empty);
+      if(ground&&{잔디:1,아스팔트:1,보도블록:1,흙:1}[o.floor])slot(o.floor);textures();
+      if(s){var x=unit(cross(Math.abs(sun[2])>0.99?[1,0,0]:[0,0,1],sun)),y=cross(sun,x),r=0.012*Math.sqrt(s.a),t=2*PI*s.b;sun=unit(sun.map(function(v,i){return v+(x[i]*Math.cos(t)+y[i]*Math.sin(t))*r;}));mK=shadow('sky',1536,D,s.d,p);}
+      mA=shadow('sun',s?2048:Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)),D,sun,p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND);
+      P=program('back',QUAD,BACK);gl.useProgram(P.p);view(P,cam.f,core.cam.c,cam.S,cam.V,J);heaven(P,L);f3(P,'gnd',L.hor);f1(P,'tone',s?0:1);full(P);
+      P=program('lit',VS,LIT);gl.useProgram(P.p);view(P,cam.f,core.cam.c,cam.S,cam.V,J);plane(P,p,core.cam.c);pictures(P);heaven(P,L);
+      var white=o.back==='흰 바탕',up=L.d[2],gc=o.floor==='잔디'?[0.10,0.14,0.05]:o.floor==='아스팔트'?[0.09,0.09,0.1]:o.floor==='흙'?[0.2,0.15,0.1]:[0.32,0.31,0.29],gnd=[0,1,2].map(function(i){return gc[i]*(L.sun[i]*up+(white?1.05:L.zen[i]*0.5+L.hor[i]*0.5));});
+      f3(P,'gnd',gnd);f3(P,'eye',cam.eye);f3(P,'skyD',s?s.d:[0,0,1]);f3(P,'mid',cam.mid);f1(P,'quick',s?0:1);f1(P,'fill',0.055+0.06*soft(-4,20,L.alt));f1(P,'tone',s?0:1);f1(P,'bump',0.8);f1(P,'wild',o.floor==='보도블록'?0:1);f1(P,'wide',1/(2600*mm()));f1(P,'texel',1.4*mA.w/mA.side);
+      shadowOn(P,'mA',mA,2,'A');shadowOn(P,'mK',mK||mA,3,'K');
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);f1(P,'pass',0);f1(P,'floorR',0);solids();
+      if(ground){f1(P,'sect',0);f1(P,'floorR',cam.fr);floorOn(D,cam);gl.drawArrays(gl.TRIANGLES,0,6);f1(P,'floorR',0);plane(P,p,core.cam.c);}
+      f1(P,'pass',1);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE);gl.depthMask(false);solids();gl.disable(gl.BLEND);gl.depthMask(true);end();
+    }
+    function sheets(w,h){
+      function tex(k){var t=gl.createTexture();gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,k,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);var f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t:t,f:f};}
+      var q={w:w,h:h,n:0,at:0,one:tex(gl.RGBA16F),sum:[tex(gl.RGBA32F),tex(gl.RGBA32F)],d:gl.createRenderbuffer()};gl.bindRenderbuffer(gl.RENDERBUFFER,q.d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,q.one.f);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,q.d);
+      q.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);return q;
+    }
+    function drop(q){if(!q)return;[q.one].concat(q.sum).forEach(function(x){gl.deleteTexture(x.t);gl.deleteFramebuffer(x.f);});gl.deleteRenderbuffer(q.d);}
+    function radical(b,i){var r=0,f=1/b;while(i>0){r+=f*(i%b);i=Math.floor(i/b);f/=b;}return r;}
+    // The number i of all the ways the light comes: spread evenly over the sky from the first on.
+    function sample(i){var u=radical(2,i+1),v=radical(3,i+1),z=0.03+0.97*u,r=Math.sqrt(1-z*z),t=2*PI*v;return{d:[r*Math.cos(t),r*Math.sin(t),z],x:radical(5,i+1),y:radical(7,i+1),a:radical(11,i+1),b:radical(13,i+1)};}
+    function better(q,D,L){
+      once(q.w,q.h,D,q.one.f,sample(q.n),L);var P=program('add',QUAD,ADD);gl.useProgram(P.p);gl.bindFramebuffer(gl.FRAMEBUFFER,q.sum[1-q.at].f);gl.viewport(0,0,q.w,q.h);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,q.sum[q.at].t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,q.one.t);i1(P,'a',0);i1(P,'b',1);f1(P,'w',1/(q.n+1));full(P);q.at=1-q.at;q.n++;
+    }
+    function show(q,L){var P=program('show',QUAD,SHOW);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,q.w,q.h);gl.useProgram(P.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,q.sum[q.at].t);i1(P,'a',0);f1(P,'expo',L.expo);full(P);}
+    function state(w,h){var c=core.cam,p=core.plane();return[w,h,c.az,c.el,c.k,c.c,ver,JSON.stringify(o),p&&[p.n,p.d],!!core.walk()].join('|');}
+    function most(D){return D.tri.length>3e7?48:D.tri.length>1.2e7?96:MOST;}
+    // What the view shows now; the better pictures follow while nothing changes.
+    function draw(w,h){
+      var D=core.data();if(!fresh()||!D.solids.length)return false;var L=light(),k=state(w,h);
+      if(live&&live.key===k&&live.n>=16){show(live,L);return true;}
+      once(w,h,D,null,null,L);clearTimeout(timer);if(!float)return true;
+      if(!live||live.w!==w||live.h!==h){drop(live);live=sheets(w,h);if(!live.ok){drop(live);live=null;float=false;return true;}}
+      if(live.key!==k){live.key=k;live.n=0;}timer=setTimeout(go,140);return true;
+    }
+    function go(){
+      if(!core.on()||job)return;var q=live,D=core.data(),L=light();if(!q||!D||state(q.w,q.h)!==q.key)return;var N=most(D);if(q.n>=N)return;
+      var t=performance.now(),i;if(lastT){var gap=t-lastT;if(gap<24)per=Math.min(6,per+1);else if(gap>60)per=Math.max(1,per-1);}lastT=t;
+      for(i=0;i<per&&q.n<N;i++)better(q,D,L);if(q.n>=16)show(q,L);else gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      if(core.tell)core.tell(q.n/N);if(q.n<N)requestAnimationFrame(go);else lastT=0;
+    }
+    // A picture to keep, larger than the view: done(canvas).
+    function still(w,h,done,tell){
+      var D=core.data();if(job||!fresh()||!D.solids.length)return false;var L=light(),q,N=Math.min(most(D),128),c=document.createElement('canvas'),cv=core.canvas();c.width=w;c.height=h;clearTimeout(timer);
+      function out(){c.getContext('2d').drawImage(cv,0,0);cv.width=1;job=null;drop(q);live&&(live.key='');core.soon();done(c);}
+      if(float){q=sheets(w,h);if(!q.ok){drop(q);q=null;}}
+      if(!q){cv.width=w;cv.height=h;once(w,h,D,null,null,L);out();return true;}
+      job=q;(function next(){
+        if(job!==q||!core.on()){job=null;drop(q);done(null);return;}var t=performance.now();do better(q,D,L);while(q.n<N&&performance.now()-t<30);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(tell)tell(q.n/N);
+        if(q.n<N){requestAnimationFrame(next);return;}cv.width=w;cv.height=h;show(q,L);out();
+      })();return true;
+    }
+
+    // ---- its settings ----
+    function clock(){var h=Math.floor(o.hour+1e-6),m=Math.round((o.hour-h)*60);return(h<12?'오전 ':'오후 ')+(h%12||12)+'시'+(m?' '+m+'분':'');}
+    function panel(el){
+      function list(k,l){return'<span class="e">'+l.map(function(q){return'<button type="button" data-k="'+k+'" data-o="'+q[0]+'"'+(String(o[k])===String(q[0])?' class="on"':'')+'>'+q[1]+'</button>';}).join('')+'</span>';}
+      function pickOf(k,label,l){return'<label class="e"><em>'+label+'</em><select data-k="'+k+'" aria-label="'+label+'">'+l.map(function(v){return'<option'+(o[k]===v?' selected':'')+'>'+v+'</option>';}).join('')+'</select></label>';}
+      el.innerHTML='<b>렌더링</b><label class="e"><em>해</em><input type="range" min="5" max="20" step="0.25" value="'+o.hour+'" aria-label="하루 중 시각"><em class="c1">'+clock()+'</em></label>'+list('season',[[-1,'겨울'],[0,'봄·가을'],[1,'여름']])+pickOf('back','배경',['하늘','흰 바탕'])+pickOf('floor','바닥',['잔디','아스팔트','보도블록','흙','흰 바닥','없음'])+
+        '<label class="e" title="도면의 위쪽에서 시계 방향으로 북쪽까지의 각도"><em>북쪽</em><input type="text" inputmode="decimal" value="'+o.north+'" aria-label="북쪽 각도"><em>°</em></label>'+list('far',[[true,'원근'],[false,'평행']])+'<button type="button" data-w="1" class="'+(core.walk()?'on':'')+'" title="사람 눈높이로 걸어 다니며 봅니다">걸어 보기</button><button type="button" data-p="1" title="지금 화면을 크게 그려서 파일로 저장합니다">그림 저장</button><em class="c2"></em>';
+      el.onclick=function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.w){core.stroll();return;}if(b.dataset.p){core.keep();return;}var k=b.dataset.k,v=b.dataset.o;set(k,k==='season'?+v:v==='true');panel(el);};
+      el.onchange=function(e){var t=e.target;if(t.tagName==='SELECT'){set(t.dataset.k,t.value);}else if(t.type==='text'){var n=parseFloat(t.value);if(isFinite(n))set('north',((n%360)+360)%360);panel(el);}};
+      el.oninput=function(e){var t=e.target;if(t.type!=='range')return;set('hour',+t.value);el.querySelector('.c1').textContent=clock();};
+      [].forEach.call(el.querySelectorAll('input'),function(i){i.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')i.blur();});});
+    }
+    function set(k,v){o[k]=v;save();core.soon();}
+    function end3(){clearTimeout(timer);job=null;live=null;}
+    return{real:real,draw:draw,still:still,panel:panel,set:set,lens:lens,options:o,stop:end3,busy:function(){return!!job;},rest:function(){clearTimeout(timer);lastT=0;},state:function(){return{n:live?live.n:0,slots:slots.slice(),trim:trimN,float:float,most:core.data()?most(core.data()):0,per:per,alt:light().alt};}};
+  }
+  window.cblRender3dV1={join:join,sunAt:sunAt};
 })();
 // CBL_VIEW3D_V1: the drawing in space beside the plan, turned with the mouse or a finger.  Solids
 // are shaded, everything else is drawn as lines at the height it lies at.
@@ -53032,7 +53790,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   'use strict';
   var K=window.cblSolidV1,O=window.cblSolidsV1,box=null,cv=null,over=null,pen=null,gl=null,prog=null,buf={},data=null,frame=0,watch=0,seen=null,later=0,lineTime=0,hidden=false,hand=null,self=false,lostAt=0,away=new Set(),awayN=0,cut={on:false,axis:2,at:0,flip:false},MAC=/Mac|iPhone|iPad/.test(navigator.platform||'');
   var cam={az:-Math.PI/4,el:Math.PI/5.1,k:1,c:[0,0,0]},mode='shade',wide=false,names=true,plan=true,MOST=400000,share=0.5;
-  var VIEWS=[['등각',-45,35.264],['위',-90,90],['앞',-90,0],['오른쪽',0,0],['뒤',90,0],['왼쪽',180,0]],MODES=[['shade','색칠'],['hide','선으로'],['glass','비침']];
+  var VIEWS=[['등각',-45,35.264],['위',-90,90],['앞',-90,0],['오른쪽',0,0],['뒤',90,0],['왼쪽',180,0]],MODES=[['shade','색칠','부재의 색으로 봅니다'],['real','실제 재료','벽돌·콘크리트·나무 같은 재료를 입혀서 봅니다'],['render','렌더링','햇빛과 그림자가 있는 그림으로 봅니다'],['glass','투명','속이 비쳐 보입니다'],['wire','와이어','면 없이 모서리 선만 봅니다'],['hide','숨은선','뒤에 가린 선은 빼고 선으로 봅니다']];
+  // work: the way of looking that is gone back to from a rendered picture; walk: the eye goes on foot in it.
+  var R=null,work='real',walk=null,stepping={},stepAt=0;
   function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
   function esc(v){return String(v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function kept(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;}
@@ -53128,7 +53888,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function shader(t,x){var s=gl.createShader(t);gl.shaderSource(s,x);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
   function ready(){
     if(prog)return true;
-    try{gl=cv.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true});}catch(e){}
+    var way={antialias:true,alpha:false,preserveDrawingBuffer:true};try{gl=cv.getContext('webgl2',way)||cv.getContext('webgl',way);}catch(e){}
     if(!gl)return false;
     var p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,VS));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,FS));
     ['p','n','c'].forEach(function(x,i){gl.bindAttribLocation(p,i,x);});gl.linkProgram(p);gl.useProgram(p);
@@ -53143,6 +53903,13 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(step===10){gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,40,12);}else{gl.disableVertexAttribArray(1);gl.vertexAttrib3f(1,0,0,1);}
     gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.FLOAT,false,step*4,color*4);
     return name==='more'?0:data[name].length/step;
+  }
+  // The materials and the light: null where the browser cannot show them.
+  function light(){
+    if(R)return R;if(!gl||!window.cblRender3dV1)return null;
+    try{R=window.cblRender3dV1.join({gl:gl,cam:cam,data:function(){return data;},frame:frameOf,canvas:function(){return cv;},use:use,plane:cutPlane,soon:soon,mm:function(){return 1/unitSize();},walk:function(){return walk;},stroll:stroll,keep:function(){savePicture();},
+      on:function(){return!!box&&!hidden&&mode==='render'&&!document.hidden;},tell:function(t){var e=box&&box.querySelector('.R .c2');if(e)e.textContent=t<1?'그리는 중 '+Math.round(t*100)+'%':'';}});}catch(e){console.error('[cblRender3dV1]',e);}
+    return R;
   }
   // The floor: lines on the height 0 as far as the picture reaches, wider apart the farther it is seen from.
   function floorLines(f){
@@ -53198,9 +53965,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // shot: {r: how many points for one of the screen, white}: a picture to keep, without the tools.
   function draw(shot){
     if(!shot)frame=0;if(!box||!data||!gl||hidden)return;
-    var r=shot?shot.r:Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight,ground=shot&&shot.white?[1,1,1]:DARK;if(!w||!h)return;
+    var r=shot?shot.r:Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight,ground=shot&&shot.white?[1,1,1]:DARK;if(!w||!h||R&&R.busy())return;
     [cv,over].forEach(function(c){if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r);}});
-    gl.viewport(0,0,cv.width,cv.height);gl.clearColor(ground[0],ground[1],ground[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(prog.bg,ground[0],ground[1],ground[2]);gl.uniform1f(prog.ink,shot&&shot.white?1:0);
+    // A picture in the light has nothing of the tools in it.
+    if(mode==='render'&&light()){
+      var done=false;try{done=R.draw(cv.width,cv.height);}catch(e){console.error('[cblRender3dV1]',e);setMode('shade');note('이 컴퓨터에서는 렌더링을 할 수 없습니다');return;}
+      if(done){pen=over.getContext('2d');pen.setTransform(r,0,0,r,0,0);pen.clearRect(0,0,w,h);tripod(frameOf());return;}
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(prog.p);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(ground[0],ground[1],ground[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(prog.bg,ground[0],ground[1],ground[2]);gl.uniform1f(prog.ink,shot&&shot.white?1:0);
     var f=frameOf(),more=!shot&&hand&&hand.scene?hand.scene():null,size=0,i;
     function deep(lo,hi){for(i=0;i<8;i++)size=Math.max(size,Math.abs(dot([(i&1?lo[0]:hi[0])-cam.c[0],(i&2?lo[1]:hi[1])-cam.c[1],(i&4?lo[2]:hi[2])-cam.c[2]],f.n)));}
     if(data.some)deep(data.lo,data.hi);if(more&&more.lo)deep(more.lo,more.hi);if(more&&more.ghosts)more.ghosts.forEach(function(g){deep(g.lo,g.hi);});size=size||1;
@@ -53219,16 +53991,22 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     sect(true);
     var flat=data.wire.length&&linesOn();
     if(flat&&mode!=='glass'){scale(0);gl.uniform1f(prog.kind,1);gl.uniform1f(prog.see,1);n=use('wire',7,3);gl.drawArrays(gl.LINES,0,n);}
+    var worn=mode==='real'&&data.tri.length&&light();
+    function wear(glass){scale(0);try{gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(BACK,1);R.real(f,[sx,sy,sz,0],plane,function(all){parts(gl.TRIANGLES,'from','to',all);},glass);}catch(e){console.error('[cblRender3dV1]',e);mode='shade';marks('');}gl.disable(gl.POLYGON_OFFSET_FILL);gl.useProgram(prog.p);}
     if(data.tri.length){
+      if(worn)wear(false);else if(mode!=='wire'){
       scale(0);gl.uniform1f(prog.kind,mode==='hide'?2:0);gl.uniform1f(prog.see,mode==='glass'?0.32:1);n=use('tri',10,6);
       if(mode==='glass'){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
       gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(BACK,1);parts(gl.TRIANGLES,'from','to',n);gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.disable(gl.BLEND);gl.depthMask(true);
-      scale(0.0006);gl.uniform1f(prog.kind,1);gl.uniform1f(prog.see,1);n=use('edge',7,3);
-      if(mode!=='shade'){gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,0.86,0.9,0.96,1);}
+      gl.disable(gl.BLEND);gl.depthMask(true);}
+      // Over a material the edges are drawn thinner.
+      scale(0.0006);gl.uniform1f(prog.kind,1);gl.uniform1f(prog.see,worn?0.5:1);if(worn){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}n=use('edge',7,3);
+      if(mode!=='shade'&&!worn){gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,0.86,0.9,0.96,1);}
       parts(gl.LINES,'e0','e1',n);
-      if(mode!=='shade'){gl.enableVertexAttribArray(2);data.solids.forEach(function(q){if((!skip||skip.indexOf(q)<0)&&sel.indexOf(q.s)>=0){gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,1,0.75,0.2,1);gl.drawArrays(gl.LINES,q.e0,q.e1-q.e0);}});}
+      gl.disable(gl.BLEND);gl.uniform1f(prog.see,1);
+      if(mode!=='shade'&&!worn){gl.enableVertexAttribArray(2);data.solids.forEach(function(q){if((!skip||skip.indexOf(q)<0)&&sel.indexOf(q.s)>=0){gl.disableVertexAttribArray(2);gl.vertexAttrib4f(2,1,0.75,0.2,1);gl.drawArrays(gl.LINES,q.e0,q.e1-q.e0);}});}
     }
+    if(worn){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);wear(true);gl.disable(gl.BLEND);gl.depthMask(true);}
     if(flat&&mode==='glass'){scale(0);gl.uniform1f(prog.kind,1);n=use('wire',7,3);gl.drawArrays(gl.LINES,0,n);}
     if(more&&more.ghosts)more.ghosts.forEach(function(g){ghost(g,f,plane,scale);});
     sect(false);aim(f,null,null);
@@ -53265,7 +54043,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function labels(f){
     var W=cv.clientWidth,H=cv.clientHeight,put=tags.slice(),key=[cam.az,cam.el,cam.k,cam.c,cut.on&&[cut.axis,cut.at,cut.flip],W,H].join();
     if(front.of!==data){front.of=data;front.key='';}
-    if(mode==='glass'){front.at=new Map();front.key='';}
+    if(mode==='glass'||mode==='wire'){front.at=new Map();front.key='';}
     else if(front.key!==key){
       if(data.solids.length<60||paper){front.at=namePlaces(f);front.key=key;}
       else if(front.want!==key){front.want=key;clearTimeout(front.t);front.t=setTimeout(function(){if(!box||!data||hidden)return;front.at=namePlaces(frameOf());front.key=front.want;front.want='';soon();},160);}
@@ -53329,7 +54107,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     return x[0]>=0&&y[0]>=0&&x[1]<=cv.clientWidth&&y[1]<=cv.clientHeight-24&&Math.max(x[1]-x[0],y[1]-y[0])>40;
   }
   function fit(only){
-    if(!data)return;
+    if(!data)return;if(walk){endWalk();R.panel(box.querySelector('.R'));}
     var f=frameOf(),x=[Infinity,-Infinity],y=[Infinity,-Infinity],i,lo=data.lo,hi=data.hi;
     only=Array.isArray(only)?data.solids.filter(function(q){return only.indexOf(q.s)>=0;}):[];
     // With solids in the drawing the picture is about them.
@@ -53385,6 +54163,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     lacks();
     var o=box.querySelector('.z');if(o){o.style.display=D.away?'':'none';o.firstChild.textContent='숨긴 솔리드 '+D.away+'개';}
     if(first||!was||!was.some&&D.some&&!within(D))fit();else soon();
+    if(mode==='render'&&!D.solids.length)leave();
   }
   function sheetOnly(D){return!D.solids.length;}
   // Solids put out of sight here only; the plan keeps them.
@@ -53403,9 +54182,16 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     return c;
   }
   function savePicture(o){
-    var c=keep(o);if(!c)return;c.toBlob(function(b){
+    if(mode==='render'&&R&&data&&data.solids.length){
+      var w=cv.clientWidth,h=cv.clientHeight,most=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)||4096,r=Math.max(1,Math.min(4,3200/w,most/w,most/h)),bar=box.querySelector('.R .c2');
+      if(!R.still(Math.round(w*r),Math.round(h*r),function(c){if(bar)bar.textContent='';if(c)file(c);},function(t){if(bar)bar.textContent='그림을 만드는 중 '+Math.round(t*100)+'%';}))say('지금 그리고 있습니다. 조금 뒤에 다시 눌러 주세요');return;
+    }
+    var c=keep(o);if(c)file(c);
+  }
+  function file(c){
+    c.toBlob(function(b){
       if(!b)return say('그림을 만들지 못했습니다');var u=URL.createObjectURL(b),a=document.createElement('a'),f='도면';try{f=String(curFile||'').replace(/\.[^.]+$/,'')||f;}catch(e){}
-      a.href=u;a.download=f+' 3D.png';a.click();setTimeout(function(){URL.revokeObjectURL(u);},2000);say('지금 보이는 3D 그림을 저장했습니다 ('+c.width+' × '+c.height+')');
+      a.href=u;a.download=f+(mode==='render'?' 렌더링.png':' 3D.png');a.click();setTimeout(function(){URL.revokeObjectURL(u);},2000);say('지금 보이는 3D 그림을 저장했습니다 ('+c.width+' × '+c.height+')');
     },'image/png');
   }
   function takeLines(D){var t=performance.now();linesOf(D);lineTime=performance.now()-t;D.lines=lineSign(D);}
@@ -53464,14 +54250,67 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     try{updUI();requestCadRenderV1();}catch(x){}refresh();return false;
   }
 
+  // ---- ways of looking ----
+  function setMode(m){
+    if((m==='real'||m==='render')&&!light()){note('이 브라우저에서는 재료와 렌더링을 볼 수 없습니다. 브라우저를 새 버전으로 바꾸거나 하드웨어 가속을 켜 주세요');setTimeout(lacks,5000);m='shade';}
+    if(m==='render'&&mode!=='render'){work=mode;if(hand&&hand.rest)hand.rest();}
+    if(mode==='render'&&m!=='render'){endWalk();R.stop();}
+    mode=m;marks(null);var e=box.querySelector('.R');e.style.display=m==='render'?'':'none';if(m==='render')R.panel(e);
+    say(m==='render'?walk?'':'왼쪽 단추로 돌리고 오른쪽 단추로 옮깁니다. 가만히 두면 그림이 점점 고와집니다. 그리는 도구를 누르면 돌아갑니다':'');soon();
+  }
+  // Back to where one can work.
+  function leave(){if(mode==='render')setMode(work==='render'?'real':work);}
+  function eyeOf(){var f=frameOf(),d=walk.d;return cam.c.map(function(c,i){return c+f.n[i]*d;});}
+  function eyeTo(e){var f=frameOf(),d=walk.d;cam.c=e.map(function(c,i){return c-f.n[i]*d;});}
+  function stroll(){
+    if(walk){endWalk();R.panel(box.querySelector('.R'));soon();return;}if(!data||!data.solids.length)return;
+    var k=1/unitSize(),lo=data.sbox.lo,hi=data.sbox.hi,m=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2],a=cam.az,n=[Math.cos(a),Math.sin(a)],r=0.5*(Math.abs(n[0])*(hi[0]-lo[0])+Math.abs(n[1])*(hi[1]-lo[1]))+Math.max(6000*k,0.55*Math.hypot(hi[0]-lo[0],hi[1]-lo[1]));
+    walk={d:1000*k,was:{az:cam.az,el:cam.el,k:cam.k,c:cam.c.slice()}};cam.el=-0.04;cam.k=cv.clientHeight/(2*walk.d*Math.tan(62*Math.PI/360));var x=m[0]+n[0]*r,y=m[1]+n[1]*r;eyeTo([x,y,ground(x,y,-data.c[2]+3000*k)+1600*k]);marks('');R.panel(box.querySelector('.R'));
+    say('W A S D 나 화살표로 걷고, 끌면 둘러봅니다. Shift는 빨리, 휠은 앞뒤로. Esc를 누르면 그만둡니다');soon();
+  }
+  function endWalk(){if(!walk)return;var w=walk.was;walk=null;stepping={};cam.az=w.az;cam.el=w.el;cam.k=w.k;cam.c=w.c;}
+  // The floor under a place: the highest one that is not above it.
+  function ground(x,y,z){
+    var best=Math.max(-data.c[2],data.sbox.lo[2]>-data.c[2]?data.sbox.lo[2]:-Infinity),T=data.tri,below=data.sbox.lo[2]<-data.c[2]-1500/unitSize()&&z<-data.c[2]-200/unitSize();if(below)best=data.sbox.lo[2];
+    data.solids.forEach(function(q){
+      if(x<q.lo[0]||x>q.hi[0]||y<q.lo[1]||y>q.hi[1]||q.lo[2]>z||q.hi[2]<best)return;
+      for(var i=q.from*10;i<q.to*10;i+=30){
+        if(T[i+5]<0.6)continue;var ax=T[i]-x,ay=T[i+1]-y,bx=T[i+10]-x,by=T[i+11]-y,ex=T[i+20]-x,ey=T[i+21]-y,c1=ax*by-bx*ay,c2=bx*ey-ex*by,c3=ex*ay-ax*ey,w=c1+c2+c3;
+        if(!w||!(c1>=0&&c2>=0&&c3>=0||c1<=0&&c2<=0&&c3<=0))continue;var h=(c2*T[i+2]+c3*T[i+12]+c1*T[i+22])/w;if(h<=z&&h>best)best=h;
+      }
+    });
+    return best;
+  }
+  // So far ahead and to the right, up and down steps.
+  function advance(a,b){
+    var k=1/unitSize(),e=eyeOf(),n=[Math.cos(cam.az),Math.sin(cam.az)],x=e[0]-n[0]*a-n[1]*b,y=e[1]-n[1]*a+n[0]*b,g=ground(x,y,e[2]-1600*k+450*k)+1600*k;eyeTo([x,y,e[2]+(g-e[2])*(Math.abs(g-e[2])<40*k?1:0.35)]);soon();
+  }
+  function stride(t){
+    if(!walk||!Object.keys(stepping).length){stepAt=0;return;}var d=stepAt?Math.min(0.1,(t-stepAt)/1000):0.016,v=(stepping.Shift?7000:2600)/unitSize()*d;stepAt=t;
+    advance(((stepping.w?1:0)-(stepping.s?1:0))*v,((stepping.d?1:0)-(stepping.a?1:0))*v);requestAnimationFrame(stride);
+  }
+  var FEET={KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',ShiftLeft:'Shift',ShiftRight:'Shift'};
+  // Keys while a rendered picture is looked at; true when it was for that.
+  function key(e){
+    if(!box||hidden||mode!=='render'||e.ctrlKey||e.metaKey||e.altKey)return false;
+    if(e.key==='Escape'){if(walk){stroll();return true;}leave();return true;}
+    var k=walk&&FEET[e.code];if(!k)return false;var idle=!Object.keys(stepping).filter(function(x){return x!=='Shift';}).length;stepping[k]=1;if(idle&&k!=='Shift'){stepAt=0;requestAnimationFrame(stride);}return true;
+  }
+  window.addEventListener('keyup',function(e){var k=FEET[e.code];if(k)delete stepping[k];},true);window.addEventListener('blur',function(){stepping={};});
+
   // ---- mouse and fingers ----
   function zoom(f,x,y){
+    if(walk){advance(Math.log(f)*3000/unitSize(),0);return;}
     var r=cv.getBoundingClientRect(),u=x-r.left-r.width/2,v=r.top+r.height/2-y,a=frameOf(),k=Math.max(1e-9,Math.min(1e6,cam.k*f)),d=1/cam.k-1/k;
     cam.c=cam.c.map(function(c,i){return c+(a.x[i]*u+a.y[i]*v)*d;});cam.k=k;soon();
   }
   function pan(dx,dy){var a=frameOf();cam.c=cam.c.map(function(c,i){return c-(a.x[i]*dx-a.y[i]*dy)/cam.k;});soon();}
-  function turn(dx,dy){cam.az-=dx*0.008;cam.el=Math.max(-Math.PI/2,Math.min(Math.PI/2,cam.el+dy*0.008));marks('');soon();}
+  function turn(dx,dy){
+    if(walk){var e=eyeOf();cam.az+=dx*0.004;cam.el=Math.max(-1.4,Math.min(1.4,cam.el-dy*0.004));eyeTo(e);soon();return;}
+    cam.az-=dx*0.008;cam.el=Math.max(-Math.PI/2,Math.min(Math.PI/2,cam.el+dy*0.008));marks('');soon();}
   function hands(){
+    // Nothing is made in a rendered picture: the mouse only looks round.
+    var idle={click:function(){}};function tool(){return mode==='render'?idle:hand;}
     var on={},n=0,gap0=0,mid0=null,total=0,held=false,way='';
     function two(){var k=Object.keys(on),a=on[k[0]],b=on[k[1]];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
     function here(e){var r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,shift:e.shiftKey,add:e.altKey||e.ctrlKey&&!MAC||e.metaKey&&MAC,touch:e.pointerType==='touch',time:e.timeStamp};}
@@ -53480,35 +54319,35 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var a=document.activeElement;if(a&&a!==document.body&&a.blur)a.blur();
       if(!on[e.pointerId])n++;on[e.pointerId]={x:e.clientX,y:e.clientY,b:e.button===0&&e.ctrlKey&&MAC?2:e.button};
       // The left button is for the tool in hand. The wheel turns the view and the right button moves it; with Shift it is the other way round.
-      if(n===1){total=0;held=on[e.pointerId].b===0&&!!(hand&&hand.down&&hand.down(here(e)));way=on[e.pointerId].b===0?hand&&hand.way&&hand.way()||(e.shiftKey?'pan':'turn'):(on[e.pointerId].b===2)!==e.shiftKey?'pan':'turn';}
-      if(n===2){var t=two();gap0=t.d;mid0=t;total=99;if(held&&hand.lose)hand.lose();held=false;}
+      if(n===1){total=0;held=on[e.pointerId].b===0&&!!(tool()&&tool().down&&tool().down(here(e)));way=on[e.pointerId].b===0?tool()&&tool().way&&tool().way()||(e.shiftKey?'pan':'turn'):(on[e.pointerId].b===2)!==e.shiftKey?'pan':'turn';}
+      if(n===2){var t=two();gap0=t.d;mid0=t;total=99;if(held&&tool().lose)tool().lose();held=false;}
     });
     cv.addEventListener('pointermove',function(e){
       var p=on[e.pointerId];
-      if(!p){if(e.pointerType!=='touch'&&hand&&hand.move)hand.move(here(e),false);return;}
+      if(!p){if(e.pointerType!=='touch'&&tool()&&tool().move)tool().move(here(e),false);return;}
       e.stopPropagation();var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;total+=Math.abs(dx)+Math.abs(dy);
       if(n===2){var t=two();pan(t.x-mid0.x,t.y-mid0.y);zoom(t.d/gap0,t.x,t.y);gap0=t.d;mid0=t;return;}
       if(n!==1||total<4)return;
-      if(held){hand.move(here(e),true);return;}
+      if(held){tool().move(here(e),true);return;}
       if(way==='pan')pan(dx,dy);else turn(dx,dy);
     });
     function up(e){
       var p=on[e.pointerId];if(!p)return;e.stopPropagation();delete on[e.pointerId];n--;
       if(n)return;var ok=e.type==='pointerup',was=held;held=false;
-      if(was){if(ok)hand.up(here(e),total>=4);else if(hand.lose)hand.lose();return;}
-      if(total<4&&ok&&p.b===2&&hand&&hand.menu){hand.menu(here(e));return;}
-      if(total<4&&ok&&p.b===0){if(hand&&hand.click){hand.click(here(e));return;}var q=here(e);pick(at(q.x,q.y),e.shiftKey);}
+      if(was){if(ok)tool().up(here(e),total>=4);else if(tool().lose)tool().lose();return;}
+      if(total<4&&ok&&p.b===2&&tool()&&tool().menu){tool().menu(here(e));return;}
+      if(total<4&&ok&&p.b===0){if(tool()&&tool().click){tool().click(here(e));return;}var q=here(e);pick(at(q.x,q.y),e.shiftKey);}
     }
     cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-    cv.addEventListener('pointerleave',function(){if(!n&&hand&&hand.leave)hand.leave();});
+    cv.addEventListener('pointerleave',function(){if(!n&&tool()&&tool().leave)tool().leave();});
     ['mousedown','mouseup','mousemove','click','dblclick','touchstart','touchmove','touchend'].forEach(function(t){box.addEventListener(t,function(e){e.stopPropagation();});});
     cv.addEventListener('contextmenu',function(e){e.preventDefault();e.stopPropagation();});
     // The wheel as a button would start to scroll by itself.
     cv.addEventListener('mousedown',function(e){if(e.button===1)e.preventDefault();});cv.addEventListener('auxclick',function(e){e.preventDefault();});
-    cv.addEventListener('pointerenter',function(){if(hand&&hand.over)hand.over(true);});cv.addEventListener('pointerleave',function(){if(hand&&hand.over)hand.over(false);});
+    cv.addEventListener('pointerenter',function(){if(tool()&&tool().over)tool().over(true);});cv.addEventListener('pointerleave',function(){if(tool()&&tool().over)tool().over(false);});
     cv.addEventListener('wheel',function(e){e.preventDefault();e.stopPropagation();zoom(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),e.clientX,e.clientY);},{passive:false});
   }
-  function marks(v){[].forEach.call(box.querySelectorAll('[data-v]'),function(b){b.classList.toggle('on',b.dataset.v===v);});[].forEach.call(box.querySelectorAll('[data-m]'),function(b){b.classList.toggle('on',b.dataset.m===mode);});}
+  function marks(v){if(v!==null)[].forEach.call(box.querySelectorAll('[data-v]'),function(b){b.classList.toggle('on',b.dataset.v===v);});[].forEach.call(box.querySelectorAll('[data-m]'),function(b){b.classList.toggle('on',b.dataset.m===mode);});}
   // The picture is cut open along x, y or z.
   function section(){
     var b=box.querySelector('.y');b.style.display=cut.on?'':'none';box.querySelector('[data-a=cut]').classList.toggle('on',cut.on);if(!cut.on)return;
@@ -53528,7 +54367,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     i.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Enter'){var v=parseFloat(i.value.replace(/,/g,''));if(isFinite(v))cutTo({at:v});i.blur();}else if(e.key==='Escape')i.blur();});
     i.addEventListener('blur',section);
   }
-  function look(name){var v=VIEWS.filter(function(x){return x[0]===name;})[0];cam.az=v[1]*Math.PI/180;cam.el=v[2]*Math.PI/180;marks(name);fit();}
+  function look(name){endWalk();var v=VIEWS.filter(function(x){return x[0]===name;})[0];cam.az=v[1]*Math.PI/180;cam.el=v[2]*Math.PI/180;marks(name);fit();}
 
   // ---- its place beside the plan ----
   // The plan keeps what was in its middle there when its width changes.
@@ -53571,18 +54410,18 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var a=document.getElementById('carea');if(!a)return false;
     box=document.createElement('div');box.id='cblView3dV1';box.setAttribute('role','region');box.setAttribute('aria-label','3D 보기');
     box.innerHTML='<div class="s" title="끌어서 너비를 바꿉니다"></div><div class="h"><div class="l"><span class="k"></span></div>'+
-      '<div class="l v"><span class="g"><button type="button" data-a="fit" title="모두 보이게 맞춥니다">전체</button>'+VIEWS.slice(0,3).map(function(v){return'<button type="button" data-v="'+esc(v[0])+'">'+esc(v[0])+'</button>';}).join('')+'<button type="button" data-a="views" aria-label="다른 방향에서 보기" title="다른 방향에서 보기">▾</button></span><span class="g">'+MODES.map(function(m){return'<button type="button" data-m="'+m[0]+'">'+m[1]+'</button>';}).join('')+'<button type="button" data-a="names"'+(names?' class="on"':'')+' title="솔리드에 적은 이름을 보여 줍니다">이름</button><button type="button" data-a="plan"'+(plan?' class="on"':'')+' title="솔리드 밑에 깔린 도면 선을 보여 줍니다">도면</button><button type="button" data-a="cut" title="건물을 잘라서 안을 봅니다">단면</button><button type="button" data-a="floor" title="한 층만 보거나, 층을 위로 더 쌓습니다">층 ▾</button><button type="button" data-a="shot" title="지금 보이는 그림을 파일로 저장합니다">그림 ▾</button></span><span class="g r"><button type="button" data-a="wide">넓게</button><button type="button" data-a="close" aria-label="3D 보기 닫기" title="3D 보기 닫기">✕</button></span></div></div>'+
-      '<div class="c"><canvas></canvas><canvas class="o"></canvas><svg class="x" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"></svg><svg class="q" width="80" height="80" viewBox="0 0 80 80" role="img" aria-label="보는 방향. 끌면 돌아가고 면을 누르면 그쪽에서 봅니다"><title>끌면 돌아가고, 면을 누르면 그쪽에서 봅니다</title></svg><div class="u"><div class="w" style="display:none"></div><div class="y" style="display:none"><b>단면</b><button type="button" data-x="0">X</button><button type="button" data-x="1">Y</button><button type="button" data-x="2">높이</button><input type="range" aria-label="자르는 곳"><input type="text" inputmode="decimal" aria-label="자르는 곳의 값"><button type="button" data-f="1">반대쪽</button><button type="button" data-k="1" title="고른 솔리드를 이 자리에서 둘로 나눕니다. 고른 것이 없으면 걸치는 것을 모두 나눕니다">여기서 자르기</button><button type="button" data-c="1">끄기</button></div><div class="z" style="display:none"><span></span> <button type="button" data-a="show">모두 보이기</button></div></div><div class="b" style="display:none"></div><div class="n" style="display:none"></div><div class="t"></div></div>';
+      '<div class="l v"><span class="g"><button type="button" data-a="fit" title="모두 보이게 맞춥니다">전체</button>'+VIEWS.slice(0,3).map(function(v){return'<button type="button" data-v="'+esc(v[0])+'">'+esc(v[0])+'</button>';}).join('')+'<button type="button" data-a="views" aria-label="다른 방향에서 보기" title="다른 방향에서 보기">▾</button></span><span class="g"><button type="button" class="go" data-a="auto" title="도면에서 평면도·입면도를 찾아 벽·기둥·슬래브·창호를 지붕까지 한 번에 세웁니다">자동 모델링</button></span><span class="g">'+MODES.map(function(m){return'<button type="button" data-m="'+m[0]+'" title="'+m[2]+'">'+m[1]+'</button>';}).join('')+'<button type="button" data-a="names"'+(names?' class="on"':'')+' title="솔리드에 적은 이름을 보여 줍니다">이름</button><button type="button" data-a="plan"'+(plan?' class="on"':'')+' title="솔리드 밑에 깔린 도면 선을 보여 줍니다">도면</button><button type="button" data-a="cut" title="건물을 잘라서 안을 봅니다">단면</button><button type="button" data-a="floor" title="한 층만 보거나, 층을 위로 더 쌓습니다">층 ▾</button><button type="button" data-a="shot" title="지금 보이는 그림을 파일로 저장합니다">그림 ▾</button></span><span class="g r"><button type="button" data-a="wide">넓게</button><button type="button" data-a="close" aria-label="3D 보기 닫기" title="3D 보기 닫기">✕</button></span></div></div>'+
+      '<div class="c"><canvas></canvas><canvas class="o"></canvas><svg class="x" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"></svg><svg class="q" width="80" height="80" viewBox="0 0 80 80" role="img" aria-label="보는 방향. 끌면 돌아가고 면을 누르면 그쪽에서 봅니다"><title>끌면 돌아가고, 면을 누르면 그쪽에서 봅니다</title></svg><div class="u"><div class="R" style="display:none"></div><div class="w" style="display:none"></div><div class="y" style="display:none"><b>단면</b><button type="button" data-x="0">X</button><button type="button" data-x="1">Y</button><button type="button" data-x="2">높이</button><input type="range" aria-label="자르는 곳"><input type="text" inputmode="decimal" aria-label="자르는 곳의 값"><button type="button" data-f="1">반대쪽</button><button type="button" data-k="1" title="고른 솔리드를 이 자리에서 둘로 나눕니다. 고른 것이 없으면 걸치는 것을 모두 나눕니다">여기서 자르기</button><button type="button" data-c="1">끄기</button></div><div class="z" style="display:none"><span></span> <button type="button" data-a="show">모두 보이기</button></div></div><div class="b" style="display:none"></div><div class="n" style="display:none"></div><div class="t"></div></div>';
     a.appendChild(box);cv=box.querySelector('canvas');over=box.querySelector('canvas.o');share=Math.max(0.2,Math.min(0.8,Number(kept('cblcad_3d_share'))||0.5));
     box.addEventListener('click',function(e){
       var b=e.target.closest&&e.target.closest('button');if(!b)return;
-      if(b.dataset.v)look(b.dataset.v);else if(b.dataset.m){mode=b.dataset.m;[].forEach.call(box.querySelectorAll('[data-m]'),function(x){x.classList.toggle('on',x.dataset.m===mode);});soon();}
-      else if(b.dataset.a==='fit')fit();else if(b.dataset.a==='info')window.cblEditV2.start('INFO');else if(b.dataset.a==='show')showAll();else if(b.dataset.a==='cut')cutTo({on:!cut.on});else if(b.dataset.a==='names'){names=!names;b.classList.toggle('on',names);soon();}else if(b.dataset.a==='plan')api.plan(!plan);
+      if(b.dataset.v)look(b.dataset.v);else if(b.dataset.m)setMode(b.dataset.m);
+      else if(b.dataset.a==='fit')fit();else if(b.dataset.a==='info')window.cblEditV2.start('INFO');else if(b.dataset.a==='show')showAll();else if(b.dataset.a==='cut')cutTo({on:!cut.on});else if(b.dataset.a==='names'){names=!names;b.classList.toggle('on',names);soon();}else if(b.dataset.a==='plan')api.plan(!plan);else if(b.dataset.a==='auto')window.cblAuto3dV1.run();
       else if(/^(views|floor|shot)$/.test(b.dataset.a)){var r=b.getBoundingClientRect(),o=cv.getBoundingClientRect();if(hand&&hand.menus)hand.menus(b.dataset.a,r.left-o.left,2);}
       else if(b.dataset.a==='wide'){wide=!wide;b.textContent=wide?'좁게':'넓게';place();setTimeout(fit,30);}else if(b.dataset.a==='close'){kept('cblcad_3d_open','0');close();}
     });
     self=false;hidden=false;if(wide)box.querySelector('[data-a=wide]').textContent='좁게';
-    prog=null;buf={};data=null;seen=null;
+    prog=null;buf={};data=null;seen=null;R=null;walk=null;if(mode==='render')mode=work==='render'?'real':work;
     cut.on=false;hands();cubeHands();cutHands();splitter();place();
     if(!ready()){note('이 브라우저에서는 3D 그림을 그릴 수 없습니다. 브라우저 설정에서 하드웨어 가속을 켜 주세요');return false;}
     // The graphics card gave up on it (sleep, a new driver): opened again, but not over and over.
@@ -53597,7 +54436,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   function say(t){var e=box&&box.querySelector('.t');if(e)e.textContent=t||'';}
   function close(){
-    if(!box)return;clearInterval(watch);clearTimeout(later);if(hand&&hand.leaveAll)hand.leaveAll();hand=null;var x=gl&&gl.getExtension('WEBGL_lose_context'),b=box;
+    if(!box)return;clearInterval(watch);clearTimeout(later);if(R)R.stop();R=null;if(hand&&hand.leaveAll)hand.leaveAll();hand=null;var x=gl&&gl.getExtension('WEBGL_lose_context'),b=box;
     if(b.classList.contains('over'))b.remove();else widths(function(){b.remove();});
     box=null;prog=null;data=null;gl=null;hidden=false;if(x)x.loseContext();beside();
   }
@@ -53605,11 +54444,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // closed it, the screen is small, or the drawing is so large that it would wait for it.
   function started(){
     setTimeout(function(){
-      var large=shapes.length>60000;
-      if(box){if(large&&self)close();else{seen=null;data=null;refresh(true);}return;}
-      tabButton();if(kept('cblcad_3d_open')==='0'||!room()||large)return;
-      if(open()){self=true;return;}close();
+      begun();if(window.cblAuto3dV1)window.cblAuto3dV1.opened();
     },0);
+  }
+  function begun(){
+    var large=shapes.length>60000;
+    if(box){if(large&&self)close();else{seen=null;data=null;refresh(true);}return;}
+    tabButton();if(kept('cblcad_3d_open')==='0'||!room()||large)return;
+    if(open()){self=true;return;}close();
   }
   // The window became narrower or wider (a tablet that is turned): both keep their part of it, and
   // a view that opened by itself makes way for the plan while there is no room for both.
@@ -53633,11 +54475,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     ['mousedown','pointerdown','mouseup','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});
     b.addEventListener('click',function(e){e.stopPropagation();kept('cblcad_3d_open','1');open();});beside();
   }
-  var api={cam:cam,frame:frameOf,screen:screen,ray:ray,meet:meet,at:at,pick:pick,soon:soon,say:say,tag:tag,picture:picture,refresh:refresh,choose:choose,fit:fit,hide:hide,showAll:showAll,floor:floor,look:look,savePicture:savePicture,cutOff:cutOff,mode:function(){return mode;},zoom:zoom,
+  var api={cam:cam,frame:frameOf,screen:screen,ray:ray,meet:meet,at:at,pick:pick,soon:soon,say:say,tag:tag,picture:picture,refresh:refresh,choose:choose,fit:fit,hide:hide,showAll:showAll,floor:floor,look:look,savePicture:savePicture,cutOff:cutOff,mode:function(m){if(m&&box&&m!==mode)setMode(m);return mode;},leave:leave,key:key,light:light,zoom:zoom,
     // The lines of the drawing under the solids, shown or not.
     plan:function(on){var was=plan;if(on!==undefined&&!!on!==plan){plan=!!on;var b=box&&box.querySelector('[data-a=plan]');if(b)b.classList.toggle('on',plan);lacks();soon();}return was;},
     data:function(){return data;},canvas:function(){return cv;},box:function(){return box;},pen:function(){return pen;}};
-  window.cblView3dV1={open:open,close:close,toggle:function(){if(box)close();else open();},isOpen:function(){return!!box;},tuck:function(away){if(box&&away!==hidden)tuck(away);},started:started,look:look,fit:fit,refresh:refresh,at:at,screen:screen,hide:hide,showAll:showAll,keep:keep,section:cutTo,info:function(){return data&&{away:data.away,cut:cut,solids:data.solids.length,triangles:data.tri.length/30,lines:data.wire.length/14,lost:data.lost,cam:cam,c:data.c,hidden:hidden,ms:Math.round(lineTime)};}};
+  window.cblView3dV1={open:open,close:close,toggle:function(){if(box)close();else open();},isOpen:function(){return!!box;},tuck:function(away){if(box&&away!==hidden)tuck(away);},started:started,look:look,fit:fit,refresh:refresh,at:at,screen:screen,hide:hide,showAll:showAll,keep:keep,section:cutTo,mode:api.mode,render:function(){return light();},stroll:stroll,walk:function(){return walk&&{eye:eyeOf()};},info:function(){return data&&{away:data.away,cut:cut,solids:data.solids.length,triangles:data.tri.length/30,lines:data.wire.length/14,lost:data.lost,cam:cam,c:data.c,hidden:hidden,ms:Math.round(lineTime)};}};
   if(document.readyState==='complete')started();else window.addEventListener('load',started);
 })();
 // CBL_CHECK_TAKEOFF_V1: the solids beside the concrete that the takeoff worked out from the same
@@ -54905,7 +55747,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     say('프로젝트 파일을 만드는 중...');
     try{
       var bytes=await window.cblFreeDwgBytesV1(),base=String(name).replace(/\.[^.]*$/,'');
-      var url=URL.createObjectURL(new Blob([JSON.stringify({app:'ABCHICKEND CAD',version:'dwg-1',savedAt:new Date().toISOString(),name:base+'.wcd',dwg:{name:base+'.dwg',size:bytes.length,data:pack(bytes)}})],{type:'application/json'}));
+      var url=URL.createObjectURL(new Blob([JSON.stringify({app:'ABCHICKEND BIMCAD',version:'dwg-1',savedAt:new Date().toISOString(),name:base+'.wcd',dwg:{name:base+'.dwg',size:bytes.length,data:pack(bytes)}})],{type:'application/json'}));
       var a=document.createElement('a');a.href=url;a.download=base+'.wcd';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1000);
       say('프로젝트 파일로 저장했습니다: '+base+'.wcd');return true;
     }catch(error){
@@ -55610,7 +56452,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var win=window.open('','_blank');if(!win){alert('인쇄 창을 열 수 없습니다. 이 사이트의 팝업을 허용해 주세요.');return;}
     var r=picture(mono),w=r.w.toFixed(2)+'mm',h=r.h.toFixed(2)+'mm';
     win.document.open();
-    win.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(HERE.sheet.name)+' - ABCHICKEND CAD</title><style>@page{size:'+w+' '+h+';margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+';height:'+h+';-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><img src="'+r.canvas.toDataURL('image/png')+'" onload="setTimeout(function(){window.print();},250)">');
+    win.document.write('<!doctype html><meta charset="utf-8"><title>'+esc(HERE.sheet.name)+' - ABCHICKEND BIMCAD</title><style>@page{size:'+w+' '+h+';margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:'+w+';height:'+h+';-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><img src="'+r.canvas.toDataURL('image/png')+'" onload="setTimeout(function(){window.print();},250)">');
     win.document.close();
   }
   // Every sheet that shows something, one page each in its own size.

@@ -119,7 +119,7 @@ def _fixed_item(key):
         return {"title": "AI 구조도면 수량산출 (BETA)", "text": "도면 업로드부터 AI 판독, 도면 근거 검토, 엑셀 정리까지.",
                 "cta": "살펴보기", "icon": "▦", "url": reverse("quantity_main")}
     if key == "cad":
-        return {"title": "ABCHICKEND CAD", "text": "설치 없이 웹에서 DWG 도면을 열어 보는 CAD.",
+        return {"title": "ABCHICKEND BIMCAD", "text": "설치 없이 웹에서 DWG 도면을 열고 3D 건물로 세우는 CAD.",
                 "cta": "열기", "icon": "◫", "url": reverse("webcad_tool")}
     if key in PC_ITEMS:
         name,description,anchor,icon=PC_ITEMS[key]

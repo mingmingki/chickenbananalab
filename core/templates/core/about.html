@@ -726,7 +726,7 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
     <div class="cbl-about-operator-body-v2">
       <p class="cbl-about-operator-eyebrow-v2">운영자 소개</p>
       <h2 id="aboutOperatorTitle">AB치킨D</h2>
-      <p class="cbl-about-operator-role-v2">현직 건설인 · 건축기사 (2013년 취득)</p>
+      <p class="cbl-about-operator-role-v2">현직 건설인 · 건축기사</p>
       <p>현장 경험을 바탕으로 반복되는 기록과 계산을 줄이는 양식 · 계산기 · 프로그램을 만들고, 실무에 필요한 내용을 글로 정리해 공유합니다. 작업일보, 검측 요청서, 콘크리트 타설 기록 같은 양식은 현장에서 실제로 쓰는 순서대로 칸을 나눴습니다.</p>
       <h3>글은 이렇게 씁니다</h3>
       <ul>
@@ -842,8 +842,8 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
         <span>CAD/PDF 도면 업로드 후 도면 확인, 수량 검토, 산출 흐름을 자동화하는 베타 서비스입니다.</span>
       </div>
       <div class="cbl-about-service-v2">
-        <strong>ABCHICKEND CAD</strong>
-        <span>웹에서 도면 열기, 레이어·치수 확인, 저장 흐름을 테스트하는 건설 실무형 웹 CAD 베타 서비스입니다.</span>
+        <strong>ABCHICKEND BIMCAD</strong>
+        <span>웹에서 도면을 열고 그리며, 평면도를 3D 건물로 세우고 재료를 입혀 렌더링까지 하는 건설 실무형 웹 CAD 베타 서비스입니다.</span>
       </div>
       <div class="cbl-about-service-v2">
         <strong>업무용 프로그램</strong>
@@ -890,7 +890,7 @@ ABCHICKEND는 건설 실무, BIM 자동화, AI·테크, 웹 CAD와 업무용 프
 
     var card = el.closest && el.closest("article, section, div, a");
     var cardText = card ? (card.innerText || card.textContent || "") : "";
-    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("ABCHICKEND CAD") >= 0) return true;
+    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("ABCHICKEND BIMCAD") >= 0) return true;
 
     return false;
   }

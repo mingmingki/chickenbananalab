@@ -1,6 +1,6 @@
 """사이트 이름과 옛 이름을 새 이름으로 바꾸는 규칙.
 
-새 이름은 띄어 쓰지 않는 ABCHICKEND 이고, 제품은 ABCHICKEND CAD, ABCHICKEND PROGRAM
+새 이름은 띄어 쓰지 않는 ABCHICKEND 이고, 제품은 ABCHICKEND BIMCAD, ABCHICKEND PROGRAM
 처럼 뒤에 붙인다. 한글로 쓴 곳은 AB치킨D 로 쓴다.
 
 옛 이름(ChickenBanana Lab, 치킨바나나랩)과 잠시 쓰던 이름(AB Chicken D Lab, AB치킨D랩)은
@@ -12,30 +12,34 @@ import re
 
 SITE_NAME = "ABCHICKEND"
 SITE_NAME_KO = "AB치킨D"
-CAD_NAME = "ABCHICKEND CAD"
+CAD_NAME = "ABCHICKEND BIMCAD"
 
 _PRODUCT_WORDS = "Cut|PDF|SS|ZIP|Viewer|Program|CAD"
 
 
 def _product(match):
-    return "ABCHICKEND " + match.group(1).upper()
+    word = match.group(1).upper()
+    return CAD_NAME if word == "CAD" else "ABCHICKEND " + word
 
 
 # 위에서부터 차례로 적용한다. 더 긴 이름을 먼저 바꾼다.
 REPLACEMENTS = [
     # 해시태그는 띄어 쓰면 끊기므로 붙여 쓴다.
     (re.compile(r"#(?:ChickenBanana ?Lab|AB Chicken D Lab|ABChickenDLab)(?![A-Za-z])"), "#ABCHICKEND"),
-    (re.compile(r"#(?:ChickenBananaCAD|ABChickenDCAD)(?![A-Za-z])"), "#ABCHICKENDCAD"),
+    (re.compile(r"#(?:ChickenBananaCAD|ABChickenDCAD)(?![A-Za-z])"), "#ABCHICKENDBIMCAD"),
     (re.compile(r"#(?:치킨 ?바나나 ?랩|AB치킨D랩)"), "#AB치킨D"),
     # 외부 요청에 붙이는 프로그램 이름과 기본 파일 이름
     (re.compile(r"(?:ChickenBananaLab|ABChickenDLab)/1\.0"), "ABCHICKEND/1.0"),
-    (re.compile(r"(?:ChickenBananaCAD|ABChickenDCAD)\.dwg"), "ABCHICKEND_CAD.dwg"),
-    (re.compile(r"(?:ChickenBananaCAD|ABChickenDCAD)_"), "ABCHICKEND_CAD_"),
+    (re.compile(r"(?:ChickenBananaCAD|ABChickenDCAD)\.dwg"), "ABCHICKEND_BIMCAD.dwg"),
+    (re.compile(r"(?:ChickenBananaCAD|ABChickenDCAD)_"), "ABCHICKEND_BIMCAD_"),
     (re.compile(r"(?:chickenbananacad|abchickendcad)_calc\.txt"), "abchickend_cad_calc.txt"),
-    # 제품 이름: ABCHICKEND CAD, ABCHICKEND PROGRAM, ABCHICKEND PDF ...
+    # 제품 이름: ABCHICKEND BIMCAD, ABCHICKEND PROGRAM, ABCHICKEND PDF ...
     (re.compile(r"(?<![A-Za-z])ChickenBananaLab(Cut|PDF|SS|ZIP|Viewer)(?![A-Za-z])"), _product),
     (re.compile(r"(?<![A-Za-z])ChickenBanana(CAD|Cut|Program)(?![A-Za-z])"), _product),
     (re.compile(r"(?<![A-Za-z])AB Chicken D (" + _PRODUCT_WORDS + r")(?![A-Za-z])"), _product),
+    # 2026-12-30 CAD의 이름이 ABCHICKEND BIMCAD가 됐다. 전에 쓴 글에 남은 이름도 함께 바꾼다.
+    (re.compile(r"(?<![A-Za-z])ABCHICKEND CAD(?![A-Za-z])"), CAD_NAME),
+    (re.compile(r"#ABCHICKENDCAD(?![A-Za-z])"), "#ABCHICKENDBIMCAD"),
     # 사이트 이름
     (re.compile(r"(?<![A-Za-z])ChickenBanana ?Lab(?![A-Za-z])"), SITE_NAME),
     (re.compile(r"(?<![A-Za-z])AB Chicken D(?: Lab)?(?![A-Za-z])"), SITE_NAME),
