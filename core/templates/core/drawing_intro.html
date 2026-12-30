@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block title %}무료 온라인 그림판 ABCHICKEND DRAWING | ABCHICKEND{% endblock %}
-{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 브러시 42종, 입체 배경 92곳, 레이어, 만화 도구, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
+{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, 레이어, 만화 도구, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
 {% block og_title %}ABCHICKEND DRAWING - 브라우저에서 그리는 그림판{% endblock %}
-{% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 움직이는 캐릭터, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
+{% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site_origin }}{% static 'core/drawing/intro/og.jpg' %}">{% endblock %}
 
 {% block content %}
@@ -93,7 +93,30 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part dw-part--soft" id="dw-pose">
+    <div class="qi-wrap">
+      <div class="dw-two dw-two--turn">
+        <div class="dw-copy">
+          <h2>어려운 자세는 <br>3D 인형으로 잡으세요</h2>
+          <ul class="dw-list">
+            <li><b>손과 발을 끌면 몸이 따라옵니다</b><span>자세 28가지와 둘이 함께하는 자세 6가지에서 시작해 원하는 대로 고칩니다. 마음에 드는 자세는 보관해 두고 다시 씁니다.</span></li>
+            <li><b>보고 싶은 쪽에서 봅니다</b><span>앞, 옆, 위, 아래로 돌려 보고 그대로 종이에 넣습니다. 남자, 여자, 어린이, 큰 머리 인형 가운데 고릅니다.</span></li>
+            <li><b>3D 사물 93가지</b><span>의자, 자전거, 자동차, 기타, 용까지. 손에 들리거나, 앉히고 태울 수 있습니다.</span></li>
+            <li><b>입체 배경 안에 세웁니다</b><span>배경과 같은 눈높이와 빛으로 서기 때문에 크기와 각도가 맞습니다.</span></li>
+          </ul>
+        </div>
+        <div class="dw-shot dw-shot--dark"><img src="{% static 'core/drawing/intro/pc-pose.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 검을 든 3D 인형의 자세를 잡고 앞에 용을 놓은 화면"></div>
+      </div>
+      <div class="dw-times">
+        <figure><img src="{% static 'core/drawing/intro/pose-cafe.webp' %}?v={{ drawing_version }}" width="640" height="440" loading="lazy" alt="카페 배경 안에서 손을 흔드는 인형"><figcaption>카페 안에 세우기</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/pose-bike.webp' %}?v={{ drawing_version }}" width="640" height="440" loading="lazy" alt="자전거를 타는 인형"><figcaption>자전거 태우기</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/pose-dance.webp' %}?v={{ drawing_version }}" width="640" height="440" loading="lazy" alt="함께 춤추는 두 인형"><figcaption>둘이 함께 춤추기</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/pose-line.webp' %}?v={{ drawing_version }}" width="640" height="440" loading="lazy" alt="달리는 인형을 선으로만 나타낸 그림"><figcaption>선만 남겨 따라 그리기</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>연필부터 유화까지, <br>브러시 42종</h2>
@@ -107,7 +130,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two dw-two--turn">
       <div class="dw-copy">
         <h2>만화와 채색에 <br>필요한 도구</h2>
@@ -122,7 +145,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>휴대폰에서도 <br>같은 도구로</h2>
@@ -136,7 +159,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap">
       <h2>자주 묻는 것</h2>
       <div class="dw-ask">

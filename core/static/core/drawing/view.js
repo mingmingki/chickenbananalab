@@ -43,7 +43,9 @@
     // 자세 인형의 손잡이: 오른쪽 몸은 주황, 왼쪽 몸은 파랑. 둥근 단추는 인형 전체와 사물을 옮긴다.
     drawMarks: function (g, l) {
       var RIGHT = {4: 1, 5: 1, 10: 1, 11: 1}, LEFT = {7: 1, 8: 1, 13: 1, 14: 1}; function round(m, r, fill, edge, w) { g.beginPath(); g.arc(m.x, m.y, r, 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = w; g.strokeStyle = edge; g.stroke(); } g.save(); g.lineCap = g.lineJoin = 'round';
-      l.forEach(function (m) { if (m.t !== 'joint' || !m.own) return; var c = RIGHT[m.b] ? '#ed731f' : LEFT[m.b] ? '#2178e6' : '#5c5c6b'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 3; if (m.on) round(m, 8.5, '#fff', c, 5); else round(m, 6.5, c, '#fff', 2); });
+      // 멀리 서 있는 작은 인형은 점도 작게 그려 몸을 가리지 않는다
+      var own = l.filter(function (m) { return m.t === 'joint' && m.own; }), far = own.reduce(function (d, a) { return own.reduce(function (d, b) { return Math.max(d, Math.hypot(a.x - b.x, a.y - b.y)); }, d); }, 0), k = Math.min(1, Math.max(0.5, far / 200));
+      own.forEach(function (m) { var c = RIGHT[m.b] ? '#ed731f' : LEFT[m.b] ? '#2178e6' : '#5c5c6b'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 3; if (m.on) round(m, 8.5 * k, '#fff', c, 5 * k); else round(m, 6.5 * k, c, '#fff', 2 * k); });
       l.forEach(function (m) {
         if (m.t !== 'whole' && m.t !== 'thing') return; var x = m.x, y = m.y; g.globalAlpha = m.on || m.own ? 1 : 0.75; g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 4; round(m, 14.5, m.on ? '#0b8f86' : 'rgba(255,255,255,.95)', m.on ? '#fff' : 'rgba(0,0,0,.18)', m.on ? 2 : 1); g.shadowBlur = 0; g.strokeStyle = m.on ? '#fff' : '#23262b'; g.lineWidth = 1.8; g.beginPath();
         if (m.t === 'whole') { g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var a = x + d[0] * 7, b = y + d[1] * 7; g.moveTo(a - d[0] * 2.6 - d[1] * 2.4, b - d[1] * 2.6 - d[0] * 2.4); g.lineTo(a, b); g.lineTo(a - d[0] * 2.6 + d[1] * 2.4, b - d[1] * 2.6 + d[0] * 2.4); }); }

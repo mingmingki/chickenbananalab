@@ -278,6 +278,7 @@ input.hue::-webkit-slider-thumb { margin-top: -3px; width: 18px; height: 18px; }
 .dollform .seg button { font-size: 12.5px; }
 .dollform [data-part="poses"] .seg, .dollform [data-part="look"] .seg { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
 .dollform [data-part="poses"] { margin-top: 9px; }
+.dollform [data-part="end"]:not(:empty) { margin-top: 12px; }
 .itembox { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 12px; border-radius: 12px; background: var(--card); }
 .itembox .chip { background: var(--bar); }
 .itembox .chip.on { background: var(--mint-soft); }

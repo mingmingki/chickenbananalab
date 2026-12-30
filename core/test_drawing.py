@@ -93,6 +93,29 @@ class DrawingPageTests(TestCase):
         for text in korean + ["움직임", "캐릭터 넣기", "이 레이어 움직이기", "GIF · 영상으로 저장"]:
             self.assertIn(f"'{text}': '", words, text)
 
+    def test_pose_figure_and_things_have_their_files_and_english(self):
+        code = zlib.decompress((FOLDER / "dolls/dolls.bin").read_bytes(), -15)
+        self.assertEqual(code[:8], b"\0asm\x01\0\0\0")
+        table = (FOLDER / "dolls.js").read_text(encoding="utf-8")
+        table = re.search(r"AB\.dollNames = (\{.*?\n  \});", table, flags=re.S).group(1)
+        names = json.loads(re.sub(r"^  (\w+):", r'"\1":', table, flags=re.M))
+        self.assertEqual([len(names[k]) for k in ("kinds", "poses", "duos", "things")], [4, 28, 6, 93])
+        self.assertEqual(len({t[0] for t in names["things"]}), 93)
+        for row in names["kinds"] + names["hands"] + names["poses"] + names["duos"] + names["shelves"] + names["things"]:
+            self.assertTrue(has_hangul(row[1]) and row[2] and not has_hangul(row[2]), row)
+        pictures = {f"pose-{k[0]}" for k in names["kinds"]} | {"pairs"} | {f"things-{s[0]}" for s in names["shelves"]}
+        self.assertEqual({p.stem for p in (FOLDER / "dolls").glob("*.webp")}, pictures)
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        for name in ("dolls/dolls.bin", "dolls/*.webp"):
+            self.assertIn(f"/static/core/drawing/{name}?v={VERSION}", html)
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        used = set()
+        for name in ("doll.js", "dollview.js"):
+            used |= {t for t in re.findall(r"T\('([^']+)'\)", (FOLDER / name).read_text(encoding="utf-8")) if has_hangul(t)}
+        self.assertGreater(len(used), 60)
+        self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
+
     def test_no_two_shaders_share_a_name(self):
         # 같은 이름을 다시 쓰면 앞의 도구가 조용히 망가진다.
         base = (FOLDER / "shaders.js").read_text(encoding="utf-8")
