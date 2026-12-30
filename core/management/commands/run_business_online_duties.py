@@ -15,4 +15,18 @@ class Command(BaseCommand):
     help = "AI HQ network duties (public research, App Store charts, GitHub status, budgeted AI review)."
 
     def handle(self, *args, **options):
+        # Keep monitoring separate from outreach execution; no extra AI or network calls.
+        try:
+            from core.business_outreach_health import persist_health
+            health = persist_health()
+            self.stdout.write(json.dumps({"outreach_health": health["connector_state"],
+                                          "today_receipts": health["today_receipts"]}, ensure_ascii=False))
+        except Exception:
+            self.stderr.write("OUTREACH_HEALTH_UPDATE_FAILED")
+        try:
+            from core.global_catalog import sync_catalog_metrics
+            conversion = sync_catalog_metrics()
+            self.stdout.write(json.dumps({"global_catalog_7d_clicks": conversion["7d_clicks"]}, ensure_ascii=False))
+        except Exception:
+            self.stderr.write("GLOBAL_CATALOG_METRICS_FAILED")
         self.stdout.write(json.dumps(online_duties(), ensure_ascii=False, sort_keys=True, default=str))

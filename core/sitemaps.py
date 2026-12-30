@@ -58,6 +58,18 @@ class StaticViewSitemap(SiteSitemap):
         return reverse(item)
 
 
+class GlobalAppsSitemap(SiteSitemap):
+    changefreq = "weekly"
+    priority = 0.7
+
+    def items(self):
+        from .global_catalog_data import LANGUAGES
+        return list(LANGUAGES)
+
+    def location(self, item):
+        return reverse("global_catalog", args=[item])
+
+
 class PostSitemap(SiteSitemap):
     changefreq = "daily"
     priority = 0.9

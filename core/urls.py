@@ -18,6 +18,7 @@ from .ip_tools import ip_lookup_api
 from django.urls import path
 from . import views
 from . import program_downloads
+from . import global_catalog
 from . import home_program_downloads
 from . import account_extras
 from .crypto_market import crypto_market_api
@@ -313,6 +314,8 @@ cbl_path("api/cblcad/csrf/", cbl_views.cblcad_csrf, name="cblcad_csrf"),
     path("tech/", views.category_page, {"slug": "tech"}, name="tech"),
     path("program/", views.category_page, {"slug": "program"}, name="program"),
     path("program/download/", program_downloads.program_download_page, name="program_download_page"),
+    path("program/apps/<str:lang>/", global_catalog.catalog, name="global_catalog"),
+    path("program/apps/<str:lang>/go/<str:key>/", global_catalog.go, name="global_catalog_go"),
     path("dynamo-automation/", views.category_page, {"slug": "dynamo_automation"}, name="dynamo_automation"),
     path("four-d-five-d/", views.category_page, {"slug": "four_d_five_d"}, name="four_d_five_d"),
     path("tool-recommend/", views.category_page, {"slug": "tool_recommend"}, name="tool_recommend"),
