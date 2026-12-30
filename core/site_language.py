@@ -149,7 +149,7 @@ EN_TEXT = {
     "자세히 보기": "Learn more",
     "집에서 편하게 면접보고, 직무에 맞는 사람을 빠르게 찾으세요.": "Interview from home and quickly find the right person for the role.",
     "건설 업무에 최적화된 프로그램을 직접 개발하고 제공합니다.": "We build and share our own programs made for construction work.",
-    "웹에서 바로 도면을 열고, 레이어·치수·저장까지 작업합니다.": "Open drawings right in your browser and work with layers, dimensions and saving.",
+    "웹에서 도면을 열고 그리고, 3D 모델링과 렌더링까지 합니다.": "Open and draw plans in your browser, then model and render them in 3D.",
     "시작하기": "Get started",
 
     # Home: latest posts, programs, community
@@ -398,7 +398,7 @@ EN_TEXT = {
     "ABCHICKEND는 건설·BIM 실무에 필요한 자동화 도구를 베타 서비스로 운영하며, 기능을 계속 검증하고 개선하고 있습니다.": "ABCHICKEND runs automation tools for construction and BIM work as beta services, and keeps testing and improving them.",
     "AI 수량산출 자동화": "AI Quantity Takeoff",
     "CAD/PDF 도면 업로드 후 도면 확인, 수량 검토, 산출 흐름을 자동화하는 베타 서비스입니다.": "A beta service that automates drawing checks, quantity review and takeoff after you upload CAD/PDF drawings.",
-    "웹에서 도면 열기, 레이어·치수 확인, 저장 흐름을 테스트하는 건설 실무형 웹 CAD 베타 서비스입니다.": "A web CAD beta for construction work: open drawings, check layers and dimensions, and save, all in the browser.",
+    "웹에서 도면을 열고 그리며, 평면도를 3D 건물로 세우고 재료를 입혀 렌더링까지 하는 건설 실무형 웹 CAD 베타 서비스입니다.": "A web CAD beta for construction work: open and draw plans, raise them into a 3D building, apply materials and render, all in the browser.",
     "파일 처리, 캡처, PDF, 압축, BIM 데이터 정리 등 반복 업무를 줄이는 업무용 프로그램을 순차적으로 운영합니다.": "We are rolling out work programs that cut repetitive tasks: files, capture, PDF, compression and BIM data.",
     "건설 실무를 BIM과 프로그램으로 더 빠르고 정확하게 만듭니다.": "Making construction work faster and more accurate with BIM and software.",
     "ABCHICKEND 소개": "About ABCHICKEND",

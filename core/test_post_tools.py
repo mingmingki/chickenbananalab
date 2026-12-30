@@ -104,7 +104,7 @@ class PageTests(TestCase):
         html = self.client.get("/dashboard/business-center/hq/marketing/").content.decode()
         self.assertIn("글 → 도구·앱 클릭", html)
         self.assertRegex(html, r"ABCHICKEND Calculator Pro</b></td><td[^>]*>3</td><td[^>]*>5</td>")
-        self.assertRegex(html, r"ABCHICKEND CAD</b></td><td[^>]*>0</td><td[^>]*>1</td>")
+        self.assertRegex(html, r"ABCHICKEND BIMCAD</b></td><td[^>]*>0</td><td[^>]*>1</td>")
 
 
 class CleanerAppTests(TestCase):

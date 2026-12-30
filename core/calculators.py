@@ -340,8 +340,8 @@ UI = {
 }
 
 LEAD_TEXT = {
-    "ko": {"automation": "업무 자동화 의뢰", "quantity": "자동 수량산출", "cad": "ABCHICKEND CAD", "ad": "광고·제휴", "other": "기타"},
-    "en": {"automation": "Custom automation", "quantity": "AI quantity takeoff", "cad": "ABCHICKEND CAD", "ad": "Advertising & partnership", "other": "Other"},
+    "ko": {"automation": "업무 자동화 의뢰", "quantity": "자동 수량산출", "cad": "ABCHICKEND BIMCAD", "ad": "광고·제휴", "other": "기타"},
+    "en": {"automation": "Custom automation", "quantity": "AI quantity takeoff", "cad": "ABCHICKEND BIMCAD", "ad": "Advertising & partnership", "other": "Other"},
 }
 
 

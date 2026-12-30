@@ -1,6 +1,7 @@
 """무료 건설 계산기 사용 기록과 사이트 문의(의뢰) 기록."""
 from django.db import models
 
+# 이름만 바뀐 것 때문에 마이그레이션을 만들지 않도록 여기 글자는 그대로 두고, 보이는 이름은 TOPIC_NAMES로 바꾼다.
 LEAD_TOPICS = [
     ("automation", "업무 자동화 의뢰"),
     ("quantity", "자동 수량산출"),
@@ -8,6 +9,7 @@ LEAD_TOPICS = [
     ("ad", "광고·제휴"),
     ("other", "기타"),
 ]
+TOPIC_NAMES = {**dict(LEAD_TOPICS), "cad": "ABCHICKEND BIMCAD"}
 LEAD_STATES = [("new", "새 문의"), ("replied", "답장함"), ("done", "끝"), ("spam", "스팸")]
 
 
@@ -36,6 +38,9 @@ class BusinessLead(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    def get_topic_display(self):
+        return TOPIC_NAMES.get(self.topic, self.topic)
 
     def __str__(self):
         return f"{self.get_topic_display()} · {self.name}"

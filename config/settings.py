@@ -142,7 +142,7 @@ MIDDLEWARE = [
     # 머리글의 한국어/English 스위치(쿠키 cbl_lang). 기본은 한국어.
     "core.middleware.SiteLanguageMiddleware",
 
-    # ABCHICKEND CAD API는 로그인 사용자만 (/api/cblcad/*)
+    # ABCHICKEND BIMCAD API는 로그인 사용자만 (/api/cblcad/*)
     "core.middleware.CadLoginRequiredMiddleware",
 
     "core.middleware.VisitLogMiddleware",

@@ -7592,7 +7592,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND CAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND CAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>3D 객체를 새로 만들거나 합치고 깎기 (위에서 본 모습으로 보고, 옮기기·회전·크기·대칭·복사·지우기는 됩니다)</li><li>배치에서 3D로 비스듬히 본 뷰포트의 그림</li><li>배치 탭을 새로 만들거나 지우기 (있는 배치의 내용은 고칠 수 있습니다)</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND BIMCAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND BIMCAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>3D 객체를 새로 만들거나 합치고 깎기 (위에서 본 모습으로 보고, 옮기기·회전·크기·대칭·복사·지우기는 됩니다)</li><li>배치에서 3D로 비스듬히 본 뷰포트의 그림</li><li>배치 탭을 새로 만들거나 지우기 (있는 배치의 내용은 고칠 수 있습니다)</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
@@ -7769,7 +7769,7 @@ def _cbl_is_free_dwg_request(request):
 def cblcad_oda_removed_api(request, *args, **kwargs):
     """The routes that ran ODA File Converter.
 
-    ODA is not part of ABCHICKEND CAD (license): DWG goes through the free
+    ODA is not part of ABCHICKEND BIMCAD (license): DWG goes through the free
     ACadSharp pipeline (?mode=free-dwg).  Nothing is read or started here.
     """
     return JsonResponse({
@@ -7822,10 +7822,10 @@ def _cbl_native_choose_path_v1(save_as=False, default_name="drawing.dwg"):
         raise RuntimeError("macOS 로컬 파일 선택은 macOS에서만 지원합니다.")
     if save_as:
         script = ('POSIX path of (choose file name with prompt '
-                  + _cbl_applescript_quote_v1("ABCHICKEND CAD 저장")
+                  + _cbl_applescript_quote_v1("ABCHICKEND BIMCAD 저장")
                   + ' default name ' + _cbl_applescript_quote_v1(default_name) + ')')
     else:
-        script = 'POSIX path of (choose file with prompt "ABCHICKEND CAD DWG/DXF 열기")'
+        script = 'POSIX path of (choose file with prompt "ABCHICKEND BIMCAD DWG/DXF 열기")'
     run = _cbl_subprocess.run(["osascript", "-e", script], stdout=_cbl_subprocess.PIPE,
                               stderr=_cbl_subprocess.PIPE, timeout=300, check=False)
     if run.returncode != 0:
@@ -8826,14 +8826,14 @@ def cblcad_free_dwg_download_api(request, token):
     try:
         if not path.is_file() or path.stat().st_size < 6 or path.read_bytes()[:6] != b"AC1018":
             return _cbl_JsonResponse({"ok": False, "error": "다운로드 파일을 찾을 수 없습니다."}, status=404)
-        filename = str(data.get("name") or "ABCHICKEND_CAD.dwg")
+        filename = str(data.get("name") or "ABCHICKEND_BIMCAD.dwg")
         filename = _cbl_os.path.basename(filename)
-        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ABCHICKEND_CAD.dwg"
+        filename = _cbl_re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", filename).strip() or "ABCHICKEND_BIMCAD.dwg"
         if not filename.lower().endswith(".dwg"):
             filename += ".dwg"
         filename = _cbl_re.sub(r"(\.dwg)+$", ".dwg", filename, flags=_cbl_re.IGNORECASE)
         from urllib.parse import quote
-        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ABCHICKEND_CAD.dwg"
+        ascii_name = filename.encode("ascii", "ignore").decode("ascii") or "ABCHICKEND_BIMCAD.dwg"
         response = _cbl_FileResponse(path.open("rb"), content_type="application/acad", as_attachment=True, filename=ascii_name)
         response["Content-Disposition"] = (
             f'attachment; filename="{ascii_name.replace(chr(34), "")}"; '

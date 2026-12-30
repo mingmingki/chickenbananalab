@@ -1936,8 +1936,8 @@ main.cblx-home > section.cblx-categories.cbl-cat-hard-reset > a {
 
     <article class="cbl-svc-card cbl-svc-card--cad">
       <span class="cbl-svc-icon cbl-svc-icon--cad" aria-hidden="true">CAD</span>
-      <h2 class="cbl-svc-title">ABCHICKEND CAD</h2>
-      <p class="cbl-svc-text">웹에서 바로 도면을 열고, 레이어·치수·저장까지 작업합니다.</p>
+      <h2 class="cbl-svc-title">ABCHICKEND BIMCAD</h2>
+      <p class="cbl-svc-text">웹에서 도면을 열고 그리고, 3D 모델링과 렌더링까지 합니다.</p>
       <button type="button" class="cbl-svc-btn cbl-webcad-start-btn" onclick="return cblStartCadFromHomeV1();">시작하기 <span aria-hidden="true">→</span></button>
       <span class="cbl-svc-art" aria-hidden="true"><svg viewBox="0 0 420 300" xmlns="http://www.w3.org/2000/svg">
           <rect x="150" y="40" width="230" height="180" rx="18" fill="#ffffff" stroke="#d6def5" stroke-width="3"/>
@@ -11129,7 +11129,7 @@ body.cbl-modal-open {
     },
     cad: {
       icon: "CAD",
-      title: "ABCHICKEND CAD 베타 안내",
+      title: "ABCHICKEND BIMCAD 베타 안내",
       text: "현재 웹 CAD 기능은 베타 버전입니다.",
       note: "도면 열기, 수정, 저장 기능을 테스트 중입니다. 중요한 원본 DWG/DXF 파일은 반드시 백업 후 사용해주세요.",
       confirm: "CAD 시작하기"
@@ -11141,8 +11141,8 @@ body.cbl-modal-open {
     if (type === "cad" && !cblCadAuthenticated) {
       cfg = {
         icon: "CAD",
-        title: "ABCHICKEND CAD 로그인 안내",
-        text: "ABCHICKEND CAD는 로그인 후 이용할 수 있습니다.",
+        title: "ABCHICKEND BIMCAD 로그인 안내",
+        text: "ABCHICKEND BIMCAD는 로그인 후 이용할 수 있습니다.",
         note: "로그인 페이지로 이동한 뒤 완료되면 CAD 화면으로 돌아옵니다.",
         confirm: "로그인하기"
       };
@@ -16806,7 +16806,7 @@ html body[data-cbl-url-name="home"] .cbl-second-calendar-event-actions {
 
 <!-- CBL_WEBCAD_RESPONSIVE_OVERRIDE_V4_START -->
 <style>
-  /* ABCHICKEND CAD 카드 하단 잘림/모바일 과대 높이 보정 */
+  /* ABCHICKEND BIMCAD 카드 하단 잘림/모바일 과대 높이 보정 */
   .cbl-webcad-card-v4,
   .cbl-webcad-card-v4 * {
     box-sizing: border-box;
@@ -17194,7 +17194,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
 
 <!-- CBL_CAD_MOBILE_V8_AFTER_FIX_START -->
 <style>
-/* ABCHICKEND CAD 모바일만 최종 보정: 기존 V8 뒤에서 강제 적용 */
+/* ABCHICKEND BIMCAD 모바일만 최종 보정: 기존 V8 뒤에서 강제 적용 */
 @media (max-width: 820px) {
   body[data-cbl-url-name="home"] .cbl-home-ad-card {
     border-radius: 26px !important;
@@ -17314,7 +17314,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
 
 <!-- CBL_CAD_MOBILE_SPACING_BUTTON_V2_START -->
 <style>
-/* 모바일 ABCHICKEND CAD: 위쪽 간격 확보 + 버튼 폭 축소 */
+/* 모바일 ABCHICKEND BIMCAD: 위쪽 간격 확보 + 버튼 폭 축소 */
 @media (max-width: 820px) {
   body[data-cbl-url-name="home"] .cbl-home-ad-card .cbl-webcad-ad-card,
   body[data-cbl-url-name="home"] .cbl-home-ad-card .cbl-webcad-card-v4-inner {
@@ -17380,7 +17380,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
 
 <!-- CBL_CAD_MOBILE_NUDGE_V3_START -->
 <style>
-/* ABCHICKEND CAD 모바일: 내용 조금 아래 + 시작하기 박스 왼쪽 */
+/* ABCHICKEND BIMCAD 모바일: 내용 조금 아래 + 시작하기 박스 왼쪽 */
 @media (max-width: 820px) {
   body[data-cbl-url-name="home"] .cbl-home-ad-card .cbl-webcad-ad-card,
   body[data-cbl-url-name="home"] .cbl-home-ad-card .cbl-webcad-card-v4-inner {
@@ -17451,7 +17451,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
 
 <!-- CBL_CAD_MOBILE_LAST_TOUCH_V4_START -->
 <style>
-/* ABCHICKEND CAD 모바일 마지막 미세조정
+/* ABCHICKEND BIMCAD 모바일 마지막 미세조정
    - 시작하기 박스: 오른쪽 + 위로 조금
    - 설명 문구: 조금 더 아래로
 */
@@ -17488,7 +17488,7 @@ body[data-cbl-url-name="home"] .cbl-home-visual-pair * {
 
 <!-- CBL_PC_CAD_RADIUS_FIX_V1_START -->
 <style>
-/* PC 버전 ABCHICKEND CAD 카드 모서리 둥글게 */
+/* PC 버전 ABCHICKEND BIMCAD 카드 모서리 둥글게 */
 @media (min-width: 821px) {
   body[data-cbl-url-name="home"] .cbl-home-ad-card {
     border-radius: 28px !important;
@@ -18417,7 +18417,7 @@ document.addEventListener('click', function(e){
         return;
       }
     } catch(e) {}
-    console.log('[ABCHICKEND CAD]', msg);
+    console.log('[ABCHICKEND BIMCAD]', msg);
   }
 
   function cblGetShapes(){
@@ -18515,7 +18515,7 @@ document.addEventListener('click', function(e){
       lineweight: Number(s.lineWidth || s.lineweight || 1),
       opacity: s.opacity === undefined ? 1 : s.opacity,
       originalType: s.type || 'unknown',
-      source: 'ABCHICKEND CAD.shapes'
+      source: 'ABCHICKEND BIMCAD.shapes'
     };
 
     if (s.type === 'line' || s.type === 'LINE') {
@@ -18629,7 +18629,7 @@ document.addEventListener('click', function(e){
 
     return {
       version:'CBL-CAD-1.0',
-      app:'ABCHICKEND CAD',
+      app:'ABCHICKEND BIMCAD',
       units:'mm',
       currentLayerId:actLay,
       currentLayer:cblSafeLayerName(cblGetLayerById(actLay).name),
@@ -18668,7 +18668,7 @@ document.addEventListener('click', function(e){
     var blob = new Blob([text], {type:'application/json;charset=utf-8'});
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    var base = String(state.fileName || 'ABCHICKEND CAD').replace(/\.[^.]+$/, '');
+    var base = String(state.fileName || 'ABCHICKEND BIMCAD').replace(/\.[^.]+$/, '');
     a.href = url;
     a.download = base + '_cblCadState.json';
     document.body.appendChild(a);
@@ -18680,7 +18680,7 @@ document.addEventListener('click', function(e){
 
   function cblCadDebug(){
     var state = cblCadSyncState();
-    console.log('===== ABCHICKEND CAD cblCadState =====');
+    console.log('===== ABCHICKEND BIMCAD cblCadState =====');
     console.log(state);
     console.table(state.entities.map(function(e){
       return {
@@ -19216,7 +19216,7 @@ body[data-cbl-url-name="home"] .cbl-home-program-card strong br {
 
     var card = el.closest && el.closest("article, section, div, a");
     var cardText = card ? (card.innerText || card.textContent || "") : "";
-    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("ABCHICKEND CAD") >= 0) return true;
+    if (text.indexOf("시작하기") >= 0 && cardText.indexOf("ABCHICKEND BIMCAD") >= 0) return true;
 
     return false;
   }

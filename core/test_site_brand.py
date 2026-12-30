@@ -20,21 +20,23 @@ class RebrandTextTests(TestCase):
     def test_visible_names_change(self):
         self.assertEqual(rebrand_text("ChickenBanana Lab 운영자"), "ABCHICKEND 운영자")
         self.assertEqual(rebrand_text("치킨바나나랩입니다"), "AB치킨D입니다")
-        self.assertEqual(rebrand_text("<title>ChickenBananaCAD</title>"), "<title>ABCHICKEND CAD</title>")
+        self.assertEqual(rebrand_text("<title>ChickenBananaCAD</title>"), "<title>ABCHICKEND BIMCAD</title>")
         self.assertEqual(rebrand_text("ChickenBananaProgram"), "ABCHICKEND PROGRAM")
         self.assertEqual(rebrand_text("CHICKENBANANALAB"), "ABCHICKEND")
         self.assertEqual(rebrand_text("ChickenBananaLabPDF"), "ABCHICKEND PDF")
         self.assertEqual(rebrand_text("ChickenBananaLabViewer"), "ABCHICKEND VIEWER")
-        self.assertEqual(rebrand_text("'ChickenBananaCAD.dwg'"), "'ABCHICKEND_CAD.dwg'")
+        self.assertEqual(rebrand_text("'ChickenBananaCAD.dwg'"), "'ABCHICKEND_BIMCAD.dwg'")
         self.assertEqual(rebrand_text("ChickenBananaLab/1.0"), "ABCHICKEND/1.0")
 
     def test_names_used_for_a_while_also_change(self):
         self.assertEqual(rebrand_text("AB Chicken D Lab 운영자"), "ABCHICKEND 운영자")
-        self.assertEqual(rebrand_text("AB Chicken D CAD"), "ABCHICKEND CAD")
+        self.assertEqual(rebrand_text("AB Chicken D CAD"), "ABCHICKEND BIMCAD")
         self.assertEqual(rebrand_text("AB Chicken D Program"), "ABCHICKEND PROGRAM")
+        self.assertEqual(rebrand_text("ABCHICKEND CAD는 웹에서"), "ABCHICKEND BIMCAD는 웹에서")
+        self.assertEqual(rebrand_text("ABCHICKEND BIMCAD #ABCHICKENDCAD"), "ABCHICKEND BIMCAD #ABCHICKENDBIMCAD")
         self.assertEqual(rebrand_text("안녕하세요. AB치킨D랩입니다."), "안녕하세요. AB치킨D입니다.")
         self.assertEqual(rebrand_text("ABCHICKEND LAB"), "ABCHICKEND")
-        self.assertEqual(rebrand_text("ABChickenDCAD.dwg"), "ABCHICKEND_CAD.dwg")
+        self.assertEqual(rebrand_text("ABChickenDCAD.dwg"), "ABCHICKEND_BIMCAD.dwg")
 
     def test_particles_follow_the_new_ending(self):
         # 새 이름은 모음(디)으로 끝나므로 은/이/과/을/으로 가 는/가/와/를/로 가 된다.
@@ -54,7 +56,7 @@ class RebrandTextTests(TestCase):
         self.assertEqual(rebrand_text("#ChickenBanana Lab"), "#ABCHICKEND")
         self.assertEqual(rebrand_text("#AB Chicken D Lab #BIM"), "#ABCHICKEND #BIM")
         self.assertEqual(rebrand_text("#ABChickenDLab #AB치킨D랩"), "#ABCHICKEND #AB치킨D")
-        self.assertEqual(rebrand_text("#ChickenBananaCAD"), "#ABCHICKENDCAD")
+        self.assertEqual(rebrand_text("#ChickenBananaCAD"), "#ABCHICKENDBIMCAD")
         self.assertEqual(rebrand_text("English guide,ChickenBanana Lab"), "English guide,ABCHICKEND")
 
     def test_code_names_stay(self):
