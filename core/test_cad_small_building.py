@@ -73,3 +73,17 @@ class CadSmallBuildingTests(SimpleTestCase):
               B.slabThick([W('S1',0,0),W('THK=200',0,-3000)],'S1'),B.slabThick([W('S1',0,0),W('S10',0,300),W('150',0,-200)],'S1')];
         """)
         self.assertEqual(out, [200, 180, "S1", 150, None, None])
+
+    def test_a_beam_goes_on_over_a_thin_wall_and_ends_at_a_column(self):
+        out = self.js("""
+            function box(x1,y1,x2,y2){return ring([[x1,y1],[x2,y1],[x2,y2],[x1,y2]]);}
+            function ring(p){return p.map(function(a,i){var b=p[(i+1)%p.length];return {k:'L',p1:{x:a[0],y:a[1]},p2:{x:b[0],y:b[1]}};});}
+            var lines=[[0,0],[0,400]].map(function(p){return {x1:p[0],y1:p[1],x2:9000,y2:p[1],l:'BEAM'};});
+            function run(posts){return cblBeamsV1.find({lines:lines,words:[W('G1',2000,600)],posts:posts,mm:1,size:function(){return {w:400,h:600};}}).list.map(function(b){return [Math.round(b.a.x),Math.round(b.b.x),b.n];}).sort(function(a,b){return a[0]-b[0];});}
+            var ends=[box(0,0,500,400),box(8500,0,9000,400)],tee=ring([[3000,0],[5000,0],[5000,200],[4100,200],[4100,3000],[3900,3000],[3900,200],[3000,200]]);
+            return [run(ends),run(ends.concat([box(3000,0,5000,200)])),run(ends.concat([tee])),run(ends.concat([box(4000,0,4500,400)]))];
+        """)
+        self.assertEqual(out[0], [[500, 8500, "G1"]])
+        self.assertEqual(out[1], [[500, 8500, "G1"]])  # the wall stands under it
+        self.assertEqual(out[2], [[500, 8500, "G1"]])  # so does one with another wall from the side
+        self.assertEqual([b[:2] for b in out[3]], [[500, 4000], [4500, 8500]])
