@@ -2406,6 +2406,8 @@ def utility_app_privacy(request, slug):
     """Privacy page of an iOS app described in app_privacy_data.py; any other name is a 404."""
     from .app_privacy_data import APP_PRIVACY_POLICIES
 
+    if slug == "science":  # Wow Science: a children's app with ads has a page of its own
+        return render(request, "core/science_privacy.html")
     policy = APP_PRIVACY_POLICIES.get(slug)
     if policy is None:
         raise Http404("Privacy policy not found")
