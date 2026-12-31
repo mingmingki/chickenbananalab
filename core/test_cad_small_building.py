@@ -87,3 +87,18 @@ class CadSmallBuildingTests(SimpleTestCase):
         self.assertEqual(out[1], [[500, 8500, "G1"]])  # the wall stands under it
         self.assertEqual(out[2], [[500, 8500, "G1"]])  # so does one with another wall from the side
         self.assertEqual([b[:2] for b in out[3]], [[500, 4000], [4500, 8500]])
+
+    def test_a_short_beam_has_its_word_beside_it_and_the_lines_of_walls_are_no_beams(self):
+        out = self.js("""
+            function ring(p){return p.map(function(a,i){var b=p[(i+1)%p.length];return {k:'L',p1:{x:a[0],y:a[1]},p2:{x:b[0],y:b[1]}};});}
+            function box(x1,y1,x2,y2){return ring([[x1,y1],[x2,y1],[x2,y2],[x1,y2]]);}
+            var lines=[],add=function(l,x1,y1,x2,y2){lines.push({x1:x1,y1:y1,x2:x2,y2:y2,l:l});};
+            // a wall of 6 m on a layer without a telling name, then a stub of a beam between two columns
+            var posts=[box(0,0,6000,220),box(6000,0,6500,500),box(7040,0,7540,500)];
+            posts.forEach(function(p){p.forEach(function(g){add('C',g.p1.x,g.p1.y,g.p2.x,g.p2.y);});});
+            [0,400].forEach(function(y){add('GIRDER',6500,y,7040,y);add('GIRDER',7540,y,12000,y);});
+            var r=cblBeamsV1.find({lines:lines,words:[W('CG1',6250,650,300),W('G2',9500,650,300)],posts:posts,mm:1,size:function(){return {w:400,h:600};}});
+            return [r.layers,r.list.map(function(b){return [b.n,Math.round(b.a.x),Math.round(b.b.x),Math.round(b.w)];}).sort()];
+        """)
+        self.assertEqual(out[0], ["GIRDER"])
+        self.assertEqual(out[1], [["CG1", 6500, 7040, 400], ["G2", 7540, 12000, 400]])
