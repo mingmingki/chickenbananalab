@@ -49665,6 +49665,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
         long=function(s){return s.type==='line'&&Math.abs(s.x2-s.x1)+Math.abs(s.y2-s.y1)>45*most||border(s);},own=[],memo=new Map();
       // Between two that find as many the one that had to cut fewer drawings apart is right.
       var cut=0,near=around(t,130*most);[null,border,long].some(function(skip){var l=owned(groups(most,skip,memo,near)),n=l.filter(function(o){return o.q.cut;}).length;if(l.length>own.length||l.length===own.length&&n<cut){own=l;cut=n;}return own.length===t.length&&!cut;});
+      // A drawing whose notes run on round the next one ends beside it, when nearly all of it lies there.
+      own.forEach(function(a){own.forEach(function(o){
+        if(a===o||!a.q.own||!within(a.b,o.e.x,o.e.y)||within(o.b,a.e.x,a.e.y)||size(o.b)<0.3*size(a.b))return;var r=beside(a.b,o.b,[a.e.x,a.e.y]),n=0,l=a.q.own,c=a.q.c;if(r===a.b||!l.length)return;
+        for(var i=0;i<l.length;i+=2)if(!within(r,(l[i]-1e6+0.5)*c,(l[i+1]-1e6+0.5)*c))n++;if(n<0.25*l.length/2)a.b=r;
+      });});
       own.map(function(o){return{n:o.e.n,k:o.e.k,lv:levelName(o.e.n),house:houseOf(o.e.n),b:o.b.map(n3),at:[o.e.x,o.e.y]};}).forEach(function(q){
         // The frames of the sheets may hold it together with drawings that are found already: it ends beside them.
         if(turn)out.forEach(function(o){if(o.turn===turn&&within(o.b,q.at[0],q.at[1]))o.b=beside(o.b,q.b,o.at);q.b=beside(q.b,o.b,q.at);});q.turn=turn;
@@ -50437,6 +50442,13 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var lines=o.lines.filter(function(l){return Math.hypot(l.x2-l.x1,l.y2-l.y1)>=100*mm;});lines.forEach(function(l){l.a=turned(Math.atan2(l.y2-l.y1,l.x2-l.x1));});
     // The layers that beams are drawn in: by their names, or those with the lines nearest to the words.
     var on=new Set(),NO=/cen|중심|dim|치수|grid|hat|축|form|bord|defpoint/i;lines.forEach(function(l){if(hinted(l.l))on.add(l.l);});
+    // A layer that holds the outlines of the walls and columns, and next to nothing else, holds no beams.
+    var walls=new Map(),sides=[];o.posts.forEach(function(p){p.forEach(function(g){if(g.k==='L')sides.push({g:g,b:G.boundsOfSegs([g])});});});
+    lines.forEach(function(l){
+      if(on.has(l.l))return;var e=2*mm,n=Math.hypot(l.x2-l.x1,l.y2-l.y1),hit=0;
+      [0.1,0.5,0.9].forEach(function(t){var p={x:l.x1+(l.x2-l.x1)*t,y:l.y1+(l.y2-l.y1)*t};if(sides.some(function(q){return p.x>=q.b.x1-e&&p.x<=q.b.x2+e&&p.y>=q.b.y1-e&&p.y<=q.b.y2+e&&G.nearest(q.g,p).d<e;}))hit++;});
+      var w=walls.get(l.l)||[0,0];w[0]+=n;w[1]+=n*hit/3;walls.set(l.l,w);
+    });
     // The layers of the lines at each word; those that stand at a good part of the words that have none yet.
     var near=names.map(function(n){
       var m=new Map(),c=Math.cos(n.a),s=Math.sin(n.a);lines.forEach(function(l){
@@ -50447,7 +50459,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     });
     for(var turn=0;turn<4;turn++){
       var left=near.filter(function(m){var k=0;on.forEach(function(l){k+=m.get(l)||0;});return k<2;}),votes=new Map(),best=null;if(left.length<Math.max(1,0.06*names.length))break;
-      left.forEach(function(m){m.forEach(function(k,l){if(k>1&&k<7&&!on.has(l))votes.set(l,(votes.get(l)||0)+1);});});votes.forEach(function(v,l){if(!best||v>best.v)best={v:v,l:l};});
+      left.forEach(function(m){m.forEach(function(k,l){var w=walls.get(l);if(k>1&&k<7&&!on.has(l)&&!(w&&w[1]>0.8*w[0]))votes.set(l,(votes.get(l)||0)+1);});});votes.forEach(function(v,l){if(!best||v>best.v)best={v:v,l:l};});
       if(!best||best.v<0.34*left.length)break;on.add(best.l);
     }
     if(!on.size)return{list:[],names:names.length,left:names.length,layers:[]};
@@ -50477,8 +50489,10 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     // Which name goes with which strip: the nearest ones first.
     var tries=[];made.forEach(function(q){
       q.mine.forEach(function(m){
-        if(m.u<q.u[0]-100*mm||m.u>q.u[1]+100*mm)return;var d=Math.max(0,Math.abs(m.v-(q.v[0]+q.v[1])/2)-q.w/2);if(d>3*m.n.z+300*mm)return;
-        var off=m.n.s?miss(m.n.s,q.w,mm):q.w>900*mm?0.5*(q.w-900*mm):0;tries.push({q:q,m:m.n,c:d+(off>12*mm?300*mm+Math.min(off,600*mm)*2:0)+(q.named?150*mm:0),off:off});
+        // The word of a beam shorter than itself stands a little beside it.
+        var wide=0.8*m.n.z*String(m.n.n).length,by=q.u[1]-q.u[0]<1.5*wide&&m.n.s&&miss(m.n.s,q.w,mm)<=12*mm?0.8*wide:100*mm;
+        if(m.u<q.u[0]-by||m.u>q.u[1]+by)return;var d=Math.max(0,Math.abs(m.v-(q.v[0]+q.v[1])/2)-q.w/2);if(d>3*m.n.z+300*mm)return;
+        var off=m.n.s?miss(m.n.s,q.w,mm):q.w>900*mm?0.5*(q.w-900*mm):0;tries.push({q:q,m:m.n,c:d+Math.max(0,q.u[0]-m.u,m.u-q.u[1])+(off>12*mm?300*mm+Math.min(off,600*mm)*2:0)+(q.named?150*mm:0),off:off});
       });
     });
     tries.sort(function(a,b){return a.c-b.c;});var list=[],used=new Set();
@@ -50538,7 +50552,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // What is left of a strip between the posts that stand in it.
   function cutBy(r,v1,v2,post,mm){
     var l=[r];post.forEach(function(b){
-      var v=Math.min(v2,b[3])-Math.max(v1,b[2]);if(v<0.5*(v2-v1)||b[1]-b[0]>3000*mm)return;
+      var v=Math.min(v2,b[3])-Math.max(v1,b[2]);if(v<0.5*(v2-v1)+2*mm||b[1]-b[0]>3000*mm)return;
       // A wall that runs along under the beam, alone or with others that come from the side, does not end it.
       if(b.odd&&!fills(b,Math.max(r[0],b[0]),Math.min(r[1],b[1]),v1,v2))return;
       l=[].concat.apply([],l.map(function(e){if(b[1]<=e[0]||b[0]>=e[1])return[e];return[[e[0],b[0]],[b[1],e[1]]].filter(function(q){return q[1]-q[0]>1*mm;});}));
@@ -51606,7 +51620,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     // A height that the drawing told is for that storey only: where nothing is told the usual one comes back.
     if(up&&S.high!==up.d){if(!o.was)o.was=o.high;S.high=up.d;o.high=up.d;}else if(!up&&o.was){o.high=o.was;o.was=0;}
     if(out.length>3000){S.no='모양이 너무 많습니다 ('+out.length+'개). 벽이나 기둥 레이어만 골라 주세요';return;}
-    if(!S.roof&&!S.top&&H.places().length&&!bare()&&f.out.length)out=nextDoor(out,f);S.list=out;if(!S.roof)asPosts(out);if(out.length&&!S.roof)holes(f);if(!S.roof&&!S.top&&H.places().length&&!bare())lone();if(S.plan&&S.plan.same&&!roomy()){S.list=[];S.gaps=[];}if(!out.length)S.no='닫힌 벽이나 기둥 모양을 찾지 못했습니다. 끝이 막힌 두 줄 벽이나 닫힌 기둥 선이 있어야 합니다';
+    if(!S.roof&&!S.top&&H.places().length&&!bare()&&f.out.length)out=nextDoor(out,f);S.list=out;if(!S.roof)asPosts(out);if(out.length&&!S.roof)holes(f);if(!S.roof&&!S.top&&H.places().length&&!bare())lone();if(S.plan&&S.plan.same&&(!roomy()||offRoof())){S.list=[];S.gaps=[];}if(!out.length)S.no='닫힌 벽이나 기둥 모양을 찾지 못했습니다. 끝이 막힌 두 줄 벽이나 닫힌 기둥 선이 있어야 합니다';
   }
   // Bits of another building on the same sheet, far from this one and without a door or a window: left out, one
   // press brings them back.
@@ -51814,8 +51828,48 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       });
       if(best){var o=X.P.shifted({outer:e,holes:[]},c).outer;out.push({r:{outer:o,holes:[best.r]},part:'벽',on:true,box:G.boundsOfSegs(o)});}
     });
-    if(!out.length)return;S.list=out;S.gaps=[];S.level=level;S.rooms=0;var up=tellRoof(level.h);if(!up||!up.t){S.list=null;return;}
+    if(!out.length)out=strips(edges.map(function(e){return X.P.shifted({outer:e,holes:[]},c).outer;}),level);
+    if(!out.length)return;var had=[S.list,S.gaps,S.level,S.rooms];S.list=out;S.gaps=[];S.level=level;S.rooms=0;var up=tellRoof(level.h);if(!up||!up.t){S.list=null;if(had[0]){S.list=had[0];S.gaps=had[1];S.level=had[2];S.rooms=had[3];}return;}
     S.no='';S.guess='';S.mark=X.mark();S.told=up;var o=set();if(S.high!==up.d){if(!o.was)o.was=o.high;S.high=up.d;o.high=up.d;}
+  }
+  // Only a part of the roof has a parapet, or something higher stands in between: its inner line is an open one that
+  // runs along the edge of the slab.  Between the two it stands.
+  function strips(edges,level){
+    var k=X.mm(),runs=[],out=[],all=0,sum=0;edges=edges.filter(function(e){return Math.abs(G.areaOf(e))>4e6*k*k;});edges.forEach(function(e){e.forEach(function(g){all+=G.length(g);});});if(!edges.length)return out;
+    function near(e,p){var b=null;e.forEach(function(g,i){var q=G.nearest(g,p);if(!b||q.d<b.d)b={d:q.d,i:i,p:q.p};});return b;}
+    mates().forEach(function(s){
+      if(s.cblHiddenV1||s.cblOwnerTypeV1||s.cblFromHatch||s.type!=='polyline')return;var p=null;try{p=G.pathOf(s);}catch(e){}if(!p||p.segs.length<2||p.segs.length>200)return;
+      var l=X.P.shifted({outer:p.segs,holes:[]},level.off).outer;edges.forEach(function(e){
+        var run=null;l.forEach(function(g){
+          var lo=Infinity,hi=0;if(g.k==='L'&&G.length(g)>=300*k)[0.02,0.25,0.5,0.75,0.98].forEach(function(t){var q=G.at(g,t),d=G.inside({segs:e,closed:true},q)?near(e,q).d:Infinity;lo=Math.min(lo,d);hi=Math.max(hi,d);});
+          // At a corner of the edge the nearest place of it may be a little step: the most of them count.
+          if(lo<80*k||hi>450*k||hi-lo>60*k){run=null;return;}
+          if(!run){run={e:e,l:[],n:0,d:[lo,hi]};runs.push(run);}run.l.push(g);run.n+=G.length(g);
+        });
+      });
+    });
+    runs.sort(function(a,b){return b.n-a.n;}).forEach(function(q){
+      if(q.n<3000*k||out.some(function(o){return q.l.some(function(g){var m=G.at(g,0.5);return o.l.some(function(h){return G.nearest(h,m).d<30*k;});});}))return;
+      var P=q.l.map(function(g){return G.startOf(g);}).concat([G.at(q.l[q.l.length-1],1)]),a=near(q.e,P[P.length-1]),b=near(q.e,P[0]),n=q.e.length,best=null;
+      // Back along the edge, the way that is as long as the line.
+      [1,-1].forEach(function(w){
+        var pts=[a.p],i=a.i,len=0,t=0;if(!(a.i===b.i&&(function(){var s0=G.startOf(q.e[a.i]),da=Math.hypot(a.p.x-s0.x,a.p.y-s0.y),db=Math.hypot(b.p.x-s0.x,b.p.y-s0.y);return w>0?db>=da:db<=da;})()))do{var g=q.e[i];pts.push(w>0?G.at(g,1):G.startOf(g));i=(i+w+n)%n;}while(i!==b.i&&++t<=n);
+        pts.push(b.p);for(var j=1;j<pts.length;j++)len+=Math.hypot(pts[j].x-pts[j-1].x,pts[j].y-pts[j-1].y);if(!best||Math.abs(len-q.n)<Math.abs(best.len-q.n))best={len:len,p:pts};
+      });
+      if(Math.abs(best.len-q.n)>0.2*q.n+1000*k)return;var pts=P.concat(best.p).filter(function(p,i,l){var o=l[(i+l.length-1)%l.length];return Math.hypot(p.x-o.x,p.y-o.y)>0.5*k;}),o=ringAt(pts);
+      if(!(Math.abs(G.areaOf(o))>80*k*q.n))return;sum+=q.n;out.push({r:{outer:o,holes:[]},part:'벽',on:true,box:G.boundsOfSegs(o),l:q.l});
+    });
+    return sum>=0.25*all?out:[];
+  }
+  // Whether what was found on the roof goes along a good part of its edge.
+  function round(){
+    var e=X.slabsTo(S.level.h),all=0,n=0;e.forEach(function(l){l.forEach(function(g){all+=G.length(g);});});chosen().forEach(function(q){[q.r.outer].concat(q.r.holes).forEach(function(l){l.forEach(function(g){n+=G.length(g)/2;});});});return!all||n>=0.25*all;
+  }
+  // Whether the walls of a room on the roof go out over its edge: they belong to the building beside.
+  function offRoof(){
+    var c=V().data().c,k=X.mm(),e=X.slabsTo(base()),n=0,out=0;if(!e.length)return false;
+    chosen().forEach(function(q){q.r.outer.forEach(function(g){var l=G.length(g),m=Math.max(1,Math.ceil(l/(500*k)));for(var i=0;i<m;i++){var p=G.at(g,(i+0.5)/m);p={x:p.x-c[0],y:p.y-c[1]};n+=l/m;if(!e.some(function(o){return G.inside({segs:o,closed:true},p)||o.some(function(h){return G.nearest(h,p).d<300*k;});}))out+=l/m;}});});
+    return out>0.2*n;
   }
   // The highest line that the elevations show over what was found, not more than lim up: {d, any: there are elevations}.
   function crownAt(z,lim){
@@ -51874,7 +51928,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       if(!V()||X.tool()!=='rise')return;try{guess(p);
       // Nothing of its own stands under this floor: what the plan before shows goes on.
       if(p&&p.frame&&!S.layers.length&&p.to!==undefined&&beamsOf({q:p.q,i:p.i,n:p.t,z:p.to}).more.length)S.layers=layersBefore(p);
-      if(S.layers.length)find();else S.no='벽 레이어를 알아서 찾지 못했습니다. '+lost()+'벽이나 기둥 선을 하나 누르세요';if(S.roof&&(S.no||!chosen().length))brim();}catch(e){console.error('[cblRise3dV1]',e);S.list=null;S.no='도면을 읽지 못했습니다';}
+      if(S.layers.length)find();else S.no='벽 레이어를 알아서 찾지 못했습니다. '+lost()+'벽이나 기둥 선을 하나 누르세요';if(S.roof&&(S.no||!chosen().length||!round()))brim();}catch(e){console.error('[cblRise3dV1]',e);S.list=null;S.no='도면을 읽지 못했습니다';}
       // A roof without a parapet: the building is ready.
       if((S.roof||S.top)&&(S.no||!chosen().length)&&done){var after=S.roof&&penthouse();clear();if(after){auto(after,done);return;}ended(done);V().fit();return;}
       lines=null;if(S.no&&ALL&&S.plan){skip();return;}if(S.no)X.P.say(S.no,true);else settle();redo();if(ALL&&chosen().length)send();else ALL=false;
@@ -51900,7 +51954,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var o=set(),m=o.thick===150*X.mm()&&ground()&&!bare()?H.footing():null;if(m&&m.t)l.forEach(function(q){if(m.at.some(function(p){return G.inside({segs:q.outer,closed:true},p)&&!q.holes.some(function(h){return G.inside({segs:h,closed:true},p);});}))q.mat=m.t;});return l;
   }
   // What stands in this storey with the doors and windows filled up.
-  function walls(){return chosen().map(function(q){return q.r;}).concat(S.gaps.filter(live).map(function(g){return{outer:ringOf(g),holes:[],gap:true,open:!g.on,ends:[g.from,g.to].map(function(i){return S.list[i]&&S.list[i].r;})};}));}
+  function walls(){return chosen().map(function(q){return q.r;}).concat(S.gaps.filter(live).map(function(g){return{outer:ringOf(g),holes:[],gap:true,way:g.n,open:!g.on,ends:[g.from,g.to].map(function(i){return S.list[i]&&S.list[i].r;})};}));}
   // A gap goes with the two walls beside it.
   function live(g){var a=S.list&&S.list[g.from],b=S.list&&S.list[g.to];return!a||!b||a.on&&b.on;}
   function rim(){
@@ -52182,7 +52236,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var high=top();X.work(function(){
       var bad=0,out=[];
       function put(r,z,h,part,q){try{var w=X.P.outline(r,S.level).w;w=Object.assign({},w,{o:[w.o[0],w.o[1],z]});var B=K.prism(w,h);if(K.check(B)){bad++;return;}out.push({B:B,color:q&&q.color,info:[['부재',part],['이름',q?q.name||'':S.roof?'파라펫':''],['재료',q&&q.stuff!==undefined?q.stuff:o.stuff]].concat(q&&q.size?[['크기',q.size]]:[])});}catch(e){if(!e.cblRefusal)throw e;bad++;}}
-      var up=top(),names=colNames(l.filter(function(q){return calledOf(q)==='기둥';})),few=20*X.mm();l.forEach(function(q){var as=q.stuff&&o.stuff==='철근콘크리트'?{name:'',stuff:q.stuff,color:TINT[q.stuff]}:null;if(calledOf(q)==='벽'&&beams().length)belowBeams(q.r,up).forEach(function(w){if(w.h>few)put(w.r,z,w.h,'벽',as);});else put(q.r,z,up,calledOf(q),names.has(q)?{name:names.get(q)}:as);});beams().forEach(function(q){var c=boxOf(q);if(c.h>few)put(c.r,c.z,c.h,'보',{name:q.b.n||'',size:sizeOf(q)});});pieces().forEach(function(q){put(q.r,q.z,q.h,'벽');});if(full)filled().forEach(function(g){var e=openOf(g);if(!(g.mark&&g.mark.open)&&!(g.with&&!g.own)&&e[1]-e[0]>50*X.mm())put(leaf(g),z+e[0],e[1]-e[0],'문·창',madeAs(g));});flats.forEach(function(f){plates(f).forEach(function(q){var w=sheetOf1(f,q);put(q,w.z,w.t,w.part,w.n?{name:w.n}:null);});});
+      var up=top(),names=colNames(l.filter(function(q){return calledOf(q)==='기둥';})),few=20*X.mm();l.forEach(function(q){var as=q.stuff&&o.stuff==='철근콘크리트'?{name:'',stuff:q.stuff,color:TINT[q.stuff]}:null;if(calledOf(q)==='벽'&&beams().length)belowBeams(q.r,up).forEach(function(w){if(w.h>few)put(w.r,z,w.h,'벽',as);});else{
+        // A short piece of wall beside a column, thinner than the beam that goes on over it, stands under that beam.
+        var under=calledOf(q)==='기둥'&&beams().length?belowBeams(q.r,up):[],h=under.length===1&&under[0].h>few?under[0].h:up;put(q.r,z,h,calledOf(q),names.has(q)?{name:names.get(q)}:as);}});beams().forEach(function(q){var c=boxOf(q);if(c.h>few)put(c.r,c.z,c.h,'보',{name:q.b.n||'',size:sizeOf(q)});});pieces().forEach(function(q){put(q.r,q.z,q.h,'벽');});if(full)filled().forEach(function(g){var e=openOf(g);if(!(g.mark&&g.mark.open)&&!(g.with&&!g.own)&&e[1]-e[0]>50*X.mm())put(leaf(g),z+e[0],e[1]-e[0],'문·창',madeAs(g));});flats.forEach(function(f){plates(f).forEach(function(q){var w=sheetOf1(f,q);put(q,w.z,w.t,w.part,w.n?{name:w.n}:null);});});
       if(!out.length)throw new K.Refusal('이 모양으로는 솔리드를 만들지 못했습니다');return X.P.putAll(out,{text:text+(bad?' (모양이 이상한 '+bad+'개는 빠짐)':'')});
     },function(r){
       if(!r){ALL=false;return;}if(!S.roof&&!S.top)LAST=sides&&!sides.no&&!bare()?{z:z+o.high,top:z+high,l:sides.all||[sides.segs]}:null;if(ALL&&!S.roof&&!S.top){if(!ALL.n++&&S.plan)ALL.t=S.plan.n;}clear();V().choose([]);V().fit();if(after){auto(after,text);X.P.say(text+'. 다음은 '+(after.roof?'지붕의 파라펫':titleOf(after))+'입니다');return;}
@@ -53141,7 +53197,20 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(!good.length||(!r.gaps||good.length===r.holes.length)&&keep.length===mine.length)return[r.segs];
     var l=G.outers(netOf([].concat.apply(linesOf({faces:keep}),good.map(function(h){return[].concat.apply(h,h.holes);})))).filter(function(o){return good.some(function(h){var p=innerOf(h,h.holes);return p&&within(o,p);});});
     l.sort(function(a,b){return Math.abs(G.areaOf(b))-Math.abs(G.areaOf(a));});l=l.filter(function(o,i){return!l.slice(0,i).some(function(b){return within(b,G.at(o[0],0.5));});});
-    return l.length?l:[r.segs];
+    return l.length?l.map(function(o){return filled(o,mine.filter(function(f){return keep.indexOf(f)<0;}));}):[r.segs];
+  }
+  // The line with the openings that lie in the walls of it: one with a second wall behind it has no room beside, but
+  // the floor goes on under it.  What closes a passage between two parts would add far more, or hold on one side only.
+  function filled(o,gone){
+    var k=X.mm();for(var turn=0,more=true;more&&turn<3;turn++){
+      more=false;gone.forEach(function(f){
+        var w=f.s.way;if(!w)return;var t=G.areaOf(f.outer)>0?1:-1,far=0,ends=f.outer.filter(function(g){var d=G.tangent(g,0.5),n=Math.hypot(d.x,d.y)||1;if(Math.abs(d.x*w.x+d.y*w.y)/n<0.5)return true;far=Math.max(far,G.length(g));return false;});
+        if(ends.length<2||!ends.every(function(g){var q=G.at(g,0.5),d=G.tangent(g,0.5),n=Math.hypot(d.x,d.y)||1;return within(o,{x:q.x+d.y/n*5*k*t,y:q.y-d.x/n*5*k*t});}))return;
+        var a=Math.abs(G.areaOf(o)),u=G.outers(netOf(o.concat(f.outer))).sort(function(a,b){return Math.abs(G.areaOf(b))-Math.abs(G.areaOf(a));})[0],b=u?Math.abs(G.areaOf(u)):0;
+        if(b>a+1&&b-a<(far+2000*k)*650*k){o=u;more=true;}
+      });
+    }
+    return o;
   }
   // The line round some shapes of a plan, [{outer, holes}], with the gaps between them closed: {segs, holes} or {no}.
   var COUNT=0;
