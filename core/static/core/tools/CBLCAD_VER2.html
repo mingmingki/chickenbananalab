@@ -1339,6 +1339,7 @@ canvas,
   <symbol id="cbl-icon-mass-roof" viewBox="0 0 24 24"><path d="M2.500 13 8 5l13 3.500-5.500 8.500z"/><path d="M4 13.500V19l11.500 3v-5M15.500 22l4-4v-7"/></symbol>
   <symbol id="cbl-icon-mass-paint" viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M12 4 9.500 1.500M5 11h14"/><path d="M20.500 15c1 1.600 1.500 2.500 1.500 3.300a1.500 1.500 0 0 1-3 0c0-.8.500-1.700 1.500-3.300z"/></symbol>
   <symbol id="cbl-icon-sheets3d" viewBox="0 0 24 24"><path d="M3 15.500 12 20l9-4.500L12 11z"/><path d="M4 12.500V4l8-2v6.500"/><path d="M6.300 9.500V6.300L9.500 5.500v3.200z"/></symbol>
+  <symbol id="cbl-icon-land3d" viewBox="0 0 24 24"><path d="M2.500 15.500c3-3.500 5.500-1 8.500-3.500s5.500-4.500 10.500-2.500L18.500 19.500H4.500z"/><path d="M6 17c2.500-2 5-.5 7.500-2.500s3.500-2 5.500-2"/><path d="M9.500 9.500V5.500l3-2 3 2v3"/></symbol>
   <symbol id="cbl-icon-draft3d" viewBox="0 0 24 24"><path d="M2.500 7.500 8 5l5.500 2.500v6L8 16l-5.500-2.500z"/><path d="M2.500 7.500 8 10l5.500-2.500M8 10v6"/><path d="M15.500 11.500H21.500V21.500H8.500V18.500M15.500 15h3M12 18.500h6.500"/></symbol>
   <symbol id="cbl-icon-mass-auto" viewBox="0 0 24 24"><path d="M4 21V9.500L11 6v15M4 21h7M6.500 12.500h2M6.500 16h2"/><path d="M11 10l6 2.500V21h-6"/><path d="M18 2.500l.9 2.100 2.100.9-2.100.9-.9 2.100-.9-2.100-2.100-.9 2.100-.9z"/></symbol>
   <symbol id="cbl-icon-view3d" viewBox="0 0 24 24"><path d="M12 7l5 2.500v5L12 17l-5-2.500v-5z"/><path d="M7 9.500l5 2.500 5-2.500M12 12v5"/><path d="M3 7c2-3 5-4.500 9-4.500M21 17c-2 3-5 4.500-9 4.500M10 1l2.500 1.500L11 5M14 23l-2.500-1.500L13 19"/></symbol>
@@ -1634,6 +1635,7 @@ canvas,
     <button class="rl" type="button" data-tool="mass-door" onclick="cblEditV2.start('DOOR')" title="벽이나 슬래브를 누르면 문·창·오픈구를 뚫습니다"><span class="ic"></span>오픈구<span class="kk">DOOR</span></button>
     <button class="rl" type="button" data-tool="mass-stair" onclick="cblEditV2.start('STAIR')" title="시작하는 곳과 방향을 누르면 계단이 됩니다"><span class="ic"></span>계단<span class="kk">STAIR</span></button>
     <button class="rl" type="button" data-tool="mass-roof" onclick="cblEditV2.start('ROOF')" title="두 모서리와 높이로 지붕을 얹습니다"><span class="ic"></span>지붕<span class="kk">ROOF</span></button>
+    <button class="rl" type="button" data-tool="land3d" onclick="cblEditV2.start('LAND')" title="배치도의 경계선과 높이로 땅을 만들고, 터를 닦고, 길·주차장·잔디를 깝니다"><span class="ic"></span>대지<span class="kk">LAND</span></button>
    </div><div class="rgl">건물</div></div>
    <div class="rg"><div class="rgb cbl-edit-grid">
     <button class="rl" type="button" data-tool="solidbox" onclick="cblEditV2.start('BOX')"><span class="ic"></span>상자<span class="kk">BOX</span></button>
@@ -38426,7 +38428,7 @@ window.cblSnapResidueGateStatusV12 = function(){
   var M={
     'file-new':'file-new','file-open':'file-open','file-save':'file-save','file-save-as':'file-save-as','file-export':'file-export','file-print':'file-print','print-frames':'print-frames',
     'select':'command-select','draw-line':'draw-line','draw-polyline':'draw-polyline','draw-rectangle':'draw-rectangle','draw-circle':'draw-circle','draw-arc':'draw-arc','fillet':'fillet','draw-hatch':'draw-hatch','draw-text':'draw-text',
-    'solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','draft3d':'draft3d','mass-auto':'mass-auto','view3d':'view3d','dim-radius':'dim-radius','dim-diameter':'dim-diameter','dim-continue':'dim-continue','draw-polygon':'draw-polygon','draw-ellipse':'draw-ellipse','draw-hatch':'draw-hatch','draw-spline':'draw-spline','draw-leader':'draw-leader','draw-point':'draw-point','draw-revcloud':'draw-revcloud','draw-boundary':'draw-boundary','stretch':'stretch','array':'array','chamfer':'chamfer','break':'break','join':'join','match-properties':'match-properties',
+    'solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','land3d':'land3d','draft3d':'draft3d','mass-auto':'mass-auto','view3d':'view3d','dim-radius':'dim-radius','dim-diameter':'dim-diameter','dim-continue':'dim-continue','draw-polygon':'draw-polygon','draw-ellipse':'draw-ellipse','draw-hatch':'draw-hatch','draw-spline':'draw-spline','draw-leader':'draw-leader','draw-point':'draw-point','draw-revcloud':'draw-revcloud','draw-boundary':'draw-boundary','stretch':'stretch','array':'array','chamfer':'chamfer','break':'break','join':'join','match-properties':'match-properties',
     'select-similar':'select-similar','select-by':'select-by','find-text':'find-text','extend':'extend','trim':'trim','offset':'offset-command','move':'move-command','copy':'copy-command','rotate':'rotate-command','mirror':'mirror-command','scale':'scale-command','area':'area-command','distance':'distance-command','angle':'angle-command',
     'undo':'undo','redo':'redo','duplicate':'duplicate','delete':'trash','group-create':'group-create','group-ungroup':'group-ungroup','order-front':'order-front','order-back':'order-back',
     'align-left':'align-left','align-center-horizontal':'align-center-horizontal','align-right':'align-right','align-top':'align-top','align-center-vertical':'align-center-vertical','align-bottom':'align-bottom','distribute-horizontal':'distribute-horizontal','distribute-vertical':'distribute-vertical','distribute-grid':'distribute-grid',
@@ -38438,7 +38440,7 @@ window.cblSnapResidueGateStatusV12 = function(){
     'font':'font','search':'search','refresh':'refresh','close':'close','confirm':'confirm','apply':'apply','apply-selected':'apply-selected','apply-all':'apply-all','reset':'reset','settings':'settings','calc':'calc'
   };
   window.CBL_CAD_ICON_MANIFEST_V2=M;
-  var toolMap={similar:'select-similar',pickby:'select-by',findtext:'find-text',select:'select',line:'draw-line',polyline:'draw-polyline',rect:'draw-rectangle',circle:'draw-circle',arc:'draw-arc',text:'draw-text',dimlinear:'dim-linear',dimaligned:'dim-aligned',dimangle2:'dim-angular','solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','draft3d':'draft3d','mass-auto':'mass-auto','view3d':'view3d',dimradius:'dim-radius',dimdiameter:'dim-diameter',dimcontinue:'dim-continue',dimbaseline:'dim-continue',polygon:'draw-polygon',ellipse:'draw-ellipse',hatch:'draw-hatch',hatchedit:'draw-hatch',textedit:'draw-text',spline:'draw-spline',leader:'draw-leader',point:'draw-point',revcloud:'draw-revcloud',boundary:'draw-boundary',move:'move',copy:'copy',mirror:'mirror',rotate:'rotate',scale:'scale',offset:'offset',trim:'trim',extend:'extend',fillet:'fillet',chamfer:'chamfer',stretch:'stretch',array:'array','break':'break',join:'join',matchprop:'match-properties',explode:'block-explode',distance:'distance',cblarea:'area',cadgrid:'view-grid',del:'delete',zoomfit:'view-fit',snap:'view-snap'};
+  var toolMap={similar:'select-similar',pickby:'select-by',findtext:'find-text',select:'select',line:'draw-line',polyline:'draw-polyline',rect:'draw-rectangle',circle:'draw-circle',arc:'draw-arc',text:'draw-text',dimlinear:'dim-linear',dimaligned:'dim-aligned',dimangle2:'dim-angular','solidbox':'solidbox','solidcylinder':'solidcylinder','solidcone':'solidcone','solidsphere':'solidsphere','solidwedge':'solidwedge','solidtorus':'solidtorus','solidpyramid':'solidpyramid','solidextrude':'solidextrude','solidrevolve':'solidrevolve','solidunion':'solidunion','solidsubtract':'solidsubtract','solidintersect':'solidintersect','solidslice':'solidslice','solidlift':'solidlift','solidturn':'solidturn','solidvolume':'solidvolume','solidpull':'solidpull','solidinfo':'solidinfo','solidtable':'solidtable','mass-wall':'mass-wall','mass-column':'mass-column','mass-beam':'mass-beam','mass-slab':'mass-slab','mass-door':'mass-door','mass-stair':'mass-stair','mass-roof':'mass-roof','mass-paint':'mass-paint','sheets3d':'sheets3d','land3d':'land3d','draft3d':'draft3d','mass-auto':'mass-auto','view3d':'view3d',dimradius:'dim-radius',dimdiameter:'dim-diameter',dimcontinue:'dim-continue',dimbaseline:'dim-continue',polygon:'draw-polygon',ellipse:'draw-ellipse',hatch:'draw-hatch',hatchedit:'draw-hatch',textedit:'draw-text',spline:'draw-spline',leader:'draw-leader',point:'draw-point',revcloud:'draw-revcloud',boundary:'draw-boundary',move:'move',copy:'copy',mirror:'mirror',rotate:'rotate',scale:'scale',offset:'offset',trim:'trim',extend:'extend',fillet:'fillet',chamfer:'chamfer',stretch:'stretch',array:'array','break':'break',join:'join',matchprop:'match-properties',explode:'block-explode',distance:'distance',cblarea:'area',cadgrid:'view-grid',del:'delete',zoomfit:'view-fit',snap:'view-snap'};
   var exact={
     'fileNew()':'file-new','showOpenModal()':'file-open','showPrintModal()':'file-print','cblPrintFramesV1()':'print-frames','showSaveAsModal()':'file-save-as','doUndo()':'undo','doRedo()':'redo','dupSel()':'duplicate','delSel()':'delete','startCopy()':'copy','startMirror()':'mirror','rotateDialog()':'rotate','scaleDialog()':'scale','offsetDialog()':'offset','groupSel()':'group-create','ungroupSel()':'group-ungroup','orderSel(\'front\')':'order-front','orderSel(\'back\')':'order-back','toggleSnap()':'view-snap','toggleOrtho()':'view-ortho','toggleGrid()':'view-grid','zoomFit()':'view-fit','resetView()':'view-home','layon()':'layer-all-on','layoff()':'layer-off','layiso()':'layer-isolate','layuniso()':'layer-unisolate','laylck()':'layer-lock','layulk()':'layer-unlock','laymch()':'layer-match','addLayer()':'layer-add','deleteLayer()':'layer-delete','makeBlock()':'block-create','showBlockBrowser()':'search','startInsert()':'block-insert','cblEditV2.start(\'X\')':'block-explode','xAttach()':'xref-attach','xOverlay()':'xref-overlay','xReload()':'xref-reload','xDetach()':'xref-detach','xBind()':'xref-bind','xToggleAll()':'xref-visibility','applyDimStyleToSel()':'apply-selected','applyDimStyleToAll()':'apply-all','resetDimStyle()':'reset','saveDimStylePreset()':'dim-style','cblAreaMeasureV1Start()':'area'
   };
@@ -42771,7 +42773,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 #cblView3dV1 .k .g{display:contents}
 #cblView3dV1 .k .g+.g>button:first-child{margin-left:9px;position:relative}
 #cblView3dV1 .k .g+.g>button:first-child:before{content:"";position:absolute;left:-6px;top:5px;bottom:5px;width:1px;background:#33425c}
-#cblView3dV1 .k button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:40px;padding:3px 4px 2px;font-size:12.5px;font-weight:600;line-height:1.25;background:transparent}
+#cblView3dV1 .k button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:37px;padding:3px 2px 2px;font-size:12.5px;font-weight:600;line-height:1.25;background:transparent}
 #cblView3dV1 .k button.more{min-width:0;padding:3px 3px;justify-content:center;color:#a9b8d0}
 #cblView3dV1 .k svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #cblView3dV1 button:hover{background:#24324f;color:#fff}
@@ -44420,7 +44422,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function moved(B,d){
     if(!d[0]&&!d[1]&&!d[2])return B;
     function all(l){return l.map(function(p){return add(p,d);});}
-    return{at:B.at,flat:B.flat,room:B.room,V:B.V.map(function(p){return add(p,d);}),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:Object.assign({},e.c,e.c.p?{p:all(e.c.p)}:{o:add(e.c.o,d)})}:e;}),F:B.F,S:B.S.map(function(s){return Object.assign({},s,s.t==='n'?{p:all(s.p)}:{o:add(s.o,d)});})};
+    return{at:B.at,flat:B.flat,land:B.land,room:B.room,V:B.V.map(function(p){return add(p,d);}),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:Object.assign({},e.c,e.c.p?{p:all(e.c.p)}:{o:add(e.c.o,d)})}:e;}),F:B.F,S:B.S.map(function(s){return Object.assign({},s,s.t==='n'?{p:all(s.p)}:{o:add(s.o,d)});})};
   }
   // Set down elsewhere: M = [x, y, z] where the axes go (at right angles, alike long; a mirror
   // too), and where the place [0,0,0] goes.
@@ -44432,7 +44434,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     function curve(c){if(c.p)return Object.assign({},c,{p:c.p.map(p),fit:c.fit?c.fit*k:c.fit});var n=d(c.n);return Object.assign({},c,{o:p(c.o),m:p(c.m),n:mirror?mul(n,-1):n});}
     // A free surface looks to its other side then.
     function side(f){return mirror&&B.S[f.s].t==='n'?-f.o:f.o;}
-    return{at:add(p(at),to),flat:B.flat,room:B.room?B.room*k:B.room,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),
+    return{at:add(p(at),to),flat:B.flat,land:B.land,room:B.room?B.room*k:B.room,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),
       F:mirror?B.F.map(function(f){return Object.assign({},f,{o:side(f),l:f.l.map(function(l){return l.slice().reverse().map(function(x){return-x;});})});}):B.F,
       S:B.S.map(function(s){if(s.t==='n')return Object.assign({},s,{p:s.p.map(p)});var q=Object.assign({},s,{o:p(s.o)});if(s.n)q.n=d(s.n);if(s.m)q.m=p(s.m);if(s.r)q.r=s.r*k;if(s.R)q.R=s.R*k;return q;})};
   }
@@ -44472,7 +44474,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       a=sub(a,mul(n,dot(a,n)));b=sub(b,mul(n,dot(b,n)));w=oval(a,b);return Object.assign({},s,{o:p(s.o),n:n,m:w.m,q:w.q});
     });
     var at=B.at||[0,0,0];
-    return centered({at:[0,1,2].map(function(i){return(at[i]-c[i])*f[i]+c[i];}),flat:B.flat,room:B.room?B.room*Math.max(f[0],f[1],f[2]):B.room,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),F:B.F,S:S});
+    return centered({at:[0,1,2].map(function(i){return(at[i]-c[i])*f[i]+c[i];}),flat:B.flat,land:B.land,room:B.room?B.room*Math.max(f[0],f[1],f[2]):B.room,V:B.V.map(p),E:B.E.map(function(e){return e.c?{a:e.a,b:e.b,c:curve(e.c)}:e;}),F:B.F,S:S});
   }
   // Where the edges of one solid go through a round surface; an edge that runs on it does not.
   function piercings(B,s){
@@ -44565,7 +44567,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
           try{fine=volume(body,steps);[36,144].forEach(function(n){facet(body,pool(eps*0.01),null,n);});break;}
           catch(e){var f=e.face===undefined?null:body.F[e.face];if(!f||f.w===undefined||go>8)throw e;keep.push(f.w);}
         }
-        body.at=at;body.flat=!!(body.flat||A.flat||B.flat);if(room)body.room=Math.max(A.room||0,B.room||0,looseness(body));body.F.forEach(function(f){delete f.w;});
+        body.at=at;body.flat=!!(body.flat||A.flat||B.flat);if(A.land)body.land=true;if(room)body.room=Math.max(A.room||0,B.room||0,looseness(body));body.F.forEach(function(f){delete f.w;});
         if(Math.abs(fine-rough)>(sizes?0.006:0.004)*Math.abs(rough)+eps*size*size)no('이 모양은 계산하지 못했습니다');
         if(look)look.cells=cells;
         return centered(body);
@@ -44956,18 +44958,18 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       }else{g.l.forEach(function(l){l.forEach(function(e){all=all.concat(edgePoints(B,B.E[Math.abs(e)-1],24));});});if(over(all))return null;}
     }
     var by=mul(n,d),S=B.S.slice(),F=B.F.slice();S.push(plane(add(s.o,by),s.n));F[i]=Object.assign({},f,{s:S.length-1});
-    return centered({at:B.at,flat:B.flat,room:B.room,V:B.V.map(function(p,q){return corner.has(q)?add(p,by):p;}),E:B.E.map(function(e,q){return own.has(q)&&e.c?{a:e.a,b:e.b,c:e.c.p?Object.assign({},e.c,{p:e.c.p.map(function(p){return add(p,by);})}):Object.assign({},e.c,{o:add(e.c.o,by)})}:e;}),F:F,S:S});
+    return centered({at:B.at,flat:B.flat,land:B.land,room:B.room,V:B.V.map(function(p,q){return corner.has(q)?add(p,by):p;}),E:B.E.map(function(e,q){return own.has(q)&&e.c?{a:e.a,b:e.b,c:e.c.p?Object.assign({},e.c,{p:e.c.p.map(function(p){return add(p,by);})}):Object.assign({},e.c,{o:add(e.c.o,by)})}:e;}),F:F,S:S});
   }
   // A face pulled out (d > 0) or pushed in; null when nothing is left.
   function pull(B,i,d){return push(B,i,d)||boolean(B,prism(flatOf(B,i),d),d>0?'union':'subtract');}
   // ---- pictures ----
   // The edges as lines: [{p: points, soft: true when two flat facets of a round face meet there, a, b: their directions}].
   function wires(B){
-    var of=B.E.map(function(){return[];}),many=B.F.length>40;
+    var of=B.E.map(function(){return[];}),many=B.land||B.F.length>40,least=B.land?0.5:0.975;
     if(many)B.F.forEach(function(f){var s=B.S[f.s];f.l.forEach(function(l){l.forEach(function(e){of[Math.abs(e)-1].push(s.t==='p'?s.n:null);});});});
     return B.E.map(function(e,i){
       var w={p:edgePoints(B,e,N)},f=of[i];
-      if(many&&!e.c&&f.length===2&&f[0]&&f[1]&&dot(f[0],f[1])>0.975){w.soft=true;w.a=f[0];w.b=f[1];}
+      if(many&&!e.c&&f.length===2&&f[0]&&f[1]&&dot(f[0],f[1])>least){w.soft=true;w.a=f[0];w.b=f[1];}
       return w;
     });
   }
@@ -45378,13 +45380,13 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 // and the table of quantities that is summed up from it.
 (function(){
   'use strict';
-  var K=window.cblSolidV1,O=window.cblSolidsV1,FIRST=['부재','이름','재료','메모'],PARTS=['벽','기둥','보','슬래브','기초','계단','지붕','문·창','기타'];
+  var K=window.cblSolidV1,O=window.cblSolidsV1,FIRST=['부재','이름','재료','메모'],PARTS=['벽','기둥','보','슬래브','기초','계단','지붕','문·창','기타','대지'],LAND='대지';
   var STUFF=['철근콘크리트','무근콘크리트','시멘트벽돌','콘크리트블록','ALC블록','철골','목재','단열재','석고보드','유리','석재'],own=[],MOST=40,LETTERS=4000;
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function clean(v,most){return String(v==null?'':v).replace(/[\u0000-\u001f\u007f-\u009f]+/g,' ').trim().slice(0,most||400).replace(/[\ud800-\udbff]$/,'').trim();}
   function of(s){return s&&Array.isArray(s.cblInfoV1)?s.cblInfoV1:[];}
   function get(s,name){var f=of(s).filter(function(q){return q[0]===name;})[0];return f?f[1]:'';}
-  function title(s){var a=get(s,'부재'),b=get(s,'이름');return a&&b?(a==='문·창'&&/^[문창]/.test(b)?b:a+' '+b):a||b;}
+  function title(s){var a=get(s,'부재'),b=get(s,'이름');if(a==='대지')return b||a;return a&&b?(a==='문·창'&&/^[문창]/.test(b)?b:a+' '+b):a||b;}
   // Writes one field (an empty value takes it away); false when it is too much.
   function put(s,name,value){
     name=clean(name,30);value=clean(value);if(!name)return false;
@@ -45433,7 +45435,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function storeys(){
     var m=mark();if(tiers&&tiers.m===m&&tiers.a===shapes&&tiers.n===shapes.length)return tiers.l;
     var k=mm(),gap=1500*k,all=[],l=[];
-    shapes.forEach(function(s){if(!s||!s.cblSolidV1||!visible(s))return;try{var B=O.bodyOf(s),at=B.at||[0,0,0],b=K.bounds(B);all.push({s:s,p:get(s,'부재'),lo:b[2]+at[2],hi:b[5]+at[2],a:(b[3]-b[0])*(b[4]-b[1]),t:b[5]-b[2]});}catch(e){if(!e.cblRefusal)throw e;}});
+    shapes.forEach(function(s){if(!s||!s.cblSolidV1||!visible(s)||get(s,'부재')===LAND)return;try{var B=O.bodyOf(s),at=B.at||[0,0,0],b=K.bounds(B);all.push({s:s,p:get(s,'부재'),lo:b[2]+at[2],hi:b[5]+at[2],a:(b[3]-b[0])*(b[4]-b[1]),t:b[5]-b[2]});}catch(e){if(!e.cblRefusal)throw e;}});
     function level(list){
       list.sort(function(a,b){return a.z-b.z;}).forEach(function(q){var n=l.filter(function(f){return Math.abs(f.z-q.z)<gap;})[0];if(n){if(q.a>n.a){n.a=q.a;n.z=q.z;}}else l.push({z:q.z,a:q.a});});
     }
@@ -45500,7 +45502,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function* clean3(){
     var k=mm(),l=[],o=null,i,j,out=new Map(),rough=0,cut=0;
     shapes.forEach(function(s){
-      if(!s||!s.cblSolidV1||!visible(s))return;var B;try{B=O.bodyOf(s);}catch(e){if(!e.cblRefusal)throw e;return;}
+      // The ground is no part of the building: it is counted as it is.
+      if(!s||!s.cblSolidV1||!visible(s)||get(s,'부재')===LAND)return;var B;try{B=O.bodyOf(s);}catch(e){if(!e.cblRefusal)throw e;return;}
       var r=RANK.indexOf(get(s,'부재')),b=boxOf(B);if(!o)o=b.slice(0,3).map(Math.round);l.push({s:s,B:B,b:b,r:r<0?9:r,i:l.length,p:get(s,'부재'),c:poured(s),id:[s.cblSolidV1,b.map(function(x){return x.toFixed(4);})].join()});
     });
     yield 0;l.sort(function(a,b){return a.b[0]-b.b[0];});
@@ -45570,7 +45573,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function text(v,p){var x=amount(v,p);return(Math.round(x*1000)/1000).toLocaleString('ko-KR',{minimumFractionDigits:unit()?2:0,maximumFractionDigits:3});}
   var real=null,part=null;
   function heads(){var m=unit()?'m':String(UNITS||'');return(byFloor?['층']:[]).concat(['부재'],byName?['이름']:[],['재료','개수','부피 '+m+'³'],clear?['거푸집 '+m+'²']:[],['옆면 '+m+'²','윗면 '+m+'²']);}
-  function total(l){return l.reduce(function(a,r){a.n+=r.n;a.v+=r.v;a.s+=r.s;a.u+=r.u;if(r.f!==null)a.f=(a.f||0)+r.f;return a;},{n:0,v:0,s:0,u:0,f:null});}
+  function total(l){return l.filter(function(r){return r.k[0]!==LAND||l.every(function(q){return q.k[0]===LAND;});}).reduce(function(a,r){a.n+=r.n;a.v+=r.v;a.s+=r.s;a.u+=r.u;if(r.f!==null)a.f=(a.f||0)+r.f;return a;},{n:0,v:0,s:0,u:0,f:null});}
   function draw(again){
     if(!box)return;
     if(!again){mark();shown=now();real=null;part=null;stop();if(clear&&shapes.some(function(s){return s&&s.cblSolidV1&&visible(s);})){part=0;really(function(r){real=r;part=r?null:-1;draw(true);},function(x){if(x>0)part=x;foot();});}}
@@ -45588,6 +45591,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function foot(){
     var t='';if(!box)return;
     if(rows.length)t=!clear?'솔리드끼리 겹친 곳은 빼지 않은 값입니다.':real?'겹친 곳은 기초, 슬래브, 기둥, 보, 벽 차례로 앞의 것에만 넣었습니다'+(real.cut?' (솔리드 '+real.cut+'개에서 뺌)':'')+'. 거푸집은 콘크리트 부재의 옆면과 밑면에서 서로 맞닿은 곳과 땅에 닿는 밑면을 뺀 넓이입니다.'+(real.fin.length?' 마감 넓이는 다른 솔리드와 맞닿은 곳을 뺀 값입니다.':'')+(real.rough?' 솔리드 '+real.rough+'개는 겹친 곳을 다 빼지 못했습니다.':''):part===-1?'겹친 곳을 계산하지 못했습니다. 빼지 않은 값입니다.':'겹친 곳과 거푸집을 계산하고 있습니다… '+Math.round((part||0)*100)+'%';
+    if(rows.some(function(r){return r.k[0]===LAND;})&&rows.some(function(r){return r.k[0]!==LAND;}))t+=' 대지는 합계에 넣지 않았습니다. 대지의 넓이는 윗면입니다(비탈은 비탈을 따라 잰 넓이).';
     box.querySelector('.f').textContent=t+(rows.lost?' 모양을 읽지 못한 솔리드 '+rows.lost+'개는 빠졌습니다.':'');
   }
   function now(){var l='';try{l=layers.map(function(x){return x.visible===false?'-':'+';}).join('');}catch(e){}return[shapes,shapes.length,hist[hIdx],l];}
@@ -45792,6 +45796,469 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   window.cblStuffV1={list:L,by:by,picture:picture,chip:chip,read:read,write:write,laidOn:laidOn,of:of,onFace:onFace,carry:carry,usual:usual,
     groups:function(){var g=[];L.forEach(function(m){if(!m.own&&g.indexOf(m.group)<0)g.push(m.group);});return g;}};
+})();
+// CBL_LAND_V1: the ground of a site, out of the heights that a site plan tells.  Plain geometry, without
+// the page: spots [x, y, z] and lines of one height in, a surface of triangles out, and solids of it.
+//   surface {P: [[x, y, z]], T: [[a, b, c]]}   counterclockwise seen from above
+(function(){
+  'use strict';
+  var K=window.cblSolidV1;
+  function cross2(a,b,c){return(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
+  // Which side of a-b the place c is on: 0 when that cannot be told.
+  function side(a,b,c){var l=(b[0]-a[0])*(c[1]-a[1]),r=(b[1]-a[1])*(c[0]-a[0]),d=l-r;return Math.abs(d)<=1e-11*(Math.abs(l)+Math.abs(r))+1e-14?0:d;}
+  function inCircle(a,b,c,d){
+    var ax=a[0]-d[0],ay=a[1]-d[1],bx=b[0]-d[0],by=b[1]-d[1],cx=c[0]-d[0],cy=c[1]-d[1],p=ax*ax+ay*ay,q=bx*bx+by*by,r=cx*cx+cy*cy,v=ax*(by*r-q*cy)-ay*(bx*r-q*cx)+p*(bx*cy-by*cx);
+    return v>1e-10*(p*(Math.abs(bx*cy)+Math.abs(by*cx))+q*(Math.abs(ax*cy)+Math.abs(ay*cx))+r*(Math.abs(ax*by)+Math.abs(ay*bx)));
+  }
+
+  // ---- triangles over places ----
+  // Triangles between all places, with the lines of `segs` ([i, j]) as sides of triangles; loops: outlines
+  // (rows of numbers), what lies outside of them (or in a hole) is left out.
+  function cover(points,segs,loops){
+    var n=points.length,b=[Infinity,Infinity,-Infinity,-Infinity],i;
+    points.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});
+    var k=1/Math.max(b[2]-b[0],b[3]-b[1],1e-9),mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2,Q=points.map(function(p){return[(p[0]-mx)*k,(p[1]-my)*k];});
+    Q.push([-40,-30],[40,-30],[0,50]);
+    // v: corners, o: the triangle on the other side of the corner's opposite side, f: sides that stay.
+    var v=[n,n+1,n+2],o=[-1,-1,-1],f=[0,0,0],at=0,near=[];near[n]=near[n+1]=near[n+2]=0;
+    function put(t,a,bb,c,x,y,z,fx,fy,fz){v[t*3]=a;v[t*3+1]=bb;v[t*3+2]=c;o[t*3]=x;o[t*3+1]=y;o[t*3+2]=z;f[t*3]=fx||0;f[t*3+1]=fy||0;f[t*3+2]=fz||0;near[a]=near[bb]=near[c]=t;}
+    function tell(t,was,now){if(t<0)return;for(var i=0;i<3;i++)if(o[t*3+i]===was){o[t*3+i]=now;return;}}
+    // Turns the side of t that lies opposite its corner i.
+    function flip(t,i){
+      var u=o[t*3+i],j=0;while(o[u*3+j]!==t)j++;
+      var a=v[t*3+i],b1=v[t*3+(i+1)%3],c=v[t*3+(i+2)%3],d=v[u*3+j],tb=o[t*3+(i+1)%3],tc=o[t*3+(i+2)%3],fb=f[t*3+(i+1)%3],fc=f[t*3+(i+2)%3];
+      var jb=v[u*3+(j+1)%3]===b1?(j+1)%3:(j+2)%3,jc=3-j-jb,ub=o[u*3+jb],uc=o[u*3+jc],gb=f[u*3+jb],gc=f[u*3+jc];
+      // t: a b d, u: a d c
+      put(t,a,b1,d,uc,u,tc,gc,0,fc);put(u,a,d,c,ub,tb,t,gb,fb,0);tell(uc,u,t);tell(tb,t,u);
+    }
+    function find(p,t){
+      for(var go=0;go<4*v.length+50;go++){
+        var out=-1;for(var i=0;i<3;i++){var a=v[t*3+(i+1)%3],b2=v[t*3+(i+2)%3];if(side(Q[a],Q[b2],p)<0){out=i;if(go%3!==i)break;}}
+        if(out<0||o[t*3+out]<0)return t;t=o[t*3+out];
+      }
+      // Went in circles: all of them are asked.
+      for(t=0;t<v.length/3;t++)if(side(Q[v[t*3]],Q[v[t*3+1]],p)>=0&&side(Q[v[t*3+1]],Q[v[t*3+2]],p)>=0&&side(Q[v[t*3+2]],Q[v[t*3]],p)>=0)return t;
+      return 0;
+    }
+    function settle(stack){
+      var go=0;while(stack.length&&go++<200000){
+        var t=stack.pop(),p=stack.pop(),i=0;while(i<3&&v[t*3+i]!==p)i++;if(i>2)continue;var u=o[t*3+i];if(u<0||f[t*3+i])continue;
+        var j=0;while(o[u*3+j]!==t)j++;if(inCircle(Q[v[t*3]],Q[v[t*3+1]],Q[v[t*3+2]],Q[v[u*3+j]])){flip(t,i);stack.push(p,t,p,u);}
+      }
+    }
+    function insert(p){
+      var t=find(Q[p],at),q=Q[p],on=-1;for(i=0;i<3;i++)if(side(Q[v[t*3+(i+1)%3]],Q[v[t*3+(i+2)%3]],q)===0)on=on<0?i:3;
+      if(on===3||[0,1,2].some(function(i){var c=Q[v[t*3+i]];return Math.abs(c[0]-q[0])+Math.abs(c[1]-q[1])<1e-10;}))return false;
+      var a,b1,c,m=v.length/3;
+      if(on<0){
+        a=v[t*3];b1=v[t*3+1];c=v[t*3+2];var x=o[t*3],y=o[t*3+1],z=o[t*3+2],fx=f[t*3],fy=f[t*3+1],fz=f[t*3+2];
+        put(t,p,a,b1,z,m,m+1,fz);put(m,p,b1,c,x,m+1,t,fx);put(m+1,p,c,a,y,t,m,fy);tell(x,t,m);tell(y,t,m+1);settle([p,t,p,m,p,m+1]);at=t;return true;
+      }
+      var u=o[t*3+on],keep=f[t*3+on];a=v[t*3+on];b1=v[t*3+(on+1)%3];c=v[t*3+(on+2)%3];
+      var tb=o[t*3+(on+1)%3],tc=o[t*3+(on+2)%3],gb=f[t*3+(on+1)%3],gc=f[t*3+(on+2)%3];
+      if(u<0){put(t,p,a,b1,tc,-1,m,gc,keep);put(m,p,c,a,tb,t,-1,gb,0,keep);tell(tb,t,m);settle([p,t,p,m]);return true;}
+      var j=0;while(o[u*3+j]!==t)j++;var d=v[u*3+j],jb=v[u*3+(j+1)%3]===b1?(j+1)%3:(j+2)%3,jc=3-j-jb,ub=o[u*3+jb],uc=o[u*3+jc],hb=f[u*3+jb],hc=f[u*3+jc];
+      // Round p: a b1 | b1 d | d c | c a
+      put(t,p,a,b1,tc,u,m,gc,keep,0);put(u,p,b1,d,uc,m+1,t,hc,0,keep);put(m+1,p,d,c,ub,m,u,hb,keep,0);put(m,p,c,a,tb,t,m+1,gb,0,keep);
+      tell(tb,t,m);tell(ub,u,m+1);settle([p,t,p,u,p,m,p,m+1]);at=t;return true;
+    }
+    // Neighbours after each other: the search is short then.
+    var g=Math.max(1,Math.floor(Math.sqrt(n/3))),order=Q.slice(0,n).map(function(p,i){var r=Math.min(g-1,Math.floor((p[1]+0.5)*g)),c=Math.min(g-1,Math.floor((p[0]+0.5)*g));return[r*g+(r%2?g-1-c:c),i];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];}),same=[];
+    order.forEach(function(q){
+      if(insert(q[1]))return;
+      // On another place: that one stands for it.
+      var t=find(Q[q[1]],at),best=v[t*3],d=Infinity;[0,1,2].forEach(function(i){var c=Q[v[t*3+i]],e=Math.hypot(c[0]-Q[q[1]][0],c[1]-Q[q[1]][1]);if(e<d){d=e;best=v[t*3+i];}});same[q[1]]=best;
+    });
+    function own(i){while(same[i]!==undefined)i=same[i];return i;}
+    // ---- the lines that have to be there ----
+    function round(p,each){var t=near[p],first=t,i,go=0;do{i=0;while(v[t*3+i]!==p)i++;if(each(t,i))return true;t=o[t*3+(i+1)%3];}while(t>=0&&t!==first&&go++<5000);if(t<0){t=first;go=0;do{i=0;while(v[t*3+i]!==p)i++;if(t!==first&&each(t,i))return true;t=o[t*3+(i+2)%3];}while(t>=0&&t!==first&&go++<5000);}return false;}
+    function fix(a,b1,mark){return round(a,function(t,i){for(var s=1;s<3;s++)if(v[t*3+(i+s)%3]===b1){var e=(i+3-s)%3,u;f[t*3+e]|=mark;u=o[t*3+e];if(u>=0)for(var j=0;j<3;j++)if(o[u*3+j]===t)f[u*3+j]|=mark;return true;}return false;});}
+    function force(a,b1,mark,deep){
+      if(a===b1||deep>400||fix(a,b1,mark))return;var A=Q[a],B=Q[b1],t=-1,e=-1,through=-1;
+      round(a,function(s,i){
+        var p=v[s*3+(i+1)%3],q=v[s*3+(i+2)%3],x=side(A,B,Q[p]),y=side(A,B,Q[q]);
+        [[p,x],[q,y]].forEach(function(w){if(w[1]===0&&(Q[w[0]][0]-A[0])*(B[0]-A[0])+(Q[w[0]][1]-A[1])*(B[1]-A[1])>0)through=w[0];});if(through>=0)return true;
+        if(x<0&&y>0){t=s;e=i;return true;}return false;
+      });
+      if(through>=0){fix(a,through,mark);force(through,b1,mark,deep+1);return;}if(t<0)return;
+      // The sides it crosses are turned one after another until it is a side itself.
+      var row=[],stop=-1,go=0;
+      while(go++<20000){
+        var p=v[t*3+(e+1)%3],q=v[t*3+(e+2)%3];row.push([p,q]);var u=o[t*3+e];if(u<0)return;var j=0;while(o[u*3+j]!==t)j++;var d=v[u*3+j];if(d===b1)break;
+        var s=side(A,B,Q[d]);if(s===0){stop=d;break;}
+        // On through the side that has A-B between its ends.
+        var keep=s>0?p:q;e=0;while(v[u*3+e]!==(s>0?q:p))e++;t=u;if(keep===undefined)return;
+      }
+      var end=stop>=0?stop:b1,made=[];go=0;
+      while(row.length&&go++<60000){
+        var w=row.shift(),hit=null;round(w[0],function(t,i){for(var s=1;s<3;s++)if(v[t*3+(i+s)%3]===w[1]){hit=[t,(i+3-s)%3];return true;}return false;});if(!hit)continue;
+        t=hit[0];e=hit[1];u=o[t*3+e];if(u<0)continue;j=0;while(o[u*3+j]!==t)j++;var c0=v[t*3+e],d0=v[u*3+j],p0=v[t*3+(e+1)%3],q0=v[t*3+(e+2)%3];
+        if(!(side(Q[c0],Q[p0],Q[d0])>0&&side(Q[c0],Q[d0],Q[q0])>0)){row.push(w);continue;}
+        flip(t,e);if(c0===a&&d0===end||c0===end&&d0===a)continue;
+        var x1=side(Q[a],Q[end],Q[c0]),y1=side(Q[a],Q[end],Q[d0]);if(c0!==a&&c0!==end&&d0!==a&&d0!==end&&(x1>0&&y1<0||x1<0&&y1>0))row.push([c0,d0]);else made.push([c0,d0]);
+      }
+      fix(a,end,mark);
+      // Those that came beside it are made as good as they can be.
+      made.forEach(function(w){round(w[0],function(t,i){for(var s=1;s<3;s++)if(v[t*3+(i+s)%3]===w[1]){var e=(i+3-s)%3,u=o[t*3+e];if(u>=0&&!f[t*3+e]){var j=0;while(o[u*3+j]!==t)j++;if(inCircle(Q[v[t*3]],Q[v[t*3+1]],Q[v[t*3+2]],Q[v[u*3+j]]))flip(t,e);}return true;}return false;});});
+      if(stop>=0)force(stop,b1,mark,deep+1);
+    }
+    (segs||[]).forEach(function(s){force(own(s[0]),own(s[1]),1,0);});
+    (loops||[]).forEach(function(l){l.forEach(function(a,i){force(own(a),own(l[(i+1)%l.length]),2,0);});});
+    // ---- what lies outside ----
+    var T=[],m=v.length/3,deep=[];
+    if(loops&&loops.length){
+      // From the far corner in: every outline that is crossed is one step deeper.
+      for(var now=[near[n]],level=0;now.length;level++){
+        var row=[],next=[];now.forEach(function(t){if(deep[t]===undefined){deep[t]=level;row.push(t);}});
+        for(i=0;i<row.length;i++)for(var s=0;s<3;s++){var u=o[row[i]*3+s];if(u<0||deep[u]!==undefined)continue;if(f[row[i]*3+s]&2)next.push(u);else{deep[u]=level;row.push(u);}}
+        now=next;
+      }
+    }
+    for(i=0;i<m;i++){if(v[i*3]>=n||v[i*3+1]>=n||v[i*3+2]>=n||loops&&loops.length&&!(deep[i]%2))continue;T.push([v[i*3],v[i*3+1],v[i*3+2]]);}
+    T.own=own;return T;
+  }
+
+  // ---- how high the ground is ----
+  function hull(l){
+    var p=l.slice().sort(function(a,b){return a[0]-b[0]||a[1]-b[1];}),lo=[],hi=[];
+    p.forEach(function(q){while(lo.length>1&&cross2(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);});p.reverse().forEach(function(q){while(hi.length>1&&cross2(hi[hi.length-2],hi[hi.length-1],q)<=0)hi.pop();hi.push(q);});
+    return lo.slice(0,-1).concat(hi.slice(0,-1));
+  }
+  // The height anywhere, out of a surface; beside it that of its nearest rim.
+  function reader(S){
+    var P=S.P,T=S.T,b=[Infinity,Infinity,-Infinity,-Infinity],rim=new Map();if(!P.length)return function(){return 0;};
+    P.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});
+    var g=Math.max(1,Math.min(200,Math.ceil(Math.sqrt(T.length)))),w=Math.max((b[2]-b[0])/g,1e-9),h=Math.max((b[3]-b[1])/g,1e-9),cell=new Map();
+    T.forEach(function(t,i){
+      var p=t.map(function(j){return P[j];}),x0=Math.floor((Math.min(p[0][0],p[1][0],p[2][0])-b[0])/w),x1=Math.floor((Math.max(p[0][0],p[1][0],p[2][0])-b[0])/w),y0=Math.floor((Math.min(p[0][1],p[1][1],p[2][1])-b[1])/h),y1=Math.floor((Math.max(p[0][1],p[1][1],p[2][1])-b[1])/h);
+      for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++){var k=x*1000+y,l=cell.get(k);if(!l)cell.set(k,l=[]);l.push(i);}
+      for(var s=0;s<3;s++){var a=t[s],c=t[(s+1)%3],k2=c+'_'+a;if(rim.has(k2))rim.delete(k2);else rim.set(a+'_'+c,[a,c]);}
+    });
+    rim=Array.from(rim.values());if(!T.length)rim=P.length>1?S.L||P.slice(1).map(function(q,i){return[i,i+1];}):[[0,0]];
+    return function(x,y,inside){
+      var l=cell.get(Math.floor((x-b[0])/w)*1000+Math.floor((y-b[1])/h))||[],q=[x,y],i;
+      for(i=0;i<l.length;i++){
+        var t=T[l[i]],A=P[t[0]],B=P[t[1]],C=P[t[2]],d=cross2(A,B,C);if(!(d>0))continue;var u=cross2(B,C,q)/d,v1=cross2(C,A,q)/d,s=1-u-v1;if(u>=-1e-9&&v1>=-1e-9&&s>=-1e-9)return u*A[2]+v1*B[2]+s*C[2];
+      }
+      if(inside)return null;var best=Infinity,z=0;
+      rim.forEach(function(e){var a=P[e[0]],c=P[e[1]],dx=c[0]-a[0],dy=c[1]-a[1],n=dx*dx+dy*dy,t=n>0?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/n)):0,d=Math.pow(a[0]+dx*t-x,2)+Math.pow(a[1]+dy*t-y,2);if(d<best){best=d;z=a[2]+(c[2]-a[2])*t;}});
+      return z;
+    };
+  }
+  // A surface over places with heights and lines ([[x, y, z], …]) that go from place to place.
+  function surface(spots,lines){
+    var P=[],by=new Map(),segs=[],E=1e-6;function id(p){var k=Math.round(p[0]*1e3)+','+Math.round(p[1]*1e3),i=by.get(k);if(i===undefined){i=P.length;P.push(p.slice(0,3));by.set(k,i);}return i;}
+    spots.forEach(id);(lines||[]).forEach(function(l){var was=-1;l.forEach(function(p){var i=id(p);if(was>=0&&was!==i)segs.push([was,i]);was=i;});});
+    if(P.length<3)return{P:P,T:[]};
+    var c=[0,0],far=0,way=null;P.forEach(function(p){c[0]+=p[0]/P.length;c[1]+=p[1]/P.length;});P.forEach(function(p){var d=Math.hypot(p[0]-c[0],p[1]-c[1]);if(d>far){far=d;way=[(p[0]-c[0])/d,(p[1]-c[1])/d];}});
+    // All in one row: heights along it only.
+    if(!way||P.every(function(p){return Math.abs((p[0]-c[0])*way[1]-(p[1]-c[1])*way[0])<1e-4*far+E;})){P.sort(function(a,b){return way?(a[0]-b[0])*way[0]+(a[1]-b[1])*way[1]:0;});return{P:P,T:[]};}
+    return{P:P,T:cover(P,segs)};
+  }
+
+  // ---- outlines ----
+  function area(l){var a=0;for(var i=0,j=l.length-1;i<l.length;j=i++)a+=l[j][0]*l[i][1]-l[i][0]*l[j][1];return a/2;}
+  function inside(l,x,y){var r=false;for(var i=0,j=l.length-1;i<l.length;j=i++){var a=l[i],b=l[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r;}return r;}
+  function within(loops,x,y){return loops.reduce(function(r,l){return inside(l,x,y)?!r:r;},false);}
+  function clean(l,near){
+    var o=[];l.forEach(function(p){var q=o[o.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>near)o.push([p[0],p[1]]);});while(o.length>1&&Math.hypot(o[0][0]-o[o.length-1][0],o[0][1]-o[o.length-1][1])<=near)o.pop();return o;
+  }
+  function crossing(a,b,c,d){
+    var x=b[0]-a[0],y=b[1]-a[1],u=d[0]-c[0],v=d[1]-c[1],n=x*v-y*u;if(Math.abs(n)<1e-12*(Math.abs(x)+Math.abs(y))*(Math.abs(u)+Math.abs(v)))return null;
+    var t=((c[0]-a[0])*v-(c[1]-a[1])*u)/n,s=((c[0]-a[0])*y-(c[1]-a[1])*x)/n;return t>=0&&t<=1&&s>=0&&s<=1?[t,s]:null;
+  }
+  // Fewer corners on a line, none farther from it than e.
+  function thin(l,e){
+    if(l.length<3)return l;var keep=[0,l.length-1],row=[[0,l.length-1]];
+    while(row.length){var r=row.pop(),a=l[r[0]],b=l[r[1]],n=Math.hypot(b[0]-a[0],b[1]-a[1]),far=e,at=-1;for(var i=r[0]+1;i<r[1];i++){var d=n>0?Math.abs(cross2(a,b,l[i]))/n:Math.hypot(l[i][0]-a[0],l[i][1]-a[1]);if(d>far){far=d;at=i;}}if(at>0){keep.push(at);row.push([r[0],at],[at,r[1]]);}}
+    return keep.sort(function(a,b){return a-b;}).map(function(i){return l[i];});
+  }
+
+  // ---- the ground inside an outline ----
+  // loops: the outline and its holes; o: {step: how far apart the corners on the outline are, most: how many
+  // places at the most, near: what counts as one place}.  Gives a surface with the numbers of its rim (loops).
+  function ground(loops,spots,lines,o){
+    var S=surface(spots,lines),high=reader(S),near=o.near,P=[],by=new Map(),segs=[],e=near*20,rows,i;
+    loops=loops.map(function(l,i){l=clean(l,near);return area(l)>0===(i===0)?l:l.reverse();}).filter(function(l){return l.length>2;});
+    function id(x,y,z){var k=Math.round(x/near)+','+Math.round(y/near),j=by.get(k);if(j===undefined){j=P.length;P.push([x,y,z===undefined?high(x,y):z]);by.set(k,j);}return j;}
+    // The outline goes where the lines of the ground cross it, too.
+    var cuts=loops.map(function(l){return l.map(function(){return[];});});
+    function clip(line){
+      var parts=[],now=[];function end(){if(now.length>1)parts.push(now);now=[];}
+      for(var i=0;i<line.length;i++){
+        if(i){
+          var a=line[i-1],b=line[i],at=[];loops.forEach(function(l,n){l.forEach(function(c,j){var d=l[(j+1)%l.length],x=crossing(a,b,c,d);if(x){at.push(x[0]);cuts[n][j].push([x[1],a[2]+(b[2]-a[2])*x[0]]);}});});
+          at.sort(function(p,q){return p-q;}).forEach(function(t){var p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];if(now.length){now.push(p);end();}now=[p];var m=[(p[0]+b[0])/2,(p[1]+b[1])/2];if(!within(loops,m[0],m[1])&&!within(loops,p[0]+(b[0]-a[0])*1e-6,p[1]+(b[1]-a[1])*1e-6))now=[];});
+        }
+        if(within(loops,line[i][0],line[i][1]))now.push(line[i]);else if(now.length>1)end();else now=[];
+      }
+      end();return parts;
+    }
+    rows=[];(lines||[]).forEach(function(l){rows=rows.concat(clip(l));});
+    // Between places alone the ground goes as they lie to each other, up to the outline and on the other side of it.
+    var ties=[];if(!rows.length&&S.T.length<2000){var had=new Set();S.T.forEach(function(t){for(var i=0;i<3;i++){var a=t[i],b=t[(i+1)%3],k=a<b?a+'_'+b:b+'_'+a;if(had.has(k))continue;had.add(k);ties=ties.concat(clip([S.P[a],S.P[b]]));}});}
+    var most=o.most||900,own=spots.filter(function(p){return within(loops,p[0],p[1]);});
+    for(i=0;i<12;i++){var less=rows.map(function(l){return thin(l,e);}),n=less.reduce(function(a,l){return a+l.length;},own.length);if(n<=most||i===11){rows=less;break;}e*=1.7;}
+    var rim=loops.map(function(l,n){
+      var out=[];l.forEach(function(a,j){
+        var b=l[(j+1)%l.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.max(1,Math.round(d/o.step)),at=cuts[n][j].slice();for(var s=0;s<k;s++)at.push([s/k]);
+        // One place where two lie closer than a hand.
+        at.sort(function(p,q){return p[0]-q[0];});var was=-1;at.forEach(function(q){if(q[0]>0&&(q[0]-was)*d<near*10||q[0]>0&&(1-q[0])*d<near*10)return;was=q[0];out.push(id(a[0]+(b[0]-a[0])*q[0],a[1]+(b[1]-a[1])*q[0],q[1]));});
+      });return out.filter(function(q,i){return q!==out[(i+out.length-1)%out.length];});
+    });
+    own.forEach(function(p){id(p[0],p[1],p[2]);});rows.concat(ties).forEach(function(l){var was=-1;l.forEach(function(p){var j=id(p[0],p[1],p[2]);if(was>=0&&was!==j)segs.push([was,j]);was=j;});});
+    return{P:P,T:cover(P,segs,rim)};
+  }
+
+  // ---- bodies ----
+  // A body out of flat cells on places: {l: [outline, holes…], up: the ground, n?: its direction}.  Triangles of
+  // the ground that lie in one plane become one face.
+  function body(P,cells){
+    function dir(l){var o=P[l[0]],a=[0,0,0];for(var i=1;i<l.length-1;i++){var p=P[l[i]],q=P[l[i+1]],u=[p[0]-o[0],p[1]-o[1],p[2]-o[2]],v=[q[0]-o[0],q[1]-o[1],q[2]-o[2]];a[0]+=u[1]*v[2]-u[2]*v[1];a[1]+=u[2]*v[0]-u[0]*v[2];a[2]+=u[0]*v[1]-u[1]*v[0];}var n=Math.hypot(a[0],a[1],a[2]);return n>0?[a[0]/n,a[1]/n,a[2]/n]:null;}
+    cells=cells.map(function(c){return{l:c.l.map(function(l){return l.filter(function(p,i){return p!==l[(i+1)%l.length];});}).filter(function(l){return l.length>2;}),up:c.up,n:c.n};}).filter(function(c){if(!c.l.length)return false;c.n=c.n||dir(c.l[0]);return!!c.n;});
+    var side1=new Map();cells.forEach(function(c,i){c.l.forEach(function(l){l.forEach(function(a,j){side1.set(a+'_'+l[(j+1)%l.length],i);});});});
+    var at=cells.map(function(){return-1;}),sets=[],size=P.reduce(function(m,p){return Math.max(m,Math.abs(p[0]),Math.abs(p[1]));},1);
+    cells.forEach(function(c,i){
+      if(at[i]>=0)return;var g=[i];at[i]=sets.length;sets.push(g);if(!c.up)return;var o=P[c.l[0][0]];
+      for(var k=0;k<g.length;k++)cells[g[k]].l.forEach(function(l){l.forEach(function(a,j){var t=side1.get(l[(j+1)%l.length]+'_'+a);if(t===undefined||at[t]>=0||!cells[t].up)return;if(cells[t].l[0].some(function(p){var q=P[p];return Math.abs((q[0]-o[0])*c.n[0]+(q[1]-o[1])*c.n[1]+(q[2]-o[2])*c.n[2])>2e-9*size;}))return;at[t]=at[i];g.push(t);});});
+    });
+    var F=[],S=[],E=[],by=new Map(),V=[],num=new Map();
+    function corner(p){var i=num.get(p);if(i===undefined){i=V.length;V.push(P[p].slice());num.set(p,i);}return i;}
+    function edge(a,b){a=corner(a);b=corner(b);var k=a<b?a+'_'+b:b+'_'+a,i=by.get(k);if(i===undefined){i=E.length;E.push({a:a,b:b});by.set(k,i);}return E[i].a===a?i+1:-i-1;}
+    function face(loops,n,o){S.push({t:'p',o:P[o].slice(),n:n});F.push({s:S.length-1,o:1,l:loops.map(function(l){return l.map(function(a,j){return edge(a,l[(j+1)%l.length]);});})});}
+    sets.forEach(function(g){
+      if(g.length===1){face(cells[g[0]].l,cells[g[0]].n,cells[g[0]].l[0][0]);return;}
+      // The rim of them all, walked round; where two loops meet in one corner they stay triangles.
+      var next=new Map(),twice=false,own=new Set(g);g.forEach(function(i){cells[i].l.forEach(function(l){l.forEach(function(a,j){var b=l[(j+1)%l.length],t=side1.get(b+'_'+a);if(own.has(t))return;if(next.has(a))twice=true;next.set(a,b);});});});
+      if(twice){g.forEach(function(i){face(cells[i].l,cells[g[0]].n,cells[i].l[0][0]);});return;}
+      var loops=[];while(next.size){var a=next.keys().next().value,l=[],p=a;while(next.has(p)){l.push(p);var q=next.get(p);next.delete(p);p=q;}loops.push(l);}
+      loops.sort(function(a,b){return Math.abs(area(b.map(function(i){return P[i];})))-Math.abs(area(a.map(function(i){return P[i];})));});face(loops,cells[g[0]].n,loops[0][0]);
+    });
+    return{at:[0,0,0],V:V,E:E,F:F,S:S,land:true};
+  }
+  // The ground as a block that goes down to the height low.
+  function block(S,low){
+    var P=S.P.map(function(p){return p.slice();}),rim=new Map(),cells=S.T.map(function(t){return{l:[t.slice()],up:true};});
+    S.T.forEach(function(t){for(var i=0;i<3;i++){var a=t[i],b=t[(i+1)%3];if(rim.has(b+'_'+a))rim.delete(b+'_'+a);else rim.set(a+'_'+b,[a,b]);}});
+    var next=new Map(),loops=[];rim.forEach(function(e){next.set(e[0],e[1]);});
+    if(next.size!==rim.size)throw new K.Refusal('경계선이 한 점에서 만나 땅을 만들지 못했습니다. 경계를 다시 골라 주세요');
+    while(next.size){var a=next.keys().next().value,l=[],p=a;while(next.has(p)){l.push(p);var q=next.get(p);next.delete(p);p=q;}loops.push(l);}
+    var foot=[];loops.forEach(function(l){
+      // Corners that lie on one straight side belong to one upright face.
+      var n=l.length,turn=[];l.forEach(function(p,i){var a=P[l[(i+n-1)%n]],b=P[p],c=P[l[(i+1)%n]],d=Math.hypot(b[0]-a[0],b[1]-a[1])*Math.hypot(c[0]-b[0],c[1]-b[1]);if(Math.abs(cross2(a,b,c))>1e-7*d)turn.push(i);});
+      if(turn.length<3)throw new K.Refusal('경계가 한 줄이라 땅을 만들지 못했습니다');
+      var low1=turn.map(function(i){P.push([P[l[i]][0],P[l[i]][1],low]);return P.length-1;});
+      turn.forEach(function(i,k){var j=turn[(k+1)%turn.length],top=[],s=i;while(true){top.push(l[s]);if(s===j)break;s=(s+1)%n;}cells.push({l:[[low1[k],low1[(k+1)%low1.length]].concat(top.reverse())]});});
+      foot.push(low1.slice().reverse());
+    });
+    foot.sort(function(a,b){return Math.abs(area(b.map(function(i){return P[i];})))-Math.abs(area(a.map(function(i){return P[i];})));});cells.push({l:foot,n:[0,0,-1]});
+    var B=body(P,cells);if(K.check(B))throw new K.Refusal('이 경계로는 땅을 만들지 못했습니다');return K.centered(B);
+  }
+
+  // ---- a solid of ground taken apart again ----
+  // {P, cells}: what looks up as triangles, everything else as it is; in the places of the drawing.
+  function open(B){
+    var at=B.at||[0,0,0],P=B.V.map(function(p){return[p[0]+at[0],p[1]+at[1],p[2]+at[2]];}),cells=[],size=0;
+    if(B.E.some(function(e){return e.c;})||B.S.some(function(s){return s.t!=='p';}))throw new K.Refusal('둥근 면이 있는 땅은 높이를 고칠 수 없습니다');
+    var key=new Map(),near=1e-6*Math.max(1,P.reduce(function(m,p){return Math.max(m,Math.abs(p[0]-P[0][0]),Math.abs(p[1]-P[0][1]));},0));function k3(p){return Math.round(p[0]/near)+','+Math.round(p[1]/near)+','+Math.round(p[2]/near);}P.forEach(function(p,i){key.set(k3([p[0]-at[0],p[1]-at[1],p[2]-at[2]]),i);});
+    B.F.forEach(function(f){
+      var s=B.S[f.s],n=f.o<0?s.n.map(function(v){return-v;}):s.n.slice(),l=f.l.map(function(r){return r.map(function(e){return e>0?B.E[e-1].a:B.E[-e-1].b;});});
+      if(n[2]<1e-6){cells.push({l:l,n:n});return;}size++;
+      if(l.length===1&&l[0].length===3){cells.push({l:l,up:true});return;}
+      // Laid flat and filled with triangles between its own corners.
+      var ids=[],flat=l.map(function(r){return r.map(function(i){ids.push(i);return ids.length-1;});});cover(ids.map(function(i){return P[i];}),[],flat).forEach(function(t){cells.push({l:[t.map(function(i){return ids[i];})],up:true});});
+    });
+    return{P:P,cells:cells};
+  }
+  function close(W){var B=body(W.P,W.cells);if(K.check(B))throw new K.Refusal('그렇게는 땅 모양이 서지 않습니다');return K.centered(B);}
+  // A new corner between a and b, in all cells that have that side.
+  function splitSide(W,a,b,p){
+    var i=W.P.length,more=[];W.P.push(p);
+    W.cells=W.cells.filter(function(c){
+      var hit=false;c.l.forEach(function(l){for(var j=0;j<l.length;j++){var q=l[(j+1)%l.length];if(l[j]===a&&q===b||l[j]===b&&q===a){hit=j;if(!c.up){l.splice(j+1,0,i);hit=false;}break;}}});
+      if(hit===false)return true;var l=c.l[0],x=l[hit],y=l[(hit+1)%3],z=l[(hit+2)%3];more.push({l:[[x,i,z]],up:true},{l:[[i,y,z]],up:true});return false;
+    });
+    W.cells=W.cells.concat(more);return i;
+  }
+  // The cell of the ground under a place; z: the one nearest to that height.
+  function under(W,x,y,z){
+    var best=-1,far=Infinity;W.cells.forEach(function(c,i){if(!c.up)return;var a=W.P[c.l[0][0]],b=W.P[c.l[0][1]],d=W.P[c.l[0][2]],n=cross2(a,b,d);if(!(n>0))return;var u=cross2(b,d,[x,y])/n,v=cross2(d,a,[x,y])/n,s=1-u-v;if(Math.min(u,v,s)<-1e-9)return;var h=u*a[2]+v*b[2]+s*d[2],e=z===undefined?-h:Math.abs(h-z);if(e<far){far=e;best=i;under.z=h;under.w=[u,v,s];}});return best;
+  }
+  // A corner of the ground at a place: one that is there (closer than near), or a new one.
+  function cornerAt(W,x,y,z,near){
+    var i=under(W,x,y,z);if(i<0)return-1;var c=W.cells[i].l[0],h=under.z,w=under.w,d=c.map(function(p){return Math.hypot(W.P[p][0]-x,W.P[p][1]-y);}),k=d.indexOf(Math.min.apply(null,d));if(d[k]<=near)return c[k];
+    for(var j=0;j<3;j++){var a=W.P[c[(j+1)%3]],b=W.P[c[(j+2)%3]],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Math.abs(cross2(a,b,[x,y]))/l<=near){var t=((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/l/l;return splitSide(W,c[(j+1)%3],c[(j+2)%3],[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);}}
+    var p=W.P.length;W.P.push([x,y,h]);W.cells.splice(i,1);W.cells.push({l:[[c[0],c[1],p]],up:true},{l:[[c[1],c[2],p]],up:true},{l:[[c[2],c[0],p]],up:true});return p;
+  }
+  // The place x, y brought to the height `to`; what lies round it as far as r goes along, less and less.
+  // o: {r, near, low: no lower than that}
+  function lifted(B,x,y,z,to,o){
+    var W=open(B),r=o.r||0,c=cornerAt(W,x,y,z,o.near);if(c<0)throw new K.Refusal('땅 위를 눌러 주세요');
+    var p=W.P[c],d=to-p[2],ring=0;if(r>o.near*4){
+      // Enough corners in the round for a soft slope.
+      for(ring=1;ring<=4;ring++){var q=ring/4*r,n=ring===4?16:6+ring*2;for(var i=0;i<n;i++){var a=(i+ring%2/2)*2*Math.PI/n;cornerAt(W,p[0]+q*Math.cos(a),p[1]+q*Math.sin(a),undefined,Math.max(o.near,r*0.04));}}
+      W=turned(W,p[0],p[1],r*1.6);
+    }
+    var up=new Set();W.cells.forEach(function(e){if(e.up)e.l[0].forEach(function(i){up.add(i);});});
+    up.forEach(function(i){var q=W.P[i],e=Math.hypot(q[0]-p[0],q[1]-p[1]),k=i===c?1:r>0&&e<r?0.5+0.5*Math.cos(Math.PI*e/r):0;if(k>0){q=W.P[i]=q.slice();q[2]+=d*k;if(o.low!==undefined&&q[2]<o.low)throw new K.Refusal('땅의 밑면보다 낮게는 내릴 수 없습니다');}});
+    return close(W);
+  }
+  // The triangles near a place made as good as they can be; steps and breaks of the ground stay.
+  function turned(W,x,y,r){
+    var by=new Map(),row=[],go=0;W.cells.forEach(function(c){if(!c.up)return;c.l[0].forEach(function(a,i){by.set(a+'_'+c.l[0][(i+1)%3],c);});});
+    by.forEach(function(c,k){var s=k.split('_').map(Number),a=W.P[s[0]],b=W.P[s[1]];if(s[0]<s[1]&&Math.hypot((a[0]+b[0])/2-x,(a[1]+b[1])/2-y)<r)row.push(s);});
+    while(row.length&&go++<20000){
+      var s=row.pop(),a=s[0],b=s[1],c=by.get(a+'_'+b),d=by.get(b+'_'+a);if(!c||!d)continue;var p=c.l[0].filter(function(i){return i!==a&&i!==b;})[0],q=d.l[0].filter(function(i){return i!==a&&i!==b;})[0],A=W.P[a],Bb=W.P[b],C=W.P[p],D=W.P[q];
+      if(!(cross2(C,A,D)>0&&cross2(D,Bb,C)>0)||!inCircle(A,Bb,C,D))continue;
+      // Only where the four lie nearly in one plane: a ridge is not to be cut.
+      var n=cross2(A,Bb,C),h=A[2]+(cross2(C,A,D)/n)*(Bb[2]-A[2])+(cross2(A,Bb,D)/n)*(C[2]-A[2]);if(Math.abs(h-D[2])>0.02*Math.hypot(D[0]-A[0],D[1]-A[1]))continue;
+      [[a,b],[b,a],[b,p],[p,a],[a,q],[q,b]].forEach(function(e){by.delete(e[0]+'_'+e[1]);});c.l=[[p,a,q]];d.l=[[q,b,p]];[c,d].forEach(function(t){t.l[0].forEach(function(i,k){by.set(i+'_'+t.l[0][(k+1)%3],t);});});row.push([b,p],[p,a],[a,q],[q,b]);
+    }
+    return W;
+  }
+  // What looks up of a solid, as a surface: for heights, lines of one height and drawings.
+  function top(B){var W=open(B);return{P:W.P,T:W.cells.filter(function(c){return c.up;}).map(function(c){return c.l[0];})};}
+
+  // ---- lines of one height ----
+  // [{z, p: [[x, y], …]}] of a surface, every `step` from the height 0 on.
+  function contours(S,step,zero){
+    var out=[],by=new Map();zero=zero||0;
+    S.T.forEach(function(t){
+      var p=t.map(function(i){return S.P[i];}),lo=Math.min(p[0][2],p[1][2],p[2][2]),hi=Math.max(p[0][2],p[1][2],p[2][2]);
+      for(var n=Math.ceil((lo-zero)/step-1e-9);n*step+zero<=hi+1e-9*step;n++){
+        // A hair higher: a corner that lies on the line is on one side of it.
+        var z=n*step+zero+1e-6*step,c=[];for(var i=0;i<3;i++){var a=p[i],b=p[(i+1)%3];if(a[2]<z===b[2]<z)continue;var k=(z-a[2])/(b[2]-a[2]),u=t[i],v=t[(i+1)%3];c.push({k:u<v?u+'_'+v:v+'_'+u,p:[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]});}
+        if(c.length===2){var l=by.get(n);if(!l)by.set(n,l=[]);l.push(c);}
+      }
+    });
+    by.forEach(function(l,n){
+      var ends=new Map();l.forEach(function(s){s.forEach(function(e){var q=ends.get(e.k);if(!q)ends.set(e.k,q=[]);q.push(s);});});var used=new Set();
+      function walk(s,e){var row=[e.p];while(s&&!used.has(s)){used.add(s);var f=s[0].k===e.k?s[1]:s[0];row.push(f.p);e=f;s=ends.get(e.k).filter(function(q){return!used.has(q);})[0];}return row;}
+      l.forEach(function(s){[0,1].forEach(function(i){if(!used.has(s)&&ends.get(s[i].k).length===1)out.push({z:n*step+zero,p:walk(s,s[i])});});});l.forEach(function(s){if(!used.has(s)){var r=walk(s,s[0]);out.push({z:n*step+zero,p:r,closed:true});}});
+    });
+    return out;
+  }
+
+  // ---- a level place in the ground ----
+  // An outline as far out as d; null when it would fall over itself.
+  function wider(l,d){
+    var n=l.length,o=[];for(var i=0;i<n;i++){
+      var a=l[(i+n-1)%n],b=l[i],c=l[(i+1)%n],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],p=Math.hypot(u[0],u[1]),q=Math.hypot(v[0],v[1]),m=[u[1]/p,-u[0]/p],w=[v[1]/q,-v[0]/q],k=1+m[0]*w[0]+m[1]*w[1];if(k<0.05)return null;o.push([b[0]+(m[0]+w[0])*d/k,b[1]+(m[1]+w[1])*d/k]);
+    }
+    if(!(area(o)>area(l))===d>0)return null;
+    for(i=0;i<n;i++){var e=[o[(i+1)%n][0]-o[i][0],o[(i+1)%n][1]-o[i][1]],f=[l[(i+1)%n][0]-l[i][0],l[(i+1)%n][1]-l[i][1]];if(!(e[0]*f[0]+e[1]*f[1]>0))return null;for(var j=i+2;j<n;j++)if((j+1)%n!==i&&crossing(o[i],o[(i+1)%n],o[j],o[(j+1)%n]))return null;}
+    return o;
+  }
+  // The block between an outline at the height z and the one it has grown to at the height t.
+  function funnel(l,z,t,slope){
+    var d=Math.abs(t-z)*slope,far=slope>0?wider(l,d):l.map(function(p){return p.slice();});if(!far)return null;
+    var n=l.length,V=l.map(function(p){return[p[0],p[1],z];}).concat(far.map(function(p){return[p[0],p[1],t];})),F=[],up=t>z,i;
+    function row(a){return Array.from({length:n},function(q,i){return a+i;});}
+    F.push(up?row(0).reverse():row(0),up?row(n):row(n).reverse());for(i=0;i<n;i++){var j=(i+1)%n;F.push(up?[i,j,n+j,n+i]:[n+i,n+j,j,i]);}
+    var B=body(V,F.map(function(f){return{l:[f]};}));if(K.check(B))return null;delete B.land;return K.centered(B);
+  }
+  // Of a body what stands over the foot of the ground.
+  function kept(B,f,lo,hi){
+    var out=null;B.F.forEach(function(q,i){
+      var s=B.S[q.s],k=q.o<0?-1:1;if(s.t!=='p'||s.n[2]*k>-0.999||s.o[2]+B.at[2]>lo+1e-6*(hi-lo+1))return;
+      var part=K.boolean(f,K.prism(K.flatOf(B,i),-(hi-lo)*1.01-1),'intersect');if(part)out=out?K.boolean(out,part,'union'):part;
+    });return out;
+  }
+  // The ground levelled to the height z inside an outline: what is higher is dug off, what is lower filled
+  // up, with sides that go 1 up on `cut` and `fill` out.  {B, cut, fill: the volumes, plain: without slopes}
+  function levelled(B,l,z,o){
+    var b=K.bounds(B),at=B.at,lo=b[2]+at[2],hi=b[5]+at[2],room=Math.max(1,(hi-lo)*0.01),plain=false,v0=K.volume(B),out={cut:0,fill:0},R=B;
+    if(area(l)<0)l=l.slice().reverse();if(z<=lo+room*0.5)throw new K.Refusal('땅의 밑면보다 낮습니다. 땅을 만들 때 두께를 더 주세요');
+    function make(t,s){var q=funnel(l,z,t,s);if(!q&&s>0){plain=true;q=funnel(l,z,t,0);}return q;}
+    if(o.fill!==null&&z>lo){
+      var f=make(lo,o.fill||0);
+      // It goes no farther than the site does.
+      if(f)f=kept(B,f,lo,Math.max(hi,z));if(f){var u=K.boolean(R,f,'union');if(u){out.fill=Math.max(0,K.volume(u)-v0);R=u;}}
+    }
+    if(o.cut!==null&&hi>z){var c=make(hi+room,o.cut||0),v1=K.volume(R),w=c&&K.boolean(R,c,'subtract');if(c&&!w)throw new K.Refusal('땅이 모두 없어집니다');if(w){out.cut=Math.max(0,v1-K.volume(w));R=w;}}
+    R.land=true;out.B=R;out.plain=plain;return out;
+  }
+
+  // ---- heights out of words ----
+  // What a word tells about the ground, in metres: {v, k: 'EL' | 'FL' | '+' | ''}, or null.
+  function told(t){
+    var m=/^[\s(▽▼△▲◇◆●·*]*(E\s*\.?\s*L|G\s*\.?\s*L|F\s*\.?\s*L|D\s*\.?\s*L|LEVEL|LEV|LV|H)?\s*\.?\s*[:=]?\s*([+±-]?)\s*(\d{1,4}\.\d{1,3})\s*(M|m)?[\s)]*$/.exec(String(t));if(!m||m[4]&&!m[1])return null;
+    var k=(m[1]||'').replace(/[\s.]/g,'').toUpperCase(),v=Number(m[3])*(m[2]==='-'?-1:1);return{v:v,k:/^E/.test(k)?'EL':/^F/.test(k)?'FL':/^G/.test(k)?'GL':k?'EL':m[2]?'+':''};
+  }
+  // 'GL±0 = EL+16.20': how high the ground floor or the ground lies, in metres.
+  function zero(t){var m=/(?:G\s*\.?\s*L|F\s*\.?\s*L|S\s*\.?\s*L|1\s*층|1\s*F)?[^=\d]{0,6}[±+]?\s*0(?:\.0+)?\s*[)]?\s*[=:(]\s*E\s*\.?\s*L\s*\.?\s*[:=]?\s*\+?\s*(\d{1,4}(?:\.\d{1,3})?)/i.exec(String(t));return m?Number(m[1]):null;}
+  // Of a crowd of numbers those that can be heights of one ground: marks the others with off.
+  // spots: [{x, y, v}], k: units of the drawing in a metre.
+  function sift(l,k){
+    if(l.length<4)return l;var v=l.map(function(q){return q.v;}).sort(function(a,b){return a-b;}),mid=v[v.length>>1];
+    l.forEach(function(q){
+      q.off=Math.abs(q.v-mid)>60;if(q.off)return;
+      var d=l.filter(function(o){return o!==q&&Math.abs(o.v-mid)<=60;}).map(function(o){return[Math.hypot(o.x-q.x,o.y-q.y)/k,o.v];}).sort(function(a,b){return a[0]-b[0];}).slice(0,6);if(d.length<3)return;
+      // Steeper than a wall of earth to nearly all of its neighbours: a roof, or a size.
+      var bad=d.filter(function(o){return Math.abs(o[1]-q.v)>2.5+1.2*o[0];}).length;q.off=bad>=Math.ceil(d.length*0.7);
+    });
+    return l;
+  }
+  // Lines of one height without a number get it from the spots beside them.  From one spot to the next, one
+  // line is crossed for every step of the height; and where every fifth line is drawn heavier, the first heavy
+  // one on the way from a spot tells whether it goes up or down.  lines: [{p: [[x, y], …], v?: metres, five}],
+  // spots: [{x, y, v}], k: units of the drawing in a metre.  {n: how many got one, step}
+  function heightsOf(lines,spots,k,steps){
+    var on=spots.filter(function(s){return!s.off;}),bare=lines.filter(function(l){return l.v===undefined;}),best=null,e=1e-6,heavy=lines.some(function(l){return l.five;});if(!on.length||!bare.length)return{n:0};
+    var box=lines.map(function(l){var b=[Infinity,Infinity,-Infinity,-Infinity];l.p.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});return b;});
+    // The lines on the way from a to b: [[how far, number]]; one that is crossed there and back was only touched.
+    function hits(a,b){
+      var out=[],x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y),d=Math.hypot(b.x-a.x,b.y-a.y);
+      lines.forEach(function(l,i){var q=box[i];if(q[0]>x1||q[2]<x0||q[1]>y1||q[3]<y0)return;for(var j=1;j<l.p.length;j++){var c=crossing([a.x,a.y],[b.x,b.y],l.p[j-1],l.p[j]);if(c)out.push([c[0]*d,i]);}});
+      out.sort(function(p,q){return p[0]-q[0];});var row=[];out.forEach(function(q){if(row.length&&row[row.length-1][1]===q[1])row.pop();else row.push(q);});return row;
+    }
+    function fifth(v,d){return Math.abs(v/d/5-Math.round(v/d/5))<e;}
+    function fits(i,v,d){return lines[i].v!==undefined?Math.abs(lines[i].v-v)<e:!heavy||!!lines[i].five===fifth(v,d);}
+    var pairs=[],rays=[];on.forEach(function(a,i){
+      on.map(function(b,j){return[Math.hypot(a.x-b.x,a.y-b.y),j];}).filter(function(q){return q[1]>i&&q[0]>0;}).sort(function(p,q){return p[0]-q[0];}).slice(0,14).forEach(function(q){var b=on[q[1]];pairs.push({a:a.v,b:b.v,l:hits(a,b),d:q[0]});});
+      if(heavy)for(var n=0;n<24;n++){var w=n*Math.PI/12+0.07;rays.push({a:a.v,l:hits(a,{x:a.x+Math.cos(w)*120*k,y:a.y+Math.sin(w)*120*k})});}
+    });
+    (steps||[1,0.5,2,5]).forEach(function(d){
+      var votes=lines.map(function(){return new Map();}),good=0,all=0;function add(i,v,w){var m=votes[i];v=Math.round(v*1e6)/1e6;m.set(v,(m.get(v)||0)+w);}
+      pairs.forEach(function(q){
+        var a=q.a,b=q.b,l=q.l,lo=Math.min(a,b),hi=Math.max(a,b),want=[];if(!l.length&&hi-lo<d)return;all++;for(var n=Math.ceil(lo/d-e);n*d<=hi+e;n++)want.push(n*d);if(a>b)want.reverse();
+        if(l.length!==want.length||!l.length||new Set(l.map(function(p){return p[1];})).size!==l.length||!l.every(function(p,n){return fits(p[1],want[n],d);}))return;good++;
+        l.forEach(function(p,n){add(p[1],want[n],(heavy&&l.length>2?3:1)/(1+q.d/k/30));});
+      });
+      rays.forEach(function(q){
+        [1,-1].forEach(function(way){
+          var v=way>0?Math.ceil(q.a/d-e)*d:Math.floor(q.a/d+e)*d,sure=-1;
+          for(var i=0;i<q.l.length;i++){if(!fits(q.l[i][1],v+way*i*d,d))break;if(lines[q.l[i][1]].five||lines[q.l[i][1]].v!==undefined)sure=i;}
+          // The other way would do as well: that tells nothing.
+          if(sure<0)return;var o=way>0?Math.floor(q.a/d+e)*d:Math.ceil(q.a/d-e)*d,both=true;for(i=0;i<=sure;i++)if(!fits(q.l[i][1],o-way*i*d,d))both=false;if(both)return;
+          for(i=0;i<=sure;i++)add(q.l[i][1],v+way*i*d,1/(1+q.l[i][0]/k/20));
+        });
+      });
+      var set=votes.map(function(m,i){var t=0,top,w=0;m.forEach(function(n,v){t+=n;if(n>w){w=n;top=v;}});return w>0.6*t&&(!heavy||w>0.3)?top:undefined;}),n=set.filter(function(v){return v!==undefined;}).length;
+      var score=n/lines.length+(all?good/all:0);if(!best||score>best.score*1.15)best={score:score,d:d,set:set};
+    });
+    var val=lines.map(function(l,i){return l.v!==undefined?l.v:best.set[i];}),d=best.d,row=pairs.concat(rays);
+    // Two lines that follow each other closely are a step apart, or alike; who does not fit to the others is wrong.
+    function weed(){
+      for(var go=0;go<lines.length;go++){
+        var no=lines.map(function(){return 0;}),ok=no.slice(),worst=-1;
+        row.forEach(function(q){for(var i=1;i<q.l.length;i++){var a=q.l[i-1],b=q.l[i],x=val[a[1]],y=val[b[1]];if(a[1]===b[1]||x===undefined||y===undefined||b[0]-a[0]>25*k*d)continue;var o=Math.abs(x-y)>d+e?no:ok;o[a[1]]++;o[b[1]]++;}});
+        no.forEach(function(n,i){if(n>ok[i]&&lines[i].v===undefined&&(worst<0||n/(1+ok[i])>no[worst]/(1+ok[worst])))worst=i;});if(worst<0)return;val[worst]=undefined;
+      }
+    }
+    weed();
+    // Between two that are told, those that are crossed in a row follow.
+    for(var go=0;go<5;go++){
+      var more=0,votes=new Map();row.forEach(function(q){
+        var l=q.l;for(var i=0;i<l.length;i++){if(val[l[i][1]]===undefined)continue;for(var j=i+1;j<l.length&&val[l[j][1]]===undefined;j++);if(j>=l.length)break;var n=j-i,a=val[l[i][1]],b=val[l[j][1]];
+          if(n>1&&Math.abs(Math.abs(a-b)-n*d)<e){for(var s=1,ok=true;s<n;s++)if(!fits(l[i+s][1],a+(b-a)*s/n,d))ok=false;if(ok)for(s=1;s<n;s++){var m=votes.get(l[i+s][1]),v=Math.round((a+(b-a)*s/n)*1e6)/1e6;if(!m)votes.set(l[i+s][1],m=new Map());m.set(v,(m.get(v)||0)+1);}}}
+      });
+      votes.forEach(function(m,i){var t=0,w=0,v;m.forEach(function(n,x){t+=n;if(n>w){w=n;v=x;}});if(w>0.7*t){val[i]=v;more++;}});if(!more)break;weed();
+    }
+    var n=0;lines.forEach(function(l,i){if(l.v===undefined&&val[i]!==undefined){l.v=Math.round(val[i]*1e6)/1e6;l.said=true;n++;}});return{n:n,step:d};
+  }
+
+  window.cblLandV1={cover:cover,surface:surface,reader:reader,ground:ground,block:block,open:open,top:top,lifted:lifted,contours:contours,levelled:levelled,wider:wider,funnel:funnel,told:told,zero:zero,sift:sift,heightsOf:heightsOf,area:area,inside:inside,thin:thin,hull:hull,clean:clean};
 })();
 </script>
 <script id="CBL_EDIT_GEOMETRY_V2_SCRIPT">
@@ -49215,11 +49682,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     edit(set,function(){if(o.color)cblSetObjectColorV1(set,o.color);gs.forEach(function(g){if(g.first)[].concat.apply(o.info||[],((o.notes||[]).filter(function(q){return g.pieces.indexOf(q.s)>=0;}).map(function(q){return q.info;}))).forEach(function(q){window.cblInfoV1.put(g.first,q[0],q[1]);});});});
     setSel(o.keep?sel.filter(function(s){return shapes.indexOf(s)>=0;}):set);return n;
   }
-  var RUN3={BOX:box3,CYL:cylinder3,CONE:cone3,SPHERE:sphere3,WE:wedge3,TOR:torus3,PYR:pyramid3,EXT:extrude3,REV:revolve3,UNI:union3,SU:subtract3,IN:intersect3,SL:slice3,'3M':lift3,'3R':turn3,MASSPROP:mass3,'3DO':open3d,PP:pull3d,INFO:info3,QT:table3,WALL:part3d('wall'),COLUMN:part3d('column'),BEAM:part3d('beam'),SLAB:part3d('slab'),DOOR:part3d('hole'),STAIR:part3d('stair'),ROOF:part3d('roof'),RISE:part3d('rise'),AM:function*(){var no=flatOnly();if(no)return no;setTimeout(function(){window.cblAuto3dV1.run();},0);return null;},SHEETS:part3d('sheets'),DRAFT:part3d('draft')};
-  Object.assign(NAMES,{BOX:'상자',CYL:'원통',CONE:'원뿔',SPHERE:'구',WE:'쐐기',TOR:'도넛',PYR:'각뿔',EXT:'돌출',REV:'회전체',UNI:'합치기',SU:'빼기',IN:'겹친 곳',SL:'솔리드 자르기','3M':'높이 바꾸기','3R':'세우기·눕히기',MASSPROP:'부피','3DO':'3D 보기',PP:'밀고 당기기',INFO:'정보 입력',QT:'물량표',WALL:'벽',COLUMN:'기둥',BEAM:'보',SLAB:'슬래브',DOOR:'오픈구',STAIR:'계단',ROOF:'지붕',RISE:'도면 세우기',AM:'자동 모델링',SHEETS:'도면 놓기',DRAFT:'도면 뽑기'});
+  var RUN3={BOX:box3,CYL:cylinder3,CONE:cone3,SPHERE:sphere3,WE:wedge3,TOR:torus3,PYR:pyramid3,EXT:extrude3,REV:revolve3,UNI:union3,SU:subtract3,IN:intersect3,SL:slice3,'3M':lift3,'3R':turn3,MASSPROP:mass3,'3DO':open3d,PP:pull3d,INFO:info3,QT:table3,WALL:part3d('wall'),COLUMN:part3d('column'),BEAM:part3d('beam'),SLAB:part3d('slab'),DOOR:part3d('hole'),STAIR:part3d('stair'),ROOF:part3d('roof'),RISE:part3d('rise'),AM:function*(){var no=flatOnly();if(no)return no;setTimeout(function(){window.cblAuto3dV1.run();},0);return null;},SHEETS:part3d('sheets'),DRAFT:part3d('draft'),LAND:part3d('land')};
+  Object.assign(NAMES,{BOX:'상자',CYL:'원통',CONE:'원뿔',SPHERE:'구',WE:'쐐기',TOR:'도넛',PYR:'각뿔',EXT:'돌출',REV:'회전체',UNI:'합치기',SU:'빼기',IN:'겹친 곳',SL:'솔리드 자르기','3M':'높이 바꾸기','3R':'세우기·눕히기',MASSPROP:'부피','3DO':'3D 보기',PP:'밀고 당기기',INFO:'정보 입력',QT:'물량표',WALL:'벽',COLUMN:'기둥',BEAM:'보',SLAB:'슬래브',DOOR:'오픈구',STAIR:'계단',ROOF:'지붕',RISE:'도면 세우기',AM:'자동 모델링',SHEETS:'도면 놓기',DRAFT:'도면 뽑기',LAND:'대지'});
   Object.assign(ALIAS,{BOX:'BOX',CYL:'CYL',CYLINDER:'CYL',CONE:'CONE',SPHERE:'SPHERE',WE:'WE',WEDGE:'WE',TOR:'TOR',TORUS:'TOR',PYR:'PYR',PYRAMID:'PYR',EXT:'EXT',EXTRUDE:'EXT',REV:'REV',REVOLVE:'REV',UNI:'UNI',UNION:'UNI',SU:'SU',SUBTRACT:'SU',IN:'IN',INTERSECT:'IN',SL:'SL',SLICE:'SL',
-    '3M':'3M','3DMOVE':'3M','3R':'3R','3DROTATE':'3R',ROTATE3D:'3R',MASSPROP:'MASSPROP','3DO':'3DO','3DORBIT':'3DO','3D':'3DO',VOL:'MASSPROP',PP:'PP',PRESSPULL:'PP',PUSHPULL:'PP',INFO:'INFO',QT:'QT',QTO:'QT',WALL:'WALL',COLUMN:'COLUMN',BEAM:'BEAM',SLAB:'SLAB',DOOR:'DOOR',OPENING:'DOOR',WINDOW:'DOOR',STAIR:'STAIR',ROOF:'ROOF',RISE:'RISE',AM:'AM',AUTOMODEL:'AM',SHEETS:'SHEETS',DRAFT:'DRAFT',FLATSHOT:'DRAFT',VIEWBASE:'DRAFT'});
-  var TOOL3={BOX:'solidbox',CYL:'solidcylinder',CONE:'solidcone',SPHERE:'solidsphere',WE:'solidwedge',TOR:'solidtorus',PYR:'solidpyramid',EXT:'solidextrude',REV:'solidrevolve',UNI:'solidunion',SU:'solidsubtract',IN:'solidintersect',SL:'solidslice','3M':'solidlift','3R':'solidturn',MASSPROP:'solidvolume','3DO':'view3d',PP:'solidpull',INFO:'solidinfo',QT:'solidtable',WALL:'mass-wall',COLUMN:'mass-column',RISE:'solidextrude',AM:'mass-auto',SHEETS:'sheets3d',DRAFT:'draft3d',BEAM:'mass-beam',SLAB:'mass-slab',DOOR:'mass-door',STAIR:'mass-stair',ROOF:'mass-roof'};
+    '3M':'3M','3DMOVE':'3M','3R':'3R','3DROTATE':'3R',ROTATE3D:'3R',MASSPROP:'MASSPROP','3DO':'3DO','3DORBIT':'3DO','3D':'3DO',VOL:'MASSPROP',PP:'PP',PRESSPULL:'PP',PUSHPULL:'PP',INFO:'INFO',QT:'QT',QTO:'QT',WALL:'WALL',COLUMN:'COLUMN',BEAM:'BEAM',SLAB:'SLAB',DOOR:'DOOR',OPENING:'DOOR',WINDOW:'DOOR',STAIR:'STAIR',ROOF:'ROOF',RISE:'RISE',AM:'AM',AUTOMODEL:'AM',SHEETS:'SHEETS',DRAFT:'DRAFT',FLATSHOT:'DRAFT',VIEWBASE:'DRAFT',LAND:'LAND',TERRAIN:'LAND',TOPO:'LAND'});
+  var TOOL3={BOX:'solidbox',CYL:'solidcylinder',CONE:'solidcone',SPHERE:'solidsphere',WE:'solidwedge',TOR:'solidtorus',PYR:'solidpyramid',EXT:'solidextrude',REV:'solidrevolve',UNI:'solidunion',SU:'solidsubtract',IN:'solidintersect',SL:'solidslice','3M':'solidlift','3R':'solidturn',MASSPROP:'solidvolume','3DO':'view3d',PP:'solidpull',INFO:'solidinfo',QT:'solidtable',WALL:'mass-wall',COLUMN:'mass-column',RISE:'solidextrude',AM:'mass-auto',SHEETS:'sheets3d',DRAFT:'draft3d',LAND:'land3d',BEAM:'mass-beam',SLAB:'mass-slab',DOOR:'mass-door',STAIR:'mass-stair',ROOF:'mass-roof'};
   Object.assign(TOOL,TOOL3);
 
   var RUN={M:move,CO:copy,RO:rotate,SC:scale,MI:mirror,S:stretch,AR:array,O:offset,TR:function(){return trimExtend('trim');},EX:function(){return trimExtend('extend');},
@@ -49351,11 +49818,12 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
 // CBL_SHEETS_3D_V1: the plans, elevations and sections of a drawing put where they belong in space.
 // They stay flat drawings in the model; a place says which part of the model it is and where that
 // part stands.  Kept as a text on a layer that is off, so that every DWG program keeps it:
+// A site plan (배치) is kept the same way; it may lie turned, and is told apart from the drawings of a building.
 //   CBL3D {"k": kind, "n": name, "b": [x1, y1, x2, y2], "p": base point, "o": where that is, "x", "y"}
 (function(){
   'use strict';
   var G=window.cblGeomV2,LAYER='3D_도면놓기',SIGN='CBL3D ',OWN='3D도면_';
-  var KINDS=['평면','정면','배면','좌측','우측','단면'];
+  var KINDS=['평면','정면','배면','좌측','우측','단면'],SITE='배치';
   // Which way right and up on the paper are.  Seen from the front (-y), the back, the left (-x), the right.
   var WAY={평면:[[1,0,0],[0,1,0]],정면:[[1,0,0],[0,0,1]],배면:[[-1,0,0],[0,0,1]],좌측:[[0,-1,0],[0,0,1]],우측:[[0,1,0],[0,0,1]],단면:[[1,0,0],[0,0,1]]};
   function mm(){var u='mm';try{u=String(UNITS||'mm');}catch(e){}return 1/({mm:1,cm:10,m:1000}[u]||1);}
@@ -49375,6 +49843,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var ks=new Set();shapes.forEach(function(s){if(s&&s.cblOwnerTypeV1==='DIMENSION'&&ids.has(Number(s.layId)))ks.add(cblBlockKeyV1(s));});if(ks.size)l=l.filter(function(s){return!(s&&s.cblOwnerTypeV1==='DIMENSION'&&ks.has(cblBlockKeyV1(s)));});}
     return(whole={g:g,a:shapes,n:shapes.length,k:k,l:l.concat(g)}).l;
   }
+  // All of that without the site plan: it shows the ground floors of every building and is no plan of this one.
+  function mine(){
+    var l=all();places();if(!kept.site.length)return l;var h=kept.mine;if(h&&h.a===l&&h.n===l.length)return h.l;
+    h=kept.mine={a:l,n:l.length,l:l.filter(function(s){if(!s||s.cblSolidV1)return true;var q=placeOf(s);return!q||q.k!==SITE;})};return h.l;
+  }
   function layerOf(s){if(s.cblGhostV1)return s.cblGhostV1;try{return cblSelectionLayerV1(s)||null;}catch(e){return null;}}
 
   var WALL=/벽|조적|블[록럭]|wal|brick|masonry|(^|[^a-z])(bw|cw|blk|block)([^a-z]|$)/i,FRAME=/기둥|골조|구조|콘크리트|(^|[^a-z])(con|conc|rc|col|cols|columns?|str)([^a-z]|$)/i;
@@ -49388,7 +49861,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   var kept=null;
   function read(s){
     if(s.type!=='text'||typeof s.text!=='string'||s.text.slice(0,SIGN.length)!==SIGN)return null;
-    try{var t=s.text.slice(SIGN.length),q=JSON.parse(t.charAt(0)==='{'?t:'{'+t+'}');if(KINDS.indexOf(q.k)<0||![q.b,q.p,q.o,q.x,q.y].every(function(l){return Array.isArray(l)&&l.every(function(v){return typeof v==='number'&&isFinite(v);});})||q.b.length!==4||q.p.length<2||q.o.length!==3||q.x.length!==3||q.y.length!==3)return null;return Object.assign(q,{s:s,up:Math.abs(q.y[2])>0.5});}
+    try{var t=s.text.slice(SIGN.length),q=JSON.parse(t.charAt(0)==='{'?t:'{'+t+'}');if(KINDS.indexOf(q.k)<0&&q.k!==SITE||![q.b,q.p,q.o,q.x,q.y].every(function(l){return Array.isArray(l)&&l.every(function(v){return typeof v==='number'&&isFinite(v);});})||q.b.length!==4||q.p.length<2||q.o.length!==3||q.x.length!==3||q.y.length!==3)return null;return Object.assign(q,{s:s,up:Math.abs(q.y[2])>0.5});}
     catch(e){return null;}
   }
   // A number for all that is drawn, the solids aside.
@@ -49406,8 +49879,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var m=mark();if(kept&&kept.m===m&&kept.a===shapes&&kept.n===shapes.length)return kept.l;
     // Solids that come and go change nothing here: what was found out about a big drawing is kept.
     var g=window.cblXrefV1&&window.cblXrefV1.ghosts?window.cblXrefV1.ghosts():null,sum=drawnSum();if(kept&&kept.sum===sum&&kept.g===g){kept.m=m;kept.a=shapes;kept.n=shapes.length;return kept.l;}
-    var l=[];shapes.forEach(function(s){var q=isText(s)&&read(s);if(q){q.i=l.length;l.push(q);}});kept={m:m,a:shapes,n:shapes.length,g:g,sum:sum,l:l,of:new WeakMap()};return l;
+    var l=[],e=[];shapes.forEach(function(s){var q=isText(s)&&read(s),t=q&&q.k===SITE?e:l;if(q){q.i=t.length;t.push(q);}});kept={m:m,a:shapes,n:shapes.length,g:g,sum:sum,l:l,site:e,of:new WeakMap()};return l;
   }
+  function sites(){places();return kept.site;}
   function spotOf(q,x,y){var a=x-q.p[0],b=y-q.p[1];return[q.o[0]+q.x[0]*a+q.y[0]*b,q.o[1]+q.x[1]*a+q.y[1]*b,q.o[2]+q.x[2]*a+q.y[2]*b];}
   // The place on the paper of a point in space, seen along the paper's normal.
   function paperOf(q,p){var a=p[0]-q.o[0],b=p[1]-q.o[1],c=p[2]-q.o[2];return[q.p[0]+a*q.x[0]+b*q.x[1]+c*q.x[2],q.p[1]+a*q.y[0]+b*q.y[1]+c*q.y[2]];}
@@ -49419,7 +49893,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // The place that an object of the model belongs to, or null.
   function placeOf(s){
-    var l=places();if(!l.length)return null;if(kept.of.has(s))return kept.of.get(s);
+    var l=places();if(kept.site.length)l=l.concat(kept.site);if(!l.length)return null;if(kept.of.has(s))return kept.of.get(s);
     var e=endsOf(s),q=e&&l.filter(function(q){return within(q.b,e[0][0],e[0][1])&&within(q.b,e[1][0],e[1][1]);})[0]||null;kept.of.set(s,q);return q;
   }
 
@@ -49429,7 +49903,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // What is neither placed nor drawn near the ground plan: notes, tables and drawings left out.
   function away(s){
-    if(api.others)return false;var on=placeOf(s);if(on)return covered(on);var g=kept.near;
+    if(api.others)return false;var on=placeOf(s);if(on)return covered(on);if(!kept.l.length)return false;var g=kept.near;
     if(g===undefined){var q=kept.l.filter(function(q){return!q.up&&q.o[0]===q.p[0]&&q.o[1]===q.p[1];})[0],w=q&&0.5*Math.max(q.b[2]-q.b[0],q.b[3]-q.b[1]);g=kept.near=q?[q.b[0]-w,q.b[1]-w,q.b[2]+w,q.b[3]+w]:null;}
     // Nor what is larger than all of the plan: the border of its sheet.
     var e=endsOf(s);return!g||!e||!within(g,e[0][0],e[0][1])||!within(g,e[1][0],e[1][1])||Math.max(e[1][0]-e[0][0],e[0][0]-e[1][0])>0.6*(g[2]-g[0])||Math.abs(e[1][1]-e[0][1])>0.6*(g[3]-g[1]);
@@ -49516,7 +49990,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     var cells=new Map(),K=2097152,c=size*1.2,own=null,last=-1;
     function put(x,y){var k=Math.floor(x/c+1e6)*K+Math.floor(y/c+1e6);if(k===last)return;last=k;own.push(k);}
     function lay(){for(var i=0;i<own.length;i++)cells.set(own[i],-1);}
-    (pool.length?pool:all()).forEach(function(s){
+    (pool.length?pool:mine()).forEach(function(s){
       if(!s||s.cblHiddenV1||s.type==='blockref'||s.cblSolidV1||s.cblViewV1||skip&&skip(s)||!shown(s))return;var e=endsOf(s);if(!e||!isFinite(e[0][0]+e[0][1]+e[1][0]+e[1][1])||near&&!near(e))return;
       own=memo&&memo.get(s);if(own){lay();return;}own=[];last=-1;if(memo)memo.set(s,own);
       if(isText(s)){if(s.text&&s.text.slice(0,SIGN.length)===SIGN)return;var t=plain(s),z=Number(s.size)||size,w=Math.min(60,t.length)*z*0.8;for(var i=0;i<=w;i+=c)put(e[0][0]+i,e[0][1]);lay();return;}
@@ -49590,9 +50064,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // drawing that says nowhere what it is.
   var asides=[];
   function scan(){
-    var m=mark();if(found&&found.m===m&&found.a===all())return found.l;asides=[];
+    var m=mark();if(found&&found.m===m&&found.a===mine())return found.l;asides=[];
     // What came from another file is looked at by itself; without a title the name of the file tells.
-    var files=new Map(),out=[],un=[];all().forEach(function(s){var k=s&&s.cblFileV1||'';if(!files.has(k))files.set(k,[]);files.get(k).push(s);});
+    var files=new Map(),out=[],un=[];mine().forEach(function(s){var k=s&&s.cblFileV1||'';if(!files.has(k))files.set(k,[]);files.get(k).push(s);});
     files.forEach(function(l,n){
       pool=l;var o=[];try{o=scanPool();}finally{pool=[];}
       if(!o.length&&n){
@@ -49618,7 +50092,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     });
     out.forEach(function(q){if(q.w){q.k=q.w;delete q.w;}});
     out.sort(function(a,b){return KINDS.indexOf(a.k)-KINDS.indexOf(b.k)||order(a.lv)-order(b.lv)||frame(a)-frame(b)||b.at[1]-a.at[1];});
-    found={m:m,a:all(),l:out,un:un,aside:asides};return out;
+    found={m:m,a:mine(),l:out,un:un,aside:asides};return out;
   }
   function framedAt(b){
     var B=window.cblBeamsV1,by={},n=0,best='';wordsIn(b).forEach(function(s){var q=B.nameOf(plain(s)),k;if(!q||q.k!=='보')return;k=/^R/.test(q.n)?'지붕':q.from!==null&&isFinite(q.from)?floorName(q.from<1?q.from-1:q.from):'';n++;if(k)by[k]=(by[k]||0)+1;});
@@ -49724,7 +50198,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // Its upright and level lines as [[place, length], ...], the longest first.
   function rulesOf(b){
     var X=new Map(),Y=new Map(),k=mm();
-    all().forEach(function(s){
+    mine().forEach(function(s){
       if(!s||s.cblHiddenV1||isText(s)||s.type==='blockref'||s.type==='hatchfill'||s.cblFromHatch||s.cblSolidV1||!shown(s))return;var e=endsOf(s);if(!e||!within(b,e[0][0],e[0][1])||!within(b,e[1][0],e[1][1]))return;
       var p=null;try{p=G.pathOf(s);}catch(x){}if(!p)return;
       p.segs.forEach(function(g){if(g.k!=='L')return;var l=G.length(g),dx=Math.abs(g.p2.x-g.p1.x),dy=Math.abs(g.p2.y-g.p1.y);if(l<150*k)return;
@@ -49754,7 +50228,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // [{n: storey, y: on the paper}], from below.
   function levelsOf(b){
     var k=mm(),names=[],lines=[];
-    all().forEach(function(s){
+    mine().forEach(function(s){
       if(!s||s.cblHiddenV1||!shown(s))return;var e=endsOf(s);if(!e||e[1][0]<b[0]||e[0][0]>b[2]||e[1][1]<b[1]||e[0][1]>b[3])return;
       if(isText(s)){var t=plain(s);if(!within(b,s.x,s.y)||t.length>24||TITLE.test(t))return;var f=/^[▽▼△▲\s]*S\.?\s*L\.?\s*[:.+]?\s*([+-]?\d+\.\d{1,3})$/i.exec(t),n=f?'SL'+f[1]:MARK.test(t)?levelName(t):'';if(n)names.push({n:n,x:s.x,y:s.y,z:Number(s.size)||100*k,w:t.length*(Number(s.size)||100*k)*0.8});return;}
       if(s.type==='blockref')return;var p=null;try{p=G.pathOf(s);}catch(x){}if(!p)return;p.segs.forEach(function(g){if(g.k==='L'&&g.p1.y>=b[1]&&g.p1.y<=b[3]&&Math.abs(g.p1.y-g.p2.y)<1e-3*k+1e-4*G.length(g)&&G.length(g)>100*k)lines.push([Math.min(g.p1.x,g.p2.x),Math.max(g.p1.x,g.p2.x),(g.p1.y+g.p2.y)/2]);});
@@ -49791,11 +50265,11 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     }
   }
   // What is written in a part of the model, on layers that are printed.
-  function wordsIn(b){return all().filter(function(s){return s&&isText(s)&&!s.cblHiddenV1&&s.text&&s.cblOwnerTypeV1!=='DIMENSION'&&within(b,s.x,s.y)&&shown(s)&&!/defpoint/i.test(String((layerOf(s)||{}).name));});}
+  function wordsIn(b){return mine().filter(function(s){return s&&isText(s)&&!s.cblHiddenV1&&s.text&&s.cblOwnerTypeV1!=='DIMENSION'&&within(b,s.x,s.y)&&shown(s)&&!/defpoint/i.test(String((layerOf(s)||{}).name));});}
   // The values of an elevation or a section on its paper, from marks like 'FL:52.05': {at: where 0 lies, n, list}, or null.
   function numbersOf(b){
     var M=window.cblMarksV1,k=mm(),words=wordsIn(b).map(function(s){return{t:plain(s),x:s.x,y:s.y,z:Number(s.size)||100*k};}).filter(function(w){return M.level(w.t);}),lines=[];if(!words.length)return null;
-    all().forEach(function(s){
+    mine().forEach(function(s){
       if(!s||s.cblHiddenV1||isText(s)||s.type==='blockref'||!shown(s))return;var e=endsOf(s);if(!e||e[1][0]<b[0]||e[0][0]>b[2]||e[1][1]<b[1]||e[0][1]>b[3])return;var p=null;try{p=G.pathOf(s);}catch(x){}
       if(p)p.segs.forEach(function(g){if(g.k==='L'&&Math.abs(g.p1.y-g.p2.y)<1e-3*k+1e-4*G.length(g)&&G.length(g)>100*k)lines.push([Math.min(g.p1.x,g.p2.x),Math.max(g.p1.x,g.p2.x),(g.p1.y+g.p2.y)/2]);});
     });
@@ -49815,7 +50289,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // or the nearest one where the mark of that line stands a little off it: {h, y: where it begins}.
   // One beside the building counts before one inside it, which may be that of a ceiling.
   function figureFrom(b,y0,low){
-    var k=mm(),r=rulesOf(b),own=bodyOf({b:b},r),best=null,near=null;function first(e,o){return!o||(e.out!==o.out?e.out:null);}all().forEach(function(s){
+    var k=mm(),r=rulesOf(b),own=bodyOf({b:b},r),best=null,near=null;function first(e,o){return!o||(e.out!==o.out?e.out:null);}mine().forEach(function(s){
       if(!s||!isText(s)||s.cblHiddenV1||!s.cblDimensionText&&s.cblOwnerTypeV1!=='DIMENSION'||!within(b,s.x,s.y)||Math.abs(Math.sin(Number(s.rot)||0))<0.99||!shown(s))return;
       var t=plain(s).replace(/,/g,'');if(!(low?/^\d{3,4}$/:/^\d{4}$/).test(t))return;var v=Number(t)*k;if(low?v<200*k||v>2000*k:v<2200*k||v>7000*k)return;var p=wordOf(s),y=p.y-v/2,d=Math.abs(y-y0),e={h:v,y:y,d:d,out:p.x<own[0]||p.x>own[2]},w;if(d<60*k){w=first(e,best);if(w===null?v<best.h:w)best=e;}else if(d<400*k&&!low){w=first(e,near);if(w===null?d<near.d-k||d<near.d+k&&v<near.h:w)near=e;}
     });return best||near;
@@ -49832,7 +50306,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // Its level lines [from, to, y] and its upright ones [x, from, to], with pieces in a row joined.
   function strokesOf(q){
     if(q.strokes)return q.strokes;var k=mm(),H=[],U=[];
-    all().forEach(function(s){
+    mine().forEach(function(s){
       if(!s||s.cblHiddenV1||isText(s)||s.type==='blockref'||s.type==='hatchfill'||s.cblFromHatch||s.cblSolidV1||s.cblOwnerTypeV1==='DIMENSION'||!shown(s)||placeOf(s)!==q)return;var p=null;try{p=G.pathOf(s);}catch(x){}if(!p)return;
       p.segs.forEach(function(g){if(g.k!=='L')return;var dx=Math.abs(g.p2.x-g.p1.x),dy=Math.abs(g.p2.y-g.p1.y);if(dx+dy<20*k)return;
         if(dy<1e-3*dx+0.01*k)H.push([Math.min(g.p1.x,g.p2.x),Math.max(g.p1.x,g.p2.x),(g.p1.y+g.p2.y)/2]);else if(dx<1e-3*dy+0.01*k)U.push([Math.min(g.p1.y,g.p2.y),Math.max(g.p1.y,g.p2.y),(g.p1.x+g.p2.x)/2]);});
@@ -49951,7 +50425,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // The building in a plan without its dimensions: where the walls are, by the lines that are many and near.
   function bodyOf(q,r){
     var k=mm(),list=[],b=q.b;
-    all().forEach(function(s){
+    mine().forEach(function(s){
       if(!s||s.cblHiddenV1||isText(s)||s.type==='blockref'||s.cblFromHatch||s.type==='hatchfill'||!shown(s))return;var e=endsOf(s),l=null,name='';if(!e||!within(b,e[0][0],e[0][1])||!within(b,e[1][0],e[1][1]))return;
       try{l=layerOf(s);name=String(l&&l.name||'');}catch(x){}if(/wal|벽|col|기둥|(^|[^a-z])con[cd]?([^a-z]|$)|str/i.test(name)&&!/dim|치수|text/i.test(name))list.push([Math.min(e[0][0],e[1][0]),Math.min(e[0][1],e[1][1]),Math.max(e[0][0],e[1][0]),Math.max(e[0][1],e[1][1])]);
     });
@@ -49998,7 +50472,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     return out;
   }
   // Those of all that is drawn, kept until something is changed.
-  function sizes(){places();return kept.sizes||(kept.sizes=sizesIn(all()));}
+  function sizes(){places();return kept.sizes||(kept.sizes=sizesIn(mine()));}
   // The mat under the building, as the plan of the foundations tells: {t: how thick in mm or 0, at: [places that lie on it]}.
   // A room with a level of its own in there stands on the mat; one over a storey below has none.
   function footing(){
@@ -50017,7 +50491,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // The slabs of the lists: {list: [{n, t}]}.
   function slabs(){
     places();if(kept.slabs)return kept.slabs;var by=new Map(),r={list:[]};
-    all().forEach(function(s){if(!s||!isText(s)||s.cblHiddenV1||!s.text||s.cblDimensionText||!shown(s))return;var t=plain(s),k=s.cblFileV1||'';if(t.length>60)return;if(!by.has(k))by.set(k,[]);by.get(k).push(s);});
+    mine().forEach(function(s){if(!s||!isText(s)||s.cblHiddenV1||!s.text||s.cblDimensionText||!shown(s))return;var t=plain(s),k=s.cblFileV1||'';if(t.length>60)return;if(!by.has(k))by.set(k,[]);by.get(k).push(s);});
     by.forEach(function(l){if(l.some(function(s){return/두\s*께|THK/i.test(s.text);}))window.cblBeamsV1.slabs(l.map(wordOf)).forEach(function(q){if(!r.list.some(function(o){return o.n===q.n;}))r.list.push(q);});});
     return kept.slabs=r;
   }
@@ -50029,17 +50503,21 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     l={id:id,name:LAYER,color:'#808080',visible:false,locked:false,linetype:'solid',lineType:'solid',lineWidth:1.5,lineWeightLabel:'0.25mm'};layers.push(l);try{updLayers();}catch(e){}return l;
   }
   // A drawing file keeps no { } in a text: they are left out here and put back in read().
-  function textOf(q){return SIGN+JSON.stringify({k:q.k,n:String(q.n||'').replace(/[{}\\"%]/g,' ').slice(0,40),b:q.b.map(n3),p:q.p.map(n3),o:q.o.map(n3),x:q.x,y:q.y}).slice(1,-1);}
+  function textOf(q){return SIGN+JSON.stringify({k:q.k,n:String(q.n||'').replace(/[{}\\"%]/g,' ').slice(0,40),b:q.b.map(n3),p:q.p.map(n3),o:q.o.map(n3),x:q.x,y:q.y,e:typeof q.e==='number'?n3(q.e):undefined}).slice(1,-1);}
   // Writes them down in place of those that were there.
   function store(list){keep(list);saveH();try{updUI();render();}catch(e){}}
   // The same as a part of a step that something else saves.
   function keep(list){
-    var l=layer(),size=Math.max(1,100*mm()),gone=new Set((kept=null,places()).map(function(q){return q.s;}));
+    var l=layer(),size=Math.max(1,100*mm()),gone=new Set((kept=null,places()).map(function(q){return q.s;}));put(list,gone,l,size);
+  }
+  // The site plans, apart from the drawings of the building.
+  function keepSites(list){var l=layer(),size=Math.max(1,100*mm()),gone=new Set((kept=null,sites()).map(function(q){return q.s;}));put(list,gone,l,size);}
+  function put(list,gone,l,size){
     var made=list.map(function(q){return{type:'text',text:textOf(q),x:q.b[0],y:q.b[1],size:size,rot:0,rotation:0,layId:l.id,stroke:l.color,fill:'none',rawDxfType:'TEXT'};});
     shapes=shapes.filter(function(s){return!gone.has(s);}).concat(made);kept=null;
   }
 
-  var api=window.cblSheetsV1={frame:frame,covered:covered,stepOf:stepOf,wordOf:wordOf,sizesIn:sizesIn,sizes:sizes,slabs:slabs,footing:footing,aside:function(){scan();return found.aside;},all:all,houseOf:houseOf,layerOf:layerOf,plain:plain,alike:alike,levelName:levelName,kindOf:kindOf,others:false,away:away,KINDS:KINDS,WAY:WAY,LAYER:LAYER,OWN:OWN,mm:mm,places:places,placeOf:placeOf,spotOf:spotOf,paperOf:paperOf,within:within,endsOf:endsOf,uprights:function(q){var r=strokesOf(q);return r.u.slice(0,r.whole);},rungs:function(q){return strokesOf(q).h;},scan:scan,nameless:nameless,floorsOf:floorsOf,floorText:floorText,wallish:wallish,tail:tail,version:function(){places();return kept;},arrange:arrange,levelsOf:levelsOf,zeroOf:zeroOf,wordsIn:wordsIn,numbersOf:numbersOf,figures:figures,floorValue:floorValue,openingIn:openingIn,rulesOf:rulesOf,match:match,order:order,store:store,keep:keep,groups:groups,
+  var api=window.cblSheetsV1={frame:frame,covered:covered,stepOf:stepOf,wordOf:wordOf,sizesIn:sizesIn,sizes:sizes,slabs:slabs,footing:footing,aside:function(){scan();return found.aside;},all:all,mine:mine,houseOf:houseOf,layerOf:layerOf,plain:plain,alike:alike,levelName:levelName,kindOf:kindOf,others:false,away:away,KINDS:KINDS,WAY:WAY,LAYER:LAYER,OWN:OWN,mm:mm,places:places,placeOf:placeOf,spotOf:spotOf,paperOf:paperOf,within:within,endsOf:endsOf,uprights:function(q){var r=strokesOf(q);return r.u.slice(0,r.whole);},rungs:function(q){return strokesOf(q).h;},scan:scan,nameless:nameless,floorsOf:floorsOf,floorText:floorText,wallish:wallish,tail:tail,version:function(){places();return kept;},arrange:arrange,levelsOf:levelsOf,zeroOf:zeroOf,wordsIn:wordsIn,numbersOf:numbersOf,figures:figures,floorValue:floorValue,openingIn:openingIn,rulesOf:rulesOf,match:match,order:order,store:store,keep:keep,sites:sites,keepSites:keepSites,SITE:SITE,groups:groups,
     // The heights above the ground floor as the placed elevations and sections tell them: [{n, z}].
     levels:function(){
       places();if(kept.levels)return kept.levels;var out=[];
@@ -50761,7 +51239,8 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // The solids whose boxes touch those of the first ones, and those that touch these, and so on.
   X.touching=function(from){
-    var all=X.V.data().solids,e=0;all.forEach(function(q){for(var i=0;i<3;i++)e=Math.max(e,Math.abs(q.hi[i]),Math.abs(q.lo[i]));});e=1e-6*(1+e)+1e-6;
+    // The ground touches everything: it goes along only when it was meant.
+    var land=function(s){return window.cblInfoV1.get(s,'부재')==='대지';},all=X.V.data().solids.filter(function(q){return from.indexOf(q.s)>=0||!land(q.s);}),e=0;if(from.some(land))return[].concat.apply([],from.map(function(s){return X.P.group(s);}));all.forEach(function(q){for(var i=0;i<3;i++)e=Math.max(e,Math.abs(q.hi[i]),Math.abs(q.lo[i]));});e=1e-6*(1+e)+1e-6;
     var on=all.filter(function(q){return from.indexOf(q.s)>=0;}),rest=all.filter(function(q){return from.indexOf(q.s)<0;}),i;
     for(i=0;i<on.length;i++)rest=rest.filter(function(q){var a=on[i];for(var j=0;j<3;j++)if(q.lo[j]>a.hi[j]+e||a.lo[j]>q.hi[j]+e)return true;on.push(q);return false;});
     return[].concat.apply([],on.map(function(q){return X.P.group(q.s);}));
@@ -51503,7 +51982,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   var DRAWN=null;
   function drawn(){
     var v=H.version();if(DRAWN&&DRAWN.v===v)return DRAWN;DRAWN={v:v,by:new Map(),guess:new Map(),found:new Map()};var some=H.places().length>0;
-    H.all().forEach(function(s){if(!flat(s))return;var q=some?H.placeOf(s):null,i=!some?'all':q?q.i:H.away(s)?null:-1;if(i===null)return;var l=DRAWN.by.get(i);if(!l)DRAWN.by.set(i,l=[]);l.push(s);});return DRAWN;
+    H.mine().forEach(function(s){if(!flat(s))return;var q=some?H.placeOf(s):null,i=!some?'all':q?q.i:H.away(s)?null:-1;if(i===null)return;var l=DRAWN.by.get(i);if(!l)DRAWN.by.set(i,l=[]);l.push(s);});return DRAWN;
   }
   // The objects of the plan in hand.
   function mates(){return drawn().by.get(H.places().length?S.at:'all')||[];}
@@ -51511,7 +51990,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     if(S.some){var there=new Set(H.all());return S.some.filter(function(s){return there.has(s);});}
     var on=new Set(S.layers);return mates().filter(function(s){var l=layerOf(s);return l&&on.has(l.id);});
   }
-  function sheetOf(s){var q=H.places().length?H.placeOf(s):null;return q?q.i:-1;}
+  function sheetOf(s){var q=H.places().length?H.placeOf(s):null;return q&&q.k!==H.SITE?q.i:-1;}
   // How high the walls get from the floor that they stand on: the next height that the drawings tell, or null.
   function tellHigh(z){
     if(S.plan&&S.plan.frame)return S.plan.to===undefined?null:{d:neat(S.plan.to-z),t:(S.plan.n||'바닥')+'에서 '+(S.plan.t||'위층')+'까지'};
@@ -51686,7 +52165,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   function layersBefore(p){var a=floorsIn().filter(function(o){return o.z<p.to-1000*X.mm();}).pop(),g=a&&drawn().guess.get(a.i+'/false');return g?g.layers.slice():[];}
   function textsOn(i){
-    var d=drawn();if(!d.texts){d.texts=new Map();H.all().forEach(function(s){if(!s||s.type!=='text'&&s.type!=='mtext'||s.cblHiddenV1||!s.text)return;var q=H.placeOf(s);if(!q||!H.frame(q))return;if(!d.texts.has(q.i))d.texts.set(q.i,[]);d.texts.get(q.i).push(s);});}
+    var d=drawn();if(!d.texts){d.texts=new Map();H.mine().forEach(function(s){if(!s||s.type!=='text'&&s.type!=='mtext'||s.cblHiddenV1||!s.text)return;var q=H.placeOf(s);if(!q||!H.frame(q))return;if(!d.texts.has(q.i))d.texts.set(q.i,[]);d.texts.get(q.i).push(s);});}
     return d.texts.get(i)||[];
   }
   // The columns that the plan of the floor before shows and this one does not: a plan of a roof often leaves them out.
@@ -51982,7 +52461,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function words(){
     var d=drawn();if(!d.words){
       var some=H.places().length>0;d.words=new Map();
-      H.all().forEach(function(s){
+      H.mine().forEach(function(s){
         if(!s||s.type!=='text'&&s.type!=='mtext'||s.cblHiddenV1||!s.text)return;
         var t=H.plain(s).replace(/\([^)]*\)|<[^>]*>/g,'').replace(/[\s.]/g,'').replace(/[-#]?\d+(호기?)?$/,''),k=SHAFT.test(t)?'shaft':STEPS.test(t)?'steps':'';if(!k)return;
         var q=some?H.placeOf(s):null,i=!some?'all':q?q.i:null;if(i===null)return;
@@ -52139,7 +52618,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   // The words of the plan in hand with their middles, where the walls stand.
   function saidOn(){
-    var d=drawn();if(!d.said){d.said=new Map();var some=H.places().length>0;H.all().forEach(function(s){
+    var d=drawn();if(!d.said){d.said=new Map();var some=H.places().length>0;H.mine().forEach(function(s){
       if(!s||s.type!=='text'&&s.type!=='mtext'||s.cblHiddenV1||!s.text||s.cblDimensionText||s.text.length>60)return;var l=layerOf(s);if(l&&l.visible===false||/defpoint/i.test(tail(l)))return;
       var q=some?H.placeOf(s):null,i=!some?'all':q?q.i:'none',w=H.wordOf(s);if(!d.said.has(i))d.said.set(i,[]);d.said.get(i).push(w);});}
     var o=S.level&&S.level.off||[0,0];return(d.said.get(H.places().length?S.at:'all')||[]).map(function(w){return Object.assign({},w,{x:w.x+o[0],y:w.y+o[1]});});
@@ -53928,7 +54407,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // Every solid as {s, B, p: part, n: name, k: finish, lo, hi}.
   function solids(){
     var out=[];shapes.forEach(function(s){
-      if(!s||!s.cblSolidV1)return;var l=null;try{l=cblShownLayerV1(s);}catch(e){}if(l&&l.visible===false)return;var B;try{B=O.bodyOf(s);}catch(e){if(!e.cblRefusal)throw e;return;}
+      if(!s||!s.cblSolidV1||I.get(s,'부재')==='대지')return;var l=null;try{l=cblShownLayerV1(s);}catch(e){}if(l&&l.visible===false)return;var B;try{B=O.bodyOf(s);}catch(e){if(!e.cblRefusal)throw e;return;}
       var at=B.at||[0,0,0],b=K.bounds(B),p=I.get(s,'부재'),m=I.get(s,'재료'),pane=p==='문·창';
       out.push({s:s,B:B,p:p,n:I.get(s,'이름'),m:m,lo:add(b.slice(0,3),at),hi:add(b.slice(3,6),at),thin:pane,k:pane?'창호':m||'철근콘크리트',rank:/콘크리트/.test(m||'철근콘크리트')&&!/블[록럭]/.test(m)?0:/철골/.test(m)?1:/벽돌|블[록럭]/.test(m)?2:/단열/.test(m)?4:3});
     });
@@ -54228,17 +54707,25 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       var up=l[i+1]&&l[i+1].z-o.z<1.3*h?-1:1,y=up<0?o.z-h:o.z+0.2*h,d=o.z-M.base.z;q.line('axis',[to+0.6*h,o.z],[x+7*h,o.z]);q.path('text',[[x,o.z],[x-0.35*h,o.z+up*0.6*h],[x+0.35*h,o.z+up*0.6*h]],true);q.text('text',o.n+'  '+(Math.abs(d)<0.5*k?'±0':(d>0?'+':'−')+txt(Math.abs(d))),x+0.7*h,y,0.8*h);});
     if(set().dim==='1'){row(q,l.filter(function(o,i){return!(l[i+1]&&l[i+1].z-o.z<2*h);}).map(function(o){return o.z;}),from-2.6*h,true,from-0.8*h);if(l.length>2)row(q,[l[0].z,l[l.length-1].z],from-5.4*h,true,from-0.8*h);}
   }
+  // The line of the ground from a to b: straight, or as the ground of the model goes; d: where it is cut, or before the building.
+  function ground(M,q,f,d,a,b){
+    var high=window.cblLand3dV1&&window.cblLand3dV1.over(),k=M.k,n,i,l=[];if(!high){q.line('ground',[a,M.gl],[b,M.gl]);return;}
+    if(!isFinite(d))d=M.L.reduce(function(w,s){return Math.max(w,[[s.lo[0],s.lo[1]],[s.hi[0],s.lo[1]],[s.hi[0],s.hi[1]],[s.lo[0],s.hi[1]]].reduce(function(w,p){return Math.max(w,p[0]*f.n[0]+p[1]*f.n[1]);},-Infinity));},-Infinity)+300*k;
+    n=Math.max(1,Math.min(400,Math.ceil((b-a)/(250*k))));for(i=0;i<=n;i++){var t=a+(b-a)*i/n,p=out3([f.x[0]*t+f.n[0]*d,f.x[1]*t+f.n[1]*d,0]),z=high(p[0],p[1]);l.push([t,z===null?M.gl:z]);}
+    // Fewer corners where it goes straight.
+    l=window.cblLandV1.thin(l,5*k);for(i=1;i<l.length;i++)q.line('ground',l[i-1],l[i]);
+  }
   function wayUp(name){var w=WAYS[name];return{o:[0,0,0],x:[w[0][0],w[0][1],0],y:[0,0,1],n:[w[1][0],w[1][1],0]};}
   function faceOf(M,name){
     var q=sheet('입면',name),f=wayUp(name),k=M.k,h=M.h,r=F.project(M.L.filter(function(s){return s.p!=='기초'&&s.hi[2]>M.gl;}),f,{mm:k,low:M.gl,extra:leaves(M,f.n)});r.lines=F.without(r.lines,[{a:[-1e12,M.gl],b:[1e12,M.gl]}],k);put(q,r,{plain:true});if(!isFinite(q.b[0]))return null;
-    var a=q.b[0],b=q.b[2];q.line('ground',[a-6.5*h,M.gl],[b+2*h,M.gl]);heights(M,q,a,b);q.title=name==='정면'||name==='배면'?name+'도':name+'면도';return q;
+    var a=q.b[0],b=q.b[2];ground(M,q,f,-Infinity,a-6.5*h,b+2*h);heights(M,q,a,b);q.title=name==='정면'||name==='배면'?name+'도':name+'면도';return q;
   }
   function cutOf(M,c){
     // One looks to where the letters on the plan point: along -n.
     var u=[neat(Math.cos(c.a)),neat(Math.sin(c.a)),0],n=[u[1],-u[0],0],k=M.k,h=M.h,q=sheet('단면',c.n),f={o:[0,0,0],x:u,y:[0,0,1],n:n},r=F.project(M.L,f,{mm:k,cut:c.d,extra:leaves(M,n)});put(q,r);if(!isFinite(q.b[0]))return null;
     var a=q.b[0],b=q.b[2],l=[],i;r.regions.forEach(function(g){if(!g.thin)g.loops.forEach(function(p){for(var i=0,j=p.length-1;i<p.length;j=i++){var s=p[j],e=p[i];if(s[1]>M.gl-1!==e[1]>M.gl-1||Math.abs(s[1]-M.gl)<1&&Math.abs(e[1]-M.gl)<1){l.push(s[0]+(e[0]-s[0])*(e[1]===s[1]?0:(M.gl-s[1])/(e[1]-s[1])),e[0]);}}});});
     // The ground outside, up to what is cut.
-    var g0=l.length?Math.min.apply(null,l):a,g1=l.length?Math.max.apply(null,l):b;q.line('ground',[a-6.5*h,M.gl],[g0,M.gl]);q.line('ground',[g1,M.gl],[b+2*h,M.gl]);heights(M,q,a,b);q.a=c.a;q.d=c.d;q.title=c.n+'-'+c.n+' 단면도';return q;
+    var g0=l.length?Math.min.apply(null,l):a,g1=l.length?Math.max.apply(null,l):b;ground(M,q,f,c.d,a-6.5*h,g0);ground(M,q,f,c.d,g1,b+2*h);heights(M,q,a,b);q.a=c.a;q.d=c.d;q.title=c.n+'-'+c.n+' 단면도';return q;
   }
   // Two sections to begin with: along and across, where they show most and run in no wall.
   function cutsFor(M){
@@ -54436,6 +54923,550 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     }
   };
   window.cblDraft3dV1={draw:draw,run:run,show:show,there:there,sign:sign,mine:mine,state:function(){return{busy:!!job};},facts:facts,hand:function(){var l=there(),o=parts(l);return l.filter(function(q){return touched(q,o.get(q));}).map(function(q){return{k:q.k,n:q.n,w:q.w,c:q.c,now:look(o.get(q),q.o[0]+q.by[0],q.o[1]+q.by[1])};});}};
+  return[tool];
+});
+// CBL_LAND_3D_V1: the ground round a building.  A site plan is read, laid under the building where its
+// outline fits, and the ground inside the boundary is made out of the heights that are written there.
+// Then: heights put right, level places dug or filled, roads, parking and green laid on it.
+// Heights are counted from ±0 of the building; EL of the site plan is ±0 + zero.
+(window.cblTools3dV1=window.cblTools3dV1||[]).push(function(X){
+  'use strict';
+  var K=X.K,O=X.O,G=X.G,A=X.A,D=X.kit,L=window.cblLandV1,H=window.cblSheetsV1,I=window.cblInfoV1,add=A.v.add,LAND='대지',GOLD=[1,0.75,0.2],BLUE=[0.45,0.7,1],DIM=[0.5,0.56,0.66],GREEN=[0.45,0.85,0.5],PART=3;
+  var STRONG=/(부지|대지|사업|단지|구역|site|property).{0,4}(경계|구역|계$|선$|bound|line|limit)|(경계|구역계)$|bound/i,WEAK=/경계|지적|필지|lot/i,NOT=/경계석|경계블|도로경계|치수|dim|te?xt|문자|hat|해치|면적|area|조경|식재/i,
+    CONTOUR=/등고|주곡|계곡선|간곡|조곡|contour|F00171(11|12|13|14)/i,HEAVY=/계곡선|굵|index|major|F0017114/i,OLD=/F00\d{5}|현황|지형|기존|survey|existing|표고점/i,SIZES=/면적|area|치수|dim|구적/i,SPECK=/수목|나무|tree|식재|가구|furn|차량|car$|사람|people|단열|insul|해치|hat(ch)?$/i;
+  var LOOK={잔디:['녹지','#7fa65a'],아스팔트:['도로·주차장','#5b6068'],보도블록:['보도','#b9aa97'],흙:['땅','#a58a66'],철근콘크리트:['콘크리트 바닥','#b3b7bd']},NEED='0보다 큰 수를 입력하세요';
+  function V(){return X.V;}
+  function m1(){return 1000*X.mm();} // a metre in the unit of the drawing
+  function plus(n){return n>0;}
+  function none(n){return n>=0;}
+  function part(s){return I.get(s,'부재');}
+  function opt(){return X.need('land',{},{do:'make',shape:'spots',thick:3,round:0,sit:'yes',apron:2,cut:1,fill:1.5,r:5,stuff:'아스팔트',rise:0,more:'no'});}
+  // Lines of one height and the numbers of the survey show the ground as it was before: where the plan tells
+  // the new heights they are left out.
+  function before(){return!!C&&(C.lines.length>0||C.spots.some(function(q){return q.old;}));}
+  function hills(){return S.contour!==null?S.contour==='yes':!before()||(C.bounds[S.edge]||C.bounds[0]||{told:0}).told<6;}
+  function say(t,bad){X.P.say(t,bad);}
+  // '도로를', '땅을'.
+  function obj(w){var c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c%28?'을':'를');}
+  function dist(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1]);}
+  // How far a place is from an outline.
+  function gap(l,p){var m=Infinity;l.forEach(function(a,i){var b=l[(i+1)%l.length],x=b[0]-a[0],y=b[1]-a[1],w=x*x+y*y,t=w>0?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/w)):0;m=Math.min(m,Math.hypot(a[0]+x*t-p[0],a[1]+y*t-p[1]));});return m;}
+  function num(v,n){return v.toLocaleString('ko-KR',{minimumFractionDigits:n,maximumFractionDigits:n});}
+  function square(a){var q=Math.abs(a)/m1()/m1();return num(q,q<1000?1:0)+'㎡ ('+num(q/3.305785,q<1000?1:0)+'평)';}
+  function cubic(a){return num(a/Math.pow(m1(),3),0)+'㎥';}
+
+  // S: what is in hand.  edge: the boundary, one of the site plan (its number) or one of the model;
+  // off, set, more: heights that were left out, changed or added; at: the height in hand.
+  var S=null,C=null,COUNT=0;
+  function clear(){S={busy:'',edge:0,own:null,off:new Set(),set:new Map(),more:[],at:null,over:null,p:null,seat:null,list:null,i:0,est:false,gl:null,from:null,look:null,contour:null};}clear();
+
+  // ---- the ground that is there ----
+  function lands(){return shapes.filter(function(s){return!!s&&!!s.cblSolidV1&&O.isSolid(s)&&part(s)===LAND;});}
+  var tops=new Map(),sheet={k:'',at:null};
+  function topOf(s){
+    var k=X.markOf(s),q=tops.get(k);if(q)return q;var B=O.bodyOf(s),b=K.bounds(B),at=B.at,T=L.top(B);if(tops.size>60)tops.clear();
+    tops.set(k,q={S:T,high:L.reader(T),b:[b[0]+at[0],b[1]+at[1],b[3]+at[0],b[4]+at[1]],lo:b[2]+at[2],hi:b[5]+at[2]});return q;
+  }
+  function version(){return lands().map(X.markOf).join('|');}
+  // How high the ground is at a place, or null beside it; null when there is no ground at all.
+  function over(){
+    var l=lands();if(!l.length)return null;var k=l.map(X.markOf).join('|');if(sheet.k===k)return sheet.at;var t;try{t=l.map(topOf);}catch(e){if(!e.cblRefusal)throw e;return null;}
+    sheet={k:k,at:function(x,y){var z=null;for(var i=0;i<t.length;i++){var b=t[i].b;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;var h=t[i].high(x,y,true);if(h!==null&&(z===null||h>z))z=h;}return z;}};return sheet.at;
+  }
+
+  // ---- what a site plan tells ----
+  function ptsOf(s){
+    var p=null,o=[];try{p=G.pathOf(s);}catch(e){}if(!p||!p.segs.length)return null;
+    p.segs.forEach(function(g,i){var n=g.k==='L'?1:Math.max(2,Math.ceil(Math.abs(g.sw)/(Math.PI/12)));for(var j=i?1:0;j<=n;j++){var a=G.at(g,j/n);o.push([a.x,a.y]);}});
+    var a=o[0],b=o[o.length-1],near=dist(a,b)<0.02*m1();o.closed=!!p.closed||o.length>3&&near;if(o.closed&&near&&o.length>3)o.pop();return o;
+  }
+  function round(segs){var o=[];segs.forEach(function(g){var n=g.k==='L'?1:Math.max(2,Math.ceil(Math.abs(g.sw)/(Math.PI/12)));for(var j=0;j<n;j++){var a=G.at(g,j/n);o.push([a.x,a.y]);}});return o;}
+  function liftOf(s){var z=s.cblZsV1,h=z&&z.length?z.every(function(v){return Math.abs(v-z[0])<1e-6;})?z[0]:0:Number(s.cblLiftV1)||0;return h?h/m1():undefined;}
+  function boxOf(l){var b=[Infinity,Infinity,-Infinity,-Infinity];l.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});return b;}
+  function layerName(s){return H.tail((H.layerOf(s)||{}).name||'');}
+  // The boundaries that some objects draw: [{loop, area, n: the layer, s}], the likeliest first.
+  function boundsIn(list,spots){
+    var by=new Map(),out=[],k=m1();list.forEach(function(s){if(!s||s.cblHiddenV1||s.cblSolidV1||s.type==='text'||s.type==='mtext'||s.cblOwnerTypeV1)return;var n=layerName(s);if(!STRONG.test(n)&&!WEAK.test(n)||NOT.test(n)||CONTOUR.test(n))return;if(!by.has(n))by.set(n,[]);by.get(n).push(s);});
+    by.forEach(function(l,n){
+      var some=false,rank=STRONG.test(n)?2:0;function take(p,s){var a=Math.abs(L.area(p));if(a<50*k*k)return;some=true;if(!out.some(function(o){return Math.abs(o.area-a)<1e-4*a&&dist(boxOf(o.loop),boxOf(p))<k;}))out.push({loop:p,area:a,n:n,s:s,rank:rank});}
+      if(l.length>3000)return;l.forEach(function(s){var p=ptsOf(s);if(p&&p.closed&&p.length>2)take(p,s);});if(some)return;
+      // Lines that only together go round it.
+      try{var g=X.P.segsOf(l);if(g.length>2&&g.length<6000)G.outers(G.net(g,0.01*k)).forEach(function(o){take(round(o),null);});}catch(e){if(!e.cblRefusal)console.warn('[cblLand3dV1]',e);}
+    });
+    out.forEach(function(o){o.told=(spots||[]).filter(function(q){return L.inside(o.loop,q.x,q.y);}).length;});
+    return out.sort(function(a,b){return b.rank-a.rank||(b.told>4)-(a.told>4)||(b.area-a.area>0.02*a.area?1:a.area-b.area>0.02*b.area?-1:b.told-a.told);}).slice(0,12);
+  }
+  // Everything of a site plan that has to do with the ground: {spots, lines, bounds, zero}, on the paper.
+  function survey(list){
+    var spots=[],lines=[],zero=null,floors=[],k=m1();
+    list.forEach(function(s){
+      if(!s||s.cblHiddenV1||s.cblSolidV1||s.cblOwnerTypeV1==='DIMENSION')return;
+      if(s.type==='text'||s.type==='mtext'){
+        var t=H.plain(s);if(!t||t.length>60)return;var z=L.zero(t),n=layerName(s);if(z!==null&&zero===null)zero=z;if(t.length>16||SIZES.test(n))return;var h=L.told(t);if(!h)return;
+        if(h.k==='FL'||h.k==='GL'){floors.push({x:s.x,y:s.y,v:h.v,k:h.k});return;}spots.push({x:s.x,y:s.y,v:h.v,k:h.k,s:s,l:n,old:OLD.test(n)});return;
+      }
+      if(s.type==='line'&&!s.cblZsV1&&!s.cblLiftV1)return;if(!CONTOUR.test(layerName(s)))return;var p=ptsOf(s);if(p&&p.length>1){if(p.closed)p=p.concat([p[0]]);lines.push({p:p,five:HEAVY.test(layerName(s)),v:liftOf(s),s:s});}
+    });
+    // Numbers of a layer that are mostly no heights are none at all.
+    L.sift(spots,k);var by=new Map();spots.forEach(function(q){var b=by.get(q.l);if(!b)by.set(q.l,b=[0,0]);b[q.off?1:0]++;});spots=spots.filter(function(q){var b=by.get(q.l);return q.k==='EL'||b[0]>=b[1];});L.sift(spots,k);
+    return{spots:spots,lines:lines,zero:zero,floors:floors,bounds:boundsIn(list,spots.filter(function(q){return!q.off&&!q.old;}))};
+  }
+  function siteOf(){
+    var q=H.sites()[0]||null,w=H.version();if(!q)return C=null;if(C&&C.w===w&&C.q===q)return C;
+    var list=H.all().filter(function(s){return!!s&&!s.cblSolidV1&&H.placeOf(s)===q&&s!==q.s;}),old=C&&C.q.b.join()===q.b.join()&&C.n===list.length?C:null;
+    // Only its place changed: what it tells is the same.
+    C=old?Object.assign({},old,{w:w,q:q}):Object.assign(survey(list),{w:w,q:q,list:list,n:list.length});
+    if(old)return C;var b=C.bounds[0]&&boxOf(C.bounds[0].loop),r=60*m1();if(b)C.spots=C.spots.filter(function(o){return o.x>b[0]-r&&o.x<b[2]+r&&o.y>b[1]-r&&o.y<b[3]+r;});
+    C.flat=list.filter(function(s){return s.type!=='text'&&s.type!=='mtext'&&!s.cblHiddenV1&&!CONTOUR.test(layerName(s));});hill();return C;
+  }
+  // The heights of the lines of one height, out of the spots beside them and what the user said.
+  function hill(){
+    if(!C||!C.lines.length)return;C.lines.forEach(function(l){if(l.said){l.v=undefined;l.said=false;}if(S.set.has(l.s)){l.v=S.set.get(l.s);l.own=true;}});
+    C.step=0;if(C.lines.some(function(l){return l.v===undefined;})&&C.lines.length<1500){var r=L.heightsOf(C.lines,spotsOn(true),m1());C.step=r.step||0;}
+  }
+  function valueOf(q){return S.set.has(q.s)?S.set.get(q.s):q.v;}
+  function isOn(q){return S.off.has(q.s)?false:S.set.has(q.s)||!q.off&&(!q.old||hills());}
+  // all: with those that were there before, although they are not used.
+  function spotsOn(all){return(C?C.spots:[]).filter(function(q){return isOn(q)||all===true&&q.old&&!q.off&&!S.off.has(q.s);}).map(function(q){return{x:q.x,y:q.y,v:valueOf(q)};}).concat(S.more.filter(function(q){return q.paper;}));}
+  function zero(){return C&&typeof C.q.e==='number'?C.q.e:null;}
+  function high(v){return(v-(zero()||0))*m1();}
+  // A height of the model as it is told: EL when the site plan says what ±0 is.
+  function told(z){var e=zero(),n=z/m1()+(e||0);return e===null?(n>=0?'+':'−')+num(Math.abs(n),2)+' m':'EL '+num(n,2);}
+  function heightAsk(){return zero()===null?'±0에서 (m)':'EL (m)';}
+  function toModel(p){return C?H.spotOf(C.q,p[0],p[1]):[p[0],p[1],0];}
+  // The boundary in the model: {loop, area, n}.
+  function edge(){
+    if(S.own)return S.own;var c=siteOf(),b=c&&(c.bounds[S.edge]||c.bounds[0]);if(!b)return null;return{loop:b.loop.map(function(p){return toModel(p).slice(0,2);}),area:b.area,n:b.n};
+  }
+
+  // ---- the building on it ----
+  var feet={d:null,f:null};
+  // Its outline near the ground: {segs, pts, lo: how deep it goes, hi}.
+  function foot(){
+    var d=V().data();if(feet.d===d)return feet.f;feet={d:d,f:null};var c=d.c,k=m1(),l=d.solids.filter(function(q){return part(q.s)!==LAND;}),best=null;if(!l.length)return null;
+    var lo=l.reduce(function(z,q){return Math.min(z,q.lo[2]+c[2]);},Infinity),hi=l.reduce(function(z,q){return Math.max(z,q.hi[2]+c[2]);},-Infinity);
+    var walls=l.filter(function(q){return part(q.s)==='벽'&&q.lo[2]+c[2]<0.9*k&&q.hi[2]+c[2]>0.9*k;}).sort(function(a,b){return(b.hi[0]-b.lo[0]+b.hi[1]-b.lo[1])-(a.hi[0]-a.lo[0]+a.hi[1]-a.lo[1]);}).slice(0,8);
+    walls.some(function(q){
+      var r=X.crown(q.s,'auto',true);if(r.no||!r.segs)return false;var s=X.across(r.segs,r.h,{o:[0,0,0],x:[1,0,0],y:[0,1,0]}),a=Math.abs(G.areaOf(s));if(!best||a>best.a*1.001)best={a:a,segs:s};
+      var b=G.boundsOfSegs(s);return walls.every(function(w){return w.lo[0]+c[0]>b.x1-k&&w.hi[0]+c[0]<b.x2+k&&w.lo[1]+c[1]>b.y1-k&&w.hi[1]+c[1]<b.y2+k;});
+    });
+    if(!best){
+      // Without walls that go round: what lies round everything near the ground.
+      var P=[];l.forEach(function(q){if(q.lo[2]+c[2]>2*k)return;var B;try{B=O.bodyOf(q.s);}catch(e){if(!e.cblRefusal)throw e;return;}B.V.forEach(function(p){P.push([p[0]+B.at[0],p[1]+B.at[1]]);});});if(P.length<3)return null;
+      P=L.hull(P);if(P.length<3)return null;best={segs:G.segsOfPoints(P.map(function(p){return{x:p[0],y:p[1]};}),true)};best.a=Math.abs(G.areaOf(best.segs));best.hull=true;
+    }
+    if(G.areaOf(best.segs)<0)best.segs=best.segs.slice().reverse().map(G.reverse);
+    var pts=L.clean(round(best.segs),1e-3*k);return feet.f={segs:best.segs,pts:pts,a:best.a,lo:lo,hi:hi,hull:!!best.hull};
+  }
+  // The ground without the room that the building takes, porches and steps before its walls too; null when that cannot be had.
+  function dug(B,F,top){
+    var N=K.boolean(B,box3(F.segs,F.lo,top),'subtract');if(!N)return null;N.land=true;var d=V().data(),c=d.c,near=X.mm(),n=0,z=beside();
+    d.solids.forEach(function(q){
+      if(n>40||!/^(슬래브|바닥|기초|계단)$/.test(part(q.s))||q.lo[2]+c[2]>=z-near||q.hi[2]+c[2]<z-m1())return;
+      try{
+        var b=O.bodyOf(q.s),at=b.at||[0,0,0],V2=b.V.map(function(v){return[v[0]+at[0],v[1]+at[1]];}),h=L.hull(V2);
+        // All of it within the walls, and no corner of theirs that it goes round.
+        if(h.length<3||V2.every(function(p){return L.inside(F.pts,p[0],p[1])||gap(F.pts,p)<20*near;})&&!F.pts.some(function(p){return L.inside(h,p[0],p[1])&&gap(h,p)>20*near;}))return;
+        // What stands over each of its undersides goes, and so does what lies on it.
+        b.F.forEach(function(f,i){if(b.S[f.s].t!=='p')return;var w=K.flatOf(b,i);if(w.n[2]>-0.9999||w.o[2]>=z-near)return;var a=K.boolean(N,K.prism(w,w.o[2]-top),'subtract');if(a){a.land=true;N=a;n++;}});
+      }catch(e){if(!e.cblRefusal)throw e;}
+    });return N;
+  }
+  // How high the ground beside the building is to be: as the drawings say.
+  function beside(){if(S.gl!==null)return S.gl;var l=H.levels().filter(function(q){return q.n==='GL';})[0];return l&&Math.abs(l.z)<3*m1()?l.z:0;}
+  // The doors and windows near the ground: [[one end, the other end]].
+  function openings(){
+    var d=V().data(),c=d.c,k=m1(),out=[];d.solids.forEach(function(q){
+      if(out.length>60||part(q.s)!=='문·창'||q.lo[2]+c[2]>2*k||q.hi[2]+c[2]<0.5*k)return;var B;try{B=O.bodyOf(q.s);}catch(e){if(!e.cblRefusal)throw e;return;}
+      var h=L.hull(B.V.map(function(p){return[p[0]+B.at[0],p[1]+B.at[1]];})),far=0,u=null;h.forEach(function(a,i){var b=h[(i+1)%h.length],l=dist(a,b);if(l>far){far=l;u=[(b[0]-a[0])/l,(b[1]-a[1])/l];}});if(far<0.4*k)return;
+      var m=[0,1].map(function(i){return h.reduce(function(n,p){return n+p[i];},0)/h.length;}),s=h.map(function(p){return(p[0]-m[0])*u[0]+(p[1]-m[1])*u[1];}),x=Math.min.apply(null,s),y=Math.max.apply(null,s);out.push([[m[0]+u[0]*x,m[1]+u[1]*x],[m[0]+u[0]*y,m[1]+u[1]*y]]);
+    });return out;
+  }
+  // Where in the site plan lines run like the outline of the building: [{t: the turn, a: a place on the
+  // paper, b: the same in the model, score}], best first.
+  function seats(F,c){
+    var k=m1(),tol=0.25*k,segs=[],grid=new Map(),box=c.bounds.length?boxOf(c.bounds[0].loop):null,x0=c.q.b[0],y0=c.q.b[1];if(box)box=[box[0]-5*k,box[1]-5*k,box[2]+5*k,box[3]+5*k];
+    function cell(x,y){return Math.floor((x-x0)/k)*100000+Math.floor((y-y0)/k);}
+    function put(a,b){
+      var l=dist(a,b);if(l<0.3*k||segs.length>150000)return;if(box&&(Math.max(a[0],b[0])<box[0]||Math.min(a[0],b[0])>box[2]||Math.max(a[1],b[1])<box[1]||Math.min(a[1],b[1])>box[3]))return;
+      var i=segs.length,n=Math.min(4000,Math.ceil(2*l/k)),was=null;segs.push({a:a,b:b,l:l,u:[(b[0]-a[0])/l,(b[1]-a[1])/l]});for(var j=0;j<=n;j++){var q=cell(a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n);if(q===was)continue;was=q;var g=grid.get(q);if(!g)grid.set(q,g=[]);g.push(i);}
+    }
+    c.flat.forEach(function(s){var p=ptsOf(s);if(!p)return;for(var i=1;i<p.length;i++)put(p[i-1],p[i]);if(p.closed)put(p[p.length-1],p[0]);});
+    // The line beside a place that goes the same way.
+    function beside1(x,y,u){
+      var best=null,d=tol;for(var i=-1;i<2;i+=2)for(var j=-1;j<2;j+=2){var g=grid.get(cell(x+i*tol,y+j*tol));if(g)g.forEach(function(n){var s=segs[n],w=(x-s.a[0])*s.u[0]+(y-s.a[1])*s.u[1],e=(x-s.a[0])*s.u[1]-(y-s.a[1])*s.u[0];if(Math.abs(e)<d&&w>-tol&&w<s.l+tol&&Math.abs(u[0]*s.u[1]-u[1]*s.u[0])<0.06){d=Math.abs(e);best={e:e,u:s.u};}});}return best;
+    }
+    var E=[],P=F.pts;P.forEach(function(a,i){var b=P[(i+1)%P.length],l=dist(a,b);if(l>0.4*k)E.push({a:a,b:b,l:l,u:[(b[0]-a[0])/l,(b[1]-a[1])/l]});});E.sort(function(a,b){return b.l-a.l;});if(!E.length)return[];
+    var dots=[],all=0;E.forEach(function(e){var n=Math.max(1,Math.min(40,Math.round(e.l/k)));for(var i=0;i<n;i++){var t=(i+0.5)/n;dots.push({p:[e.a[0]+(e.b[0]-e.a[0])*t,e.a[1]+(e.b[1]-e.a[1])*t],u:e.u,w:e.l/n});all+=e.l/n;}});
+    var few=dots.filter(function(q,i){return i%Math.max(1,Math.floor(dots.length/14))===0;}),out=[];
+    function fit(t,a,b,list,want){
+      var cs=Math.cos(t),sn=Math.sin(t),got=0,sum=0,near=[];for(var i=0;i<list.length;i++){var q=list[i],x=q.p[0]-b[0],y=q.p[1]-b[1],hit=beside1(a[0]+x*cs+y*sn,a[1]-x*sn+y*cs,[q.u[0]*cs+q.u[1]*sn,q.u[1]*cs-q.u[0]*sn]);sum+=q.w;if(hit){got+=q.w;if(want)near.push(hit);}}
+      return{s:got/sum,near:near};
+    }
+    E.slice(0,4).forEach(function(e){
+      if(e.l<2*k)return;segs.forEach(function(s){
+        if(Math.abs(s.l-e.l)>0.4*k)return;for(var w=1;w>-2;w-=2){
+          // Turned by t the paper lies like the model.
+          var t=Math.atan2(s.u[0]*w*e.u[1]-s.u[1]*w*e.u[0],s.u[0]*w*e.u[0]+s.u[1]*w*e.u[1]),a=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2],b=[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2];
+          if(fit(t,a,b,few).s<0.4)continue;var r=fit(t,a,b,dots);if(r.s<0.5)continue;out.push({t:t,a:a,b:b,score:r.s});
+        }
+      });
+    });
+    out.sort(function(a,b){return b.score-a.score;});var mid=[0,1].map(function(i){return P.reduce(function(n,p){return n+p[i];},0)/P.length;}),kept=[],names=H.places().map(function(q){return H.houseOf(q.n||'');}).filter(Boolean);
+    function onPaper(q,p){var x=p[0]-q.b[0],y=p[1]-q.b[1];return[q.a[0]+x*Math.cos(q.t)+y*Math.sin(q.t),q.a[1]-x*Math.sin(q.t)+y*Math.cos(q.t)];}
+    // A wall is drawn with many lines beside each other.  The right shift is the one that lays the most of all
+    // walls on a line, not the one to the nearest lines: every wall tells all shifts that would do for it.
+    function exact(q){
+      var e=E[0],c=Math.cos(q.t),s=Math.sin(q.t),U=[e.u[0]*c+e.u[1]*s,e.u[1]*c-e.u[0]*s],bin=0.01*k,sum=0,all=0;
+      [U,[-U[1],U[0]]].forEach(function(u){
+        var n=[-u[1],u[0]],votes=new Map(),each=[],whole=0;dots.forEach(function(d){
+          var w=[d.u[0]*c+d.u[1]*s,d.u[1]*c-d.u[0]*s];if(Math.abs(w[0]*u[1]-w[1]*u[0])>0.03)return;whole+=d.w;var x=onPaper(q,d.p),seen=new Set(),had=new Set();
+          for(var i=-1;i<2;i+=2)for(var j=-1;j<2;j+=2)(grid.get(cell(x[0]+i*tol,x[1]+j*tol))||[]).forEach(function(g){
+            if(seen.has(g))return;seen.add(g);var l=segs[g];if(Math.abs(l.u[0]*u[1]-l.u[1]*u[0])>0.03)return;var a=(x[0]-l.a[0])*l.u[0]+(x[1]-l.a[1])*l.u[1];if(a<-0.05*k||a>l.l+0.05*k)return;
+            var o=(l.a[0]+l.u[0]*a-x[0])*n[0]+(l.a[1]+l.u[1]*a-x[1])*n[1],b=Math.round(o/bin);if(Math.abs(o)>tol)return;each.push([o,d.w]);if(had.has(b))return;had.add(b);votes.set(b,(votes.get(b)||0)+d.w);
+          });
+        });
+        // The nearer one of two that do as well.
+        var best=0,top=0;votes.forEach(function(v,b){v=(votes.get(b-1)||0)*0.5+v+(votes.get(b+1)||0)*0.5-Math.abs(b)*0.002*whole;if(v>top){top=v;best=b;}});all+=whole;if(!top)return;sum+=Math.min(whole,top);
+        var m=0,o=0;each.forEach(function(v){if(Math.abs(v[0]-best*bin)<1.6*bin){m+=v[1];o+=v[0]*v[1];}});if(m)q.a=[q.a[0]+n[0]*o/m,q.a[1]+n[1]*o/m];
+      });
+      q.tight=all?sum/all:0;q.score+=0.1*q.tight;
+    }
+    out.some(function(q){
+      var c1=onPaper(q,mid);if(kept.some(function(o){return dist(o.c,c1)<k&&Math.abs(Math.sin((o.t-q.t)/2))<0.03;}))return false;
+      // Brought nearer by how far the lines lie beside each other.
+      for(var go=0;go<3;go++){var r=fit(q.t,q.a,q.b,dots,true),m=[0,0,0,0,0];r.near.forEach(function(h){var n=[h.u[1],-h.u[0]];m[0]+=n[0]*n[0];m[1]+=n[0]*n[1];m[2]+=n[1]*n[1];m[3]+=n[0]*h.e;m[4]+=n[1]*h.e;});var z=m[0]*m[2]-m[1]*m[1];if(!(z>1e-3*r.near.length))break;var g=[(m[3]*m[2]-m[4]*m[1])/z,(m[4]*m[0]-m[3]*m[1])/z];if(Math.hypot(g[0],g[1])>tol)break;q.a=[q.a[0]-g[0],q.a[1]-g[1]];q.score=Math.max(q.score,fit(q.t,q.a,q.b,dots).s);}
+      exact(q);q.c=onPaper(q,mid);kept.push(q);return kept.length>11;
+    });
+    // One that has the name of the building written in it goes before others that fit as well.
+    if(names.length)kept.forEach(function(q){var ring=P.map(function(p){return onPaper(q,p);});q.named=c.list.some(function(s){return(s.type==='text'||s.type==='mtext')&&s.text&&s.text.length<30&&L.inside(ring,s.x,s.y)&&names.some(function(n){return H.alike(n,H.plain(s));});});if(q.named)q.score+=0.15;});
+    // A house that is the same turned round is told by its windows: a line of the plan as long as each, at its place.
+    var W=kept.length>1?openings():[];if(W.length)kept.forEach(function(q){
+      var n=0;W.forEach(function(w){
+        var a=onPaper(q,w[0]),b=onPaper(q,w[1]),l=dist(a,b),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],hit=false;
+        for(var i=-1;i<2&&!hit;i++)for(var j=-1;j<2&&!hit;j++)hit=(grid.get(cell(m[0]+i*0.3*k,m[1]+j*0.3*k))||[]).some(function(g){var s=segs[g];if(Math.abs(s.u[0]*u[1]-s.u[1]*u[0])>0.03)return false;var e=[s.a,s.b].map(function(p){return(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];});return Math.abs(Math.min(e[0],e[1]))<0.12*k&&Math.abs(Math.max(e[0],e[1])-l)<0.12*k&&Math.abs((s.a[0]-a[0])*u[1]-(s.a[1]-a[1])*u[0])<0.35*k;});
+        if(hit)n++;
+      });q.open=n/W.length;q.score+=0.1*q.open;
+    });
+    return kept.sort(function(a,b){return b.score-a.score;}).slice(0,6);
+  }
+  function placed(q,s){
+    var c=Math.cos(s.t),n=Math.sin(s.t),x=q.p[0]-s.a[0],y=q.p[1]-s.a[1];return Object.assign({},plain(q),{o:[s.b[0]+x*c-y*n,s.b[1]+x*n+y*c,0],x:[c,n,0],y:[-n,c,0]});
+  }
+  function plain(q){return{k:q.k,n:q.n,b:q.b,p:q.p,o:q.o,x:q.x,y:q.y,e:q.e};}
+  function write(q){H.keepSites(q?[q]:[]);saveH();try{updUI();render();}catch(e){}V().refresh();}
+  // What ±0 is in the site plan: as it is written there, or the heights at the building.
+  function guess(c){
+    if(c.zero!==null)return{v:c.zero,sure:true};var F=foot(),k=m1();if(!F)return null;
+    var ring=F.pts,mid=[0,1].map(function(i){return ring.reduce(function(n,p){return n+p[i];},0)/ring.length;}),near=function(l,r){return l.map(function(q){var p=H.spotOf(c.q,q.x,q.y);return{v:q.v,d:L.inside(ring,p[0],p[1])?0:Math.min.apply(null,ring.map(function(a){return dist(a,p);})),m:dist(p,mid)};}).filter(function(q){return q.d<r*k;}).sort(function(a,b){return a.d-b.d||a.m-b.m;});};
+    var f=near(c.floors.filter(function(q){return Math.abs(q.v)>1;}),1)[0];if(f)return{v:f.v,sure:true};
+    var g=near(c.spots.filter(function(q){return!q.off;}),25).slice(0,5).map(function(q){return q.v;}).sort(function(a,b){return a-b;});if(!g.length)return null;
+    // The ground beside it lies as much under ±0 as the drawings of the building say.
+    return{v:Math.round((g[g.length>>1]-beside()/k)*100)/100,sure:false};
+  }
+  // ±0 of the site plan when nobody told it; one that was only reckoned is reckoned anew at another place.
+  function reckon(){
+    siteOf();if(typeof C.q.e==='number'&&!S.est)return'';var g=guess(C);if(!g)return'';S.est=!g.sure;if(C.q.e!==g.v){write(Object.assign(plain(C.q),{e:g.v}));siteOf();}
+    return g.sure?'. 건물 ±0은 EL '+num(g.v,2)+'입니다':'. 건물 ±0이 적혀 있지 않아 둘레 높이로 EL '+num(g.v,2)+'으로 잡았습니다. 다르면 위에서 고치세요';
+  }
+  // Lays the site plan under the building; n: which of the places that fit.
+  function seat(n){
+    var c=siteOf(),F=foot();if(!c)return'';if(!F){reckon();return'';}
+    if(!S.list)S.list=seats(F,c);var l=S.list,q=l[n||0],t='';S.i=n||0;
+    if(q){write(placed(c.q,q));t='건물 자리를 찾아 맞췄습니다'+(l.length>1?' (비슷한 자리 '+l.length+'곳 가운데 '+(S.i+1)+'번째)':'')+(q.score-(q.named?0.15:0)-0.1*(q.open||0)-0.1*(q.tight||0)<0.7?'. 선이 다 맞지는 않으니 위에서 내려다보고 확인하세요':l.some(function(o){return o!==q&&Math.abs(o.score-q.score)<0.05;})?'. 똑같이 맞는 곳이 또 있으니 확인하고, 아니면 [다른 자리]를 누르세요':'');}
+    else{
+      // Beside the building, so that both can be seen.
+      var b=boxOf(F.pts),z=c.bounds[0]?boxOf(c.bounds[0].loop):c.q.b;write(Object.assign(plain(c.q),{x:[1,0,0],y:[0,1,0],o:[b[2]+10*m1()-(z[0]-c.q.p[0]),b[1]-(z[1]-c.q.p[1]),0]}));t='배치도에서 이 건물의 테두리를 찾지 못했습니다. [자리 직접 맞추기]를 누르고 같은 모서리를 짝지어 주세요';
+    }
+    return t+reckon();
+  }
+
+  // The ground that is there stays where it was when the site plan moves under it.
+  function again(){return lands().length?'. 이미 만든 땅은 [땅 만들기]를 눌러 다시 만드세요':'';}
+
+  // ---- a site plan out of a file, or out of this drawing ----
+  function redo(){X.strip();X.hint();V().soon();}
+  function scaled(l,f){
+    if(f===1)return;l.forEach(function(s){
+      if(s.pts)s.pts.forEach(function(p){p.x*=f;p.y*=f;});['x','y','x1','y1','x2','y2','cx','cy','r','w','h','size','tw','rx','ry','cblLiftV1'].forEach(function(k){if(typeof s[k]==='number')s[k]*=f;});if(s.cblZsV1)s.cblZsV1=s.cblZsV1.map(function(v){return v*f;});
+    });
+  }
+  function carry(l,dx,dy){l.forEach(function(s){if(s.pts)s.pts.forEach(function(p){p.x+=dx;p.y+=dy;});['x','x1','x2','cx'].forEach(function(k){if(typeof s[k]==='number')s[k]+=dx;});['y','y1','y2','cy'].forEach(function(k){if(typeof s[k]==='number')s[k]+=dy;});});}
+  function around(l){var b=null;l.forEach(function(s){var e=s&&!s.cblHiddenV1&&H.endsOf(s);if(!e||!isFinite(e[0][0]+e[0][1]+e[1][0]+e[1][1]))return;if(!b)b=[Infinity,Infinity,-Infinity,-Infinity];b[0]=Math.min(b[0],e[0][0],e[1][0]);b[1]=Math.min(b[1],e[0][1],e[1][1]);b[2]=Math.max(b[2],e[0][0],e[1][0]);b[3]=Math.max(b[3],e[0][1],e[1][1]);});return b;}
+  // A drawing in metres looks a thousand times too small.
+  function unitOf(l){
+    var f=1,b=boundsIn(l)[0],w=b&&boxOf(b.loop),a=w||around(l);if(!a)return 1;var side=Math.max(a[2]-a[0],a[3]-a[1])/m1();
+    if(!b){
+      // Of a boundary in metres nothing was big enough to be one.
+      [1000,10].some(function(n){var m=l.filter(function(s){return STRONG.test(layerName(s))&&!NOT.test(layerName(s))&&s.type!=='text'&&s.type!=='mtext';}),q=around(m),d=q&&Math.max(q[2]-q[0],q[3]-q[1])/m1()*n;if(d>15&&d<5000&&side<5){f=n;return true;}return false;});
+      if(f===1&&side<5)f=1000;
+    }
+    return f;
+  }
+  async function load(){
+    var R=window.cblXrefV1;if(!R||S.busy)return;var f=await R.pick(true);if(!f.length||!V())return;var had=[],by={},inner={},wrong=[],got=0,text='';
+    for(var i=0;i<f.length;i++){S.busy=f[i].name+'을(를) 읽고 있습니다…';if(!V())return;redo();try{var d=await R.read(f[i]);had.push({f:f[i],d:d});by[R.same(f[i].name)]=d;}catch(e){wrong.push(f[i].name+' ('+(e&&e.message||'읽지 못했습니다')+')');}}
+    had.forEach(function(q){try{Object.keys(R.needs(q.d)).forEach(function(k){if(by[k]&&by[k]!==q.d)inner[k]=1;});}catch(e){}});had=had.filter(function(q){return!inner[R.same(q.f.name)];});
+    if(had.length){
+      S.busy='경계선과 높이를 찾고 있습니다…';if(!V())return;redo();await new Promise(function(ok){setTimeout(ok,30);});
+      try{
+        var made=[],lack={},name=had[0].f.name.replace(/\.[^.]*$/,'');had.forEach(function(q){var r=R.bring(q.d,0,0,function(s){return s.type!=='hatchfill'&&!s.cblFromHatch&&!s.cblHatchOutlineV1;},by);made=made.concat(r.made);r.lack.forEach(function(n){lack[n]=1;});});
+        if(!made.length)throw new Error(Object.keys(lack).length?'참조 파일이 없습니다: '+Object.keys(lack).join(', '):'빈 도면입니다');
+        scaled(made,unitOf(made));got=sort(made).length;var all=sort.l,m=around(shapes),b=around(all),gap=m?Math.max(0.05*(m[2]-m[0]),5*m1()):0;if(m)carry(all,m[2]+gap-b[0],m[1]-b[1]);
+        var tag='land'+(++COUNT)+':'+name;all.forEach(function(s){s.cblFileV1=tag;shapes.push(s);});text=lay(all,name,sort.b);if(Object.keys(lack).length)text+='. '+Object.keys(lack).slice(0,3).join(', ')+' 파일이 없어 그 부분은 비어 있습니다';
+      }catch(e){if(!e.cblRefusal&&!(e instanceof Error&&/파일|도면/.test(e.message)))console.error('[cblLand3dV1]',e);wrong.push(had[0].f.name+' ('+(e&&e.message||'읽지 못했습니다')+')');}
+    }
+    S.busy='';if(!V())return;try{updLayers();updUI();render();}catch(e){}say(got?text+(wrong.length?'. 못 읽은 파일: '+wrong.join(', '):''):'읽지 못했습니다: '+wrong.join(', '),!got);V().refresh(true);V().fit();redo();
+  }
+  // Of a site plan what the ground needs: what lies in and round its boundary, without trees, cars and specks.
+  // The same plan is often there twice, side by side: the one with the heights counts.
+  function sort(l){
+    var k=m1(),q=survey(l),b=q.bounds[0],box=b&&boxOf(b.loop),r=60*k,least=0.25*k,out;if(box)box=[box[0]-r,box[1]-r,box[2]+r,box[3]+r];
+    function pass(least){return l.filter(function(s){
+      if(!s||s.cblHiddenV1||s.type==='blockref')return false;var e=H.endsOf(s);if(!e||!isFinite(e[0][0]+e[1][0]+e[0][1]+e[1][1]))return false;
+      if(box&&(Math.max(e[0][0],e[1][0])<box[0]||Math.min(e[0][0],e[1][0])>box[2]||Math.max(e[0][1],e[1][1])<box[1]||Math.min(e[0][1],e[1][1])>box[3]))return false;
+      if(s.type==='text'||s.type==='mtext')return!!s.text&&String(s.text).length<60;if(s.cblOwnerTypeV1==='DIMENSION')return false;if(b&&s===b.s||CONTOUR.test(layerName(s)))return true;if(box&&(Math.min(e[0][0],e[1][0])<box[0]||Math.max(e[0][0],e[1][0])>box[2]||Math.min(e[0][1],e[1][1])<box[1]||Math.max(e[0][1],e[1][1])>box[3]))return false;return!SPECK.test(layerName(s))&&Math.max(Math.abs(e[1][0]-e[0][0]),Math.abs(e[1][1]-e[0][1]))>=least;
+    });}
+    out=pass(least);for(var go=0;go<6&&out.length>45000;go++)out=pass(least*=1.8);sort.l=out;sort.b=b||null;return out;
+  }
+  // A group of objects becomes the site plan.
+  function lay(l,name,b){
+    var a=around(l),e=0.002*(a[2]-a[0]+a[3]-a[1]);S.list=null;S.edge=0;S.own=null;S.off.clear();S.set.clear();S.more=[];S.est=false;C=null;
+    var q={k:H.SITE,n:name,b:[a[0]-e,a[1]-e,a[2]+e,a[3]+e],p:[a[0],a[1]],o:[a[0],a[1],0],x:[1,0,0],y:[0,1,0]};write(q);var t=seat(0);siteOf();if(!C)return t;
+    var n=spotsOn().length,g=C.bounds[0];return(g?'경계를 찾았습니다 · '+square(g.area):'경계선을 찾지 못했습니다. 경계가 되는 닫힌 선을 누르세요')+(n?', 높이 숫자 '+n+'개':', 높이 숫자는 없습니다')+(C.lines.length?', 등고선 '+C.lines.length+'개(높이를 안 것 '+C.lines.filter(function(o){return o.v!==undefined;}).length+'개)':'')+(t?'. '+t:'');
+  }
+  // A site plan that is in this drawing already.
+  var hereAt={v:null,l:null};
+  function here(){
+    var w=H.version();if(hereAt.v===w)return hereAt.l;var l=H.all().length<200000?H.all().filter(function(s){return!!s&&!s.cblSolidV1&&!H.placeOf(s);}):[],b=boundsIn(l).filter(function(q){return q.rank;})[0]||null;hereAt={v:w,l:b?{l:l,b:b}:null};return hereAt.l;
+  }
+  function fromHere(){
+    var q=here();if(!q)return;X.work(function(){var b=boxOf(q.b.loop),r=60*m1();
+      // The drawings of the building that stand beside it stay their own.
+      H.scan().forEach(function(o){var d=Math.max(o.b[0]-b[2],b[0]-o.b[2],o.b[1]-b[3],b[1]-o.b[3]);if(d>0)r=Math.min(r,0.98*d);});
+      var l=q.l.filter(function(s){var e=H.endsOf(s);return!!e&&Math.min(e[0][0],e[1][0])>b[0]-r&&Math.max(e[0][0],e[1][0])<b[2]+r&&Math.min(e[0][1],e[1][1])>b[1]-r&&Math.max(e[0][1],e[1][1])<b[3]+r;});return lay(l,'배치도',q.b);},function(t){if(t){V().refresh(true);say(t);redo();}});
+  }
+  function drop(){var c=siteOf();if(!c)return;C=null;clear();write(null);V().refresh(true);say('배치도를 3D에서 뺐습니다. 선은 도면에 그대로 있습니다');redo();}
+
+  // ---- making the ground ----
+  function look(stuff){return[['부재',LAND],['이름',LOOK[stuff]?LOOK[stuff][0]:'땅'],['재료','흙'],['마감',stuff==='흙'?'':'윗면 '+stuff]];}
+  function box3(segs,z0,z1){var a=G.startOf(segs[0]);return K.prism({o:[a.x,a.y,z0],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:X.P.loops([X.across(segs,{o:[0,0,0],x:[1,0,0],y:[0,1,0]},{o:[a.x,a.y,0],x:[1,0,0],y:[0,1,0]})])},z1-z0);}
+  function ringSegs(l){return G.segsOfPoints(l.map(function(p){return{x:p[0],y:p[1]};}),true);}
+  // An outline as far out as d, a simpler one when its own cannot grow.
+  function grown(l,d){if(!(d>0))return l;if(L.area(l)<0)l=l.slice().reverse();return L.wider(l,d)||L.wider(L.thin(l.concat([l[0]]),d/3).slice(0,-1),d)||L.wider(L.clean(L.hull(l),d/20),d);}
+  function make(){
+    var e=edge();if(!e)return say('먼저 경계를 정해 주세요. 배치도를 불러오거나 닫힌 선을 누르세요',true);
+    X.work(function(){
+      var k=m1(),o=opt(),near=X.mm(),loop=L.clean(e.loop,near),c=siteOf(),sp=[],ln=[],F=foot(),told2='',i;if(L.area(loop)<0)loop.reverse();
+      var out=o.round>0?grown(loop,o.round*k):loop;if(!out)out=loop;var b=boxOf(out),r=60*k,inBox=function(p){return p[0]>b[0]-r&&p[0]<b[2]+r&&p[1]>b[1]-r&&p[1]<b[3]+r;};
+      if(o.shape==='spots'){
+        spotsOn().concat(S.more.filter(function(q){return!q.paper;})).forEach(function(q){var p=q.paper===undefined||q.paper?toModel([q.x,q.y]):[q.x,q.y];if(inBox(p))sp.push([p[0],p[1],high(q.v)]);});
+        if(c&&hills())c.lines.forEach(function(l){if(l.v===undefined)return;var h=high(l.v),p=l.p.map(function(a){var q=toModel(a);return[q[0],q[1],h];});if(p.some(inBox))ln.push(p);});
+      }
+      var flat=!sp.length&&!ln.length;if(flat)sp=[[loop[0][0],loop[0][1],beside()]];
+      var way=0;out.forEach(function(p,i){way+=dist(p,out[(i+1)%out.length]);});var T=L.ground([out],sp,ln,{step:Math.max(4*k,way/90),near:near,most:700}),lo=Infinity,hi=-Infinity;T.P.forEach(function(p){lo=Math.min(lo,p[2]);hi=Math.max(hi,p[2]);});
+      // What is told of the heights is about the ground inside the boundary.
+      var from=lo,to=hi;if(out!==loop){var at=L.reader(T),z=loop.map(function(p){return at(p[0],p[1]);}).filter(function(v){return v!==null;}).concat(T.P.filter(function(p){return L.inside(loop,p[0],p[1]);}).map(function(p){return p[2];}));if(z.length){from=Math.min.apply(null,z);to=Math.max.apply(null,z);}}
+      // Under what the building needs there is still ground.
+      var on=F&&o.sit==='yes'&&F.pts.some(function(p){return L.inside(loop,p[0],p[1]);}),low=lo;if(on)low=Math.min(low,F.lo,beside());low=Math.floor((low-o.thick*k)/k*10)/10*k;
+      var B=L.block(T,low),items=[],v=null;
+      if(on){
+        try{var pad=grown(L.clean(L.thin(F.pts.concat([F.pts[0]]),0.02*k).slice(0,-1),near),o.apron*k);if(pad&&!flat){v=L.levelled(B,pad,beside(),{cut:o.cut,fill:o.fill});B=v.B;}}catch(x){if(!x.cblRefusal)throw x;told2='. 건물 둘레는 고르지 못했습니다';}
+        var pit=null;try{pit=dug(B,F,Math.max(hi,beside())+5*k);}catch(x){if(!x.cblRefusal)throw x;}if(pit)B=pit;else told2+='. 건물이 앉을 구덩이는 파지 못했습니다';
+      }
+      if(out!==loop){
+        var cut=box3(ringSegs(loop),low-k,Math.max(hi,beside())+5*k),a=K.boolean(B,cut,'intersect'),rest=K.boolean(B,cut,'subtract');if(a&&rest){a.land=rest.land=true;items.push({B:rest,info:[['부재',LAND],['이름','주변 땅'],['재료','흙'],['마감','']],color:LOOK.흙[1]});B=a;}
+      }
+      items.unshift({B:B,info:[['부재',LAND],['이름',LAND],['재료','흙'],['마감','윗면 잔디']],color:LOOK.잔디[1]});
+      var old=lands(),t='땅을 만들었습니다 · '+square(L.area(loop))+(flat?' · 평평한 땅':' · 높이 '+told(from)+' ~ '+told(to))+(v?' · 건물 자리 깎기 '+cubic(v.cut)+', 쌓기 '+cubic(v.fill):'')+told2;
+      X.P.changeAll(old.map(function(s){return{s:s,B:null};}),t,items);return true;
+    },function(r){if(r){S.at=null;opt().do='make';V().refresh(true);if(V().light()&&V().mode()==='shade')V().mode('real');redo();}});
+  }
+
+  // ---- what is under the pointer ----
+  function under(p){var h=X.hitNear(p);if(h)return{s:h.s,q:X.real(h.p),land:part(h.s)===LAND};var a=A.aim(p,{});return a?{s:null,q:X.real(a.p),land:false}:null;}
+  // The ground under a place of the picture although something stands before it.
+  function ground(p){var l=V().at(p.x,p.y,true);for(var i=0;i<l.length;i++)if(part(l[i].s)===LAND)return{s:l[i].s,q:X.real(l[i].p),land:true};return null;}
+  function areaIn(q,quick){
+    var c=siteOf(),u;
+    if(c){
+      u=H.paperOf(c.q,q);if(H.within(c.q.b,u[0],u[1])&&c.flat.length){
+        c.find=c.find||X.P.finder(c.flat);var a=null;try{a=c.find({x:u[0],y:u[1]},quick?2500:16000,1e-3*m1(),20*m1());}catch(e){if(!e.cblRefusal)console.warn('[cblLand3dV1]',e);}
+        if(a&&a.outer){var w=X.P.outline(a,{h:0,list:[],rims:[]}).w,o=H.spotOf(c.q,w.o[0],w.o[1]);return{w:{o:[o[0],o[1],0],x:c.q.x,y:c.q.y,n:[0,0,1],loops:w.loops},pts:round(a.outer).map(function(p){return H.spotOf(c.q,p[0],p[1]).slice(0,2);}),area:a.area};}
+      }
+    }
+    return null;
+  }
+  function rect(a,b){
+    if(Math.abs(a[0]-b[0])<0.2*m1()||Math.abs(a[1]-b[1])<0.2*m1())return null;var x0=Math.min(a[0],b[0]),y0=Math.min(a[1],b[1]),x1=Math.max(a[0],b[0]),y1=Math.max(a[1],b[1]),l=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+    return{w:{o:[x0,y0,0],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:X.P.loops([ringSegs(l.map(function(p){return[p[0]-x0,p[1]-y0];}))])},pts:l,area:(x1-x0)*(y1-y0)};
+  }
+  // What a press would take: a building, an area of the site plan, or a frame that was drawn.
+  function targetAt(p,quick){
+    var u=under(p);if(!u)return null;if(u.s&&!u.land&&opt().do==='pad'){var F=foot();return F?{pts:F.pts,area:F.a,house:F}:null;}
+    var g=u.land?u:ground(p)||u;if(quick&&S.look&&S.look.pts&&!S.look.house&&L.inside(S.look.pts,g.q[0],g.q[1])&&S.look.at===siteOf())return S.look;
+    var t=areaIn(g.q,quick);if(t){t.at=siteOf();return t;}
+    var x=X.targetAt(p.x,p.y,!quick);if(x&&x.kind==='area'){var w=X.frameOf(x);if(w)return{w:{o:[w.o[0],w.o[1],0],x:w.x,y:w.y,n:[0,0,1],loops:w.loops},pts:round(x.area.outer),area:x.area.area};}return null;
+  }
+  // ---- a level place ----
+  function level(t){
+    X.work(function(){
+      var o=opt(),k=m1(),z=S.z===undefined||S.z===null?beside():S.z,l=grown(L.clean(t.pts,X.mm()),o.apron*k),jobs=[],cut=0,fill=0,steep=false;if(!l)throw new K.Refusal('이 모양은 넓힐 수 없습니다. 여유를 0으로 해 보세요');
+      lands().forEach(function(s){
+        var B=O.bodyOf(s),b=K.bounds(B),at=B.at,q=boxOf(l),far=60*k;if(b[0]+at[0]>q[2]+far||b[3]+at[0]<q[0]-far||b[1]+at[1]>q[3]+far||b[4]+at[1]<q[1]-far)return;
+        var r=L.levelled(B,l,z,{cut:o.cut,fill:o.fill});if(r.cut+r.fill<1e-6*k*k*k)return;cut+=r.cut;fill+=r.fill;steep=steep||r.plain;var N=r.B;
+        if(t.house){var pit=dug(N,t.house,z+60*k);if(pit)N=pit;}jobs.push({s:s,B:N});
+      });
+      if(!jobs.length)throw new K.Refusal('여기는 이미 그 높이입니다');X.P.changeAll(jobs,'터를 '+told(z)+'로 닦았습니다 · 깎기 '+cubic(cut)+', 쌓기 '+cubic(fill)+(steep?' · 비탈이 서로 겹쳐 옆면을 곧게 세웠습니다':''));return true;
+    },function(){S.look=null;V().choose([]);redo();});
+  }
+  // ---- roads, parking, green ----
+  function pave(t){
+    X.work(function(){
+      var o=opt(),k=m1(),up=o.rise*X.mm(),jobs=[],more=[],a=0,w=t.w||{o:[0,0,0],x:[1,0,0],y:[0,1,0],n:[0,0,1],loops:X.P.loops([ringSegs(t.pts)])};
+      lands().forEach(function(s){
+        var B=O.bodyOf(s),b=K.bounds(B),z0=b[2]+B.at[2]-k,P=K.prism(Object.assign({},w,{o:[w.o[0],w.o[1],z0]}),b[5]-b[2]+2*k),i=null,r=null;i=K.boolean(B,P,'intersect');if(!i)return;r=K.boolean(B,P,'subtract');
+        i.land=true;if(r)r.land=true;if(up)i=K.placed(i,[[1,0,0],[0,1,0],[0,0,1]],[0,0,up]);jobs.push({s:s,B:r});more.push({B:i,info:look(o.stuff),color:LOOK[o.stuff][1]});
+      });
+      if(!more.length)throw new K.Refusal('땅 위의 자리를 눌러 주세요');X.P.changeAll(jobs,obj(LOOK[o.stuff][0])+' 깔았습니다 · '+square(t.area),more);return true;
+    },function(){S.look=null;V().choose([]);redo();});
+  }
+  // ---- one height put right ----
+  function raise(q,z){
+    X.work(function(){
+      var o=opt(),k=m1(),r=o.r*k,jobs=[];lands().forEach(function(s){
+        var t=topOf(s);if(q.q[0]<t.b[0]-r||q.q[0]>t.b[2]+r||q.q[1]<t.b[1]-r||q.q[1]>t.b[3]+r)return;if(s!==q.s&&t.high(q.q[0],q.q[1],true)===null)return;jobs.push({s:s,B:L.lifted(O.bodyOf(s),q.q[0],q.q[1],q.q[2],z,{r:r,near:0.05*k,low:t.lo+0.2*k})});
+      });
+      if(!jobs.length)throw new K.Refusal('땅 위를 눌러 주세요');X.P.changeAll(jobs,'땅을 '+told(z)+'로 고쳤습니다');return true;
+    },function(){S.at=S.over=null;V().choose([]);redo();});
+  }
+
+  // ---- the tool ----
+  function modes(){return{label:'',k:'do',in:opt(),list:[['make','땅 만들기'],['lift','높이 고치기'],['pad','터 닦기'],['pave','길·주차장·잔디']],then:function(){S.at=S.look=S.from=S.seat=null;X.clearTyped();}};}
+  function zeroField(){var q={v:zero()===null?0:zero()};return{label:'건물 ±0 = EL',k:'v',in:q,then:function(v){var c=siteOf();if(c){S.est=false;write(Object.assign(plain(c.q),{e:v}));siteOf();}}};}
+  function fields(){
+    if(S.busy)return[{label:S.busy,does:function(){}}];var o=opt(),c=siteOf(),l=lands().length?[modes()]:[],F=foot();
+    if(S.seat)return[{label:'그만두기',does:function(){S.seat=null;redo();}}];
+    if(o.do==='lift')return l.concat([{label:'함께 움직일 둘레 (m)',k:'r',in:o,test:none,need:'0 이상의 수를 입력하세요'}]);
+    if(o.do==='pad'){var g={z:(S.z===undefined||S.z===null?beside():S.z)/m1()+(zero()||0)};return l.concat([{label:'터 높이 '+heightAsk(),k:'z',in:g,then:function(v){S.z=(v-(zero()||0))*m1();}},{label:'둘레 여유 (m)',k:'apron',in:o,test:none,need:'0 이상의 수를 입력하세요'},{label:'깎는 비탈 1:',k:'cut',in:o,test:none,need:'0 이상의 수를 입력하세요'},{label:'쌓는 비탈 1:',k:'fill',in:o,test:none,need:'0 이상의 수를 입력하세요'}]);}
+    if(o.do==='pave')return l.concat([{label:'무엇을',k:'stuff',in:o,list:Object.keys(LOOK).map(function(k){return[k,LOOK[k][0]];}),drop:true},{label:'둘레보다 높이 (mm)',k:'rise',in:o}]);
+    l.push({label:c?'다른 배치도':'배치도 불러오기',does:load});if(!c&&here())l.push({label:'이 도면의 배치도 쓰기',does:fromHere});
+    if(c){
+      if(c.bounds.length>1&&!S.own)l.push({label:'경계',k:'i',in:{i:S.edge},drop:true,list:c.bounds.map(function(b,i){return[i,(b.n||'선').slice(0,16)+' '+square(b.area)];}),then:function(i){S.edge=+i;}});
+      if(F){if(!S.list||S.list.length>1)l.push({label:S.list?'다른 자리 ('+(S.i+1)+'/'+S.list.length+')':'건물 자리 찾기',does:function(){var t=seat(S.list?(S.i+1)%S.list.length:0)+again();V().refresh(true);say(t);redo();}});l.push({label:'자리 직접 맞추기',does:function(){S.seat=[];S.at=null;redo();}});}
+      l.push(zeroField());
+    }
+    if(!edge())return c?l.concat([{label:'배치도 빼기',does:drop}]):l;
+    if(c&&(spotsOn().length||c.lines.length)||S.more.length)l.push({label:'땅 모양',k:'shape',in:o,list:[['spots','높이 숫자로'],['flat','평평하게']]});if(c&&before()&&o.shape==='spots')l.push({label:'공사 전 땅 높이·등고선',k:'v',in:{v:hills()?'yes':'no'},list:[['yes','쓰기'],['no','안 쓰기']],then:function(v){S.contour=v;}});
+    l.push({label:'땅 만들기 (Enter)',does:make});
+    // What is seldom changed waits behind a button.
+    if(o.more==='yes'){
+      l.push({label:'주변 땅',k:'round',in:o,list:[[0,'없음'],[20,'20 m'],[50,'50 m']]});if(F)l.push({label:'건물 자리',k:'sit',in:o,list:[['yes','고르고 파기'],['no','그대로']]});if(F&&o.sit==='yes'){var h={z:beside()};l.push({label:'건물 둘레 높이',k:'z',in:h,then:function(v){S.gl=v;}});}
+      l.push({label:'땅 두께 (m)',k:'thick',in:o,test:plus,need:NEED});if(c)l.push({label:'배치도 빼기',does:drop});
+    }
+    l.push({label:o.more==='yes'?'간단히':'더 정하기',does:function(){o.more=o.more==='yes'?'no':'yes';X.save();redo();}});return l;
+  }
+  // The spots and lines that can be taken in hand: [{q, p: its place in the model}].
+  function marks(){
+    var c=siteOf(),l=[];if(c&&opt().shape==='spots')c.spots.forEach(function(q){var p=toModel([q.x,q.y]),on=isOn(q);l.push({q:q,key:q.s,p:[p[0],p[1],high(valueOf(q))],v:valueOf(q),on:on});});
+    if(opt().shape==='spots')S.more.forEach(function(q){var p=q.paper?toModel([q.x,q.y]):[q.x,q.y];l.push({q:q,own:true,p:[p[0],p[1],high(q.v)],v:q.v,on:true});});return l;
+  }
+  function near(p){var best=null,r=p.touch?22:12;marks().forEach(function(m){var s=V().screen(X.rel(m.p)),d=Math.hypot(s[0]-p.x,s[1]-p.y);if(d<r){r=d;best=m;}});return best;}
+  function hillAt(p){var c=siteOf();if(!c||!c.lines.length||opt().shape!=='spots'||!hills())return null;var s=X.lineAt(p,null);return s&&c.lines.filter(function(l){return l.s===s;})[0]||null;}
+  // Changes the height in hand; null leaves it out of the ground, or takes it in again.
+  function put(v){
+    var a=S.at;if(!a)return;
+    if(a.line){if(v===null)S.set.delete(a.line.s);else S.set.set(a.line.s,v);if(a.line.own&&v===null){a.line.v=undefined;a.line.own=false;}hill();}
+    else if(a.fresh){if(v!==null){a.q.v=v;S.more.push(a.q);hill();}}
+    else if(a.own){if(v===null)S.more=S.more.filter(function(q){return q!==a.q;});else a.q.v=v;hill();}
+    else{if(v===null){if(a.on){S.off.add(a.key);S.set.delete(a.key);}else{S.off.delete(a.key);S.set.set(a.key,a.v);}}else{S.off.delete(a.key);S.set.set(a.key,v);}hill();}
+    S.at=null;redo();
+  }
+  function drag(l,c,z,out,closed){var o=[];for(var i=closed?0:1;i<l.length;i++){var a=l[(i+l.length-1)%l.length],b=l[i],p=X.rel([a[0],a[1],a[2]===undefined?z:a[2]]),q=X.rel([b[0],b[1],b[2]===undefined?z:b[2]]);o.push(p[0],p[1],p[2],c[0],c[1],c[2],1,q[0],q[1],q[2],c[0],c[1],c[2],1);}if(o.length)out.list.push({line:new Float32Array(o),front:true});}
+  // Along the ground when there is some.
+  function draped(l,closed){
+    var g=over(),z=beside(),o=[],k=3*m1();for(var i=0;i<l.length-(closed?0:1);i++){var a=l[i],b=l[(i+1)%l.length],n=g?Math.min(60,Math.max(1,Math.ceil(dist(a,b)/k))):1;for(var j=0;j<n;j++){var x=a[0]+(b[0]-a[0])*j/n,y=a[1]+(b[1]-a[1])*j/n,h=g&&g(x,y);o.push([x,y,h===null||h===false||h===undefined||!g?z:h]);}}return o;
+  }
+  var tool={id:'land',name:'대지',lines:true,key:'',icon:'land3d',group:PART,tip:'배치도의 경계선과 높이로 땅을 만들고, 건물 자리를 닦고, 길·주차장·잔디를 깝니다',cursor:'crosshair',fields:fields,
+    start:function(){clear();X.light();if(!lands().length)opt().do='make';siteOf();},stop:function(){clear();},busy:function(){return!!S.at||!!S.seat&&S.seat.length>0||!!S.from;},leave:function(){S.over=null;if(!S.from)S.look=null;S.p=null;},
+    changed:function(){feet.d=null;if(S.busy)return;S.look=null;X.strip();},
+    state:function(){var c=siteOf(),e=edge();return{busy:S.busy,do:opt().do,site:c&&{n:c.q.n,e:c.q.e,o:c.q.o,x:c.q.x,bounds:c.bounds.map(function(b){return[b.n,Math.round(b.area/m1()/m1()),b.told];}),spots:c.spots.length,on:spotsOn().length,lines:c.lines.length,known:c.lines.filter(function(l){return l.v!==undefined;}).length,list:c.n},edge:e&&[e.n,Math.round(e.area/m1()/m1())],lands:lands().length,seats:S.list&&S.list.map(function(q){return[+q.score.toFixed(3),+(q.t*180/Math.PI).toFixed(2),!!q.named,+(q.open||0).toFixed(2),+(q.tight||0).toFixed(2)];}),at:S.at&&{v:S.at.v},look:S.look&&S.look.area/m1()/m1(),foot:foot()&&{a:foot().a/m1()/m1(),n:foot().pts.length,lo:foot().lo,hull:foot().hull},gl:beside()};},
+    load:load,make:make,
+    move:function(p,held){
+      if(S.busy)return;S.p=p;var o=opt();
+      if(S.seat){S.over=A.aim(p,{});V().soon();return;}
+      if(o.do==='make'){S.over=near(p);V().soon();return;}
+      if(o.do==='lift'){S.over=S.at?null:under(p);V().soon();return;}
+      if(S.from){var g=ground(p)||under(p);if(g&&(held||S.from.free)&&Math.hypot(p.x-S.from.x,p.y-S.from.y)>8)S.look=rect(S.from.q,g.q);V().soon();return;}
+      if(!held)S.look=targetAt(p,true);V().soon();
+    },
+    down:function(p){
+      if(S.busy)return true;var o=opt(),u;S.p=p;
+      if(S.seat){
+        var a=A.aim(p,{});if(!a)return false;var c=siteOf(),r=X.real(a.p);S.seat.push(S.seat.length%2?r:H.paperOf(c.q,r));if(S.seat.length===4)pair();X.hint();V().soon();return true;
+      }
+      if(o.do==='make'){
+        S.look=null;X.clearTyped();var m=near(p);if(m){S.at=m;redo();return true;}var h=hillAt(p);if(h){S.at={line:h,v:h.v,on:true};redo();return true;}
+        if(S.at){S.at=null;redo();return true;}
+        var s=X.lineAt(p,null),l=s&&!CONTOUR.test(layerName(s))&&ptsOf(s);if(l&&l.closed&&l.length>2&&Math.abs(L.area(l))>20*m1()*m1()){edgeFrom(s,l);return true;}
+        u=under(p);if(!u||u.s&&!u.land||!edge())return false;var site=siteOf(),q=site?H.paperOf(site.q,u.q):u.q;S.at={fresh:true,q:{x:q[0],y:q[1],v:0,paper:!!site},p:[u.q[0],u.q[1],u.land?u.q[2]:beside()],v:null,on:true};redo();return true;
+      }
+      if(o.do==='lift'){u=under(p);X.clearTyped();if(!u||!u.land){S.at=null;say('땅 위를 눌러 주세요',true);redo();return false;}S.at={lift:u,v:u.q[2]/m1()+(zero()||0),p:u.q,g:X.lifter({o:u.q,n:[0,0,1]},p,null),x:p.x,y:p.y};redo();return true;}
+      u=ground(p)||under(p);if(!u)return false;S.from={x:p.x,y:p.y,q:u.q};return true;
+    },
+    up:function(p){
+      if(S.busy)return;if(!S.from)return;var f=S.from;S.from=null;var far=Math.hypot(p.x-f.x,p.y-f.y)>(p.touch?18:8),t=far?S.look:targetAt(p,false);
+      if(!t){say(far?'너무 작습니다':'선으로 둘러싸인 곳이 아닙니다. 네모로 끌어서 정하거나, 닫힌 선을 먼저 그려 주세요',true);S.look=null;V().soon();return;}S.look=t;if(opt().do==='pad')level(t);else pave(t);
+    },
+    lose:function(){S.from=null;S.look=null;},
+    escape:function(){if(S.at){S.at=null;redo();return true;}if(S.seat){if(S.seat.length)S.seat.pop();else S.seat=null;redo();return true;}if(S.from){S.from=null;S.look=null;return true;}return false;},
+    back:function(){if(S.seat&&S.seat.length){S.seat.pop();X.hint();return true;}return false;},
+    erase:function(){if(!S.at||S.at.lift)return false;put(null);return true;},
+    ready:function(){return!S.busy&&!S.seat&&opt().do==='make'&&!S.at&&!!edge();},
+    ask:function(){if(!S.at||S.busy)return null;var a=S.at,s=V().screen(X.rel(a.p||[0,0,0]));return{label:heightAsk(),unit:'m',now:a.v===null||a.v===undefined?'':num(a.v,2).replace(/,/g,''),hold:'0.00',box:a.line?X.footBox():[s[0]-14,s[1]-14,s[0]+14,s[1]+14]};},
+    typed:function(){},
+    enter:function(n){
+      if(S.at){if(S.at.lift){if(!n)return false;raise(S.at.lift,(n[0]-(zero()||0))*m1());return;}if(!n){if(S.at.fresh)return false;S.at=null;redo();return;}put(n[0]);return;}
+      if(opt().do==='make'&&edge()&&!S.seat){make();return;}return false;
+    },
+    scene:function(out){
+      var o=opt(),e=edge();if(o.do==='make'&&e)drag(draped(e.loop,true),GOLD,0,out,true);
+      if(o.do==='make'&&!S.seat){
+        var a=[],r=0.6*m1();marks().forEach(function(m){var c=S.at&&(S.at.key?S.at.key===m.key:S.at.q===m.q)?GOLD:m.on?m.own?GREEN:BLUE:DIM,p=X.rel(m.p);[[r,0],[0,r]].forEach(function(d){a.push(p[0]-d[0],p[1]-d[1],p[2],c[0],c[1],c[2],1,p[0]+d[0],p[1]+d[1],p[2],c[0],c[1],c[2],1);});});if(a.length)out.list.push({line:new Float32Array(a),front:true});
+        if(C&&o.shape==='spots'&&hills()&&!lands().length){var l=[];C.lines.forEach(function(q){var h=q.v===undefined?0:high(q.v),c=S.at&&S.at.line===q?GOLD:q.v===undefined?DIM:q.five?[0.85,0.6,0.35]:[0.62,0.46,0.3];for(var i=1;i<q.p.length;i++){var x=toModel(q.p[i-1]),y=toModel(q.p[i]),u=X.rel([x[0],x[1],h]),w=X.rel([y[0],y[1],h]);l.push(u[0],u[1],u[2],c[0],c[1],c[2],1,w[0],w[1],w[2],c[0],c[1],c[2],1);}});if(l.length)out.list.push({line:new Float32Array(l)});}
+        if(S.at&&S.at.fresh){var p=X.rel(S.at.p);out.list.push({line:new Float32Array([p[0]-r,p[1],p[2],1,0.75,0.2,1,p[0]+r,p[1],p[2],1,0.75,0.2,1,p[0],p[1]-r,p[2],1,0.75,0.2,1,p[0],p[1]+r,p[2],1,0.75,0.2,1]),front:true});}
+      }
+      if((o.do==='pad'||o.do==='pave')&&S.look&&S.look.pts)drag(draped(S.look.pts,true),GOLD,0,out,true);
+      if(o.do==='lift'&&(S.at||S.over&&S.over.land)){var c1=S.at?S.at.p:S.over.q,rr=Math.max(o.r,0.3)*m1(),ring=[];for(var i=0;i<32;i++)ring.push([c1[0]+rr*Math.cos(i*Math.PI/16),c1[1]+rr*Math.sin(i*Math.PI/16)]);drag(draped(ring,true),S.at?GOLD:BLUE,0,out,true);}
+      if(S.seat&&S.seat.length){var pts=S.seat.map(function(q,i){return i%2?q:toModel(q);});for(i=0;i<pts.length;i+=2)if(pts[i+1])drag([[pts[i][0],pts[i][1],pts[i][2]||0],pts[i+1]],GOLD,0,out,false);}
+    },
+    paint:function(c,f){
+      var o=opt(),had=[];if(S.seat){A.paint(c,S.over,f);S.seat.forEach(function(q,i){var s=V().screen(X.rel(i%2?q:toModel(q)),f);V().tag((i%2?'건물 ':'배치도 ')+((i>>1)+1),s[0],s[1]-14,'#ffd27a');});return;}
+      if(o.do==='make'){
+        // Those in hand first; names that would lie over each other are left out.
+        var l=marks();l.sort(function(a,b){return(b===S.over)-(a===S.over)||b.on-a.on;});l.forEach(function(m){if(!m.on&&!(S.over&&S.over.q===m.q))return;var s=V().screen(X.rel(m.p),f),t=num(m.v,2)+(m.on?'':' (뺌)');if(had.length>160||had.some(function(h){return Math.abs(h[0]-s[0])<46&&Math.abs(h[1]-s[1])<17;}))return;had.push(s);V().tag(t,s[0],s[1]-13,!m.on?'#94a3b8':m.own?'#86efac':S.set.has(m.key)?'#ffd27a':'#cbd5e1');});return;
+      }
+      if(o.do==='lift'&&S.over&&S.over.land&&S.p)V().tag(told(S.over.q[2]),S.p.x,S.p.y-24,'#ffd27a');if((o.do==='pad'||o.do==='pave')&&S.look&&S.p)V().tag((S.look.house?'건물 자리 ':'')+square(S.look.area),S.p.x,S.p.y-24,'#ffd27a');
+    },
+    hint:function(){
+      if(S.busy)return S.busy;var o=opt(),c=siteOf();
+      if(S.seat)return['배치도에서 건물의 한 모서리를 누르세요','건물에서 같은 모서리를 누르세요','배치도에서 다른 모서리를 누르세요. 먼 쪽일수록 정확합니다','건물에서 그 모서리를 누르세요'][S.seat.length]||'';
+      if(o.do==='lift')return S.at?'새 높이를 입력하고 Enter를 누르세요':'고칠 곳을 누르세요. 둘레가 함께 부드럽게 따라옵니다';if(o.do==='pad')return'건물을 누르면 건물 자리를, 배치도의 칸을 누르면 그 칸을, 끌면 네모를 그 높이로 고릅니다';if(o.do==='pave')return'배치도의 닫힌 칸을 누르거나 네모로 끄세요. 그 자리에 '+obj(LOOK[o.stuff][0])+' 깝니다';
+      if(S.at)return S.at.line?'이 등고선의 높이를 입력하고 Enter를 누르세요. 옆의 등고선도 따라 정해집니다':S.at.fresh?'이 자리의 높이를 입력하고 Enter를 누르세요':'높이를 고치려면 입력하고 Enter, 빼거나 다시 넣으려면 Delete를 누르세요';
+      if(!edge())return c?'경계가 되는 닫힌 선을 누르세요':'배치도를 불러오거나, 평면에 그린 닫힌 선을 누르면 그 안이 땅이 됩니다';var e=edge(),n=spotsOn().length+S.more.filter(function(q){return!q.paper;}).length;
+      return'경계 '+square(e.area)+(n?' · 높이 숫자 '+n+'개. 숫자를 누르면 고치거나 뺄 수 있고, 빈 곳을 누르면 더합니다':'. 높이가 없어 평평한 땅이 됩니다. 빈 곳을 누르면 높이를 더합니다')+'. 다 됐으면 Enter';
+    }};
+  function edgeFrom(s,l){
+    var c=siteOf();if(c&&H.placeOf(s)===c.q){var i=c.bounds.findIndex(function(b){return b.s===s;});if(i<0){c.bounds.push({loop:l,area:Math.abs(L.area(l)),n:layerName(s),s:s,rank:3});i=c.bounds.length-1;}S.edge=i;S.own=null;}
+    else S.own={loop:l,area:Math.abs(L.area(l)),n:layerName(s)};say('경계를 바꿨습니다 · '+square(L.area(l)));redo();
+  }
+  // Two corners of the site plan and the same two of the building.
+  function pair(){
+    var q=S.seat,a=q[0],b=q[1],c=q[2],d=q[3],l=dist(a,c),m=dist(b,d);S.seat=null;if(l<0.5*m1()||m<0.5*m1()){say('두 모서리가 너무 가깝습니다. 다시 해 주세요',true);return redo();}
+    var t=Math.atan2((c[0]-a[0])*(d[1]-b[1])-(c[1]-a[1])*(d[0]-b[0]),(c[0]-a[0])*(d[0]-b[0])+(c[1]-a[1])*(d[1]-b[1])),site=siteOf();write(placed(site.q,{t:t,a:a,b:b}));S.list=null;var e='',el=reckon();
+    if(Math.abs(l-m)>Math.max(0.1*m1(),0.01*m))e='. 두 점 사이가 배치도에서는 '+num(l/m1(),2)+' m, 건물에서는 '+num(m/m1(),2)+' m로 다릅니다';V().refresh(true);say('배치도를 건물에 맞췄습니다'+e+el+again(),!!e);redo();
+  }
+  window.cblLand3dV1={over:over,version:version,lands:lands,PART:LAND};
   return[tool];
 });
 // CBL_PULL_3D_V1: the tools of the 3D view.  Here: choosing, pulling faces and closed outlines up
@@ -55127,12 +56158,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   }
   function lackText(l){return'<span class="q">이 도면이 끌어다 쓰는 파일이 빠져 있습니다: '+l.slice(0,3).map(esc).join(', ')+(l.length>3?' 외 '+(l.length-3)+'개':'')+'. 벽과 창호가 그 안에 있으면 모자라게 세워집니다</span>';}
   function n3(){return window.cblSolidsV1.groups(shapes).length;}
+  // Whether anything of a building stands: the ground alone is none.
+  function stands(){return window.cblSolidsV1.groups(shapes).some(function(g){return g.first&&I.get(g.first,'부재')!=='대지';});}
   function drawn(){return shapes.some(function(s){return s&&!s.cblSolidV1&&!window.cblSolidsV1.isSolid(s)&&!s.cblHiddenV1&&s.type!=='text'&&s.type!=='mtext';});}
   // ---- the steps ----
   function run(){
     if(J||!V())return;shut();
     if(!drawn()){offer('empty');return;}
-    if(H.places().length&&n3()){say('이미 세운 건물이 있습니다. 더 세우려면 [세우기]를 누르세요',true);X.setTool('rise');return;}
+    if(H.places().length&&stands()){offer('have');return;}
     J={t0:performance.now(),had:n3(),mark:X.mark(),step:'find',at:performance.now(),n:0};X.setTool('sheets');tick();
   }
   function tick(){setTimeout(function(){if(!J)return;try{step();}catch(e){console.error('[cblAuto3dV1]',e);stop('자동 모델링을 끝내지 못했습니다. [도면 놓기]와 [세우기]로 한 단계씩 해 보세요');}if(J)tick();},60);}
@@ -55160,15 +56193,15 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function stop(t){J=null;if(t)say(t,true);if(V())V().say('');}
   function done(){
     var j=J,m=n3()-j.had;J=null;if(m<=0){say('세워진 것이 없습니다. [세우기]에서 벽 선을 직접 눌러 보세요',true);return;}
-    var by={},order=['기초','기둥','보','벽','슬래브','계단','지붕','문·창'];window.cblSolidsV1.groups(shapes).forEach(function(g){var p=g.first&&I.get(g.first,'부재')||'기타';by[p]=(by[p]||0)+1;});
+    var by={},order=['기초','기둥','보','벽','슬래브','계단','지붕','문·창'];window.cblSolidsV1.groups(shapes).forEach(function(g){if(g.first&&I.get(g.first,'부재')==='대지')return;var p=g.first&&I.get(g.first,'부재')||'기타';by[p]=(by[p]||0)+1;});
     X.setTool('pick');V().choose([]);if(V().light()&&V().mode()==='shade')V().mode('real');V().fit();
     var t=order.concat('기타').filter(function(k){return by[k];}).map(function(k){return k+' '+by[k];}).join(' · ');
     var took=((performance.now()-j.t0)/1000).toFixed(1),first=lack(),bones=H.places().some(function(q){return!q.up&&H.frame(q);});
     show(function(){
       var l=lack(),come=l.length<first.length;
-      return'<b>자동 모델링을 마쳤습니다</b><span>'+t+' ('+took+'초)</span>'+(come?'<span class="q">빠졌던 파일이 들어왔습니다. 다시 세우면 벽과 창호가 더 나옵니다'+(l.length?' (아직 '+l.length+'개가 빠져 있습니다)':'')+'</span>':l.length?lackText(l):bones?'':'<span class="q">구조도면을 더하면 보와 기둥의 이름·크기, 슬래브와 기초 두께까지 맞춰 다시 세웁니다</span>')+
+      return'<b>자동 모델링을 마쳤습니다</b><span>'+t+' ('+took+'초)</span>'+(come?'<span class="q">빠졌던 파일이 들어왔습니다. 다시 세우면 벽과 창호가 더 나옵니다'+(l.length?' (아직 '+l.length+'개가 빠져 있습니다)':'')+'</span>':l.length?lackText(l):bones?'':'<span class="q">구조도면을 더하면 보와 기둥의 이름·크기, 슬래브와 기초 두께까지 맞춰 다시 세웁니다</span>')+(window.cblLand3dV1.lands().length?'<span class="q">땅은 그대로 두었습니다. 건물이 바뀌었으면 [대지]에서 [땅 만들기]를 다시 눌러 건물 자리를 맞추세요</span>':'')+
         '<span class="e">'+(come?'<button type="button" class="go" data-j="again">다시 세우기</button>':l.length?'<button type="button" class="go" data-j="refs">빠진 파일 고르기</button>':bones?'':'<button type="button" class="go" data-j="more">구조도면 더하기</button>')+
-        '<button type="button" data-j="render">렌더링</button><button type="button" data-j="paint">마감재 입히기</button><button type="button" data-j="table">물량표</button><button type="button" data-j="draft">도면 뽑기</button><button type="button" data-j="undo">모두 되돌리기</button><button type="button" data-j="no" aria-label="닫기">✕</button></span>';
+        '<button type="button" data-j="render">렌더링</button><button type="button" data-j="paint">마감재 입히기</button><button type="button" data-j="table">물량표</button><button type="button" data-j="draft">도면 뽑기</button><button type="button" data-j="land">배치도로 대지 만들기</button><button type="button" data-j="undo">모두 되돌리기</button><button type="button" data-j="no" aria-label="닫기">✕</button></span>';
     },j.mark);
   }
   // Back to the drawing as it was before.
@@ -55187,12 +56220,17 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     ['pointerdown','mousedown','wheel'].forEach(function(t){card.addEventListener(t,function(e){e.stopPropagation();});});
     card.addEventListener('click',function(e){
       var b=e.target.closest('[data-j]');if(!b)return;e.stopPropagation();var j=b.dataset.j;
-      if(j==='always'){kept(b.checked?'1':'');return;}if(j==='refs'){refs(mark);return;}if(j==='more'){more(mark);return;}shut();
+      if(j==='rise'){shut();if(V())X.setTool('rise');return;}if(j==='anew'){shut();anew();return;}if(j==='always'){kept(b.checked?'1':'');return;}if(j==='refs'){refs(mark);return;}if(j==='more'){more(mark);return;}shut();
       if(j==='go')begin(true);else if(j==='again'){undo(mark);begin(true);}else if(j==='never'){kept('0');say('이제 묻지 않습니다. 3D 화면의 [자동 모델링]을 누르면 언제든 됩니다');}
-      else if(j==='file')file();else if(j==='undo')undo(mark);else if(!V())return;else if(j==='render')V().mode('render');else if(j==='paint')X.setTool('paint');else if(j==='draft')X.setTool('draft');else if(j==='table')window.cblEditV2.start('QT');
+      else if(j==='file')file();else if(j==='undo')undo(mark);else if(!V())return;else if(j==='render')V().mode('render');else if(j==='paint')X.setTool('paint');else if(j==='draft')X.setTool('draft');else if(j==='land')X.setTool('land');else if(j==='table')window.cblEditV2.start('QT');
     });
   }
   function offer(what,l){
+    if(what==='have'){
+      var bones=H.places().some(function(q){return!q.up&&H.frame(q);});
+      show(function(){return'<b>이미 세운 건물이 있습니다</b><span>다시 세우면 손으로 고친 부재도 도면대로 새로 섭니다. 대지는 그대로 둡니다</span><span class="e">'+(bones?'':'<button type="button" class="go" data-j="more">구조도면 더해서 다시 세우기</button>')+
+        '<button type="button" data-j="anew">같은 도면으로 다시 세우기</button><button type="button" data-j="rise">한 층씩 더 세우기</button><button type="button" data-j="no">닫기</button></span>';});return;
+    }
     if(what==='empty'){show(function(){return'<b>자동 모델링</b><span>평면도가 있는 CAD 파일을 열면 벽·기둥·슬래브·창호를 알아서 세웁니다. 입면도가 함께 있으면 층 높이와 창 높이도 읽습니다</span><span class="e"><button type="button" class="go" data-j="file">CAD 파일 열기</button><button type="button" data-j="no">닫기</button></span>';});return;}
     var n={평면:0,입면:0,단면:0};l.forEach(function(q){n[n[q.k]===undefined?'입면':q.k]++;});
     var head=what==='lack'?'자동 모델링':Object.keys(n).filter(function(k){return n[k];}).map(function(k){return k+'도 '+n[k]+'장';}).join(', ')+'을 찾았습니다';
@@ -55211,10 +56249,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   function more(mark){
     var T=X.get('sheets'),n=shapes.length,had=n3();if(picking||!T||!T.load||!V())return;picking=true;X.setTool('sheets');
     Promise.resolve(T.load()).then(function(){
-      picking=false;if(!V())return;if(shapes.length<=n){X.setTool('pick');return;}shut();
-      // What was raised without them goes; the drawings stay.
-      window.cblPullV1.renew(shapes.filter(function(s){return!!s&&window.cblSolidsV1.isSolid(s);}),function(){if(H.places().length)H.keep([]);});if(had)X.dark=false;V().plan(true);V().refresh(true);begin(true);
+      picking=false;if(!V())return;if(shapes.length<=n){X.setTool('pick');return;}shut();anew(had);
     }).catch(function(e){picking=false;console.error('[cblAuto3dV1]',e);});
+  }
+  // What was raised goes and is raised again; the drawings and the ground stay.
+  function anew(had){
+    if(!V())return;if(had===undefined)had=n3();
+    var ground=[].concat.apply([],window.cblLand3dV1.lands().map(window.cblPullV1.group));
+    window.cblPullV1.renew(shapes.filter(function(s){return!!s&&window.cblSolidsV1.isSolid(s)&&ground.indexOf(s)<0;}),function(){if(H.places().length)H.keep([]);});if(had)X.dark=false;V().plan(true);V().refresh(true);begin(true);
   }
   // A file for an empty drawing is opened the usual way; the model follows.
   var next=false;
@@ -55419,7 +56461,9 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     }
     // How far the eye is from the place that is looked at.
     function lens(h){return h/(2*core.cam.k*Math.tan((core.walk()?62:30)*PI/360));}
-    function floorZ(D){var z0=-D.c[2],lo=D.sbox.lo[2];return lo>z0-900*mm()?lo-8*mm():z0-60*mm();}
+    function floorZ(D){var z0=-D.c[2],lo=D.sbox.lo[2];
+      // Under the ground when there is one: the model stands on it like on a table.
+      if(D.solids.some(function(q){return I.get(q.s,'부재')==='대지';}))return lo-8*mm();return lo>z0-900*mm()?lo-8*mm():z0-60*mm();}
     function floorOn(D,cam){
       var name={잔디:'잔디',아스팔트:'아스팔트',보도블록:'보도블록',흙:'흙'}[o.floor],l=name?slot(name):-1,m=name?T.by[name].size:[1000,1000],z=floorZ(D),r=cam.fr*1.6,k=mm(),x=cam.mid[0],y=cam.mid[1],a=[],s=[],g=o.back==='흰 바탕'||!name?0.93:0.8;
       [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].forEach(function(q){var X=x+q[0]*r,Y=y+q[1]*r;a.push(X,Y,z,0,0,1,g,g,g,0);s.push(q[0]*r/(m[0]*k),q[1]*r/(m[1]*k),l);});
@@ -55537,7 +56581,14 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // The triangles and edges of a body, with the number of the face of each triangle.
   function picture(B){
     var m=K.mesh(B,B.F.length>400?32:48),e=[],bent=[];K.wires(B).forEach(function(w){if(!w.soft)for(var i=1;i<w.p.length;i++){e.push(w.p[i-1][0],w.p[i-1][1],w.p[i-1][2],w.p[i][0],w.p[i][1],w.p[i][2]);bent.push(w.p.length>2);}});
+    if(B.land&&window.cblLandV1)hills(B,e,bent);
     return{pos:new Float32Array(m.pos),nor:new Float32Array(m.nor),face:m.face,edge:new Float32Array(e),bent:bent};
+  }
+  // Lines of one height on the ground, counted from ±0.
+  function hills(B,e,bent){
+    var L=window.cblLandV1,T,k=1000/unitSize(),lo=Infinity,hi=-Infinity;try{T=L.top(Object.assign({},B,{at:[0,0,0]}));}catch(x){if(!x.cblRefusal)throw x;return;}
+    T.P.forEach(function(p){if(p[2]>hi)hi=p[2];});T.T.forEach(function(t){t.forEach(function(i){if(T.P[i][2]<lo)lo=T.P[i][2];});});var step=[0.5,1,2,5,10].filter(function(s){return(hi-lo)/s/k<45;})[0]||20;
+    L.contours(T,step*k,-(B.at||[0,0,0])[2]).forEach(function(l){for(var i=1;i<l.p.length;i++){e.push(l.p[i-1][0],l.p[i-1][1],l.z+0.01*k,l.p[i][0],l.p[i][1],l.z+0.01*k);bent.push(true);}});
   }
   // Kept with the body as it was read; where it is now is a matrix.
   function meshOf(item,B){return item.mesh||(item.mesh=picture(B));}
@@ -55553,7 +56604,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       if(!s||!s.cblSolidV1||!shown(s))return;
       if(away.size&&away.has(cblBlockKeyV1(s))){D.away++;D.known.add(cblBlockKeyV1(s));D.known.add(s);return;}
       var item=O.itemOf(s),w=item&&O.placeOf(item,s),B=null;if(!w)return;
-      try{O.bodyOf(s);B=item.B;meshOf(item,B);}catch(e){if(!e.cblRefusal)throw e;D.lost++;return;}
+      try{O.bodyOf(s);B=item.B;if(!B.land&&window.cblInfoV1.get(s,'부재')==='대지')B.land=true;meshOf(item,B);}catch(e){if(!e.cblRefusal)throw e;D.lost++;return;}
       var m=meshOf(item,B),at=B.at,q=w.m,k=w.k,c=rgb(s),on=chosen.has(s),from=tri.n()/10,e0=edge.n()/7,P=m.pos,N=m.nor,i,own=extent();
       homeOf(D,q[0]*at[0]+q[2]*at[1]+q[4],q[1]*at[0]+q[3]*at[1]+q[5],at[2]*k+w.z);
       var ox=q[0]*at[0]+q[2]*at[1]+q[4]-D.c[0],oy=q[1]*at[0]+q[3]*at[1]+q[5]-D.c[1],oz=at[2]*k+w.z-D.c[2];
@@ -55567,12 +56618,20 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
     });
     D.tri=tri.all();D.edge=edge.all();D.sbox=E;
   }
+  // How far an arc turns in one piece: ten degrees, more where it is so small that nobody sees the corners.
+  function turnOf(r){var f=5/unitSize();return r>f?Math.min(Math.PI/4,Math.max(Math.PI/18,2*Math.acos(1-f/r))):Math.PI/4;}
   // Everything else as lines.
   function linesOf(D){
     var list=window.cblSheetsV1?window.cblSheetsV1.all():shapes,wire=growing(),chosen=new Set(sel),left=MOST,items=window.CBL_FREE_DWG_SIDE_V1||{},E=extent(),soft=1,from=0;D.cut=0;D.own=[];D.marks=[];
     // A drawing that has its place in space is shown there; the others stay out of the way.
-    var S=window.cblSheetsV1,laid=S?S.places():[],here=null;
-    function seg(a,b,c){if(left--<=0){D.cut=1;return;}if(here){a=lie(a);b=lie(b);}homeOf(D,a[0],a[1],a[2]);var x=a[0]-D.c[0],y=a[1]-D.c[1],z=a[2]-D.c[2],u=b[0]-D.c[0],v=b[1]-D.c[1],w=b[2]-D.c[2];if(!isFinite(x+y+z+u+v+w))return;E.grow(x,y,z);E.grow(u,v,w);wire.add(x,y,z,c[0],c[1],c[2],soft,u,v,w,c[0],c[1],c[2],soft);}
+    var S=window.cblSheetsV1,laid=S?S.places().concat(S.sites()):[],here=null,land=window.cblLand3dV1?window.cblLand3dV1.over():null;
+    function seg(a,b,c){
+      if(left<=0){D.cut=1;return;}if(!here){line(a,b,c);return;}a=lie(a);b=lie(b);if(!land||here.k!==S.SITE){line(a,b,c);return;}
+      // A site plan lies on the ground.
+      var k=1000/unitSize(),n=Math.min(60,Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(3*k)))),was=null;
+      for(var i=0;i<=n;i++){var x=a[0]+(b[0]-a[0])*i/n,y=a[1]+(b[1]-a[1])*i/n,z=land(x,y),p=[x,y,z===null?a[2]:z+0.03*k];if(was)line(was,p,c);was=p;}
+    }
+    function line(a,b,c){if(left--<=0){D.cut=1;return;}homeOf(D,a[0],a[1],a[2]);var x=a[0]-D.c[0],y=a[1]-D.c[1],z=a[2]-D.c[2],u=b[0]-D.c[0],v=b[1]-D.c[1],w=b[2]-D.c[2];if(!isFinite(x+y+z+u+v+w))return;E.grow(x,y,z);E.grow(u,v,w);wire.add(x,y,z,c[0],c[1],c[2],soft,u,v,w,c[0],c[1],c[2],soft);}
     function lie(a){var p=S.spotOf(here,a[0],a[1]),z=a[2]||0;if(z){var u=here.up?[here.x[1]*here.y[2],-here.x[0]*here.y[2],0]:[0,0,1];p=[p[0]+u[0]*z,p[1]+u[1]*z,p[2]+u[2]*z];}return p;}
     for(var i=0;i<list.length&&left>0;i++){
       var s=list[i];if(!s||s.cblHiddenV1||s.cblHatchOutlineV1||s.type==='hatchfill'||s.type==='text'||s.type==='mtext'||s.type==='blockref'||s.cblFromPoint||!shown(s))continue;
@@ -55592,7 +56651,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
       if(zs&&s.type==='line'){seg([s.x1,s.y1,zs[0]],[s.x2,s.y2,zs[1]],c);continue;}
       if(zs&&s.pts){for(var j=1;j<s.pts.length;j++)seg([s.pts[j-1].x,s.pts[j-1].y,zs[j-1]],[s.pts[j].x,s.pts[j].y,zs[j]],c);continue;}
       path.segs.forEach(function(g){
-        var parts=g.k==='L'?1:Math.max(3,Math.ceil(Math.abs(g.sw)/(Math.PI/18))),a=window.cblGeomV2.at(g,0);soft=parts>1?0.5:1;
+        var parts=g.k==='L'?1:Math.max(3,Math.ceil(Math.abs(g.sw)/turnOf(g.r))),a=window.cblGeomV2.at(g,0);soft=parts>1?0.5:1;
         if(parts>1){var mid=[g.cx,g.cy,high({x:g.cx,y:g.cy})];D.marks.push(here?lie(mid):mid);}
         for(var j=1;j<=parts;j++){var b=window.cblGeomV2.at(g,j/parts);seg([a.x,a.y,high(a)],[b.x,b.y,high(b)],c);a=b;}
       });
@@ -55921,7 +56980,7 @@ body.cbl3dWideV1 #cblEditBarV2{top:var(--cbl3dTop,50px)}
   // What the lines hang on; null when that is not known.
   function lineSign(D){
     var S=window.cblSheetsV1;if(!S||D.linesOn||D.lost)return null;var a=0,b=shapes.length-1;while(a<=b&&O.isSolid(shapes[a]))a++;while(b>a&&O.isSolid(shapes[b]))b--;
-    return[S.version(),S.others,(D.c||[0,0,0]).join(),shapes[a]||null,shapes[b]||null,layers.map(function(x){return x.id+(x.visible===false?'-':'+')+(x.color||'');}).join()];
+    return[S.version(),S.others,S.sites().length&&window.cblLand3dV1?window.cblLand3dV1.version():'',(D.c||[0,0,0]).join(),shapes[a]||null,shapes[b]||null,layers.map(function(x){return x.id+(x.visible===false?'-':'+')+(x.color||'');}).join()];
   }
   // What of the drawing does not show as it is.
   function lacks(){var D=data;note(!D?'':D.lost?'솔리드 '+D.lost+'개는 모양을 읽지 못해 선으로만 보입니다':D.cut&&plan?'선이 너무 많아 일부만 보입니다':'');}

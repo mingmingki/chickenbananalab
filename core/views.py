@@ -9802,6 +9802,11 @@ def _cbl_free_dwg_save_local_validate_v1(original, saved, dwgread, ops=None, aca
                 name for name in loaded_line_types
                 if name.casefold() not in {str(x).casefold() for x in expected_styles.get("linetype") or []}
             ]
+        expected_styles["text"] = _cbl_shape_style_names_v1(
+            expected_styles.get("text"), saved_styles.get("text"),
+            ((acad_report or {}).get("source") or {}).get("TextStyles"),
+            ((acad_report or {}).get("reread") or {}).get("TextStyles"),
+        )
         style_keys = set(expected_styles) | set(saved_styles)
         expected_style_sets = {key: sorted(expected_styles.get(key) or []) for key in style_keys}
         saved_style_sets = {key: sorted(saved_styles.get(key) or []) for key in style_keys}
@@ -10300,6 +10305,36 @@ def _cbl_free_dwg_writer_reason_v1(detail):
     reason = text.strip().splitlines()[0].strip() if text.strip() else ""
     reason = _cbl_re.sub(r"^[A-Za-z_.]+(?:Exception|Error): ", "", reason)
     return _cbl_re.sub(r"(?:/[^\s\"']+)+", "(경로)", reason)[:300]
+
+
+_CBL_UNNAMED_STYLE_RE_V1 = _cbl_re.compile(r"unnamed\d+", _cbl_re.I)
+
+
+def _cbl_shape_style_names_v1(before, after, source_styles, reread_styles):
+    """Names of the text styles a saved drawing has to have.
+
+    A DWG keeps the style of a shape file (ltypeshp.shx) without a name; the
+    reader calls it unnamed0, unnamed1 ...  One that came with a name (from a
+    drawing that was bound in) is there under such a name after saving.  That
+    is the same style only when the files are the same ones.
+    """
+    before, after = list(before or []), list(after or [])
+    lost = [name for name in before if name not in after]
+    if not lost:
+        return before
+
+    def files(styles, names):
+        return sorted(
+            str(item.get("filename") or "").casefold() for item in styles or []
+            if isinstance(item, dict) and (item.get("name") in names or _CBL_UNNAMED_STYLE_RE_V1.fullmatch(str(item.get("name") or "")))
+        )
+
+    were, are = files(source_styles, lost), files(reread_styles, ())
+    if not are or were != are or not all(name.endswith((".shx", ".shp")) for name in are):
+        return before
+    return [name for name in before if name not in lost and not _CBL_UNNAMED_STYLE_RE_V1.fullmatch(str(name))] + [
+        name for name in after if _CBL_UNNAMED_STYLE_RE_V1.fullmatch(str(name))
+    ]
 
 
 # The linetypes the writer loads into a drawing (acadiso.lin names).
