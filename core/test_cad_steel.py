@@ -1,4 +1,5 @@
-"""Steel sections: what a name means, its weight and surface, the table of marks, and a frame out of its drawings.
+"""Steel sections: what a name means, its weight and surface, the table of marks, a frame out of its drawings, and
+its base plates, joints and decks.
 
 The tool itself runs in a browser; here only the plain part behind it.  All words here are made up.
 """
@@ -140,3 +141,83 @@ class CadSteelPlanTests(SimpleTestCase):
             var D=draw();D.marks=[];D.posts=[];var r=cblSteelPlanV1.read(D);return [r.members.length,Array.isArray(r.notes)];
         """)
         self.assertEqual(out, [0, True])
+
+
+# A list of bases, a list of joints and the notes of a deck, all made up.
+LISTS = """
+function W(t,x,y,z){return {t:t,x:x,y:y,z:z||100,w:t.length*70};}
+function lists(){return {notes:[],segs:[],rings:[],words:[
+  W('BASE PLATE LIST',0,1000,150),W('부호',0,700),W('PLATE',1500,700),W('ANCHOR BOLT',3500,700),W('RIB PLATE',5500,700),
+  W('SC1',0,400),W('PL-25x450x450',1500,400),W('4-M24x600',3500,400),W('4-PL-12x70x200',5500,400),W('SC2',0,100),W('PL-20x350x350',1500,100),W('4-M20x500',3500,100),
+  W('철골 접합 일람표',0,-1000,150),W('FLANGE',2500,-1100),W('BOLT',5500,-1100),W('WEB',7500,-1100),W('BOLT',9500,-1100),
+  W('H-400x200x8x13',0,-1300),W('2PL-9x200x410 + 4PL-9x80x410',2500,-1300),W('24-M20',5500,-1300),W('2PL-9x260x170',7500,-1300),W('8-M20',9500,-1300),
+  W('H-250x125x6x9',0,-1700),W('PL-9x140x80',7500,-1700),W('2-M20',9500,-1700),
+  W('2DS1 : DECK 1.2T, THK150',0,-3000),W('BOLT : F10T',0,-3400),W('PLATE : SM275',0,-3800)]};}
+"""
+
+
+@skipUnless(NODE, "node is required to execute the CAD page helpers")
+class CadSteelJointTests(SimpleTestCase):
+    def js(self, body):
+        html = _html()
+        source = "var window=globalThis;\n" + module(html, "CBL_STEEL_V1") + "\n" + module(html, "CBL_STEEL_JOINT_V1") + "\nvar S=cblSteelV1,J=cblSteelJointV1;\n" + LISTS
+        source += "\nprocess.stdout.write(JSON.stringify((function(){%s})()));" % body
+        run = subprocess.run([NODE, "-"], input=source, capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr[-1500:])
+        return json.loads(run.stdout)
+
+    def test_plates_as_they_are_written(self):
+        out = self.js("""
+            return ['2PL-22x300x795','4PLs-9x80x410','BASE PL-20x350x350','PL-350x350x20','2-RIB PL-9x100x200','B.PL 25×400×400','H-400x200x8x13','A-101']
+              .map(function(t){return J.plates(t).map(function(p){return [p.n,p.t,p.w,p.l,p.k];});});
+        """)
+        self.assertEqual(out, [
+            [[2, 22, 300, 795, ""]], [[4, 9, 80, 410, ""]], [[1, 20, 350, 350, "base"]], [[1, 20, 350, 350, ""]], [[2, 9, 100, 200, "rib"]],
+            [[1, 25, 400, 400, "base"]], [], []])
+
+    def test_bolts_as_they_are_written(self):
+        out = self.js("""
+            return ['4-M20x500L ANC. BOLT','24-M20','HTB 8-M22','M20 8EA','앵커볼트 4-M24 L=600','16-M20(F10T)','fck=24 MPa','2PL-9x200x410']
+              .map(function(t){return J.bolts(t).map(function(b){return [b.n,b.d,b.l,b.anc];});});
+        """)
+        self.assertEqual(out, [
+            [[4, 20, 500, True]], [[24, 20, 0, False]], [[8, 22, 0, False]], [[8, 20, 0, False]], [[4, 24, 600, True]], [[16, 20, 0, False]], [], []])
+
+    def test_lists_of_bases_joints_and_decks(self):
+        out = self.js("return J.read(lists());")
+        self.assertEqual([(b["marks"], b["plate"], b["bolts"]) for b in out["bases"]], [
+            (["SC1"], {"t": 25, "w": 450, "l": 450}, {"n": 4, "d": 24, "l": 600}), (["SC2"], {"t": 20, "w": 350, "l": 350}, {"n": 4, "d": 20, "l": 500})])
+        # The plates under the heading of the ribs are those, though the row does not say so.
+        self.assertEqual([[(r["n"], r["t"], r["h"], r["w"]) for r in b["ribs"]] for b in out["bases"]], [[(4, 12, 200, 70)], []])
+        self.assertEqual([j["sec"] for j in out["joints"]], ["H-400x200x8x13", "H-250x125x6x9"])
+        rigid, pin = out["joints"]
+        self.assertEqual((rigid["flange"]["bolts"], [p["n"] for p in rigid["flange"]["plates"]]), ({"n": 24, "d": 20}, [2, 4]))
+        self.assertEqual((rigid["web"]["bolts"], pin["flange"], pin["web"]["bolts"]), ({"n": 8, "d": 20}, None, {"n": 2, "d": 20}))
+        self.assertEqual([(d["marks"], d["high"], d["sheet"]) for d in out["decks"]], [(["2DS1"], 150, 1.2)])
+        self.assertEqual((out["grade"]["bolt"], out["grade"]["plate"]), ("F10T", "SM275"))
+
+    def test_a_joint_holds_what_the_list_tells(self):
+        plates, bolts, told, high = self.js("""
+            var s=S.read('H-400x200x8x13'),d=J.read(lists()).joints[0],o=J.joint(s,d,'rigid'),t=J.told(d,'rigid');
+            return [o.plates.length,o.bolts.reduce(function(a,b){return a+1;},0),[t.plates.map(J.plateText),t.bolts.map(J.boltText)],Math.max.apply(null,o.plates.map(function(p){return p.c[1]+p.d[1]/2;}))];
+        """)
+        self.assertEqual((plates, bolts), (8, 32))
+        self.assertEqual(told, [["2PL-9x200x410", "4PL-9x80x410", "2PL-9x260x170"], ["24-M20", "8-M20"]])
+        # The upper plate lies on the flange.
+        self.assertAlmostEqual(high, 200 + 9, places=6)
+
+    def test_usual_sizes_where_the_drawing_tells_none(self):
+        out = self.js("""
+            return ['H-900x300x16x28','H-400x200x8x13','H-200x100x5.5x8'].map(function(n){var s=S.read(n),j=J.like(s,'rigid'),p=J.like(s,'pin'),o=J.joint(s,j,'rigid');
+              return [!!j.flange,p.flange,o.plates.every(function(q){return q.d.every(function(v){return v>0;});}),J.foot(s).plate.w>=s.b,J.foot(s).plate.l>=s.h];});
+        """)
+        self.assertEqual(out, [[True, None, True, True, True]] * 3)
+
+    def test_weight_of_plates(self):
+        self.assertAlmostEqual(self.js("return J.weightOf([{n:2,t:10,w:100,l:1000}]);"), 15.7, places=6)
+
+    def test_fields_between_beams(self):
+        out = self.js("""
+            return J.cells([[0,0,6000,0],[6000,0,6000,5000],[6000,5000,0,5000],[0,5000,0,0],[3000,0,3000,5000],[8000,0,9000,0]].map(function(l){return {a:l.slice(0,2),b:l.slice(2),w:200};}),400).map(function(c){return c.area;});
+        """)
+        self.assertEqual(out, [15000000, 15000000])
