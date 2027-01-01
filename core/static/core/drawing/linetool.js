@@ -186,14 +186,16 @@
     // ---- 문지르기: 지나간 곳의 선만 굵게 · 가늘게 · 매끈하게
     rub: function (todo) {
       var g = this.grab, v = g.live, k = this.k, e = k.engine, rad = this.set.size * k.unit / 2, how = this.set.rub, self = this, region = null; todo.forEach(function (p) {
-        var go = Math.hypot(p.x - g.last.x, p.y - g.last.y), force = g.begun ? Math.min(1, go / rad) : 0.35, s = L.scene(v.book || (v.book = L.book(v.l))), jobs = []; g.begun = true; g.last = p; if (!force) return;
-        s.all.forEach(function (a) { var b = a.t.box, t = a.t, i; if (p.x + rad < b.x0 || p.x - rad > b.x1 || p.y + rad < b.y0 || p.y - rad > b.y1) return; if (L.runs(s, a).some(function (r) { for (i = r[0]; i <= r[1]; i++) if (Math.hypot(t.x[i] - p.x, t.y[i] - p.y) < rad) return true; return false; })) jobs.push(a); });
+        var from = g.last, go = Math.hypot(p.x - from.x, p.y - from.y), many = g.begun ? Math.min(60, Math.max(1, Math.ceil(go * 4 / rad))) : 1, force = g.begun ? go / many / rad : 0.3, s = L.scene(v.book || (v.book = L.book(v.l))), jobs = [], spots = [], j, lx = Math.min(p.x, from.x) - rad, hx = Math.max(p.x, from.x) + rad, ly = Math.min(p.y, from.y) - rad, hy = Math.max(p.y, from.y) + rad; g.begun = true; g.last = p; if (!force) return;
+        // 빨리 지나가도 고르게: 지나온 길을 잘게 나누어 머문 만큼 더한다
+        for (j = 1; j <= many; j++) spots.push([from.x + (p.x - from.x) * j / many, from.y + (p.y - from.y) * j / many]); function touch(x, y) { var f = 0, k; for (k = 0; k < many; k++) f += shade(Math.hypot(x - spots[k][0], y - spots[k][1]), rad); return f * force; }
+        s.all.forEach(function (a) { var b = a.t.box, t = a.t, i; if (hx < b.x0 || lx > b.x1 || hy < b.y0 || ly > b.y1) return; if (L.runs(s, a).some(function (r) { for (i = r[0]; i <= r[1]; i++) if (t.x[i] > lx && t.x[i] < hx && t.y[i] > ly && t.y[i] < hy && touch(t.x[i], t.y[i])) return true; return false; })) jobs.push(a); });
         if (!jobs.length) return; var l = v.l; jobs.forEach(function (a) {
           var it = a.it, c = a.c, at = l.indexOf(it), base = it, n, z, m; if (at < 0) return; if (it.after) base = L.change(it, {ms: it.ms.map(function (m) { return M.mul(m, it.after); }), wrap: null, after: null}); m = base.ms[c]; z = L.scale(m); region = R.join(region, L.form(it, e).box); var put = [], one = base.ms.length > 1 ? L.change(base, {ms: [m]}) : base; if (base.ms.length > 1) put.push(L.change(base, {ms: base.ms.filter(function (_, i) { return i !== c; })}));
           // 잘린 획은 남은 구간만 가진 획으로 바꾼다
           var q = points(one), W; if (!(a.it === it && v.dense && v.dense.has(it))) q = dense(q, z, Math.max(3, rad / 7)); W = world(q, m);
-          if (how === 'even') { var S = arcs(W), C = calmed(W, S, Math.min(rad * 0.7, S[S.length - 1] / 3)), I = M.inv(m); q = q.map(function (o, i) { var f = shade(Math.hypot(W[i].x - p.x, W[i].y - p.y), rad) * Math.min(1, force * 1.6); if (!f) return o; var t = M.at(I, W[i].x + (C[i].x - W[i].x) * f, W[i].y + (C[i].y - W[i].y) * f); return Object.assign({}, o, {x: t.x, y: t.y}); }); }
-          else q = q.map(function (o, i) { var f = shade(Math.hypot(W[i].x - p.x, W[i].y - p.y), rad); if (!f) return o; return Object.assign({}, o, {w: clamp(o.w * Math.pow(how === 'thick' ? 1.55 : 0.62, f * force), 0.03, 14)}); });
+          if (how === 'even') { var S = arcs(W), C = calmed(W, S, Math.min(rad * 0.7, S[S.length - 1] / 3)), I = M.inv(m); q = q.map(function (o, i) { var f = Math.min(1, touch(W[i].x, W[i].y) * 1.6); if (!f) return o; var t = M.at(I, W[i].x + (C[i].x - W[i].x) * f, W[i].y + (C[i].y - W[i].y) * f); return Object.assign({}, o, {x: t.x, y: t.y}); }); }
+          else q = q.map(function (o, i) { var f = touch(W[i].x, W[i].y); if (!f) return o; return Object.assign({}, o, {w: clamp(o.w * Math.pow(how === 'thick' ? 1.55 : 0.62, f), 0.03, 14)}); });
           n = shaped(one, q); (v.dense || (v.dense = new WeakSet())).add(n); put.push(n); region = R.join(region, L.form(n, e).box); l = l.slice(0, at).concat(put, l.slice(at + 1));
           // 같은 획의 다른 자리도 고치는 중이면 남은 것을 가리키게
           jobs.forEach(function (b) { if (b !== a && b.it === it && put.length > 1) { b.it = put[0]; if (b.c > c) b.c--; } });
