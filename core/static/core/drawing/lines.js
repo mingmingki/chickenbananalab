@@ -44,12 +44,18 @@
     var b = i.b, w = new AB.Walker(b, i.size, i.seed, i.color), o = [], p = i.p, n, l, q; w.kept = {push: function () {}};
     for (n = 0; n < p.length; n += N) { l = w.push({x: p[n], y: p[n + 1], force: p[n + 2], lean: p[n + 3], roll: p[n + 4], w: p[n + 5]}); for (q = 0; q < l.length; q++) o.push(l[q]); } if (!w.count && p.length) o.push(w.dot()); i.cut && (o = o.filter(function (d) { return d.t >= i.cut[0] && d.t <= i.cut[1]; })); return {l: o, seed: w.seed};
   }
+  // 넉넉하게 잡은 둘레. 다시 그릴 자리에 닿지도 않는 획은 점으로 만들 일도 없다.
+  var hulls = new WeakMap(); function hull(i) {
+    var o = hulls.get(i), b = null, k, w = 0; if (o) return o; if (i.wrap || (i.t === 'area' && !i.bits)) o = 'all'; else {
+      if (i.t === 'area') b = i.r; else { for (k = 0; k < i.p.length; k += N) { var x = i.p[k], y = i.p[k + 1]; if (!b) b = {x0: x, y0: y, x1: x, y1: y}; else { if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; } if (i.p[k + 5] > w) w = i.p[k + 5]; } w = i.size * Math.max(1, w) * (1.5 + 2 * i.b.scatter + i.b.vary + i.b.light) + 8; b = R.grow(b, w); }
+      o = i.ms.reduce(function (r, m) { [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].forEach(function (c) { var p = M.at(m, c[0], c[1]); r = R.join(r, {x0: p.x - 6, y0: p.y - 6, x1: p.x + 6, y1: p.y + 6}); }); return r; }, null); } hulls.set(i, o); return o;
+  }
   var ready = new WeakMap(), used = 0;
   // 칩에 바로 보낼 수 있는 모양. 한 번 만들면 얼마 동안 들고 있는다.
   function form(i, e) {
     var q = ready.get(i), a, all, s; if (q && q.w === e.w && q.h === e.h) return q; q = {w: e.w, h: e.h, look: {erase: i.erase, lock: i.lock, opacity: i.opacity, color: i.color, inks: !!i.b && !i.erase && AB.manyInks(i.b)}, rects: null};
     if (i.t === 'line') {
-      a = play(i); all = []; var put = function (l, m) { var z = scale(m), flat = slid(m), near = Math.abs(z - 1) < 1e-9; if (one(m)) { all = all.concat(l); return; } l.forEach(function (d) { var c = AB.moveDab(d, m); if (!near) c.size = Math.max(0.7, d.size * z); if (flat) { c.dx = (d.dx || 0) + d.x - c.x; c.dy = (d.dy || 0) + d.y - c.y; } all.push(c); }); }; i.ms.forEach(function (m) { put(a.l, m); }); if (i.wrap) { s = AB.wrapDabs(all, i.wrap[0], i.wrap[1]); all = []; put(s, i.after || M.one()); } s = AB.packDabs(all); q.box = all.length ? R.grow(s.box, 2) : null;
+      a = play(i); all = []; var put = function (l, m) { var z = scale(m), flat = slid(m), near = Math.abs(z - 1) < 1e-9; if (one(m)) { all = all.concat(l); return; } l.forEach(function (d) { var c = AB.moveDab(d, m); if (!near) c.size = Math.max(0.7, d.size * z); if (flat) { c.dx = (d.dx || 0) + d.x - c.x; c.dy = (d.dy || 0) + d.y - c.y; } all.push(c); }); }; i.ms.forEach(function (m) { put(a.l, m); }); if (i.wrap) { s = AB.wrapDabs(all, i.wrap[0], i.wrap[1]); all = []; put(s, i.after || M.one()); } s = AB.packDabs(all); q.box = all.length ? R.grow(s.box, 2) : null; a = {seed: a.seed}; all = null;
       if (q.box) { ['x0', 'y0'].forEach(function (k) { q.box[k] = Math.floor(q.box[k]); }); ['x1', 'y1'].forEach(function (k) { q.box[k] = Math.ceil(q.box[k]); }); q.rects = cells(s, q.box, e); } q.bytes = s.f.byteLength;
       q.lay = function (e, to, b) { e.strike(to, s, i.b, a.seed, i.unit * scale(i.ms[0]) * (i.after ? scale(i.after) : 1), i.b.tip === 12 ? AB.stampOf(e.gear, i.b.stamp) : null, b, q.look.inks && to === e.stroke); };
     } else {
@@ -143,7 +149,7 @@
   function inside(it, m, w, h) { var all = true, any = false; if (it.t !== 'line') return 1; function look(x, y) { x = Math.floor(x); y = Math.floor(y); var v = x < 0 || y < 0 || x >= w || y >= h ? 0 : m[y * w + x]; if (v) any = true; if (v < 250) all = false; } it.ms.forEach(function (_, c) { var t = track(it, c), i, r; for (i = 0; i < t.n; i++) { r = t.r[i] + 1; look(t.x[i], t.y[i]); look(t.x[i] - r, t.y[i]); look(t.x[i] + r, t.y[i]); look(t.x[i], t.y[i] - r); look(t.x[i], t.y[i] + r); } }); return all ? 2 : any ? 1 : 0; }
   function eraseAll(e, q) { var o = area(null, e.w, e.h); o.erase = true; o.x = [{q: q, m: M.one(), within: true}]; return o; }
 
-  AB.lines = {loose: loose, N: N, scale: scale, slid: slid, even: even, one: one, book: book, brush: brush, change: change, carry: carry, clean: clean, area: area, chosen: chosen, unchosen: unchosen, form: form, track: track, scene: scene, runs: runs, cover: cover, weak: weak, meets: meets, bend: bend, play: play, weigh: weigh};
+  AB.lines = {loose: loose, hull: hull, N: N, scale: scale, slid: slid, even: even, one: one, book: book, brush: brush, change: change, carry: carry, clean: clean, area: area, chosen: chosen, unchosen: unchosen, form: form, track: track, scene: scene, runs: runs, cover: cover, weak: weak, meets: meets, bend: bend, play: play, weigh: weigh};
 
   // ---------------------------------------------------------------- 책상에 붙는 일들
   Object.assign(E, {
@@ -161,9 +167,9 @@
     withinMask: function () { var e = this.engine; return e.maskBytes ? [{q: chosen(e.maskBytes, e.w, e.h), m: M.one(), within: true}] : null; },
     // 한 번에 칠한 넓이
     recallArea: function (m, r, l) { var e = this.engine, o; if (this.onVeil || !this.paths.has(l.sheet)) return null; o = area(m, e.w, e.h, false, r && e.area(r)); o.color = l.color; o.opacity = l.opacity; o.erase = !!l.erase; o.lock = !!l.lock; o.x = this.withinMask(); return o; },
-    formsOf: function (l) { var e = this.engine; return l.map(function (i) { return form(i, e); }); },
+    formsOf: function (l, r) { var e = this.engine; if (r) l = l.filter(function (i) { return meets(hull(i), r); }); return l.map(function (i) { return form(i, e); }); },
     // 적힌 대로 레이어를 다시 그린다. 레이어의 나이는 그린 만큼 들고, 적은 것은 그대로 믿는다.
-    redrawLines: function (id, r) { var e = this.engine, o = this.paths.get(id), x = e.sheets.get(id); if (!o || !x) return; r = e.replay(x, r || e.box(), this.formsOf(o.l)); if (r) e.mark(id, r); this.trustLines(id); },
+    redrawLines: function (id, r) { var e = this.engine, o = this.paths.get(id), x = e.sheets.get(id); if (!o || !x) return; r = e.replay(x, r || e.box(), this.formsOf(o.l, r)); if (r) e.mark(id, r); this.trustLines(id); },
     // 레이어가 통째로 옮겨졌다: 적은 것도 같이. 늘이거나 돌렸으면 흐려지지 않게 적힌 대로 새로 그린다.
     carryLines: function (ids, m) {
       var self = this, e = this.engine; ids.forEach(function (id) { var o = self.paths.get(id), t = e.trust.get(id), l, fine; if (!o || t === undefined) return; l = o.l.map(function (i) { return carry(i, m); }); if (!l.length) { self.startLines(id); return; } fine = l.length < 4000 && (slid(m) || o.l.every(clean));

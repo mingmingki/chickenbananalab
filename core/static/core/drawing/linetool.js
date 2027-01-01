@@ -13,7 +13,7 @@
     cutline: '<path d="M3 12h5.500M15.500 12H21"/><path d="M12 3v18"/><path d="m10.300 10.300 3.400 3.400M13.700 10.300l-3.400 3.400" stroke-width="1.300"/>',
     joinline: '<path d="M3 15.500c2.500 0 4-.8 5.300-2.300M21 8.500c-2.500 0-4 .8-5.300 2.300"/><path d="M9.800 12.300l4.400-.6" stroke-dasharray="1.500 2"/><circle cx="12" cy="12" r="5.300" stroke-width="1.200"/>'
   });
-  AB.lineModes = [['pull', '당기기', 'pull'], ['pick', '고르기', 'pickline'], ['rub', '굵기 · 매끈하게', 'thick', '굵기'], ['cut', '지우기', 'cutline'], ['join', '잇기', 'joinline']];
+  AB.lineModes = [['pull', '당기기', 'pull'], ['pick', '고르기', 'pickline'], ['rub', '굵기 · 매끈하게', 'thick', '굵기 바꾸기'], ['cut', '선 지우기', 'cutline'], ['join', '잇기', 'joinline']];
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function shade(d, r) { return d >= r ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d / r); }
 
@@ -25,6 +25,8 @@
     if (it.cut) { var a = Math.max(0, it.cut[0]), b = Math.min(l.length - 1, it.cut[1]), o = [mix(l, a)]; for (i = Math.floor(a) + 1; i < b - 0.02; i++) if (i > a + 0.02) o.push(l[i]); o.push(mix(l, b)); l = o; } return l;
   }
   function shaped(it, l) { var n = l.length, p = new Float32Array((n + 1) * N), i; function put(i, q) { i *= N; p[i] = Math.round(q.x * 64) / 64; p[i + 1] = Math.round(q.y * 64) / 64; p[i + 2] = Math.round(q.force * 1024) / 1024; p[i + 3] = q.lean; p[i + 4] = q.roll; p[i + 5] = Math.round(q.w * 1024) / 1024; } for (i = 0; i < n; i++) put(i, l[i]); put(n, l[n - 1]); return L.change(it, {p: p, cut: null}); }
+  // 점 목록으로 새 획 하나
+  function fresh(l, b, size, color, seed, unit, opacity) { return shaped({t: 'line', b: b, size: size, color: color, opacity: opacity === undefined ? 1 : opacity, seed: seed, unit: unit, erase: false, lock: false, wrap: null, after: null, ms: [M.one()], p: null, cut: null, x: null}, l); }
   // 점 사이가 step보다 넓으면 곡선을 따라 채운다
   function dense(l, z, step) { var o = [], i, k, n; for (i = 0; i < l.length; i++) { o.push(l[i]); if (i + 1 === l.length) break; n = Math.ceil(Math.hypot(l[i + 1].x - l[i].x, l[i + 1].y - l[i].y) * z / step); for (k = 1; k < n; k++) o.push(mix(l, i + k / n)); } return o; }
   function world(l, m) { return l.map(function (q) { return M.at(m, q.x, q.y); }); }
@@ -81,9 +83,11 @@
     // ---- 끄는 동안 다시 그리기
     // got: 계속 바뀔 획들. 그 아래와 위는 그림 한 장씩으로 만들어 두어 빠르게 얹는다.
     start: function (l, got) {
-      var k = this.k, e = k.engine, g = k.gear, o = this.book(), at = got.map(function (q) { return l.indexOf(q); }), lo = Math.min.apply(null, at), hi = Math.max.apply(null, at), v = {id: this.id, l: l.slice(), at: at, got: got.slice(), before: e.keep(this.id), box: null, whole: o.off, under: null, over: null, rest: null}, rest;
-      if (got.length) { v.lo = lo; v.hi = hi; v.under = g.picture(e.w, e.h); g.wipe(v.under); e.replay(v.under, e.box(), k.formsOf(l.slice(0, lo)), true); rest = l.slice(hi + 1); if (rest.length && rest.every(function (q) { return !q.erase && !q.lock; })) { v.over = g.picture(e.w, e.h); g.wipe(v.over); e.replay(v.over, e.box(), k.formsOf(rest), true); } else v.rest = rest; } return v;
+      var k = this.k, e = k.engine, g = k.gear, o = this.book(), at = got.map(function (q) { return l.indexOf(q); }), lo = Math.min.apply(null, at), hi = Math.max.apply(null, at), v = {id: this.id, l: l.slice(), at: at, got: got.slice(), before: e.keep(this.id), box: null, whole: o.off, under: null, over: null, rest: null};
+      if (got.length) { v.lo = lo; v.hi = hi; v.under = g.picture(e.w, e.h); v.rest = l.slice(hi + 1); if (v.rest.length && v.rest.every(function (q) { return !q.erase && !q.lock; })) v.over = g.picture(e.w, e.h); this.ground(v, R.grow(this.boxes(got) || {x0: 0, y0: 0, x1: 1, y1: 1}, Math.max(e.w, e.h) / 8)); } return v;
     },
+    // 이 둘레 안의 아래 그림과 위 그림. 둘레를 벗어나면 넓혀서 다시 만든다.
+    ground: function (v, zone) { var k = this.k, e = k.engine, g = k.gear, r = e.area(zone); v.zone = zone; if (!r) return; g.wipe(v.under); e.replay(v.under, r, k.formsOf(v.l.slice(0, v.lo), r), true); if (v.over) { g.wipe(v.over); e.replay(v.over, r, k.formsOf(v.rest, r), true); } },
     // 많이 골랐으면 끄는 동안에는 고른 것들의 그림 한 장을 옮겨 보여 주고, 놓을 때 획대로 그린다
     float: function (l, got) { var k = this.k, e = k.engine, g = k.gear, v = {id: this.id, l: l.slice(), at: got.map(function (q) { return l.indexOf(q); }), got: got.slice(), before: e.keep(this.id), box: null, whole: this.book().off, under: g.picture(e.w, e.h), pic: g.picture(e.w, e.h), home: this.boxes(got)}, all = e.box(), on = new Set(got); g.wipe(v.under); e.replay(v.under, all, k.formsOf(l.filter(function (q) { return !on.has(q); })), true); g.wipe(v.pic); e.replay(v.pic, all, k.formsOf(got), true); return v; },
     fly: function (v, m) {
@@ -93,15 +97,15 @@
     turn: function (v, next) { var e = this.k.engine, r = null; v.got.forEach(function (q, i) { var n = next[i]; r = R.join(r, R.join(L.form(q, e).box, L.form(n, e).box)); v.l[v.at[i]] = n; }); v.got = next; this.paint(v, r); },
     paint: function (v, r) {
       var k = this.k, e = k.engine, g = k.gear, x = e.sheets.get(v.id); if (v.whole) { r = e.box(); v.whole = false; } r = r && e.area(r); if (!r) return;
-      if (!v.under) e.replay(x, r, k.formsOf(v.l)); else { g.copy(v.under, x, r); e.replay(x, r, k.formsOf(v.l.slice(v.lo, v.hi + 1)), true); if (v.over) g.run('copy', x, r, {t: v.over}, 1); else if (v.rest && v.rest.length) e.replay(x, r, k.formsOf(v.rest), true); } e.mark(v.id, r); v.box = R.join(v.box, r); k.see();
+      if (!v.under) e.replay(x, r, k.formsOf(v.l, r)); else { if (r.x0 < v.zone.x0 || r.y0 < v.zone.y0 || r.x1 > v.zone.x1 || r.y1 > v.zone.y1) this.ground(v, R.grow(R.join(v.zone, r), Math.max(e.w, e.h) / 4)); g.copy(v.under, x, r); e.replay(x, r, k.formsOf(v.l.slice(v.lo, v.hi + 1), r), true); if (v.over) g.run('copy', x, r, {t: v.over}, 1); else if (v.rest && v.rest.length) e.replay(x, r, k.formsOf(v.rest, r), true); } e.mark(v.id, r); v.box = R.join(v.box, r); k.see();
     },
     free: function (v) { var g = this.k.gear; if (v.under) g.drop(v.under); if (v.over) g.drop(v.over); if (v.pic) g.drop(v.pic); v.under = v.over = v.pic = null; },
     // 굳히기: 바뀐 자리를 처음부터 차례대로 한 번 더 그려 어긋남이 없게 한다
-    commit: function (v, tag) { var k = this.k, e = k.engine, s; this.free(v); if (!v.box) { v.before.free(k.gear); return false; } e.replay(e.sheets.get(v.id), v.box, k.formsOf(v.l)); e.mark(v.id, v.box); s = k.step([e.crop(v.before, v.box)], tag ? {lines: tag} : null); k.setLines(v.id, v.l, false); k.push(s); k.art.strokes++; this.holes = null; k.tell('small', v.id); k.see(); this.tell(); return true; },
+    commit: function (v, tag) { var k = this.k, e = k.engine, s; this.free(v); if (!v.box) { v.before.free(k.gear); return false; } e.replay(e.sheets.get(v.id), v.box, k.formsOf(v.l, v.box)); e.mark(v.id, v.box); s = k.step([e.crop(v.before, v.box)], tag ? {lines: tag} : null); k.setLines(v.id, v.l, false); k.push(s); k.art.strokes++; this.holes = null; k.tell('small', v.id); k.see(); this.tell(); return true; },
     undo: function (v) { var k = this.k, e = k.engine; this.free(v); if (v.box) { k.gear.copy(v.before.pic, e.sheets.get(v.id), v.box); e.mark(v.id, v.box); k.trustLines(v.id); } v.before.free(k.gear); k.see(); },
     // 한 번에 바꾸기. tag가 같으면 되돌리기 한 번으로 묶는다.
     swap: function (l, r, tag) {
-      var k = this.k, e = k.engine, o = this.book(), top = k.past[k.past.length - 1], more = tag && top && top.lines === tag && !k.future.length, s; r = o.off || (tag && !more) ? e.box() : r && e.area(r); if (r && !more) s = k.step([e.keep(this.id, r)], tag ? {lines: tag} : null); else if (!more) s = k.step(); if (r) { e.replay(e.sheets.get(this.id), r, k.formsOf(l)); e.mark(this.id, r); }
+      var k = this.k, e = k.engine, o = this.book(), top = k.past[k.past.length - 1], more = tag && top && top.lines === tag && !k.future.length, s; r = o.off || (tag && !more) ? e.box() : r && e.area(r); if (r && !more) s = k.step([e.keep(this.id, r)], tag ? {lines: tag} : null); else if (!more) s = k.step(); if (r) { e.replay(e.sheets.get(this.id), r, k.formsOf(l, r)); e.mark(this.id, r); }
       k.setLines(this.id, l, false); if (s) k.push(s); else k.later(); this.holes = null; k.tell('small', this.id); k.see(); this.tell();
     },
     boxes: function (l) { var e = this.k.engine; return l.reduce(function (r, q) { return R.join(r, L.form(q, e).box); }, null); },
@@ -175,7 +179,7 @@
     // 고른 선만 새 레이어로
     lift: function () {
       var k = this.k, e = k.engine, l = this.chosen(), r, n, b, s, from = this.id, left; if (!l.length || !k.room()) return; r = this.own(this.book(), l); left = r.l.filter(function (q) { return r.got.indexOf(q) < 0; }); b = k.paths.get(from).off ? e.box() : e.area(this.boxes(r.got)); if (!b) return;
-      this.mind.set(this.book(), l.slice()); s = k.step([e.keep(from, b)]); e.replay(e.sheets.get(from), b, k.formsOf(left)); e.mark(from, b); k.setLines(from, left, false); n = k.nextTo(AB.newSheet(k.freeName())); e.make(n.id); k.art.sheets.splice(k.index(from) + 1, 0, n); k.setLines(n.id, r.got, false); k.redrawLines(n.id); k.layer = n.id; k.push(s); this.sel = r.got.map(function (q) { return {it: q, c: 0, k: 0}; }); this.recollect(); k.tell('layers'); k.tell('small'); k.see(); this.tell();
+      this.mind.set(this.book(), l.slice()); s = k.step([e.keep(from, b)]); e.replay(e.sheets.get(from), b, k.formsOf(left, b)); e.mark(from, b); k.setLines(from, left, false); n = k.nextTo(AB.newSheet(k.freeName())); e.make(n.id); k.art.sheets.splice(k.index(from) + 1, 0, n); k.setLines(n.id, r.got, false); k.redrawLines(n.id); k.layer = n.id; k.push(s); this.sel = r.got.map(function (q) { return {it: q, c: 0, k: 0}; }); this.recollect(); k.tell('layers'); k.tell('small'); k.see(); this.tell();
     },
     nudge: function (x, y) { this.change(function (q) { return sent(q, M.move(x, y)); }); },
 
@@ -233,7 +237,7 @@
     bridge: function (h) {
       var a = h.a, t = a.t, it = a.a.it, i = a.in_, u = h.b ? h.b.t : h.to.t, j = h.b ? h.b.in_ : h.to.at, x0 = t.x[i], y0 = t.y[i], x1 = u.x[j], y1 = u.y[j], d = Math.hypot(x1 - x0, y1 - y0), ex = h.b ? -h.b.dx : (x1 - x0) / (d || 1), ey = h.b ? -h.b.dy : (y1 - y0) / (d || 1), n = Math.max(3, Math.ceil(d / 3)), l = [], k, r0 = t.r[i], r1 = h.b ? u.r[j] : Math.min(r0, u.r[j]), q = mix(points(L.change(it, {cut: null})), t.t[i]), b = it.b, size = it.size * L.scale(it.ms[a.a.c]) * (it.after ? L.scale(it.after) : 1), base = Math.max(0.2, size * (1 - b.sizeBy + b.sizeBy * (0.08 + 0.92 * clamp(q.force, 0, 1))) / 2); if (!isFinite(d)) return null;
       for (k = 0; k <= n; k++) { var v = k / n, v2 = v * v, v3 = v2 * v, A = 2 * v3 - 3 * v2 + 1, B = v3 - 2 * v2 + v, C = -2 * v3 + 3 * v2, D = v3 - v2; l.push({x: A * x0 + B * a.dx * d + C * x1 + D * ex * d, y: A * y0 + B * a.dy * d + C * y1 + D * ey * d, force: q.force, lean: q.lean, roll: q.roll, w: clamp((r0 + (r1 - r0) * v) / base, 0.03, 14)}); }
-      return shaped({t: 'line', b: b, size: size, color: it.color, opacity: it.opacity, seed: (Math.random() * 4294967295) >>> 0, unit: it.unit, erase: false, lock: false, wrap: null, after: null, ms: [M.one()], p: null, cut: null, x: null}, l);
+      return fresh(l, b, size, it.color, (Math.random() * 4294967295) >>> 0, it.unit, it.opacity);
     },
     join: function (l) { var o = this.book(), n = l.map(this.bridge, this).filter(Boolean); if (!o || !n.length) return 0; this.swap(o.l.concat(n), this.boxes(n)); return n.length; },
     // 이으면 새로 닿는 끝이 생길 수 있어 몇 번 더 본다
@@ -244,7 +248,7 @@
       var self = this, k = this.k, e = k.engine, u = k.unit, s = k.sheet, id = s.id; if (this.seeking) return Promise.resolve(0); if (!k.room()) return Promise.resolve(0); this.seeking = true; this.tell(); var size = Math.min(e.w, e.h);
       return AB.pour({job: 'trace', d: e.gear.read(e.see(id), e.box()), w: e.w, h: e.h, fine: 0.5, least: Math.max(5, size / 190), most: Math.max(9, 30 * u)}).then(function (a) {
         self.seeking = false; if (k.closed || k.engine !== e || k.index(id) < 0) return 0; var b = L.brush(Object.assign(AB.copyBrush(AB.brush('Fine liner')), {spacing: 0.05, sizeBy: 0, smooth: 0})), l = [], n; if (a.m) { n = L.area(a.m, e.w, e.h, false, a.r); n.color = a.c; l.push(n); }
-        a.lines.forEach(function (q, i) { var p = q.p, n = p.length / 3, r = [], j, o = [], size; for (j = 0; j < n; j++) r.push(p[j * 3 + 2] + 0.45); size = Math.max(0.8, r.slice().sort(function (a, b) { return a - b; })[n >> 1] * 2); for (j = 0; j < n; j++) o.push({x: p[j * 3], y: p[j * 3 + 1], force: 0.5, lean: 0, roll: 0, w: clamp(r[j] * 2 / size, 0.05, 14)}); l.push(shaped({t: 'line', b: b, size: size, color: q.c, opacity: 1, seed: i + 1, unit: u, erase: false, lock: false, wrap: null, after: null, ms: [M.one()], p: null, cut: null, x: null}, o)); });
+        a.lines.forEach(function (q, i) { var p = q.p, n = p.length / 3, r = [], j, o = [], size; for (j = 0; j < n; j++) r.push(p[j * 3 + 2] + 0.45); size = Math.max(0.8, r.slice().sort(function (a, b) { return a - b; })[n >> 1] * 2); for (j = 0; j < n; j++) o.push({x: p[j * 3], y: p[j * 3 + 1], force: 0.5, lean: 0, roll: 0, w: clamp(r[j] * 2 / size, 0.05, 14)}); l.push(fresh(o, b, size, q.c, i + 1, u)); });
         if (!a.lines.length) { self.tell(); k.say(AB.T('선을 찾지 못했습니다. 선이 또렷한 레이어를 골라 주세요.')); return 0; } k.settle(true); var step = k.step(), at = k.index(id), t = AB.newSheet(AB.T('찾은 선')); k.layer = id; k.nextTo(t); e.make(t.id); k.art.sheets.splice(at + 1, 0, t); k.art.sheets[at].shown = false; k.setLines(t.id, l, false); k.redrawLines(t.id); k.layer = t.id; k.push(step); k.tell('layers'); k.tell('small', t.id); e.touch(e.box()); k.see(); self.tell(); k.say(AB.T('찾은 선을 새 레이어에 그렸습니다. 원래 레이어는 숨겨 두었습니다.')); return a.lines.length;
       }, function (x) { console.error(x); self.seeking = false; self.tell(); return 0; });
     },
@@ -266,6 +270,6 @@
       var a = h.at, b = h.at; for (i = h.at, d = 0; i > r[0] && d < far; i--) d += Math.hypot(t.x[i] - t.x[i - 1], t.y[i] - t.y[i - 1]); a = i; for (i = h.at, d = 0; i < r[1] && d < far; i++) d += Math.hypot(t.x[i + 1] - t.x[i], t.y[i + 1] - t.y[i]); b = i; glow(t, r[0], r[1], 'rgba(11,143,134,.5)', 1); glow(t, a, b, '#0b8f86', 2.2); dot(t.x[r[0]], t.y[r[0]], 3.4, '#fff', '#0b8f86'); dot(t.x[r[1]], t.y[r[1]], 3.4, '#fff', '#0b8f86'); dot(t.x[h.at], t.y[h.at], 5.4, '#0b8f86', '#fff');
     }
   };
-  AB.Liner = Liner;
+  AB.Liner = Liner; AB.freshLine = fresh;
   AB.Easel.prototype.lining = function () { return this.liner || (this.liner = new Liner(this)); };
 })();
