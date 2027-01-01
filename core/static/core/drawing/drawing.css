@@ -57,6 +57,10 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 .options { position: absolute; left: 0; right: 0; top: 0; min-height: 44px; display: flex; align-items: center; gap: 7px; padding: 5px 10px; background: var(--bar); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; z-index: 3; }
 .options::-webkit-scrollbar { display: none; }
 .options > * { flex: none; }
+.options.more::after { content: ''; position: sticky; right: -10px; flex: none; align-self: stretch; width: 44px; margin: -5px -10px -5px -51px; background: linear-gradient(90deg, transparent, var(--bar)); pointer-events: none; }
+.picked { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inkdot { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.chip[disabled] { opacity: .45; }
 .hint { font-size: 13px; color: var(--soft); white-space: nowrap; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 11px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
 .chip.on { background: var(--mint-soft); border-color: var(--mint); color: var(--mint); font-weight: 600; }
@@ -653,6 +657,11 @@ button.tpart:hover img { opacity: .86; }
   .rail .ib { flex: 1 1 0; min-width: 0; max-width: 56px; height: 43px; }
   .dot { width: 36px; margin: 0 2px; }
   .options { top: auto; bottom: 0; border-bottom: 0; border-top: 1px solid var(--line); min-height: 44px; }
+  .options.rows { flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 0 6px; overflow: visible; }
+  .options.rows > .hint { white-space: normal; font-size: 12.5px; line-height: 1.4; padding: 0 12px; text-wrap: pretty; }
+  .barrow { display: flex; align-items: center; gap: 7px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; } .barrow::-webkit-scrollbar { display: none; } .barrow > * { flex: none; } .barrow .dial.mini { flex: 1 0 auto; } .barrow .dial.mini input { flex: 1; min-width: 88px; }
+  .options.rows > .seg { margin: 0 10px; } .options.rows > .seg button { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 0 6px; }
+  .stage:has(.options.rows) .steps { bottom: 118px; }
   .dials { left: 6px; top: calc(50% - 22px); gap: 10px; }
   .vbar { width: 28px; height: min(128px, 19vh); }
   .pop { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: min(58%, 430px); border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
