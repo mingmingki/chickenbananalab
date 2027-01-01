@@ -15,15 +15,16 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 # 정적 파일을 고치면 올린다(브라우저가 새 파일을 받게 하는 번호).
-VERSION = "20261230-6"
+VERSION = "20270101-1"
 
 # 그림판이 읽는 스크립트. 순서가 중요하다(뒤 파일이 앞 파일을 쓴다).
 SCRIPTS = (
     "words", "ui", "shaders", "engine", "brush", "pour", "forms", "psd",
-    "store", "easel", "view", "panels", "places", "stager", "place",
+    "store", "easel", "stack", "view", "panels", "layerview", "flats", "places",
+    "stager", "place",
     "placeview", "figures", "show", "cast", "actview", "film", "dolls",
     "doll", "dollview", "comic", "cuts", "comicview", "toon", "toonview",
-    "samples", "lesson", "app",
+    "samples", "lesson", "refer", "app",
 )
 FONTS = ("jua", "dohyeon", "blackhan", "gaegu", "pen", "brush")
 

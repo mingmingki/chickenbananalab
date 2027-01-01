@@ -69,14 +69,16 @@
 
   // 지금 긋고 있는 획을 레이어에 얹어 본다. flags: 1 획, 2 지우개, 4 투명 잠금, 8 클리핑, 16 선택, 32 아래 레이어의 획, 64 점마다 다른 색
   var PAINTED = [
-    'uniform sampler2D layer; uniform sampler2D stroke; uniform sampler2D mask; uniform sampler2D base; uniform sampler2D inks;',
+    'uniform sampler2D layer; uniform sampler2D stroke; uniform sampler2D mask; uniform sampler2D base; uniform sampler2D inks; uniform sampler2D veil; uniform sampler2D baseVeil;',
     'uniform int flags; uniform float opacity; uniform float strokeOpacity; uniform float baseOpacity; uniform vec4 color;',
     'vec4 painted(vec4 c,float a,vec4 i){ vec3 ink=((flags&64)!=0&&i.a>0.)?min(i.rgb/i.a,1.):color.rgb;',
     ' if((flags&2)!=0) return (flags&4)!=0?c:c*(1.-a); if((flags&4)!=0) return vec4(c.rgb*(1.-a)+ink*a*c.a,c.a); return vec4(ink*a,a)+c*(1.-a); }',
-    'vec4 sheet(ivec2 p){ vec4 s=texelFetch(layer,p,0),i=(flags&64)!=0?texelFetch(inks,p,0):vec4(0); float a=0.;',
-    ' if((flags&33)!=0){ a=texelFetch(stroke,p,0).r*strokeOpacity; if((flags&16)!=0) a*=texelFetch(mask,p,0).r; }',
-    ' if((flags&1)!=0) s=painted(s,a,i); float k=opacity;',
-    ' if((flags&8)!=0){ vec4 b=texelFetch(base,p,0); if((flags&32)!=0) b=painted(b,a,i); k*=b.a*baseOpacity; } return s*k; }'
+    // 마스크가 여기를 얼마나 남기는지. 지금 긋는 획이 마스크 위에 있으면 그것까지 센다.
+    'float drawn(ivec2 p){ if((flags&1313)==0) return 0.; float a=texelFetch(stroke,p,0).r*strokeOpacity; if((flags&16)!=0) a*=texelFetch(mask,p,0).r; return a; }',
+    'float left(float v,float a,int on){ return 1.-((flags&on)==0?v:(flags&2)!=0?v*(1.-a):v+(1.-v)*a); }',
+    'vec4 sheet(ivec2 p){ vec4 s=texelFetch(layer,p,0),i=(flags&64)!=0?texelFetch(inks,p,0):vec4(0); float a=drawn(p);',
+    ' if((flags&1)!=0) s=painted(s,a,i); float k=opacity; if((flags&128)!=0) k*=left(texelFetch(veil,p,0).a,a,256);',
+    ' if((flags&8)!=0){ vec4 b=texelFetch(base,p,0); if((flags&32)!=0) b=painted(b,a,i); k*=b.a*baseOpacity; if((flags&512)!=0) k*=left(texelFetch(baseVeil,p,0).a,a,1024); } return s*k; }'
   ].join('\n');
 
   // 작게 볼 때 가는 선이 끊기지 않게, 화면 한 점 아래에 있는 것을 모두 더한다
@@ -116,6 +118,10 @@
     dabInk: [DAB_VS, HEAD + PRINTED + '\nlayout(location=0) out vec4 o; void main(){ float a=printed(); o=vec4(tint*a,a); }'],
     layer: [FULL_VS, HEAD + PAINTED + '\nout vec4 o; void main(){ o=sheet(ivec2(gl_FragCoord.xy)); }'],
     layerBlend: [FULL_VS, HEAD + PAINTED + '\n' + BLEND + '\nuniform sampler2D below; uniform int mode; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 s=sheet(p),d=texelFetch(below,p,0); if(s.a<=0.){ o=d; return; } vec3 cs=s.rgb/s.a,cb=d.a>0.?d.rgb/d.a:vec3(0); o=vec4(s.rgb*(1.-d.a)+d.rgb*(1.-s.a)+s.a*d.a*clamp(blend(cb,clamp(cs,0.,1.),mode),0.,1.),s.a+d.a*(1.-s.a)); }'],
+    // 통과 폴더: 폴더를 쌓기 전(base)과 쌓은 뒤(layer)의 사이
+    through: [FULL_VS, HEAD + PAINTED + '\nout vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float k=opacity; if((flags&128)!=0) k*=left(texelFetch(veil,p,0).a,drawn(p),256); o=mix(texelFetch(base,p,0),texelFetch(layer,p,0),k); }'],
+    // 마스크 만들기: 고른 곳만 남기거나(1) 가린 곳을 뒤집는다(0)
+    unveil: [FULL_VS, HEAD + 'uniform sampler2D t; uniform int flags; out vec4 o; void main(){ vec4 c=texelFetch(t,ivec2(gl_FragCoord.xy),0); o=vec4(0.,0.,0.,1.-((flags&1)!=0?c.r:c.a)); }'],
     // 획을 레이어에 굳힌다(색과 세기만 내고, 섞는 일은 칩의 블렌딩이 한다)
     stroke: [FULL_VS, HEAD + 'uniform sampler2D stroke; uniform sampler2D mask; uniform sampler2D inks; uniform int flags; uniform float strokeOpacity; uniform vec4 color; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float a=texelFetch(stroke,p,0).r*strokeOpacity; if((flags&16)!=0) a*=texelFetch(mask,p,0).r; if(a<=0.) discard; vec3 k=color.rgb; if((flags&64)!=0){ vec4 i=texelFetch(inks,p,0); if(i.a>0.) k=min(i.rgb/i.a,1.); } o=vec4(k*a,a); }'],
     copy: [FULL_VS, HEAD + 'uniform sampler2D t; out vec4 o; void main(){ o=texelFetch(t,ivec2(gl_FragCoord.xy),0); }'],
@@ -124,7 +130,7 @@
     fill: [FULL_VS, HEAD + 'uniform sampler2D t; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy),e=textureSize(t,0)-1; float s=0.; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ float v=texelFetch(t,clamp(p+ivec2(x,y),ivec2(0),e),0).r,d=length(vec2(x,y)); s=max(s,v*clamp(2.1-d,0.,1.)); } o=vec4(s); }'],
     smudge: [FULL_VS, HEAD + 'uniform sampler2D from; uniform sampler2D mask; uniform vec2 at; uniform vec2 back; uniform float size; uniform float hardness; uniform float strength; uniform int flags; uniform vec4 room; out vec4 o; void main(){ vec2 c=gl_FragCoord.xy; ivec2 p=ivec2(c); vec4 old=texelFetch(from,p,0); float d=length(c-at)/(size*.5); if(d>=1.){ o=old; return; } float a=strength*(1.-smoothstep(min(hardness,.95),1.,d)); if((flags&1)!=0) a*=texelFetch(mask,p,0).r; vec2 q=clamp(c+back,room.xy+.5,room.zw-.5); vec4 n=texture(from,q/vec2(textureSize(from,0))); if((flags&2)!=0) n=old.a>0.?vec4(n.a>0.?n.rgb/n.a*old.a:old.rgb,old.a):old; o=mix(old,n,a); }'],
     tune: [FULL_VS, HEAD + 'uniform sampler2D t; uniform sampler2D mask; uniform float hue; uniform float saturation; uniform float light; uniform float contrast; uniform float warmth; uniform int flags; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec4 s=texelFetch(t,p,0); if(s.a<=0.){ o=s; return; } vec3 c=s.rgb/s.a; float a=hue*6.2831853,k=cos(a),n=sin(a); vec3 y=vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312))); y.yz=vec2(y.y*k-y.z*n,y.y*n+y.z*k)*(1.+saturation); c=vec3(dot(y,vec3(1.,.956,.621)),dot(y,vec3(1.,-.272,-.647)),dot(y,vec3(1.,-1.106,1.703))); c=light>=0.?c+(1.-c)*light:c*(1.+light); c=(c-.5)*(contrast>=0.?1.+contrast*2.:1.+contrast*.9)+.5; c+=vec3(.16,.03,-.16)*warmth; vec4 r=vec4(clamp(c,0.,1.)*s.a,s.a); o=(flags&1)!=0?mix(s,r,texelFetch(mask,p,0).r):r; }'],
-    ramp: [FULL_VS, HEAD + NOISE + '\nuniform sampler2D t; uniform sampler2D mask; uniform vec2 a; uniform vec2 b; uniform vec4 first; uniform vec4 second; uniform int flags; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec2 c=gl_FragCoord.xy,d=b-a; float u=clamp((flags&1)!=0?length(c-a)/max(length(d),1e-3):dot(c-a,d)/max(dot(d,d),1e-3),0.,1.); vec4 g=mix(first,second,u),s=texelFetch(t,p,0); g.rgb=clamp(g.rgb+(hash(c*.37)-.5)/255.*g.a,vec3(0),vec3(g.a)); if((flags&4)!=0) g*=texelFetch(mask,p,0).r; o=(flags&2)!=0?vec4(g.rgb*s.a+s.rgb*(1.-g.a),s.a):g+s*(1.-g.a); }'],
+    ramp: [FULL_VS, HEAD + NOISE + '\nuniform sampler2D t; uniform sampler2D mask; uniform vec2 a; uniform vec2 b; uniform vec4 first; uniform vec4 second; uniform int flags; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); vec2 c=gl_FragCoord.xy,d=b-a; float u=clamp((flags&1)!=0?length(c-a)/max(length(d),1e-3):dot(c-a,d)/max(dot(d,d),1e-3),0.,1.); vec4 g=mix(first,second,u),s=texelFetch(t,p,0); g.rgb=clamp(g.rgb+(hash(c*.37)-.5)/255.*g.a,vec3(0),vec3(g.a)); if((flags&8)!=0){ o=(flags&4)!=0?mix(s,g,texelFetch(mask,p,0).r):g; return; } if((flags&4)!=0) g*=texelFetch(mask,p,0).r; o=(flags&2)!=0?vec4(g.rgb*s.a+s.rgb*(1.-g.a),s.a):g+s*(1.-g.a); }'],
     // 밀어서 모양 바꾸기: 칸마다 색을 어디서 가져올지 적어 둔 지도를 고친다
     bend: [FULL_VS, HEAD + 'uniform sampler2D old; uniform vec2 at; uniform vec2 push; uniform vec2 canvas; uniform float size; uniform float strength; uniform int mode; out vec4 o; void main(){ vec2 p=gl_FragCoord.xy/vec2(textureSize(old,0))*canvas,c=p-at,f=texture(old,p/canvas).xy,m=vec2(0); float d=length(c)/(size*.5); if(d>=1.){ o=vec4(f,0.,0.); return; } float k=(1.-smoothstep(0.,1.,d))*strength; if(mode==0) m=-push*k; else if(mode==1) m=-c*k; else if(mode==2) m=c*k; else if(mode==3||mode==4){ float a=mode==3?-k:k,n=sin(a),e=cos(a); m=vec2(c.x*e-c.y*n,c.x*n+c.y*e)-c; } else { o=vec4(f*(1.-k),0.,0.); return; } o=vec4(texture(old,(p+m)/canvas).xy+m,0.,0.); }'],
     bent: [FULL_VS, HEAD + [

@@ -115,7 +115,7 @@
   // ---------------------------------------------------------------- 그림 한 장
   function Engine(gear, w, h) {
     this.gear = gear; this.w = w; this.h = h; this.sheets = new Map(); this.whole = gear.picture(w, h); this.stroke = gear.picture(w, h, 'r16f'); this.inks = null; this.spare = null; this.mask = null; this.maskBytes = null; this.stage = null; this.field = null;
-    this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); this.age = new Map(); gear.wipe(this.whole); gear.wipe(this.stroke);
+    this.pool = []; this.leased = this.lent = 0; this.side = null; this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); this.age = new Map(); gear.wipe(this.whole); gear.wipe(this.stroke);
   }
   Engine.prototype = {
     box: function () { return {x0: 0, y0: 0, x1: this.w, y1: this.h}; },
@@ -123,7 +123,7 @@
     touch: function (r) { var a = this.area(r); if (a) this.dirty = R.join(this.dirty, a); },
     mark: function (id, r) { var a = this.area(r); if (a) { this.changed.set(id, R.join(this.changed.get(id), a)); this.age.set(id, (this.age.get(id) || 0) + 1); this.touch(a); } },
     scratch: function () { return this.spare || (this.spare = this.gear.picture(this.w, this.h)); },
-    close: function () { var g = this.gear, self = this; this.sheets.forEach(function (x) { g.drop(x); }); this.sheets.clear();['whole', 'stroke', 'inks', 'spare', 'mask'].forEach(function (k) { if (self[k]) g.drop(self[k]); self[k] = null; }); this.leave(); },
+    close: function () { var g = this.gear, self = this; this.sheets.forEach(function (x) { g.drop(x); }); this.sheets.clear();['whole', 'stroke', 'inks', 'spare', 'mask'].forEach(function (k) { if (self[k]) g.drop(self[k]); self[k] = null; }); this.pool.forEach(function (x) { g.drop(x); }); this.pool = []; this.leave(); },
 
     // ---- 레이어
     make: function (id) { if (this.sheets.has(id)) return; var x = this.gear.picture(this.w, this.h); this.gear.wipe(x); this.sheets.set(id, x); },
@@ -178,15 +178,27 @@
     },
 
     // ---- 모든 레이어를 한 장으로
-    see: function (id) { return this.stage && this.stage.id === id ? this.stage.pic : this.sheets.get(id); },
+    see: function (id) { return this.stage && this.stage.id === id ? this.stage.pic : this.side && this.side.id === id ? this.side.pic : this.sheets.get(id); },
     compose: function (art, live) {
-      var r = this.dirty; if (!r || R.empty(r)) return false; this.dirty = null; var g = this.gear, self = this, c = art.paperShown ? AB.rgb(art.paper) : [0, 0, 0, 0]; g.wipe(this.whole, r, c);
-      art.sheets.forEach(function (s, i) {
-        if (!s.shown || s.opacity <= 0) return; var t = self.see(s.id); if (!t) return; var on = live && live.sheet === s.id, v = live ? self.look(live) : {flags: 0}; if (on) v.flags |= 1; v.layer = t; v.opacity = s.opacity; v.baseOpacity = 1;
-        if (s.clip) { var n = AB.baseOf(art, i); if (n >= 0) { var o = art.sheets[n], b = self.see(o.id); if (!o.shown || !b) return; v.base = b; v.baseOpacity = o.opacity; v.flags |= 8; if (live && live.sheet === o.id) v.flags |= 32; } }
-        if (!s.blend) { g.run('layer', self.whole, r, v, 1); return; } var u = self.scratch(); g.copy(self.whole, u, r); v.below = u; v.mode = s.blend; g.run('layerBlend', self.whole, r, v, 0);
-      });
-      return true;
+      var r = this.dirty; if (!r || R.empty(r)) return false; this.dirty = null; var g = this.gear, c = art.paperShown ? AB.rgb(art.paper) : [0, 0, 0, 0]; g.wipe(this.whole, r, c); this.leased = this.lent = 0;
+      this.pile(AB.layerTree(art.sheets, art.folders), this.whole, r, live); while (this.pool.length > this.lent) g.drop(this.pool.pop()); return true;
+    },
+    // 폴더 하나를 따로 그릴 종이. 빌린 차례의 거꾸로 돌려준다.
+    lease: function () { var n = this.leased++; this.lent = Math.max(this.lent, this.leased); return this.pool[n] || (this.pool[n] = this.gear.picture(this.w, this.h)); },
+    // 한 층의 레이어와 폴더를 아래에서 위로 쌓는다. 마스크(veil)는 알파만큼 가리는 그림이다.
+    pile: function (list, out, r, live) {
+      var g = this.gear, self = this, base = null, held = false; function node(i) { var n = list[i]; return n && (n.sheet || n.folder); } function veil(s) { return s.veil && !s.veilOff ? self.see(s.veil) : null; }
+      list.forEach(function (n, i) {
+        var s = node(i), f = n.folder, on = s.clip && base, up = node(i + 1), holds = !s.clip && up && up.clip, t, v, x, own = false; if (!s.clip) { if (held) self.leased--; held = false; base = null; }
+        if (!s.shown || s.opacity <= 0 || (on && base.off)) { if (!s.clip) base = {off: true}; return; } x = veil(s); v = live ? self.look(live) : {flags: 0}; v.opacity = s.opacity; v.baseOpacity = 1; if (x) { v.veil = x; v.flags |= 128 | (live && live.sheet === s.veil ? 256 : 0); }
+        if (f) {
+          t = self.see(f.id); if (!t && s.blend < 0 && !s.clip && !holds) { if (s.opacity >= 1 && !x) { self.pile(n.kids, out, r, live); return; } t = self.lease(); g.copy(out, t, r); self.pile(n.kids, out, r, live); var u = self.scratch(); g.copy(out, u, r); v.base = t; v.layer = u; g.run('through', out, r, v, 0); self.leased--; return; }
+          if (!t) { t = self.lease(); own = true; g.wipe(t, r); self.pile(n.kids, t, r, live); }
+        } else { t = self.see(s.id); if (!t) return; if (live && live.sheet === s.id) v.flags |= 1; }
+        v.layer = t; if (on) { v.base = base.pic; v.baseOpacity = base.opacity; v.flags |= 8 | (live && live.sheet === base.id ? 32 : 0); if (base.veil) { v.baseVeil = base.veil; v.flags |= 512 | (live && live.sheet === base.over ? 1024 : 0); } }
+        if (!(s.blend > 0)) g.run('layer', out, r, v, 1); else { var w = self.scratch(); g.copy(out, w, r); v.below = w; v.mode = s.blend; g.run('layerBlend', out, r, v, 0); }
+        if (!s.clip) base = {pic: t, opacity: s.opacity, id: s.id, veil: x, over: s.veil}; if (own) { if (holds) held = true; else self.leased--; }
+      }); if (held) this.leased--;
     },
     show: function (m, W, H, o) { var g = this.gear, gl = g.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); var c = o.desk; gl.clearColor(c[0], c[1], c[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(g.vao); var n = o.tile ? 1 : 0;
       for (var y = -n; y <= n; y++) for (var x = -n; x <= n; x++) { var f = M.mul(M.mul(M.move(x * this.w, y * this.h), m), [2 / W, 0, 0, -2 / H, -1, 1]); g.use('show', {matrix: [f[0], f[1], 0, f[2], f[3], 0, f[4], f[5], 1], size: [this.w, this.h], t: this.whole, mask: this.mask, scale: M.zoom(m), time: o.time || 0, flags: (this.mask ? 1 : 0) | (o.grey ? 2 : 0), dark: o.dark, bright: o.bright}); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } },
@@ -201,9 +213,15 @@
     // ---- 떼어 옮기기
     lift: function (id) { var x = this.sheets.get(id), g = this.gear; if (!x) return null; var a = g.picture(this.w, this.h), b = g.picture(this.w, this.h); if (this.mask) { g.run('lift', a, null, {t: x, mask: this.mask, keep: 1}); g.run('lift', b, null, {t: x, mask: this.mask, keep: 0}); } else { g.copy(x, a); g.wipe(b); } var r = this.bounds(a); if (!r) { g.drop(a); g.drop(b); return null; } return {pic: a, rest: b, bounds: r}; },
     stand: function (id) { if (!this.stage || this.stage.id !== id) { this.leave(); this.stage = {id: id, pic: this.gear.picture(this.w, this.h)}; } this.touch(this.box()); return this.stage.pic; },
-    move: function (p, id, m) { var o = this.stand(id), g = this.gear; g.copy(p.rest, o); g.paste(p.pic, o, m); },
-    leave: function () { if (this.stage) { this.gear.drop(this.stage.pic); this.stage = null; this.touch(this.box()); } if (this.field) { this.gear.drop(this.field[0]); this.gear.drop(this.field[1]); this.field = null; } },
-    settle: function (keep) { var s = this.stage; if (!s) return null; if (!keep) { this.leave(); return null; } var old = this.keep(s.id); this.gear.copy(s.pic, this.sheets.get(s.id)); this.mark(s.id, this.box()); this.leave(); return old; },
+    // p: 떼어 낸 것. rest가 없으면(마스크를 통째로 옮길 때) 바깥은 가장자리와 같은 값이다. also는 함께 따라가는 마스크.
+    move: function (p, id, m) { this.lay(p, this.stand(id), m); var a = p.also; if (!a) return; if (!this.side) this.side = {id: a.id, pic: this.gear.picture(this.w, this.h)}; this.lay(a, this.side.pic, m); },
+    lay: function (p, o, m) { var g = this.gear; if (p.rest) g.copy(p.rest, o); else g.wipe(o, null, [0, 0, 0, p.edge]); g.paste(p.pic, o, m, p.rest ? 1 : 0); },
+    // 마스크의 네 귀퉁이가 가려져 있으면 종이 밖도 가려진 것으로 본다
+    edge: function (id) { var x = this.sheets.get(id), g = this.gear, n = 0; [[0, 0], [x.w - 1, 0], [0, x.h - 1], [x.w - 1, x.h - 1]].forEach(function (p) { n += g.read(x, {x0: p[0], y0: p[1], x1: p[0] + 1, y1: p[1] + 1})[3]; }); return n > 510 ? 1 : 0; },
+    veilPart: function (id) { var x = this.sheets.get(id), a = this.gear.picture(this.w, this.h); this.gear.copy(x, a); return {id: id, pic: a, rest: null, edge: this.edge(id), bounds: this.box()}; },
+    leave: function () { var g = this.gear, any = this.stage || this.side; if (this.stage) g.drop(this.stage.pic); if (this.side) g.drop(this.side.pic); this.stage = this.side = null; if (any) this.touch(this.box()); if (this.field) { g.drop(this.field[0]); g.drop(this.field[1]); this.field = null; } },
+    // 미리 보던 것을 굳힌다. 바꾸기 전의 점들을 돌려준다.
+    settle: function (keep) { var self = this, l = [this.stage, this.side].filter(Boolean), old = []; if (keep) l.forEach(function (s) { old.push(self.keep(s.id)); self.gear.copy(s.pic, self.sheets.get(s.id)); self.mark(s.id, self.box()); }); this.leave(); return old; },
 
     // ---- 색 고치기 · 효과 · 그러데이션
     masked: function (id, o) { if (!this.mask) return; var g = this.gear, s = this.scratch(); g.copy(o, s); g.run('masked', o, null, {old: this.sheets.get(id), fresh: s, mask: this.mask}); },
@@ -229,5 +247,33 @@
 
   // 알파를 곱한 점들 → 캔버스
   AB.toCanvas = function (d, w, h, paper) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'), i = x.createImageData(w, h), o = i.data, n = w * h * 4; for (var k = 0; k < n; k += 4) { var a = d[k + 3]; if (a === 255) { o[k] = d[k]; o[k + 1] = d[k + 1]; o[k + 2] = d[k + 2]; o[k + 3] = 255; } else if (a) { var q = 255 / a; o[k] = d[k] * q + 0.5; o[k + 1] = d[k + 1] * q + 0.5; o[k + 2] = d[k + 2] * q + 0.5; o[k + 3] = a; } } x.putImageData(i, 0, 0); if (paper !== undefined) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = paper; x.fillRect(0, 0, w, h); } return c; };
-  AB.baseOf = function (art, i) { for (var n = i - 1; n >= 0; n--) if (!art.sheets[n].clip) return n; return -1; };
+  // ---------------------------------------------------------------- 폴더
+  // 레이어는 늘 한 줄(sheets)로 있고, 각자 어느 폴더에 있는지(folder)만 적는다. 한 폴더의 것들은 줄에서도 붙어 있다.
+  // 마스크(veil)는 레이어처럼 저장되는 그림 한 장이고, 그 알파만큼 가린다.
+  function book(l) { var o = {}; (l || []).forEach(function (f) { o[f.id] = f; }); return o; }
+  function path(by, id) { var l = [], f = by[id]; while (f && l.length < 12) { l.unshift(f); f = by[f.folder]; } return l; }
+  AB.newFolder = function (name) { return {id: AB.uid(), name: name || '', shown: true, opacity: 1, blend: -1, clip: false, open: true}; };
+  AB.folderOf = function (art, id) { return (art.folders || []).find(function (f) { return f.id === id; }) || null; };
+  // 바깥 폴더부터 차례로
+  AB.foldersAround = function (art, id) { return id ? path(book(art.folders), id) : []; };
+  AB.within = function (art, x, id) { return AB.foldersAround(art, x.folder).some(function (f) { return f.id === id; }); };
+  AB.seen = function (art, s) { return s.shown && AB.foldersAround(art, s.folder).every(function (f) { return f.shown; }); };
+  // [{sheet} 또는 {folder, kids}] 아래에서 위로
+  AB.layerTree = function (sheets, folders) {
+    var top = [], open = [], by = folders && folders.length ? book(folders) : null; if (!by) return sheets.map(function (s) { return {sheet: s}; });
+    sheets.forEach(function (s) { var p = s.folder ? path(by, s.folder) : [], n = 0, o; while (n < open.length && n < p.length && open[n].folder === p[n]) n++; open.length = n; for (; n < p.length; n++) { o = {folder: p[n], kids: []}; (n ? open[n - 1].kids : top).push(o); open.push(o); } (n ? open[n - 1].kids : top).push({sheet: s}); }); return top;
+  };
+  // 없는 폴더를 가리키지 않고, 폴더 사이에 끼어든 레이어는 그 폴더에 들어가고, 빈 폴더는 없어진다
+  AB.tidyFolders = function (art) {
+    var l = art.folders, by, n; if (!l) return art; by = book(l); l.forEach(function (f) { var p = f, n = 0; if (f.folder && !by[f.folder]) delete f.folder; while (p && p.folder && n++ < 8) p = by[p.folder]; if (n > 7) delete f.folder; }); art.sheets.forEach(function (s) { if (s.folder && !by[s.folder]) delete s.folder; });
+    function chain(s) { return path(by, s.folder); } l.slice().sort(function (a, b) { return path(by, a.id).length - path(by, b.id).length; }).forEach(function (f) {
+      var a = -1, z = -1, up = path(by, f.id); art.sheets.forEach(function (s, i) { if (chain(s).indexOf(f) >= 0) { if (a < 0) a = i; z = i; } }); for (var i = a; i >= 0 && i <= z; i++) { var s = art.sheets[i], c = chain(s); if (c.indexOf(f) >= 0) continue; var g = c.find(function (x) { return up.indexOf(x) < 0; }); if (g) g.folder = f.id; else s.folder = f.id; } });
+    art.folders = l.filter(function (f) { return art.sheets.some(function (s) { return chain(s).indexOf(f) >= 0; }); }); n = art.folders.length; if (!n) delete art.folders; return art;
+  };
+  // 점이 들어 있는 그림들의 이름: 레이어, 레이어의 마스크, 폴더의 마스크
+  AB.partsOf = function (art) { var l = art.sheets.map(function (s) { return s.id; }); art.sheets.concat(art.folders || []).forEach(function (s) { if (s.veil) l.push(s.veil); }); return l; };
+  // 모두 새 이름으로. names[옛 이름]은 새 이름
+  AB.renameParts = function (o) { var names = {}, l = o.sheets.concat(o.folders || []); function name(n) { return names[n] || (names[n] = AB.uid()); } l.forEach(function (s) { s.id = name(s.id); if (s.veil) s.veil = name(s.veil); }); l.forEach(function (s) { if (s.folder) s.folder = names[s.folder]; if (!s.folder) delete s.folder; if (s.flats) { if (names[s.flats.from]) s.flats.from = names[s.flats.from]; else delete s.flats; } }); return names; };
+  // 아래에 맞춘 레이어가 따르는 것. 같은 폴더 안에서만 찾고, 폴더에 맞췄으면 -1
+  AB.baseOf = function (art, i) { var f = art.sheets[i].folder || null; for (var n = i - 1; n >= 0; n--) { var s = art.sheets[n]; if ((s.folder || null) === f) { if (!s.clip) return n; continue; } var c = AB.foldersAround(art, s.folder), k = f ? c.findIndex(function (x) { return x.id === f; }) : -1; if (f && k < 0) return -1; if (!c[k + 1].clip) return -1; } return -1; };
 })();

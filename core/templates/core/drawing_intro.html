@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}무료 온라인 그림판 ABCHICKEND DRAWING | ABCHICKEND{% endblock %}
-{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, 웹툰 칸과 말풍선·효과음, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
+{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 선 그림 자동 밑색, 브러시 42종, 입체 배경 92곳, 웹툰 칸과 말풍선·효과음, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
 {% block og_title %}ABCHICKEND DRAWING - 브라우저에서 그리는 그림판{% endblock %}
 {% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site_origin }}{% static 'core/drawing/intro/og.jpg' %}">{% endblock %}
@@ -101,7 +101,33 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-arts">
+  <section class="dw-part" id="dw-tint">
+    <div class="qi-wrap">
+      <h2>선만 그리면 <br>색은 칸마다 깔립니다</h2>
+      <p>선 그림을 읽어 칸을 나누고, 선 아래 레이어에 색을 깝니다. 그다음 칸을 눌러 내 색으로 바꿉니다.</p>
+      <div class="dw-steps">
+        <figure><img src="{% static 'core/drawing/intro/tint-line.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="양 갈래 머리를 한 여학생의 선 그림"><figcaption>선 그림</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/tint-soft.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="같은 선 그림의 칸마다 옅은 색이 하나씩 깔린 모습"><figcaption>자동 밑색을 누른 뒤</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/tint-done.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="칸을 눌러 갈색 머리와 분홍 리본, 남색 옷깃으로 바꾼 그림"><figcaption>칸을 눌러 내 색으로 바꾼 뒤</figcaption></figure>
+      </div>
+      <div class="dw-two dw-below">
+        <div class="dw-copy">
+          <ul class="dw-list">
+            <li><b>끊어진 선도 막아 줍니다</b><span>선이 조금 떨어져 있어도 색이 옆으로 새지 않게 나눕니다. 막을 틈의 크기는 밀대로 맞춥니다.</span></li>
+            <li><b>한 색을 한꺼번에 바꿉니다</b><span>그 색을 쓴 칸이 모두 함께 바뀌어, 머리와 옷 색을 여러 가지로 입혀 볼 수 있습니다.</span></li>
+            <li><b>폴더로 묶고 마스크로 가립니다</b><span>캐릭터와 배경을 따로 묶어 옮기고 켜고 끕니다. 마스크로 가린 그림은 지워지지 않아 언제든 되살립니다.</span></li>
+            <li><b>참고 그림을 옆에 띄워 둡니다</b><span>사진을 여러 장 놓고 보면서 그리고, 사진을 누르면 그 자리의 색을 씁니다.</span></li>
+          </ul>
+        </div>
+        <div class="dw-pair">
+          <div class="dw-shot dw-shot--dark"><img src="{% static 'core/drawing/intro/pc-layers.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 참고 그림 창을 띄우고, 폴더로 묶은 캐릭터 레이어에 그림자를 칠하는 화면"></div>
+          <div class="dw-phone"><img src="{% static 'core/drawing/intro/phone-tint.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 칸을 눌러 색을 바꾸는 화면"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part dw-part--soft" id="dw-arts">
     <div class="qi-wrap">
       <h2>이 그림판으로 그린 그림</h2>
       <p>모두 DRAWING에 들어 있는 브러시와 도구만으로 그렸습니다.</p>
@@ -113,7 +139,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap">
       <div class="dw-two">
         <div class="dw-copy">
@@ -136,7 +162,7 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-pose">
+  <section class="dw-part dw-part--soft" id="dw-pose">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
@@ -159,7 +185,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>연필부터 유화까지, <br>브러시 42종</h2>
@@ -173,14 +199,14 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two dw-two--turn">
       <div class="dw-copy">
         <h2>만화와 채색에 <br>필요한 도구</h2>
         <ul class="dw-list">
           <li><b>도형, 만화 칸, 집중선</b><span>넣은 뒤에도 크기와 굵기를 다시 고칠 수 있습니다. 한글 손글씨 글꼴도 있습니다.</span></li>
-          <li><b>레이어와 겹치기 16가지</b><span>아래 그림에 맞춰 칠하기, 투명한 곳 잠그기, 순서 바꾸기를 합니다.</span></li>
-          <li><b>틈을 막아 주는 채우기</b><span>선이 조금 떨어져 있어도 색이 새지 않게 칠합니다.</span></li>
+          <li><b>레이어와 겹치기 16가지</b><span>폴더와 마스크, 아래 그림에 맞춰 칠하기, 투명한 곳 잠그기를 씁니다.</span></li>
+          <li><b>안내선과 대칭</b><span>모눈과 입체 모눈을 깔고 그리거나, 좌우와 둥근 모양을 한 번에 그립니다.</span></li>
           <li><b>효과 14가지</b><span>빛 번짐, 그림자, 만화 인쇄, 사진을 선으로 바꾸기 등을 넣습니다.</span></li>
         </ul>
       </div>
@@ -188,13 +214,13 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-start">
+  <section class="dw-part" id="dw-start">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
           <h2>처음이어도 <br>따라 하면 됩니다</h2>
           <ul class="dw-list">
-            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 말풍선, 배경, 움직이는 캐릭터, 자세 인형, 웹툰까지 여섯 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
+            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 색 깔기, 마스크와 폴더, 말풍선, 배경, 움직이는 캐릭터, 자세 인형, 웹툰까지 여덟 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
             <li><b>직접 해 보면 다음으로 넘어갑니다</b><span>읽기만 하는 설명이 아니라 연습 그림에 바로 해 봅니다. 어려우면 건너뛰어도 됩니다.</span></li>
             <li><b>예시 그림 5가지를 고쳐 씁니다</b><span>레이어까지 그대로 열립니다. 대사와 배경, 캐릭터를 바꿔 내 그림으로 만들어 보세요.</span></li>
           </ul>
@@ -214,7 +240,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>휴대폰에서도 <br>같은 도구로</h2>
@@ -228,7 +254,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap">
       <h2>자주 묻는 것</h2>
       <div class="dw-ask">
@@ -241,7 +267,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-last">
+  <section class="dw-part dw-part--soft dw-last">
     <div class="qi-wrap">
       <h2>첫 그림을 그려 볼까요?</h2>
       <p>종이 크기를 고르거나, 예시를 열어 고쳐 보세요.</p>
