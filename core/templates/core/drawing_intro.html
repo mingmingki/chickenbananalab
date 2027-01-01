@@ -101,7 +101,33 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-tint">
+  <section class="dw-part" id="dw-lines">
+    <div class="qi-wrap">
+      <h2>그린 선은 지우지 말고 <br>그대로 고치세요</h2>
+      <p>그은 선을 하나하나 기억합니다. 마음에 안 드는 선만 잡아서 모양과 굵기를 바꿉니다.</p>
+      <div class="dw-steps">
+        <figure><img src="{% static 'core/drawing/intro/lines-first.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="손이 떨리고 끝이 삐져나온 여학생의 선 그림"><figcaption>처음 그은 선</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/lines-fix.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="선이 매끈해지고, 끊어진 곳마다 분홍 동그라미가 뜬 그림"><figcaption>매끈하게 펴고, 끊어진 곳을 찾은 뒤</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/lines-done.webp' %}?v={{ drawing_version }}" width="900" height="900" loading="lazy" alt="끊어진 선이 이어지고 바깥 선이 굵어진 그림"><figcaption>선을 잇고, 바깥 선을 굵게 한 뒤</figcaption></figure>
+      </div>
+      <div class="dw-two dw-below">
+        <div class="dw-copy">
+          <ul class="dw-list">
+            <li><b>잡아당기면 선이 휩니다</b><span>끈 곳과 그 둘레만 부드럽게 따라옵니다. 선 끝을 잡으면 더 길게 늘일 수도 있습니다.</span></li>
+            <li><b>선을 골라 옮기고 바꿉니다</b><span>여러 선을 둘러 고른 뒤 옮기고, 키우고, 돌립니다. 색과 굵기, 브러시도 나중에 바꿉니다.</span></li>
+            <li><b>삐져나온 선과 끊어진 선을 정리합니다</b><span>누르면 다른 선과 만나는 곳까지만 지워지고, 끊어진 곳은 찾아서 한 번에 이어 줍니다.</span></li>
+            <li><b>예전 그림에서도 선을 찾습니다</b><span>전에 그린 그림이나 종이에 그려 찍은 사진의 선을 읽어, 고칠 수 있는 선으로 바꿉니다.</span></li>
+          </ul>
+        </div>
+        <div class="dw-pair">
+          <div class="dw-shot dw-shot--dark"><img src="{% static 'core/drawing/intro/pc-lines.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 리본을 이루는 선 여덟 개를 골라 크기를 바꾸는 화면"></div>
+          <div class="dw-phone"><img src="{% static 'core/drawing/intro/phone-lines.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 머리카락 선을 손가락으로 당기는 화면"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part dw-part--soft" id="dw-tint">
     <div class="qi-wrap">
       <h2>선만 그리면 <br>색은 칸마다 깔립니다</h2>
       <p>선 그림을 읽어 칸을 나누고, 선 아래 레이어에 색을 깝니다. 그다음 칸을 눌러 내 색으로 바꿉니다.</p>
@@ -127,7 +153,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-arts">
+  <section class="dw-part" id="dw-arts">
     <div class="qi-wrap">
       <h2>이 그림판으로 그린 그림</h2>
       <p>모두 DRAWING에 들어 있는 브러시와 도구만으로 그렸습니다.</p>
@@ -139,7 +165,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap">
       <div class="dw-two">
         <div class="dw-copy">
@@ -162,7 +188,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-pose">
+  <section class="dw-part" id="dw-pose">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
@@ -185,7 +211,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>연필부터 유화까지, <br>브러시 42종</h2>
@@ -199,7 +225,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap dw-two dw-two--turn">
       <div class="dw-copy">
         <h2>만화와 채색에 <br>필요한 도구</h2>
@@ -214,13 +240,13 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-start">
+  <section class="dw-part dw-part--soft" id="dw-start">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
           <h2>처음이어도 <br>따라 하면 됩니다</h2>
           <ul class="dw-list">
-            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 색 깔기, 마스크와 폴더, 말풍선, 배경, 움직이는 캐릭터, 자세 인형, 웹툰까지 여덟 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
+            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 그린 선 고치기, 색 깔기, 마스크와 폴더, 말풍선, 배경, 움직이는 캐릭터, 자세 인형, 웹툰까지 아홉 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
             <li><b>직접 해 보면 다음으로 넘어갑니다</b><span>읽기만 하는 설명이 아니라 연습 그림에 바로 해 봅니다. 어려우면 건너뛰어도 됩니다.</span></li>
             <li><b>예시 그림 5가지를 고쳐 씁니다</b><span>레이어까지 그대로 열립니다. 대사와 배경, 캐릭터를 바꿔 내 그림으로 만들어 보세요.</span></li>
           </ul>
@@ -240,7 +266,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>휴대폰에서도 <br>같은 도구로</h2>
@@ -254,7 +280,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap">
       <h2>자주 묻는 것</h2>
       <div class="dw-ask">
@@ -267,7 +293,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft dw-last">
+  <section class="dw-part dw-last">
     <div class="qi-wrap">
       <h2>첫 그림을 그려 볼까요?</h2>
       <p>종이 크기를 고르거나, 예시를 열어 고쳐 보세요.</p>

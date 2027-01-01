@@ -49,9 +49,9 @@
       this.restack(function (a) { e.make(n.id); self.gear.copy(x, e.sheets.get(n.id)); self.gear.drop(x); e.mark(n.id, e.box()); a.sheets.splice(a.sheets.indexOf(l[0]), l.length, n); self.layer = n.id; }); this.tell('small', n.id);
     },
     duplicateFolder: function () {
-      var f = this.folder, a = this.art, e = this.engine; if (!f) return; var o = copy({sheets: this.inFolder(f.id), folders: [f].concat((a.folders || []).filter(function (x) { return AB.within(a, x, f.id); }))}), old = AB.partsOf(o), l = this.inFolder(f.id), names; if (!this.room(old.length)) return;
+      var self = this, f = this.folder, a = this.art, e = this.engine; if (!f) return; var o = copy({sheets: this.inFolder(f.id), folders: [f].concat((a.folders || []).filter(function (x) { return AB.within(a, x, f.id); }))}), old = AB.partsOf(o), l = this.inFolder(f.id), names; if (!this.room(old.length)) return;
       names = AB.renameParts(o); this.restack(function (a) {
-        old.forEach(function (id) { e.duplicate(id, names[id]); }); o.sheets.forEach(function (s) { delete s.place; if (s.form && s.form.list) s.form.list.forEach(function (x) { x.id = AB.uid(); }); }); if (f.folder) o.folders[0].folder = f.folder; o.folders[0].name = f.name + ' ' + AB.T('사본'); a.sheets.splice.apply(a.sheets, [a.sheets.indexOf(l[l.length - 1]) + 1, 0].concat(o.sheets)); a.folders = a.folders.concat(o.folders);
+        old.forEach(function (id) { e.duplicate(id, names[id]); self.copyLines(id, names[id]); }); o.sheets.forEach(function (s) { delete s.place; if (s.form && s.form.list) s.form.list.forEach(function (x) { x.id = AB.uid(); }); }); if (f.folder) o.folders[0].folder = f.folder; o.folders[0].name = f.name + ' ' + AB.T('사본'); a.sheets.splice.apply(a.sheets, [a.sheets.indexOf(l[l.length - 1]) + 1, 0].concat(o.sheets)); a.folders = a.folders.concat(o.folders);
         (a.acts || []).slice().forEach(function (q) { if (!q.sheets.every(function (i) { return names[i]; })) return; q = copy(q); q.id = AB.uid(); q.sheets = q.sheets.map(function (i) { return names[i]; }); a.acts.push(q); }); }); this.pickFolder(names[f.id]); this.tell('small');
     },
     // 폴더에 든 그림을 모두 같은 행렬로 옮긴다. 옛 점들을 돌려준다.

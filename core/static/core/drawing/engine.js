@@ -10,6 +10,7 @@
     w: function (r) { return r.x1 - r.x0; }, h: function (r) { return r.y1 - r.y0; },
     empty: function (r) { return !r || r.x1 <= r.x0 || r.y1 <= r.y0; },
     join: function (a, b) { if (!a) return b; if (!b) return a; return {x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1)}; },
+    meet: function (a, b) { return {x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1)}; },
     grow: function (r, n) { return {x0: r.x0 - n, y0: r.y0 - n, x1: r.x1 + n, y1: r.y1 + n}; }
   };
   // [a,b,c,d,e,f] 캔버스 행렬과 같은 순서. mul(p, q)는 p를 먼저, 그다음 q를 한다.
@@ -71,10 +72,11 @@
       var gl = this.gl; if (!n) { gl.disable(gl.BLEND); return; } gl.enable(gl.BLEND);
       if (n === 2) { gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); } else { gl.blendEquation(gl.FUNC_ADD); if (n === 3) gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); else gl.blendFunc(n === 4 ? gl.ZERO : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     },
-    run: function (n, to, r, v, how) { var gl = this.gl; r = r || {x0: 0, y0: 0, x1: to.w, y1: to.h}; if (R.empty(r)) return; this.aim(to, r); this.how(how || 0); v.box = [r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0]; v.target = [to.w, to.h]; this.use(n, v); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
+    // rects가 있으면 r 안에서 그 네모들만 칠한다(길게 비스듬한 획의 빈 곳을 건너뛴다)
+    run: function (n, to, r, v, how, rects) { var gl = this.gl, l, i, q; r = r || {x0: 0, y0: 0, x1: to.w, y1: to.h}; if (R.empty(r)) return; this.aim(to, r); this.how(how || 0); v.box = [r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0]; v.target = [to.w, to.h]; this.use(n, v); gl.bindVertexArray(this.vao); if (!rects) { gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; } l = this.program(n).u.box.l; for (i = 0; i < rects.length; i++) { q = rects[i]; if (q.x1 <= r.x0 || q.y1 <= r.y0 || q.x0 >= r.x1 || q.y0 >= r.y1) continue; gl.uniform4f(l, q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } },
     copy: function (a, b, r, x, y) { var gl = this.gl; r = r || {x0: 0, y0: 0, x1: a.w, y1: a.h}; if (R.empty(r)) return; if (x === undefined) { x = r.x0; y = r.y0; } gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.f); gl.blitFramebuffer(r.x0, r.y0, r.x1, r.y1, x, y, x + r.x1 - r.x0, y + r.y1 - r.y0, gl.COLOR_BUFFER_BIT, gl.NEAREST); },
     // 그림 하나를 다른 그림 위에 행렬대로 얹는다
-    paste: function (a, b, m, how) { var gl = this.gl; this.aim(b); this.how(how === undefined ? 1 : how); var f = M.mul(m, [2 / b.w, 0, 0, 2 / b.h, -1, -1]); this.use('quad', {matrix: [f[0], f[1], 0, f[2], f[3], 0, f[4], f[5], 1], size: [a.w, a.h], t: a}); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
+    paste: function (a, b, m, how, r) { var gl = this.gl; this.aim(b, r); this.how(how === undefined ? 1 : how); var f = M.mul(m, [2 / b.w, 0, 0, 2 / b.h, -1, -1]); this.use('quad', {matrix: [f[0], f[1], 0, f[2], f[3], 0, f[4], f[5], 1], size: [a.w, a.h], t: a}); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
     read: function (x, r) { var gl = this.gl, w = r.x1 - r.x0, h = r.y1 - r.y0, o = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.readPixels(r.x0, r.y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); return o; },
     // 화면이 멈추지 않게, 칩이 다 옮겨 준 다음에 받는다
     readLater: function (x, r) {
@@ -103,7 +105,7 @@
 
   // ---------------------------------------------------------------- 되돌리기에 쓰는 옛 점들
   // 새것은 칩에 두고(아주 빠르다), 많아지면 천천히 눌러 담아 보통 메모리로 옮긴다.
-  function Patch(id, r) { this.id = id; this.r = r; this.pic = null; this.packed = null; this.size = 0; this.busy = null; }
+  function Patch(id, r) { this.id = id; this.r = r; this.pic = null; this.packed = null; this.size = 0; this.busy = null; this.age = -1; }
   Patch.prototype = {
     onChip: function () { return this.pic ? this.pic.bytes : 0; }, inBag: function () { return this.packed ? this.packed.byteLength : 0; },
     stow: function (g) { var p = this; if (!p.pic || p.busy) return p.busy || Promise.resolve(); var x = p.pic; p.busy = g.readLater(x, {x0: 0, y0: 0, x1: x.w, y1: x.h}).then(AB.pack).then(function (z) { if (p.pic === x) { p.packed = z; p.pic = null; g.drop(x); } p.busy = null; }, function () { p.busy = null; }); return p.busy; },
@@ -115,7 +117,7 @@
   // ---------------------------------------------------------------- 그림 한 장
   function Engine(gear, w, h) {
     this.gear = gear; this.w = w; this.h = h; this.sheets = new Map(); this.whole = gear.picture(w, h); this.stroke = gear.picture(w, h, 'r16f'); this.inks = null; this.spare = null; this.mask = null; this.maskBytes = null; this.stage = null; this.field = null;
-    this.pool = []; this.leased = this.lent = 0; this.side = null; this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); this.age = new Map(); gear.wipe(this.whole); gear.wipe(this.stroke);
+    this.pool = []; this.leased = this.lent = 0; this.side = null; this.dirty = this.box(); this.touched = null; this.smudged = null; this.changed = new Map(); this.age = new Map(); this.trust = new Map(); this.bites = []; gear.wipe(this.whole); gear.wipe(this.stroke);
   }
   Engine.prototype = {
     box: function () { return {x0: 0, y0: 0, x1: this.w, y1: this.h}; },
@@ -123,14 +125,16 @@
     touch: function (r) { var a = this.area(r); if (a) this.dirty = R.join(this.dirty, a); },
     mark: function (id, r) { var a = this.area(r); if (a) { this.changed.set(id, R.join(this.changed.get(id), a)); this.age.set(id, (this.age.get(id) || 0) + 1); this.touch(a); } },
     scratch: function () { return this.spare || (this.spare = this.gear.picture(this.w, this.h)); },
-    close: function () { var g = this.gear, self = this; this.sheets.forEach(function (x) { g.drop(x); }); this.sheets.clear();['whole', 'stroke', 'inks', 'spare', 'mask'].forEach(function (k) { if (self[k]) g.drop(self[k]); self[k] = null; }); this.pool.forEach(function (x) { g.drop(x); }); this.pool = []; this.leave(); },
+    close: function () { var g = this.gear, self = this; this.sheets.forEach(function (x) { g.drop(x); }); this.sheets.clear();['whole', 'stroke', 'inks', 'spare', 'mask'].forEach(function (k) { if (self[k]) g.drop(self[k]); self[k] = null; }); this.pool.forEach(function (x) { g.drop(x); }); this.pool = []; this.bites.forEach(function (x) { g.drop(x); }); this.bites = []; (this.molds || []).forEach(function (o) { g.drop(o.pic); }); this.molds = null; this.leave(); },
 
     // ---- 레이어
     make: function (id) { if (this.sheets.has(id)) return; var x = this.gear.picture(this.w, this.h); this.gear.wipe(x); this.sheets.set(id, x); },
     remove: function (id) { var x = this.sheets.get(id); if (x) { this.gear.drop(x); this.sheets.delete(id); this.touch(this.box()); } },
     duplicate: function (a, b) { this.make(b); this.gear.copy(this.sheets.get(a), this.sheets.get(b)); this.mark(b, this.box()); },
     // 바꾸기 전의 점들을 떠 둔다
-    keep: function (id, r) { var a = r || this.box(), x = this.sheets.get(id); if (!a || !x) return null; var p = new Patch(id, a); p.pic = this.gear.picture(a.x1 - a.x0, a.y1 - a.y0); this.gear.copy(x, p.pic, a, 0, 0); return p; },
+    keep: function (id, r) { var a = r || this.box(), x = this.sheets.get(id); if (!a || !x) return null; var p = new Patch(id, a); p.age = this.age.get(id) || 0; p.pic = this.gear.picture(a.x1 - a.x0, a.y1 - a.y0); this.gear.copy(x, p.pic, a, 0, 0); return p; },
+    // 통째로 떠 둔 것에서 바뀐 네모만 남긴다
+    crop: function (b, r) { var p = new Patch(b.id, r); p.age = b.age; p.pic = this.gear.picture(r.x1 - r.x0, r.y1 - r.y0); this.gear.copy(b.pic, p.pic, r, 0, 0); b.free(this.gear); return p; },
     // 떠 둔 점들을 되돌려 놓고, 그 자리에 있던 것을 돌려준다
     swap: function (p) {
       var self = this, g = this.gear, x = this.sheets.get(p.id); if (!x) { this.make(p.id); x = this.sheets.get(p.id); }
@@ -150,15 +154,13 @@
     },
 
     // ---- 긋기
-    stamp: function (l, b, seed, unit, print) {
-      if (!l.length) return; var g = this.gear, gl = g.gl, many = AB.manyInks(b), n = l.length, f = new Float32Array(n * 10), u = new Uint8Array(f.buffer), i, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      for (i = 0; i < n; i++) { var d = l[i], o = i * 10; f[o] = d.x; f[o + 1] = d.y; f[o + 2] = d.size; f[o + 3] = d.angle; f[o + 4] = d.alpha; f[o + 5] = d.squash; f[o + 6] = d.seed; u[o * 4 + 28] = (d.tint >> 16) & 255; u[o * 4 + 29] = (d.tint >> 8) & 255; u[o * 4 + 30] = d.tint & 255; u[o * 4 + 31] = 255; f[o + 8] = d.dx || 0; f[o + 9] = d.dy || 0; var r = d.size * 0.72 + 2; if (d.x - r < x0) x0 = d.x - r; if (d.x + r > x1) x1 = d.x + r; if (d.y - r < y0) y0 = d.y - r; if (d.y + r > y1) y1 = d.y + r; }
-      var box = this.area({x0: x0, y0: y0, x1: x1, y1: y1}); if (!box) return;
-      gl.bindVertexArray(this.gear.dabs); gl.bindBuffer(gl.ARRAY_BUFFER, g.dabBuffer); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STREAM_DRAW);
-      var v = {canvas: [this.w, this.h], tip: b.tip === 12 && !print ? 0 : b.tip, hardness: b.hardness, grain: b.grain, grainScale: b.grainScale * unit, strokeSeed: seed, print: print};
-      g.aim(this.stroke, box); g.how(b.build || b.flow < 1 || b.flowBy > 0 || b.tip === 1 ? 1 : 2); g.use('dab', v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
-      if (many) { if (!this.inks) { this.inks = g.picture(this.w, this.h); g.wipe(this.inks); gl.bindVertexArray(g.dabs); } g.aim(this.inks, box); g.how(1); g.use('dabInk', v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
-      gl.bindVertexArray(null); this.touched = R.join(this.touched, box); this.touch(box);
+    stamp: function (l, b, seed, unit, print) { if (!l.length) return; var p = AB.packDabs(l), box = this.area(p.box); if (!box) return; this.strike(this.stroke, p, b, seed, unit, print, box, AB.manyInks(b)); this.touched = R.join(this.touched, box); this.touch(box); },
+    strike: function (to, p, b, seed, unit, print, box, many) {
+      var g = this.gear, gl = g.gl, v = {canvas: [this.w, this.h], tip: b.tip === 12 && !print ? 0 : b.tip, hardness: b.hardness, grain: b.grain, grainScale: b.grainScale * unit, strokeSeed: seed, print: print};
+      gl.bindVertexArray(g.dabs); gl.bindBuffer(gl.ARRAY_BUFFER, g.dabBuffer); gl.bufferData(gl.ARRAY_BUFFER, p.f, gl.STREAM_DRAW);
+      g.aim(to, box); g.how(b.build || b.flow < 1 || b.flowBy > 0 || b.tip === 1 ? 1 : 2); g.use('dab', v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.n);
+      if (many) { if (!this.inks) { this.inks = g.picture(this.w, this.h); g.wipe(this.inks); gl.bindVertexArray(g.dabs); } g.aim(this.inks, box); g.how(1); g.use('dabInk', v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, p.n); }
+      gl.bindVertexArray(null);
     },
     look: function (l) { return {flags: (l.erase ? 2 : 0) | (l.lock ? 4 : 0) | (this.mask ? 16 : 0) | (l.inks && this.inks ? 64 : 0), strokeOpacity: l.opacity, color: AB.rgb(l.color), stroke: this.stroke, mask: this.mask, inks: this.inks}; },
     // 획이 레이어의 일부가 된다. 바꾸기 전의 점들을 돌려준다.
@@ -174,8 +176,19 @@
     },
     endSmudge: function (id, keep) {
       var b = this.before, r = this.smudged; this.before = null; this.smudged = null; if (!b) return null; if (!r) { b.free(this.gear); return null; } if (!keep) { this.gear.copy(b.pic, this.sheets.get(id), r); this.mark(id, r); b.free(this.gear); return null; }
-      var p = new Patch(id, r); p.pic = this.gear.picture(r.x1 - r.x0, r.y1 - r.y0); this.gear.copy(b.pic, p.pic, r, 0, 0); b.free(this.gear); return p;
+      return this.crop(b, r);
     },
+
+    // ---- 적어 둔 획들로 다시 그리기
+    // 네모 안을 비우고 아래에서 위로 다시 쌓는다. l의 하나: {box, rects, look, lay(그릴 곳, 네모), bites}
+    replay: function (x, r, l, keep) { var i; r = this.area(r); if (!r) return null; if (!keep) this.gear.wipe(x, r); for (i = 0; i < l.length; i++) this.again(x, r, l[i]); return r; },
+    again: function (x, r, q) {
+      var g = this.gear, b = q.box && R.meet(q.box, r), v; if (!b || R.empty(b) || (q.look.erase && q.look.lock)) return; this.carve(q, this.stroke, b, 0);
+      v = this.look(q.look); v.mask = null; v.flags &= ~16; g.run('stroke', x, b, v, q.look.erase ? 4 : q.look.lock ? 3 : 1, q.rects); g.wipe(this.stroke, b); if (this.inks) g.wipe(this.inks, b);
+    },
+    // 획 하나를 깎인 자리까지 셈해서 to에. 깎은 지우개도 깎여 있을 수 있어 겹마다 종이를 하나씩 쓴다.
+    carve: function (q, to, b, deep) { var g = this.gear, self = this; q.lay(this, to, b); (q.bites || []).forEach(function (m) { if (!m.within && !(m.q.box && !R.empty(R.meet(m.q.box, b)))) return; var o = self.bites[deep] || (self.bites[deep] = self.fresh('r16f')); self.carve(m.q, o, b, deep + 1); g.run('nibble', to, b, {stroke: o, strokeOpacity: m.q.look.opacity, flags: m.within ? 1 : 0}, 4); g.wipe(o, b); }); },
+    fresh: function (k) { var x = this.gear.picture(this.w, this.h, k); this.gear.wipe(x); return x; },
 
     // ---- 모든 레이어를 한 장으로
     see: function (id) { return this.stage && this.stage.id === id ? this.stage.pic : this.side && this.side.id === id ? this.side.pic : this.sheets.get(id); },
@@ -244,6 +257,12 @@
     }
   };
   AB.Engine = Engine; AB.Patch = Patch;
+  // 점들을 칩에 보낼 모양으로 담고, 차지하는 네모를 함께 낸다
+  AB.packDabs = function (l) {
+    var n = l.length, f = new Float32Array(n * 10), u = new Uint8Array(f.buffer), i, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (i = 0; i < n; i++) { var d = l[i], o = i * 10; f[o] = d.x; f[o + 1] = d.y; f[o + 2] = d.size; f[o + 3] = d.angle; f[o + 4] = d.alpha; f[o + 5] = d.squash; f[o + 6] = d.seed; u[o * 4 + 28] = (d.tint >> 16) & 255; u[o * 4 + 29] = (d.tint >> 8) & 255; u[o * 4 + 30] = d.tint & 255; u[o * 4 + 31] = 255; f[o + 8] = d.dx || 0; f[o + 9] = d.dy || 0; var r = d.size * 0.72 + 2; if (d.x - r < x0) x0 = d.x - r; if (d.x + r > x1) x1 = d.x + r; if (d.y - r < y0) y0 = d.y - r; if (d.y + r > y1) y1 = d.y + r; }
+    return {f: f, n: n, box: {x0: x0, y0: y0, x1: x1, y1: y1}};
+  };
 
   // 알파를 곱한 점들 → 캔버스
   AB.toCanvas = function (d, w, h, paper) { var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'), i = x.createImageData(w, h), o = i.data, n = w * h * 4; for (var k = 0; k < n; k += 4) { var a = d[k + 3]; if (a === 255) { o[k] = d[k]; o[k + 1] = d[k + 1]; o[k + 2] = d[k + 2]; o[k + 3] = 255; } else if (a) { var q = 255 / a; o[k] = d[k] * q + 0.5; o[k + 1] = d[k + 1] * q + 0.5; o[k + 2] = d[k + 2] * q + 0.5; o[k + 3] = a; } } x.putImageData(i, 0, 0); if (paper !== undefined) { x.globalCompositeOperation = 'destination-over'; x.fillStyle = paper; x.fillRect(0, 0, w, h); } return c; };
