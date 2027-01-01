@@ -6,7 +6,7 @@ from django.test import Client, TestCase
 
 
 class CadBetaNoticeTests(TestCase):
-    """The beta notice says what a DWG save produces and what the beta cannot do yet."""
+    """The beta notice says what a DWG save produces and what to mind."""
 
     def setUp(self):
         self.client = Client()
@@ -24,16 +24,21 @@ class CadBetaNoticeTests(TestCase):
         self.assertIn('id="cblCadBetaNoticeFormatV1"', html)
         self.assertIn("DWG는 AutoCAD 2004 형식으로 저장됩니다.", html)
 
-    def test_notice_lists_what_the_beta_cannot_do_yet(self):
+    def test_notice_says_what_to_mind(self):
         html = self.page()
         self.assertIn('id="cblCadBetaNoticeLimitsV1"', html)
-        for item in ("3D 객체를 새로 만들거나 합치고 깎기", "3D로 비스듬히 본 뷰포트의 그림", "배치 탭을 새로 만들거나 지우기", "저장이 막힙니다 (원본 파일은 바뀌지 않습니다)"):
+        for item in ("자동 모델링과 물량은 도면에 적힌 이름과 치수를 읽은 결과입니다", "휴대폰에서는 보기, 치수 재기, 간단한 수정", "저장이 막힙니다 (원본 파일은 바뀌지 않습니다)"):
             with self.subTest(item=item):
                 self.assertIn(item, html)
         # These work now.
-        for item in ("블록 속성(ATTRIB) 문자 편집", "객체 하나의 선두께 저장", "다른 블록이 들어간 블록 만들기", "다중 지시선(MULTILEADER) 글자 고치기", "도면 보기와 편집", "외부 참조(XREF) 도면", "3D 객체 편집", "배치(종이)의 내용"):
+        for item in ("3D 객체를 새로 만들거나", "3D로 비스듬히 본 뷰포트의 그림", "배치 탭을 새로 만들거나 지우기", "블록 속성(ATTRIB) 문자 편집", "객체 하나의 선두께 저장", "다중 지시선(MULTILEADER) 글자 고치기", "외부 참조(XREF) 도면", "배치(종이)의 내용"):
             with self.subTest(item=item):
                 self.assertNotIn(item, html)
+
+    def test_the_page_is_as_wide_as_a_phone(self):
+        html = self.page()
+        self.assertLess(html.index('<meta name="viewport" content="width=device-width,initial-scale=1'), 3000)
+        self.assertNotIn("PC에서 이용해 주세요", html)
 
     def test_notice_is_injected_once_before_the_closing_body(self):
         html = self.page()
