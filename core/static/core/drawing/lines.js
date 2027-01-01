@@ -101,10 +101,15 @@
   function scene(o) {
     var s = scenes.get(o); if (s) return s; s = {all: [], rubs: []}; o.l.forEach(function (it, i) { if (it.erase && !it.lock && !weak(it)) s.rubs.push([i, it]); }); o.l.forEach(function (it, i) { if (it.t !== 'line' || it.erase || it.lock) return; it.ms.forEach(function (_, c) { var t = track(it, c); if (t.n) s.all.push({i: i, c: c, it: it, t: t, runs: null}); }); }); scenes.set(o, s); return s;
   }
+  // 같은 획에 같은 지우개면 전에 본 것을 쓴다
+  var seen = new WeakMap();
   function runs(s, a) {
-    if (a.runs) return a.runs; var t = a.t, n = t.n, off = new Uint8Array(n), i, o = [], from = -1; function hide(c, inside) { if (c.box && !meets(c.box, t.box)) { if (inside) off.fill(1); return; } for (var i = 0; i < n; i++) if (!off[i] && c.test(t.x[i], t.y[i]) !== !!inside) off[i] = 1; }
-    s.rubs.forEach(function (r) { if (r[0] > a.i) hide(cover(r[1])); }); (a.it.x || []).forEach(function (x) { if (!x.within && weak(x.q)) return; hide(cover(one(x.m) ? x.q : moved(x)), x.within); });
-    for (i = 0; i <= n; i++) { if (i < n && !off[i]) { if (from < 0) from = i; } else if (from >= 0) { var b = i - 1, long = 0, k; for (k = from + 1; k <= b; k++) long += Math.hypot(t.x[k] - t.x[k - 1], t.y[k] - t.y[k - 1]); if (long >= 3 || b - from === n - 1) o.push([from, b]); from = -1; } } return (a.runs = o);
+    if (a.runs) return a.runs; var later = s.rubs.filter(function (r) { return r[0] > a.i && meets(cover(r[1]).box || 'all', a.t.box); }).map(function (r) { return r[1]; }), old = seen.get(a.t); if (old && old.l.length === later.length && old.l.every(function (q, i) { return q === later[i]; })) return (a.runs = old.runs); a.runs = look(a, later); seen.set(a.t, {l: later, runs: a.runs}); return a.runs;
+  }
+  function look(a, later) {
+    var t = a.t, n = t.n, off = new Uint8Array(n), i, o = [], from = -1; function hide(c, inside) { if (c.box && !meets(c.box, t.box)) { if (inside) off.fill(1); return; } for (var i = 0; i < n; i++) if (!off[i] && c.test(t.x[i], t.y[i]) !== !!inside) off[i] = 1; }
+    later.forEach(function (q) { hide(cover(q)); }); (a.it.x || []).forEach(function (x) { if (!x.within && weak(x.q)) return; hide(cover(one(x.m) ? x.q : moved(x)), x.within); });
+    for (i = 0; i <= n; i++) { if (i < n && !off[i]) { if (from < 0) from = i; } else if (from >= 0) { var b = i - 1, long = 0, k; for (k = from + 1; k <= b; k++) long += Math.hypot(t.x[k] - t.x[k - 1], t.y[k] - t.y[k - 1]); if (long >= 3 || b - from === n - 1) o.push([from, b]); from = -1; } } return o;
   }
   var laid = new WeakMap(); function moved(x) { var q = laid.get(x); if (!q) laid.set(x, q = carry(x.q, x.m)); return q; }
 
