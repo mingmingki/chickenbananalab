@@ -161,7 +161,7 @@ class DrawingPageTests(TestCase):
         steps = re.findall(r"\btext: '([^']+)'", guide) + [t for pair in re.findall(r"\btext: \['([^']+)', '([^']+)'\]", guide) for t in pair]
         self.assertGreater(len(steps), 35)
         names = re.findall(r"\{id: '\w+', icon: '\w+', ko: '([^']+)', note: '([^']+)'", guide)
-        self.assertEqual(len(names), 8)
+        self.assertEqual(len(names), 9)
         used = set(steps) | {t for n in names for t in n} | {t for r in rows for t in r[3:5]}
         used |= {t for t in re.findall(r"T\('([^']+)'\)", code + guide) if has_hangul(t)}
         self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
@@ -185,11 +185,29 @@ class DrawingPageTests(TestCase):
         spots = [html.index(f"/static/core/drawing/{n}.js?v={VERSION}") for n in ("easel", "stack", "layerview", "flats", "refer", "app")]
         self.assertEqual(spots, sorted(spots))
 
+    def test_line_tool_has_its_files_and_every_text_in_english(self):
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        tool = (FOLDER / "linetool.js").read_text(encoding="utf-8")
+        modes = re.search(r"AB\.lineModes = (.*?)\n", tool).group(1)
+        names = {t for t in re.findall(r"'([^']+)'", modes) if has_hangul(t)}
+        self.assertTrue({"당기기", "고르기", "선 지우기", "잇기"} <= names)
+        app = (FOLDER / "app.js").read_text(encoding="utf-8")
+        bar = app[app.index("    lineBar: function"):]
+        bar = bar[:bar.index("\n    },\n")]
+        names |= {t for t in re.findall(r"'([^'\n]+)'", bar) if has_hangul(t)}
+        names |= {t for t in re.findall(r"T\('([^']+)'\)", tool + (FOLDER / "lines.js").read_text(encoding="utf-8")) if has_hangul(t)}
+        self.assertGreater(len(names), 30)
+        self.assertEqual(sorted(t for t in names if f"'{t}': " not in words), [])
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        spots = [html.index(f"/static/core/drawing/{n}.js?v={VERSION}") for n in ("easel", "stack", "lines", "linetool", "lesson", "app")]
+        self.assertEqual(spots, sorted(spots))
+
     def test_no_easel_data_hides_a_method_of_the_same_name(self):
         # 웹툰의 위아래 그림(k.beside)과 할 일(beside: function)이 같은 이름이라 칸과 말풍선을 못 넣은 일이 있었다.
-        own = "".join((FOLDER / n).read_text(encoding="utf-8") for n in ("easel.js", "stack.js"))
+        own = "".join((FOLDER / n).read_text(encoding="utf-8") for n in ("easel.js", "stack.js", "lines.js"))
         methods = set(re.findall(r"\b(\w+): function", own)) | set(re.findall(r"^    (\w+): \{get: function", own, flags=re.M))
-        self.assertTrue({"add", "makeFolder", "nextTo", "veil"} <= methods)
+        self.assertTrue({"add", "makeFolder", "nextTo", "veil", "linesOf", "recall"} <= methods)
         data = set(re.findall(r"\bthis\.(\w+) = (?!=)", own))
         for path in FOLDER.glob("*.js"):
             data |= set(re.findall(r"\b(?:k|easel)\.(\w+) = (?!=)", path.read_text(encoding="utf-8")))
