@@ -97,8 +97,9 @@
   };
 
   // ---------------------------------------------------------------- 손이 지나간 길 → 같은 간격의 점
+  // kept에는 지나간 길이 여섯 수(자리 둘, 힘, 기울기, 돌림, 굵기)씩 쌓인다. 그 길을 push로 다시 밟으면 똑같은 점이 나온다.
   function Walker(b, size, seed, color) {
-    this.brush = b; this.size = size; this.n = (seed >>> 0) || 1; this.seed = (seed % 1000) / 1000; this.color = color || 0; this.track = []; this.calm = null; this.last4 = []; this.rest = 0; this.count = 0; this.gone = 0; this.base = null;
+    this.born = seed; this.kept = []; this.at = -1; this.brush = b; this.size = size; this.n = (seed >>> 0) || 1; this.seed = (seed % 1000) / 1000; this.color = color || 0; this.track = []; this.calm = null; this.last4 = []; this.rest = 0; this.count = 0; this.gone = 0; this.base = null;
     if (AB.manyInks(b)) { var h = AB.toHSB(this.color); if (b.drift > 0 || b.speck > 0.3) { h.s = Math.max(h.s, 0.72); h.b = Math.max(h.b, 0.88); } this.base = h; }
   }
   Walker.prototype = {
@@ -110,17 +111,20 @@
       var l = this.track[this.track.length - 1], c = this.calm, o = [], i, u, m; if (!l || !c) return [];
       if (Math.hypot(l.x - c.x, l.y - c.y) > 0.5) for (i = 1; i <= 4; i++) { u = i / 4; m = {x: c.x + (l.x - c.x) * u, y: c.y + (l.y - c.y) * u, force: c.force * (tail ? 1 - u * 0.45 : 1), lean: c.lean, roll: c.roll}; o = o.concat(this.push(m)); }
       if (tail && this.track.length > 3) { var f = c.force * 0.55, x = l.x, y = l.y, dx = tail.x, dy = tail.y; for (i = 1; i <= 5; i++) { x += dx; y += dy; dx *= 0.7; dy *= 0.7; o = o.concat(this.push({x: x, y: y, force: f * (1 - i / 5), lean: c.lean, roll: c.roll})); } }
-      if (this.last4.length) o = o.concat(this.push(this.last4[this.last4.length - 1])); if (!this.count) { o.push(this.dab(l, 0)); this.count++; } return o;
+      if (this.last4.length) o = o.concat(this.push(this.last4[this.last4.length - 1])); if (!this.count) o.push(this.dot()); return o;
     },
+    // 길이 없이 콕 찍은 점
+    dot: function () { var d = this.dab(this.last4[this.last4.length - 1], 0); d.t = 0; this.count++; return d; },
     push: function (c) {
+      c = {x: Math.round(c.x * 64) / 64, y: Math.round(c.y * 64) / 64, force: Math.round(c.force * 1024) / 1024, lean: Math.round(c.lean * 256) / 256, roll: Math.round(c.roll * 256) / 256, w: c.w === undefined ? 1 : c.w}; this.at++; this.kept.push(c.x, c.y, c.force, c.lean, c.roll, c.w);
       var q = this.last4; q.push(c); if (q.length === 1) q.push(c); if (q.length < 4) return []; var p = q.slice(-4); this.last4 = q.slice(-3); var a = p[0], b = p[1], e = p[2], d = p[3], long = Math.hypot(e.x - b.x, e.y - b.y); if (long <= 0.01) return [];
       function curve(u, a, b, c, d) { return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); }
       var steps = Math.max(1, Math.ceil(long * 2)), o = [], x = b.x, y = b.y, i, k = this.brush;
-      for (i = 1; i <= steps; i++) { var u = i / steps, nx = curve(u, a.x, b.x, e.x, d.x), ny = curve(u, a.y, b.y, e.y, d.y), w = Math.hypot(nx - x, ny - y); this.rest -= w; this.gone += w; if (this.rest <= 0) { var z = this.dab({x: nx, y: ny, force: b.force + (e.force - b.force) * u, lean: b.lean + (e.lean - b.lean) * u, roll: e.roll}, Math.atan2(ny - y, nx - x)); o.push(z); this.count++; this.rest += Math.max(0.6, z.size * k.spacing * (k.squash < 0.5 ? 0.6 : 1)); if (this.rest < 0) this.rest = 0; } x = nx; y = ny; }
+      for (i = 1; i <= steps; i++) { var u = i / steps, nx = curve(u, a.x, b.x, e.x, d.x), ny = curve(u, a.y, b.y, e.y, d.y), w = Math.hypot(nx - x, ny - y); this.rest -= w; this.gone += w; if (this.rest <= 0) { var z = this.dab({x: nx, y: ny, force: b.force + (e.force - b.force) * u, lean: b.lean + (e.lean - b.lean) * u, roll: e.roll, w: b.w + (e.w - b.w) * u}, Math.atan2(ny - y, nx - x)); z.t = this.at - 2 + u; o.push(z); this.count++; this.rest += Math.max(0.6, z.size * k.spacing * (k.squash < 0.5 ? 0.6 : 1)); if (this.rest < 0) this.rest = 0; } x = nx; y = ny; }
       return o;
     },
     dab: function (c, way) {
-      var k = this.brush, f = Math.min(1, Math.max(0, c.force)), s = this.size * (1 - k.sizeBy + k.sizeBy * (0.08 + 0.92 * f)), a = k.flow * (1 - k.flowBy + k.flowBy * f); if (k.tilt > 0 && c.lean > 0.35) { var t = (c.lean - 0.35) / 0.65 * k.tilt; s *= 1 + t * 5; a *= 1 - t * 0.45; } if (k.vary > 0) s *= 1 - k.vary * this.random();
+      var k = this.brush, f = Math.min(1, Math.max(0, c.force)), s = this.size * (1 - k.sizeBy + k.sizeBy * (0.08 + 0.92 * f)), a = k.flow * (1 - k.flowBy + k.flowBy * f); if (k.tilt > 0 && c.lean > 0.35) { var t = (c.lean - 0.35) / 0.65 * k.tilt; s *= 1 + t * 5; a *= 1 - t * 0.45; } if (k.vary > 0) s *= 1 - k.vary * this.random(); if (c.w !== undefined) s *= c.w;
       var g = k.angle * Math.PI / 180; g += k.follow ? way : (c.roll || 0); if (k.turn > 0) g += (this.random() - 0.5) * 2 * Math.PI * k.turn; var x = c.x, y = c.y; if (k.scatter > 0) { var r = this.random() * k.scatter * this.size, w = this.random() * 2 * Math.PI; x += Math.cos(w) * r; y += Math.sin(w) * r; }
       return {x: x, y: y, size: Math.max(0.7, s), angle: g, alpha: Math.min(1, a), squash: k.squash, seed: this.random(), tint: this.ink(), dx: 0, dy: 0};
     }

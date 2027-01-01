@@ -124,6 +124,8 @@
     unveil: [FULL_VS, HEAD + 'uniform sampler2D t; uniform int flags; out vec4 o; void main(){ vec4 c=texelFetch(t,ivec2(gl_FragCoord.xy),0); o=vec4(0.,0.,0.,1.-((flags&1)!=0?c.r:c.a)); }'],
     // 획을 레이어에 굳힌다(색과 세기만 내고, 섞는 일은 칩의 블렌딩이 한다)
     stroke: [FULL_VS, HEAD + 'uniform sampler2D stroke; uniform sampler2D mask; uniform sampler2D inks; uniform int flags; uniform float strokeOpacity; uniform vec4 color; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float a=texelFetch(stroke,p,0).r*strokeOpacity; if((flags&16)!=0) a*=texelFetch(mask,p,0).r; if(a<=0.) discard; vec3 k=color.rgb; if((flags&64)!=0){ vec4 i=texelFetch(inks,p,0); if(i.a>0.) k=min(i.rgb/i.a,1.); } o=vec4(k*a,a); }'],
+    // 획을 굳히기 전에 깎는다: 지우개가 지나간 만큼 덜어 내거나(0), 고른 곳만 남긴다(1)
+    nibble: [FULL_VS, HEAD + 'uniform sampler2D stroke; uniform float strokeOpacity; uniform int flags; out vec4 o; void main(){ float a=texelFetch(stroke,ivec2(gl_FragCoord.xy),0).r*strokeOpacity; if((flags&1)!=0) a=1.-a; o=vec4(a); }'],
     copy: [FULL_VS, HEAD + 'uniform sampler2D t; out vec4 o; void main(){ o=texelFetch(t,ivec2(gl_FragCoord.xy),0); }'],
     lift: [FULL_VS, HEAD + 'uniform sampler2D t; uniform sampler2D mask; uniform float keep; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float a=texelFetch(mask,p,0).r; o=texelFetch(t,p,0)*mix(1.-a,a,keep); }'],
     masked: [FULL_VS, HEAD + 'uniform sampler2D old; uniform sampler2D fresh; uniform sampler2D mask; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); o=mix(texelFetch(old,p,0),texelFetch(fresh,p,0),texelFetch(mask,p,0).r); }'],
