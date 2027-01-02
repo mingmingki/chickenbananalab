@@ -7592,7 +7592,7 @@ def webcad_tool(request):
 </style>
 <div id="cblCadBetaNoticeV1" role="status" aria-live="polite">
   <div class="cbl-cad-beta-notice-row">
-    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND BIMCAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND BIMCAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>베타에서 아직 안 되는 것</summary><ul><li>3D 객체를 새로 만들거나 합치고 깎기 (위에서 본 모습으로 보고, 옮기기·회전·크기·대칭·복사·지우기는 됩니다)</li><li>배치에서 3D로 비스듬히 본 뷰포트의 그림</li><li>배치 탭을 새로 만들거나 지우기 (있는 배치의 내용은 고칠 수 있습니다)</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
+    <div class="cbl-cad-beta-notice-copy"><p class="cbl-cad-beta-notice-title">ABCHICKEND BIMCAD 베타 안내</p><p class="cbl-cad-beta-notice-text">현재 ABCHICKEND BIMCAD는 베타 버전으로 운영 중입니다. 작업 전 원본 도면을 별도로 보관해 주세요.</p><p class="cbl-cad-beta-notice-text" id="cblCadBetaNoticeFormatV1">DWG는 AutoCAD 2004 형식으로 저장됩니다. 더 새 형식의 도면을 열어 저장해도 2004 형식 파일이 되며, AutoCAD 2004 이후 버전에서 열 수 있습니다.</p><details id="cblCadBetaNoticeLimitsV1"><summary>알아 두세요</summary><ul><li>자동 모델링과 물량은 도면에 적힌 이름과 치수를 읽은 결과입니다. 쓰기 전에 도면과 맞춰 보세요</li><li>휴대폰에서는 보기, 치수 재기, 간단한 수정까지가 편합니다</li><li>객체가 90만 개를 넘는 아주 큰 도면은 열리지 않을 수 있습니다</li><li>무료 변환기가 읽지 못하는 객체가 든 도면은 저장이 막힙니다 (원본 파일은 바뀌지 않습니다)</li></ul></details></div>
     <button type="button" id="cblCadBetaNoticeCloseV1" aria-label="베타 안내 닫기">확인</button>
   </div>
 </div>
