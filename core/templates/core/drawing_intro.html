@@ -2,9 +2,9 @@
 {% load static %}
 
 {% block title %}무료 온라인 그림판 ABCHICKEND DRAWING | ABCHICKEND{% endblock %}
-{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 움직이는 캐릭터, 3D 자세 인형, 선 그림 자동 밑색, 브러시 42종, 입체 배경 92곳, 웹툰 칸과 말풍선·효과음, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
+{% block meta_description %}설치 없이 브라우저에서 그리는 무료 그림 프로그램입니다. 한 장씩 그리는 애니메이션, 움직이는 캐릭터, 3D 자세 인형, 선 그림 자동 밑색, 브러시 42종, 입체 배경 92곳, 웹툰 칸과 말풍선·효과음, GIF·영상·PSD 저장까지 컴퓨터·태블릿·휴대폰에서 씁니다.{% endblock %}
 {% block og_title %}ABCHICKEND DRAWING - 브라우저에서 그리는 그림판{% endblock %}
-{% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
+{% block og_description %}설치 없이 컴퓨터·태블릿·휴대폰에서 바로 그립니다. 한 장씩 그리는 애니메이션, 움직이는 캐릭터, 3D 자세 인형, 브러시 42종, 입체 배경 92곳, GIF·영상·PSD 저장.{% endblock %}
 {% block og_image %}<meta property="og:image" content="{{ site_origin }}{% static 'core/drawing/intro/og.jpg' %}">{% endblock %}
 
 {% block content %}
@@ -58,7 +58,37 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-toon">
+  <section class="dw-part dw-part--soft" id="dw-reel">
+    <div class="qi-wrap">
+      <h2>한 장씩 그리면 <br>애니메이션이 됩니다</h2>
+      <p>첫 장을 그리고 +를 누르면 다음 장이 나옵니다. 앞 장이 비쳐 보이므로 조금씩 바꿔 그리면 됩니다.</p>
+      <div class="dw-halves dw-film dw-moves">
+        <figure><video src="{% static 'core/drawing/intro/move-reel.mp4' %}?v={{ drawing_version }}" poster="{% static 'core/drawing/intro/move-reel.webp' %}?v={{ drawing_version }}" width="960" height="540" muted loop playsinline preload="none" aria-label="바닷가에서 바람에 묶은 머리가 날리고 눈을 깜박이는 아이를 한 장씩 그린 애니메이션"></video><figcaption>열두 장으로 만든 애니메이션</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/pc-reel.webp' %}?v={{ drawing_version }}" width="1440" height="900" loading="lazy" alt="컴퓨터에서 애니메이션의 다섯째 장을 그리는 화면. 앞 장의 머리카락이 붉게 비치고 아래에 열두 장이 줄지어 있다"><figcaption>앞 장과 뒤 장을 비춰 보며 그리기</figcaption></figure>
+      </div>
+      <h3 class="dw-sub">두 장만 그리면 그 사이는 프로그램이 잇습니다</h3>
+      <div class="dw-between">
+        <figure><img src="{% static 'core/drawing/intro/reel-1.webp' %}?v={{ drawing_version }}" width="528" height="432" loading="lazy" alt="머리카락이 조금 날리는 아이, 직접 그린 첫 장"><figcaption>내가 그린 장</figcaption></figure>
+        <figure class="made"><img src="{% static 'core/drawing/intro/reel-2.webp' %}?v={{ drawing_version }}" width="528" height="432" loading="lazy" alt="프로그램이 이어 그린 첫째 사이 그림"><figcaption>사이 그림</figcaption></figure>
+        <figure class="made"><img src="{% static 'core/drawing/intro/reel-3.webp' %}?v={{ drawing_version }}" width="528" height="432" loading="lazy" alt="프로그램이 이어 그린 둘째 사이 그림"><figcaption>사이 그림</figcaption></figure>
+        <figure class="made"><img src="{% static 'core/drawing/intro/reel-4.webp' %}?v={{ drawing_version }}" width="528" height="432" loading="lazy" alt="프로그램이 이어 그린 셋째 사이 그림"><figcaption>사이 그림</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/intro/reel-5.webp' %}?v={{ drawing_version }}" width="528" height="432" loading="lazy" alt="머리카락이 옆으로 크게 날리는 아이, 직접 그린 다음 장"><figcaption>내가 그린 장</figcaption></figure>
+      </div>
+      <div class="dw-two dw-below">
+        <div class="dw-copy">
+          <ul class="dw-list">
+            <li><b>사이 그림도 다시 고칠 수 있습니다</b><span>브러시로 그린 선끼리 이어서 새 선으로 그리고, 칠한 곳도 함께 옮깁니다. 마음에 안 드는 선은 선 고치기로 다듬으세요.</span></li>
+            <li><b>영상 위에 덧그려도 됩니다</b><span>사진 여러 장이나 영상을 불러와 장으로 나누고, 그 위에 따라 그립니다. 불러온 영상은 이 브라우저 안에서만 읽습니다.</span></li>
+            <li><b>빠르기와 차례를 마음대로</b><span>장마다 보이는 시간을 늘리고, 끌어서 차례를 바꿉니다. 끝까지 갔다가 거꾸로 돌아오게 할 수도 있습니다.</span></li>
+            <li><b>움직이는 스티커까지 저장합니다</b><span>GIF, MP4 영상, 배경이 투명한 PNG 애니메이션으로 저장합니다. 장마다 나눈 그림이나 게임에 쓰는 한 장 모음으로도 내려받습니다.</span></li>
+          </ul>
+        </div>
+        <div class="dw-phones dw-phones--one"><img src="{% static 'core/drawing/intro/phone-reel.webp' %}?v={{ drawing_version }}" width="560" height="1149" loading="lazy" alt="휴대폰에서 애니메이션의 장을 넘기며 그리는 화면"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dw-part" id="dw-toon">
     <div class="qi-wrap">
       <div class="dw-two">
         <div class="dw-copy">
@@ -101,7 +131,7 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-lines">
+  <section class="dw-part dw-part--soft" id="dw-lines">
     <div class="qi-wrap">
       <h2>그린 선은 지우지 말고 <br>그대로 고치세요</h2>
       <p>그은 선을 하나하나 기억합니다. 마음에 안 드는 선만 잡아서 모양과 굵기를 바꿉니다.</p>
@@ -127,7 +157,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-tint">
+  <section class="dw-part" id="dw-tint">
     <div class="qi-wrap">
       <h2>선만 그리면 <br>색은 칸마다 깔립니다</h2>
       <p>선 그림을 읽어 칸을 나누고, 선 아래 레이어에 색을 깝니다. 그다음 칸을 눌러 내 색으로 바꿉니다.</p>
@@ -153,7 +183,7 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-arts">
+  <section class="dw-part dw-part--soft" id="dw-arts">
     <div class="qi-wrap">
       <h2>이 그림판으로 그린 그림</h2>
       <p>모두 DRAWING에 들어 있는 브러시와 도구만으로 그렸습니다.</p>
@@ -165,7 +195,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap">
       <div class="dw-two">
         <div class="dw-copy">
@@ -188,7 +218,7 @@
     </div>
   </section>
 
-  <section class="dw-part" id="dw-pose">
+  <section class="dw-part dw-part--soft" id="dw-pose">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
@@ -211,7 +241,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>연필부터 유화까지, <br>브러시 42종</h2>
@@ -225,7 +255,7 @@
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two dw-two--turn">
       <div class="dw-copy">
         <h2>만화와 채색에 <br>필요한 도구</h2>
@@ -240,15 +270,15 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft" id="dw-start">
+  <section class="dw-part" id="dw-start">
     <div class="qi-wrap">
       <div class="dw-two dw-two--turn">
         <div class="dw-copy">
           <h2>처음이어도 <br>따라 하면 됩니다</h2>
           <ul class="dw-list">
-            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 그린 선 고치기, 색 깔기, 마스크와 폴더, 말풍선, 배경, 움직이는 캐릭터, 자세 인형, 웹툰까지 아홉 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
+            <li><b>눌러야 할 곳을 짚어 줍니다</b><span>선 긋기, 그린 선 고치기, 색 깔기, 마스크와 폴더, 말풍선, 배경, 움직이는 캐릭터, 한 장씩 그리는 애니메이션, 자세 인형, 웹툰까지 열 가지입니다. 하나에 1~2분이면 됩니다.</span></li>
             <li><b>직접 해 보면 다음으로 넘어갑니다</b><span>읽기만 하는 설명이 아니라 연습 그림에 바로 해 봅니다. 어려우면 건너뛰어도 됩니다.</span></li>
-            <li><b>예시 그림 5가지를 고쳐 씁니다</b><span>레이어까지 그대로 열립니다. 대사와 배경, 캐릭터를 바꿔 내 그림으로 만들어 보세요.</span></li>
+            <li><b>예시 그림 6가지를 고쳐 씁니다</b><span>레이어까지 그대로 열립니다. 대사와 배경, 캐릭터를 바꿔 내 그림으로 만들어 보세요.</span></li>
           </ul>
         </div>
         <div class="dw-pair">
@@ -260,13 +290,14 @@
         <figure><img src="{% static 'core/drawing/samples/toon.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="벚꽃 길을 걷는 여학생이 나오는 웹툰 예시"><figcaption>웹툰 한 화</figcaption></figure>
         <figure><img src="{% static 'core/drawing/samples/four.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="빵을 훔쳐 먹은 고양이가 나오는 네 칸 만화 예시"><figcaption>네 칸 만화</figcaption></figure>
         <figure><img src="{% static 'core/drawing/samples/move.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="학교 앞에서 인물이 움직이는 그림 예시"><figcaption>움직이는 그림</figcaption></figure>
+        <figure><img src="{% static 'core/drawing/samples/reel.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="바닷가에서 바람에 머리가 날리는 아이를 열두 장으로 그린 예시"><figcaption>한 장씩 그린 애니메이션</figcaption></figure>
         <figure><img src="{% static 'core/drawing/samples/stand.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="카페 안에 자세 인형이 서 있는 그림 예시"><figcaption>배경 속 자세 인형</figcaption></figure>
         <figure><img src="{% static 'core/drawing/samples/paint.webp' %}?v={{ drawing_version }}" width="600" height="450" loading="lazy" alt="노을 지는 산을 브러시로 그린 풍경 예시"><figcaption>브러시로 그린 풍경</figcaption></figure>
       </div>
     </div>
   </section>
 
-  <section class="dw-part">
+  <section class="dw-part dw-part--soft">
     <div class="qi-wrap dw-two">
       <div class="dw-copy">
         <h2>휴대폰에서도 <br>같은 도구로</h2>
@@ -280,7 +311,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-part--soft">
+  <section class="dw-part">
     <div class="qi-wrap">
       <h2>자주 묻는 것</h2>
       <div class="dw-ask">
@@ -293,7 +324,7 @@
     </div>
   </section>
 
-  <section class="dw-part dw-last">
+  <section class="dw-part dw-part--soft dw-last">
     <div class="qi-wrap">
       <h2>첫 그림을 그려 볼까요?</h2>
       <p>종이 크기를 고르거나, 예시를 열어 고쳐 보세요.</p>

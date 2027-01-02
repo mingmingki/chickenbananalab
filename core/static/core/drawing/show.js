@@ -96,15 +96,19 @@
   }
 
   // ---------------------------------------------------------------- 보여 주기
+  // 한 장씩 그린 애니메이션은 지금 장만 담은 레이어 하나처럼 다룬다
+  var REEL = 'reel';
   // o: {long: 긴 쪽의 점, bodies: {움직이는 것의 id: Body}, only: 이것만(자세를 잡을 때), clear: 종이 없이}
   function Show(easel, o) {
     var a = easel.art, e = easel.engine, g = this.gear = easel.gear, self = this, k = Math.min(1, o.long / Math.max(a.width, a.height)), w = Math.max(8, Math.floor(a.width * k / 2) * 2), h = Math.max(8, Math.floor(a.height * k / 2) * 2), m = this.scale = M.size(w / a.width, h / a.height);
-    this.W = a.width; this.H = a.height; this.length = a.loop || 3; this.fall = o.only ? null : a.fall; this.lens = o.only ? null : a.lens; this.engine = new AB.Engine(g, w, h); this.players = []; this.made = [];
-    var l = [], bags = [];
+    this.W = a.width; this.H = a.height; this.length = o.only ? a.loop || 3 : easel.span(); this.fall = o.only ? null : a.fall; this.lens = o.only ? null : a.lens; this.engine = new AB.Engine(g, w, h); this.players = []; this.made = []; this.easel = easel; this.clear = !!o.clear; this.plan = o.only ? null : easel.reelPlan(); this.at = -1; if (this.plan && this.plan.ids.length < 2) this.plan = null;
+    var l = [], bags = [], acts = o.only ? [o.only] : easel.moving(), reel = this.plan && easel.reel;
+    // 움직이는 캐릭터가 없으면 장마다 그림 전체를 그대로 합친다(겹치기 방식까지 똑같다)
+    if (this.plan && !acts.length) { this.exact = true; this.base = g.picture(w, h); this.made.push(this.base); this.ready = Promise.resolve(); return; }
     // 보이는 것만. 레이어의 마스크는 작은 사본에 녹여 두어, 움직일 때 함께 움직인다. 아무 일도 하지 않는 폴더는 풀어 둔다.
-    (function look(list, into) { var base = true, any = false; list.forEach(function (n) { var s = n.sheet || n.folder, on = s.shown && s.opacity > 0 && (!s.clip || base), k; if (n.folder && on) { k = !s.clip && s.blend < 0 && s.opacity >= 1 && (!s.veil || s.veilOff) && !list.some(function (x) { return (x.sheet || x.folder).clip; }) ? into : s.id; on = look(n.kids, k); if (on && k !== into) bags.push({id: s.id, shown: true, opacity: s.opacity, blend: s.blend, clip: s.clip, folder: into, veil: s.veilOff ? undefined : s.veil}); } if (!s.clip) base = on; if (!on) return; any = true; if (n.sheet) l.push({id: s.id, shown: true, opacity: s.opacity, blend: s.blend, clip: s.clip, folder: into, veil: s.veilOff ? undefined : s.veil}); }); return any; })(AB.layerTree(a.sheets, a.folders), undefined);
-    l.forEach(function (s) { self.engine.make(s.id); var x = self.engine.sheets.get(s.id); g.paste(e.sheets.get(s.id), x, m, 0); if (s.veil) g.paste(e.sheets.get(s.veil), x, m, 4); delete s.veil; }); bags.forEach(function (f) { if (!f.veil) return; self.engine.make(f.veil); g.paste(e.sheets.get(f.veil), self.engine.sheets.get(f.veil), m, 0); });
-    this.art = {paper: a.paper, paperShown: a.paperShown && !o.clear, sheets: l, folders: bags}; var acts = o.only ? [o.only] : easel.moving(), live = {}; acts.forEach(function (x) { x.sheets.forEach(function (i) { live[i] = 1; }); }); this.flatten(live);
+    (function look(list, into) { var base = true, any = false; list.forEach(function (n) { var s = n.sheet || n.folder, on = s.shown && s.opacity > 0 && (!s.clip || base), k; if (n.folder === reel && reel && on) { base = true; any = true; l.push({id: REEL, shown: true, opacity: s.opacity, blend: Math.max(0, s.blend), clip: false, folder: into}); return; } if (n.folder && on) { k = !s.clip && s.blend < 0 && s.opacity >= 1 && (!s.veil || s.veilOff) && !list.some(function (x) { return (x.sheet || x.folder).clip; }) ? into : s.id; on = look(n.kids, k); if (on && k !== into) bags.push({id: s.id, shown: true, opacity: s.opacity, blend: s.blend, clip: s.clip, folder: into, veil: s.veilOff ? undefined : s.veil}); } if (!s.clip) base = on; if (!on) return; any = true; if (n.sheet) l.push({id: s.id, shown: true, opacity: s.opacity, blend: s.blend, clip: s.clip, folder: into, veil: s.veilOff ? undefined : s.veil}); }); return any; })(AB.layerTree(a.sheets, a.folders), undefined);
+    l.forEach(function (s) { self.engine.make(s.id); if (s.id === REEL) return; var x = self.engine.sheets.get(s.id); g.paste(e.sheets.get(s.id), x, m, 0); if (s.veil) g.paste(e.sheets.get(s.veil), x, m, 4); delete s.veil; }); bags.forEach(function (f) { if (!f.veil) return; self.engine.make(f.veil); g.paste(e.sheets.get(f.veil), self.engine.sheets.get(f.veil), m, 0); });
+    this.art = {paper: a.paper, paperShown: a.paperShown && !o.clear, sheets: l, folders: bags}; var live = {}; if (this.plan) live[REEL] = 1; acts.forEach(function (x) { x.sheets.forEach(function (i) { live[i] = 1; }); }); this.flatten(live);
     this.players = acts.map(function (x) { var l = x.sheets.filter(function (i) { return self.engine.sheets.has(i); }), f = easel.figure(l); if (!l.length) return null; return {act: x, body: (o.bodies || {})[x.id] || null, box: f ? f.box : {x0: 0, y0: 0, x1: self.W, y1: self.H}, face: null, layers: l.map(function (i) { var p = g.picture(w, h); self.made.push(p); g.copy(self.engine.sheets.get(i), p); return {from: p, onto: self.engine.sheets.get(i)}; })}; }).filter(Boolean);
     // 얼굴은 다 되는 대로 들어온다. 관절이 하나씩인 것은 이어서 움직이므로 보이기 전에 한 바퀴를 돈다.
     this.ready = Promise.all(this.players.map(function (p) { return makeFace(g, p.act, p.layers[0].from, m).then(function (f) { p.face = f; }, function (e) { console.error(e); }); })).then(function () {
@@ -117,21 +121,31 @@
       function one(a, b, paper) { var part = l.slice(a, b), s = {id: 'one' + a, shown: true, opacity: 1, blend: 0, clip: false}; e.touch(e.box()); e.compose({paper: art.paper, paperShown: paper && art.paperShown, sheets: part, folders: art.folders}, null); e.make(s.id); g.copy(e.whole, e.sheets.get(s.id)); part.forEach(function (x) { e.remove(x.id); }); return s; }
       if (low < 0) { if (l.length > 1) { this.art.sheets = [one(0, l.length, true)]; this.art.paperShown = false; } return; } low = start(low); while (low > 0 && root(low).clip) low = start(low - 1); var over = past(high); while (over < l.length && root(over).clip) over = past(over); if (l.length - over > 1 && l.slice(over).every(function (s) { return !s.blend && !(root(l.indexOf(s)).blend > 0); })) l.splice(over, l.length - over, one(over, l.length, false)); if (low > 0) { l.splice(0, low, one(0, low, true)); this.art.paperShown = false; }
     },
+    // 지금 장을 펼친다. 장이 그대로면 false
+    turn: function (u) {
+      var p = this.plan, k = this.easel, e = k.engine, g = this.gear, i = p.ticks[Math.floor(u * this.length * p.fps + 1e-3) % p.ticks.length], o; if (i === this.at) return false; this.at = i; e.touch(e.box());
+      if (this.exact) { e.compose(k.artAt(p.ids[i], this.clear), null); g.paste(e.whole, this.base, this.scale, 0); } else { o = k.insideFrame({id: p.ids[i]}); e.compose({paperShown: false, sheets: o.sheets, folders: o.folders}, null); g.paste(e.whole, this.engine.sheets.get(REEL), this.scale, 0); }
+      e.touch(e.box()); k.tell('frame', i); return true;
+    },
     // 한 바퀴의 u(0…1)일 때 모습을 그린다
     frame: function (u) {
       var self = this, l = this.players.filter(function (p) { return p.body && AB.act.bends(p.act); }); return (l.length ? AB.figures.ask('frame', {u: u, seats: l.map(function (p) { return {seat: p.body.seat, rounds: AB.act.person(p.act) ? 4 : 6}; })}) : Promise.resolve([])).then(function (r) { if (self.closed) return; var c = {}; l.forEach(function (p, i) { if (r[i] && r[i].length) c[p.act.id] = r[i]; }); self.draw(u, c); });
     },
     // corners: {움직이는 것의 id: 그물의 점들}
     draw: function (u, corners) {
-      var g = this.gear, e = this.engine, W = this.W, H = this.H, self = this; if (this.closed || g.gl.isContextLost()) return;
+      var g = this.gear, e = this.engine, W = this.W, H = this.H, self = this; if (this.closed || g.gl.isContextLost()) return; var fresh = this.plan && this.turn(u || 0);
+      if (this.exact) { if (!fresh && !this.fall && !this.lens) return; g.copy(this.base, e.whole); this.air(u); return; }
       this.players.forEach(function (p) {
         var f = p.face; if (f && u !== null) { var s = AB.act.life(p.act, u, self.length), n = (s.shut ? 1 : 0) + '' + s.mouth; if (n !== f.now && f.all[n]) { f.now = n; g.write(p.layers[0].from, f.r, f.all[n]); } }
         var ways = u === null ? [] : p.act.moves.map(function (m) { return AB.act.way(m, u, p.box, W, H); }); p.layers.forEach(function (l) { AB.drawBent(g, l.from, l.onto, {W: W, H: H, box: p.box, body: p.body, corners: corners[p.act.id], ways: ways}); }); });
-      e.touch(e.box()); e.compose(this.art, null); if (u === null) return;
-      if (this.fall) this.strew(AB.flakes(this.fall, u, this.length, W, H)); if (this.lens) { var x = this.plate || (this.plate = g.picture(e.w, e.h)); g.copy(e.whole, x); AB.drawBent(g, x, e.whole, {W: W, H: H, ways: [{t: AB.lensWay(this.lens, u, this.length, W, H), seen: 1, x: 0, y: 0}]}); }
+      e.touch(e.box()); e.compose(this.art, null); if (u !== null) this.air(u);
+    },
+    // 그림 위에 날리는 것과 카메라
+    air: function (u) {
+      var g = this.gear, e = this.engine, W = this.W, H = this.H; if (this.fall) this.strew(AB.flakes(this.fall, u, this.length, W, H)); if (this.lens) { var x = this.plate || (this.plate = g.picture(e.w, e.h)); g.copy(e.whole, x); AB.drawBent(g, x, e.whole, {W: W, H: H, ways: [{t: AB.lensWay(this.lens, u, this.length, W, H), seen: 1, x: 0, y: 0}]}); }
     },
     strew: function (d) { var g = this.gear, gl = g.gl, n = d.length / 8, b = this.flakes; if (!n) return; if (!b) { b = this.flakes = {vao: gl.createVertexArray(), b: gl.createBuffer()}; gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.b); [0, 1].forEach(function (i) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); }); } g.aim(this.engine.whole); g.how(1); g.use('flake', {paper: [this.W, this.H]}); gl.bindVertexArray(b.vao); gl.bindBuffer(gl.ARRAY_BUFFER, b.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.bindVertexArray(null); },
-    close: function () { if (this.closed) return; this.closed = true; var g = this.gear, gl = g.gl; this.engine.close(); this.made.forEach(function (x) { g.drop(x); }); if (this.plate) g.drop(this.plate); if (this.flakes) { gl.deleteVertexArray(this.flakes.vao); gl.deleteBuffer(this.flakes.b); } }
+    close: function () { if (this.closed) return; this.closed = true; var g = this.gear, gl = g.gl; this.engine.close(); if (this.plan) this.easel.tell('frame', -1); this.made.forEach(function (x) { g.drop(x); }); if (this.plate) g.drop(this.plate); if (this.flakes) { gl.deleteVertexArray(this.flakes.vao); gl.deleteBuffer(this.flakes.b); } }
   };
   AB.Show = Show; void R;
 })();

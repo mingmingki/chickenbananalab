@@ -7,6 +7,7 @@
     {id: 'toon', file: 'toon.abtoon', size: 3425284, ko: '웹툰 한 화', note: '칸, 배경, 캐릭터, 말풍선이 따로 나뉘어 있습니다.', name: 'Under the cherry trees', say: {'4월, 학교 가는 길': 'April morning', '살랑살랑': 'SWISH', '벌써 봄이네!': 'It\'s spring!', '반짝': 'SPARKLE', '야옹~': 'MEOW~', '어?\n고양이다!': 'Oh!\nA cat!', '두근두근': 'BA-DUMP', '같이 갈래?': 'Come along?', '냐아!': 'Mew!'}},
     {id: 'four', file: 'four.abdraw', size: 2116219, ko: '네 칸 만화', note: '대사를 바꾸면 내 만화가 됩니다.', name: 'Who ate my bread?', say: {'어? 내 빵!': 'My bread!', '혹시 네가\n먹었어?': 'Did you\neat it?', '뜨끔': 'GULP', '거기 서!': 'Stop!', '후다닥': 'DASH'}},
     {id: 'move', file: 'move.abdraw', size: 931121, ko: '움직이는 그림', note: '인물이 움직이고 꽃잎이 날립니다. 영상으로 저장해 보세요.', name: 'In front of the school', plays: true},
+    {id: 'reel', file: 'reel.abdraw', size: 2152447, ko: '한 장씩 그린 애니메이션', note: '열두 장을 넘겨 머리카락이 바람에 날립니다.', name: 'A windy day', plays: true},
     {id: 'stand', file: 'stand.abdraw', size: 961634, ko: '배경 속 자세 인형', note: '인형 레이어를 눌러 자세를 바꿔 보세요.', name: 'Meet me at the cafe'},
     {id: 'paint', file: 'paint.abdraw', size: 580272, ko: '브러시로 그린 풍경', note: '레이어를 하나씩 숨겨 보면 그린 순서가 보입니다.', name: 'Mountains at sunset'}
   ];
@@ -19,10 +20,10 @@
     });
   }
   // 레이어 이름: 장소 이름은 장소 목록에서, 나머지는 낱말 목록에서
-  function word(t) { var line = / 선$/.test(t), b = line ? t.slice(0, -2) : t, p = AB.places.find(function (p) { return p.ko === b; }); b = p ? AB.placeName(p) : T(b); b = b.replace(/^레이어(?= \d+$)/, T('레이어')); return line ? b + ' ' + T('선') : b; }
+  function word(t) { var line = / 선$/.test(t), b = line ? t.slice(0, -2) : t, p = AB.places.find(function (p) { return p.ko === b; }); b = p ? AB.placeName(p) : T(b); b = b.replace(/^레이어(?= \d+$)/, T('레이어')); return line ? b + ' ' + T('선') : t === '선' && AB.lang === 'en' ? 'Lines' : b; }
   function english(ids, s) {
     return ids.reduce(function (p, id) { return p.then(function () { return AB.openArt(id); }).then(function (e) {
-      var a = e.art; if (s.file.slice(-6) !== 'abtoon') a.name = s.name; a.sheets.forEach(function (x) { x.name = word(x.name); if (!x.form || x.form.kind !== 'comic') return; x.form.list.forEach(function (i) { var t = i.words || i.form.say, to = t && s.say && s.say[t.text]; if (!to) return; var w = AB.thingBox(i, e.unit)[0], now; t.text = to; if (i.form) { AB.fitSay(i.form, e.unit); return; } now = AB.thingBox(i, e.unit)[0]; if (now > w * 1.1) t.size *= w * 1.1 / now; }); e.redraw(x); }); (a.acts || []).forEach(function (x) { if (x.name) x.name = word(x.name); });
+      var a = e.art; if (s.file.slice(-6) !== 'abtoon') a.name = s.name; a.sheets.forEach(function (x) { x.name = word(x.name); if (!x.form || x.form.kind !== 'comic') return; x.form.list.forEach(function (i) { var t = i.words || i.form.say, to = t && s.say && s.say[t.text]; if (!to) return; var w = AB.thingBox(i, e.unit)[0], now; t.text = to; if (i.form) { AB.fitSay(i.form, e.unit); return; } now = AB.thingBox(i, e.unit)[0]; if (now > w * 1.1) t.size *= w * 1.1 / now; }); e.redraw(x); }); (a.acts || []).forEach(function (x) { if (x.name) x.name = word(x.name); }); (a.folders || []).forEach(function (x) { if (x.name) x.name = word(x.name); });
       e.unsaved = true; return e.save().then(function () { e.close(); }, function (x) { e.close(); throw x; });
     }); }, Promise.resolve());
   }

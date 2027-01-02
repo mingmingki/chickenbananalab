@@ -42,7 +42,13 @@
   function dabAt(c, l) { var f = c.k.flatting(), z = c.k.art.width / 1200; f.mode = 'paint'; l = l.map(function (p) { return {x: p[0] * z, y: p[1] * z}; }); if (!f.down(l[0])) return; l.slice(1).forEach(function (p) { f.drag(p); }); f.up(l.length < 2); }
   function layerList(c) { return c.d.phone() && c.d.name !== 'layers' ? named('.rail button', '레이어 목록') : null; }
   function rubAt(c, x, y) { var k = c.k, z = k.art.width / 1600; if (!k.begin({x: x * z, y: y * z, force: 0.9, lean: 0, roll: 0}, false)) return; k.extend([{x: (x + 60) * z, y: (y + 20) * z, force: 0.9, lean: 0, roll: 0}, {x: (x + 130) * z, y: (y + 10) * z, force: 0.9, lean: 0, roll: 0}]); k.end(); }
-  var NEXT = {base: 'mend', mend: 'tint', tint: 'mask', mask: 'balloon', balloon: 'scene', scene: 'moving', moving: 'body', body: 'toon', toon: ''};
+  // 한 장씩 그리기를 해 볼 그림: 모든 장에 보이는 바닥과, 첫 장의 공. 공은 붓으로 그은 것처럼 기억에 남긴다.
+  function hoop(x, y, r) { var l = [], i, a; for (i = 0; i <= 12; i++) { a = (i / 12 - 0.25) * Math.PI * 2; l.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return bend(l).filter(function (_, j, l) { return !(j % 3) || j === l.length - 1; }); }
+  function newBall() { var a = AB.newReelArt(1200, 900), s = AB.newSheet(T('바닥')); a.name = T('연습') + ': ' + T(this.ko); a.sheets.unshift(s); AB.nav.open(a, true); }
+  function inked(k, id, l, w, color) { var z = k.art.width / 1200, b = AB.lines.brush(Object.assign(AB.copyBrush(AB.brush('Ink pen')), {sizeBy: 0.2, smooth: 0})); k.setLines(id, [AB.freshLine(l.map(function (p) { return {x: p[0] * z, y: p[1] * z, force: 0.9, lean: 0, roll: 0, w: 1}; }), b, w * z, color, 3, k.unit)], false); k.redrawLines(id); }
+  function drawBall(c) { var k = c.k, l = []; for (var x = 60; x <= 1140; x += 40) l.push([x, 808 + Math.sin(x / 190) * 5]); inked(k, k.art.sheets[0].id, l, 9, 0x5B6470); inked(k, k.layer, hoop(270, 230, 110), 13, 0xE0483E); k.use('brush'); k.choose(AB.brush('Ink pen')); k.setTip(function (t) { t.size = 13 * k.art.width / 1200 / k.unit; }); k.setColor(0xE0483E); AB.onion(function (o) { o.on = true; }); k.later(); k.tell('layers'); k.tell('small'); k.see(); return null; }
+  function reelOn(c) { return c.k.reel ? c.k.frames().length : 0; }
+  var NEXT = {base: 'mend', mend: 'tint', tint: 'mask', mask: 'balloon', balloon: 'scene', scene: 'moving', moving: 'reel', reel: 'body', body: 'toon', toon: ''};
   AB.lessons = [
     {id: 'base', icon: 'brush', ko: '처음 그리기', note: '선 긋기, 굵기, 색, 되돌리기, 레이어', open: newArt(1600, 1200), steps: [
       {text: ['종이에 선을 하나 그어 보세요. 마우스를 누른 채 움직이면 됩니다.', '종이에 손가락이나 펜으로 선을 하나 그어 보세요.'], at: paper, start: function (c) { if (c.k.tool !== 'brush') c.k.use('brush'); return lines(c); }, done: function (c) { return lines(c) > c.s; }},
@@ -101,6 +107,15 @@
       {text: '캐릭터를 하나 골라 보세요.', at: function () { return q('.folkbook .folk[data-doll="pupil"]') || q('.folkbook') || inMenu('캐릭터 넣기') || q('.bar .motions'); }, done: function (c) { return !!c.k.cast && !q('.dialog'); }, hold: 300, auto: function (c) { if (AB.dialog.close && q('.folkbook')) AB.dialog.close(null); c.k.addDoll('pupil', T('여학생')); }},
       {text: '동작을 눌러 보세요. 바로 바뀝니다.', at: function () { var b = q('[data-routine="dance"]'); return b ? b.parentNode : q('.bar .motions'); }, start: function (c) { return c.k.cast ? c.k.cast.act.routine : ''; }, done: function (c) { return !!c.k.cast && c.k.cast.act.routine !== c.s; }, hold: 1600, scroll: true, auto: function (c) { if (c.k.cast) { c.k.changeAct(function (a) { a.routine = 'dance'; a.times = 2; }); c.k.perform(); } }},
       {text: '같은 차림표에서 눈과 꽃잎을 날리고, GIF나 영상으로 저장합니다.', at: function () { return q('.bar .motions'); }, tell: true}
+    ]},
+    {id: 'reel', icon: 'reel', ko: '한 장씩 그리는 애니메이션', note: '새 장, 비춰 보기, 사이 그림, 되풀이', open: newBall, ready: drawBall, steps: [
+      {text: '첫 장에 공이 하나 있습니다. 새 장을 눌러 다음 장을 만드세요.', at: function () { return q('.addshot'); }, start: reelOn, done: function (c) { return reelOn(c) > c.s; }, auto: function (c) { c.k.freshFrame(); }},
+      {text: '앞 장의 공이 붉게 비칩니다. 바닥에 닿은 공을 여기에 하나 그려 보세요.', at: function (c) { return area(c, 480, 545, 760, 825); }, start: lines, done: function (c) { return lines(c) > c.s && !c.d.view.active; }, hold: 400, auto: function (c) { var k = c.k, z = k.art.width / 1200, l = hoop(620, 685, 112).map(function (p) { return {x: p[0] * z, y: p[1] * z, force: 0.9, lean: 0, roll: 0}; }); if (!k.begin(l[0], false)) return; k.extend(l.slice(1)); k.end(); }},
+      {text: '사이 그림을 누르고 몇 장 넣을지 고릅니다. 두 장 사이를 프로그램이 이어 그립니다.', at: function () { return q('.menu') || q('[data-between]'); }, start: reelOn, done: function (c) { return reelOn(c) > c.s && !c.d.millTween; }, hold: 300, auto: function (c) { c.d.closeMenu(); AB.addBetween(c.d, 3); }},
+      {text: '이 단추로 움직임을 봅니다. 한 번 더 누르면 멈춥니다.', at: function () { return q('.reelplay'); }, done: function (c) { return !!c.k.show; }, hold: 1100, auto: function (c) { c.k.perform(); }},
+      {text: '설정을 열고 되풀이를 ‘갔다가 돌아오기’로 바꿔 보세요. 공이 튀어 오릅니다.', at: function () { return q('[data-turn="swing"]') || q('.reelcount'); }, done: function (c) { return !!c.k.reel && c.k.reel.reel.way === 'swing'; }, hold: 2400, scroll: true, end: function (c) { c.k.still(); c.d.shut(); }, auto: function (c) { c.k.setReel(function (r) { r.way = 'swing'; }); if (!c.k.show) c.k.perform(); }},
+      {text: '장을 한 번 더 누르면 복사하거나 오래 보이게 할 수 있습니다. 끌면 차례가 바뀝니다.', at: function () { return q('.reelrow'); }, tell: true},
+      {text: '다 그리면 저장을 눌러 움직이는 그림을 고릅니다. GIF, 영상, 움직이는 스티커로 내려받습니다.', at: function () { return q('.bar .save'); }, tell: true}
     ]},
     {id: 'body', icon: 'doll', ko: '자세 인형 보고 그리기', note: '자세 고르기, 관절 끌기, 따라 그리기', open: newArt(1600, 1200), steps: [
       {text: '인형 단추를 누르고 자세 인형을 고릅니다.', at: function () { return inMenu('자세 인형 넣기') || inMenu('자세 인형') || named('.bar button', '자세 인형과 3D 사물') || named('.bar button', '더보기'); }, done: function (c) { var t = trip(c, true); return !!t && t.ready; }, auto: function (c) { c.d.closeMenu(); if (!c.k.trip) c.d.pose(); }},

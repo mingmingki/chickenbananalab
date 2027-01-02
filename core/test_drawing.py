@@ -153,7 +153,7 @@ class DrawingPageTests(TestCase):
         words = (FOLDER / "words.js").read_text(encoding="utf-8")
         code = (FOLDER / "samples.js").read_text(encoding="utf-8")
         rows = re.findall(r"\{id: '(\w+)', file: '([\w.]+)', size: (\d+), ko: '([^']+)', note: '([^']+)', name: '([^']+)'", code)
-        self.assertEqual([r[0] for r in rows], ["toon", "four", "move", "stand", "paint"])
+        self.assertEqual([r[0] for r in rows], ["toon", "four", "move", "reel", "stand", "paint"])
         for key, name, size, *_ in rows:
             self.assertEqual((FOLDER / "samples" / name).stat().st_size, int(size), name)
             self.assertTrue((FOLDER / f"samples/{key}.webp").is_file(), key)
@@ -161,7 +161,7 @@ class DrawingPageTests(TestCase):
         steps = re.findall(r"\btext: '([^']+)'", guide) + [t for pair in re.findall(r"\btext: \['([^']+)', '([^']+)'\]", guide) for t in pair]
         self.assertGreater(len(steps), 35)
         names = re.findall(r"\{id: '\w+', icon: '\w+', ko: '([^']+)', note: '([^']+)'", guide)
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 10)
         used = set(steps) | {t for n in names for t in n} | {t for r in rows for t in r[3:5]}
         used |= {t for t in re.findall(r"T\('([^']+)'\)", code + guide) if has_hangul(t)}
         self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
@@ -203,11 +203,32 @@ class DrawingPageTests(TestCase):
         spots = [html.index(f"/static/core/drawing/{n}.js?v={VERSION}") for n in ("easel", "stack", "lines", "linetool", "lesson", "app")]
         self.assertEqual(spots, sorted(spots))
 
+    def test_animation_has_its_files_and_every_text_in_english(self):
+        words = (FOLDER / "words.js").read_text(encoding="utf-8")
+        used = set()
+        for name in ("reel.js", "reelview.js", "tween.js", "film.js"):
+            code = re.sub(r"^\s*(//|/\*| {3}).*$", lambda m: "" if m.group(1) != "   " else m.group(0), (FOLDER / name).read_text(encoding="utf-8"), flags=re.M)
+            used |= {t for t in re.findall(r"'((?:[^'\\\n]|\\.)*)'", code) if has_hangul(t)}
+        # 영어에서는 말의 차례가 달라 따로 잇는 조각들
+        used -= {"번째 장", "과 ", " 사이", "이름이 ‘", "’인 레이어 ", "개"}
+        self.assertGreater(len(used), 90)
+        self.assertEqual(sorted(t for t in used if f"'{t}': " not in words), [])
+        formats = re.search(r"AB\.reelFormats = (.*?);\n", (FOLDER / "brush.js").read_text(encoding="utf-8"), flags=re.S).group(1)
+        names = [t for t in re.findall(r"'([^']+)'", formats) if has_hangul(t)]
+        self.assertEqual(len(names), 3)
+        self.assertEqual([t for t in names if f"'{t}': " not in words], [])
+        for name in ("move-reel.mp4", "move-reel.webp", "pc-reel.webp", "phone-reel.webp", "reel-1.webp", "reel-5.webp"):
+            self.assertTrue((FOLDER / "intro" / name).is_file(), name)
+        self.client.force_login(self.member)
+        html = self.client.get("/drawing/app/").content.decode()
+        spots = [html.index(f"/static/core/drawing/{n}.js?v={VERSION}") for n in ("easel", "stack", "lines", "reel", "tween", "film", "reelview", "lesson", "app")]
+        self.assertEqual(spots, sorted(spots))
+
     def test_no_easel_data_hides_a_method_of_the_same_name(self):
         # 웹툰의 위아래 그림(k.beside)과 할 일(beside: function)이 같은 이름이라 칸과 말풍선을 못 넣은 일이 있었다.
-        own = "".join((FOLDER / n).read_text(encoding="utf-8") for n in ("easel.js", "stack.js", "lines.js"))
-        methods = set(re.findall(r"\b(\w+): function", own)) | set(re.findall(r"^    (\w+): \{get: function", own, flags=re.M))
-        self.assertTrue({"add", "makeFolder", "nextTo", "veil", "linesOf", "recall"} <= methods)
+        own = "".join((FOLDER / n).read_text(encoding="utf-8") for n in ("easel.js", "stack.js", "lines.js", "reel.js", "tween.js"))
+        methods = {"reel"} | set(re.findall(r"\b(\w+): function", own)) | set(re.findall(r"^  E\.(\w+) = function", own, flags=re.M)) | set(re.findall(r"^    (\w+): \{get: function", own, flags=re.M))
+        self.assertTrue({"add", "makeFolder", "nextTo", "veil", "linesOf", "recall", "turnTo", "span", "tween"} <= methods)
         data = set(re.findall(r"\bthis\.(\w+) = (?!=)", own))
         for path in FOLDER.glob("*.js"):
             data |= set(re.findall(r"\b(?:k|easel)\.(\w+) = (?!=)", path.read_text(encoding="utf-8")))
@@ -229,6 +250,9 @@ class DrawingPageTests(TestCase):
         self.assertIn("bent", used)
         self.assertEqual(added, ["jointed", "punch", "flake"])
         self.assertEqual(set(used) & set(added), set())
+        later = re.findall(r"^  AB\.shaders\.(\w+) = ", "".join(p.read_text(encoding="utf-8") for p in sorted(FOLDER.glob("*.js"))), flags=re.M)
+        self.assertIn("ghost", later)
+        self.assertEqual([len(later), set(later) & set(used + added)], [len(set(later)), set()])
 
     def test_pictures_never_go_to_the_server(self):
         for path in FOLDER.glob("*.js"):

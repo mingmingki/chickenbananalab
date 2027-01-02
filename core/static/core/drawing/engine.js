@@ -282,9 +282,11 @@
     var top = [], open = [], by = folders && folders.length ? book(folders) : null; if (!by) return sheets.map(function (s) { return {sheet: s}; });
     sheets.forEach(function (s) { var p = s.folder ? path(by, s.folder) : [], n = 0, o; while (n < open.length && n < p.length && open[n].folder === p[n]) n++; open.length = n; for (; n < p.length; n++) { o = {folder: p[n], kids: []}; (n ? open[n - 1].kids : top).push(o); open.push(o); } (n ? open[n - 1].kids : top).push({sheet: s}); }); return top;
   };
+  // 모든 폴더가 한 번씩만 열리고 닫히면 바르다
+  function neat(art, by) { var open = [], shut = {}, used = 0, i, k, n, p; for (i = 0; i < art.sheets.length; i++) { p = path(by, art.sheets[i].folder); n = 0; while (n < open.length && n < p.length && open[n] === p[n]) n++; for (k = n; k < open.length; k++) shut[open[k].id] = 1; open.length = n; for (; n < p.length; n++) { if (shut[p[n].id]) return false; open.push(p[n]); used++; } } return used === art.folders.length; }
   // 없는 폴더를 가리키지 않고, 폴더 사이에 끼어든 레이어는 그 폴더에 들어가고, 빈 폴더는 없어진다
   AB.tidyFolders = function (art) {
-    var l = art.folders, by, n; if (!l) return art; by = book(l); l.forEach(function (f) { var p = f, n = 0; if (f.folder && !by[f.folder]) delete f.folder; while (p && p.folder && n++ < 8) p = by[p.folder]; if (n > 7) delete f.folder; }); art.sheets.forEach(function (s) { if (s.folder && !by[s.folder]) delete s.folder; });
+    var l = art.folders, by, n; if (!l) return art; by = book(l); l.forEach(function (f) { var p = f, n = 0; if (f.folder && !by[f.folder]) delete f.folder; while (p && p.folder && n++ < 8) p = by[p.folder]; if (n > 7) delete f.folder; }); art.sheets.forEach(function (s) { if (s.folder && !by[s.folder]) delete s.folder; }); if (neat(art, by)) return art;
     function chain(s) { return path(by, s.folder); } l.slice().sort(function (a, b) { return path(by, a.id).length - path(by, b.id).length; }).forEach(function (f) {
       var a = -1, z = -1, up = path(by, f.id); art.sheets.forEach(function (s, i) { if (chain(s).indexOf(f) >= 0) { if (a < 0) a = i; z = i; } }); for (var i = a; i >= 0 && i <= z; i++) { var s = art.sheets[i], c = chain(s); if (c.indexOf(f) >= 0) continue; var g = c.find(function (x) { return up.indexOf(x) < 0; }); if (g) g.folder = f.id; else s.folder = f.id; } });
     art.folders = l.filter(function (f) { return art.sheets.some(function (s) { return chain(s).indexOf(f) >= 0; }); }); n = art.folders.length; if (!n) delete art.folders; return art;

@@ -42,11 +42,21 @@
 .dw-halves figure { margin: 0; }
 .dw-halves img { width: 100%; border-radius: 12px; border: 1px solid #14161a; }
 .dw-halves figcaption { margin-top: 9px; font-size: 14.5px; color: var(--dw-sub); }
+.dw-film { grid-template-columns: 1.11fr 1fr; align-items: start; margin-top: 34px; }
+.dw-film video, .dw-film img { width: 100%; height: auto; border: 1px solid #14161a; border-radius: 12px; background: #1d1f22; }
+.dw-film video { aspect-ratio: 16 / 9; } .dw-film img { aspect-ratio: 16 / 10; }
+.dw-sub { margin-top: 52px; font-size: clamp(19px, 2vw, 23px); line-height: 1.45; font-weight: 800; letter-spacing: -.02em; }
+.dw-between { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 20px; }
+.dw-between figure { margin: 0; }
+.dw-between img { width: 100%; border-radius: 11px; border: 1px solid var(--dw-line); background: #fff; }
+.dw-between .made img { border: 2px dashed #5fc2b7; }
+.dw-between figcaption { margin-top: 8px; font-size: 14.5px; color: var(--dw-sub); }
+.dw-between .made figcaption { color: var(--dw-mint); font-weight: 700; }
 .dw-list { margin-top: 24px; display: grid; gap: 14px; }
 .dw-list li { padding-left: 16px; border-left: 3px solid #b9e3de; }
 .dw-list b { display: block; font-size: 16.5px; }
 .dw-list span { display: block; margin-top: 3px; color: var(--dw-sub); font-size: 15px; line-height: 1.6; }
-.dw-samples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 44px; }
+.dw-samples { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-top: 44px; }
 .dw-samples figure { margin: 0; }
 .dw-samples img { width: 100%; border-radius: 11px; border: 1px solid var(--dw-line); }
 .dw-samples figcaption { margin-top: 8px; font-size: 14.5px; color: var(--dw-sub); }
@@ -82,6 +92,10 @@
   .dw-pair .dw-phone { border-width: 3px; border-radius: 12px; }
   .dw-halves { grid-template-columns: 1fr; gap: 18px; margin-top: 28px; }
   .dw-samples { grid-template-columns: 1fr 1fr; gap: 14px 12px; margin-top: 30px; }
-  .dw-samples figure:first-child { grid-column: 1 / -1; }
+  .dw-film { grid-template-columns: 1fr; margin-top: 26px; }
+  .dw-sub { margin-top: 38px; }
+  .dw-between { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
+  .dw-between figure:nth-child(2), .dw-between figure:nth-child(4) { display: none; }
+  .dw-between figcaption { font-size: 13.5px; }
   .dw-hero .qi-hero-actions .qi-btn { flex: 1 1 140px; width: auto; }
 }

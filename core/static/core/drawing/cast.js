@@ -19,8 +19,10 @@
   Object.assign(E, {
     actOf: function (id) { return (this.art.acts || []).find(function (a) { return a.sheets.indexOf(id) >= 0; }) || null; },
     // 지금 정말로 움직이는 것들
-    moving: function () { var self = this; return (this.art.acts || []).filter(function (a) { return !A.still(a) && a.sheets.some(function (i) { return self.index(i) >= 0; }); }); },
-    lively: function () { return this.moving().length > 0 || !!this.art.fall || !!this.art.lens; },
+    moving: function () { var self = this; var of = this.reel && AB.framesIn(this.art).of; return (this.art.acts || []).filter(function (a) { return !A.still(a) && a.sheets.some(function (i) { return self.index(i) >= 0 && !(of && of[i]); }); }); },
+    lively: function () { return this.moving().length > 0 || !!this.art.fall || !!this.art.lens || this.plays(); },
+    // 한 장씩 넘길 것이 있나
+    plays: function () { var r = this.reel; return !!r && r.shown && r.opacity > 0 && this.frames().length > 1; },
     // 화면에 보일 그림: 움직이는 동안에는 작은 사본, 아니면 그림 그대로
     face: function () { var s = this.show || (this.cast && this.cast.view); return s && !s.closed ? {engine: s.engine, m: M.inv(s.scale)} : {engine: this.engine, m: null}; },
 
@@ -45,7 +47,7 @@
       var self = this, me = this.run = {}, c = this.cast; if (!this.show) this.settle(true); if (!this.lively()) { this.still(); return Promise.resolve(); } this.starting = true; if (c) { c.chosen = -1; } this.tell('act'); if (!this.began) this.began = performance.now();
       return this.stageShow(this.showSize(), function () { return self.run !== me; }).then(function (s) {
         if (!s) return; if (self.run !== me || self.closed) { s.close(); return; } if (self.show) self.show.close(); if (self.cast) self.cast.hide(); self.show = s; self.starting = false; self.tell('act'); self.see(); var busy = false, last = 0;
-        requestAnimationFrame(function step(t) { if (self.run !== me || self.closed) return; requestAnimationFrame(step); if (busy || t - last < 30) return; last = t; busy = true; s.length = self.art.loop || 3; s.frame(((performance.now() - self.began) / 1000 / s.length) % 1).then(function () { busy = false; self.see(); }, function (e) { console.error(e); if (self.run === me) { self.still(); self.say(AB.T('움직임을 보여 주지 못했습니다. 다시 눌러 주세요.')); } }); });
+        requestAnimationFrame(function step(t) { if (self.run !== me || self.closed) return; requestAnimationFrame(step); if (busy || t - last < (s.exact ? 9 : 30)) return; last = t; busy = true; s.length = self.span(); var turns = (performance.now() - self.began) / 1000 / s.length; if (s.plan && s.plan.way === 'once' && turns >= 1) { self.still(); return; } s.frame(turns % 1).then(function () { busy = false; self.see(); }, function (e) { console.error(e); if (self.run === me) { self.still(); self.say(AB.T('움직임을 보여 주지 못했습니다. 다시 눌러 주세요.')); } }); });
       }).catch(function (e) { console.error(e); if (self.run === me) { self.still(); self.say(AB.T('움직임을 준비하지 못했습니다. 인터넷 연결을 확인해 주세요.')); } });
     },
     // 보여 주거나 파일로 만들 준비. 첫 장면까지 그려서 준다.
@@ -63,7 +65,7 @@
     changeAct: function (f, first) {
       var c = this.cast, a, art = this.art; if (!c) return; this.acting = true; if (first !== false) this.push(this.step()); this.acting = false; a = c.act; if (c.draft === a) { c.draft = null; art.acts = (art.acts || []).filter(function (o) { return !o.sheets.some(function (i) { return a.sheets.indexOf(i) >= 0; }); }).concat([a]); } f(a); c.seen = JSON.stringify(a.joints); this.later(); this.tellBody(a); if (first !== false) this.tell('act');
     },
-    changeMotion: function (f, first) { this.acting = true; if (first !== false) this.push(this.step()); this.acting = false; f(this.art); this.later(); var s = this.show; if (s) { s.fall = this.art.fall; s.lens = this.art.lens; s.length = this.art.loop || 3; } if (!this.lively()) this.still(); else if (!s && !this.starting) this.perform(); if (first !== false) this.tell('act'); },
+    changeMotion: function (f, first) { this.acting = true; if (first !== false) this.push(this.step()); this.acting = false; f(this.art); this.later(); var s = this.show; if (s) { s.fall = this.art.fall; s.lens = this.art.lens; s.length = this.span(); } if (!this.lively()) this.still(); else if (!s && !this.starting) this.perform(); if (first !== false) this.tell('act'); },
     // 고른 움직임은 바로 보인다
     startAct: function (f) { this.showPose(-1); this.changeAct(f); if (!this.lively()) this.still(); else this.perform(); },
     // 되돌리기나 레이어가 바뀐 뒤에 맞춘다
@@ -120,7 +122,7 @@
     addDoll: function (doll, name, at, quiet) {
       var self = this, w = this.art.width, h = this.art.height, K = AB.figures.wide / AB.figures.high; if (!this.room()) return Promise.resolve(null); this.still(); if (this.cast) this.closeAct(); this.settle(true); var n = (this.art.acts || []).filter(function (a) { return a.doll; }).length, high = at ? at.high : Math.min(h * 0.76, w * 0.86 / K), wide = high * K, side = [0, 1, -1, 0.5, -0.5][n % 5] * Math.max(0, Math.min((w - wide) / 2, wide * 0.72)), x = at ? at.x - wide / 2 : (w - wide) / 2 + side, y = at ? at.foot - high : h > w * 2.4 ? (h - high) / 2 : h * 0.94 - high;
       return Promise.all([AB.figures.info(doll), AB.figures.picture(doll, Math.max(64, Math.min(4096, high)))]).then(function (r) {
-        if (self.closed) return null; var i = r[0], c = r[1], s = self.step(), sheet = AB.newSheet(name), t = [wide / AB.figures.wide, 0, 0, high / AB.figures.high, x, y], a = AB.newAct([sheet.id], name); self.engine.make(sheet.id); self.engine.place(c, sheet.id, M.mul(M.size(wide / c.width, high / c.height), M.move(x, y))); self.nextTo(sheet); self.art.sheets.splice(self.index(self.layer) + 1, 0, sheet); self.layer = sheet.id;
+        if (self.closed) return null; var i = r[0], c = r[1], s = self.step(), sheet = AB.newSheet(name), t = [wide / AB.figures.wide, 0, 0, high / AB.figures.high, x, y], a = AB.newAct([sheet.id], name); self.engine.make(sheet.id); self.engine.place(c, sheet.id, M.mul(M.size(wide / c.width, high / c.height), M.move(x, y))); if (self.frameOf()) { var of = AB.framesIn(self.art).of, top = 0; self.art.sheets.forEach(function (x, i) { if (of[x.id]) top = i + 1; }); self.art.sheets.splice(top, 0, sheet); } else { self.nextTo(sheet); self.art.sheets.splice(self.index(self.layer) + 1, 0, sheet); } self.layer = sheet.id;
         a.joints = i.joints.map(function (j) { return {part: j[0], x: j[1], y: j[2], depth: 0}; }); a.poses = i.poses.map(function (l) { return l.map(function (p) { return {x: p[0], y: p[1]}; }); }); A.carry(a, t); A.lie(a, t); a.doll = doll; a.blinks = true; a.skirt = i.person ? i.skirt : null; if (i.person) { a.routine = 'idle'; a.times = 1; } self.art.acts = (self.art.acts || []).concat([a]); self.push(s); self.tell('layers'); self.tell('small', sheet.id); self.see(); if (quiet) return a; if (self.openAct()) self.perform(); return a;
       });
     },
